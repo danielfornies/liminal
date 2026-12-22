@@ -3,7 +3,6 @@ import {
     atan,
     BRDF_GGX,
     Break,
-    Continue,
     clamp,
     cross,
     dot,
@@ -40,15 +39,16 @@ import { nodeOf } from './nodeOf';
 import { wallsBetween } from './walls';
 import { worldToView } from './wetness';
 
+/** How far off a surface, along its normal, the walls round it are looked up from, in metres. */
+const offSurface = 0.2;
+
 /**
  * How far below the ceiling of the storey under `to` a light passing from `from` travels, from 1 on the floor's
  * storey to 0 a storey up: the walls stand on the floor under the surface, so light passing above them, on an
  * upper storey, is not stopped.
  */
-const withinStorey = (shared: SharedUniforms, from: Node<'vec3'>, to: Node<'vec3'>): Node<'float'> => {
-    const level = lightFieldLevel(shared, to.xz);
-    return smoothstep(level.add(2.2), level.add(3.4), min(from.y, to.y)).oneMinus();
-};
+const withinStorey = (level: Node<'float'>, from: Node<'vec3'>, to: Node<'vec3'>): Node<'float'> =>
+    smoothstep(level.add(2.2), level.add(3.4), min(from.y, to.y)).oneMinus();
 
 /**
  * How much of a spot's light, leaving `from`, reaches the surface at `position` (facing `normal`) past the
@@ -63,8 +63,8 @@ const spotReach = (
     maxSteps: number,
 ): Node<'float'> =>
     Fn(() => {
-        const to = position.add(normal.mul(0.2)).toVar();
-        const low = withinStorey(shared, from, to).toVar();
+        const to = position.add(normal.mul(offSurface)).toVar();
+        const low = withinStorey(lightFieldLevel(shared, to.xz), from, to).toVar();
         const reach = float(1).toVar();
         If(low.greaterThan(0), () => {
             reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, margin, maxSteps)).oneMinus());
@@ -72,9 +72,14 @@ const spotReach = (
         return reach;
     })();
 
+/** The height of the floor of the storey a surface at `position` facing `normal` stands on, for {@link pointReach}. */
+export const storeyOf = (shared: SharedUniforms, position: Node<'vec3'>, normal: Node<'vec3'>): Node<'float'> =>
+    lightFieldLevel(shared, position.xz.add(normal.xz.mul(offSurface)));
+
 /**
  * `spotReach` for point light `index` at `from`, looked up in that light's tile of `u_pointReach`, where the
- * walls around it were marched once a texel, instead of marched again for every pixel it lights.
+ * walls around it were marched once a texel, instead of marched again for every pixel it lights. Nothing of a lamp
+ * that is out, or further off than it shines, reaches the surface. `level` is the surface's {@link storeyOf}.
  */
 export const pointReach = (
     shared: SharedUniforms,
@@ -82,21 +87,22 @@ export const pointReach = (
     from: Node<'vec3'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
+    level: Node<'float'>,
 ): Node<'float'> =>
     Fn(() => {
-        const to = position.add(normal.mul(0.2)).toVar();
-        const low = withinStorey(shared, from, to).toVar();
-        const reach = float(1).toVar();
-        If(low.greaterThan(0), () => {
-            const tile = shared.u_pointReachTiles.element(index).toVar();
-            If(tile.w.lessThanEqual(0), () => {
-                reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, 0.4, 24)).oneMinus());
-            }).Else(() => {
+        const reach = float(0).toVar();
+        const tile = shared.u_pointReachTiles.element(index).toVar();
+        const toLamp = from.sub(position).toVar();
+        If(tile.w.greaterThan(0).and(dot(toLamp, toLamp).lessThan(tile.z.mul(tile.z))), () => {
+            const to = position.add(normal.mul(offSurface)).toVar();
+            const low = withinStorey(level, from, to).toVar();
+            reach.assign(1);
+            If(low.greaterThan(0), () => {
                 const inset = 0.5 / pointReachTile;
                 const local = clamp(to.xz.sub(tile.xy).div(tile.z.mul(2)).add(0.5), inset, 1 - inset);
                 const corner = vec2(index % 4, Math.floor(index / 4));
-                const reached = shared.u_pointReach.sample(corner.add(local).div(vec2(4, 2))).level(float(0)).r;
-                reach.assign(low.mul(reached).oneMinus());
+                const shut = shared.u_pointReach.sample(corner.add(local).div(vec2(4, 2))).level(float(0)).r;
+                reach.assign(low.mul(shut).oneMinus());
             });
         });
         return reach;
@@ -458,8 +464,9 @@ export const gatherSpots = (
     namedLoop('spot', { start: 0, end: spotCount }, (i) => {
         const base = i.mul(4);
         const light = shared.u_spots.element(base.add(2)).toVar();
+        // They are packed nearest first, so past the first empty place there are no more.
         If(light.w.lessThan(0), () => {
-            Continue();
+            Break();
         });
         const first = shared.u_spots.element(base).toVar();
         const second = shared.u_spots.element(base.add(1)).toVar();

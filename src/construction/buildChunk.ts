@@ -17,9 +17,10 @@ import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
-import { type BatchedGeometry, MeshBatcher } from './MeshBatcher';
+import { MeshBatcher } from './MeshBatcher';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight } from './terrain';
+import { type WeldedGeometry, welded } from './weld';
 
 /**
  * A chunk laid out and drawn, short of meshes, as plain data a worker can send: what it tells the simulation
@@ -32,10 +33,10 @@ export type DrawnChunk = {
     terrain: TerrainShape;
     hungDoors: readonly Door[];
     beams: Beam[];
-    batches: BatchedGeometry[];
+    batches: WeldedGeometry[];
     /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
     surfaces: SurfaceSums;
-    leaves: BatchedGeometry[][][];
+    leaves: WeldedGeometry[][][];
     flickerSeed: number;
 };
 
@@ -49,7 +50,7 @@ export type BuiltChunk = ChunkContents & {
     /** What the ground is made of underfoot, in chunk-local coordinates. */
     footing: FootingIndex;
     /** Every triangle the chunk draws, by material, in chunk-local coordinates. */
-    batches: readonly BatchedGeometry[];
+    batches: readonly WeldedGeometry[];
     surfaces: SurfaceSums;
     /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
     doorLeaves: LeafParts[][];
@@ -130,21 +131,23 @@ const hangingReach = 2;
 /** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
 const addBatches = (
     group: Group,
-    batches: BatchedGeometry[],
+    batches: WeldedGeometry[],
     library: MaterialLibrary,
     flickerSeed: number,
 ): AnimatedMaterial[] => {
     const animatedMaterials: AnimatedMaterial[] = [];
     for (const batch of batches) {
+        const { positions, normals, uvs, hangs } = batch.corners;
         const geometry = new BufferGeometry();
-        geometry.setAttribute('position', new BufferAttribute(batch.positions, 3));
-        geometry.setAttribute('normal', new BufferAttribute(batch.normals, 3));
-        geometry.setAttribute('uv', new BufferAttribute(batch.uvs, 2));
-        if (batch.hangs) geometry.setAttribute(hangAttribute, new BufferAttribute(batch.hangs, 4));
+        geometry.setIndex(new BufferAttribute(batch.indices, 1));
+        geometry.setAttribute('position', new BufferAttribute(positions, 3));
+        geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+        geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+        if (hangs) geometry.setAttribute(hangAttribute, new BufferAttribute(hangs, 4));
         geometry.computeBoundingSphere();
         // A swinging lamp reaches past where it hangs at rest.
-        if (batch.hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
-        const { material, animated } = library.instantiate(batch.slot, flickerSeed, !!batch.hangs);
+        if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
+        const { material, animated } = library.instantiate(batch.slot, flickerSeed, !!hangs);
         if (animated) animatedMaterials.push(animated);
         const role = library.roleOf(batch.slot.material);
         const mesh = new Mesh(geometry, material);
@@ -166,7 +169,7 @@ const addBatches = (
 const addDoorLeaves = (
     group: Group,
     doors: readonly Door[],
-    leafBatches: BatchedGeometry[][][],
+    leafBatches: WeldedGeometry[][][],
     library: MaterialLibrary,
     flickerSeed: number,
 ): { leaves: LeafParts[][]; animated: AnimatedMaterial[] } => {
@@ -231,18 +234,18 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         door.leaves.map((leaf) => {
             const mesh = new MeshBatcher([0, 0], detail);
             drawLeaf(mesh, door, leaf);
-            return mesh.entries();
+            return mesh.entries().map(welded);
         }),
     );
     const { ground, ...contents } = context.contents();
-    const batches = context.mesh.entries();
+    const loose = context.mesh.entries();
     return {
         contents,
         terrain: context.terrain,
         hungDoors: context.hungDoors,
         beams: context.beams,
-        batches,
-        surfaces: surfaceSums(batches),
+        batches: loose.map(welded),
+        surfaces: surfaceSums(loose),
         leaves,
         flickerSeed: hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker'),
     };
@@ -252,7 +255,8 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 export const transferablesOf = ({ batches, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
     ...new Set(
         [...batches, ...leaves.flat(2)]
-            .flatMap(({ positions, normals, uvs, hangs }) => [
+            .flatMap(({ indices, corners: { positions, normals, uvs, hangs } }) => [
+                indices.buffer,
                 positions.buffer,
                 normals.buffer,
                 uvs.buffer,

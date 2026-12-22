@@ -75,7 +75,8 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - walls keep each side to itself.
 
 Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
+place it crosses, in a step for every few metres, so what is near costs little (`fogSteps` in
+`materials/nodes/air.ts`). The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
@@ -100,7 +101,9 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
   its heaps rise in rounded crowns, low in one stretch and towering in the next, and open in gaps;
 - loose banks ride a sheet that climbs and sinks across the sky (`banks`), so some pass over the ways at every
   height. The cloud thins right round the eye (`clearAround`), so nobody walks blind;
-- each pixel marches its ray through the deck, up to what the depth shows or out to the horizon;
+- each ray is marched through the deck, up to what the depth shows or out to the horizon. The cloud and the land
+  below are drawn at half the view's size and laid over it by depth, so they never bleed over an edge
+  (`veilAt`). The four texels of a block start their marches a quarter step apart, and the laying over evens them out;
 - **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
   `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
 - it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;
@@ -279,8 +282,10 @@ about a metre towards each of the three lamps that light the view most, through 
 - they fade as they pass from one lamp to another, by the same `lampHandover` as the point lights;
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
 
-A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
+A pixel a lamp does not reach, because it is out, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.direct` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
+**The sun is the first light shaded, and is never skipped this way**: three.js works out there what every later light
+shares, so within an `If` it would leave the lamps unlit wherever the sun does not shine.
 
 ## Water
 
@@ -427,6 +432,9 @@ busy machine swing by half, so count rather than time where you can:
   milliseconds that a player never meets. Wrap the device's pipeline creation to see a shader compiled
   mid-frame.
 - **GPU timestamps mean nothing** in headless Chrome on this hardware: every pass reads the same.
+- **Compare pictures as well as timings**: a surface that has lost a light is faster too. Give both builds the same
+  weather, the same clock and the same seconds of game time to settle, not the same number of frames. Two pictures
+  of one build then differ by almost nothing.
 - **Never compare two renderers in one page**: a second canvas slows the first. Compare two servers back to
   back from the same `?view=`.
 - **`?view=` lifts every per-frame budget**, so measure streaming stalls without it, walking the player from

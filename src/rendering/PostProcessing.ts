@@ -116,9 +116,10 @@ export class PostProcessing {
     }
 
     private chain(): Node<'vec4'> {
-        const colour = finite(this.scenePass.getTextureNode('output'));
+        const drawn = this.scenePass.getTextureNode('output');
+        const colour = finite(drawn);
         const depth = this.scenePass.getTextureNode('depth');
-        const lit = this.clouds.over(this.occlusion ? this.occluded(colour) : colour, depth, this.camera);
+        const lit = this.clouds.over(drawn, this.occlusion ? this.occluded(colour) : colour, depth, this.camera);
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
         const glare = bloom(adapted, bloomStrength, 0.6, 1.4);
         glare.smoothWidth.value = 0.6;
@@ -142,7 +143,7 @@ export class PostProcessing {
         occlusion.radius.value = 0.7;
         occlusion.thickness.value = 1.2;
         occlusion.scale.value = 1.1;
-        occlusion.samples.value = 16;
+        occlusion.samples.value = 12;
         const denoised = denoise(occlusion.getTextureNode(), depth, normals, this.camera);
         denoised.lumaPhi.value = 10;
         denoised.depthPhi.value = 2;

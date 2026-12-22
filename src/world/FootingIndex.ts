@@ -1,4 +1,4 @@
-import type { BatchedGeometry } from '../construction/MeshBatcher';
+import type { WeldedGeometry } from '../construction/weld';
 import { footstepOf } from '../materials/footstepSurfaces';
 import type { Vec2 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
@@ -40,7 +40,7 @@ export class FootingIndex {
     private cells?: Footing[][];
 
     constructor(
-        private readonly batches: readonly BatchedGeometry[],
+        private readonly batches: readonly WeldedGeometry[],
         /** Chunk size in metres; local coordinates run from 0 to it. */
         private readonly size: number,
     ) {}
@@ -83,16 +83,25 @@ export class FootingIndex {
         if (this.cells) return this.cells;
 
         const cells: Footing[][] = Array.from({ length: this.perSide ** 2 }, () => []);
-        for (const { slot, positions, normals } of this.batches) {
+        for (const {
+            slot,
+            indices,
+            corners: { positions, normals },
+        } of this.batches) {
             const surface = footstepOf(slot.material);
             if (!surface) continue;
 
-            for (let i = 0; i < positions.length; i += 9) {
-                if (normals[i + 1] + normals[i + 4] + normals[i + 7] < minimumUpward * 3) continue;
+            for (let i = 0; i < indices.length; i += 3) {
+                const [a, b, c] = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
+                if (normals[a + 1] + normals[b + 1] + normals[c + 1] < minimumUpward * 3) continue;
 
-                const footing = { surface, corners: positions.subarray(i, i + 9) };
-                const xs = [positions[i], positions[i + 3], positions[i + 6]];
-                const zs = [positions[i + 2], positions[i + 5], positions[i + 8]];
+                const corners = new Float32Array(9);
+                corners.set(positions.subarray(a, a + 3));
+                corners.set(positions.subarray(b, b + 3), 3);
+                corners.set(positions.subarray(c, c + 3), 6);
+                const footing = { surface, corners };
+                const xs = [corners[0], corners[3], corners[6]];
+                const zs = [corners[2], corners[5], corners[8]];
                 const [cx0, cx1] = [this.cellOf(Math.min(...xs)), this.cellOf(Math.max(...xs))];
                 const [cz0, cz1] = [this.cellOf(Math.min(...zs)), this.cellOf(Math.max(...zs))];
                 for (let cz = cz0; cz <= cz1; cz++) {

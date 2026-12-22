@@ -62,7 +62,7 @@ import { reachIndexOf } from '../rendering/PointReach';
 import { hangingPosition } from '../rendering/weather/swing';
 import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
-import { airChannel, applyAtmosphericFog, atmosphereLayer, sampleLightField } from './nodes/air';
+import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField } from './nodes/air';
 import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
 import { fanOpening } from './nodes/fan';
@@ -72,7 +72,7 @@ import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lighting
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
-import { gatherSpots, pointReach } from './nodes/spots';
+import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
 import type { SharedUniforms } from './sharedUniforms';
@@ -110,7 +110,15 @@ const colourOf = (input: LightingModelDirectInput): Node<'vec3'> =>
 /** How bright a room mirrors against the light that falls on the surface, whose lamps' own light it leaves out. */
 const roomSheenStrength = 1.5;
 
+/**
+ * Where a surface takes its air and its lamps from, read once for all its lights: `point`, a little off it towards
+ * the room it faces, how `open` that is to the sky, and the height of the `storey` it stands on.
+ */
+type Place = { point: Node<'vec2'>; open: Node<'float'>; storey: Node<'float'> };
+
 class SurfaceLightingModel extends PhysicalLightingModel {
+    private place: Place | null = null;
+
     constructor(
         private readonly shared: SharedUniforms,
         private readonly surfaceFinish: Finish,
@@ -121,15 +129,28 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         super(...flags);
     }
 
-    /** The point the air is read at: a little off the surface, towards the room it faces. */
-    private airPoint(): Node<'vec2'> {
-        return positionWorld.xz.add(normalWorld.xz.mul(0.6));
+    start(builder: NodeBuilder): void {
+        const point = positionWorld.xz.add(normalWorld.xz.mul(0.6)).toVar();
+        this.place = {
+            point,
+            open: openAt(this.shared, point).toVar(),
+            storey: storeyOf(this.shared, positionWorld, normalWorld).toVar(),
+        };
+        // three.js gathers every light from here.
+        super.start(builder);
+    }
+
+    private get ownPlace(): Place {
+        if (!this.place) throw new Error('A surface was lit before its lighting was started');
+        return this.place;
     }
 
     direct(input: LightingModelDirectInput, builder: NodeBuilder): void {
         const { lightNode } = input;
         if (lightNode instanceof DirectionalLightNode && lightNode.light instanceof DirectionalLight) {
-            const airSun = atmosphereLayer(this.shared, this.airPoint(), 2).rgb;
+            const { point, open } = this.ownPlace;
+            const airSun = atmosphereLayer(this.shared, point, 2, open).rgb;
+            // Never within an `If`: the first light works out what three.js shares with all the others.
             this.shine({ ...input, lightColor: colourOf(input).mul(airSun) }, builder);
             return;
         }
@@ -149,6 +170,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
             lightPosition(lightNode.light),
             positionWorld,
             normalWorld,
+            this.ownPlace.storey,
         ).toVar();
         // The lamps that light the view most also throw small shadows past what stands near the surface.
         reach.mulAssign(contactLightThrough(this.shared, index, this.surfaceFinish.contactShadows));
@@ -182,9 +204,9 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
-        const point = this.airPoint().toVar();
-        const airSky = atmosphereLayer(shared, point, 0).toVar();
-        const airGround = atmosphereLayer(shared, point, 1).toVar();
+        const { point, open } = this.ownPlace;
+        const airSky = atmosphereLayer(shared, point, 0, open).toVar();
+        const airGround = atmosphereLayer(shared, point, 1, open).toVar();
         irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)));
         iblIrradiance.mulAssign(airSky.a);
         radiance.mulAssign(airSky.a);

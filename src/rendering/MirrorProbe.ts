@@ -108,13 +108,13 @@ export class MirrorProbe {
         const origin = new Vector3().setFromMatrixPosition(chunk.group.matrixWorld);
         const found: Facet[] = [];
         const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
-        for (const { slot, positions } of chunk.batches) {
+        for (const { slot, indices, corners } of chunk.batches) {
             if (!this.isMirror(slot.material)) continue;
 
-            for (let i = 0; i < positions.length; i += 9) {
-                a.fromArray(positions, i);
-                b.fromArray(positions, i + 3);
-                c.fromArray(positions, i + 6);
+            for (let i = 0; i < indices.length; i += 3) {
+                a.fromArray(corners.positions, indices[i] * 3);
+                b.fromArray(corners.positions, indices[i + 1] * 3);
+                c.fromArray(corners.positions, indices[i + 2] * 3);
                 const normal = b.clone().sub(a).cross(c.clone().sub(a));
                 const area = normal.length() / 2;
                 normal.normalize();

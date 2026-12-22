@@ -2,6 +2,7 @@ import { ChunkContext } from '../../construction/ChunkContext';
 import type { BatchedGeometry } from '../../construction/MeshBatcher';
 import { buildShell } from '../../construction/shell';
 import { roomsUnderTest } from '../../construction/tests/roomsUnderTest';
+import { welded } from '../../construction/weld';
 import { archetypes } from '../../design/archetypes';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -37,7 +38,7 @@ describe('FootingIndex', () => {
             square('nightDeck', [8, 8, 12, 12], 3),
             square('plaster', [0, 0, 16, 16], 3.5, -1),
             square('glass', [10, 0, 12, 2], 0.05),
-        ],
+        ].map(welded),
         16,
     );
 
@@ -67,7 +68,7 @@ describe('FootingIndex', () => {
 /** How many points on a metre grid over a built room's floor have a known surface underfoot, of how many. */
 const footingOf = (context: ChunkContext): { known: number; total: number } => {
     const contents = context.contents();
-    const footing = new FootingIndex(context.mesh.entries(), worldConfig.chunkSize);
+    const footing = new FootingIndex(context.mesh.entries().map(welded), worldConfig.chunkSize);
     const [ox, oz] = context.origin;
     let known = 0;
     let total = 0;

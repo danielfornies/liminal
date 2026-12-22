@@ -1,6 +1,7 @@
-import { Data3DTexture, LinearFilter, type PerspectiveCamera, RepeatWrapping, RGFormat } from 'three';
+import { Data3DTexture, HalfFloatType, LinearFilter, type PerspectiveCamera, RepeatWrapping, RGFormat } from 'three';
 import {
     abs,
+    Break,
     clamp,
     dot,
     exp,
@@ -15,7 +16,9 @@ import {
     mix,
     normalize,
     pow,
+    rtt,
     screenCoordinate,
+    screenSize,
     select,
     smoothstep,
     sqrt,
@@ -69,6 +72,13 @@ export const cloudSeaConfig = {
     churn: 0.16,
     /** How far towards the sun a point looks for the cloud that shades it. */
     shadowReach: 9,
+    /**
+     * The cloud and the land below are drawn at this fraction of the view's width and height, soft as they are, and
+     * laid over it by what each pixel shows (see {@link veilAt}).
+     */
+    resolution: 0.5,
+    /** Steps through what little cloud drifts between the eye and a pane of glass, at the view's own size. */
+    stepsToGlass: 8,
     /** How far the air between the eye and the cloud pales it, per metre. */
     hazePerMeter: 0.0006,
 } as const;
@@ -79,6 +89,90 @@ export const cloudSeaConfig = {
  * (`throughGlass`), and the cloud behind the glass can be laid behind it.
  */
 export const skyOpacity = 64;
+
+/**
+ * How to find the ray through a point of the view, from the `colour` and `depth` the scene left there. `open` where
+ * nothing but glass stands before the sky, `glass` how much of the sky shows through (see {@link throughGlass}), and
+ * how far off the glass or the surface hangs in `distance`: glass that wrote no depth hangs close by. The cloud runs
+ * out to `reach`.
+ */
+const rayThrough = (colour: TextureNode, depth: TextureNode, camera: PerspectiveCamera) => {
+    const projectionInverse = uniform(camera.projectionMatrixInverse);
+    const cameraWorld = uniform(camera.matrixWorld);
+    return (at: Node<'vec2'>) => {
+        const sampled = depth.sample(at).level(float(0)).r.toVar();
+        const view = getViewPosition(at, sampled, projectionInverse);
+        const eye = cameraWorld.mul(vec4(0, 0, 0, 1)).xyz.toVar();
+        const toTarget = cameraWorld.mul(vec4(view, 1)).xyz.sub(eye).toVar();
+        const sky = sampled.greaterThanEqual(1);
+        const glass = throughGlass(colour.sample(at).level(float(0)).a).toVar();
+        const open = sky.or(glass.greaterThan(0.01)).toVar();
+        const distance = select(sky, float(0), length(toTarget)).toVar();
+        return {
+            eye,
+            direction: normalize(toTarget).toVar(),
+            open,
+            glass,
+            distance,
+            reach: select(open, float(cloudSeaConfig.reach), distance).toVar(),
+        };
+    };
+};
+
+/** The four texels of a two by two block, each from its corner. */
+const block = [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+] as const;
+
+/**
+ * How far into its steps a texel's march starts, from 0 to 1. The four texels of any two by two block share out the
+ * step evenly between them, so that {@link veilAt}, which takes as much of each, smooths the difference away.
+ */
+const startOfMarch = (): Node<'float'> => {
+    const texel = screenCoordinate.xy.floor().toVar();
+    const place = texel.mod(2).toVar();
+    // 0 and 2 along one row, 3 and 1 along the next.
+    const quarter = place.x.mul(2).add(place.y.mul(3)).sub(place.x.mul(place.y).mul(4));
+    return quarter.add(interleavedGradientNoise(texel.mul(0.5).floor())).div(4);
+};
+
+/**
+ * The half-size `veil` at this pixel, whose ray runs out to `reach`. In the open it is smoothed over the texels
+ * around. Where the four nearest do not all reach as far, each counts for less the more its own reach differs, so
+ * cloud beyond a pillar never bleeds over the pillar's edge.
+ */
+const veilAt = (
+    veil: TextureNode,
+    reach: Node<'float'>,
+    reachAt: (at: Node<'vec2'>) => Node<'float'>,
+): Node<'vec4'> => {
+    const size = screenSize.mul(cloudSeaConfig.resolution).floor().toVar();
+    const at = uv().mul(size).sub(0.5).toVar();
+    const corner = at.floor().toVar();
+    const blend = at.sub(corner).toVar();
+    const sum = vec4(0).toVar();
+    const total = float(0).toVar();
+    const furthest = float(0).toVar();
+    for (const [x, y] of block) {
+        const texel = corner.add(vec2(x, y)).clamp(vec2(0), size.sub(1)).add(0.5).div(size).toVar();
+        const share = mix(blend.x.oneMinus(), blend.x, x).mul(mix(blend.y.oneMinus(), blend.y, y));
+        const apart = abs(reachAt(texel).sub(reach)).div(reach.mul(0.1).add(0.5)).toVar();
+        const weight = share.add(1e-3).div(apart.mul(apart).add(1e-3)).toVar();
+        sum.addAssign(veil.sample(texel).level(float(0)).mul(weight));
+        total.addAssign(weight);
+        furthest.assign(max(furthest, apart));
+    }
+    const result = sum.div(total).toVar();
+    If(furthest.lessThan(0.5), () => {
+        // Half a texel to each side, the filtered reads between them take as much of each texel of a block.
+        const smooth = block.map(([x, y]) => veil.sample(uv().add(vec2(x - 0.5, y - 0.5).div(size))).level(float(0)));
+        result.assign(smooth[0].add(smooth[1]).add(smooth[2]).add(smooth[3]).mul(0.25));
+    });
+    return result;
+};
 
 /** How much of the sky shows through a pixel of the scene, from 0 behind solid things to 1 in the open. */
 const throughGlass = (opacity: Node<'float'>): Node<'float'> => clamp(opacity.sub(1).div(skyOpacity - 1), 0, 1);
@@ -165,7 +259,8 @@ type CloudSample = { density: Node<'float'>; height: Node<'float'> };
  *   sky. Far off it pales into the haze.
  * - It drifts on the wind and slowly reshapes as the sky's clouds do.
  *
- * It costs one comparison a pixel where no place near has any (`u_cloudSeaNear`).
+ * It is drawn at half the view's size, and only laid over it at full size, so its marching costs a quarter of
+ * what it would. It costs one comparison a pixel where no place near has any (`u_cloudSeaNear`).
  */
 export class CloudSea {
     private readonly volume = texture3D(emptyVolume());
@@ -189,46 +284,60 @@ export class CloudSea {
     }
 
     /** The view `colour`, with the sea of cloud laid over it along every ray out to what `depth` shows. */
-    over(colour: Node<'vec4'>, depth: TextureNode, camera: PerspectiveCamera): Node<'vec4'> {
+    over(colour: TextureNode, lit: Node<'vec4'>, depth: TextureNode, camera: PerspectiveCamera): Node<'vec4'> {
         const { shared } = this;
-        const projectionInverse = uniform(camera.projectionMatrixInverse);
-        const cameraWorld = uniform(camera.matrixWorld);
+        const ray = rayThrough(colour, depth, camera);
+        const veil = rtt(this.veil(ray), null, null, {
+            resolutionScale: cloudSeaConfig.resolution,
+            type: HalfFloatType,
+        });
         return Fn(() => {
-            const result = vec4(colour).toVar();
+            const result = vec4(lit).toVar();
             If(shared.u_cloudSeaNear.greaterThan(0.002), () => {
-                const at = uv().toVar();
-                const sampled = depth.sample(at).level(float(0)).r.toVar();
-                const view = getViewPosition(at, sampled, projectionInverse);
-                const eye = cameraWorld.mul(vec4(0, 0, 0, 1)).xyz.toVar();
-                const toTarget = cameraWorld.mul(vec4(view, 1)).xyz.sub(eye).toVar();
-                const direction = normalize(toTarget).toVar();
-                const sky = sampled.greaterThanEqual(1);
-                // A pixel is glass where the sky still shows through it; it hangs at the depth it wrote, or, where it
-                // wrote none, close by.
-                const through = throughGlass(result.a).toVar();
-                const open = sky.or(through.greaterThan(0.01)).toVar();
-                const pane = select(open, through, float(1)).toVar();
-                const paneDistance = select(sky, float(0), length(toTarget)).toVar();
-                const surface = select(open, float(cloudSeaConfig.reach), length(toTarget)).toVar();
-                const glazed = open.and(through.lessThan(0.995));
-                // What the glass gives back of itself is what the haze behind it does not account for.
-                const hazeBehind = skyAir(shared, eye.xz, 0).rgb;
-                const behind = select(glazed, hazeBehind, result.rgb).toVar();
-                const reflected = select(glazed, max(result.rgb.sub(hazeBehind.mul(through)), 0), vec3(0)).toVar();
+                const { eye, direction, open, glass, distance, reach } = ray(uv());
+                const far = veilAt(veil, reach, (at) => ray(at).reach).toVar();
+                const cloud = far.rgb.toVar();
+                const clear = far.a.toVar();
+                If(open.and(glass.lessThan(0.995)), () => {
+                    // What the glass gives back of itself is what the haze behind it does not account for. The cloud
+                    // this side of the glass hides that, and the glass what lies beyond it.
+                    const hazeBehind = skyAir(shared, eye.xz, 0).rgb.toVar();
+                    const reflected = max(result.rgb.sub(hazeBehind.mul(glass)), 0);
+                    const span = this.spanThroughDeck(eye, direction, distance);
+                    const start = interleavedGradientNoise(screenCoordinate.xy);
+                    const before = this.march(eye, direction, span, cloudSeaConfig.stepsToGlass, start);
+                    const beyond = max(cloud.sub(before.light), 0).add(hazeBehind.mul(clear)).mul(glass);
+                    result.assign(vec4(before.light.add(reflected.mul(before.transmittance)).add(beyond), 1));
+                }).Else(() => {
+                    result.assign(vec4(cloud.add(result.rgb.mul(clear)), 1));
+                });
+            });
+            return result;
+        })();
+    }
+
+    /**
+     * What lies along each ray past all that is drawn near, or before it: the light of the cloud and of the land far
+     * below seen through it, and in `a` how much of what is behind them both still shows. Glass is looked through.
+     */
+    private veil(ray: ReturnType<typeof rayThrough>): Node<'vec4'> {
+        const { shared } = this;
+        return Fn(() => {
+            const result = vec4(0, 0, 0, 1).toVar();
+            If(shared.u_cloudSeaNear.greaterThan(0.002), () => {
+                const { eye, direction, open, reach } = ray(uv());
+                const surface = reach.toVar();
+                const land = vec4(0).toVar();
                 If(open.and(direction.y.lessThan(0)), () => {
-                    const land = this.land.seen(eye, direction, cloudSeaConfig.reach, this.lightAt(eye), (point) =>
+                    const below = this.land.seen(eye, direction, cloudSeaConfig.reach, this.lightAt(eye), (point) =>
                         this.sunThrough(point),
                     );
-                    behind.assign(mix(behind, land.colour, land.seen));
-                    surface.assign(select(land.seen.greaterThan(0), land.distance, surface));
+                    land.assign(vec4(below.colour.mul(below.seen), below.seen));
+                    surface.assign(select(below.seen.greaterThan(0), below.distance, surface));
                 });
                 const span = this.spanThroughDeck(eye, direction, surface);
-                const { light, transmittance } = this.march(eye, direction, span, {
-                    distance: paneDistance,
-                    light: reflected,
-                    through: pane,
-                });
-                result.assign(vec4(light.add(behind.mul(transmittance)), 1));
+                const { light, transmittance } = this.march(eye, direction, span, this.steps, startOfMarch());
+                result.assign(vec4(light.add(land.rgb.mul(transmittance)), transmittance.mul(land.a.oneMinus())));
             });
             return result;
         })();
@@ -386,17 +495,18 @@ export class CloudSea {
     }
 
     /**
-     * The light that comes to the eye along `span` of the ray, from the cloud and from the `pane` of glass that
-     * may hang in it, and how much of what lies behind them all shows through. Steps lengthen with distance, so
-     * the near cloud is sharp and the far costs no more.
+     * The light that comes to the eye from the cloud along `span` of the ray, in `steps` steps, and how much of what
+     * lies behind it shows through. Each is read `start` of the way along it, from 0 to 1. Steps lengthen with distance, so the near cloud is sharp and the far costs no
+     * more.
      */
     private march(
         eye: Node<'vec3'>,
         direction: Node<'vec3'>,
         span: Node<'vec2'>,
-        pane: { distance: Node<'float'>; light: Node<'vec3'>; through: Node<'float'> },
+        steps: number,
+        start: Node<'float'>,
     ): { light: Node<'vec3'>; transmittance: Node<'float'> } {
-        const { shared, steps } = this;
+        const { shared } = this;
         const { extinction, shadowReach, hazePerMeter } = cloudSeaConfig;
         const { sun, zenith, haze } = this.lightAt(eye);
         const toSun = normalize(shared.u_sunDirection).toVar();
@@ -408,48 +518,41 @@ export class CloudSea {
         const flash = shared.u_weatherFlash;
         const struck = eye.xz.add(flash.xy.mul(mix(1200, 160, flash.z))).toVar();
         const belly = vec3(0.86, 0.66, 0.98);
-        const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar();
+        const jitter = start.toVar();
         const length = max(span.y.sub(span.x), 0).toVar();
         const transmittance = float(1).toVar();
         const light = vec3(0).toVar();
-        const passed = float(0).toVar();
-        const passPane = () => {
-            light.addAssign(pane.light.mul(transmittance));
-            transmittance.mulAssign(pane.through);
-            passed.assign(1);
-        };
         namedLoop('cloudStep', { start: 0, end: steps }, (index) => {
-            If(length.greaterThan(0).and(transmittance.greaterThan(0.01)), () => {
-                const near = float(index).div(steps);
-                const far = float(index).add(1).div(steps);
-                const [from, to] = [near.mul(near), far.mul(far)];
-                const distance = span.x.add(length.mul(mix(from, to, jitter))).toVar();
-                const stepLength = length.mul(to.sub(from)).toVar();
-                const point = eye.add(direction.mul(distance)).toVar();
-                If(passed.lessThan(0.5).and(distance.greaterThan(pane.distance)), passPane);
-                const { density, height } = this.sample(point, distance);
-                If(density.greaterThan(0.002), () => {
-                    const shading = this.sample(point.add(toSun.mul(shadowReach)), distance.add(shadowReach)).density;
-                    const sunlit = exp(shading.mul(-extinction * shadowReach * 0.55));
-                    const ambient = skylight
-                        .mul(mix(belly, vec3(1), smoothstep(0, 0.8, height)))
-                        .mul(height.mul(0.72).add(0.24));
-                    const fromStrike = point.xz.sub(struck);
-                    const nearStrike = exp(sqrt(dot(fromStrike, fromStrike)).div(-380))
-                        .mul(0.9)
-                        .add(0.1);
-                    const lightning = lightningColor
-                        .mul(flash.w.mul(nearStrike).mul(0.4))
-                        .mul(height.oneMinus().mul(0.6).add(0.4));
-                    const lit = sun.mul(sunlit).mul(forward).mul(0.42).add(ambient).add(lightning);
-                    const aired = mix(lit, haze, exp(distance.mul(-hazePerMeter)).oneMinus());
-                    const absorbed = exp(density.mul(stepLength).mul(-extinction)).toVar();
-                    light.addAssign(aired.mul(transmittance.mul(absorbed.oneMinus())));
-                    transmittance.mulAssign(absorbed);
-                });
+            If(length.lessThanEqual(0).or(transmittance.lessThanEqual(0.01)), () => {
+                Break();
+            });
+            const near = float(index).div(steps);
+            const far = float(index).add(1).div(steps);
+            const [from, to] = [near.mul(near), far.mul(far)];
+            const distance = span.x.add(length.mul(mix(from, to, jitter))).toVar();
+            const stepLength = length.mul(to.sub(from)).toVar();
+            const point = eye.add(direction.mul(distance)).toVar();
+            const { density, height } = this.sample(point, distance);
+            If(density.greaterThan(0.002), () => {
+                const shading = this.sample(point.add(toSun.mul(shadowReach)), distance.add(shadowReach)).density;
+                const sunlit = exp(shading.mul(-extinction * shadowReach * 0.55));
+                const ambient = skylight
+                    .mul(mix(belly, vec3(1), smoothstep(0, 0.8, height)))
+                    .mul(height.mul(0.72).add(0.24));
+                const fromStrike = point.xz.sub(struck);
+                const nearStrike = exp(sqrt(dot(fromStrike, fromStrike)).div(-380))
+                    .mul(0.9)
+                    .add(0.1);
+                const lightning = lightningColor
+                    .mul(flash.w.mul(nearStrike).mul(0.4))
+                    .mul(height.oneMinus().mul(0.6).add(0.4));
+                const lit = sun.mul(sunlit).mul(forward).mul(0.42).add(ambient).add(lightning);
+                const aired = mix(lit, haze, exp(distance.mul(-hazePerMeter)).oneMinus());
+                const absorbed = exp(density.mul(stepLength).mul(-extinction)).toVar();
+                light.addAssign(aired.mul(transmittance.mul(absorbed.oneMinus())));
+                transmittance.mulAssign(absorbed);
             });
         });
-        If(passed.lessThan(0.5), passPane);
         return { light, transmittance };
     }
 }

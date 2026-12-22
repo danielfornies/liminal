@@ -1,10 +1,14 @@
 import {
+    Break,
     cameraPosition,
+    ceil,
     clamp,
     dot,
     exp,
+    Fn,
     float,
     floor,
+    If,
     int,
     ivec2,
     length,
@@ -72,15 +76,26 @@ export const openAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'fl
  * Layer `layer` of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
  * environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
  * 5 onwards how thick each kind of particle hangs (`particleChannels`). The first four take the weather, as
- * far as the place is open to the sky (`weatherAir.ts`).
+ * far as the place is open to the sky (`weatherAir.ts`): `open`, for a caller that has read it already.
  */
-export const atmosphereLayer = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> => {
-    const air = rawLayer(shared, position, layer);
-    if (layer > 3) return air;
+export const atmosphereLayer = (
+    shared: SharedUniforms,
+    position: Node<'vec2'>,
+    layer: number,
+    open: Node<'float'> = openAt(shared, position),
+): Node<'vec4'> => {
+    if (layer > 3) return rawLayer(shared, position, layer);
 
-    const open = openAt(shared, position).toVar();
-    const fill = layer === 3 ? select(open.greaterThan(0), rawLayer(shared, position, 0).rgb, vec3(0)) : vec3(0);
-    return weatheredAir(shared, air, layer, open, position, fill);
+    return Fn(() => {
+        const air = rawLayer(shared, position, layer).toVar();
+        const exposed = open.toVar();
+        // Under a roof the weather changes nothing, so its banks and flashes are not worked out.
+        If(exposed.greaterThan(0), () => {
+            const fill = layer === 3 ? rawLayer(shared, position, 0).rgb : vec3(0);
+            air.assign(weatheredAir(shared, air, layer, exposed, position, fill));
+        });
+        return air;
+    })();
 };
 
 /** How thick the rain hangs at a world point, for the drops that ring puddles and pools. */
@@ -108,8 +123,11 @@ export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node
     return exp(optical.mul(optical).negate());
 };
 
-/** Stretches of the view ray the haze is marched through. */
-const fogSteps = 6;
+/**
+ * Stretches of the view ray the haze is marched through: one for every `stretch` metres, from `fewest` to `most`.
+ * Close by there is too little haze for more to show, unless mist lies over the ground, which always takes the most.
+ */
+const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
 
 /**
  * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
@@ -125,16 +143,24 @@ export const applyAtmosphericFog = (
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
     const rayLength = length(ray).toVar();
-    const stepLength = rayLength.div(fogSteps);
+    const steps = select(
+        shared.u_groundMist.greaterThan(0),
+        fogSteps.most,
+        clamp(ceil(rayLength.div(fogSteps.stretch)), fogSteps.fewest, fogSteps.most),
+    ).toVar();
+    const stepLength = rayLength.div(steps).toVar();
     const opticalDepth = float(0).toVar();
     const transmittance = float(1).toVar();
     const scattered = vec3(0).toVar();
-    namedLoop('fogStep', { start: 0, end: fogSteps }, (i) => {
-        const along = float(i).add(0.5).div(fogSteps);
+    namedLoop('fogStep', { start: 0, end: fogSteps.most }, (i) => {
+        If(float(i).greaterThanEqual(steps), () => {
+            Break();
+        });
+        const along = float(i).add(0.5).div(steps).toVar();
         const point = cameraPosition.add(ray.mul(along)).toVar();
-        const fog = atmosphereLayer(shared, point.xz, 3).toVar();
-        const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
         const open = openAt(shared, point.xz).toVar();
+        const fog = atmosphereLayer(shared, point.xz, 3, open).toVar();
+        const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
         const density = fog.a.mul(thinning).add(groundMistAt(shared, point, open));
         opticalDepth.addAssign(density.mul(stepLength));
         const remaining = throughHaze(shared, opticalDepth).toVar();
