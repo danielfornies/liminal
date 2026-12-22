@@ -28,6 +28,7 @@ import {
     addPoolsideTable,
     addSpaStool,
     addTowelStand,
+    towelStandSize,
 } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
@@ -90,8 +91,14 @@ const keptClearOf = (plan: FloorPlan): Rect[] => [
 const restingPiece = (context: ChunkContext, rect: Rect, side: Side, offset: number, avoid: readonly Rect[]): void => {
     const { random } = context;
     const kind = random.weighted({ bench: 3, stool: 2, stand: 2, table: 1.5, logs: 1 });
-    const size: Vec2 = kind === 'bench' ? [1.6, 0.5] : kind === 'logs' ? [1.4, 0.5] : [0.7, 0.5];
-    const spot = claimAgainstRoomWall(context, rect, side, size, 0.3, offset, avoid);
+    const size = {
+        bench: [1.6, 0.5],
+        stool: [0.7, 0.5],
+        stand: towelStandSize,
+        table: [0.7, 0.5],
+        logs: [1.4, 0.5],
+    } satisfies Record<typeof kind, Vec2>;
+    const spot = claimAgainstRoomWall(context, rect, side, size[kind], 0.3, offset, avoid);
     if (!spot) return;
 
     if (kind === 'bench') addBench(context, nudged(random, spot, 0.05), 1.5);

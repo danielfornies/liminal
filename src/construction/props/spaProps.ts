@@ -408,6 +408,9 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
         context.addSurface({ x0: -inset, z0: -inset, x1: inset, z1: inset }, height, 'table');
     });
 
+/** The floor the widest towel stand takes, along its rail and across it. */
+export const towelStandSize: Vec2 = [1.35, 0.5];
+
 /** A free-standing rail with two or three towels and perhaps a robe hung over it, one end slipping. */
 export const addTowelStand = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

@@ -27,6 +27,7 @@ import {
     addTicketDesk,
     addTowelStand,
     addTurnstile,
+    towelStandSize,
 } from '../../construction/props/spaProps';
 import { muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
@@ -180,7 +181,7 @@ const restRoom = (context: ChunkContext, room: PlanRoom): void => {
         context,
         room.rect,
         rest[0] ?? corner,
-        [0.9, 0.5],
+        towelStandSize,
         0.3,
         random.pick([-1, 1]) * 0.8,
     );
