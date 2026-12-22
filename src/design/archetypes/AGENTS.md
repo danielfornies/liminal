@@ -436,7 +436,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); a boiler room, a laundry |
-| Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
+| Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
 The hotel's rooms to stay in share `hotelStayKit.ts`. A guest room is drawn in a frame of its own (`stayFrame`),
 so one recipe furnishes it however the plan turned it, and `addEnsuite` walls a tiled bathroom into a front
@@ -632,7 +632,18 @@ twice.
 
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a
-spiral stair, and tiled quarters. The pieces these rooms share are in `construction/elements/surreal.ts`.
+spiral stair, tiled quarters, and two rooms drawn from real pool buildings: a competition hall and a cubicle bath.
+The pieces these rooms share are in `construction/elements/surreal.ts`.
+
+- **Competition hall**: a hall 6.5 to 7.5 m high over a laylight, a four-lane pool 2 to 2.2 m deep with ropes, a starting
+  block on the coping at each lane, backstroke flags across the water near either end, a pace clock on the end wall and
+  ladders at the finish. A bank of spectators' boards and a strip of cubicles stand along the sides (`municipalSides`).
+- **Cubicle bath**: a Victorian bath hall: a long pool under roof lights, a row of changing cubicles down each side
+  with a walk behind it, their doors onto the poolside, a lowered gallery over each row and a way left through it.
+- **Dry walk and slide hall**: a lifeguard's chair, a foot bath, a shower post and a kickboard rack stand in the corners
+  of the wading hall, and the slide ends in a pool as deep as a child's chest with an attendant's chair beside it.
+- **Night pools** take the same real fittings: the lagoon has a rinse at its entry and a lifeguard's chair, the vaulted
+  baths a row of cubicles against the wall of each aisle, and the lap lanes are 1.8 m wide with flags, clock and rack.
 
 ## Grand halls shared by the palace and the gallery (`grandKit.ts`)
 

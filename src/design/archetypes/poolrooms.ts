@@ -5,30 +5,41 @@ import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDoorToNowhere, addPaintedSky, addPlainChair } from '../../construction/elements/surreal';
+import { addDropCeiling } from '../../construction/elements/vaults';
 import { addBed, addLampTable } from '../../construction/props/grandProps';
 import {
     addBench,
+    addDivingBoard,
+    addFootBath,
+    addKickboardRack,
+    addLifeguardChair,
     addLounger,
     addPlant,
     addPoolsideTable,
+    addShowerColumn,
     addSpaStool,
     addTowelStand,
 } from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
-import { rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { facingAlong, turnsToMiddle } from '../seating';
 import { spiralOf, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { addCubicleRow, addPaceClockOn, addRaceFittings, municipalSides } from './bathRecipes';
 import { dreamPlaceArchetypes } from './dreamPlaces';
 import { addLightPanel, addPillar, dreamFinishOf } from './dreamRecipes';
 import { anyWay, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
 
-/** On the dry walk: a lounger left at an angle, a bench, a plant that has outlived everyone. */
+/**
+ * On the dry walk, in the corners: what a pool deck holds. A lifeguard's chair facing the water, a foot bath and
+ * a shower post at the way in, a kickboard rack, a lounger left at an angle, a bench, a plant that has outlived everyone.
+ */
 const leaveOnDryWalk = (context: ChunkContext): void => {
     const { size, random } = context;
+    const middle: Vec2 = [size / 2, size / 2];
     for (const [x, z] of [
         [1.2, 1.2],
         [size - 1.2, 1.2],
@@ -36,13 +47,18 @@ const leaveOnDryWalk = (context: ChunkContext): void => {
         [size - 1.2, size - 1.2],
     ] as Vec2[]) {
         const roll = random.next();
-        if (roll > 0.6 || !context.placement.claim(rectAround([x, z], 1.1))) continue;
+        if (roll > 0.75 || !context.placement.claim(rectAround([x, z], 1.1))) continue;
 
-        if (roll < 0.15) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.6));
-        else if (roll < 0.27) addBench(context, anyWay(random, [x, z]), random.range(1.4, 2));
-        else if (roll < 0.34) addSpaStool(context, anyWay(random, [x, z]));
-        else if (roll < 0.41) addTowelStand(context, anyWay(random, [x, z]));
-        else if (roll < 0.47) addPoolsideTable(context, anyWay(random, [x, z]));
+        const inward = facingAlong([middle[0] - x, middle[1] - z]);
+        if (roll < 0.12) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.6));
+        else if (roll < 0.22) addBench(context, anyWay(random, [x, z]), random.range(1.4, 2));
+        else if (roll < 0.28) addSpaStool(context, anyWay(random, [x, z]));
+        else if (roll < 0.34) addTowelStand(context, anyWay(random, [x, z]));
+        else if (roll < 0.4) addPoolsideTable(context, anyWay(random, [x, z]));
+        else if (roll < 0.5) addLifeguardChair(context, { position: [x, z], ...inward });
+        else if (roll < 0.58) addFootBath(context, { position: [x, z], ...inward }, 1.6);
+        else if (roll < 0.64) addShowerColumn(context, { position: [x, z], ...inward });
+        else if (roll < 0.7) addKickboardRack(context, { position: [x, z], ...inward });
         else addLounger(context, anyWay(random, [x, z]));
     }
 };
@@ -183,7 +199,7 @@ const addSlide = (
 
 /**
  * A tall tiled hall with a spiral stair round a pillar, and from its top a tube slide coiling down
- * into a deep pool. Nobody has ever come down it.
+ * into a splash pool as deep as a child's chest, a lifeguard's chair at its side. Nobody has ever come down it.
  */
 const slideHall: Archetype = {
     zone: 'poolrooms',
@@ -213,11 +229,15 @@ const slideHall: Archetype = {
         context.placement.reserve(rectAround(tower, 2));
         const pool = frame.rect([9.6, 14.2], [3.6, 12.4]);
         addPool(context, pool, {
-            depth: 1.8,
+            depth: 1.2,
             copingWidth: 0.4,
             ladders: [{ side: frame.endSide, along: middle }],
             finish: dreamFinishOf(context),
         });
+        // The attendant watches the run-out from beside it.
+        const chair = frame.point(12, 2.3);
+        if (context.placement.claim(rectAround(chair, 0.6)))
+            addLifeguardChair(context, { position: chair, turns: frame.facingAcross(1) });
         const hub = frame.point(7.6, middle);
         addSlide(
             context,
@@ -231,6 +251,96 @@ const slideHall: Archetype = {
         for (const along of [3, 8, 13])
             for (const across of [3, 13]) addLightPanel(context, frame.point(along, across), 0.7);
         addSkylight(context, rectAround(frame.point(11.9, middle), 1.4), { mullionSpacing: 0.9 });
+    },
+};
+
+/**
+ * A racing hall in the white tile: four lanes ruled with ropes, a block on the coping at each lane's start, backstroke
+ * flags a few strokes from each wall, a pace clock on the end wall and ladders at the finish. The ceiling stands high
+ * over a laylight, as FINA's seven metres of clear air asks. A spectators' bank of boards and a strip of changing cubicles
+ * stand along the sides, a lifeguard's chair by the water.
+ */
+const competitionHall: Archetype = {
+    zone: 'poolrooms',
+    label: 'Competition hall',
+    takesStairs: false,
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        context.raiseCeiling(random.pick([6.5, 7.5]));
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const lanes = 4;
+        const [length, width] = [11.6, lanes * 1.7];
+        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        addBacklitCeiling(context, expandRect(pool, 0.8), context.ceilingHeight, {
+            glass: 'backlitLaylight',
+            strength: 1.3,
+        });
+        addPool(context, pool, {
+            depth: random.pick([2, 2.2]),
+            copingWidth: 0.5,
+            laneCount: lanes,
+            ladders: [-1, 1].map((sign) => ({ side: frame.endSide, along: middle + sign * (width / 2 - 0.6) })),
+            finish: dreamFinishOf(context),
+        });
+        addRaceFittings(context, frame, { length, width, lanes, flags: true });
+        addPaceClockOn(context, frame.endSide, middle);
+        municipalSides(context, frame, { top: 'dreamFloor', side: 'dreamWall' });
+        for (const [sign, toward] of [
+            [1, -1],
+            [-1, 1],
+        ] as const) {
+            const chair = frame.point(middle - 1, middle + sign * (width / 2 + 1.5));
+            if (!context.placement.claim(rectAround(chair, 0.6))) continue;
+
+            addLifeguardChair(context, { position: chair, turns: frame.facingAcross(toward) });
+            break;
+        }
+        const rack = frame.point(size - 2.2, 0.5);
+        if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
+            addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
+    },
+};
+
+/**
+ * A bath hall as a Victorian town built it for its better-off: a long still pool lit by roof lights, a row of changing
+ * cubicles down each side, their doors onto the poolside and a gallery on top, a way left through each row, a board at
+ * the deep end.
+ */
+const cubicleBath: Archetype = {
+    zone: 'poolrooms',
+    label: 'Cubicle bath',
+    takesStairs: false,
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        context.raiseCeiling(6.5);
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const half = 2.1;
+        const pool = frame.rect([2, size - 2], [middle - half, middle + half]);
+        addPool(context, pool, {
+            depth: random.range(1.5, 1.9),
+            copingWidth: 0.4,
+            stepsFrom: frame.startSide,
+            ladders: [{ side: frame.endSide, along: middle }],
+            finish: dreamFinishOf(context),
+        });
+        for (const along of [4.4, 8, 11.6])
+            addSkylight(context, frame.rect([along - 1.2, along + 1.2], [middle - half, middle + half]), {
+                mullionSpacing: 0.8,
+            });
+        const board = frame.point(size - 1.2, middle);
+        if (random.chance(0.6) && context.placement.claim(rectAround(board, 0.5)))
+            addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) }, 1.4);
+        // Each row backs on a walk of its own, 2.2 m off the wall, and stops short of a doorway's line.
+        for (const facing of [1, -1] as const) {
+            const back = facing === 1 ? middle - half - 0.4 - 1.6 - 1.3 : middle + half + 0.4 + 1.6 + 1.3;
+            addCubicleRow(context, frame, { across: back, facing, gap: [middle - 1.6, middle + 1.6] });
+            const strip = frame.rect([0.6, size - 0.6], facing === 1 ? [back, back + 1.7] : [back - 1.7, back]);
+            if (context.clearOfStairs(strip)) addDropCeiling(context, strip, 3.1);
+        }
     },
 };
 
@@ -328,5 +438,7 @@ export const poolroomArchetypes = {
     skyBasin,
     slideHall,
     tiledQuarters,
+    competitionHall,
+    cubicleBath,
     ...dreamPlaceArchetypes,
 } satisfies Record<string, Archetype>;

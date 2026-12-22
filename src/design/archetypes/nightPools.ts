@@ -3,14 +3,26 @@ import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
-import { addBench, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
+import {
+    addBench,
+    addFootBath,
+    addLifeguardChair,
+    addShowerColumn,
+    addSpaStool,
+    addTowelStand,
+} from '../../construction/props/spaProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import { addCubicleRow } from './bathRecipes';
 import { nightPlaceArchetypes } from './nightPlaces';
 import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
 import { axisFrame, gridCenters, nudged, preferredAxis } from './recipes';
 
+/**
+ * A leisure lagoon at night: a pool of free shape, shallow where bathers wade in and deep at the far end, a
+ * lifeguard's chair on its deck, and where it is entered a foot bath and a shower post to rinse at.
+ */
 const nightLagoon: Archetype = {
     zone: 'nightPools',
     label: 'Night lagoon',
@@ -30,6 +42,14 @@ const nightLagoon: Archetype = {
             shape: 'varied',
         });
         glowFromBelow(context, pool, 2);
+        const chair = frame.point(middle + length / 4, middle + width / 2 + 1.6);
+        if (context.placement.claim(rectAround(chair, 0.6)))
+            addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
+        const rinse = frame.point(1.5, middle);
+        if (context.placement.claim(frame.rect([0.7, 2.3], [middle - 1.9, middle + 1.9]))) {
+            addFootBath(context, { position: rinse, turns: frame.facingAlong(1) }, 2);
+            addShowerColumn(context, { position: frame.point(1.3, middle - 1.6), turns: frame.facingAlong(1) });
+        }
         for (const along of [middle - length / 4, middle + length / 4]) {
             const opening = rectAround(frame.point(along, middle), 1.1);
             addSkylight(context, opening, { mullionSpacing: 0.75, beam: 'moonShaft' });
@@ -41,6 +61,10 @@ const nightLagoon: Archetype = {
     },
 };
 
+/**
+ * A bath hall in the manner of a Victorian town's: a long pool down a pointed vault, arcades either side and a
+ * lower aisle behind each with its row of changing cubicles, doors onto the poolside, and benches between the arches.
+ */
 const vaultedBaths: Archetype = {
     zone: 'nightPools',
     label: 'Vaulted baths',
@@ -82,9 +106,16 @@ const vaultedBaths: Archetype = {
             finish: darkFinish,
         });
         glowFromBelow(context, pool, 2);
-        // Benches in the aisles between the arches, facing the water, and a stool or a stand left by one.
+        // Cubicles against the outer wall of each aisle, a way left through them at the middle; benches between the
+        // arches in front, facing the water, and a stool or a stand left by one.
         for (const [index, aisle] of aisles.entries()) {
             const across = (aisle[0] + aisle[1]) / 2;
+            if (random.chance(0.7))
+                addCubicleRow(context, frame, {
+                    across: index === 0 ? 0.35 : size - 0.35,
+                    facing: index === 0 ? 1 : -1,
+                    gap: [middle - 1.6, middle + 1.6],
+                });
             const turns = frame.facingAcross(index === 0 ? 1 : -1);
             for (const along of gridCenters(size, 4)) {
                 if (!random.chance(0.4)) continue;

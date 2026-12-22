@@ -3,13 +3,11 @@ import { otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edg
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { polar } from '../../construction/elements/organic';
-import { addPlatform, stairsFootprint } from '../../construction/elements/platforms';
 import { addPool, addRoundPool, bathPoolFinishes } from '../../construction/elements/pool';
 import { addDome, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addBucket } from '../../construction/props/saunaProps';
-import { addChangingCabin } from '../../construction/props/serviceProps';
 import {
     addBench,
     addDivingBoard,
@@ -33,7 +31,7 @@ import {
     addWallSpout,
 } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectCenter, rectOf, subtractRects } from '../../shared/rect';
+import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
@@ -46,21 +44,12 @@ import {
     decorateWalls,
     furnishWalls,
     maybeDaylight,
+    municipalSides,
     placeAnimal,
     poolsideSeat,
 } from './bathRecipes';
 import { sideStrip } from './cityRecipes';
-import {
-    type AxisFrame,
-    axisFrame,
-    claimAgainstRoomWall,
-    gridCenters,
-    nudged,
-    preferredAxis,
-    randomTurns,
-    solidSides,
-    turnsToward,
-} from './recipes';
+import { axisFrame, gridCenters, nudged, preferredAxis, randomTurns, solidSides, turnsToward } from './recipes';
 
 /** Whether `rect` is free floor that nothing already stands on or needs kept open. */
 const isFree = (context: ChunkContext, rect: Rect): boolean =>
@@ -552,50 +541,6 @@ const swimHall: Archetype = {
         decorateWalls(context);
         furnishWalls(context);
     },
-};
-
-/**
- * The sides of a municipal pool hall: on one long wall a spectator deck of boards raised on a platform, up a few
- * steps from the end, with parents' benches along its rail, and on the other a low strip of changing cabins and a
- * bench under a lowered ceiling. Each is left out where a doorway or stair takes its floor.
- */
-const municipalSides = (context: ChunkContext, frame: AxisFrame): void => {
-    const { size, random } = context;
-    const [deckSide, changingSide] = random.shuffle([...frame.acrossSides]);
-    const deck = sideStrip(context, deckSide, 2.2, [3.4, size - 3.4], 0.3);
-    const height = 0.8;
-    const steps = { side: frame.startSide, width: 1.4 } as const;
-    const approach = stairsFootprint(deck, height, steps, 1);
-    if (
-        context.placement.isFree(expandRect(deck, 0.5)) &&
-        context.isClear(expandRect(deck, 0.5)) &&
-        context.placement.isFree(approach) &&
-        context.clearOfStairs(expandRect(deck, 1.5))
-    ) {
-        addPlatform(context, deck, { height, material: 'pineWood', sideMaterial: 'plasterWall', stairs: [steps] });
-        context.placement.reserve(approach);
-        const bench: Vec2 = rectCenter(deck);
-        addBench(
-            context,
-            {
-                position: bench,
-                turns: deckSide === frame.acrossSides[0] ? frame.facingAcross(1) : frame.facingAcross(-1),
-                elevation: height,
-            },
-            3,
-        );
-    }
-    const strip = sideStrip(context, changingSide, 1.9, [2, size - 2], 0.1);
-    if (!context.placement.isFree(strip) || !context.isClear(strip) || !context.clearOfStairs(strip)) return;
-
-    addDropCeiling(context, strip, 2.7);
-    const wall = rectOf(0, 0, size, size);
-    for (const offset of [-4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) {
-        if (!random.chance(0.8)) continue;
-
-        const cabin = claimAgainstRoomWall(context, wall, changingSide, [1.1, 1.3], 0, offset);
-        if (cabin) addChangingCabin(context, cabin);
-    }
 };
 
 /** Lion's heads along every solid wall, each where the floor before it and its stretch of wall are free. */

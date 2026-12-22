@@ -1123,6 +1123,64 @@ export const addStartingBlock = (context: ChunkContext, placement: PropPlacement
         context.addBoxCollider({ x0: -0.32, z0: -0.37, x1: 0.32, z1: 0.32 });
     });
 
+/**
+ * Backstroke flags across a pool along x, their origin on the deck at the middle: a line pulled taut between two
+ * poles `span` apart, a string of red and white pennants hanging from it for a swimmer on their back to count
+ * strokes by.
+ */
+export const addBackstrokeFlags = (context: ChunkContext, placement: PropPlacement, span: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [line, drop] = [2.4, 0.38];
+        for (const x of [-span / 2, span / 2]) {
+            mesh.cylinder('metalDark', [x, 0], 0.07, [0, 0.03], { segments: 10 });
+            mesh.tube('chrome', [x, 0, 0], [x, line + 0.1, 0], 0.024, 8);
+            mesh.sphere('chrome', [x, line + 0.1, 0], 0.03, 6);
+            context.addCircleCollider([x, 0], 0.06);
+        }
+        mesh.tube('toyWhite', [-span / 2, line, 0], [span / 2, line, 0], 0.006, 4);
+        const flags = Math.floor(span / 0.3);
+        for (let flag = 0; flag < flags; flag++) {
+            const x = -span / 2 + 0.3 + flag * ((span - 0.6) / (flags - 1));
+            const colour = flag % 2 ? 'toyWhite' : 'toyRed';
+            for (const normal of [1, -1] as const)
+                mesh.triangle(
+                    colour,
+                    [
+                        [x - 0.15, line, 0],
+                        [x + 0.15, line, 0],
+                        [x, line - drop, 0],
+                    ],
+                    [0, 0, normal],
+                );
+        }
+    });
+
+/**
+ * A pace clock on a wall facing +z, its origin the dial's centre: a white face the width of two hands, sixty ticks
+ * round its rim and a red and a black hand, as a swimmer reads the interval at the end of a lane.
+ */
+export const addPaceClock = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.ellipsoid('plasticWhite', [0, 0, 0.03], [0.34, 0.34, 0.02], [0, 1, 0], 0, 16);
+        mesh.torus('metalDark', [0, 0, 0.04], 0.34, 0.02, { axis: 'z' });
+        for (let tick = 0; tick < 60; tick++) {
+            const angle = (tick / 60) * Math.PI * 2;
+            const long = tick % 5 === 0;
+            const reach = long ? 0.26 : 0.29;
+            mesh.orientedBox(
+                'metalDark',
+                [Math.sin(angle) * reach, Math.cos(angle) * reach, 0.052],
+                [long ? 0.02 : 0.008, long ? 0.1 : 0.05, 0.004],
+                [0, 0, -angle],
+            );
+        }
+        mesh.orientedBox('metalDark', [0, 0, 0.058], [0.016, 0.46, 0.004], [0, 0, random.range(0, Math.PI * 2)]);
+        mesh.orientedBox('plasticRed', [0, 0, 0.064], [0.008, 0.56, 0.004], [0, 0, random.range(0, Math.PI * 2)]);
+        mesh.sphere('metalDark', [0, 0, 0.068], 0.025, 8);
+    });
+
 /** A diving board reaching out over the water at +z from a pedestal, springy and a little worn. */
 export const addDivingBoard = (context: ChunkContext, placement: PropPlacement, reach = 1.8): void =>
     context.withFrame(placement, () => {

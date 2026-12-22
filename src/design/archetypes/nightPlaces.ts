@@ -5,11 +5,10 @@ import { addSkylight } from '../../construction/elements/structure';
 import { addChangingCabin, addLockerBank } from '../../construction/props/serviceProps';
 import {
     addBench,
-    addLaneRope,
+    addKickboardRack,
     addLifeguardChair,
     addPlant,
     addSpaStool,
-    addStartingBlock,
     addStoneLantern,
     addTowelStand,
 } from '../../construction/props/spaProps';
@@ -19,7 +18,7 @@ import type { Vec2 } from '../../types/geometry';
 import { facingAlong } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { placeAnimal } from './bathRecipes';
+import { addPaceClockOn, addRaceFittings, placeAnimal } from './bathRecipes';
 import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
 import { axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
 
@@ -185,7 +184,11 @@ const sunkenCabins: Archetype = {
     },
 };
 
-/** Lap lanes by night: four dark lanes ruled with ropes, starting blocks at one end, the lights below the water on. */
+/**
+ * Lap lanes by night, as a training pool keeps them: four dark lanes of 1.8 m ruled with ropes, a block on the coping
+ * at the start of each, backstroke flags across the water near either end, a pace clock on the end wall and a rack of
+ * kickboards, the lights below the water on.
+ */
 const nightLanes: Archetype = {
     zone: 'nightPools',
     label: 'Lap lanes',
@@ -195,34 +198,25 @@ const nightLanes: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         const lanes = 4;
-        const [length, width] = [random.range(11, 12.4), lanes * 1.3];
+        const [length, width] = [random.range(11, 12.4), lanes * 1.8];
         const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
         addPool(context, pool, {
             depth: random.range(1.5, 2),
             copingWidth: 0.5,
             laneCount: lanes,
             stepsFrom: frame.endSide,
+            ladders: [{ side: frame.endSide, along: middle - width / 2 + 0.6 }],
             finish: darkFinish,
         });
         glowFromBelow(context, pool, 3);
-        for (let rope = 1; rope < lanes; rope++)
-            addLaneRope(
-                context,
-                {
-                    position: frame.point(middle, middle - width / 2 + (rope * width) / lanes),
-                    turns: frame.axis === 'x' ? 0 : 1,
-                    elevation: worldConfig.waterLevel,
-                },
-                length - 1.4,
-            );
-        for (let lane = 0; lane < lanes; lane++) {
-            const at = frame.point(middle - length / 2 - 1.1, middle - width / 2 + ((lane + 0.5) * width) / lanes);
-            if (random.chance(0.85) && context.placement.claim(rectAround(at, 0.45)))
-                addStartingBlock(context, { position: at, turns: frame.facingAlong(1) });
-        }
+        addRaceFittings(context, frame, { length, width, lanes, flags: true });
+        addPaceClockOn(context, frame.endSide, middle);
         const chair = frame.point(middle, middle + width / 2 + 1.5);
-        if (context.placement.claim(rectAround(chair, 0.8)))
+        if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
+        const rack = frame.point(size - 2.2, 0.5);
+        if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
+            addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
         loungersAlong(context, frame, middle - width / 2 - 1.8, 1);
         cornerLitter(context);
     },

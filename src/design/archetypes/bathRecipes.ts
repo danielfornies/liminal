@@ -1,28 +1,35 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { type BacklitGlass, letDaylightIn } from '../../construction/elements/backlit';
+import { addPlatform, stairsFootprint } from '../../construction/elements/platforms';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
 import { type PlanRoom, roomCentre } from '../../construction/floorPlan';
 import { addFlushLight } from '../../construction/props/grandProps';
 import { addBucket, addSaunaStove, addTieredBenches } from '../../construction/props/saunaProps';
+import { addChangingCabin } from '../../construction/props/serviceProps';
 import {
+    addBackstrokeFlags,
     addBench,
+    addLaneRope,
     addLounger,
+    addPaceClock,
     addPlant,
     addPoolsideTable,
     addShowerColumn,
     addSlipperRack,
     addSpaStool,
+    addStartingBlock,
     addTowelStand,
     addWallSpout,
 } from '../../construction/props/spaProps';
-import { muralMaterials } from '../../materials/materialCatalog';
+import { type MaterialKey, muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { oppositeSide, sides } from '../../types/world';
 import { pieceOf } from '../artworks';
+import { worldConfig } from '../worldConfig';
 import { sideStrip } from './cityRecipes';
 import { backWallOf, doorSidesOf, roomShape } from './planRecipes';
 import {
@@ -417,4 +424,132 @@ export const poolsideSeat = (context: ChunkContext, pool: Rect, side: Side): voi
 
     if (random.chance(0.6)) addSpaStool(context, { position: at, turns: randomTurns(random) });
     else addPoolsideTable(context, { position: at, turns: randomTurns(random) });
+};
+
+/**
+ * The sides of a municipal pool hall: on one long wall a spectator deck of boards raised on a platform, up a few
+ * steps from the end, with parents' benches along its rail, and on the other a low strip of changing cabins and a
+ * bench under a lowered ceiling. Each is left out where a doorway or stair takes its floor. The deck is boards
+ * unless `materials` says otherwise.
+ */
+export const municipalSides = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    materials: { top: MaterialKey; side: MaterialKey } = { top: 'pineWood', side: 'plasterWall' },
+): void => {
+    const { size, random } = context;
+    const [deckSide, changingSide] = random.shuffle([...frame.acrossSides]);
+    const deck = sideStrip(context, deckSide, 2.2, [3.4, size - 3.4], 0.3);
+    const height = 0.8;
+    const steps = { side: frame.startSide, width: 1.4 } as const;
+    const approach = stairsFootprint(deck, height, steps, 1);
+    if (
+        context.placement.isFree(expandRect(deck, 0.5)) &&
+        context.isClear(expandRect(deck, 0.5)) &&
+        context.placement.isFree(approach) &&
+        context.clearOfStairs(expandRect(deck, 1.5))
+    ) {
+        addPlatform(context, deck, { height, material: materials.top, sideMaterial: materials.side, stairs: [steps] });
+        context.placement.reserve(approach);
+        const bench: Vec2 = rectCenter(deck);
+        addBench(
+            context,
+            {
+                position: bench,
+                turns: deckSide === frame.acrossSides[0] ? frame.facingAcross(1) : frame.facingAcross(-1),
+                elevation: height,
+            },
+            3,
+        );
+    }
+    const strip = sideStrip(context, changingSide, 1.9, [2, size - 2], 0.1);
+    if (!context.placement.isFree(strip) || !context.isClear(strip) || !context.clearOfStairs(strip)) return;
+
+    addDropCeiling(context, strip, 2.7);
+    const wall = rectOf(0, 0, size, size);
+    for (const offset of [-4.8, -3.6, -2.4, 2.4, 3.6, 4.8]) {
+        if (!random.chance(0.8)) continue;
+
+        const cabin = claimAgainstRoomWall(context, wall, changingSide, [1.1, 1.3], 0, offset);
+        if (cabin) addChangingCabin(context, cabin);
+    }
+};
+
+/**
+ * A row of changing cubicles along a pool hall `across` metres in, their backs to the walk behind and their doors
+ * onto the pool as `facing` says, as a Victorian bath lines its sides. A gap of `gap` along the row lets a way cross it.
+ */
+export const addCubicleRow = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { across, facing, gap }: { across: number; facing: 1 | -1; gap: Vec2 },
+): void => {
+    const { size, random } = context;
+    const [front, back] = facing === 1 ? [across + 1.3, across] : [across, across - 1.3];
+    for (let along = 1.2; along < size - 1.2; along += 1.15) {
+        if (along + 0.55 > gap[0] && along - 0.55 < gap[1]) continue;
+        if (random.chance(0.08) || !context.placement.claim(frame.rect([along - 0.55, along + 0.55], [back, front])))
+            continue;
+
+        addChangingCabin(
+            context,
+            { position: frame.point(along, across), turns: frame.facingAcross(facing) },
+            1.1,
+            1.3,
+        );
+    }
+};
+
+/**
+ * What a racing pool is ruled with, its length along the frame and its `lanes` across `width`, centred in the chunk: a
+ * rope down each line between lanes, a starting block on the coping at the start end of each, and with `flags`
+ * the backstroke flags across the pool near each end.
+ */
+export const addRaceFittings = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { length, width, lanes, flags = false }: { length: number; width: number; lanes: number; flags?: boolean },
+): void => {
+    const { random, size } = context;
+    const middle = size / 2;
+    for (let rope = 1; rope < lanes; rope++)
+        addLaneRope(
+            context,
+            {
+                position: frame.point(middle, middle - width / 2 + (rope * width) / lanes),
+                turns: frame.axis === 'x' ? 0 : 1,
+                elevation: worldConfig.waterLevel,
+            },
+            length - 1.4,
+        );
+    for (let lane = 0; lane < lanes; lane++) {
+        if (!random.chance(0.85)) continue;
+
+        const across = middle - width / 2 + ((lane + 0.5) * width) / lanes;
+        addStartingBlock(context, {
+            position: frame.point(middle - length / 2 - 0.3, across),
+            turns: frame.facingAlong(1),
+            elevation: 0.03,
+        });
+    }
+    if (!flags) return;
+
+    const span = width + 2;
+    for (const along of [middle - length / 2 + 2.5, middle + length / 2 - 2.5]) {
+        const [x, z] = frame.point(along, middle);
+        context.placement.reserve(
+            frame.rect([along - 0.2, along + 0.2], [middle - span / 2 - 0.2, middle + span / 2 + 0.2]),
+        );
+        addBackstrokeFlags(context, { position: [x, z], turns: frame.axis === 'x' ? 1 : 0 }, span);
+    }
+};
+
+/** A pace clock high on the solid wall at `side`, at `along` metres, facing into the room; nothing where the wall is open. */
+export const addPaceClockOn = (context: ChunkContext, side: Side, along: number): void => {
+    if (!solidSides(context).includes(side)) return;
+
+    const height = Math.min(context.ceilingHeight - 1, 3.4);
+    const [x, , z] = wallFacePoint(side, along, height);
+    const [nx, , nz] = wallFaceNormal(side);
+    addPaceClock(context, { position: [x, z], turns: turnsToward([nx, nz]), elevation: height });
 };
