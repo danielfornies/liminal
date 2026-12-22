@@ -2,7 +2,7 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
 import { type PhotoName, photoCatalog } from './photoCatalog';
-import type { Texel } from './TexelCanvas';
+import type { Texel, TexelCanvas } from './TexelCanvas';
 
 /** The pixels of a decoded image, RGBA8, its bottom row first. */
 export type DecodedImage = { columns: number; rows: number; pixels: Uint8ClampedArray };
@@ -53,6 +53,7 @@ const stride = 8;
  */
 export class SurfacePhoto {
     readonly mean: { color: Rgb; roughness: number; occlusion: number };
+    private coarser?: SurfacePhoto;
 
     private constructor(
         readonly meters: number,
@@ -68,6 +69,33 @@ export class SurfacePhoto {
             roughness: sums[6] / count,
             occlusion: sums[7] / count,
         };
+    }
+
+    /**
+     * This photograph as texels `texelMeters` across see it: halved, pixels averaged in fours, until its pixels
+     * are no less than half a texel, so its finest detail blurs away rather than shimmering as noise.
+     */
+    seenAt(texelMeters: number): SurfacePhoto {
+        if ((this.meters / this.columns) * 2 >= texelMeters || this.columns < 8 || this.rows < 8) return this;
+
+        this.coarser ??= this.halved();
+        return this.coarser.seenAt(texelMeters);
+    }
+
+    private halved(): SurfacePhoto {
+        const [columns, rows] = [this.columns >> 1, this.rows >> 1];
+        const data = new Uint8Array(columns * rows * stride);
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                const at = (dx: number, dy: number) => ((row * 2 + dy) * this.columns + column * 2 + dx) * stride;
+                const corners = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                for (let channel = 0; channel < stride; channel++) {
+                    const sum = corners.reduce((total, corner) => total + this.data[corner + channel], 0);
+                    data[(row * columns + column) * stride + channel] = Math.round(sum / 4);
+                }
+            }
+        }
+        return new SurfacePhoto(this.meters, columns, rows, data);
     }
 
     /** A photograph `meters` across from its three images, as {@link decodePhotoImages} reads them. */
@@ -129,13 +157,20 @@ export class MissingPhoto extends Error {
 const loaded = new Map<PhotoName, SurfacePhoto>();
 const loading = new Map<PhotoName, Promise<void>>();
 
-/** The photograph `name`, or a {@link MissingPhoto} thrown for the bake to load it first. */
-export const photo = (name: PhotoName): SurfacePhoto => {
+/**
+ * The photograph `name` as texels `texelMeters` across see it (see {@link SurfacePhoto.seenAt}), or a
+ * {@link MissingPhoto} thrown for the bake to load it first.
+ */
+export const photo = (name: PhotoName, texelMeters: number): SurfacePhoto => {
     const found = loaded.get(name);
     if (!found) throw new MissingPhoto(name);
 
-    return found;
+    return found.seenAt(texelMeters);
 };
+
+/** The metres across the largest texel of `canvas` when it covers `meters`. */
+export const texelMetersOf = (canvas: TexelCanvas, meters: Vec2): number =>
+    Math.max(meters[0] / canvas.columns, meters[1] / canvas.rows);
 
 /** Loads the photograph `name` for {@link photo} to find, once in each worker. */
 export const loadPhoto = (name: PhotoName): Promise<void> => {
@@ -190,6 +225,8 @@ export type ScatterOptions = {
     patch?: number;
     /** Whether the patches are turned, as on the ground, or only shifted, for bark whose furrows run along `v`. */
     turned?: boolean;
+    /** The canvas the photograph is laid over, to read it as its texels see it. */
+    canvas: TexelCanvas;
 };
 
 /**
@@ -197,8 +234,8 @@ export type ScatterOptions = {
  * own way, turned too unless it has a grain, and blended into the next, so its own repeat never shows: `at`
  * says what it shows at a point of the texture, in a sample shared from one call to the next.
  */
-export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned = true }: ScatterOptions) => {
-    const surface = photo(name);
+export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned = true, canvas }: ScatterOptions) => {
+    const surface = photo(name, texelMetersOf(canvas, meters));
     const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
     const sample = photoTexel();
     const blended = photoTexel();

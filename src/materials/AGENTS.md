@@ -2,7 +2,7 @@
 
 Every surface in the world is a recipe in `catalog/*.ts`, spread into one table, `materialCatalog`. Builders,
 props and zones name a material only by its `MaterialKey`, so `tsc` catches a key that does not exist.
-Textures are generated procedurally. Wood, grounds, bark, rock, concrete and asphalt take their detail from
+Textures are generated procedurally. Wood, grounds, bark, stone, concrete and asphalt take their detail from
 photographs of the real thing, laid by the generators at their real size (see Photographs).
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
@@ -89,7 +89,7 @@ needs, since each one costs on every pixel it covers:
 
 ## Photographs
 
-Wood, grounds, bark, rock, concrete and asphalt look real because they are: their grain, needles, pebbles
+Wood, grounds, bark, stone, concrete and asphalt look real because they are: their grain, needles, pebbles
 and pores come from CC0 photographs of real surfaces from Poly Haven, each listed in
 `textures/photoCatalog.ts` with the metres it covers. The generator still draws the layout, so seeded variety stays:
 
@@ -97,8 +97,10 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
   `weatheredWood`, its grain along the board. Floors with a `length` are butted end to end;
 - a ground or bark (`photoGroundTexture`) lays its photograph in patches, each shifted its own way, turned
   too unless it has a grain (bark), and blended into the next, so the photograph's own repeat never shows;
-- rock, concrete and asphalt keep their own generators' stains, joints, cracks and puddles, and
-  `overlayPhoto` lays a photograph's pores and fissures over them;
+- rock, bedded strata, cut stone, setts, concrete, asphalt and soil keep their own generators' stains,
+  joints, cracks and puddles, and `overlayPhoto` lays a photograph's pores and fissures over them;
+- a photograph is read as the texture's texels see it (`photo(name, texelMeters)`): it is halved until
+  its pixels are no smaller than half a texel, so detail too fine to draw blurs rather than shimmers;
 - `paintPhoto` tones the photograph to the material's `color` and roughness, keeping its variation, and
   lends its normal map to the texture's (`Texel.tilt`).
 

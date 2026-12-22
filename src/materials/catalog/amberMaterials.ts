@@ -38,7 +38,7 @@ const textures = {
     amberWood: laidAt([2.4, 1.2], (meters) =>
         plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16, length: 1.2, meters }),
     ),
-    amberSand: recipe(() => courseStoneTexture({ seed: 8040, color: hex('#b58f5e') })),
+    amberSand: laidAt([3.6, 2.4], (meters) => courseStoneTexture({ seed: 8040, color: hex('#b58f5e'), meters })),
     amberSandFloor: tiles({
         seed: 8041,
         size: 512,
@@ -52,7 +52,9 @@ const textures = {
         brightnessJitter: 0.07,
         grime: 0.12,
     }),
-    amberDarkStone: recipe(() => courseStoneTexture({ seed: 8042, color: hex('#4a3a2e'), courses: 4 })),
+    amberDarkStone: laidAt([3.6, 2.4], (meters) =>
+        courseStoneTexture({ seed: 8042, color: hex('#4a3a2e'), courses: 4, meters }),
+    ),
     amberBasaltFloor: tiles({
         seed: 8043,
         size: 512,
@@ -94,7 +96,7 @@ export const amberMaterials = {
         patches: { cover: 0.09, meters: 1.4, amount: 0.35 },
     },
     amberWood: { kind: 'standard', ...textures.amberWood, footstep: 'wood' },
-    amberSand: { kind: 'standard', textures: textures.amberSand, repeatMeters: [3.6, 2.4] },
+    amberSand: { kind: 'standard', ...textures.amberSand },
     amberSandFloor: {
         kind: 'standard',
         textures: textures.amberSandFloor,
@@ -102,7 +104,7 @@ export const amberMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.35 },
     },
-    amberDarkStone: { kind: 'standard', textures: textures.amberDarkStone, repeatMeters: [3.6, 2.4] },
+    amberDarkStone: { kind: 'standard', ...textures.amberDarkStone },
     amberBasaltFloor: {
         kind: 'standard',
         textures: textures.amberBasaltFloor,

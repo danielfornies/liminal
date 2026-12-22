@@ -12,8 +12,12 @@ const canyonSandSurface = () =>
     photoGroundTexture({ seed: 163, color: hex('#b98058'), meters: canyonSandMeters, ground: 'sand' });
 
 const textures = {
-    canyonRock: recipe(() => strataTexture({ seed: 161, color: hex('#b06a3c'), band: hex('#7c3a22'), beds: 9 })),
-    canyonRockPale: recipe(() => strataTexture({ seed: 162, color: hex('#c99a6c'), band: hex('#a0603a'), beds: 6 })),
+    canyonRock: laidAt([6, 4.5], (meters) =>
+        strataTexture({ seed: 161, color: hex('#b06a3c'), band: hex('#7c3a22'), beds: 9, meters }),
+    ),
+    canyonRockPale: laidAt([5, 3.5], (meters) =>
+        strataTexture({ seed: 162, color: hex('#c99a6c'), band: hex('#a0603a'), beds: 6, meters }),
+    ),
     canyonSand: recipe(canyonSandSurface),
     caveRock: laidAt([4, 3], (meters) =>
         caveRockTexture({ seed: 164, color: hex('#55504a'), stain: hex('#3a2f26'), wetness: 0.35, pits: 0.2, meters }),
@@ -24,8 +28,12 @@ const textures = {
     caveFloor: laidAt([2.2, 2.2], (meters) =>
         photoGroundTexture({ seed: 166, color: hex('#4a4540'), meters, ground: 'gravel' }),
     ),
-    canyonRockViolet: recipe(() => strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8 })),
-    canyonRockBuff: recipe(() => strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11 })),
+    canyonRockViolet: laidAt([6, 4.5], (meters) =>
+        strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8, meters }),
+    ),
+    canyonRockBuff: laidAt([5, 3.8], (meters) =>
+        strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11, meters }),
+    ),
     caveLimestone: laidAt([4, 3], (meters) =>
         caveRockTexture({ seed: 753, color: hex('#b4ab96'), stain: hex('#8a6a46'), wetness: 0.5, pits: 0.05, meters }),
     ),
@@ -71,8 +79,8 @@ const canyonSand = {
 
 /** Bare rock: sandstone canyons cut by water long gone, and the dark, wet stone of caves. */
 export const rockMaterials = {
-    canyonRock: { kind: 'standard', textures: textures.canyonRock, repeatMeters: [6, 4.5], normalScale: 1.4 },
-    canyonRockPale: { kind: 'standard', textures: textures.canyonRockPale, repeatMeters: [5, 3.5], normalScale: 1.3 },
+    canyonRock: { kind: 'standard', ...textures.canyonRock, normalScale: 1.4 },
+    canyonRockPale: { kind: 'standard', ...textures.canyonRockPale, normalScale: 1.3 },
     canyonSand,
     canyonSandFringe: fringe(canyonSand, canyonSandSurface, 8234),
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
@@ -97,11 +105,10 @@ export const rockMaterials = {
     },
     canyonRockViolet: {
         kind: 'standard',
-        textures: textures.canyonRockViolet,
-        repeatMeters: [6, 4.5],
+        ...textures.canyonRockViolet,
         normalScale: 1.4,
     },
-    canyonRockBuff: { kind: 'standard', textures: textures.canyonRockBuff, repeatMeters: [5, 3.8], normalScale: 1.3 },
+    canyonRockBuff: { kind: 'standard', ...textures.canyonRockBuff, normalScale: 1.3 },
     caveLimestone: {
         kind: 'standard',
         ...textures.caveLimestone,

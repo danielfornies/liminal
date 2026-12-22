@@ -76,8 +76,8 @@ const textures = {
     blockStreaked: recipe(() =>
         streakedConcreteTexture({ seed: 7134, color: hex('#4a4d52'), stain: hex('#07080a'), amount: 1, joints: 2 }),
     ),
-    sewerCobble: recipe(() =>
-        cobbleTexture({ seed: 7135, color: hex('#3c3d36'), stones: 10, wetness: 0.9, moss: 0.9 }),
+    sewerCobble: laidAt([2.5, 2.5], (meters) =>
+        cobbleTexture({ seed: 7135, color: hex('#3c3d36'), stones: 10, wetness: 0.9, moss: 0.9, meters }),
     ),
     sewerSlab: recipe(() =>
         streakedConcreteTexture({ seed: 7136, color: hex('#5a5c52'), stain: hex('#1a1d12'), amount: 0.9, joints: 4 }),
@@ -190,8 +190,7 @@ export const sprawlMaterials = {
     blockPanelBlue: { kind: 'standard', textures: textures.blockPanelBlue, repeatMeters: [3, 6] },
     sewerCobble: {
         kind: 'standard',
-        textures: textures.sewerCobble,
-        repeatMeters: [2.5, 2.5],
+        ...textures.sewerCobble,
         reflection: { intensity: 0.7 },
         normalScale: 1.3,
         footstep: 'gravel',

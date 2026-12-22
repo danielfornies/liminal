@@ -70,9 +70,11 @@ const textures = {
         boardFormedConcreteTexture({ seed: 58, color: hex('#8e8b84'), boards: 4, meters }),
     ),
     grimeConcrete: recipe(() => plasterTexture({ seed: 59, color: hex('#55534f') })),
-    cobbleStreet: recipe(() => cobbleTexture({ seed: 7101, color: hex('#5b5d62'), wetness: 0.75, moss: 0.3 })),
-    cobbleAlley: recipe(() =>
-        cobbleTexture({ seed: 7102, color: hex('#4a4540'), stones: 12, wetness: 0.9, moss: 0.6 }),
+    cobbleStreet: laidAt([3, 3], (meters) =>
+        cobbleTexture({ seed: 7101, color: hex('#5b5d62'), wetness: 0.75, moss: 0.3, meters }),
+    ),
+    cobbleAlley: laidAt([3, 3], (meters) =>
+        cobbleTexture({ seed: 7102, color: hex('#4a4540'), stones: 12, wetness: 0.9, moss: 0.6, meters }),
     ),
     herringboneRed: recipe(() =>
         herringboneTexture({
@@ -257,8 +259,7 @@ export const cityMaterials = {
     /** Setts: the street of an older town than the one built over it. */
     cobbleStreet: {
         kind: 'standard',
-        textures: textures.cobbleStreet,
-        repeatMeters: [3, 3],
+        ...textures.cobbleStreet,
         reflection: { intensity: 0.9 },
         normalScale: 1.2,
         puddles: true,
@@ -266,8 +267,7 @@ export const cityMaterials = {
     },
     cobbleAlley: {
         kind: 'standard',
-        textures: textures.cobbleAlley,
-        repeatMeters: [3, 3],
+        ...textures.cobbleAlley,
         reflection: { intensity: 1 },
         normalScale: 1.3,
         puddles: true,

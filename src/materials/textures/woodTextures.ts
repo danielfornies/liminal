@@ -2,7 +2,15 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
 import type { WoodPhoto } from './photoCatalog';
-import { fittedTo, type PhotoTexel, paintPhoto, photo, photoTexel, type SurfacePhoto } from './surfacePhotos';
+import {
+    fittedTo,
+    type PhotoTexel,
+    paintPhoto,
+    photo,
+    photoTexel,
+    type SurfacePhoto,
+    texelMetersOf,
+} from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 /**
@@ -53,10 +61,11 @@ const sampleBoard = (
 
 /** Solid wood, a tabletop or a cabinet's side, its grain running along `u`. */
 export const woodTexture = ({ seed, color, meters, contrast = 0.18, wood = 'oak', size = 512 }: WoodOptions) => {
-    const grain = photo(wood);
+    const canvas = new TexelCanvas(size);
+    const grain = photo(wood, texelMetersOf(canvas, meters));
     const sample = photoTexel();
     const [fitU, fitV] = meters.map((length) => fittedTo(length, grain));
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v }) => {
             sampleBoard(grain, sample, u * meters[0] * fitU, v * meters[1] * fitV, seed);
             paintPhoto(texel, grain, sample, { color, roughness: 0.55, contrast: grainOf(contrast) });
@@ -85,13 +94,14 @@ export const plankTexture = ({
     gap?: number;
     length?: number;
 }): TextureSet => {
-    const grain = photo(wood);
+    const canvas = new TexelCanvas(size);
+    const grain = photo(wood, texelMetersOf(canvas, meters));
     const sample = photoTexel();
     const [lengthMeters, widthMeters] = meters;
     const fit = fittedTo(lengthMeters, grain);
     const pieces = length ? Math.max(1, Math.round(lengthMeters / length)) : 1;
     const pieceMeters = lengthMeters / pieces;
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v }) => {
             const board = Math.floor(v * boards);
             const local = (v * boards) % 1;
@@ -127,10 +137,11 @@ export const parquetTexture = ({
     wood = 'oak',
     size = 512,
 }: WoodOptions & { laid: 'chevron' | 'herringbone'; pairs?: number }): TextureSet => {
-    const grain = photo(wood);
+    const canvas = new TexelCanvas(size);
+    const grain = photo(wood, texelMetersOf(canvas, meters));
     const sample = photoTexel();
     const [cellU, cellV] = [meters[0] / pairs, meters[1] / pairs];
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v }) => {
             const [column, row] = [Math.floor(u * pairs), Math.floor(v * pairs)];
             const [localU, localV] = [(u * pairs) % 1, (v * pairs) % 1];
@@ -183,11 +194,12 @@ export const panellingTexture = ({
     wood = 'oak',
     size = 512,
 }: WoodOptions): TextureSet => {
-    const grain = photo(wood);
+    const canvas = new TexelCanvas(size);
+    const grain = photo(wood, texelMetersOf(canvas, meters));
     const sample = photoTexel();
     const boards = 6;
     const fit = fittedTo(meters[1], grain);
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v }) => {
             const board = Math.floor(u * boards);
             const local = (u * boards) % 1;

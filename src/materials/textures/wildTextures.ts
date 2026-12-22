@@ -3,9 +3,13 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas } from './TexelCanvas';
 
 type Options = { seed: number; color: Rgb; size?: number };
+
+/** For a generator that lays a photograph: the metres it covers along `u` and `v`, as its `repeatMeters`. */
+type LaidOptions = Options & { meters: Vec2 };
 
 /** Pebbledash: a render thrown with small stones, flaking off in patches. Its stains are the material's `patches`. */
 export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
@@ -82,10 +86,12 @@ export const birchBarkTexture = ({ seed, color, size = 512 }: Options) => {
 };
 
 /** A bank of earth with roots in it: pale tangled strands over dark soil, small stones. */
-export const rootBankTexture = ({ seed, color, size = 512 }: Options) => {
+export const rootBankTexture = ({ seed, color, meters, size = 512 }: LaidOptions) => {
     const noise = new PeriodicNoise(seed);
     const root: Rgb = [0.36, 0.28, 0.2];
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const soil = scatteredPhoto({ seed, meters, photo: 'soil', canvas });
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const warp = noise.fractal(u, v, 3, 3) * 0.5;
             const strand = Math.abs(Math.sin((u * 7 + warp * 3 + v * 2.5) * Math.PI));
@@ -100,6 +106,7 @@ export const rootBankTexture = ({ seed, color, size = 512 }: Options) => {
             );
             texel.relief = 0.35 + Math.min(1, tangle) * 0.5 + stone * 0.15;
             texel.roughness = 0.95;
+            overlayPhoto(texel, soil, u, v, 1 - Math.min(1, tangle) * 0.7);
         })
         .toTextureSet(2.2);
 };
@@ -136,15 +143,18 @@ export const strawTexture = ({ seed, color, size = 256 }: Options) => {
 };
 
 /** Ploughed soil: furrows running across it, clods on the crests, a damp dark line in each trough. */
-export const furrowTexture = ({ seed, color, size = 512 }: Options) => {
+export const furrowTexture = ({ seed, color, meters, size = 512 }: LaidOptions) => {
     const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const soil = scatteredPhoto({ seed, meters, photo: 'soil', canvas });
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const wave = 0.5 + 0.5 * Math.sin((v * 8 + noise.fractal(u, v, 3, 3) * 0.4) * Math.PI * 2);
             const clod = hashUnit(seed, x >> 2, y >> 2) * noise.sample(u, v, 50);
             writeRgb(texel.color, color, 0.55 + wave * 0.5 + clod * 0.3);
             texel.relief = wave * 0.7 + clod * 0.3;
             texel.roughness = 0.97;
+            overlayPhoto(texel, soil, u, v);
         })
         .toTextureSet(2.2);
 };

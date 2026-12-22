@@ -1,10 +1,20 @@
 import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
-export type CobbleOptions = { seed: number; color: Rgb; stones?: number; wetness?: number; moss?: number };
+export type CobbleOptions = {
+    seed: number;
+    color: Rgb;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
+    stones?: number;
+    wetness?: number;
+    moss?: number;
+};
 
 /**
  * Granite setts as a street is paved with them: rounded stones of slightly different greys, crowded
@@ -23,7 +33,9 @@ export const cobbleTexture = (options: CobbleOptions, size = 512): TextureSet =>
             row + 0.2 + hashUnit(options.seed, 'z', c, r) * 0.6,
         ];
     };
-    const canvas = new TexelCanvas(size).paint((texel, { u, v }) => {
+    const canvas = new TexelCanvas(size);
+    const granite = scatteredPhoto({ seed: options.seed, meters: options.meters, photo: 'rock', patch: 0.6, canvas });
+    canvas.paint((texel, { u, v }) => {
         const [x, y] = [u * count, v * count];
         let nearest = 9;
         let second = 9;
@@ -49,6 +61,7 @@ export const cobbleTexture = (options: CobbleOptions, size = 512): TextureSet =>
         writeRgb(texel.color, mixRgb(joint, stone, dome));
         texel.relief = dome * 0.9 + owner * 0.1;
         texel.roughness = clamp(0.85 - wetness * 0.6 * dome, 0.1, 1);
+        overlayPhoto(texel, granite, u, v, dome * 0.8);
     });
     return canvas.toTextureSet(2.2);
 };

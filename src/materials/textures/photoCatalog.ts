@@ -19,6 +19,8 @@ export const photoCatalog = {
     gravel: { asset: 'gravel_floor_02', meters: 2 },
     /** Dry sand, trodden. */
     sand: { asset: 'dense_sand', meters: 1.8 },
+    /** Tilled earth, crumbled into clods. */
+    soil: { asset: 'farm_soil', meters: 2 },
     /** Weathered rock, pale, pitted and fissured. */
     rock: { asset: 'rock_boulder_dry', meters: 1.8 },
     /** Smooth cast concrete, its pores and blowholes open. */

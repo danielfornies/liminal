@@ -56,8 +56,9 @@ export const boardFormedConcreteTexture = ({
     size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
-    const concrete = scatteredPhoto({ seed, meters, photo: 'concrete', patch: 1.4 });
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const concrete = scatteredPhoto({ seed, meters, photo: 'concrete', patch: 1.4, canvas });
+    return canvas
         .paint((texel, { u, v }) => {
             const board = Math.floor(v * boards);
             const local = (v * boards) % 1;
@@ -109,6 +110,8 @@ export type StrataOptions = {
     beds?: number;
     /** How wet the rock is, from 0 (dry and dusty) to 1 (running with water): darker and glossier. */
     wetness?: number;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
     size?: number;
 };
 
@@ -116,9 +119,19 @@ export type StrataOptions = {
  * Bedded rock: layers of sediment laid one on another, each its own tone, wavering as they run and
  * crossed by cracks, so a cliff or a cave wall reads as stone that was laid down over ages, not cast.
  */
-export const strataTexture = ({ seed, color, band, beds = 7, wetness = 0, size = 512 }: StrataOptions): TextureSet => {
+export const strataTexture = ({
+    seed,
+    color,
+    band,
+    beds = 7,
+    wetness = 0,
+    meters,
+    size = 512,
+}: StrataOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const rock = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1.4, canvas });
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const waver = (noise.fractal(u, v, 2, 3) - 0.5) * 0.35 + (noise.sample(u, v, 6, 3) - 0.5) * 0.06;
             const depth = (v + waver / beds) * beds;
@@ -136,6 +149,7 @@ export const strataTexture = ({ seed, color, band, beds = 7, wetness = 0, size =
             writeRgb(texel.color, base, shade + (hashUnit(seed, x, y) - 0.5) * 0.04);
             texel.relief = 0.55 + (local - 0.5) * 0.25 - seam * 0.35 - crack * 0.45 + grain * 0.15;
             texel.roughness = Math.max(0.25, 0.9 - wetness * 0.35 - damp * 0.3);
+            overlayPhoto(texel, rock, u, v, 0.8);
         })
         .toTextureSet(2.2);
 };

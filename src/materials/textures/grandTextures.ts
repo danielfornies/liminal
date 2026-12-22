@@ -1,7 +1,9 @@
 import { smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 /** Regency stripes: wide and hair-thin bands of two inks, a faint watermark of silk between them. */
@@ -212,16 +214,21 @@ export const wovenTextileTexture = ({
 export const courseStoneTexture = ({
     seed,
     color,
+    meters,
     courses = 6,
     size = 512,
 }: {
     seed: number;
     color: Rgb;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
     courses?: number;
     size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const stone = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1, canvas });
+    return canvas
         .paint((texel, { u, v }) => {
             const course = Math.floor(v * courses);
             const local = (v * courses) % 1;
@@ -235,6 +242,7 @@ export const courseStoneTexture = ({
             writeRgb(texel.color, color, joint ? 0.45 : tone + grit * 0.08);
             texel.relief = joint ? 0 : 0.6 + grit * 0.3;
             texel.roughness = joint ? 0.95 : 0.7;
+            if (!joint) overlayPhoto(texel, stone, u, v, 0.6);
         })
         .toTextureSet(1.6);
 };

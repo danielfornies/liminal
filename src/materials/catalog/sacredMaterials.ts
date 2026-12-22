@@ -7,10 +7,21 @@ import { plankTexture } from '../textures/woodTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    gothicStone: recipe(() => courseStoneTexture({ seed: 9401, color: hex('#aaa59a'), courses: 5 })),
-    gothicSoot: recipe(() => courseStoneTexture({ seed: 9402, color: hex('#4d4946'), courses: 5 })),
-    gothicRuin: recipe(() => courseStoneTexture({ seed: 9403, color: hex('#7f7e70'), courses: 4 })),
-    gothicVault: recipe(() => courseStoneTexture({ seed: 9404, color: hex('#bdb8ac'), courses: 3 })),
+    gothicStone: laidAt([3.2, 2.4], (meters) =>
+        courseStoneTexture({ seed: 9401, color: hex('#aaa59a'), courses: 5, meters }),
+    ),
+    gothicSoot: laidAt([3.2, 2.4], (meters) =>
+        courseStoneTexture({ seed: 9402, color: hex('#4d4946'), courses: 5, meters }),
+    ),
+    gothicVaultSoot: laidAt([3.6, 3], (meters) =>
+        courseStoneTexture({ seed: 9402, color: hex('#4d4946'), courses: 5, meters }),
+    ),
+    gothicRuin: laidAt([3.2, 2.4], (meters) =>
+        courseStoneTexture({ seed: 9403, color: hex('#7f7e70'), courses: 4, meters }),
+    ),
+    gothicVault: laidAt([3.6, 3], (meters) =>
+        courseStoneTexture({ seed: 9404, color: hex('#bdb8ac'), courses: 3, meters }),
+    ),
     gothicFloor: tiles({
         seed: 9405,
         size: 512,
@@ -96,15 +107,14 @@ const leafCard = {
  */
 export const sacredMaterials = {
     /** Pale limestone, its soot-darkened and its ruined weathered kinds, and the vault over them. */
-    gothicStone: { kind: 'standard', textures: textures.gothicStone, repeatMeters: [3.2, 2.4], normalScale: 1.1 },
-    gothicSoot: { kind: 'standard', textures: textures.gothicSoot, repeatMeters: [3.2, 2.4], normalScale: 1.1 },
-    gothicRuin: { kind: 'standard', textures: textures.gothicRuin, repeatMeters: [3.2, 2.4], normalScale: 1.4 },
-    gothicVault: { kind: 'standard', textures: textures.gothicVault, repeatMeters: [3.6, 3], normalScale: 1 },
+    gothicStone: { kind: 'standard', ...textures.gothicStone, normalScale: 1.1 },
+    gothicSoot: { kind: 'standard', ...textures.gothicSoot, normalScale: 1.1 },
+    gothicRuin: { kind: 'standard', ...textures.gothicRuin, normalScale: 1.4 },
+    gothicVault: { kind: 'standard', ...textures.gothicVault, normalScale: 1 },
     gothicVaultSoot: {
         kind: 'standard',
-        textures: textures.gothicSoot,
+        ...textures.gothicVaultSoot,
         color: '#8a8480',
-        repeatMeters: [3.6, 3],
         normalScale: 1,
     },
     gothicFloor: {

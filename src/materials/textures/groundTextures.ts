@@ -21,9 +21,10 @@ export const asphaltTexture = ({
     wetness = 0,
 }: GroundOptions & { meters: Vec2; wetness?: number }) => {
     const noise = new PeriodicNoise(seed);
-    const asphalt = scatteredPhoto({ seed, meters, photo: 'asphalt' });
+    const canvas = new TexelCanvas(size);
+    const asphalt = scatteredPhoto({ seed, meters, photo: 'asphalt', canvas });
     const tar: Rgb = [0.05, 0.05, 0.055];
-    return new TexelCanvas(size)
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const grain = hashUnit(seed, x, y);
             const stone = grain > 0.93 ? 1.35 : grain < 0.08 ? 0.7 : 1;
@@ -54,13 +55,14 @@ export const photoGroundTexture = ({
     turned,
     size = 1024,
 }: GroundOptions &
-    Omit<ScatterOptions, 'photo'> & {
+    Omit<ScatterOptions, 'photo' | 'canvas'> & {
         ground: PhotoName;
         roughness?: number;
         contrast?: number;
     }) => {
-    const scattered = scatteredPhoto({ seed, meters, photo: ground, patch, turned });
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const scattered = scatteredPhoto({ seed, meters, photo: ground, patch, turned, canvas });
+    return canvas
         .paint((texel, { u, v }) => {
             paintPhoto(texel, scattered.photo, scattered.at(u, v), { color, roughness, contrast });
             texel.relief = 0.5;

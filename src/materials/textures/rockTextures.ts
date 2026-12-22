@@ -26,8 +26,9 @@ type CaveRockOptions = RockOptions & {
  */
 export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits, meters }: CaveRockOptions) => {
     const noise = new PeriodicNoise(seed);
-    const rock = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1.2 });
-    return new TexelCanvas(size)
+    const canvas = new TexelCanvas(size);
+    const rock = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1.2, canvas });
+    return canvas
         .paint((texel, { u, v, x, y }) => {
             const knobs = noise.fractal(u, v, 3, 4);
             const dish = smoothstep(0.35, 0.7, noise.fractal(u + 0.31, v + 0.17, 6, 3));
