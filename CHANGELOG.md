@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 02:19
+
+- The columns of pale light falling through the megastructure's halls glow a little softer
+
 ## 22 December 2026, 02:06
 
 - Cave walls, canyon cliffs, cut stone and cobbles show the grit, pits and fissures of real rock, beneath their own stains, beds and joints
