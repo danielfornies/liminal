@@ -4,6 +4,7 @@ import {
     atan,
     BRDF_Lambert,
     cameraPosition,
+    cameraWorldMatrix,
     clamp,
     cos,
     diffuseColor,
@@ -14,6 +15,7 @@ import {
     If,
     length,
     lightPosition,
+    luminance,
     materialColor,
     materialReference,
     materialRoughness,
@@ -29,6 +31,7 @@ import {
     normalWorldGeometry,
     positionLocal,
     positionView,
+    positionViewDirection,
     positionWorld,
     pow,
     reflect,
@@ -66,6 +69,7 @@ import { grainOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
+import { roomSheenAt } from './nodes/roomSheen';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach } from './nodes/spots';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
@@ -81,6 +85,8 @@ type Finish = {
     roughness: Node<'float'>;
     /** The surface's own normal, without bumps, in world space. */
     surfaceNormal: Node<'vec3'>;
+    /** The surface's own normal with its bumps, in view space. */
+    normal: Node<'vec3'>;
     rainGloss: Node<'float'>;
     /** The small shadows of the lamps that light the view most (see `contactShadowsAt`). */
     contactShadows: Node<'vec3'>;
@@ -100,11 +106,15 @@ type Translucency = { color: Node<'color'>; wrap: Node<'float'> };
 const colourOf = (input: LightingModelDirectInput): Node<'vec3'> =>
     nodeOf<'vec3'>(input.lightColor, 'The light colour');
 
+/** How bright a room mirrors against the light that falls on the surface, whose lamps' own light it leaves out. */
+const roomSheenStrength = 1.5;
+
 class SurfaceLightingModel extends PhysicalLightingModel {
     constructor(
         private readonly shared: SharedUniforms,
         private readonly surfaceFinish: Finish,
         private readonly translucency: Translucency | null,
+        private readonly mirrors: boolean,
         flags: ConstructorParameters<typeof PhysicalLightingModel> = [],
     ) {
         super(...flags);
@@ -192,6 +202,15 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         radiance.mulAssign(spots.fanShade);
         reflectedLight.directDiffuse.mulAssign(spots.fanShade);
         reflectedLight.directSpecular.mulAssign(spots.fanShade);
+
+        // A looking-glass shows its room by itself, and has no texture to spare for this (see `rendering/AGENTS.md`).
+        if (!this.mirrors) {
+            const ray = reflect(positionViewDirection.negate(), finish.normal).transformDirection(cameraWorldMatrix);
+            const roughness = finish.roughness;
+            const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray.toVar(), roughness).toVar();
+            const light = luminance(irradiance).mul(roomSheenStrength / Math.PI);
+            radiance.assign(mix(radiance, sheen.rgb.mul(light), sheen.a));
+        }
 
         super.indirect(builder);
     }
@@ -416,6 +435,7 @@ class Surface {
         const normal = wet.normal.toVar();
         replaceNormal(builder, normal);
         this.finish = {
+            normal,
             roughness: finishedRoughness,
             surfaceNormal,
             rainGloss: wet.rainGloss,
@@ -424,7 +444,7 @@ class Surface {
     }
 
     lightingModel(flags?: ConstructorParameters<typeof PhysicalLightingModel>): PhysicalLightingModel {
-        return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, flags);
+        return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, !!this.mirror, flags);
     }
 
     /**

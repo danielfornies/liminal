@@ -40,6 +40,11 @@ export type QualityPreset = {
      * mirrors showing nothing. Applies after a reload.
      */
     mirrorTexels: number;
+    /**
+     * Texels along each side of the capture each room's glossy surfaces mirror (see `RoomSheens`); 0 leaves them
+     * three.js's studio. Applies after a reload.
+     */
+    sheenTexels: number;
 };
 
 export const qualityPresets = {
@@ -59,6 +64,7 @@ export const qualityPresets = {
         waterTexels: 256,
         cloudSteps: 48,
         mirrorTexels: 128,
+        sheenTexels: 128,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -76,6 +82,7 @@ export const qualityPresets = {
         waterTexels: 256,
         cloudSteps: 36,
         mirrorTexels: 96,
+        sheenTexels: 64,
     },
     low: {
         pixelRatioMax: 1,
@@ -93,6 +100,7 @@ export const qualityPresets = {
         waterTexels: 192,
         cloudSteps: 24,
         mirrorTexels: 0,
+        sheenTexels: 0,
     },
 } as const satisfies Record<string, QualityPreset>;
 

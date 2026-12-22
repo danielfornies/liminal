@@ -8,6 +8,7 @@ import {
     LessEqualCompare,
     LinearFilter,
     Matrix4,
+    RenderTarget,
     Vector3,
     Vector4,
 } from 'three';
@@ -25,6 +26,9 @@ export const pointReachCount = 8;
 
 /** The point lights that throw small shadows past what stands near a surface at once: see `ContactShadows`. */
 export const contactShadowLights = 3;
+
+/** Rooms along each side of the atlas of their sheens, one a chunk, wrapping: see `RoomSheens`. */
+export const roomSlotsAcross = 8;
 
 /** A texture of one texel holding `texel`, until the real one is made. */
 const placeholder = (texel: [number, number, number, number]): DataTexture => {
@@ -51,6 +55,9 @@ const placeholderLayers = (): DataArrayTexture => {
 const comparingDepth = (): DepthTexture => {
     const depth = new DepthTexture(1, 1);
     depth.compareFunction = LessEqualCompare;
+    // Held by a target, it is known to have one sample: three.js takes a loose one to have as many as the view,
+    // and the shaders built on it, such as the sunbeams', fail.
+    new RenderTarget(1, 1, { depthTexture: depth });
     return depth;
 };
 
@@ -60,7 +67,9 @@ const sharedVector4 = (value: Vector4) => uniform(value).setGroup(renderGroup);
 const sharedMatrix = (value: Matrix4) => uniform(value).setGroup(renderGroup);
 const sharedArray = (values: Vector4[]) => uniformArray<'vec4'>(values, 'vec4').setGroup(renderGroup);
 
-/** What the floors and the looking-glasses mirror. */
+const roomVectors = () => Array.from({ length: roomSlotsAcross ** 2 }, () => new Vector4(0, 0, 0, 0));
+
+/** What the floors, the looking-glasses and glossy surfaces mirror. */
 const mirrorUniforms = () => ({
     /** The floors' shared mirror image: see `PlanarReflection`. */
     u_reflectionMap: texture(placeholder([0, 0, 0, 255])),
@@ -77,6 +86,15 @@ const mirrorUniforms = () => ({
     /** World corners of the box the room is taken as; a mirror outside it shows none of it. */
     u_mirrorBoxMin: sharedVector3(new Vector3(1e9, 1e9, 1e9)),
     u_mirrorBoxMax: sharedVector3(new Vector3(-1e9, -1e9, -1e9)),
+    /** How each chunk's room looks from a fixed point in it, a strip a room: see `RoomSheens`. */
+    u_roomAtlas: texture(placeholder([0, 0, 0, 0])),
+    /** Texels a strip is tall. */
+    u_roomTexels: sharedNumber(1),
+    /** Where each room was seen from, and how far its sheen has come in, from 0 to 1. */
+    u_roomProbes: sharedArray(roomVectors()),
+    /** World corners of the box each room is taken as. */
+    u_roomBoxesMin: sharedArray(roomVectors()),
+    u_roomBoxesMax: sharedArray(roomVectors()),
 });
 
 /**

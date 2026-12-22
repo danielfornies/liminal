@@ -17,6 +17,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
 | `MirrorProbe.ts` | The room the looking-glasses show |
+| `RoomSheens.ts` | How each room looks to its own glossy surfaces, seen once from a fixed point in it |
+| `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
@@ -146,6 +148,20 @@ with `mirror` shows the room round the nearest mirror, seen from a point out in 
 - the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
   three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
 - the capture leaves the glass out, so mirrors facing each other show the wall behind the other.
+
+Glossy surfaces mirror the room they stand in: polished marble shows the pink walls round it, a wet street the
+lit windows over it. Each chunk within two of the player's is seen once, from a fixed point in its widest room
+(`RoomSheens.ts`, `sheenTexels` in `quality.ts`), and laid in one atlas, sharp to soft:
+
+- **a surface reads the capture of its own chunk, never the one round the eye**, so nothing on it changes as
+  the player walks; over the line between two chunks one room's passes into the other's
+  (`materials/nodes/roomSheen.ts`);
+- a capture holds how the room looks against its average brightness, and the light falling on the surface says
+  how bright, so a dark room beside a lit one stays dark and a power cut dims both;
+- it is drawn under the lamps nearest its own point, burning steadily, not those nearest the player
+  (`App.lampsFrom`);
+- it comes in over two seconds, and before it a surface mirrors three.js's studio. Looking-glasses have no
+  texture to spare for it, and show their own capture.
 
 The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
 quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing

@@ -206,6 +206,11 @@ export class LightField {
         return texture;
     }
 
+    /** Whether the light of `chunk` is in the field. */
+    isBaked(chunk: LoadedChunk): boolean {
+        return this.baked.has(chunk);
+    }
+
     /** Claims texture slots for new chunks, then bakes the most urgent chunk for up to `budgetMilliseconds`. */
     update(focus: Vec2, budgetMilliseconds: number): void {
         this.claimSlots();

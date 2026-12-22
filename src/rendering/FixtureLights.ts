@@ -16,6 +16,22 @@ export type SwingOf = (hang: Hang) => Vec2;
 /** How far a fixture's point light reaches: brighter fixtures carry further. */
 export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixture.candela) * 3.6, 8, 24);
 
+/** A fixture in reach: how much of its light arrives, how far it reaches, and how it ranks for a point light. */
+type Candidate = { seed: number; weight: number; reach: number; score: number };
+
+const candidatesNear = (focus: Vector3, fixtures: SeededFixture[]): Map<LightFixture, Candidate> => {
+    const candidates = new Map<LightFixture, Candidate>();
+    for (const { fixture, seed } of fixtures) {
+        if (fixture.fill) continue;
+
+        const [x, y, z] = fixture.position;
+        const reach = reachOf(fixture);
+        const weight = smoothstep(reach, reach * 0.55, Math.hypot(x - focus.x, y - focus.y, z - focus.z));
+        if (weight > 0) candidates.set(fixture, { seed, weight, reach, score: weight * Math.sqrt(fixture.candela) });
+    }
+    return candidates;
+};
+
 /**
  * How lamps hand on the point lights, and the shadows of `ContactShadows`: see `HeldSlots`. So a room never
  * turns lit or dark at a stroke as the player walks.
@@ -52,19 +68,8 @@ export class FixtureLights {
         swing: SwingOf,
         power?: (position: Vec3) => number,
     ): void {
-        const candidates = new Map<LightFixture, { seed: number; weight: number; reach: number }>();
-        const scores = new Map<LightFixture, number>();
-        for (const { fixture, seed } of fixtures) {
-            if (fixture.fill) continue;
-
-            const [x, y, z] = fixture.position;
-            const reach = reachOf(fixture);
-            const weight = smoothstep(reach, reach * 0.55, Math.hypot(x - focus.x, y - focus.y, z - focus.z));
-            if (weight <= 0) continue;
-
-            candidates.set(fixture, { seed, weight, reach });
-            scores.set(fixture, weight * Math.sqrt(fixture.candela));
-        }
+        const candidates = candidatesNear(focus, fixtures);
+        const scores = new Map([...candidates].map(([fixture, { score }]) => [fixture, score]));
         const slots = this.slots.update(scores, seconds);
         this.lights.forEach((light, index) => {
             const slot = slots[index];
@@ -81,6 +86,29 @@ export class FixtureLights {
             const level = lightLevel(fixture.behavior, seconds, candidate.seed);
             light.intensity = fixture.candela * level * candidate.weight * slot.presence * supply;
             light.distance = candidate.reach * 1.4;
+        });
+    }
+
+    /** Calls `draw` with the lights on the fixtures nearest `focus` instead, each burning steadily, then puts them back. */
+    shineFrom(focus: Vector3, fixtures: SeededFixture[], draw: () => void): void {
+        const before = this.lights.map((light) => light.clone());
+        const nearest = [...candidatesNear(focus, fixtures)].sort(([, a], [, b]) => b.score - a.score);
+        this.lights.forEach((light, index) => {
+            const [fixture, candidate] = nearest[index] ?? [];
+            light.intensity = fixture && candidate ? fixture.candela * candidate.weight : 0;
+            if (!fixture || !candidate) return;
+
+            light.position.set(...fixture.position);
+            light.color.setHex(fixture.color);
+            light.distance = candidate.reach * 1.4;
+        });
+        draw();
+        this.lights.forEach((light, index) => {
+            const { position, color, intensity, distance } = before[index];
+            light.position.copy(position);
+            light.color.copy(color);
+            light.intensity = intensity;
+            light.distance = distance;
         });
     }
 }

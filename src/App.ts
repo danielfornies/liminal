@@ -32,7 +32,7 @@ import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './playe
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { ContactShadows } from './rendering/ContactShadows';
-import { FixtureLights } from './rendering/FixtureLights';
+import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
 import { MirrorProbe } from './rendering/MirrorProbe';
@@ -47,8 +47,9 @@ import {
     type ResolutionLevel,
     renderPixelRatio,
 } from './rendering/quality';
+import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
-import { SpotLights } from './rendering/SpotLights';
+import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
@@ -214,6 +215,9 @@ export class App {
     private readonly contactShadows: ContactShadows;
     private readonly reflection: PlanarReflection;
     private readonly mirrors: MirrorProbe | undefined;
+    private readonly sheens: RoomSheens | undefined;
+    /** Lights the spots nearest the player, as they were last lit. */
+    private lightSpots: () => void = () => undefined;
     private readonly post: PostProcessing;
     private readonly shaders: ShaderWarmer;
     private readonly audio = new AudioEngine();
@@ -334,6 +338,14 @@ export class App {
                   [reflectiveLayer, airLayer],
                   (key) => this.library.roleOf(key).mirror,
               )
+            : undefined;
+        this.sheens = preset.sheenTexels
+            ? new RoomSheens(this.renderer, this.shared, preset.sheenTexels, [reflectiveLayer, airLayer], {
+                  chunks: () => this.streamer.chunks,
+                  isLit: (chunk) => this.lightField.isBaked(chunk),
+                  ceilingOf: (chunk) => zones[this.layout.chunk(chunk.coordinates).zone].ceilingHeight,
+                  lampsFrom: (position, draw) => this.lampsFrom(position, draw),
+              })
             : undefined;
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
@@ -786,10 +798,7 @@ export class App {
      * dimmed where an uneasy moment cuts the power.
      */
     private lightLamps(focus: Vec2, sky: WeatherNow): void {
-        const around = this.streamer.around(focus);
-        const fixtures = around.flatMap((chunk) =>
-            chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
-        );
+        const { fixtures, spots } = this.lampsAround(focus);
         const weather = {
             seconds: this.seconds,
             veer: sky.veer,
@@ -800,8 +809,34 @@ export class App {
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, (position) =>
             this.powerAt(position),
         );
-        const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
-        this.spotLights.update(this.camera.position, spots, this.seconds, swing, this.uneaseEffects.power);
+        this.lightSpots = () =>
+            this.spotLights.update(this.camera.position, spots, this.seconds, swing, this.uneaseEffects.power);
+        this.lightSpots();
+    }
+
+    private lampsAround(focus: Vec2): { fixtures: SeededFixture[]; spots: SeededSpot[] } {
+        const around = this.streamer.around(focus);
+        return {
+            fixtures: around.flatMap((chunk) =>
+                chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
+            ),
+            spots: around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
+        };
+    }
+
+    /** Calls `draw` with the lamps lit as someone standing at `position` would have them, whoever is elsewhere. */
+    private lampsFrom(position: Vector3, draw: () => void): void {
+        const { fixtures, spots } = this.lampsAround([position.x, position.z]);
+        const contact = this.shared.u_contactStrength.value;
+        // Those shadows are found in the player's own view.
+        this.shared.u_contactStrength.value = 0;
+        this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
+        this.fixtureLights.shineFrom(position, fixtures, () => {
+            this.pointReach.update();
+            draw();
+        });
+        this.lightSpots();
+        this.shared.u_contactStrength.value = contact;
     }
 
     /** The pools near `focus` whose places steam, and how thickly, nearest first. */
@@ -847,6 +882,7 @@ export class App {
     private draw(): void {
         // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
         this.renderer.setRenderTarget(null);
+        this.sheens?.update(this.scene, this.player.position, this.seconds);
         this.pointReach.update();
         this.mirrors?.update(
             this.scene,
