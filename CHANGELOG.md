@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026
+
+- The arcade is laid out as real game centres are: crane games in a rank, change machines, medal pushers, bowling lanes in pairs with settees and scoring screens, pachinko islands with boxes of balls, food stalls under lit menus and karaoke booths in back-to-back ranks
+- The furniture store's warehouse aisles carry numbered boards over guard posts, its restaurant serves from a tray line, its mattress hall has beds to lie on, and a new way out passes a hot-dog bistro and bays of nested trolleys
+- New pool halls: a racing hall with starting blocks, backstroke flags and a pace clock, and a Victorian bath lined with changing cubicles; the other pools gain lifeguard chairs, foot baths and showers on their decks
+- The old cemetery has sections of graves, an avenue of tomb-houses, a lych-gate in its wall, a ruined abbey church and cloister, and a gatehouse of two chapels; the amber halls gain a pillared cistern, a chapel lit by a cross of sun and stone baths cut by bars of light
+- The service rooms are real back-of-house: boilers under their flue, pump and air handling plant, a laundry from soiled cages to the ironer, a staff canteen, and corridors with crash rails and door guards
+- The concrete halls are built as civic buildings are: split-level foyers under broad steps, a raked lecture theatre, a council chamber with its dais and public gallery, a waffle ceiling on its column grid, an undercroft, and a city hall's brick concourse under an upside-down stepped ceiling
+
 ## 22 December 2026, 02:19
 
 - The columns of pale light falling through the megastructure's halls glow a little softer
