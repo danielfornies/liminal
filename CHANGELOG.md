@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 22:05
+
+- Twenty-eight animals and creatures, scanned from real sculptures, now stand in the meadows, forests, deserts and caves. Now and then a row of statues turns from one beast into another as you pass, or sinks back into its stone
+- Places with many glazed doors, such as the schools and the offices, ask a little less of your computer
+
 ## 22 December 2026, 21:48
 
 - Flood the cathedral with coloured light, and open five halls after the Sagrada Família, their statues grown from the rock or cut in cubist planes
