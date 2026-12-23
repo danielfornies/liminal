@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 01:06
+
+- In a new world, the first baths and the rooms behind them lead somewhere. Dead ends are fewer and only a room or two deep, and what waits at the end is always something strange
+- Many more doors open, in the hotels, offices, baths, back corridors and beyond, onto rooms you could not enter before. The few that stay locked shake and rattle when you try them, and say they are locked
+- Doors move as doors do: the knob turns, the lever dips or the bar gives before the door swings, and it slows as it comes to rest
+- You walk and run a touch more slowly
+- Places full of doors, such as the offices, ask less of your computer
+
 ## 23 December 2026, 00:14
 
 - Five great new clubs to walk into: a hall of podiums with gold and chrome dancers on top, an island club round a lit pool at dusk, a velvet room whose whole ceiling is a mirror, a rusted works with people shut in behind chain-link and dancers in hanging cages, and a concrete power station thick with smoke and lasers
