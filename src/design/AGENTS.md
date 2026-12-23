@@ -816,7 +816,7 @@ light warms, and the sound of the place draws back. It stays so while they are i
 
 - **It is one of the statue's ordinary comings**, met behind or ahead, and counts as one. So it comes no oftener for it.
   Wherever the look for a place finds such a bench, out of view in the room or in the next `rooms` on the way, it sits
-  there instead. With none, it comes as it would have.
+  there instead. A coming that is due waits up to `patience` seconds for one, and then comes as it would have.
 - **It comes only to someone who has met the statue**, and until they have stayed once. Getting up too soon spoils
   nothing: the room cools again, and the place may be kept for them another time.
 - **Two share one bench** (`besideOn` in `world/statuePlaces.ts`). The statue keeps to one end, its elbows clear of the

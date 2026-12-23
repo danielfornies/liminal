@@ -619,6 +619,29 @@ describe('the empty place beside the statue', () => {
         expect(memory.behind).toBe(2);
     });
 
+    test('is waited for a while by a coming that is due, which then comes as it would have', () => {
+        const { patience } = statueConfig.beside;
+        /** Seconds of walking until it stands there, a bench coming within reach after `benchAfter`. */
+        const comesAfter = (memory: StatueMemory, benchAfter = Number.POSITIVE_INFINITY) => {
+            const { world, statue, run } = hall(memory);
+            let seconds = 0;
+            for (; !statue.standing && seconds < 400; seconds++) {
+                if (seconds >= benchAfter) world.bench = bench;
+                run(1);
+            }
+            return { seconds, pose: world.poses[0] };
+        };
+        // It is due within its first arrival and a minute more, so a bench reached after that finds it waiting.
+        const due = statueConfig.arrivingSeconds + 60;
+        expect(comesAfter(met(), statueConfig.arrivingSeconds + patience - 5).pose).toBe('sitting');
+        const without = comesAfter(met());
+        expect(without.pose).not.toBe('sitting');
+        expect(without.seconds).toBeGreaterThanOrEqual(statueConfig.arrivingSeconds + patience - 1);
+        // Seats are looked for a few seconds more before it stands instead.
+        expect(without.seconds).toBeLessThan(due + patience + 10);
+        expect(comesAfter(freshStatue()).seconds).toBeLessThan(due + 10);
+    });
+
     test('is joined by staying until the room warms, and then it goes on ahead and keeps no other place', () => {
         const { world, memory, run, arrive, leave } = onBench();
         arrive();

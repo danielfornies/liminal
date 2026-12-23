@@ -45,7 +45,8 @@ export const statueConfig = {
     /**
      * The empty place beside it. On a bench, at least `apart` metres lie between its hips and the dreamer's, and its
      * elbows reach `elbow` from its own middle; someone less than `near` metres from it sits beside it. It is looked for in the room the dreamer is in, `fromDreamer` metres
-     * off at least, and in the next `rooms` on the way. Someone sat there waits `still` seconds in which nothing
+     * off at least, and in the next `rooms` on the way, and a coming that is due waits up to `patience` seconds for one.
+     * Someone sat there waits `still` seconds in which nothing
      * happens; then the room warms over `warming` seconds, lamps within `lampsWithin` metres of the bench
      * brightening by `brighter`, and the light they fill it with by `fuller`. While the place is empty, one lamp within `lampWithin` is turned down to `dim` of its
      * light, over `dimming` seconds; it comes on as the room warms. It stays so until they are out of the
@@ -57,6 +58,7 @@ export const statueConfig = {
         near: 1.8,
         fromDreamer: 4,
         rooms: 3,
+        patience: 60,
         still: 7,
         warming: 10,
         fading: 7,

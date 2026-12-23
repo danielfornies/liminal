@@ -304,7 +304,6 @@ export class DreamerStatue {
         if (!this.hooks.isReady(pose, this.stateOf(pose))) return;
 
         this.untilSearch = statueConfig.searchSeconds;
-        this.searches++;
         const place =
             this.keepsPlace && this.hooks.isReady(keepingPlace, this.stateOf(keepingPlace))
                 ? this.hooks.find({ where: 'beside' })
@@ -313,6 +312,9 @@ export class DreamerStatue {
             this.stand(keepingPlace, place, 'beside', coming);
             return;
         }
+        if (!this.trial && this.keepsPlace && -this.untilNext < statueConfig.beside.patience) return;
+
+        this.searches++;
         const standing = wish.where === 'beside' ? undefined : this.hooks.find(wish);
         if (standing && !this.hooks.couldBeSeen(standing)) {
             this.stand(pose, standing, wish.where, coming);
