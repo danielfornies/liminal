@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 05:38
+
+- Take your time over whatever catches your eye. You may not be the only one who notices it.
+
 ## 23 December 2026, 05:24
 
 - If you have been kind to the one made of stone, look out for them once more before the way out.
