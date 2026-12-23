@@ -495,7 +495,13 @@ export const quarterTurns =
 export const turnsToSide = (side: Side): number => ({ e: 0, s: 1, w: 2, n: 3 })[side];
 
 /** How much floor a free spot keeps clear round it and from the walls, in metres, and how hard it looks. */
-export type FreeSpotOptions = { clearance?: number; margin?: number; attempts?: number };
+export type FreeSpotOptions = {
+    clearance?: number;
+    margin?: number;
+    attempts?: number;
+    /** Stand under an opening in the ceiling too, as something on the floor may. */
+    underOpenings?: true;
+};
 
 /**
  * A free spot for something `half` wide each way, at least `margin` in from the chunk's border, with
@@ -519,7 +525,8 @@ export const claimFreeSpot = (
             random.range(margin + half[1], size - margin - half[1]),
         ];
         const around = expandRect(rectAround(position, half[0], half[1]), clearance);
-        if (!context.isClear(around) || !context.placement.isFree(around)) continue;
+        const clear = options.underOpenings ? context.isUnoccupied(around) : context.isClear(around);
+        if (!clear || !context.placement.isFree(around)) continue;
 
         context.placement.reserve(around);
         return position;

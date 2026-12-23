@@ -121,8 +121,8 @@ import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport 
 export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
 /**
- * `overrides` previews one zone, archetype or mood everywhere, or nature turned as far: such a world is never
- * saved. `oddity` lets that oddity into every room, to look at it.
+ * `overrides` previews one zone, archetype or mood everywhere, statues turned, or nature turned as far: such a
+ * world is never saved. `oddity` lets that oddity into every room, to look at it.
  */
 export type AppOptions = {
     seed: number;
@@ -534,6 +534,7 @@ export class App {
             overrides?.zone ||
             overrides?.archetype ||
             overrides?.mood ||
+            overrides?.turned ||
             overrides?.overgrowth !== undefined
         );
     }

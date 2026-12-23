@@ -849,10 +849,11 @@ export class MeshBatcher {
 
     /**
      * A sculpture scanned in a museum (`sculpt/scans.ts`) as it was carved, its fine surface from detail 1
-     * up and its coarse one below. It counts in {@link layoutTriangles} as its fine surface, whichever is drawn.
+     * up and its coarse one below, or always its coarse one where many stand together. It counts in
+     * {@link layoutTriangles} as its fine surface, whichever is drawn.
      */
-    scan(input: SlotInput, id: ScanId): void {
-        const fine = this.detail >= 1;
+    scan(input: SlotInput, id: ScanId, coarse = false): void {
+        const fine = !coarse && this.detail >= 1;
         const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
         this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
         this.hold(scanTriangles(id));

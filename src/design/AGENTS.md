@@ -21,6 +21,7 @@ the save, physics, doors and unease.
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
+| `turnedAway.ts`, `turnedCrowd.ts` | The halls of statues found with every back, or every face, to the way in, and the crowd that stands in them |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `wallWorks.ts` | What each place's walls are worked with: borders, stripes, murals, posters, sprayed names, glass onto other rooms, and the rare arrow |
@@ -515,6 +516,30 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
   stands clear on them. Take only works long in the public domain, or models under CC0. Every scan is fetched before
   the first room is built, at 80 to 200 KB each, so take one only for something no other shows.
+
+### Statues turned away
+
+Now and then the player walks into a hall crowded with statues, and every one has its back to the way in.
+More rarely, every one faces it. Nothing sounds, nothing moves and nothing says why (`turnedAway.ts`).
+
+- **Where.** The sculpture hall and the stone hall (`turnedConfig.rooms`). One or two turned statues read as
+  ordinary placement, so a turned room needs a crowd, and only these halls have the floor for one.
+- **The crowd** (`turnedCrowd.ts`). Up to `crowd.most` more figures stand about the floor the room left free,
+  on low plinths or on none. They are people only, scanned in museums (`turnedFigures`), mostly draped ones.
+  A floor that takes fewer than `crowd.least` leaves the room unturned.
+- **The hall's own statues** become figures of the same kind on the same plinths, and fall silent. Everything
+  is cast in `turnedConfig.material`, dark against the pale walls.
+- **What a turned room goes without.** It has no dressing, things left behind, beast, dais, growth or
+  oddities, and the sculpture hall leaves out its centre artwork.
+- **Which way.** Each figure turns to the middle of the opening walked in by: the one onto the room least far
+  along the walk (`wayIn` in the room's record). Turned away, each stands up to `askew` off square. Turned
+  towards, each is exact.
+- **How often.** A new room of those is found turned away with odds `odds.away`, and towards with
+  `odds.towards`, from a stream of its own. Each step of fleeing (`fleeingOf`) makes both `fleeing` likelier
+  again, up to twice. The record keeps it (`turned`), so a room already planned never turns, and the curated
+  world's rooms never do.
+- **Seeing it.** `?turned=away` or `?turned=towards` turns every such room, as a preview that is never saved.
+  Add `?archetype=stoneHall` to go straight to one.
 
 ## Winding stretches
 

@@ -23,6 +23,7 @@ Combine the parameters (README → URL parameters):
 | `?archetype=<id>` | Every chunk is that room. The id is its key in `archetypes`, such as `steamHall`. |
 | `?zone=<id>` | Every chunk is that zone, with its rooms in their usual odds |
 | `?oddity=<id>` | That oddity in every chunk where it fits |
+| `?turned=away\|towards` | Every hall of statues turned from the way in, or towards it |
 | `?mood=<mood>` | Every chunk in that mood: its rooms, lamps, oddities and music. Uneasy moments come only in `eerie`, `creepy` and `menacing` |
 | `?weather=<weather>` | That weather over the open air always, such as `storm`, `fog` or `dustStorm` |
 | `?unease=<kind>` | That uneasy moment a few seconds in, and every half minute after |
@@ -35,7 +36,7 @@ Combine the parameters (README → URL parameters):
 For example, `http://localhost:5173/?seed=7&archetype=steamHall&view=24,24,45,-10` looks into the chunk
 at (1, 1) from its middle.
 
-- **A preview is never saved.** With `?zone=`, `?archetype=` or `?mood=` the world starts from an empty save, so a
+- **A preview is never saved.** With `?zone=`, `?archetype=`, `?mood=` or `?turned=` the world starts from an empty save, so a
   changed recipe shows on reload. Without them, visited places come back as they were saved. To see a rule
   change in an ordinary world, use a seed you have not opened before.
 - **A preview keeps the levels of the world beneath it.** `?zone=` and `?archetype=` change what each chunk is,

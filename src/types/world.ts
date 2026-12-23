@@ -64,6 +64,10 @@ export type EdgeShape = { kind: 'wall' } | { kind: 'open' } | { kind: 'door' | '
 /** Integer chunk coordinates; chunk `(x, z)` covers `[x, x + 1) × [z, z + 1)` chunk sizes. */
 export type ChunkCoordinates = { x: number; z: number };
 
+/** How a room's statues are found: every back to the way in, or every face (`design/turnedAway.ts`). */
+export const turnings = ['away', 'towards'] as const;
+export type Turning = (typeof turnings)[number];
+
 /**
  * Every decision that defines a chunk. Frozen into the save the first time the chunk is built.
  * `elevation` is the world height of its floor plane, in metres; chunks saved before levels existed
@@ -81,6 +85,8 @@ export type ChunkCoordinates = { x: number; z: number };
  * (`design/returning.ts`). `fear` is the edge key of a knocking door walked past whose fear returned into
  * it (`design/fear.ts`). A room the dream did not turn has none of them.
  *
+ * `turned` is how its statues stand to `wayIn`, the side it is walked in by.
+ *
  * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
  */
 export type ChunkRecord = {
@@ -97,6 +103,8 @@ export type ChunkRecord = {
     returns?: Motif;
     fear?: string;
     onward?: Side;
+    turned?: Turning;
+    wayIn?: Side;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

@@ -22,7 +22,8 @@ The registry (`index.ts`) spreads each file's `…Archetypes` object into `arche
 recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises
 its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
 land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
-`coverGround` itself.
+`coverGround` itself. A hall of statues found turned gets its crowd instead of the dressing and what follows it
+(`src/design/AGENTS.md` § Statues turned away).
 
 | Field | Meaning |
 | --- | --- |

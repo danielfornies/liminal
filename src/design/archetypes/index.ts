@@ -9,6 +9,7 @@ import { coverGround } from '../groundCover';
 import { leaveThingsBehind } from '../leftBehind';
 import { overgrowRoom } from '../overgrowth';
 import { surrealRoomOdds } from '../strangeness';
+import { standTurnedCrowd } from '../turnedCrowd';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
@@ -79,7 +80,8 @@ import { sweepArchetypes } from './sweeps';
  * zone dress it (see {@link dressRoom}), lets an animal of the open country in (see {@link letBeastIn}),
  * leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
- * nature grow into it (see {@link overgrowRoom}).
+ * nature grow into it (see {@link overgrowRoom}). A turned hall gets its crowd in place of everything from the
+ * dais on (see {@link standTurnedCrowd}).
  */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
@@ -93,6 +95,11 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     archetype.build(context);
                     buildUnmelded(context);
                     if (!archetype.worksWalls) raiseWallOrder(context);
+                    // A turned hall holds its figures and nothing the dream adds to a room besides.
+                    if (context.info.record.turned) {
+                        standTurnedCrowd(context);
+                        return;
+                    }
                     raiseDais(context);
                     dressRoom(context);
                     letBeastIn(context);

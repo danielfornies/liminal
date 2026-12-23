@@ -44,6 +44,9 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 - **Draw a prop inside its own frame.** `context.withFrame(placement, draw)` turns and lifts everything drawn
   inside `draw`, so a prop is written once, facing one way, with its origin on the floor. A prop builder's
   signature is `(context, placement: PropPlacement, …options)`.
+- **Draw a figure that faces someone through `context.turnToWayIn`.** In a turned room it turns the figure
+  about its own middle to the way in (`design/turnedAway.ts`), inside its frame, so plinths and colliders stay.
+  The figures of a turned hall are in `props/turnedFigures.ts`.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the

@@ -14,7 +14,7 @@ import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
 import { moods } from './types/moods';
 import { weatherStates } from './types/weather';
-import { type ZoneId, zoneIds } from './types/world';
+import { turnings, type ZoneId, zoneIds } from './types/world';
 import { statueTrialOf } from './world/DreamerStatue';
 import { lastPlayedWorld } from './world/worldSave';
 
@@ -89,6 +89,7 @@ if (root) {
                 archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
                 mood: moods.find((mood) => mood === parameters.get('mood')),
                 overgrowth: overgrowthParameter,
+                turned: turnings.find((turning) => turning === parameters.get('turned')),
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',

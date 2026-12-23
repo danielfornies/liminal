@@ -61,6 +61,17 @@ describe('worldSave', () => {
         expect(parsed.chunks['2,0']).toEqual({ zone: 'office', archetype: 'openOffice', variant: 0 });
     });
 
+    test('keeps how the statues of a hall stand to the way in, less what it does not know', () => {
+        const hall = { zone: 'gallery', archetype: 'sculptureHall', variant: 0 };
+        const chunks = {
+            '1,0': { ...hall, turned: 'away', wayIn: 'n' },
+            '2,0': { ...hall, turned: 'over', wayIn: 'up' },
+        };
+        const parsed = parseSave({ ...emptySave(), chunks });
+        expect(parsed.chunks['1,0']).toMatchObject({ turned: 'away', wayIn: 'n' });
+        expect(parsed.chunks['2,0']).toEqual(hall);
+    });
+
     test('keeps the dead ends the dreamer strayed down or kept past, less any it cannot read', () => {
         const ways = [
             { entrance: 'v:1:3', answer: 'strayed' },

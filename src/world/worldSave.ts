@@ -40,6 +40,7 @@ import {
     type EdgeShape,
     edgeKinds,
     sides,
+    turnings,
     type WorldPlan,
     type ZoneId,
     zoneIds,
@@ -175,10 +176,21 @@ const isTint = (value: unknown): value is MoodTint =>
     isRecord(value) && isMood(value.mood) && typeof value.share === 'number' && value.share > 0 && value.share <= 1;
 
 /**
- * A chunk record as saved, less a mood, a strangening, a tone held, a tint, a thing come back or a fear
- * returned this build cannot read, which read as none.
+ * A chunk record as saved, less a mood, a strangening, a tone held, a tint, a thing come back, a fear
+ * returned or a turning of its statues this build cannot read, which read as none.
  */
-const knownRecord = ({ mood, stranger, held, tint, returns, fear, onward, ...record }: ChunkRecord): ChunkRecord => ({
+const knownRecord = ({
+    mood,
+    stranger,
+    held,
+    tint,
+    returns,
+    fear,
+    onward,
+    turned,
+    wayIn,
+    ...record
+}: ChunkRecord): ChunkRecord => ({
     ...record,
     ...(isMood(mood) ? { mood } : {}),
     ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
@@ -187,6 +199,8 @@ const knownRecord = ({ mood, stranger, held, tint, returns, fear, onward, ...rec
     ...(isMotif(returns) ? { returns } : {}),
     ...(typeof fear === 'string' ? { fear } : {}),
     ...(sides.some((side) => side === onward) ? { onward } : {}),
+    ...(turnings.some((turning) => turning === turned) ? { turned } : {}),
+    ...(sides.some((side) => side === wayIn) ? { wayIn } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

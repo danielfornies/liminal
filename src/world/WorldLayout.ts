@@ -42,6 +42,7 @@ import { bridgesLines, isSkyway, skyFeet, skyLineConfig, skyWaysFrom } from '../
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
+import { canTurn, turningAt } from '../design/turnedAway';
 import { windingOdds } from '../design/winding';
 import {
     bedroomConfig,
@@ -71,6 +72,7 @@ import {
     type PlannedChunk,
     type Side,
     sides,
+    type Turning,
     type WorldPlan,
     type ZoneId,
     zoneIds,
@@ -120,7 +122,13 @@ export type Crossing = { level: number; raised: boolean; sunk?: boolean };
  * Previews: every chunk built from rules that know only this zone, this archetype or this mood, or with
  * nature turned this far, from 0 to 1.
  */
-export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId; mood?: Mood; overgrowth?: number };
+export type LayoutOverrides = {
+    zone?: ZoneId;
+    archetype?: ArchetypeId;
+    mood?: Mood;
+    overgrowth?: number;
+    turned?: Turning;
+};
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
 /** The odds of the rooms that leave floor for something strange, or all of them where none does. */
@@ -458,8 +466,38 @@ export class WorldLayout {
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         this.commit(coordinates);
+        this.keepWayIn(coordinates);
         const onward = this.onwardFrom(coordinates);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /**
+     * Keeps in a turned room's record the side it is walked in by: the opening onto the room least far along
+     * the walk, or nearest the bedroom where there is no walk.
+     */
+    private keepWayIn(coordinates: ChunkCoordinates): void {
+        const record = this.save.chunks[chunkKey(coordinates)];
+        if (!record?.turned || record.wayIn) return;
+
+        const plan = this.journey;
+        const walked = (side: Side): number => {
+            const neighbor = neighborOf(coordinates, side);
+            const place = plan && placeOf(plan, neighbor);
+            if (!place) return Math.abs(neighbor.x) + Math.abs(neighbor.z);
+            // A dead end lies all at one point along the walk, its rooms listed from its door inwards.
+            if (place.deadEnd === undefined) return place.along;
+            const inwards = plan.deadEnds[place.deadEnd].chunks.findIndex(
+                (chunk) => chunkKey(chunk) === chunkKey(neighbor),
+            );
+            return place.along + (inwards + 1) / 1000;
+        };
+        const [wayIn] = sides
+            .filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall')
+            .sort((one, other) => walked(one) - walked(other));
+        if (!wayIn) return;
+
+        record.wayIn = wayIn;
+        this.dirty = true;
     }
 
     /**
@@ -1302,14 +1340,14 @@ export class WorldLayout {
             const elevation = this.proceduralElevation(coordinates, zone);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
             const finish = finishOf(this.seed, coordinates, zone);
-            return {
+            return this.turnedRoom(coordinates, false, {
                 zone,
                 archetype: overrides.archetype,
                 variant: 0,
                 elevation,
                 ...(finish ? { finish } : {}),
                 ...(mood ? { mood } : {}),
-            };
+            });
         }
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
@@ -1342,7 +1380,21 @@ export class WorldLayout {
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
             ...this.dreamtTurns(coordinates, dreamt),
         };
-        return this.fearReturned(coordinates, dreamt, record, roomOdds);
+        return this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
+    }
+
+    /**
+     * `record`, its statues turned where they come to be (`turningAt`), as only a `dreamt` room's do, or as a
+     * preview asks.
+     */
+    private turnedRoom(coordinates: ChunkCoordinates, dreamt: boolean, record: ChunkRecord): ChunkRecord {
+        const { turned: asked } = this.overrides;
+        if (asked) return canTurn(record.archetype) ? { ...record, turned: asked } : record;
+        if (!dreamt) return record;
+
+        const dreamer = this.save.dreamer ?? freshDreamer();
+        const turned = turningAt(this.seed, coordinates, record.archetype, dreamer);
+        return turned ? { ...record, turned } : record;
     }
 
     /**

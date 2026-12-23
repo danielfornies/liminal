@@ -277,15 +277,22 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
             error,
         );
     }
-    try {
-        bringBack(context);
-    } catch (error) {
-        console.error(`Returning failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    if (context.turnRefused) {
+        const { turned, wayIn, ...record } = info.record;
+        return assembleChunk({ ...info, record }, detail, oddities);
     }
-    try {
-        addOddities(context, oddities);
-    } catch (error) {
-        console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    // Nothing the dream brings in besides stands in a turned hall.
+    if (!info.record.turned) {
+        try {
+            bringBack(context);
+        } catch (error) {
+            console.error(`Returning failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        }
+        try {
+            addOddities(context, oddities);
+        } catch (error) {
+            console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        }
     }
     try {
         workWalls(context);

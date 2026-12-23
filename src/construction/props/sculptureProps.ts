@@ -43,6 +43,7 @@ import {
     figureHeight,
     figureOutfit,
 } from './figures';
+import { drawTurnedFigure, turnedStatueAt } from './turnedFigures';
 
 /**
  * Sculpture and painting: statues on plinths, busts, heads and hands at a giant's scale, abstract forms,
@@ -239,6 +240,8 @@ export const addStatue = (
         const scale = options.scale ?? 1;
         const style = options.style ?? 'classical';
         const half = 0.38 * scale;
+        // In a turned hall every statue is one of its few figures, and none of them murmurs.
+        const turned = context.info.record.turned ? turnedStatueAt(context, placement) : undefined;
         const scanned =
             style === 'classical' && !options.decay && !options.outfit
                 ? scanInPlaceOf(context, options.pose, 0.38)
@@ -258,6 +261,10 @@ export const addStatue = (
                 mesh.withFrame(
                     { position: [0, 0], turns: 0, pose: { scale } },
                     () => {
+                        if (turned) {
+                            drawTurnedFigure(context, turned);
+                            return;
+                        }
                         if (scanned) {
                             mesh.withFrame(
                                 { position: [0, 0], turns: 0, pose: { scale: scanned.scale } },
@@ -275,7 +282,8 @@ export const addStatue = (
             0,
         );
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
-        context.addEmitter('statue', [0, (options.plinth ? (options.plinthHeight ?? 0.9) : 0) + 1.2 * scale, 0]);
+        if (!turned)
+            context.addEmitter('statue', [0, (options.plinth ? (options.plinthHeight ?? 0.9) : 0) + 1.2 * scale, 0]);
     });
 
 /** The kinds of scan that lie or stand along a block fitted to them, being much longer than wide. */

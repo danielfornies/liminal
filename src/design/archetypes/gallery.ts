@@ -292,7 +292,8 @@ const sculptureHall: Archetype = {
             slot,
             springing + Math.sqrt(radius * radius - slot * slot) - 0.1,
         );
-        if (!addArtwork(context, random, 'colossal', { clearance: 1.6 }))
+        // A turned hall keeps its floor for its crowd, with no beast or great head among them.
+        if (!context.info.record.turned && !addArtwork(context, random, 'colossal', { clearance: 1.6 }))
             addArtwork(context, random, 'large', { clearance: 1.4 });
         scatter(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
     },

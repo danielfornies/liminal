@@ -29,6 +29,7 @@ import {
 } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
+import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
@@ -428,8 +429,13 @@ export class ChunkContext {
     }
 
     isClear(rect: Rect): boolean {
+        return !this.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) && this.isUnoccupied(rect);
+    }
+
+    /** As {@link isClear}, for something that stands on the floor whatever is open above it. */
+    isUnoccupied(rect: Rect): boolean {
         const overlaps = (other: Rect) => rectsOverlap(other, rect);
-        if (this.floorHoles.some(overlaps) || this.ceilingHoles.some(overlaps)) return false;
+        if (this.floorHoles.some(overlaps)) return false;
         if (this.floorRegions.some(overlaps)) return false;
         return !this.colliders.some((collider) => overlaps(colliderBounds(collider)));
     }
@@ -628,6 +634,29 @@ export class ChunkContext {
                     : height,
             ground,
         );
+    }
+
+    /** Set where a turned room has no floor for its crowd, for the room to be built unturned instead. */
+    turnRefused = false;
+
+    /**
+     * Draws a figure standing at the current frame's origin, turned in a turned room (`design/turnedAway.ts`)
+     * to put its back or its face to the way in, `askew` radians off it. Only the figure turns: what it stands
+     * on stays square.
+     */
+    turnToWayIn(draw: () => void, askew = 0): void {
+        const { turned, wayIn } = this.info.record;
+        if (!turned || !wayIn) {
+            draw();
+            return;
+        }
+        const { shape } = this.info.edges[wayIn];
+        const along = 'start' in shape ? (shape.start + shape.end) / 2 : this.size / 2;
+        const [doorX, , doorZ] = wallFacePoint(wayIn, along, 0);
+        const [x, y, z] = this.mesh.toChunk([0, 0, 0]);
+        const sense = turned === 'towards' ? 1 : -1;
+        const [aheadX, , aheadZ] = this.mesh.fromChunk([x + sense * (doorX - x), y, z + sense * (doorZ - z)]);
+        this.mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw: Math.atan2(aheadX, aheadZ) + askew } }, draw);
     }
 
     /**
