@@ -112,6 +112,10 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
 - each ray is marched through the deck, up to what the depth shows or out to the horizon. The cloud and the land
   below are drawn at half the view's size and laid over it by depth, so they never bleed over an edge
   (`veilAt`). The four texels of a block start their marches a quarter step apart, and the laying over evens them out;
+- how the sea lies (its land, how much there is, its region and cover) never changes with height, so it is drawn once a
+  frame into a map round the eye (`mapOfLies`) that each step reads. What varies with height is read from the noise;
+- a short march takes fewer steps, but never longer ones than `shortestStep` on average: much longer and the cloud
+  below the ways turns to grain. The land's colour is worked out only where the cloud lets it through;
 - **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
   `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
 - it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;

@@ -77,6 +77,15 @@ export const cloudSeaConfig = {
      * laid over it by what each pixel shows (see {@link veilAt}).
      */
     resolution: 0.5,
+    /**
+     * How the sea lies round the eye is drawn once a frame into a map this many texels a side, out to `reach` on every
+     * side, and each step of the march reads it there. Its texels are finer than those of the noise it is made of.
+     */
+    lieTexels: 512,
+    /** The fewest steps through any stretch of cloud, however short. */
+    fewestSteps: 12,
+    /** How short its steps may grow on average before a short stretch takes fewer. */
+    shortestStep: 1.5,
     /** Steps through what little cloud drifts between the eye and a pane of glass, at the view's own size. */
     stepsToGlass: 8,
     /** How far the air between the eye and the cloud pales it, per metre. */
@@ -181,12 +190,12 @@ const veilAt = (
 const throughGlass = (opacity: Node<'float'>): Node<'float'> => clamp(opacity.sub(1).div(skyOpacity - 1), 0, 1);
 
 /**
- * The world height of the sea of cloud's base, from the sky's air where it lies (`skyAir` layer 3): over the
- * land at the edge of the sea, sinking with it further out.
+ * The world height of the sea of cloud's base over `land`, where there is as much `sea` (see {@link SeaLie}):
+ * over the land at the edge of the sea, sinking with it further out.
  */
-export const cloudBase = (air: Node<'vec4'>): Node<'float'> => {
+const cloudBase = (land: Node<'float'>, sea: Node<'float'>): Node<'float'> => {
     const { edge, within } = cloudSeaConfig.base;
-    return air.b.add(mix(edge, within, smoothstep(0.35, 0.95, air.g)));
+    return land.add(mix(edge, within, smoothstep(0.35, 0.95, sea)));
 };
 
 /** Texels a side of the cloud's noise, which repeats every side. */
@@ -252,6 +261,13 @@ type BroadNoise = (across: number, turn: number, offset: number, pace: number, t
 type CloudSample = { density: Node<'float'>; height: Node<'float'> };
 
 /**
+ * What of the sea changes only over tens of metres and never with height: the world height of the `land` it lies over
+ * and how much `sea` there is, from 0 to 1 (`skyAir` layer 3), which `region` of low or towering heaps this is, and how
+ * much of the sky they `cover`.
+ */
+type SeaLie = Record<'land' | 'sea' | 'region' | 'cover', Node<'float'>>;
+
+/**
  * The sea of cloud, laid over the view after the scene is drawn and before the eye adapts, so it is lit and
  * glares as anything else does. Each pixel marches its ray through the deck of cloud between the eye and
  * whatever the depth says it shows, or out to the horizon where it shows the sky.
@@ -269,6 +285,8 @@ export class CloudSea {
     private readonly volume = texture3D(emptyVolume());
     private readonly land: LandBelow;
     private filled = false;
+    /** How the sea lies round the eye (see {@link mapOfLies}), once {@link over} has laid it over the view. */
+    private lies: ReturnType<typeof rtt> | null = null;
     /** What {@link veil} draws, once {@link over} has laid it over the view. */
     private drawn: ReturnType<typeof rtt> | null = null;
 
@@ -284,7 +302,7 @@ export class CloudSea {
         this.land.update();
         const near = this.shared.u_cloudSeaNear.value;
         // Its first drawing goes ahead wherever that is, so its shader is compiled behind the title.
-        if (this.drawn) this.drawn.autoUpdate = near > nearEnough;
+        for (const pass of [this.lies, this.drawn]) if (pass) pass.autoUpdate = near > nearEnough;
         if (this.filled || near <= 0) return;
 
         this.volume.value = cloudVolume();
@@ -295,6 +313,9 @@ export class CloudSea {
     over(colour: TextureNode, lit: Node<'vec4'>, depth: TextureNode, camera: PerspectiveCamera): Node<'vec4'> {
         const { shared } = this;
         const ray = rayThrough(colour, depth, camera);
+        const { lieTexels } = cloudSeaConfig;
+        const eyeNow = uniform(camera.matrixWorld).mul(vec4(0, 0, 0, 1)).xyz;
+        this.lies = rtt(this.mapOfLies(eyeNow), lieTexels, lieTexels, { type: HalfFloatType });
         const veil = rtt(this.veil(ray), null, null, {
             resolutionScale: cloudSeaConfig.resolution,
             type: HalfFloatType,
@@ -336,17 +357,22 @@ export class CloudSea {
             If(shared.u_cloudSeaNear.greaterThan(nearEnough), () => {
                 const { eye, direction, open, reach } = ray(uv());
                 const surface = reach.toVar();
-                const land = vec4(0).toVar();
+                const seen = float(0).toVar();
                 If(open.and(direction.y.lessThan(0)), () => {
-                    const below = this.land.seen(eye, direction, cloudSeaConfig.reach, this.lightAt(eye), (point) =>
-                        this.sunThrough(point),
-                    );
-                    land.assign(vec4(below.colour.mul(below.seen), below.seen));
+                    const below = this.land.seen(eye, direction, cloudSeaConfig.reach);
+                    seen.assign(below.seen);
                     surface.assign(select(below.seen.greaterThan(0), below.distance, surface));
                 });
                 const span = this.spanThroughDeck(eye, direction, surface);
                 const { light, transmittance } = this.march(eye, direction, span, this.steps, startOfMarch());
-                result.assign(vec4(light.add(land.rgb.mul(transmittance)), transmittance.mul(land.a.oneMinus())));
+                // Under thick cloud the land's colour is not worked out.
+                If(seen.greaterThan(0).and(transmittance.greaterThan(0.01)), () => {
+                    const colour = this.land.colourAt(eye, direction, surface, this.lightAt(eye), (point) =>
+                        this.sunThrough(point),
+                    );
+                    light.addAssign(colour.mul(seen).mul(transmittance));
+                });
+                result.assign(vec4(light, transmittance.mul(seen.oneMinus())));
             });
             return result;
         })();
@@ -365,9 +391,14 @@ export class CloudSea {
     /** How much of the sun reaches `point` far below through the cloud, from a third under the thickest to all of it. */
     private sunThrough(point: Node<'vec3'>): Node<'float'> {
         const toSun = normalize(this.shared.u_sunDirection);
-        const middle = cloudBase(skyAir(this.shared, point.xz, 3)).add(cloudSeaConfig.depth[0] * 0.5);
+        const air = skyAir(this.shared, point.xz, 3).toVar();
+        const middle = cloudBase(air.b, air.g).add(cloudSeaConfig.depth[0] * 0.5);
         const along = middle.sub(point.y).div(max(toSun.y, 0.15));
-        const { density } = this.sample(point.add(toSun.mul(along)), float(cloudSeaConfig.reach));
+        const above = point.add(toSun.mul(along)).toVar();
+        const reach = float(cloudSeaConfig.reach);
+        const density = this.sample(above, reach, this.lieAt(above.xz), float(0)).density.mul(
+            openAt(this.shared, above.xz),
+        );
         return mix(1, 0.3, clamp(density.mul(1.5), 0, 1));
     }
 
@@ -409,13 +440,9 @@ export class CloudSea {
         };
     }
 
-    /** How thick a loose bank lies at `point`, over land `land` high, below 0 where there is none. */
-    private bankAt(point: Node<'vec3'>, land: Node<'float'>, distance: Node<'float'>, broadAt: BroadNoise) {
+    /** How thick a loose bank lies at `point`, near the `sheet` they drift by, below 0 where there is none. */
+    private bankAt(point: Node<'vec3'>, sheet: Node<'float'>, distance: Node<'float'>, broadAt: BroadNoise) {
         const { banks, scale } = cloudSeaConfig;
-        // Loose banks, near a sheet that climbs and sinks across the sky, so they pass over the ways at every height.
-        const sheet = land.add(
-            mix(banks.heights[0], banks.heights[1], smoothstep(0.25, 0.75, broadAt(banks.scale, 0.2, 0.43, 0.6))),
-        );
         const off = abs(point.y.sub(sheet)).div(banks.thickness).toVar();
         const bank = float(-1).toVar();
         If(off.lessThan(1).and(distance.lessThan(banks.reach)), () => {
@@ -436,77 +463,150 @@ export class CloudSea {
     ): Node<'float'> {
         const { volume } = this;
         const { fluffScale, banks } = cloudSeaConfig;
-        const fluff = volume
-            .sample(
-                vec3(
-                    carried.x.div(fluffScale),
-                    point.y.div(fluffScale * 0.8).add(churned.mul(3)),
-                    carried.y.div(fluffScale),
-                ),
-            )
-            .level(float(0)).g;
         // Far off, finer than a pixel, the fluff evens out to its mean, so distant tops do not sparkle.
-        const evened = mix(fluff, 0.4, smoothstep(fluffScale * 3, fluffScale * 20, distance));
+        const evened = float(0.4).toVar();
+        If(distance.lessThan(fluffScale * 20), () => {
+            const fluff = volume
+                .sample(
+                    vec3(
+                        carried.x.div(fluffScale),
+                        point.y.div(fluffScale * 0.8).add(churned.mul(3)),
+                        carried.y.div(fluffScale),
+                    ),
+                )
+                .level(float(0)).g;
+            evened.assign(mix(fluff, 0.4, smoothstep(fluffScale * 3, fluffScale * 20, distance)));
+        });
         const frayed = evened.oneMinus().mul(0.16).toVar();
         // Far off, where the steps are long, its edges soften, so they never band.
         const edge = mix(16, 5, smoothstep(150, 700, distance));
         const sea = clamp(heap.sub(frayed).mul(edge), 0, 1).mul(inDeck);
-        const wisps = volume
-            .sample(vec3(carried.x.div(11), point.y.div(8).add(churned.mul(6)), carried.y.div(11)))
-            .level(float(0)).g;
-        const torn = evened.oneMinus().mul(0.22).add(wisps.oneMinus().mul(0.14));
-        const loose = clamp(bank.sub(torn).mul(4), 0, 1)
-            .mul(smoothstep(banks.reach, banks.reach * 0.4, distance))
-            .mul(banks.thin);
+        const loose = float(0).toVar();
+        If(bank.greaterThan(0), () => {
+            const wisps = volume
+                .sample(vec3(carried.x.div(11), point.y.div(8).add(churned.mul(6)), carried.y.div(11)))
+                .level(float(0)).g;
+            const torn = evened.oneMinus().mul(0.22).add(wisps.oneMinus().mul(0.14));
+            loose.assign(
+                clamp(bank.sub(torn).mul(4), 0, 1)
+                    .mul(smoothstep(banks.reach, banks.reach * 0.4, distance))
+                    .mul(banks.thin),
+            );
+        });
         return max(sea, loose);
     }
 
-    /** How thick the cloud is at `point`, `distance` from the eye, and how high up its heap it lies there. */
-    private sample(point: Node<'vec3'>, distance: Node<'float'>): CloudSample {
-        const { shared } = this;
-        const { depth, swell, regions, scale, coverage, windMeters, churn, clearAround } = cloudSeaConfig;
-        const air = skyAir(shared, point.xz, 3).toVar();
-        const wind = shared.u_cloudDrift;
-        const drift = {
-            carried: point.xz.sub(wind.xy.mul(windMeters)).toVar(),
-            churned: wind.z.mul(churn).toVar(),
+    /** Where the wind has carried the noise over `point`. */
+    private driftAt(point: Node<'vec3'>): CloudDrift {
+        const wind = this.shared.u_cloudDrift;
+        return {
+            carried: point.xz.sub(wind.xy.mul(cloudSeaConfig.windMeters)).toVar(),
+            churned: wind.z.mul(cloudSeaConfig.churn).toVar(),
         };
-        const broadAt = this.broadNoise(point, drift);
-        // The lie of the sea: how tall it heaps in this stretch, how its base rolls, and how thick it lies.
-        const region = broadAt(regions, 0.9, 0.17, 0.35).toVar();
+    }
+
+    /** How the sea lies at `xz`, worked out from the air and the noise. */
+    private lieAt(xz: Node<'vec2'>): SeaLie {
+        const { regions, scale, coverage } = cloudSeaConfig;
+        const air = skyAir(this.shared, xz, 3).toVar();
+        const point = vec3(xz.x, 0, xz.y);
+        const broadAt = this.broadNoise(point, this.driftAt(point));
+        const cover = broadAt(scale * 3.7, 1.1, 0.31, 0.5)
+            .sub(0.5)
+            .mul(0.9)
+            .add(coverage);
+        return { land: air.b, sea: air.g, region: broadAt(regions, 0.9, 0.17, 0.35).toVar(), cover: cover.toVar() };
+    }
+
+    /** The corner of the map of how the sea lies round `eye`, which moves a whole texel at a time so it never crawls. */
+    private cornerOfLies(eye: Node<'vec3'>): Node<'vec2'> {
+        const { reach, lieTexels } = cloudSeaConfig;
+        const texel = (reach * 2) / lieTexels;
+        return eye.xz.div(texel).round().mul(texel).sub(reach);
+    }
+
+    /** The map of how the sea lies round `eye`: land, over the eye's height, sea, region and cover. */
+    private mapOfLies(eye: Node<'vec3'>): Node<'vec4'> {
+        return Fn(() => {
+            const xz = this.cornerOfLies(eye).add(uv().mul(cloudSeaConfig.reach * 2));
+            const { land, sea, region, cover } = this.lieAt(xz.toVar());
+            return vec4(land.sub(eye.y), sea, region, cover);
+        })();
+    }
+
+    /** How the sea lies at `xz`, no further than `reach` from `eye`, as the map of it says. */
+    private lieNear(eye: Node<'vec3'>, xz: Node<'vec2'>): SeaLie {
+        if (!this.lies) throw new Error('The sea of cloud is marched before its lie is mapped');
+
+        const at = xz.sub(this.cornerOfLies(eye)).div(cloudSeaConfig.reach * 2);
+        const lie = this.lies.sample(at).level(float(0)).toVar();
+        return { land: lie.x.add(eye.y), sea: lie.y, region: lie.z, cover: lie.w };
+    }
+
+    /**
+     * The height of the sheet the loose banks over `land` drift by, which climbs and sinks across the sky, so they pass
+     * over the ways at every height. Further off than any bank it is 0.
+     */
+    private sheetAt(point: Node<'vec3'>, land: Node<'float'>, distance: Node<'float'>): Node<'float'> {
+        const { banks } = cloudSeaConfig;
+        const sheet = float(0).toVar();
+        If(distance.lessThan(banks.reach), () => {
+            const noise = this.broadNoise(point, this.driftAt(point))(banks.scale, 0.2, 0.43, 0.6);
+            sheet.assign(land.add(mix(banks.heights[0], banks.heights[1], smoothstep(0.25, 0.75, noise))));
+        });
+        return sheet;
+    }
+
+    /**
+     * How thick the cloud is at `point`, `distance` from the eye, and how high up its heap it lies there, where the
+     * sea lies as given and the loose banks near `sheet`. That there is none
+     * under a roof is left to the caller (`openAt`).
+     */
+    private sample(
+        point: Node<'vec3'>,
+        distance: Node<'float'>,
+        { land, sea, region, cover }: SeaLie,
+        sheet: Node<'float'>,
+    ): CloudSample {
+        const { depth, swell, scale, clearAround } = cloudSeaConfig;
         const tall = mix(depth[0], depth[1], smoothstep(0.4, 0.68, region)).toVar();
-        const base = cloudBase(air).add(region.sub(0.5).mul(-swell));
+        const base = cloudBase(land, sea).add(region.sub(0.5).mul(-swell));
+        const drift = this.driftAt(point);
+        const broadAt = this.broadNoise(point, drift);
         const height = point.y.sub(base).div(tall).toVar();
         const heap = float(-1).toVar();
         If(height.greaterThan(0).and(height.lessThan(1.05)), () => {
-            const cover = broadAt(scale * 3.7, 1.1, 0.31, 0.5)
-                .sub(0.5)
-                .mul(0.9)
-                .add(coverage);
             const broad = broadAt(scale, 0.45, 0, 1, 0.8)
                 .mul(0.62)
                 .add(broadAt(scale * 0.41, -0.8, 0.57, 1.9, 0.9).mul(0.38));
             // Heaps narrow as they rise, so their crowns are round and their bases flat.
             heap.assign(broad.sub(cover.oneMinus()).sub(height.mul(height).mul(0.45)));
         });
-        const bank = this.bankAt(point, air.b, distance, broadAt);
+        const bank = this.bankAt(point, sheet, distance, broadAt);
         const density = float(0).toVar();
         If(max(heap, bank).greaterThan(0), () => {
             const inDeck = smoothstep(0, 0.06, height).mul(smoothstep(1.05, 0.9, height));
             density.assign(
                 this.frayed(point, distance, drift, { heap, bank, inDeck })
-                    .mul(air.g)
-                    .mul(openAt(shared, point.xz))
+                    .mul(sea)
                     .mul(smoothstep(1, clearAround, distance)),
             );
         });
         return { density, height: select(bank.greaterThan(heap), float(0.85), clamp(height, 0, 1)) };
     }
 
+    /** How many of up to `steps` steps to march through `length` of cloud: none where there is none. */
+    private stepsAlong(length: Node<'float'>, steps: number): Node<'float'> {
+        const { shortestStep, fewestSteps } = cloudSeaConfig;
+        const enough = clamp(length.div(shortestStep).ceil(), Math.min(steps, fewestSteps), steps);
+        return select(length.greaterThan(0), enough, float(0));
+    }
+
     /**
-     * The light that comes to the eye from the cloud along `span` of the ray, in `steps` steps, and how much of what
-     * lies behind it shows through. Each is read `start` of the way along it, from 0 to 1. Steps lengthen with distance, so the near cloud is sharp and the far costs no
-     * more.
+     * The light that comes to the eye from the cloud along `span` of the ray, in up to `steps` steps, and how much of
+     * what lies behind it shows through. Each is read `start` of the way along it, from 0 to 1. Steps lengthen with
+     * distance, so the near cloud is sharp and the far costs no more. A short span takes fewer
+     * (see {@link stepsAlong}).
      */
     private march(
         eye: Node<'vec3'>,
@@ -531,19 +631,30 @@ export class CloudSea {
         const length = max(span.y.sub(span.x), 0).toVar();
         const transmittance = float(1).toVar();
         const light = vec3(0).toVar();
-        namedLoop('cloudStep', { start: 0, end: steps }, (index) => {
-            If(length.lessThanEqual(0).or(transmittance.lessThanEqual(0.01)), () => {
+        const taken = this.stepsAlong(length, steps).toVar();
+        namedLoop('cloudStep', { start: 0, end: taken.toInt() }, (index) => {
+            If(transmittance.lessThanEqual(0.01), () => {
                 Break();
             });
-            const near = float(index).div(steps);
-            const far = float(index).add(1).div(steps);
+            const near = float(index).div(taken);
+            const far = float(index).add(1).div(taken);
             const [from, to] = [near.mul(near), far.mul(far)];
             const distance = span.x.add(length.mul(mix(from, to, jitter))).toVar();
             const stepLength = length.mul(to.sub(from)).toVar();
             const point = eye.add(direction.mul(distance)).toVar();
-            const { density, height } = this.sample(point, distance);
-            If(density.greaterThan(0.002), () => {
-                const shading = this.sample(point.add(toSun.mul(shadowReach)), distance.add(shadowReach)).density;
+            const lie = this.lieNear(eye, point.xz);
+            const sheet = this.sheetAt(point, lie.land, distance);
+            const { density: thickness, height } = this.sample(point, distance, lie, sheet);
+            If(thickness.greaterThan(0.002), () => {
+                const open = openAt(shared, point.xz).toVar();
+                const density = thickness.mul(open);
+                const towardsSun = point.add(toSun.mul(shadowReach)).toVar();
+                const shading = this.sample(
+                    towardsSun,
+                    distance.add(shadowReach),
+                    this.lieNear(eye, towardsSun.xz),
+                    sheet,
+                ).density.mul(open);
                 const sunlit = exp(shading.mul(-extinction * shadowReach * 0.55));
                 const ambient = skylight
                     .mul(mix(belly, vec3(1), smoothstep(0, 0.8, height)))

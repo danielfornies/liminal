@@ -1,5 +1,21 @@
 import { DataTexture, LinearFilter, RepeatWrapping, RGBAFormat } from 'three';
-import { dot, exp, Fn, float, If, max, mix, normalize, pow, reflect, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import {
+    Break,
+    dot,
+    exp,
+    Fn,
+    float,
+    If,
+    max,
+    mix,
+    normalize,
+    pow,
+    reflect,
+    smoothstep,
+    texture,
+    vec2,
+    vec3,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -99,8 +115,8 @@ const flatMap = (): DataTexture => {
 /** The light of the sky where the eye is, linear: its haze, its zenith and its sun. */
 type SkyLight = { haze: Node<'vec3'>; zenith: Node<'vec3'>; sun: Node<'vec3'> };
 
-/** Where a ray meets the land below, how far along it, its colour there, and how much of it shows, from 0 to 1. */
-type LandSeen = { distance: Node<'float'>; colour: Node<'vec3'>; seen: Node<'float'> };
+/** How far along a ray the land below lies, and how much of it shows there, from 0 to 1. */
+type LandSeen = { distance: Node<'float'>; seen: Node<'float'> };
 
 /**
  * The land far below a sea of cloud: green hills between ranges of mountains, forests up their sides, bare
@@ -122,38 +138,28 @@ export class LandBelow {
         this.filled = true;
     }
 
-    /**
-     * Where the ray from `eye` along `direction` meets the land before `reach`, lit by `light` and shaded by
-     * the cloud above it (`shade`, from 0 for none of the sun to 1 for all of it).
-     */
-    seen(
-        eye: Node<'vec3'>,
-        direction: Node<'vec3'>,
-        reach: number,
-        light: SkyLight,
-        shade: (point: Node<'vec3'>) => Node<'float'>,
-    ): LandSeen {
+    /** Where the ray from `eye` along `direction` meets the land before `reach`. */
+    seen(eye: Node<'vec3'>, direction: Node<'vec3'>, reach: number): LandSeen {
         const { steps } = landBelowConfig;
         const distance = float(1).toVar();
         const previous = vec3(1, 0, 0).toVar();
         const found = float(0).toVar();
         namedLoop('landStep', { start: 0, end: steps }, () => {
-            If(found.equal(0).and(distance.lessThan(reach)), () => {
-                const point = eye.add(direction.mul(distance));
-                const gap = point.y.sub(this.heightAt(point.xz)).toVar();
-                If(gap.lessThan(0), () => {
-                    // Between the last step above the land and this one below it, where the two gaps meet.
-                    distance.assign(mix(previous.x, distance, previous.y.div(previous.y.sub(gap))));
-                    found.assign(1);
-                }).Else(() => {
-                    previous.assign(vec3(distance, gap, 0));
-                    distance.addAssign(max(gap.mul(0.55), distance.mul(0.012).add(0.5)));
-                });
+            If(distance.greaterThanEqual(reach), () => {
+                Break();
             });
+            const point = eye.add(direction.mul(distance));
+            const gap = point.y.sub(this.heightAt(point.xz)).toVar();
+            If(gap.lessThan(0), () => {
+                // Between the last step above the land and this one below it, where the two gaps meet.
+                distance.assign(mix(previous.x, distance, previous.y.div(previous.y.sub(gap))));
+                found.assign(1);
+                Break();
+            });
+            previous.assign(vec3(distance, gap, 0));
+            distance.addAssign(max(gap.mul(0.55), distance.mul(0.012).add(0.5)));
         });
-        const seen = found.mul(smoothstep(reach, reach * 0.8, distance));
-        const point = eye.add(direction.mul(distance)).toVar();
-        return { distance, seen, colour: this.colourAt(point, direction, distance, light, shade) };
+        return { distance, seen: found.mul(smoothstep(reach, reach * 0.8, distance)) };
     }
 
     /** The relief map at a world point: height, lushness and flowers, each from 0 to 1. */
@@ -174,15 +180,19 @@ export class LandBelow {
         return air.b.sub(air.a).add(this.reliefAt(xz).r.mul(landBelowConfig.relief).mul(rising));
     }
 
-    /** The land's colour at `point`, seen `distance` along `direction`, through the haze. */
-    private colourAt(
-        point: Node<'vec3'>,
+    /**
+     * The land's colour `distance` along `direction` from `eye`, through the haze, lit by `light` and shaded by the
+     * cloud above it (`shade`, from 0 for none of the sun to 1 for all of it).
+     */
+    colourAt(
+        eye: Node<'vec3'>,
         direction: Node<'vec3'>,
         distance: Node<'float'>,
         { haze, zenith, sun }: SkyLight,
         shade: (point: Node<'vec3'>) => Node<'float'>,
     ): Node<'vec3'> {
         return Fn(() => {
+            const point = eye.add(direction.mul(distance)).toVar();
             const { lake, snow, hazePerMeter } = landBelowConfig;
             const across = max(distance.mul(0.006), 3).toVar();
             const height = (dx: number, dz: number) => this.heightAt(point.xz.add(vec2(dx, dz).mul(across)));
