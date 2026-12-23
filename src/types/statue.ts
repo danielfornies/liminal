@@ -4,11 +4,21 @@ import type { Motif } from './dreamer';
 import type { Vec2, Vec3 } from './geometry';
 import type { Seat } from './world';
 
-export const statueAnswers = ['fled', 'approached', 'heeded', 'joined', 'held', 'rested', 'stared', 'passed'] as const;
+export const statueAnswers = [
+    'fled',
+    'approached',
+    'heeded',
+    'joined',
+    'held',
+    'rested',
+    'gathered',
+    'stared',
+    'passed',
+] as const;
 /**
  * What the dreamer did on finding the statue: ran from it, walked up to it, stopped before its raised palm, took the
- * empty place beside it until the room warmed, took the hand it held out, sat down near it, held it in view, or saw it
- * and walked on.
+ * empty place beside it until the room warmed, took the hand it held out, sat down near it, stayed by a piece it had
+ * lost (`world/LostPiece.ts`), held it in view, or saw it and walked on.
  */
 export type StatueAnswer = (typeof statueAnswers)[number];
 

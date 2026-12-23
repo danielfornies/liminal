@@ -388,6 +388,24 @@ const placeAhead = (world: StatueWorld, from: Vec3): Standing | undefined => {
     return undefined;
 };
 
+/**
+ * How it would stand where it is, turned to the opening the way on leaves its room by, if it sees that from there and it
+ * lies well aside of someone at `from`, yet not so far that they would see only its back.
+ */
+export const turnedToWayOn = (world: StatueWorld, standing: Standing, from: Vec3): Standing | undefined => {
+    const at: Vec2 = [standing.feet[0], standing.feet[2]];
+    const room = chunkAt(at[0], at[1], chunkSize);
+    const way = world.wayOn(room);
+    const opening = way && middleOfOpening(room, way.side, way.shape);
+    // From the opening to it, as its own stone would stop a look that starts where it stands.
+    if (!opening || !world.inSight(opening, at, standing.feet[1])) return undefined;
+
+    const turn = turnTowards(at, opening);
+    const aside = Math.acos(Math.min(1, Math.cos(turn - turnTowards(at, [from[0], from[2]]))));
+    const [least, most] = statueConfig.looksOn.aside;
+    return aside >= least && aside <= most ? { ...standing, turn } : undefined;
+};
+
 /** Somewhere for the statue to stand or sit as it wishes, for someone with their feet at `from` looking along `yaw`. */
 export const placeForStatue = (world: StatueWorld, wish: StatueWish, from: Vec3, yaw: number): Standing | undefined => {
     if (wish.where === 'ahead') return placeAhead(world, from);

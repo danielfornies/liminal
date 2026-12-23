@@ -32,6 +32,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         looking: undefined as Looking | undefined,
         occasions: {} as Partial<Record<OccasionKind, Occasion>>,
         leftFound: [] as boolean[],
+        towardsWayOn: undefined as Standing | undefined,
     };
     const change = () => {
         if (world.view !== 'away') world.changedInView = true;
@@ -58,6 +59,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
             },
             couldBeSeen: () => world.view !== 'away',
             offCentre: () => (world.view === 'seen' ? world.offCentre : undefined),
+            towardsWayOn: () => world.towardsWayOn,
             arrive: (pose, _, state: DreamerState) => {
                 change();
                 world.poses.push(pose);
@@ -107,6 +109,42 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
     };
     return { world, statue, memory, run, arrive, leave };
 };
+
+describe('looking at the way on', () => {
+    const turned: Standing = { ...spot, turn: 0.8 };
+
+    test('turns to it once, unseen, after they saw it look at them', () => {
+        const { world, statue, run, arrive } = hall();
+        world.towardsWayOn = turned;
+        arrive();
+        run(2);
+        expect(statue.standing?.turn).toBe(0);
+        world.view = 'seen';
+        run(1);
+        expect(statue.standing?.turn).toBe(0);
+        world.view = 'away';
+        run(0.5);
+        expect(statue.standing?.turn).toBe(0.8);
+        expect(world.poses).toHaveLength(2);
+        world.view = 'seen';
+        run(1);
+        world.view = 'away';
+        run(1);
+        expect(world.poses).toHaveLength(2);
+        expect(world.changedInView).toBe(false);
+    });
+
+    test('goes on looking at them where the way on is nowhere to be shown', () => {
+        const { world, statue, run, arrive } = hall();
+        arrive();
+        world.view = 'seen';
+        run(1);
+        world.view = 'away';
+        run(1);
+        expect(statue.standing?.turn).toBe(0);
+        expect(world.poses).toHaveLength(1);
+    });
+});
 
 describe('the comings and goings of the statue', () => {
     test('counts someone standing before it as the dream ends as having walked up to it', () => {

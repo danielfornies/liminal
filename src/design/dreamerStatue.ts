@@ -1,3 +1,4 @@
+import type { DreamerPiece } from '../construction/props/dreamer/pieces';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
 import { type DreamerState, goneSteps, splitSteps } from '../construction/props/dreamer/slips';
 import { clamp } from '../shared/math';
@@ -109,6 +110,20 @@ export const statueConfig = {
      * Out of doors, a sun or moon at least as strong as `daylight` lights it as well as a lamp.
      */
     parting: { met: 2, rooms: 10, soonest: 5, fromDreamer: 4.5, seen: 1, sight: 10, daylight: 0.4 },
+    /**
+     * A piece of it they come upon. It lies on the way on `after` so many seconds without the statue, in at least `lit` of
+     * light (as `eyes` measures it), once for each time the statue was met. Someone who stays within `near` metres of
+     * it for `still` seconds has gathered it, and it goes once out of view for `leaves` seconds. One left `lost`
+     * metres behind goes too, further than the far side of the next room, where it may be laid. One nobody saw is laid
+     * again further on.
+     */
+    pieces: { after: [50, 110] as [number, number], lit: 0.8, near: 1.5, still: 4, leaves: 0.5, lost: 48 },
+    /**
+     * In the dark, before someone going another way than on: once they have seen it look at them for `seen` seconds, it is
+     * found looking at the opening the way on leaves by instead, where that lies `aside` of them, two angles in radians: further
+     * round, they would see only its back.
+     */
+    looksOn: { seen: 0.8, hidden: 0.3, aside: [0.35, 1.1] as [number, number] },
     /** Seconds between looks for somewhere to stand, and looks for a seat before it stands instead. */
     searchSeconds: 0.4,
     seatSearches: 12,
@@ -175,6 +190,7 @@ const postures: Record<StatueAnswer | 'first' | 'hounded', readonly Posture[]> =
         { pose: 'offering', within: 6 },
     ],
     hounded: [{ pose: 'looming' }, { pose: 'accusing', within: 5 }],
+    gathered: [{ pose: 'holdingItself', within: 8 }, { pose: 'listening' }],
     stared: [{ pose: 'coveringFace' }, { pose: 'hushing', within: 5 }],
     rested: [{ pose: 'sitting' }, { pose: 'listening' }],
     passed: [
@@ -210,6 +226,9 @@ export const offering: DreamerPose = 'offering';
 
 /** How it stands where they stood: as anyone stands. */
 export const retracing: DreamerPose = 'waiting';
+
+/** How it stands once it looks at the way on. */
+export const lookingOn: DreamerPose = 'waiting';
 
 /** How it stands the last time, its coat put off: palms open. */
 export const parting: DreamerPose = 'unburdened';
@@ -286,7 +305,7 @@ export const homecomings = {
 export type Homecoming = keyof typeof homecomings;
 
 /** The answers that make peace with it. */
-const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'held', 'rested'];
+const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'held', 'rested', 'gathered'];
 
 const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((kind) => kind === answer);
 
@@ -330,6 +349,17 @@ export const stateFound = (memory: StatueMemory): DreamerState => {
     return { wear, split, gone, mended };
 };
 
+/** The piece found of one so broken, by what is most plainly missing of it; none where it is not broken. */
+export const pieceLost = ({ wear, split, gone }: DreamerState): DreamerPiece | undefined => {
+    if (gone) return 'waist';
+    if (split) return 'face';
+    return wear ? 'hand' : undefined;
+};
+
+/** How many times it was met and answered, a piece of it not counted. */
+export const timesAnswered = ({ answers = {} }: StatueMemory): number =>
+    Object.entries(answers).reduce((sum, [answer, times]) => sum + (answer === 'gathered' ? 0 : times), 0);
+
 /**
  * Whether the dreamer ran from it all the way: found it more than once, fled more often than they were kind to it,
  * and were not kind the last time. Then the house woken to has no coat in the hall, and it stands outside.
@@ -358,6 +388,7 @@ export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose:
         joined: -nearest,
         held: -nearest,
         rested: -1,
+        gathered: -1,
         stared: 0,
         passed: 0,
     };

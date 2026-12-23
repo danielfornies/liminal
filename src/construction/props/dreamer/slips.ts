@@ -2,6 +2,7 @@ import { clamp } from '../../../shared/math';
 import type { Vec3 } from '../../../types/geometry';
 import { minus, plus, times, unit } from '../figures';
 import { headFrame, type TrunkFrame, trunkFrame } from './frames';
+import type { DreamerPiece } from './pieces';
 import type { DreamerBody } from './poses';
 import { dot, type Plane, type Slip } from './stone';
 
@@ -59,8 +60,16 @@ export const goneSteps = gaps.length - 1;
  * How the statue has changed since it was carved. `bare`: its coat put off. `mended`: drawn together by someone kind.
  * `wear`, from 0 to 1: how far its body has come apart, for being run from. `split`, in whole steps: how far its head has
  * opened, for being stared at. `gone`, in whole steps: how much of its waist is missing, for being passed by.
+ * `piece` is that piece of it alone, lying on the floor, whatever else has become of it.
  */
-export type DreamerState = { bare?: boolean; mended?: boolean; wear?: number; split?: number; gone?: number };
+export type DreamerState = {
+    bare?: boolean;
+    mended?: boolean;
+    wear?: number;
+    split?: number;
+    gone?: number;
+    piece?: DreamerPiece;
+};
 
 /** Which step of coming apart a `wear` from 0 to 1 is nearest: 0 for the least, up to 3. */
 export const wearStep = (wear: number): number => Math.round(Math.min(Math.max(wear, 0), 1) * (steps.length - 1));
@@ -74,7 +83,9 @@ export const driftOf = ({ bare = false, mended = false, wear = 0, split = 0, gon
 };
 
 /** A word for each way it has changed, telling every shape it can take from the others. */
-export const stateName = ({ bare, mended, wear = 0, split = 0, gone = 0 }: DreamerState): string => {
+export const stateName = ({ bare, mended, wear = 0, split = 0, gone = 0, piece }: DreamerState): string => {
+    if (piece) return `:piece:${piece}`;
+
     const step = wearStep(wear);
     return [
         bare && 'bare',

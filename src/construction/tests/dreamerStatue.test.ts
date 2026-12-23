@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { headFrame } from '../props/dreamer/frames';
 import { faceStone, headStones } from '../props/dreamer/head';
+import { dreamerPieces } from '../props/dreamer/pieces';
 import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/poses';
 import { type DreamerState, driftOf, slipsOf, wearStep } from '../props/dreamer/slips';
 import { dreamerEyes, dreamerName, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
@@ -209,5 +210,18 @@ describe('a stone', () => {
         });
         expect(pieces).toHaveLength(3);
         expect(volumeOf(pieces)).toBeCloseTo(1, 1);
+    });
+});
+
+describe('a piece the statue lost', () => {
+    test.each(dreamerPieces)('is on the floor, no higher than a knee or so: its %s', (piece) => {
+        const drawn = dreamerStatue('waiting', { wear: 1, piece });
+        const corners = cornersOf(drawn);
+        expect(drawn.slot.material).toBe(dreamerStone);
+        expect(corners.length).toBeGreaterThan(100);
+        expect(corners.flat().every(Number.isFinite)).toBe(true);
+        expect(furthest(corners, 1, -1)[1]).toBeCloseTo(0);
+        expect(furthest(corners, 1, 1)[1]).toBeLessThan(0.6);
+        for (const axis of [0, 2]) expect(furthest(corners, axis, 1)[axis]).toBeLessThan(0.45);
     });
 });

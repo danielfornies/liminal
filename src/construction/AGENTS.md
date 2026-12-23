@@ -629,6 +629,9 @@ in any pose:
 - **`split`, 1 or 2: stared at, its head opens.** The crown lifts off its brow, then a slice of its cheek slides out.
 - **`gone`, 1 or 2: passed by, its waist is missing**, and what is above it hangs over the gap.
 - **`mended`: met kindly, it is drawn together**, its cuts still showing.
+- **`piece`: only a piece of it** (`pieces.ts`), a quarter bigger than on the statue so that it is not taken for litter:
+  its hooded head, a forearm standing on its elbow, or a slab of its waist. It is cut from the same stones, so **what changes on the
+  statue changes on its pieces**.
 - **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, and where nothing has broken it
   since, **in one piece**: every cut has closed to a seam. `unburdened` is the pose made for it: arms loose, palms turned
   forward, as someone who has set something down.

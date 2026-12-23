@@ -120,6 +120,7 @@ import { HandInHand } from './world/HandInHand';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
+import { LostPiece } from './world/LostPiece';
 import {
     type AimedSeat,
     aimedSeat,
@@ -142,6 +143,7 @@ import {
     placeWhereStood,
     type StatueWorld,
     seatsLeft,
+    turnedToWayOn,
     type WayOn,
 } from './world/statuePlaces';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
@@ -265,6 +267,7 @@ export class App {
         moving: (position) => [
             ...this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
             ...this.statueColliders(),
+            ...this.pieceColliders(),
         ],
     });
     private readonly player: PlayerController;
@@ -326,6 +329,9 @@ export class App {
     /** The one who stands in a looking-glass and nowhere else. */
     private readonly inTheGlass: InTheGlass;
     private readonly glassFigure: StatueFigure;
+    /** A piece the statue lost, lying where the player is to come upon it. */
+    private readonly lostPiece: LostPiece;
+    private readonly pieceFigure: StatueFigure;
     /** How the room answers someone sitting beside it, the lamp dim until then, and how much sound is left. */
     private readonly company = new Company();
     /** The hand of the statue in the player's, and the places they lingered in. */
@@ -488,6 +494,8 @@ export class App {
         this.tiredLamp = new TiredLamp(this.shared);
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
         this.statue = this.createStatue(options.statue);
+        this.pieceFigure = this.createStatueFigure();
+        this.lostPiece = this.createLostPiece(options.statue);
         this.inTheGlass = new InTheGlass(
             this.statueMemory,
             {
@@ -549,7 +557,7 @@ export class App {
     }
 
     /** The statue as it is drawn, on a mesh layer of its own if `layer` says so. */
-    private createStatueFigure(eyes: StatueEyes, layer?: number): StatueFigure {
+    private createStatueFigure(eyes?: StatueEyes, layer?: number): StatueFigure {
         return new StatueFigure(
             this.scene,
             this.library,
@@ -560,9 +568,9 @@ export class App {
         );
     }
 
-    /** The comings and goings of the statue, stood where nobody looks on the floors of the built chunks. */
-    private createStatue(trial?: StatueTrial): DreamerStatue {
-        const world: StatueWorld = {
+    /** The built chunks, as choosing where the statue stands asks about them. */
+    private statueWorld(): StatueWorld {
+        return {
             couldBeSeen: (standing) => this.couldBeSeen(standing),
             physics: this.physics,
             around: (position: Vec2) => this.streamer.around(position),
@@ -571,6 +579,50 @@ export class App {
             wayOn: (coordinates: ChunkCoordinates) => this.wayOnFrom(coordinates),
             inSight: (from: Vec2, to: Vec2, feet: number) => this.inSight(from, to, feet, 0.12),
         };
+    }
+
+    /** The pieces the statue loses, laid down where nobody looks, in the light on the way on. */
+    private createLostPiece(trial?: StatueTrial): LostPiece {
+        const world = this.statueWorld();
+        const pose = 'waiting';
+        const trying = trial?.where === 'piece';
+        return new LostPiece(
+            this.statueMemory,
+            {
+                prepare: (piece) => this.pieceFigure.prepare(piece ? [pose] : [], () => ({ piece })),
+                isReady: (piece) => this.pieceFigure.isReady(pose, { piece }),
+                find: () => {
+                    const standing =
+                        placeForStatue(world, { where: 'ahead' }, this.feet, this.player.yaw) ??
+                        // A preview of one zone has no way on.
+                        (trying
+                            ? placeForStatue(
+                                  world,
+                                  { where: 'behind', between: [3, 8], seated: false },
+                                  this.feet,
+                                  this.player.yaw,
+                              )
+                            : undefined);
+                    if (!standing) return undefined;
+
+                    const [x, y, z] = standing.feet;
+                    const lit = this.lightAt([x, y + 0.2, z], this.lampsShiningOn([x, y + 0.2, z], y));
+                    // Whatever is left of its front is towards whoever comes.
+                    const turn = Math.atan2(this.feet[0] - x, this.feet[2] - z);
+                    return lit >= statueConfig.pieces.lit ? { ...standing, turn } : undefined;
+                },
+                couldBeSeen: (standing) => this.couldBeSeen(standing),
+                isSeen: (standing) => this.offCentre(standing, 0.2) !== undefined,
+                arrive: (piece, standing) => this.pieceFigure.show(pose, standing, { piece }),
+                leave: () => this.pieceFigure.hide(),
+            },
+            trying ? (trial.state ?? { wear: 1 }) : undefined,
+        );
+    }
+
+    /** The comings and goings of the statue, stood where nobody looks on the floors of the built chunks. */
+    private createStatue(trial?: StatueTrial): DreamerStatue {
+        const world = this.statueWorld();
         const lookedAt = new LookedAt(
             {
                 ...world,
@@ -592,6 +644,8 @@ export class App {
                 occasion: (kinds) => this.occasionFor(world, kinds),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
+                towardsWayOn: (standing) =>
+                    this.statueEyes.areOpen ? turnedToWayOn(world, standing, this.feet) : undefined,
                 arrive: (pose, standing, state) => this.statueFigure.show(pose, standing, state),
                 leave: ({ door }, found) => {
                     this.statueFigure.hide();
@@ -990,7 +1044,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -1076,8 +1130,8 @@ export class App {
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
-            // A room's sheen is kept, and the statue is not.
-            this.statueFigure.without(() => this.tiredLamp.without(draw));
+            // A room's sheen is kept, and the statue and its pieces are not.
+            this.statueFigure.without(() => this.pieceFigure.without(() => this.tiredLamp.without(draw)));
         });
         this.lightSpots();
         this.shared.u_contactStrength.value = contact;
@@ -1808,6 +1862,13 @@ export class App {
             yaw: this.player.yaw,
         });
         const { standing } = this.statue;
+        this.lostPiece.update({
+            deltaSeconds,
+            active: this.outInTheDream,
+            busy: standing !== undefined || this.unease.playing !== undefined || inGlass,
+            feet: this.feet,
+            moving: this.player.speed > 0.4,
+        });
         if (standing) this.statueEyes.update(deltaSeconds, this.lightOnStatue(standing), this.camera.position);
         const { standsIn } = this.inTheGlass;
         if (standsIn) this.glassEyes.update(deltaSeconds, this.lightOnStatue(standsIn.stands), this.camera.position);
@@ -1819,16 +1880,23 @@ export class App {
         const face: Vec3 = [x, y + 1.6, z];
         const { version } = this.streamer;
         if (this.litBy?.standing !== standing || this.litBy.version !== version)
-            this.litBy = {
-                standing,
-                version,
-                lamps: lampsOn(face, this.lampsAround([x, z]).fixtures, (lamp) => this.inSight([x, z], lamp, y)),
-            };
-        const { enclosure, atmosphere } = zones[this.zoneAt([x, z])];
+            this.litBy = { standing, version, lamps: this.lampsShiningOn(face, y) };
+        return this.lightAt(face, this.litBy.lamps);
+    }
+
+    /** The lamps whose light falls on a point over a floor at `floor`. */
+    private lampsShiningOn(point: Vec3, floor: number): ReturnType<typeof lampsOn> {
+        const at: Vec2 = [point[0], point[2]];
+        return lampsOn(point, this.lampsAround(at).fixtures, (lamp) => this.inSight(at, lamp, floor));
+    }
+
+    /** How brightly a point is lit now, by the place and by `lamps`. */
+    private lightAt(point: Vec3, lamps: ReturnType<typeof lampsOn>): number {
+        const { enclosure, atmosphere } = zones[this.zoneAt([point[0], point[2]])];
         // The dark that follows takes the light of the place with its lamps.
-        const ambient = ambientOf(atmosphere, enclosure === 'outdoor') * this.suppliedAt(face);
-        const lamps = lampLight(this.litBy.lamps, this.seconds, (at) => this.powerAt(at) * this.tiredLamp.levelAt(at));
-        return ambient + lamps * atmosphere.exposure;
+        const ambient = ambientOf(atmosphere, enclosure === 'outdoor') * this.suppliedAt(point);
+        const light = lampLight(lamps, this.seconds, (at) => this.powerAt(at) * this.tiredLamp.levelAt(at));
+        return ambient + light * atmosphere.exposure;
     }
 
     /**
@@ -1983,6 +2051,15 @@ export class App {
         return [{ shape: 'circle', center: [x, z], radius: 0.3, bottom, top: bottom + 1.9 }];
     }
 
+    /** A piece of the statue is stone too, up to a knee. */
+    private pieceColliders(): Collider[] {
+        const lies = this.lostPiece?.lies;
+        if (!lies) return [];
+
+        const [x, bottom, z] = lies.feet;
+        return [{ shape: 'circle', center: [x, z], radius: 0.16, bottom, top: bottom + 0.5 }];
+    }
+
     /** Whether the statue, standing there, might be seen: in view or nearly, with no wall before it, or in a looking-glass. */
     private couldBeSeen(standing: Standing): boolean {
         const { position } = this.camera;
@@ -2003,13 +2080,13 @@ export class App {
         return hiddenByWalls(colliders, [x, y, z], feet, statueReach);
     }
 
-    /** How far from the middle of the view the statue is, in radians, while the player sees it. */
-    private offCentre(standing: Standing): number | undefined {
+    /** How far from the middle of the view the statue is, at its chest or `height` over its feet, in radians, while the player sees it. */
+    private offCentre(standing: Standing, height?: number): number | undefined {
         const { x, z } = this.camera.position;
         const [sx, sy, sz] = standing.feet;
         if (Math.hypot(sx - x, sz - z) > statueConfig.answers.sight) return undefined;
 
-        const angle = this.statueFigure.offCentre(this.camera, standing);
+        const angle = this.statueFigure.offCentre(this.camera, standing, height);
         return angle !== undefined && this.inSight([x, z], [sx, sz], sy, 0.12) ? angle : undefined;
     }
 

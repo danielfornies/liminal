@@ -800,6 +800,9 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 - **In the dark it has eyes** (`statueConfig.eyes`): two points of light, level with each other however far its head has
   come apart. They open slowly where little light falls on its face, or as the lamps round it die, and are gone at once in
   the light. So whoever can make out its face finds it blank.
+- **In the dark it may look at the way on** (`statueConfig.looksOn`). It looks at them first. If the way on lies well aside
+  of them, then the next time they glance back it faces the opening they are not taking (`turnedToWayOn`). It turns once a
+  visit, unseen, and only where it can see that opening. From far round the hood hides its eyes, and its body tells it.
 - **It may keep a place for them** on a bench (§ The empty place), stand where they stood (§ Where they stood), go in
   first at a door they left knocking (§ It goes first) or hold out its hand (§ The hand).
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
@@ -811,6 +814,23 @@ or a pose brings it within seconds, again and again, and leaves the save as it w
 `behind:2`, keeps it that many thirds apart. Two more figures, `0` to `2`, open its head and empty its waist, as in
 `behind:312`, and `:kind` draws it together. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
+
+### A piece of the statue
+
+Something stands on the floor of a lit room on the way: a stone hand reaching up out of its sleeve, a hooded head, or a
+slab of someone's waist. Stay by it for a few seconds, look away, and it is gone. The next time the statue is found, a step
+of what was broken is whole (`world/LostPiece.ts`, tuned in `statueConfig.pieces`).
+
+- **It is what is most plainly missing** (`pieceLost`): the waist of one passed by, the head of one stared at, or else the
+  forearm of one run from. A statue that is whole loses nothing, and nor does one met for the last time.
+- **There is one for each time the statue was met**, never while it stands. It lies beside the opening the journey leaves
+  the room by, only where there is light to see it. One nobody saw is laid again further on.
+- **Staying by it is a kind answer** (`gathered`), like sitting down near the statue: it counts towards peace.
+- **Nothing says so.** It has no prompt, no sound and no count, and it goes only unseen, so that it never reads as something
+  to collect.
+
+`?statue=piece` lays one within seconds, again and again. A state after it says how the statue broke, and so which piece: `piece:1`
+the hand, `piece:010` the head and `piece:002` the waist.
 
 ### The statue looking at what they looked at
 

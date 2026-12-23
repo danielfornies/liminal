@@ -152,10 +152,10 @@ export class StatueFigure {
         return this.frustum.intersectsBox(this.box);
     }
 
-    /** How far from the middle of the view of `camera` its chest is, in radians, or none where it is out of view. */
-    offCentre(camera: PerspectiveCamera, { feet: [x, y, z] }: Standing): number | undefined {
+    /** How far from the middle of the view of `camera` it is `height` over its feet, in radians, or none out of view. */
+    offCentre(camera: PerspectiveCamera, { feet: [x, y, z] }: Standing, height = chest): number | undefined {
         camera.updateMatrixWorld();
-        this.point.set(x, y + chest, z);
+        this.point.set(x, y + height, z);
         const angle = this.look.copy(this.point).sub(camera.position).angleTo(camera.getWorldDirection(new Vector3()));
         this.point.project(camera);
         const inView = angle < Math.PI / 2 && Math.abs(this.point.x) < 0.97 && Math.abs(this.point.y) < 0.97;

@@ -68,6 +68,11 @@ export class StatueEyes {
         this.group.traverse((each) => each.layers.set(layer));
     }
 
+    /** Whether they show plainly. */
+    get areOpen(): boolean {
+        return this.open > 0.6;
+    }
+
     /** Puts them, shut, on a statue whose eyes would be at `places`, from where it stands. */
     settle(places: readonly Vec3[]): void {
         this.points.forEach((point, index) => {

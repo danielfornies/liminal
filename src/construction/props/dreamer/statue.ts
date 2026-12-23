@@ -8,6 +8,7 @@ import { coatStones } from './coat';
 import { footSolid } from './foot';
 import { handSolid } from './hand';
 import { cowlStones, eyePoints, headStones } from './head';
+import { pieceMesh } from './pieces';
 import { type DreamerBody, type DreamerPose, dreamerBody } from './poses';
 import { type DreamerState, driftOf, loosened, slipsOf, stateName } from './slips';
 import { meshStones, type Slip, type Stone, slipped } from './stone';
@@ -54,13 +55,18 @@ const stonesOf = (body: DreamerBody, bare: boolean): Stone[] => [
 
 /**
  * The statue of the dreamer, always the same person, in `pose`: in their coat, or `bare` without it, and come apart as
- * `state` says. It stands on the floor at its origin facing +z.
+ * `state` says, or only a piece of them. It stands on the floor at its origin facing +z.
  */
 export const drawDreamerStatue = (mesh: MeshBatcher, pose: DreamerPose, state: DreamerState = {}): void =>
     mesh.withFrame(
         { position: [0, 0], turns: 0, pose: { scale: statureOf(state) } },
         () => {
             const name = dreamerName(pose, state);
+            const { piece } = state;
+            if (piece) {
+                mesh.faceted(dreamerStone, name, () => pieceMesh(piece, cells.hand));
+                return;
+            }
             const { body, slips } = cutBody(pose, state);
             mesh.faceted(dreamerStone, `${name}:stones`, () =>
                 meshStones(slips.reduce(slipped, stonesOf(body, state.bare ?? false))),

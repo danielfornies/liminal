@@ -7,6 +7,7 @@ import {
     isPartingDue,
     isSeated,
     keepingPlace,
+    lookingOn,
     mayKeepPlace,
     mayOffer,
     mayWarn,
@@ -67,6 +68,8 @@ export type StatueHooks = {
     couldBeSeen: (standing: Standing) => boolean;
     /** How far from the middle of the view it is, in radians, while the player sees it. */
     offCentre: (standing: Standing) => number | undefined;
+    /** How it would stand there to look at the way on, where it is dark and the player goes another way. */
+    towardsWayOn: (standing: Standing) => Standing | undefined;
     arrive: (pose: DreamerPose, standing: Standing, state: DreamerState) => void;
     /** Takes it from where it stood, `found` there or not. */
     leave: (standing: Standing, found: boolean) => void;
@@ -112,12 +115,27 @@ const poseOf = { warning: warding, parting } as const satisfies Record<Meeting, 
 
 /**
  * For trying it out: where it always comes, soon and as often as it can, and how it stands and what has become of it, if
- * always one way. `looking` is before anything worth a look on the way, and `hand` is holding out its hand.
+ * always one way. `looking` is before anything worth a look on the way, `hand` is holding out its hand, and `piece` only a
+ * piece of it on the floor (`world/LostPiece.ts`).
  */
-export type StatueTrial = { where: Whereabouts | 'looking' | 'hand'; pose?: DreamerPose; state?: DreamerState };
+export type StatueTrial = {
+    where: Whereabouts | 'looking' | 'hand' | 'piece';
+    pose?: DreamerPose;
+    state?: DreamerState;
+};
 
 /** The places a trial word may name. */
-const trialPlaces = ['behind', 'ahead', 'beside', 'warning', 'parting', 'looking', 'hand', ...occasionKinds] as const;
+const trialPlaces = [
+    'behind',
+    'ahead',
+    'beside',
+    'warning',
+    'parting',
+    'looking',
+    'hand',
+    'piece',
+    ...occasionKinds,
+] as const;
 
 /** What has become of it, as a trial names it: `kind`, or the steps it is run from, stared at and passed by. */
 const trialState = (word: string): DreamerState => {
@@ -156,6 +174,8 @@ type Visit = {
     staredFor: number;
     restedFor: number;
     distance: number;
+    /** Whether it has turned to look at the way on. */
+    looksOn?: true;
     answer?: StatueAnswer;
 };
 
@@ -244,6 +264,7 @@ export class DreamerStatue {
             this.next?.pose,
             this.before && lookingPose,
             this.occasion?.pose,
+            this.visit && this.mayLookOn(this.visit) && lookingOn,
             mayWarnNow && warding,
             parts && parting,
             !parts && this.keepsPlace && keepingPlace,
@@ -421,7 +442,7 @@ export class DreamerStatue {
     private plan(firstChoice: boolean): { pose: DreamerPose; wish: StatueWish } | undefined {
         const { memory, trial } = this;
         const where = trial?.where ?? comesNext(memory);
-        if (!where || isMeeting(where)) return undefined;
+        if (!where || where === 'piece' || isMeeting(where)) return undefined;
         if (where === 'hand' || (!trial && firstChoice && mayOffer(memory)))
             return {
                 pose: offering,
@@ -465,6 +486,25 @@ export class DreamerStatue {
 
         if (this.isOver(visit, resting, meeting)) this.go(visit);
         else if (meeting && !this.isFound(visit)) this.comeAhead(state, meeting, visit.standing);
+        else this.lookOn(visit);
+    }
+
+    /** Whether it may yet turn to the way on: once a visit, on its feet, its hands asking nothing of them. */
+    private mayLookOn({ where, pose, standing, looksOn }: Visit): boolean {
+        return where === 'behind' && pose !== offering && !standing.seat && !looksOn;
+    }
+
+    /** Hidden as it is, turns from someone it looked at to the way on they are not taking. */
+    private lookOn(visit: Visit): void {
+        const { seen, hidden } = statueConfig.looksOn;
+        if (visit.seenFor < seen || visit.hiddenFor < hidden || !this.mayLookOn(visit)) return;
+        if (!this.hooks.isReady(lookingOn, this.stateOf(lookingOn))) return;
+
+        const standing = this.hooks.towardsWayOn(visit.standing);
+        if (!standing) return;
+
+        this.hooks.arrive(lookingOn, standing, this.stateOf(lookingOn));
+        Object.assign(visit, { pose: lookingOn, standing, looksOn: true } satisfies Partial<Visit>);
     }
 
     /** Reads how they take one that asks nothing of them: walking up to it, fleeing it, or resting near it. */

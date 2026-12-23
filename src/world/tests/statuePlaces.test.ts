@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { statueConfig } from '../../design/dreamerStatue';
 import type { Vec2 } from '../../types/geometry';
 import type { Seat } from '../../types/world';
-import { besideOn, isBeside, seatsLeft } from '../statuePlaces';
+import { besideOn, isBeside, type StatueWorld, seatsLeft, turnedToWayOn } from '../statuePlaces';
 
 const { apart, elbow } = statueConfig.beside;
 const bench = (span: number, x = 0, yaw = 0): Seat => ({
@@ -59,4 +59,34 @@ describe('sitting beside an empty place', () => {
         expect(Math.cos(besideOn(seat, [seat], [0, -5])[0].turn)).toBeCloseTo(-1);
         expect(Math.cos(besideOn(seat, [seat], [0, 5])[0].turn)).toBeCloseTo(1);
     });
+});
+
+describe('looking at the way on', () => {
+    const standing = { feet: [8, 0, 8] satisfies [number, number, number], turn: 0 };
+    /** A room at the origin left by the middle of its north side, at (8, 0). */
+    const world = (inSight = true): StatueWorld => ({
+        physics: { floorAt: () => ({ height: 0 }) as never, isAnyBlocked: () => false },
+        around: () => [],
+        builtZone: () => 'office',
+        wayOn: () => ({ side: 'n', shape: { kind: 'open' }, height: 0 }),
+        // Like the game's, a look is stopped by the statue where it starts, not where it ends.
+        inSight: ([x, z]) => inSight && !(x === standing.feet[0] && z === standing.feet[2]),
+        couldBeSeen: () => false,
+    });
+
+    test('faces the opening where they stand aside of the way there', () => {
+        const turned = turnedToWayOn(world(), standing, [12, 0, 4]);
+        expect(Math.cos(turned?.turn ?? 0)).toBeCloseTo(-1);
+        expect(turned?.feet).toEqual(standing.feet);
+    });
+
+    test.each([
+        ['they are already going there', [8, 0, 3]],
+        ['they would see only its back', [12, 0, 12]],
+    ] as const)('stays as it is where %s', (_, from) =>
+        expect(turnedToWayOn(world(), standing, [...from])).toBeUndefined(),
+    );
+
+    test('stays as it is where a wall hides the opening from it', () =>
+        expect(turnedToWayOn(world(false), standing, [12, 0, 4])).toBeUndefined());
 });
