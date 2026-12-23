@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 17:39
+
+- Places with many doors, such as hotels, offices and schools, run a little more smoothly.
+- Walking in the sun is a little smoother too.
+
 ## 23 December 2026, 16:44
 
 - The statue has changed. It is cut from slate in broad, sharp planes now: someone barefoot in a long coat, with a hood up and a blank face.
