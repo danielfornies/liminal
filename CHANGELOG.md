@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 02:10
+
+- The house you wake to at the end is no longer the same for everyone. It remembers how you treated the one made of stone
+
 ## 23 December 2026, 01:07
 
 - Spiral stairs no longer have a post on every step. One rail sweeps round the whole way up on a few slim posts, or a single bent sheet of glass, or a smooth solid band, whichever suits the place
