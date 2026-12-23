@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 14:46
+
+- One piece of music, The Stolen Child, no longer plays anywhere.
+- The Void, a dark and dreamy drone, can now be heard in the forest.
+
 ## 23 December 2026, 12:29
 
 - Whatever looks like a door can be tried now. Shop doors, front doors, rolled-down shutters, motel rooms and lifts used to be only part of the wall. They still do not open, but they shake and rattle under your hand.
