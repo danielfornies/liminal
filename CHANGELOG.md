@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 18:53
+
+- After the statue has broken, you may come upon a piece of it standing in the light on your way: a hand reaching up from the floor, a hooded head, or a slab of its coat. Stay by it a while, then look away.
+- In the dark, the statue may stop looking at you. Glance away and back, and you may find it turned towards the way on that you were about to miss.
+
 ## 23 December 2026, 18:43
 
 - The walkways high among the clouds run more smoothly, most of all when you look down through the clouds or up past them. The clouds look the same.
