@@ -822,20 +822,55 @@ export const addFruitTree = (context: ChunkContext, placement: PropPlacement, ki
 
 export type CropKind = 'cabbage' | 'corn' | 'wheat' | 'sunflower' | 'beans' | 'pumpkin';
 
+/** The loose outer leaves of a cabbage at `at`, opened round its head and curling out at their tips. */
+const drawCabbageLeaves = ({ mesh, random }: ChunkContext, head: MaterialKey, at: Vec3): void => {
+    const start = random.range(0, 1);
+    for (let leaf = 0; leaf < 5; leaf++) {
+        const angle = start + (leaf / 5) * Math.PI * 2;
+        const [out, rise] = [random.range(0.19, 0.23), random.range(0.13, 0.18)];
+        mesh.ellipsoid(
+            head,
+            [at[0] + Math.cos(angle) * out, rise, at[2] + Math.sin(angle) * out],
+            [0.13, 0.014, 0.12],
+            [-Math.cos(angle) * 0.9, 1, -Math.sin(angle) * 0.9],
+            angle,
+            4,
+        );
+    }
+};
+
+/** The ribs swelling round a pumpkin at `at`, and the stalk it was cut from. */
+const drawPumpkinRibs = ({ mesh, random }: ChunkContext, at: Vec3): void => {
+    for (let rib = 0; rib < 7; rib++) {
+        const angle = (rib / 7) * Math.PI * 2;
+        mesh.ellipsoid(
+            'pumpkin',
+            [at[0] + Math.cos(angle) * 0.115, 0.2, at[2] + Math.sin(angle) * 0.115],
+            [0.1, 0.158, 0.1],
+            [0, 1, 0],
+            angle,
+            4,
+        );
+    }
+    const lean = random.range(-0.05, 0.05);
+    mesh.taperedTube('cropGreen', [at[0], 0.33, at[2]], [at[0] + lean, 0.43, at[2] + 0.03], [0.026, 0.014], 5);
+};
+
 /** One plant of a crop bed. */
 const drawCrop = (context: ChunkContext, crop: CropKind, at: Vec3, x: number): void => {
     const { mesh, random } = context;
-    if (crop === 'cabbage')
-        mesh.ellipsoid(
-            random.chance(0.15) ? 'fruitRed' : 'cropGreen',
-            [at[0], 0.2, at[2]],
-            [0.2, 0.15, 0.2],
-            [0, 1, 0],
-            x,
-            6,
+    if (crop === 'cabbage') {
+        const head = random.chance(0.15) ? 'fruitRed' : 'cropGreen';
+        mesh.ellipsoid(head, [at[0], 0.2, at[2]], [0.2, 0.15, 0.2], [0, 1, 0], x, 6);
+        context.withDetail(
+            `leaves ${at[0].toFixed(3)} ${at[2].toFixed(3)}`,
+            () => drawCabbageLeaves(context, head, at),
+            true,
         );
-    else if (crop === 'pumpkin') mesh.ellipsoid('pumpkin', [at[0], 0.2, at[2]], [0.2, 0.16, 0.2], [0, 1, 0], 0, 6);
-    else if (crop === 'wheat')
+    } else if (crop === 'pumpkin') {
+        mesh.ellipsoid('pumpkin', [at[0], 0.2, at[2]], [0.2, 0.16, 0.2], [0, 1, 0], 0, 6);
+        context.withDetail(`stalk ${at[0].toFixed(3)} ${at[2].toFixed(3)}`, () => drawPumpkinRibs(context, at), true);
+    } else if (crop === 'wheat')
         mesh.tube('cropGold', at, [at[0] + random.range(-0.05, 0.05), 0.95 + random.range(-0.1, 0.1), at[2]], 0.012, 3);
     else if (crop === 'corn') {
         const top = random.range(1.6, 2.2);

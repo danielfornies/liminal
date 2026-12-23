@@ -3,8 +3,11 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
+import { addLeafClump } from '../elements/nature';
 import { addPaintedDoor, doorwayOnWall } from '../elements/paintedDoors';
+import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
 
 /**
@@ -37,6 +40,21 @@ export const addPedestrianBarrier = (context: ChunkContext, placement: PropPlace
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.1, x1: half + 0.05, z1: 0.1 }, { top: 1.1 });
     });
 
+/** The front of a public telephone on the face at `z`: its keys, its coin slot and tray, and its receiver on the hook. */
+const drawTelephone = (mesh: MeshBatcher, [x, z]: Vec2): void => {
+    for (let key = 0; key < 12; key++) {
+        const [kx, ky] = [x - 0.02 + (key % 3) * 0.036, 1.2 + Math.floor(key / 3) * 0.032];
+        mesh.box('chrome', [kx, ky, z], [kx + 0.026, ky + 0.022, z + 0.008], ['n']);
+    }
+    mesh.box('chrome', [x + 0.11, 1.32, z], [x + 0.15, 1.38, z + 0.006], ['n']);
+    mesh.box('darkPaint', [x + 0.127, 1.33, z + 0.006], [x + 0.133, 1.37, z + 0.0075], ['n']);
+    mesh.box('chrome', [x + 0.03, 1.12, z], [x + 0.13, 1.17, z + 0.02], ['n']);
+    mesh.box('rubber', [x - 0.145, 1.2, z + 0.02], [x - 0.105, 1.42, z + 0.045]);
+    for (const y of [1.18, 1.39]) mesh.box('rubber', [x - 0.155, y, z + 0.005], [x - 0.095, y + 0.055, z + 0.045]);
+    mesh.tube('chrome', [x - 0.125, 1.18, z + 0.03], [x - 0.09, 0.98, z + 0.07], 0.006, 4);
+    mesh.tube('chrome', [x - 0.09, 0.98, z + 0.07], [x + 0.02, 1.13, z + 0.02], 0.006, 4);
+};
+
 /** A public telephone, facing +z: a glazed booth with a door, a hooded set on a post, or a pillar with a handset. */
 export const addPayphone = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -63,6 +81,25 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
             addGlow(context, 'screenGlow', { lightPosition: [0, 2.2, 0], candela: 3 }, (slot) =>
                 mesh.box(slot, [-0.3, 2.3, -0.3], [0.3, 2.32, 0.3]),
             );
+            context.withDetail('booth', () => {
+                mesh.box('plasticWhite', [-0.4, 2.33, 0.5], [0.4, 2.42, 0.506], ['n']);
+                for (let letter = 0; letter < 9; letter++)
+                    mesh.box(
+                        'darkPaint',
+                        [-0.32 + letter * 0.073, 2.35, 0.506],
+                        [-0.28 + letter * 0.073, 2.4, 0.508],
+                        ['n'],
+                    );
+                drawTelephone(mesh, [0, -0.38]);
+                mesh.box('metalDark', [-0.3, 0.98, -0.45], [0.3, 1.0, -0.2]);
+                mesh.box('paintYellow', [0.06, 1.0, -0.4], [0.26, 1.05, -0.24]);
+                mesh.box('chrome', [0.34, 1.05, 0.47], [0.37, 1.35, 0.5]);
+                mesh.box('metalDark', [-0.41, 0.08, 0.452], [0.41, 0.34, 0.462]);
+                for (const y of [0.5, 1.1, 1.8]) mesh.box('chrome', [-0.455, y, 0.485], [-0.425, y + 0.09, 0.5]);
+                for (const x of [-0.449, 0.449])
+                    for (const y of [0.4, 1.2, 2.0])
+                        mesh.box(body, [x - 0.02, y - 0.02, -0.44], [x + 0.02, y + 0.02, 0.44]);
+            });
             context.addBoxCollider({ x0: -0.5, z0: -0.5, x1: 0.5, z1: 0.5 });
             return;
         }
@@ -74,6 +111,7 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
         mesh.box('screen', [-0.12, 1.25, 0.14], [0.12, 1.4, 0.145], ['n']);
         mesh.tube('chrome', [0.1, 1.2, 0.14], [0.1, 1.0, 0.16], 0.01, 4);
         context.addCircleCollider([0, 0], 0.25);
+        context.withDetail('payphone', () => drawTelephone(mesh, [0, 0.15]), true);
     });
 
 const bicycleColors = ['carOxblood', 'carTeal', 'carCream', 'carBlack', 'carMustard', 'carPowderBlue'] as const;
@@ -137,6 +175,23 @@ export const addScooter = (context: ChunkContext, placement: PropPlacement): voi
         context.addBoxCollider({ x0: -0.7, z0: -0.35, x1: 0.65, z1: 0.35 }, { top: 1.1 });
     });
 
+/** The scalloped hem of an awning from `x0` to `x1` at `height`, hanging at `z`: one rounded tongue of cloth after another. */
+const drawValance = (mesh: MeshBatcher, cloth: MaterialKey, [x0, x1]: Vec2, height: number, z: number): void => {
+    const tongues = Math.max(4, Math.round((x1 - x0) / 0.24));
+    const step = (x1 - x0) / tongues;
+    for (let tongue = 0; tongue < tongues; tongue++) {
+        const x = x0 + tongue * step;
+        const hem: Quad = [
+            [x, height, z],
+            [x + step, height, z],
+            [x + step * 0.78, height - 0.16, z],
+            [x + step * 0.22, height - 0.16, z],
+        ];
+        mesh.quad(cloth, hem, [0, 0, 1]);
+        mesh.quad(cloth, [hem[3], hem[2], hem[1], hem[0]], [0, 0, -1]);
+    }
+};
+
 /**
  * A kiosk on the pavement, hatch to +z: a newsstand, a flower stall or a ticket booth, its shutter down or
  * raised on an empty counter under an awning, in a coat of tired paint.
@@ -168,7 +223,63 @@ export const addKiosk = (context: ChunkContext, placement: PropPlacement): void 
         for (const x of [-0.5, 0.5])
             mesh.box('plasticWhite', [x - 0.2, 1.4 + (x > 0 ? 0.2 : 0), hd + 0.001], [x + 0.2, 1.8, hd + 0.01], ['s']);
         context.addBoxCollider({ x0: -hw - 0.1, z0: -hd - 0.1, x1: hw + 0.1, z1: hd + 0.3 });
+        context.withDetail('kiosk', () => {
+            drawValance(mesh, awning, [-hw - 0.2, hw + 0.2], 2.21, hd + 0.6);
+            for (const x of [-hw, hw])
+                for (const z of [-hd, hd])
+                    mesh.box('metalDark', [x - 0.025, 0.12, z - 0.025], [x + 0.025, 2.3, z + 0.025]);
+            for (const x of [-hw - 0.1, hw + 0.1])
+                mesh.tube('metalDark', [x, 1.85, hd], [x, 2.21, hd + 0.58], 0.012, 5);
+            const panels = Math.round(hw / 0.35);
+            for (let panel = 0; panel < panels; panel++)
+                raisedFrame(
+                    mesh,
+                    paint,
+                    [-hw + 0.04 + (panel * (hw * 2 - 0.08)) / panels, 0.18],
+                    [-hw + 0.04 + ((panel + 1) * (hw * 2 - 0.08)) / panels, 0.93],
+                    hd,
+                );
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () => {
+                    raisedFrame(mesh, paint, [-hd + 0.04, 0.18], [hd - 0.04, 0.93], hw);
+                    raisedFrame(mesh, paint, [-hd + 0.04, 0.98], [hd - 0.04, 2.22], hw);
+                    mesh.box('plasticWhite', [-hd + 0.14, 1.2, hw], [-0.02, 1.72, hw + 0.006], ['n']);
+                    mesh.box('paintYellow', [0.04, 1.35, hw], [hd - 0.14, 1.85, hw + 0.006], ['n']);
+                });
+            if (open)
+                for (let pile = 0; pile < 5; pile++) {
+                    const x = -hw + 0.2 + (pile * (hw * 2 - 0.4)) / 5;
+                    const paper = context.random.pick([
+                        'plasticWhite',
+                        'paintYellow',
+                        'paintRed',
+                        'paintBlue',
+                    ] as const);
+                    mesh.box(paper, [x, 1.06, hd + 0.05], [x + 0.2, 1.06 + context.random.range(0.02, 0.1), hd + 0.27]);
+                }
+            else stud(mesh, 'brass', [0, 1.02, hd + 0.035], 0.05);
+        });
     });
+
+/** A crate of fruit about `x` on a stall, heaped over its rim, with the slats of the crate and a price on a stick. */
+const heapFruit = ({ mesh, random }: ChunkContext, fruit: MaterialKey, x: number): void => {
+    for (let row = 0; row < 3; row++)
+        for (let column = 0; column < 3; column++) {
+            const size = random.range(0.055, 0.068);
+            mesh.ellipsoid(
+                fruit,
+                [x - 0.125 + column * 0.125, 1.075 + (row === 1 && column === 1 ? 0.12 : 0.02), -0.27 + row * 0.145],
+                [size, size * 0.92, size],
+                [random.range(-0.3, 0.3), 1, 0],
+                0,
+                6,
+            );
+        }
+    for (const y of [0.88, 0.95, 1.02]) mesh.box('deadwood', [x - 0.205, y, 0.1], [x + 0.205, y + 0.045, 0.11], ['n']);
+    mesh.box('deadwood', [x - 0.003, 1.05, 0.08], [x + 0.003, 1.26, 0.086]);
+    mesh.box('plasticWhite', [x - 0.06, 1.24, 0.086], [x + 0.06, 1.33, 0.09]);
+    mesh.box('darkPaint', [x - 0.035, 1.27, 0.09], [x + 0.03, 1.3, 0.092], ['n']);
+};
 
 /**
  * A market stall, front to +z: trestles under a striped awning on poles, bare, shuttered with a tarpaulin
@@ -208,10 +319,34 @@ export const addMarketStall = (context: ChunkContext, placement: PropPlacement):
             for (let crate = 0; crate < Math.round(half * 2); crate++) {
                 const x = -half + 0.35 + crate * 0.5;
                 mesh.box('cardboard', [x - 0.2, 0.86, -0.35], [x + 0.2, 1.06, 0.1]);
-                mesh.sphere(random.pick(['leaf', 'terracotta', 'plasticRed'] as const), [x, 1.12, -0.12], 0.14, 6);
+                const fruit = random.pick(['leaf', 'terracotta', 'plasticRed'] as const);
+                mesh.sphere(fruit, [x, 1.12, -0.12], 0.14, 6);
+                context.withDetail(`crate ${crate}`, () => heapFruit(context, fruit, x));
             }
         }
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.55, x1: half + 0.05, z1: 0.55 });
+        context.withDetail('stall', () => {
+            drawValance(mesh, awning, [-half - 0.2, half + 0.2], 2.11, 0.85);
+            mesh.tube('metalDark', [-half, 2.1, 0.7], [half, 2.1, 0.7], 0.02, 5);
+            mesh.tube('metalDark', [-half, 2.4, -0.7], [half, 2.4, -0.7], 0.02, 5);
+            for (const x of [-half, half]) {
+                mesh.tube('metalDark', [x, 2.1, 0.7], [x, 2.4, -0.7], 0.018, 5);
+                for (const z of [-0.7, 0.7])
+                    mesh.box('metalDark', [x - 0.06, 0, z - 0.06], [x + 0.06, 0.012, z + 0.06]);
+            }
+            for (const z of [-0.25, 0, 0.25])
+                mesh.box('darkPaint', [-half, 0.8602, z - 0.004], [half, 0.8612, z + 0.004]);
+            const folds = Math.round(half * 9);
+            for (let fold = 0; fold < folds; fold++) {
+                const x = -half + ((fold + 0.5) * half * 2) / folds;
+                mesh.box(
+                    awning,
+                    [x - half / folds, 0.42, 0.5],
+                    [x + half / folds, 0.82, fold % 2 ? 0.512 : 0.528],
+                    ['n'],
+                );
+            }
+        });
     });
 
 /**
@@ -280,6 +415,28 @@ export const addPetrolPump = (context: ChunkContext, placement: PropPlacement): 
         mesh.tube('rubber', [0.3, 0.7, 0], [0.28, 0.4, 0.2], 0.022, 5);
         mesh.sphere('metalDark', [0.28, 0.35, 0.22], 0.05, 6);
         context.addBoxCollider({ x0: -0.5, z0: -0.4, x1: 0.5, z1: 0.4 });
+        context.withDetail('pump', () => {
+            for (const z of [0, Math.PI])
+                mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw: z } }, () => {
+                    raisedFrame(mesh, 'chrome', [-0.21, 1.02], [0.21, 1.58], 0.2, { width: 0.015, proud: 0.012 });
+                    raisedFrame(mesh, livery, [-0.24, 0.22], [0.24, 0.96], 0.2, { width: 0.03 });
+                });
+            for (let row = 0; row < 2; row++)
+                for (let digit = 0; digit < 5; digit++)
+                    mesh.box(
+                        'plasticWhite',
+                        [-0.14 + digit * 0.057, 1.38 + row * 0.08, 0.205],
+                        [-0.1 + digit * 0.057, 1.43 + row * 0.08, 0.207],
+                        ['n'],
+                    );
+            for (const y of [1.1, 1.15, 1.2]) mesh.box('darkPaint', [-0.16, y, 0.203], [0.1, y + 0.015, 0.205], ['n']);
+            mesh.box('plasticWhite', [-0.24, 1.73, 0.22], [0.24, 1.82, 0.226], ['n']);
+            mesh.box(livery, [-0.16, 1.755, 0.226], [0.16, 1.795, 0.229], ['n']);
+            mesh.box('metalDark', [0.28, 1.0, -0.06], [0.33, 1.2, 0.12]);
+            mesh.box('metalDark', [0.33, 1.05, 0.02], [0.36, 1.18, 0.06]);
+            mesh.tube('chrome', [0.35, 1.06, 0.05], [0.37, 0.94, 0.12], 0.012, 5);
+            for (const x of [-0.42, 0.42]) stud(mesh, 'metalDark', [x, 0.155, 0.32], 0.03);
+        });
     });
 
 /** A bare street tree in an iron grating, or a scrap of dead lawn: a trunk, forked limbs, and a few last leaves. */
@@ -300,6 +457,20 @@ export const addStreetTree = (context: ChunkContext, placement: PropPlacement): 
             const to: Vec3 = [lean + Math.cos(angle) * reach, start + rise, Math.sin(angle) * reach];
             mesh.taperedTube('bark', from, to, [0.06, 0.02], 6);
             if (random.chance(0.5)) mesh.sphere('leaf', to, random.range(0.15, 0.3), 6);
+            context.withDetail(`bough ${branch}`, () => {
+                const spread = context.random.range(0.42, 0.62);
+                const twig: Vec3 = [
+                    to[0] + Math.cos(angle + 0.8) * 0.4,
+                    to[1] + 0.25,
+                    to[2] + Math.sin(angle + 0.8) * 0.4,
+                ];
+                const middle: Vec3 = [(from[0] + to[0] * 2) / 3, (from[1] + to[1] * 2) / 3, (from[2] + to[2] * 2) / 3];
+                mesh.taperedTube('bark', middle, twig, [0.025, 0.01], 4);
+                const crown: Vec3 = [lean, 2.7, 0];
+                addLeafClump(context, 'leaf', to, { radii: [spread, spread * 0.75, spread] }, crown);
+                if (branch % 2)
+                    addLeafClump(context, 'leaf', twig, { radii: [spread * 0.8, spread * 0.6, spread * 0.8] }, crown);
+            });
         }
         context.addCircleCollider([0, 0], 0.14);
     });
@@ -321,6 +492,23 @@ export const addGlyphSign = (context: ChunkContext, placement: PropPlacement): v
         mesh.box(mark, [-0.12, height - 0.03, 0.05], [0.12, height + 0.03, 0.055]);
         mesh.box(mark, [-0.03, height - 0.15, 0.05], [0.03, height + 0.15, 0.055]);
         context.addCircleCollider([0, 0], 0.06);
+        context.withDetail(
+            'sign',
+            () => {
+                for (const y of [height - 0.12, height + 0.12]) {
+                    mesh.box('metalDark', [-0.045, y - 0.012, -0.035], [0.045, y + 0.012, 0.03]);
+                    stud(mesh, 'chrome', [0, y, 0.053], 0.018);
+                }
+                if (shape === 'square')
+                    raisedFrame(mesh, mark, [-0.235, height - 0.235], [0.235, height + 0.235], 0.05, {
+                        width: 0.014,
+                        proud: 0.003,
+                    });
+                mesh.cylinder('metalPaint', [0, 0], 0.045, [0, 0.12], { segments: 8 });
+                mesh.cylinder('metalDark', [0, 0], 0.034, [height + 0.01, height + 0.03], { segments: 6 });
+            },
+            true,
+        );
     });
 
 /** A hoop rack for bicycles, `hoops` loops of steel tube in a row along x, bolted down. */

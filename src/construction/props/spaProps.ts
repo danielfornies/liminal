@@ -1664,6 +1664,34 @@ export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement
             drawDolphinCarving(context, stone, points);
         });
         context.addCircleCollider([0, 0], 0.8);
+        context.withDetail('dolphin body', () => {
+            // One smooth body drawn over the string of balls it is built from.
+            const girth = (step: number) =>
+                0.185 * Math.sin(Math.min(1, (step / 8) * 2.5 + 0.25) * Math.PI * 0.5) * (1.1 - (step / 8) * 0.7) +
+                0.042;
+            for (let step = 1; step < points.length; step++)
+                mesh.taperedTube(stone, points[step - 1], points[step], [girth(step - 1), girth(step)], 14);
+        });
+        context.withDetail('wave', () => {
+            // The wave it leaps from, rising off the pillar to its belly and breaking in curls either side.
+            const belly = points[4][1] - 0.1;
+            mesh.taperedTube(stone, [0, 0.85, 0], [0, belly * 0.62 + 0.3, -0.05], [0.11, 0.07], 10);
+            mesh.taperedTube(stone, [0, belly * 0.62 + 0.3, -0.05], [0, belly, 0], [0.07, 0.05], 10);
+            for (let curl = 0; curl < 6; curl++) {
+                const angle = (curl / 6) * Math.PI * 2 + 0.3;
+                const [out, z] = [Math.cos(angle), Math.sin(angle)];
+                const crest = 1.1 + (curl % 2) * 0.16;
+                mesh.taperedTube(stone, [out * 0.06, 0.84, z * 0.06], [out * 0.2, crest, z * 0.2], [0.07, 0.035], 7);
+                mesh.taperedTube(
+                    stone,
+                    [out * 0.2, crest, z * 0.2],
+                    [out * 0.29, crest - 0.03, z * 0.29],
+                    [0.035, 0.012],
+                    6,
+                );
+                mesh.sphere(stone, [out * 0.2, crest, z * 0.2], 0.036, 6);
+            }
+        });
     });
 
 /** A boulder of dark wet rock, or a pile of three: for the edge of a rock pool. */

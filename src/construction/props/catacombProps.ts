@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -102,6 +103,20 @@ export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale
             yaw,
             4,
         );
+
+    if (!mesh.showsFineParts) return;
+
+    mesh.withoutHolding(() => {
+        mesh.orientedBox('inkBlack', at(0, 0.072, 0.087), [0.014 * scale, 0.022 * scale, 0.012 * scale], [0, yaw, 0]);
+        mesh.orientedBox('inkBlack', at(0, 0.032, 0.0885), [0.05 * scale, 0.004 * scale, 0.006 * scale], [0, yaw, 0]);
+        for (const tooth of [-0.018, -0.006, 0.006, 0.018])
+            mesh.orientedBox(
+                'bone',
+                at(tooth, 0.036, 0.0885),
+                [0.009 * scale, 0.018 * scale, 0.008 * scale],
+                [0, yaw, 0],
+            );
+    });
 };
 
 /** A long bone from `from` to `to`, knuckled at both ends. */
@@ -269,6 +284,35 @@ export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, 
             if (options.effigy) drawEffigy(mesh, top + 0.1, random);
             else context.addSurface({ x0: -half, z0: -length, x1: half, z1: length }, top + 0.1, 'table');
         }
+        context.withDetail('sarcophagus', () => {
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () => {
+                    raisedFrame(mesh, 'cryptStone', [-length + 0.04, 0.16], [length - 0.04, 0.68], half, {
+                        proud: 0.02,
+                    });
+                    // Strigils: the wavering flutes masons cut down the flanks, either side of a plain tablet.
+                    for (let flute = 0; flute < 18; flute++) {
+                        const x = -length + 0.14 + flute * ((length * 2 - 0.28) / 17);
+                        if (Math.abs(x) < 0.27) continue;
+
+                        const lean = Math.sign(x) * 0.22;
+                        mesh.orientedBox('cryptStone', [x, 0.52, half + 0.004], [0.028, 0.2, 0.022], [0, 0, lean]);
+                        mesh.orientedBox('cryptStone', [x, 0.33, half + 0.004], [0.028, 0.2, 0.022], [0, 0, -lean]);
+                    }
+                    raisedFrame(mesh, 'cryptStone', [-0.22, 0.27], [0.22, 0.58], half, { width: 0.03, proud: 0.026 });
+                    for (let line = 0; line < 3; line++)
+                        mesh.box(
+                            'inkBlack',
+                            [-0.15, 0.49 - line * 0.07, half],
+                            [0.15 - line * 0.05, 0.505 - line * 0.07, half + 0.003],
+                            ['n'],
+                        );
+                });
+            for (const turns of [0, 2] as const)
+                context.withFrame({ position: [0, 0], turns }, () =>
+                    raisedFrame(mesh, 'cryptStone', [-half + 0.04, 0.16], [half - 0.04, 0.68], length, { proud: 0.02 }),
+                );
+        });
         context.addBoxCollider({ x0: -half - 0.08, z0: -length - 0.08, x1: half + 0.08, z1: length + 0.08 });
     });
 
@@ -318,6 +362,15 @@ export const addCryptPier = (
     mesh.cylinder(shaft, [x, z], radius, [0.18, height - 0.16], { segments: 12 });
     mesh.cylinder('cryptStone', [x, z], radius + 0.09, [height - 0.16, height], { segments: 10 });
     context.addCircleCollider(centre, radius + 0.08);
+    context.withDetail(`pier ${x.toFixed(2)} ${z.toFixed(2)}`, () => {
+        mesh.cylinder('cryptStone', [x, z], radius + 0.14, [0, 0.09], { segments: 16 });
+        mesh.cylinder('cryptStone', [x, z], radius + 0.1, [0.18, 0.25], { segments: 16, topRadius: radius + 0.005 });
+        mesh.cylinder('cryptStone', [x, z], radius + 0.005, [height - 0.27, height - 0.16], {
+            segments: 16,
+            topRadius: radius + 0.09,
+        });
+        mesh.cylinder('cryptStone', [x, z], radius + 0.03, [height - 0.33, height - 0.28], { segments: 16 });
+    });
 };
 
 /**
@@ -383,6 +436,21 @@ export const addBoneAltar = (context: ChunkContext, placement: PropPlacement, li
             drawCandle(context, [side * 0.75, 1.4, 0], lit && side > 0, 0.15);
         }
         context.addBoxCollider({ x0: -1, z0: -0.52, x1: 1, z1: 0.52 });
+        context.withDetail('bone altar', () => {
+            for (const x of [-0.6, 0, 0.6]) {
+                raisedFrame(mesh, 'cryptStone', [x - 0.28, 0.08], [x + 0.28, 0.9], 0.45, { proud: 0.05 });
+                mesh.box('inkBlack', [x - 0.23, 0.13, 0.45], [x + 0.23, 0.85, 0.453], ['n']);
+                drawSkull(mesh, [x, 0.52, 0.5], 0, 1.1);
+                for (const lean of [-1, 1]) {
+                    const [from, to]: Vec3[] = [
+                        [x - 0.17 * lean, 0.2, 0.475],
+                        [x + 0.17 * lean, 0.48, 0.475],
+                    ];
+                    mesh.tube('bone', from, to, 0.016, 5);
+                    for (const end of [from, to]) mesh.ellipsoid('bone', end, [0.032, 0.026, 0.02], [0, 1, 0], 0, 5);
+                }
+            }
+        });
     });
 
 /** A sealed niche pulled open: its slab on the floor before it, the bones within spilt out in a fan. */

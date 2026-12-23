@@ -3,6 +3,7 @@ import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { archHead, extrudeOutline } from '../elements/facadeSite';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addLightCone } from '../elements/lightVolumes';
 import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
 import { circlePoints } from '../elements/rotunda';
@@ -19,6 +20,34 @@ const flame = { material: 'candleFlame', animation: { kind: 'fire' } } as const;
 const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, height: number): void => {
     context.mesh.cylinder('candleWax', [x, z], 0.022, [y, y + height], { segments: 6 });
     context.mesh.box(flame, [x - 0.012, y + height, z - 0.012], [x + 0.012, y + height + 0.05, z + 0.012]);
+};
+
+/** A pew's carving, `half` its length: a panelled back, tracery on its ends, a ledge behind it and hymn books left there. */
+const drawPewCarving = (context: ChunkContext, wood: MaterialKey, half: number): void => {
+    const { mesh, random } = context;
+    for (const turns of [1, 3] as const)
+        context.withFrame({ position: [0, 0], turns }, () => {
+            raisedFrame(mesh, wood, [-0.3, 0.05], [0.3, 0.98], half, { width: 0.045, proud: 0.014 });
+            mesh.orientedBox(wood, [0, 0.62, half + 0.006], [0.2, 0.2, 0.014], [0, 0, Math.PI / 4]);
+        });
+    context.withFrame({ position: [0, 0], turns: 2 }, () => {
+        const panels = Math.max(2, Math.round(half / 0.35));
+        for (let panel = 0; panel < panels; panel++)
+            raisedFrame(
+                mesh,
+                wood,
+                [-half + 0.1 + (panel * (half * 2 - 0.2)) / panels, 0.51],
+                [-half + 0.1 + ((panel + 1) * (half * 2 - 0.2)) / panels, 0.8],
+                0.32,
+            );
+        mesh.box(wood, [-half + 0.1, 0.82, 0.32], [half - 0.1, 0.84, 0.44]);
+        mesh.box(wood, [-half + 0.1, 0.84, 0.425], [half - 0.1, 0.875, 0.44]);
+        for (let book = random.integer(0, 3); book > 0; book--) {
+            const x = random.range(-half + 0.25, half - 0.25);
+            mesh.box('gothicSoot', [x - 0.055, 0.84, 0.33], [x + 0.055, 0.87, 0.42]);
+            mesh.box('marbleWhite', [x - 0.053, 0.845, 0.42], [x + 0.057, 0.865, 0.423]);
+        }
+    });
 };
 
 /** A pew `length` long, its back to -z and its kneeler at +z, ends topped by finials; `wood` may be charred. */
@@ -43,6 +72,7 @@ export const addNavePew = (
         const seats = Math.max(2, Math.round(length / 0.9));
         for (let seat = 0; seat < seats; seat++)
             context.addSeat([-half + (length * (seat + 0.5)) / seats, 0.46, 0], { span: 0 });
+        context.withDetail('pew carving', () => drawPewCarving(context, wood, half));
     });
 
 /** Choir stalls `length` long, facing +z: a raised row of seats under high backs, the posts between them topped by finials. */
@@ -85,6 +115,33 @@ export const addAltar = (context: ChunkContext, placement: PropPlacement, width 
         }
         context.addLight([0, 1.7, 0.6], { color: candleLight, candela: 5, behavior: { kind: 'fire' } });
         context.addBoxCollider({ x0: -half - 0.2, z0: -0.65, x1: half + 0.2, z1: 0.65 });
+        context.withDetail('altar', () => {
+            const arches = Math.max(3, Math.round(width / 0.5));
+            for (let arch = 0; arch < arches; arch++) {
+                const [x0, x1] = [-half + (arch * width) / arches, -half + ((arch + 1) * width) / arches];
+                raisedFrame(mesh, 'gothicStone', [x0 + 0.02, 0.16], [x1 - 0.02, 0.62], 0.45, {
+                    width: 0.05,
+                    proud: 0.03,
+                });
+            }
+            mesh.box('brass', [-half + 0.05, 0.62, 0.49], [half - 0.05, 0.632, 0.494], ['n']);
+            for (const [x, y] of [
+                [0.022, 0.14],
+                [0.1, 0.022],
+            ])
+                mesh.box('brass', [-x, 0.82 - y, 0.49], [x, 0.82 + y, 0.4945], ['n']);
+            for (const x of [-half + 0.3, half - 0.3])
+                mesh.orientedBox('brass', [x, 0.82, 0.491], [0.1, 0.1, 0.006], [0, 0, Math.PI / 4]);
+            for (let tassel = 0; tassel < width * 10; tassel++) {
+                const x = -half + 0.08 + tassel * 0.1;
+                if (x < half - 0.07) mesh.box('brass', [x, 0.585, 0.478], [x + 0.035, 0.62, 0.488], ['n']);
+            }
+            mesh.box('gothicVault', [-half - 0.03, 0.94, -0.47], [half + 0.03, 1.0, 0.44]);
+            mesh.box('brass', [-0.09, 1.08, -0.07], [0.09, 1.1, 0.07]);
+            mesh.box('brass', [-0.06, 1.1, -0.05], [0.06, 1.13, 0.05]);
+            mesh.orientedBox('brass', [0.38, 1.13, 0.12], [0.34, 0.025, 0.24], [0.35, -0.25, 0]);
+            mesh.orientedBox('marbleWhite', [0.38, 1.15, 0.12], [0.31, 0.02, 0.22], [0.35, -0.25, 0]);
+        });
     });
 
 /** A standing iron candelabrum of five candles, `height` tall. */
@@ -156,6 +213,34 @@ export const addCandleCrown = (context: ChunkContext, [x, z]: Vec2, bottom: numb
     context.addLight([x, bottom + 0.6, z], { color: candleLight, candela: 11, behavior: { kind: 'fire' } });
 };
 
+/** The carving of an effigy's tomb: arched heads to its side panels, and the figure's arms, folds, sword and shield. */
+const drawEffigyCarving = ({ mesh }: ChunkContext): void => {
+    for (const side of [-1, 1]) {
+        for (let panel = 0; panel < 4; panel++) {
+            const z = -0.8 + panel * 0.53;
+            for (const lean of [-1, 1])
+                mesh.orientedBox(
+                    'gothicStone',
+                    [side * 0.54, 0.7, z + lean * 0.09],
+                    [0.03, 0.24, 0.035],
+                    [-lean * 0.75, 0, 0],
+                );
+            mesh.box('gothicStone', [side * 0.52, 0.25, z - 0.012], [side * 0.553, 0.64, z + 0.012]);
+        }
+        for (const z of [-1.085, -0.535, -0.005, 0.525, 1.055])
+            mesh.box('gothicStone', [side * 0.5, 0.12, z - 0.045], [side * 0.57, 0.85, z + 0.045]);
+        mesh.taperedTube('gothicVault', [side * 0.19, 1.08, -0.52], [side * 0.2, 1.08, -0.2], [0.055, 0.05], 7);
+        mesh.taperedTube('gothicVault', [side * 0.2, 1.08, -0.2], [side * 0.025, 1.17, -0.32], [0.045, 0.03], 7);
+        mesh.taperedTube('gothicVault', [side * 0.09, 1.05, 0.2], [side * 0.08, 1.02, 0.78], [0.085, 0.05], 7);
+        mesh.ellipsoid('gothicVault', [side * 0.08, 1.06, 0.84], [0.045, 0.09, 0.06], [0, 1, 0], 0, 6);
+    }
+    mesh.box('gothicStone', [-0.6, 0.12, -1.18], [0.6, 0.17, 1.18]);
+    mesh.roundedBox('gothicVault', [-0.24, 0.95, -1.05], [0.24, 1.01, -0.64], 0.025, 1);
+    mesh.ellipsoid('gothicVault', [0, 1.2, -0.36], [0.03, 0.09, 0.04], [0, 1, 0.5], 0, 6);
+    mesh.box('gothicVault', [-0.022, 1.12, -0.12], [0.022, 1.14, 0.72]);
+    mesh.box('gothicVault', [-0.12, 1.115, -0.1], [0.12, 1.145, -0.06]);
+};
+
 /** A tomb chest of stone with a figure lying on its lid, hands together, its head to -z. */
 export const addEffigyTomb = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -174,6 +259,7 @@ export const addEffigyTomb = (context: ChunkContext, placement: PropPlacement): 
         mesh.box('gothicVault', [-0.12, 0.96, 0.62], [0.12, 1.02, 0.95]);
         mesh.ellipsoid('gothicVault', [0.32, 1.0, 0.85], [0.1, 0.07, 0.2]);
         context.addBoxCollider({ x0: -0.62, z0: -1.22, x1: 0.62, z1: 1.22 }, { top: 1.1 });
+        context.withDetail('effigy', () => drawEffigyCarving(context));
     });
 
 /** A font: a stone basin of water on a stem, octagonal, with a base of steps. */
@@ -200,6 +286,15 @@ export const addFont = (context: ChunkContext, placement: PropPlacement): void =
         );
         mesh.disc('water', [0, 0], [0, 0.4], 0.9);
         context.addCircleCollider([0, 0], 0.6, { top: 1.1 });
+        context.withDetail('font', () => {
+            for (let side = 0; side < 8; side++)
+                mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw: ((side + 0.5) * Math.PI) / 4 } }, () => {
+                    mesh.box('gothicStone', [-0.03, 0.3, 0.13], [0.03, 0.64, 0.2]);
+                });
+            mesh.cylinder('gothicStone', [0, 0], 0.48, [0.14, 0.2], { segments: 8 });
+            mesh.cylinder('gothicStone', [0, 0], 0.535, [0.95, 0.985], { segments: 8, capped: false });
+            mesh.cylinder('gothicStone', [0, 0], 0.525, [0.89, 0.91], { segments: 8, capped: false });
+        });
     });
 
 /** A pulpit: a hexagonal pew of carved oak on a stem of stone, a sounding board over it, steps up at its side. */
@@ -240,6 +335,18 @@ export const addLedgerStone = (context: ChunkContext, placement: PropPlacement, 
         mesh.level('ledger', { x0: -0.5, z0: -half, x1: 0.5, z1: half }, 0.014);
         mesh.level('gothicSoot', { x0: -0.02, z0: -half + 0.2, x1: 0.02, z1: half - 0.2 }, 0.017);
         mesh.level('gothicSoot', { x0: -0.2, z0: -half + 0.5, x1: 0.2, z1: -half + 0.54 }, 0.017);
+        context.withDetail('ledger', () => {
+            const cut = (x0: number, z0: number, x1: number, z1: number) =>
+                mesh.level('gothicSoot', { x0, z0, x1, z1 }, 0.017);
+            for (const x of [-0.45, 0.435]) cut(x, -half + 0.06, x + 0.015, half - 0.06);
+            for (const z of [-half + 0.06, half - 0.075]) cut(-0.45, z, 0.45, z + 0.015);
+            for (let line = 0; line < 5; line++) {
+                const reach = context.random.range(0.14, 0.34);
+                const z = half * 0.1 + line * 0.09;
+                cut(-reach, z, -0.04, z + 0.03);
+                cut(0.04, z, reach, z + 0.03);
+            }
+        });
     });
 
 /** A reredos: a screen of stone standing behind an altar, pointed niches with gilt figures in them and a row of gilt crockets along its top. */
@@ -287,6 +394,26 @@ export const addWell = (context: ChunkContext, [x, z]: Vec2, radius = 0.9): void
     mesh.box('pewOak', [x - radius, 2.5, z - 0.06], [x + radius, 2.62, z + 0.06]);
     mesh.cylinder('pewOak', [x, z], 0.09, [2.3, 2.4], { segments: 8 });
     mesh.cylinder('wroughtIron', [x, z], 0.15, [1.5, 1.8], { segments: 8, topRadius: 0.2 });
+    context.withDetail(`well ${x.toFixed(2)} ${z.toFixed(2)}`, () => {
+        for (const [y, out] of [
+            [0.02, 0.05],
+            [0.3, 0.012],
+            [0.58, 0.012],
+            [0.86, 0.045],
+        ]) {
+            mesh.ring('gothicStone', [x, z], radius + out, [y, y + 0.1], 'outward');
+            mesh.disc('gothicStone', [x, z], [y > 0.8 ? radius - 0.25 : radius - 0.01, radius + out], y + 0.1);
+        }
+        mesh.tube('pewOak', [x - radius + 0.1, 2.35, z], [x + radius - 0.1, 2.35, z], 0.07, 8);
+        for (let turn = 0; turn < 5; turn++)
+            mesh.tube('rope', [x - 0.1 + turn * 0.04, 2.35, z], [x - 0.07 + turn * 0.04, 2.35, z], 0.085, 8, true);
+        mesh.tube('rope', [x, 2.3, z], [x, 2.0, z], 0.012, 5);
+        for (const side of [-1, 1]) mesh.tube('wroughtIron', [x + side * 0.19, 1.79, z], [x, 2.0, z], 0.008, 4);
+        const crank = x + radius - 0.02;
+        mesh.tube('wroughtIron', [crank - 0.1, 2.35, z], [crank + 0.08, 2.35, z], 0.016, 5);
+        mesh.tube('wroughtIron', [crank + 0.08, 2.35, z], [crank + 0.08, 2.12, z + 0.08], 0.014, 5);
+        mesh.tube('pewOak', [crank + 0.07, 2.12, z + 0.08], [crank + 0.2, 2.12, z + 0.08], 0.02, 6);
+    });
     context.addCircleCollider([x, z], radius + 0.05, { top: 1 });
     context.placement.reserve(rectAround([x, z], radius + 0.6));
 };
@@ -461,6 +588,18 @@ export const addReliquary = (context: ChunkContext, placement: PropPlacement): v
         }
         context.addLight([0, 2.4, 0], { color: 0xffe3a0, candela: 14, behavior: { kind: 'steady' } });
         context.addBoxCollider({ x0: -0.7, z0: -1.1, x1: 0.7, z1: 1.1 });
+        context.withDetail('reliquary', () => {
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () => {
+                    raisedFrame(mesh, 'spireGold', [-0.88, 0.27], [0.88, 0.93], 0.55, { width: 0.025 });
+                    for (const x of [-0.75, -0.25, 0.25, 0.75]) {
+                        mesh.cylinder('spireGold', [x, 0.42], 0.022, [1.06, 1.46], { segments: 8 });
+                        mesh.box('spireGold', [x - 0.035, 1.44, 0.38], [x + 0.035, 1.49, 0.46]);
+                    }
+                    for (let gem = 0; gem < 9; gem++) stud(mesh, 'signalRed', [-0.72 + gem * 0.18, 1.11, 0.402], 0.024);
+                });
+            mesh.box('spireGold', [-0.42, 1.48, -0.84], [0.42, 1.52, 0.84]);
+        });
     });
 
 /** A screen of gilt lattice `width` wide and `height` tall: slender posts, roundels between rails and a row of finials. */
@@ -510,6 +649,24 @@ export const addGoldenAltar = (context: ChunkContext, placement: PropPlacement, 
             mesh.box('spireGlow', [x - 0.015, 2.08, -0.015], [x + 0.015, 2.14, 0.015]);
         }
         context.addBoxCollider({ x0: -half - 0.15, z0: -0.6, x1: half + 0.15, z1: 0.6 });
+        context.withDetail('golden altar', () => {
+            const panels = Math.max(3, Math.round(width / 0.5));
+            for (const turns of [0, 2] as const)
+                context.withFrame({ position: [0, 0], turns }, () => {
+                    for (let panel = 0; panel < panels; panel++) {
+                        const [x0, x1] = [-half + (panel * width) / panels, -half + ((panel + 1) * width) / panels];
+                        raisedFrame(mesh, 'spireGold', [x0 + 0.05, 0.21], [x1 - 0.05, 0.46], 0.4, { width: 0.018 });
+                        raisedFrame(mesh, 'spireGold', [x0 + 0.05, 0.62], [x1 - 0.05, 0.97], 0.4, { width: 0.018 });
+                        mesh.orientedBox(
+                            'spireGold',
+                            [(x0 + x1) / 2, 0.795, 0.402],
+                            [0.11, 0.11, 0.014],
+                            [0, 0, Math.PI / 4],
+                        );
+                    }
+                });
+            mesh.box('spireGold', [-half - 0.02, 0.16, -0.42], [half + 0.02, 0.19, 0.42]);
+        });
     });
 
 /**
@@ -560,4 +717,25 @@ export const addBellFrame = (context: ChunkContext, placement: PropPlacement): v
         );
         mesh.tube('wroughtIron', [0.9, 1.4, 0.4], [0.9, 0.2, 0.6], 0.015, 4);
         context.addBoxCollider({ x0: -1.0, z0: -0.52, x1: 1.0, z1: 0.52 });
+        context.withDetail('bell', () => {
+            for (const [radius, y] of [
+                [0.505, 1.03],
+                [0.4, 1.46],
+                [0.375, 1.52],
+                [0.29, 1.88],
+            ])
+                mesh.cylinder('brass', [0, 0], radius, [y, y + 0.03], { segments: 18, capped: false });
+            mesh.tube('wroughtIron', [0, 1.9, 0], [0, 0.98, 0], 0.022, 5);
+            mesh.sphere('wroughtIron', [0, 0.97, 0], 0.075, 8);
+            for (const x of [-0.17, 0.17]) mesh.box('wroughtIron', [x - 0.02, 2.4, -0.12], [x + 0.02, 2.82, 0.12]);
+            for (const x of [-0.9, 0.9]) {
+                mesh.box('pewOak', [x - 0.13, 0, -0.62], [x + 0.13, 0.14, 0.62]);
+                mesh.box('pewOak', [x - 0.09, 2.45, -0.5], [x + 0.09, 2.6, 0.5]);
+                for (const z of [-0.4, 0.4])
+                    for (const y of [0.3, 2.5]) stud(mesh, 'wroughtIron', [x, y, z * 1.26], 0.05);
+            }
+            mesh.torus('pewOak', [0.72, 2.7, 0], 0.55, 0.025, { axis: 'x' });
+            for (let spoke = 0; spoke < 4; spoke++)
+                mesh.orientedBox('pewOak', [0.72, 2.7, 0], [0.03, 1.08, 0.04], [(spoke * Math.PI) / 4, 0, 0]);
+        });
     });

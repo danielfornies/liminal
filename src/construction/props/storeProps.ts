@@ -1584,6 +1584,16 @@ const drawTrolley = (context: ChunkContext, shift: number, lift: number, loaded:
         for (const z of [-0.34, 0.3])
             mesh.cylinder('rubber', [x, z + shift], 0.04, [0.02 + lift, 0.12 + lift], { segments: 6 });
     mesh.orientedBox('chrome', [0, 0.6 + lift, shift], [0.56, 0.4, 0.74], [0, 0, 0], 0.01);
+    context.withDetail(`basket ${shift.toFixed(2)} ${lift.toFixed(2)}`, () => {
+        for (const x of [-0.25, 0.25])
+            for (const z of [-0.33, 0.3])
+                mesh.tube('chrome', [x, 0.16 + lift, z + shift], [x, 0.42 + lift, z + shift], 0.012, 5);
+        for (const y of [0.48, 0.56, 0.64, 0.72])
+            mesh.box('metalDark', [-0.284, y + lift, -0.374 + shift], [0.284, y + 0.008 + lift, 0.374 + shift]);
+        for (const y of [0.4, 0.785])
+            mesh.box('chrome', [-0.29, y + lift, -0.38 + shift], [0.29, y + 0.02 + lift, 0.38 + shift]);
+        mesh.box('darkPaint', [-0.26, 0.801 + lift, -0.35 + shift], [0.26, 0.8065 + lift, 0.35 + shift]);
+    });
     if (!handle) return;
 
     mesh.box('signOrange', [-0.3, 0.8 + lift, -0.42 + shift], [0.3, 0.84 + lift, -0.38 + shift]);

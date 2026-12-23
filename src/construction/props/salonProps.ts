@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addLeafClump } from '../elements/nature';
 
 /** Dark woods and lacquers a fine piece of furniture is made in. */
 const finewoods = ['grandEbony', 'grandEbony', 'woodPanel', 'teak', 'grandOak', 'grandLacquer'] as const;
@@ -679,6 +680,22 @@ export const addLinenShelves = (context: ChunkContext, placement: PropPlacement,
         context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.27 });
     });
 
+/** The leaves standing out all round an orange tree's clipped ball, so its outline is a crown's and not a sphere's. */
+const drawOrangeTreeLeaves = (context: ChunkContext, height: number, crown: number): void => {
+    const middle: Vec3 = [0.03, height - crown * 0.6, 0];
+    for (let tuft = 0; tuft < 8; tuft++) {
+        // Spread evenly over the ball by the golden angle, so its clipped outline is leaves all round.
+        const rise = 0.95 - (tuft / 7) * 1.75;
+        const [ring, angle] = [Math.sqrt(Math.max(0, 1 - rise * rise)), tuft * 2.4];
+        const at: Vec3 = [
+            middle[0] + Math.cos(angle) * ring * crown * 0.47,
+            middle[1] + rise * crown * 0.47,
+            middle[2] + Math.sin(angle) * ring * crown * 0.47,
+        ];
+        addLeafClump(context, 'clippedHedge', at, { radii: [crown * 0.38, crown * 0.36, crown * 0.38] }, middle);
+    }
+};
+
 /** The finer parts of an orange tree, drawn only where detail allows. */
 const drawOrangeTreeDetails = (
     context: ChunkContext,
@@ -729,7 +746,7 @@ export const addOrangeTree = (context: ChunkContext, placement: PropPlacement, h
         mesh.box('plasterWall', [-0.3, 0.5, -0.3], [0.3, 0.52, 0.3]);
         mesh.tube('teak', [0, 0.5, 0], [0.03, height * 0.65, 0], 0.035, 6);
         const crown = height * 0.38;
-        mesh.sphere('leaf', [0.03, height - crown * 0.6, 0], crown * 0.62, 10);
+        mesh.sphere('clippedHedge', [0.03, height - crown * 0.6, 0], crown * 0.62, 10);
         for (let fruit = 0; fruit < random.integer(0, 7); fruit++) {
             const angle = random.range(0, Math.PI * 2);
             mesh.sphere(
@@ -744,6 +761,7 @@ export const addOrangeTree = (context: ChunkContext, placement: PropPlacement, h
             );
         }
         context.withDetail('orangeTreeFittings', () => drawOrangeTreeDetails(context, height, tub, crown));
+        context.withDetail('leaves', () => drawOrangeTreeLeaves(context, height, crown), true);
         context.addBoxCollider({ x0: -0.36, z0: -0.36, x1: 0.36, z1: 0.36 });
     });
 

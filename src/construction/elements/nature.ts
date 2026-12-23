@@ -215,6 +215,9 @@ const carriedFrames = (curve: CatmullRomCurve3, rings: number): LimbFrame[] => {
  */
 const foliages = {
     foliageDark: { core: 'foliageDark', spray: 'leafDark' },
+    yewHedge: { core: 'yewHedge', spray: 'leafDark' },
+    leaf: { core: 'leaf', spray: 'leafGreen' },
+    clippedHedge: { core: 'clippedHedge', spray: 'leafGreen' },
     foliageOlive: { core: 'foliageOlive', spray: 'leafOlive' },
     autumnLeaf: { core: 'autumnShade', spray: 'leafAutumn' },
     birchLeaf: { core: 'birchShade', spray: 'leafBirch' },

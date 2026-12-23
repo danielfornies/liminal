@@ -25,4 +25,12 @@ export const addTabletChair = (context: ChunkContext, placement: PropPlacement):
             mesh.roundedBox('laminate', [0.245, 0.5, -0.12], [0.275, 0.9, 0.22], 0.008, 1);
         }
         context.addSeat([0, 0.47, -0.02], { span: 0 });
+        context.withDetail(
+            'tablet chair',
+            () => {
+                mesh.box('metalDark', [-0.22, 0.12, -0.03], [0.22, 0.14, 0], ['bottom']);
+                mesh.orientedBox('darkPaint', [0, 0.72, -0.207], [0.36, 0.006, 0.003], [-0.12, 0, 0]);
+            },
+            true,
+        );
     });

@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame, stud } from '../elements/fixings';
 
 /** What a guest's rooms hold besides beds and chairs: bathroom fittings, a minibar, furniture under dust sheets. */
 
@@ -179,6 +180,21 @@ export const addMinibar = (context: ChunkContext, placement: PropPlacement): voi
                     topRadius: 0.015,
                 },
             );
+        context.withDetail('minibar', () => {
+            raisedFrame(mesh, wood, [-0.29, 0.06], [0.29, 0.78], 0.22, { width: 0.035, proud: 0.014 });
+            mesh.box('darkPaint', [-0.28, 0.0, 0.2], [0.28, 0.05, 0.223], ['bottom']);
+            raisedFrame(mesh, 'chrome', [-0.245, 0.11], [0.245, 0.735], 0.228, { width: 0.008, proud: 0.003 });
+            mesh.box('metalDark', [-0.2, 0.66, 0.228], [-0.08, 0.69, 0.231], ['n']);
+            for (const x of [-0.12, 0, 0.12]) {
+                mesh.cylinder('brass', [x, -0.05], 0.0165, [0.99, 1.015], { segments: 8 });
+                mesh.box('plasticWhite', [x - 0.018, 0.87, -0.024], [x + 0.018, 0.92, -0.0185], ['n']);
+            }
+            for (const x of [-0.06, 0.06]) {
+                mesh.cylinder('glass', [x, 0.1], 0.03, [0.835, 0.91], { segments: 10, topRadius: 0.034 });
+                stud(mesh, 'plasticWhite', [x, 0.84, 0.1], 0.03);
+            }
+            raisedFrame(mesh, 'brass', [-0.225, 0.822], [0.225, 0.85], 0.2, { width: 0.006, proud: 0.006 });
+        });
         context.addBoxCollider({ x0: -0.3, z0: -0.22, x1: 0.3, z1: 0.22 });
         context.addSurface({ x0: -0.3, z0: -0.22, x1: 0.3, z1: 0.22 }, 0.82, 'table');
     });
@@ -192,7 +208,27 @@ export const addToiletStall = (context: ChunkContext, placement: PropPlacement):
             mesh.box(panel, [x - 0.015, 0.2, 0], [x + 0.015, 1.9, 1.5], ['bottom']);
             context.addBoxCollider({ x0: x - 0.02, z0: 0, x1: x + 0.02, z1: 1.5 });
         }
-        mesh.orientedBox(panel, [-0.08, 1.05, 1.5], [0.8, 1.6, 0.025], [0, random.range(-1.3, -0.4), 0]);
+        const swing = random.range(-1.3, -0.4);
+        mesh.orientedBox(panel, [-0.08, 1.05, 1.5], [0.8, 1.6, 0.025], [0, swing, 0]);
+        context.withDetail('stall', () => {
+            for (const x of [-0.45, 0.45]) {
+                mesh.box('chrome', [x - 0.02, 1.9, 0], [x + 0.02, 1.925, 1.52]);
+                mesh.box(panel, [x - 0.03, 0.12, 1.46], [x + 0.03, 1.95, 1.52]);
+                for (const z of [0.2, 1.49]) {
+                    mesh.cylinder('chrome', [x, z], 0.014, [0, 0.2], { segments: 6 });
+                    mesh.cylinder('chrome', [x, z], 0.03, [0, 0.012], { segments: 8 });
+                }
+            }
+            mesh.box('chrome', [-0.47, 1.95, 1.47], [0.47, 1.985, 1.51]);
+            mesh.box('chrome', [0.37, 0.72, 0.42], [0.435, 0.84, 0.54]);
+            mesh.tube('plasticWhite', [0.36, 0.69, 0.43], [0.36, 0.69, 0.53], 0.05, 10, true);
+            mesh.withFrame({ position: [-0.08, 1.5], turns: 0, pose: { yaw: swing } }, () => {
+                for (const z of [-0.022, 0.0125]) mesh.box('chrome', [0.3, 1.0, z], [0.37, 1.07, z + 0.01]);
+                mesh.box('signalRed', [0.32, 1.02, 0.0225], [0.35, 1.03, 0.0235], ['n']);
+                for (const y of [0.4, 1.65]) mesh.box('chrome', [-0.41, y, -0.02], [-0.36, y + 0.08, 0.02]);
+                mesh.tube('chrome', [0, 1.7, -0.012], [0, 1.72, -0.06], 0.006, 4);
+            });
+        });
         addToilet(context, { position: [0, 0], turns: 0 });
     });
 

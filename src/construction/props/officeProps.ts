@@ -3,6 +3,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, PropPose, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame } from '../elements/fixings';
 import { addLeafClump, type Foliage } from '../elements/nature';
 import { addSmallThing, type SmallThing } from './smallThings';
 
@@ -1538,6 +1539,18 @@ export const addReceptionCounter = (context: ChunkContext, placement: PropPlacem
             mesh.box('glass', [x - 0.5, ledge + 0.1, 0.27], [x + 0.5, ledge + 0.55, 0.275]);
             mesh.box('metalDark', [x - 0.5, ledge, 0.24], [x + 0.5, ledge + 0.1, 0.3]);
         }
+        context.withDetail('reception panels', () => {
+            const panels = Math.max(2, Math.round(length / 0.65));
+            for (let panel = 0; panel < panels; panel++) {
+                const [x0, x1] = [-half + (panel * length) / panels, -half + ((panel + 1) * length) / panels];
+                raisedFrame(mesh, front, [x0 + 0.03, 0.17], [x1 - 0.03, ledge - 0.08], 0.5, { width: 0.055 });
+            }
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () => {
+                    const [near, far] = turns === 1 ? [-0.5, -0.12] : [0.12, 0.5];
+                    raisedFrame(mesh, front, [near + 0.02, 0.17], [far - 0.02, ledge - 0.08], half, { width: 0.055 });
+                });
+        });
         context.withDetail('reception', () => drawReceptionCounterDetails(context, length, half, ledge, bell));
         const free = bell
             ? [bell < 0 ? -half + 0.5 : -half + 0.1, bell < 0 ? half - 0.1 : half - 0.5]
@@ -1747,8 +1760,6 @@ export const addMailTrolley = (context: ChunkContext, placement: PropPlacement):
         context.addBoxCollider({ x0: -hw - 0.03, z0: -hd - 0.03, x1: hw + 0.03, z1: hd + 0.03 });
     });
 
-const leafGreens = ['leaf', 'leaf', 'leaf'] as const;
-
 /** The finer parts of a planter, drawn only where detail allows. */
 const drawPlanterDetails = (context: ChunkContext, length: number, half: number, high: number): void => {
     const { mesh } = context;
@@ -1789,11 +1800,18 @@ export const addPlanter = (context: ChunkContext, placement: PropPlacement, leng
             const x = -half + 0.25 + (clump / Math.max(1, clumps - 1)) * (length - 0.5);
             const tall = random.range(0.25, 0.85);
             if (random.chance(0.5)) {
-                mesh.ellipsoid(
-                    random.pick(leafGreens),
-                    [x, high + tall * 0.55, random.range(-0.08, 0.08)],
-                    [0.2, tall * 0.55, 0.2],
-                );
+                // A draw kept from an earlier choice of green, so what stands after it never moves.
+                random.next();
+                const z = random.range(-0.08, 0.08);
+                mesh.ellipsoid('clippedHedge', [x, high + tall * 0.55, z], [0.2, tall * 0.55, 0.2]);
+                context.withDetail(`shrub ${clump}`, () => {
+                    // Tufts up the shrub's whole height, so its outline is leaves and not an egg.
+                    const tufts = Math.max(2, Math.round(tall / 0.22));
+                    for (let tuft = 0; tuft < tufts; tuft++) {
+                        const y = high + 0.1 + ((tuft + 0.4) / tufts) * tall;
+                        addLeafClump(context, 'clippedHedge', [x, y, z], { radii: [0.21, 0.17, 0.2] });
+                    }
+                });
             } else
                 for (let blade = 0; blade < 4; blade++)
                     mesh.tube(
@@ -2458,7 +2476,32 @@ export const addKitchenette = (context: ChunkContext, placement: PropPlacement, 
         mesh.tube('chrome', [start + 0.6, 1.1, -0.25], [start + 0.6, 1.1, -0.1], 0.012, 5);
         mesh.roundedBox('plasticWhite', [half - 0.45, 0.9, -0.2], [half - 0.1, 0.92, -0.05], 0.01, 1);
         mesh.roundedBox('plasticWhite', [half - 0.65, 0.9, -0.28], [half - 0.3, 1.1, 0.0], 0.02, 1);
-        if (random.chance(0.8)) mesh.box(front, [start, 1.45, -0.3], [half, 2.05, -0.1]);
+        if (random.chance(0.8)) {
+            mesh.box(front, [start, 1.45, -0.3], [half, 2.05, -0.1]);
+            context.withDetail('wall units', () => {
+                const doors = Math.max(1, Math.round((half - start) / 0.5));
+                for (let door = 0; door < doors; door++) {
+                    const x0 = start + (door * (half - start)) / doors + 0.004;
+                    const x1 = start + ((door + 1) * (half - start)) / doors - 0.004;
+                    raisedFrame(mesh, front, [x0, 1.455], [x1, 2.045], -0.1, { width: 0.05, proud: 0.014 });
+                    const pull = door % 2 ? x0 + 0.03 : x1 - 0.03;
+                    mesh.box('chrome', [pull - 0.006, 1.48, -0.086], [pull + 0.006, 1.6, -0.068], ['n']);
+                }
+                mesh.box('metalPaint', [start + 0.02, 1.43, -0.28], [half - 0.02, 1.45, -0.12], ['top']);
+                mesh.box('chrome', [start + 0.05, 1.24, -0.29], [half - 0.7, 1.25, -0.275]);
+                for (let mug = 0; mug < 3; mug++) {
+                    const x = start + 0.95 + mug * 0.11;
+                    mesh.tube('chrome', [x, 1.245, -0.275], [x, 1.23, -0.25], 0.004, 4);
+                    mesh.cylinder(
+                        context.random.pick(['plasticWhite', 'plasticRed', 'plasticYellow'] as const),
+                        [x, -0.24],
+                        0.036,
+                        [1.13, 1.22],
+                        { segments: 9 },
+                    );
+                }
+            });
+        }
         for (let door = 0; door < Math.floor((half - start) / 0.5); door++)
             mesh.box('chrome', [start + 0.2 + door * 0.5, 0.45, 0.3], [start + 0.22 + door * 0.5, 0.7, 0.32]);
         if (fridge) {
@@ -2471,6 +2514,12 @@ export const addKitchenette = (context: ChunkContext, placement: PropPlacement, 
             );
             mesh.box('chrome', [-half + 0.5, 0.5, 0.3], [-half + 0.53, 0.75, 0.33]);
         }
+        context.withDetail('base units', () => {
+            const doors = Math.floor((half - start) / 0.5);
+            for (let door = 0; door < doors; door++)
+                raisedFrame(mesh, front, [start + door * 0.5 + 0.01, 0.1], [start + door * 0.5 + 0.49, 0.85], 0.3);
+            mesh.box('metalPaint', [start, 0.9, -0.32], [half, 0.98, -0.305]);
+        });
         context.withDetail('kitchenette', () => drawKitchenetteDetails(context, half, fridge, start));
         context.addSurface({ x0: start, z0: -0.3, x1: half, z1: 0.3 }, 0.9, 'counter');
         context.addBoxCollider({ x0: -half, z0: -0.32, x1: half, z1: 0.32 });

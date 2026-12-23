@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { Vec3 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 
 // The small fixings props are finished with, each far cheaper than the sphere or torus it stands for.
@@ -38,3 +38,29 @@ export const rivet = (mesh: MeshBatcher, material: MaterialKey, [x, y, z]: Vec3,
 /** A thin band of `material` round a vertical axis at `[x, y, z]`: a hoop, bead or collar, drawn as an open ring to cost few triangles. */
 export const band = (mesh: MeshBatcher, material: MaterialKey, [x, y, z]: Vec3, radius: number, height: number): void =>
     mesh.cylinder(material, [x, z], radius, [y - height / 2, y + height / 2], { segments: 12, capped: false });
+
+/**
+ * A raised frame of `material` on a face looking to +z at `depth`: two stiles and two rails round
+ * `[x0, y0]` to `[x1, y1]`, each `width` broad and standing `proud` of the face. What makes a bare box of a
+ * cabinet, a pew end or a tomb read as joined or carved. For another face, draw it in a frame turned that way.
+ */
+export const raisedFrame = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    [x0, y0]: Vec2,
+    [x1, y1]: Vec2,
+    depth: number,
+    { width = 0.05, proud = 0.012 }: { width?: number; proud?: number } = {},
+): void => {
+    const front = depth + proud;
+    for (const [left, right] of [
+        [x0, x0 + width],
+        [x1 - width, x1],
+    ])
+        mesh.box(material, [left, y0, depth], [right, y1, front], ['n']);
+    for (const [low, high] of [
+        [y0, y0 + width],
+        [y1 - width, y1],
+    ])
+        mesh.box(material, [x0 + width, low, depth], [x1 - width, high, front], ['n', 'w', 'e']);
+};

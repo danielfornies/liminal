@@ -819,7 +819,15 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     laptop: (mesh, random) => {
         const shell = pick(random, ['carSilver', 'rubber', 'carBlack', 'plasticWhite', 'metalDark'] as const);
         slab(mesh, shell, [0, 0, 0], [0.33, 0.018, 0.23], 0);
-        if (random.chance(0.4)) return;
+        if (random.chance(0.4)) {
+            mesh.withoutHolding(() => {
+                mesh.box('metalDark', [-0.166, 0.008, -0.114], [0.166, 0.0095, 0.116]);
+                mesh.tube('metalDark', [-0.12, 0.014, -0.116], [0.12, 0.014, -0.116], 0.006, 6, true);
+                mesh.orientedBox('chrome', [0, 0.0182, 0], [0.028, 0.001, 0.028], [0, Math.PI / 4, 0]);
+                mesh.box('metalDark', [-0.02, 0.01, 0.114], [0.02, 0.015, 0.117]);
+            });
+            return;
+        }
         slab(mesh, 'rubber', [0, 0.018, 0.02], [0.29, 0.002, 0.11], 0);
         if (mesh.showsFineParts) {
             for (let row = 0; row < 3; row++)
@@ -998,6 +1006,18 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         if (random.chance(0.45)) {
             mesh.roundedBox(shell, [-0.15, 0, -0.21], [0.15, 0.14, 0.21], 0.05);
             mesh.roundedBox(shell, [-0.11, 0.1, -0.05], [0.11, 0.19, 0.15], 0.03);
+            // Lying on its straps: the zips of its two pockets, its loop, its buckles and a strap spilling out.
+            mesh.withoutHolding(() => {
+                mesh.box('rubber', [-0.08, 0.188, -0.03], [0.08, 0.192, -0.022]);
+                mesh.box('rubber', [-0.115, 0.135, -0.15], [0.115, 0.142, -0.142]);
+                mesh.box('chrome', [0.07, 0.19, -0.034], [0.078, 0.195, -0.004]);
+                mesh.torus('rubber', [0, 0.09, -0.21], 0.03, 0.007, { axis: 'y' });
+                for (const x of [-0.09, 0.09]) {
+                    mesh.box('rubber', [x - 0.014, 0.135, 0.12], [x + 0.014, 0.142, 0.2]);
+                    mesh.box('rubber', [x - 0.012, 0.004, 0.2], [x + 0.03, 0.01, 0.31]);
+                    mesh.box('chrome', [x - 0.018, 0.138, 0.165], [x + 0.018, 0.147, 0.18]);
+                }
+            });
             return;
         }
         mesh.roundedBox(shell, [-0.15, 0, -0.08], [0.15, 0.42, 0.08], 0.05);
@@ -1414,6 +1434,21 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         const kind = random.weighted({ leafy: 2, cactus: 1, dead: 1.2 });
         if (kind === 'cactus') {
             mesh.ellipsoid('leaf', [0, 0.16, 0], [0.035, 0.08, 0.035], [0, 1, 0], 0, 8);
+            mesh.withoutHolding(() => {
+                for (let rib = 0; rib < 6; rib++) {
+                    const angle = (rib / 6) * Math.PI * 2;
+                    const [x, z] = [Math.cos(angle), Math.sin(angle)];
+                    // A ridge down the side, one spine across its middle.
+                    mesh.orientedBox('leaf', [x * 0.033, 0.16, z * 0.033], [0.012, 0.1, 0.007], [0, -angle, 0]);
+                    mesh.orientedBox(
+                        'plasticWhite',
+                        [x * 0.04, 0.17, z * 0.04],
+                        [0.01, 0.0015, 0.0015],
+                        [0, -angle, 0.5],
+                    );
+                }
+                mesh.orientedBox('plasticRed', [0, 0.242, 0], [0.018, 0.014, 0.018], [0.4, 0.4, 0]);
+            });
             if (random.chance(0.5)) mesh.ellipsoid('leaf', [0.035, 0.15, 0], [0.018, 0.035, 0.018], [1, 1, 0], 0, 6);
             return;
         }
@@ -1601,6 +1636,13 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         const shell = pick(random, ['carTeal', 'carOxblood', 'carSilver', 'leaf', 'carCream', 'plasticRed'] as const);
         if (random.chance(0.3)) {
             mesh.tube(shell, [-0.14, 0.04, 0], [0.14, 0.04, 0], 0.04, 8, true);
+            mesh.withoutHolding(() => {
+                mesh.tube('rubber', [0.1, 0.042, 0], [0.165, 0.042, 0], 0.043, 12, true);
+                mesh.tube('chrome', [0.088, 0.041, 0], [0.098, 0.041, 0], 0.0425, 12, true);
+                mesh.tube('rubber', [-0.146, 0.041, 0], [-0.13, 0.041, 0], 0.0425, 12, true);
+                mesh.tube('chrome', [-0.1, 0.041, 0], [-0.092, 0.041, 0], 0.0425, 12, true);
+                mesh.box('rubber', [-0.06, 0.05, 0.036], [0.05, 0.064, 0.062]);
+            });
             return;
         }
         mesh.cylinder(shell, [0, 0], 0.04, [0, 0.27], { segments: 8 });

@@ -5,6 +5,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { alongToFaceX, drawInWallFrame } from '../elements/facadeSite';
+import { thinRing } from '../elements/fixings';
 import { addBulb, addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import { drawSlabFront } from '../elements/slabFacades';
 import type { BoxFace, SlotInput } from '../MeshBatcher';
@@ -649,6 +650,21 @@ export const addWorkLamp = (
         wallFacePoint(side, along - 0.06, height - 0.08, 0),
         wallFacePoint(side, along + 0.06, height + 0.08, 0.04),
     );
+    context.withDetail(`cage ${side} ${along.toFixed(2)}`, () => {
+        // The guard closes over the bulb: its ribs meet a hoop at their widest and run on up to the cap.
+        thinRing(context.mesh, 'metalDark', bulb, cage);
+        thinRing(context.mesh, 'metalDark', [bulb[0], bulb[1] - 0.14, bulb[2]], cage * 0.3);
+        for (let rib = 0; rib < 6; rib++) {
+            const [x, z] = [Math.cos((rib * Math.PI) / 3), Math.sin((rib * Math.PI) / 3)];
+            context.mesh.tube(
+                'metalDark',
+                [bulb[0] + x * cage, bulb[1], bulb[2] + z * cage],
+                [bulb[0] + x * 0.05, bulb[1] + 0.125, bulb[2] + z * 0.05],
+                0.005,
+                3,
+            );
+        }
+    });
     addBulb(context, bulb, { material: 'sewerLamp', candela: 8, state });
 };
 

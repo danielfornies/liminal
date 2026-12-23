@@ -2,9 +2,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { stud } from '../elements/fixings';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import { addLightCone } from '../elements/lightVolumes';
-import type { SlotInput } from '../MeshBatcher';
+import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
 export type StreetLampOptions = { height?: number; state?: FixtureState; material?: MaterialKey };
 
@@ -619,6 +620,20 @@ export const addTrafficSignal = (context: ChunkContext, placement: PropPlacement
         context.addCircleCollider([0, 0], 0.15);
     });
 
+/** What a wheeled bin's body is moulded with: a rolled rim, ribs down its flanks, a handle behind and its maker's plate. */
+const drawBinMoulding = (mesh: MeshBatcher, body: MaterialKey): void => {
+    for (const side of [-1, 1]) {
+        mesh.box(body, [side * 0.26, 0.86, -0.29], [side * 0.3, 0.9, 0.3]);
+        for (const z of [-0.14, 0, 0.14])
+            mesh.box(body, [side * 0.255, 0.14, z - 0.02], [side * 0.272, 0.84, z + 0.02]);
+        mesh.box(body, [side * 0.21 - 0.02, 0.88, -0.38], [side * 0.21 + 0.02, 0.93, -0.29]);
+    }
+    mesh.tube(body, [-0.24, 0.915, -0.375], [0.24, 0.915, -0.375], 0.018, 6);
+    mesh.box(body, [-0.27, 0.86, 0.28], [0.27, 0.9, 0.335]);
+    mesh.box('plasticWhite', [-0.05, 0.75, 0.3], [0.05, 0.79, 0.314]);
+    mesh.box('metalDark', [-0.2, 0.0, 0.2], [0.2, 0.06, 0.26]);
+};
+
 /**
  * A wheelie bin on two wheels, facing +z: lid shut or flung open, or lying on its side with its litter
  * about it.
@@ -662,6 +677,7 @@ export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): 
             mesh.box(body, [-0.31, 0.915, -0.29], [0.33, 0.95, 0.3]);
             for (const x of [-0.12, 0.12]) mesh.box(body, [x - 0.015, 0.2, 0.28], [x + 0.015, 0.75, 0.32], ['n']);
             for (const x of [-0.26, 0.26]) mesh.box('metalDark', [x - 0.02, 0.9, -0.33], [x + 0.02, 0.94, -0.29]);
+            context.withDetail('bin', () => drawBinMoulding(mesh, body));
         };
         if (state === 'fallen') {
             // Rolled onto its side, mouth to +x; its collider is drawn upright, over the footprint it lies in.
@@ -1280,4 +1296,13 @@ export const addArcadeStool = (context: ChunkContext, placement: PropPlacement):
         mesh.cylinder('chrome', [0, 0], 0.175, [seat - 0.07, seat - 0.055], { segments: 8 });
         context.addSurface({ x0: -0.1, z0: -0.1, x1: 0.1, z1: 0.1 }, seat, 'seat');
         context.addCircleCollider([0, 0], 0.2);
+        context.withDetail('stool', () => {
+            // A round cushion over the plain one's corners, piped and buttoned, on a flared foot.
+            mesh.cylinder(vinyl, [0, 0], 0.178, [seat - 0.05, seat - 0.008], { segments: 18, capped: false });
+            mesh.cylinder(vinyl, [0, 0], 0.178, [seat - 0.008, seat + 0.012], { segments: 18, topRadius: 0.14 });
+            mesh.cylinder('chrome', [0, 0], 0.181, [seat - 0.07, seat - 0.045], { segments: 18, capped: false });
+            stud(mesh, 'chrome', [0, seat + 0.012, 0], 0.018);
+            mesh.cylinder('metalDark', [0, 0], 0.16, [0, 0.03], { segments: 16, topRadius: 0.04 });
+            mesh.cylinder('metalDark', [0, 0], 0.036, [seat * 0.45, seat * 0.52], { segments: 8 });
+        });
     });

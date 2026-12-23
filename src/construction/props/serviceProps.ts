@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addPuddle } from '../elements/puddles';
 import type { MeshBatcher } from '../MeshBatcher';
 import { axisQuad } from '../quads';
@@ -410,11 +411,16 @@ export const addChangingCabin = (context: ChunkContext, placement: PropPlacement
             mesh.tube('chrome', [-half + 0.02, 1.96, depth - 0.04], [half - 0.02, 1.96, depth - 0.04], 0.01, 6);
             const drawn = random.range(0.18, 0.5) * width;
             const from = random.chance(0.5) ? -half + 0.04 : half - 0.04 - drawn;
-            mesh.box(
-                random.pick(['fabric', 'fabric', 'linen', 'fabricDark', 'plasticYellow'] as const),
-                [from, 0.4, depth - 0.07],
-                [from + drawn, 1.93, depth - 0.03],
-            );
+            const cloth = random.pick(['fabric', 'fabric', 'linen', 'fabricDark', 'plasticYellow'] as const);
+            mesh.box(cloth, [from, 0.4, depth - 0.07], [from + drawn, 1.93, depth - 0.03]);
+            context.withDetail('curtain', () => {
+                const folds = Math.max(3, Math.round(drawn / 0.07));
+                for (let fold = 0; fold < folds; fold++) {
+                    const x = from + ((fold + 0.5) * drawn) / folds;
+                    mesh.taperedTube(cloth, [x, 1.92, depth - 0.05], [x, 0.38, depth - 0.05], [0.026, 0.036], 6);
+                    mesh.box('chrome', [x - 0.004, 1.925, depth - 0.055], [x + 0.004, 1.975, depth - 0.025]);
+                }
+            });
         } else if (front === 'door') {
             // A louvred half door, hinged on one side and standing a little ajar.
             const swing = random.range(0, 0.7);
@@ -459,6 +465,13 @@ export const addChangingCabin = (context: ChunkContext, placement: PropPlacement
         context.addBoxCollider({ x0: -half + 0.05, z0: 0, x1: half - 0.05, z1: 0.46 });
         context.addSeat([0, seat, 0.22], { span: Math.max(0, half - 0.4), backless: true });
         context.addSurface({ x0: -half + 0.07, z0: 0.04, x1: half - 0.07, z1: 0.42 }, seat, 'seat');
+        context.withDetail('cabin', () => {
+            for (const x of [-half + 0.02, half - 0.02]) {
+                mesh.box('chrome', [x - 0.02, 2, 0], [x + 0.02, 2.018, depth]);
+                mesh.box('chrome', [x - 0.021, 0.15, depth - 0.012], [x + 0.021, 2, depth + 0.006]);
+                mesh.cylinder('chrome', [x, depth - 0.04], 0.034, [0, 0.014], { segments: 8 });
+            }
+        });
     });
 
 /** How a washstand's body and top come out: tiled or painted below, stone, teak or laminate above. */
@@ -518,6 +531,21 @@ export const addWashstand = (context: ChunkContext, placement: PropPlacement, le
             context.addSurface({ x0: a + 0.04, z0: 0.1, x1: b - 0.04, z1: 0.5 }, 0.86, 'counter');
         }
         context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.58 });
+        context.withDetail('washstand', () => {
+            const doors = Math.max(2, Math.round(length / 0.5));
+            mesh.box('metalDark', [-half + 0.01, 0, 0.54], [half - 0.01, 0.08, 0.554], ['n']);
+            for (let door = 0; door < doors; door++) {
+                const x0 = -half + (door * length) / doors + 0.008;
+                const x1 = -half + ((door + 1) * length) / doors - 0.008;
+                raisedFrame(mesh, body, [x0, 0.1], [x1, 0.8], 0.55, { width: 0.04 });
+                stud(mesh, 'chrome', [door % 2 ? x0 + 0.02 : x1 - 0.02, 0.62, 0.57], 0.026);
+            }
+            for (const x of centres)
+                if (!square) {
+                    mesh.cylinder('plasticWhite', [x, 0.32], 0.194, [0.858, 0.884], { segments: 24, capped: false });
+                    stud(mesh, 'chrome', [x, 0.866, 0.32], 0.03);
+                }
+        });
     });
 
 /**

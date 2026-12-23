@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump, addLimb, addLump } from '../elements/nature';
 import { addPaintedDoor } from '../elements/paintedDoors';
@@ -240,6 +241,25 @@ export const addGraveUrn = (context: ChunkContext, placement: PropPlacement, hei
             10,
         );
         context.addCircleCollider([0, 0], 0.32);
+        context.withDetail('urn', () => {
+            mesh.box('graveStone', [-0.24, 0.16, -0.24], [0.24, 0.22, 0.24]);
+            mesh.cylinder('graveStone', [0, 0], 0.21, [height - 0.61, height - 0.55], { segments: 12 });
+            mesh.cylinder('graveStone', [0, 0], 0.2, [0.22, 0.27], { segments: 12 });
+            mesh.cylinder('graveMarble', [0, 0], 0.252, [height - 0.27, height - 0.24], { segments: 14 });
+            mesh.lathe(
+                'graveMarble',
+                [0, height, 0],
+                [
+                    [0.17, 0],
+                    [0.1, 0.05],
+                    [0.03, 0.09],
+                    [0.055, 0.14],
+                    [0.03, 0.2],
+                    [0, 0.25],
+                ],
+                10,
+            );
+        });
     });
 
 /** A weeping figure on a plinth, face hidden in its hands or head bowed, wings folded down its back. */
@@ -309,6 +329,31 @@ export const addIronFence = (context: ChunkContext, from: Vec2, to: Vec2, height
     context.addSegmentCollider(from, to, 0.05);
 };
 
+/**
+ * The growth of a clipped yew: small tufts over the whole of its smooth body, whose radius at each height
+ * `girth` tells, so its outline is leaves and no longer a turned cone.
+ */
+const drawYewGrowth = (context: ChunkContext, height: number, girth: (y: number) => number): void => {
+    const rings = Math.max(4, Math.round(height / 0.36));
+    for (let ring = 0; ring < rings; ring++) {
+        const y = 0.16 + ((ring + 0.3) / rings) * (height - 0.25);
+        const reach = girth(y);
+        const tufts = Math.max(1, Math.round(reach * 9));
+        for (let tuft = 0; tuft < tufts; tuft++) {
+            const angle = ((tuft + (ring % 2) / 2) / tufts) * Math.PI * 2 + context.random.range(-0.2, 0.2);
+            const size = 0.1 + reach * 0.26;
+            const out = Math.max(0, reach - size * 0.55);
+            addLeafClump(
+                context,
+                'yewHedge',
+                [Math.cos(angle) * out, y, Math.sin(angle) * out],
+                { radii: [size, size * 1.1, size] },
+                [0, y - 0.1, 0],
+            );
+        }
+    }
+};
+
 /** A clipped yew, dark and dense, in a cone or a stack of rounds, or left to grow into a great shaggy heap. */
 export const addYew = (
     context: ChunkContext,
@@ -332,6 +377,11 @@ export const addYew = (
                 ],
                 10,
             );
+            context.withDetail(
+                'yew growth',
+                () => drawYewGrowth(context, height, (y) => 0.64 * Math.max(0.12, 1 - (y / height) ** 1.5)),
+                true,
+            );
             context.addCircleCollider([0, 0], 0.5);
             return;
         }
@@ -353,6 +403,16 @@ export const addYew = (
                     10,
                 );
             }
+            context.withDetail(
+                'yew growth',
+                () =>
+                    drawYewGrowth(context, height, (y) => {
+                        const tier = Math.min(tiers - 1, Math.floor((y / height) * tiers));
+                        const up = (y / height) * tiers - tier;
+                        return (0.67 - tier * 0.14) * (0.55 + 0.45 * Math.sin(Math.min(1, up * 1.1) * Math.PI));
+                    }),
+                true,
+            );
             context.addCircleCollider([0, 0], 0.55);
             return;
         }
@@ -460,6 +520,22 @@ export const addLychGate = (context: ChunkContext, placement: PropPlacement): vo
                 [-normal[0], -normal[1], 0],
             );
         }
+        context.withDetail('lych gate', () => {
+            for (const x of [-half, half])
+                for (const z of [-deep, deep]) {
+                    const [inX, inZ] = [-Math.sign(x), -Math.sign(z)];
+                    mesh.tube('oakBeam', [x, eaves - 0.75, z], [x + inX * 0.6, eaves - 0.1, z], 0.045, 5);
+                    mesh.tube('oakBeam', [x, eaves - 0.95, z], [x, eaves - 0.45, z + inZ * 0.5], 0.04, 5);
+                    mesh.box('graveStone', [x - 0.16, 0, z - 0.16], [x + 0.16, 0.14, z + 0.16], ['bottom']);
+                }
+            for (let rafter = 0; rafter < 5; rafter++) {
+                const z = -deep + ((rafter + 0.5) * deep * 2) / 5;
+                for (const side of [-1, 1])
+                    mesh.tube('oakBeam', [side * (half + 0.2), eaves - 0.12, z], [0, eaves + rise - 0.03, z], 0.035, 4);
+            }
+            mesh.box('slate', [-0.09, eaves + rise + 0.0, -deep - 0.32], [0.09, eaves + rise + 0.09, deep + 0.32]);
+            for (const z of [-deep - 0.28, deep + 0.28]) stud(mesh, 'oakBeam', [0, eaves + rise - 0.12, z], 0.12);
+        });
     });
 
 /** A spade stuck upright in a heap of the earth it dug, a few clods about. */
@@ -519,6 +595,41 @@ const drawGable = (
         );
 };
 
+/** One gate chapel's masonry about `x`: a plinth, quoins up its corners, and tall blind lancets down both flanks. */
+const drawChapelMasonry = (context: ChunkContext, x: number, [width, depth]: Vec2, eaves: number): void => {
+    const { mesh } = context;
+    const [halfW, halfD] = [width / 2, depth / 2];
+    for (const side of [-1, 1]) {
+        const flank = x + side * halfW;
+        mesh.box('graveMarble', [flank - 0.05, 0, -halfD - 0.05], [flank + 0.05, 0.4, halfD + 0.05], ['bottom']);
+        for (const front of [-1, 1])
+            for (let quoin = 0; quoin < 7; quoin++) {
+                const reach = quoin % 2 ? 0.26 : 0.42;
+                const [z, low] = [front * halfD, 0.44 + quoin * 0.42];
+                mesh.box(
+                    'graveMarble',
+                    [flank - (side > 0 ? reach : 0.02), low, z - (front > 0 ? 0.3 : 0.02)],
+                    [flank + (side > 0 ? 0.02 : reach), low + 0.38, z + (front > 0 ? 0.02 : 0.3)],
+                );
+            }
+        for (const z of [-1.2, 0, 1.2]) {
+            const [near, far] = [flank - 0.03, flank + 0.03];
+            mesh.box('inkBlack', [near, 1.1, z - 0.18], [far, 2.6, z + 0.18]);
+            for (const edge of [-0.24, 0.24])
+                mesh.box('graveMarble', [flank - 0.06, 1.0, z + edge - 0.06], [flank + 0.06, 2.6, z + edge + 0.06]);
+            mesh.box('graveMarble', [flank - 0.09, 0.94, z - 0.36], [flank + 0.09, 1.06, z + 0.36]);
+            for (const lean of [-1, 1])
+                mesh.orientedBox(
+                    'graveMarble',
+                    [flank, 2.74, z + lean * 0.13],
+                    [0.12, 0.42, 0.1],
+                    [-lean * 0.75, 0, 0],
+                );
+        }
+    }
+    mesh.box('graveMarble', [x - 0.05, eaves + 1.86, -halfD - 0.1], [x + 0.05, eaves + 1.98, halfD + 0.1]);
+};
+
 /**
  * The gate of a cemetery, the way running through it along z: two small chapels of stone, one for each faith,
  * their gables to the road, joined over the carriage way by a heavy lintel, and a door of oak in the front of each.
@@ -552,7 +663,46 @@ export const addGateChapels = (context: ChunkContext, placement: PropPlacement, 
         }
         mesh.box('graveStone', [-half, bridge, -depth / 2 + 0.5], [half, eaves + 0.3, depth / 2 - 0.5], ['bottom']);
         mesh.box('graveMarble', [-half, eaves + 0.3, -depth / 2 + 0.4], [half, eaves + 0.5, depth / 2 - 0.4]);
+        context.withDetail('gate chapels', () => {
+            for (const side of [-1, 1]) drawChapelMasonry(context, side * (half + width / 2), [width, depth], eaves);
+        });
     });
+
+/** The dressing of a mausoleum's front: columns with a base and a capital, a cornice of dentils, quoins and a name over the door. */
+const drawMausoleumFront = (
+    context: ChunkContext,
+    stone: MaterialKey,
+    { halfW, halfD, height, door }: { halfW: number; halfD: number; height: number; door: number },
+): void => {
+    const { mesh } = context;
+    for (const side of [-1, 1]) {
+        const [x, z] = [side * (door / 2 + 0.55), halfD + 0.3];
+        mesh.box('graveMarble', [x - 0.22, 0, z - 0.22], [x + 0.22, 0.1, z + 0.22], ['bottom']);
+        mesh.cylinder('graveMarble', [x, z], 0.2, [0.1, 0.18], { segments: 14 });
+        mesh.cylinder('graveMarble', [x, z], 0.162, [0.18, 2.5], { segments: 16, capped: false });
+        mesh.cylinder('graveMarble', [x, z], 0.165, [2.46, 2.58], { segments: 14, topRadius: 0.21 });
+        mesh.box('graveMarble', [x - 0.22, 2.58, z - 0.22], [x + 0.22, 2.65, z + 0.22]);
+        for (let quoin = 0; quoin < 7; quoin++) {
+            const reach = quoin % 2 ? 0.2 : 0.32;
+            const [x0, x1] = side < 0 ? [-halfW - 0.02, -halfW + reach] : [halfW - reach, halfW + 0.02];
+            mesh.box(stone, [x0, 0.05 + quoin * 0.41, halfD - 0.3], [x1, 0.43 + quoin * 0.41, halfD + 0.02]);
+        }
+        mesh.box(stone, [side * (door / 2), 0, halfD], [side * (door / 2 + 0.14), 2.42, halfD + 0.05], ['n']);
+    }
+    const dentils = Math.round(halfW / 0.13);
+    for (let dentil = 0; dentil < dentils; dentil++) {
+        const x = -halfW + ((dentil + 0.5) * halfW * 2) / dentils;
+        mesh.box(stone, [x - 0.04, height - 0.09, halfD], [x + 0.04, height, halfD + 0.08], ['n', 'top']);
+    }
+    mesh.box('graveMarble', [-0.5, 2.44, halfD], [0.5, 2.63, halfD + 0.03], ['n']);
+    for (let letter = 0; letter < 7; letter++)
+        mesh.box(
+            'inkBlack',
+            [-0.35 + letter * 0.105, 2.49, halfD + 0.03],
+            [-0.29 + letter * 0.105, 2.58, halfD + 0.032],
+            ['n'],
+        );
+};
 
 /**
  * A small stone house for the dead, its front to +z: a pitched roof over walls a hand thick, a doorway behind
@@ -644,6 +794,7 @@ export const addMausoleum = (
                         [side * (halfW - wall - 0.4), 0.3, -halfD + wall + 0.45],
                     );
         }
+        context.withDetail('mausoleum', () => drawMausoleumFront(context, stone, { halfW, halfD, height, door }));
     });
 
 /** A pew of old oak, ten feet long, its end carved with a poppyhead and the seat sagging. */
@@ -659,6 +810,25 @@ export const addPew = (context: ChunkContext, placement: PropPlacement, length =
         context.addBoxCollider({ x0: -half, z0: -0.26, x1: half, z1: 0.26 });
         context.addSurface({ x0: -half, z0: -0.22, x1: half, z1: 0.22 }, 0.46, 'seat');
         context.addSeat([0, 0.46, 0], { span: half - 0.3, backless: false });
+        context.withDetail('pew', () => {
+            mesh.box('oakBeam', [-half, 1.0, -0.27], [half, 1.04, -0.18]);
+            mesh.box('oakBeam', [-half + 0.05, 0.78, -0.36], [half - 0.05, 0.8, -0.24]);
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () =>
+                    raisedFrame(mesh, 'oakBeam', [-0.25, 0.04], [0.25, 1.02], half + 0.05),
+                );
+            context.withFrame({ position: [0, 0], turns: 2 }, () => {
+                const panels = Math.max(2, Math.round(length / 0.7));
+                for (let panel = 0; panel < panels; panel++)
+                    raisedFrame(
+                        mesh,
+                        'oakBeam',
+                        [-half + 0.05 + (panel * (length - 0.1)) / panels, 0.48],
+                        [-half + 0.05 + ((panel + 1) * (length - 0.1)) / panels, 0.76],
+                        0.24,
+                    );
+            });
+        });
     });
 
 /** A cracked altar slab on two stone legs, bare but for a stub of candle that nobody lit in years. */

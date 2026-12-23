@@ -6,6 +6,7 @@ import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
+import { raisedFrame, stud } from '../elements/fixings';
 import { addPlainChair } from '../elements/surreal';
 
 /** What a gallery keeps in its rooms besides its art: rope barriers, benches, labels, screens and the rest. */
@@ -117,6 +118,26 @@ export const addGuardChair = (context: ChunkContext, placement: PropPlacement): 
         if (random.chance(0.5)) mesh.cylinder('metalDark', [0.4, 0.05], 0.04, [0, 0.2], { segments: 8 });
     });
 
+/** What a wall label says, as small print: a bold title and a few lines under it. */
+const printWallLabel = ({ mesh }: ChunkContext, side: Side, along: number, height: number): void => {
+    const lines: Vec3[] = [
+        [-0.085, 0.01, 0.036],
+        [-0.085, 0.07, 0.014],
+        [-0.085, 0.05, 0.001],
+        [-0.085, 0.06, -0.012],
+        [-0.085, -0.01, -0.025],
+    ];
+    lines.forEach(([start, end, up], line) => {
+        const thick = line ? 0.004 : 0.009;
+        mesh.box(
+            'metalDark',
+            wallFacePoint(side, along + start, height + up, 0.012),
+            wallFacePoint(side, along + end, height + up + thick, 0.0135),
+            [side],
+        );
+    });
+};
+
 /** A small white label on the edge wall at `side`, `along` metres along it, where a picture's name would be. Returns whether it went up. */
 export const addWallLabel = (context: ChunkContext, side: Side, along: number, height = 1.15): boolean => {
     const span: Vec2 = [along - 0.1, along + 0.1];
@@ -128,6 +149,7 @@ export const addWallLabel = (context: ChunkContext, side: Side, along: number, h
         wallFacePoint(side, span[1], height + 0.06, 0.012),
         [side],
     );
+    context.withDetail(`label ${side} ${along.toFixed(2)}`, () => printWallLabel(context, side, along, height), true);
     return true;
 };
 
@@ -200,6 +222,23 @@ export const addVideoScreen = (context: ChunkContext, placement: PropPlacement, 
         context.addLight([0, bottom + (top - bottom) / 2, 1.2], { color: 0x9ab0e0, candela: 14, behavior: filmLight });
         context.addLight([0, 0.6, 2.4], { color: 0x9ab0e0, candela: 8, behavior: filmLight });
         context.addBoxCollider({ x0: -half - 0.12, z0: -0.3, x1: half + 0.12, z1: 0.05 });
+        context.withDetail('video screen', () => {
+            raisedFrame(mesh, 'metalDark', [-half - 0.03, bottom - 0.03], [half + 0.03, top + 0.03], 0, {
+                width: 0.03,
+                proud: 0.03,
+            });
+            for (const sign of [-1, 1])
+                for (let slat = 0; slat < 7; slat++) {
+                    const x = sign * (half - 0.25);
+                    mesh.box(
+                        'metalDark',
+                        [x - 0.22, 0.2 + slat * 0.05, 0],
+                        [x + 0.22, 0.225 + slat * 0.05, 0.008],
+                        ['n'],
+                    );
+                }
+            stud(mesh, 'signalRed', [half - 0.04, bottom - 0.08, 0.002], 0.012);
+        });
     });
 
 /**
@@ -274,6 +313,33 @@ export const addHeap = (context: ChunkContext, placement: PropPlacement, radius:
         context.addCircleCollider([0, 0], radius * 0.95);
     });
 
+/** The joinery of a museum's case, `half` long and `deep` from its middle, its body up to `top`: panels, a plinth, a lock. */
+const drawCaseJoinery = (context: ChunkContext, half: number, deep: number, top: number): void => {
+    const { mesh } = context;
+    mesh.box('galleryDarkOak', [-half - 0.02, 0, -deep - 0.02], [half + 0.02, 0.05, deep + 0.02], ['bottom']);
+    const panels = Math.max(1, Math.round(half / 0.45));
+    for (const turns of [0, 2] as const)
+        context.withFrame({ position: [0, 0], turns }, () => {
+            for (let panel = 0; panel < panels; panel++) {
+                const [x0, x1] = [-half + (panel * half * 2) / panels, -half + ((panel + 1) * half * 2) / panels];
+                raisedFrame(mesh, 'galleryDarkOak', [x0, 0.1], [x1, top], deep);
+            }
+        });
+    for (const turns of [1, 3] as const)
+        context.withFrame({ position: [0, 0], turns }, () =>
+            raisedFrame(mesh, 'galleryDarkOak', [-deep, 0.1], [deep, top], half),
+        );
+    mesh.box('brass', [-0.018, top - 0.045, deep + 0.012], [0.018, top - 0.005, deep + 0.017], ['n']);
+    mesh.box('metalDark', [-0.003, top - 0.034, deep + 0.017], [0.003, top - 0.016, deep + 0.0185], ['n']);
+};
+
+/** The brass that holds a case's glass at its four corners, from `bottom` to `top`. */
+const drawGlassCorners = ({ mesh }: ChunkContext, half: number, deep: number, bottom: number, top: number): void => {
+    for (const x of [-half, half])
+        for (const z of [-deep, deep])
+            mesh.box('brass', [x - 0.007, bottom, z - 0.007], [x + 0.007, top, z + 0.007], ['bottom', 'top']);
+};
+
 /** A glass-topped case for prints, `length` along x on a base of dark oak, a few sheets laid flat under the glass. */
 export const addPrintCase = (
     context: ChunkContext,
@@ -313,6 +379,16 @@ export const addPrintCase = (
         mesh.box('brass', [-half + 0.02, top, -0.44], [half - 0.02, top + 0.02, -0.43]);
         mesh.box('brass', [-half + 0.02, top, 0.43], [half - 0.02, top + 0.02, 0.44]);
         context.addBoxCollider({ x0: -half - 0.03, z0: -0.48, x1: half + 0.03, z1: 0.48 });
+        context.withDetail('print case', () => {
+            drawCaseJoinery(context, half, 0.45, top - 0.13);
+            drawGlassCorners(context, half - 0.02, 0.43, top - 0.05, top + 0.02);
+            for (let sheet = 0; sheet < sheets; sheet++) {
+                const x = -half + ((sheet + 0.5) * length) / sheets;
+                mesh.box('galleryWhite', [x - 0.06, top - 0.04, 0.34], [x + 0.06, top - 0.036, 0.4], ['bottom']);
+                mesh.box('metalDark', [x - 0.045, top - 0.036, 0.355], [x + 0.03, top - 0.0355, 0.36], ['bottom']);
+                mesh.box('metalDark', [x - 0.045, top - 0.036, 0.375], [x + 0.045, top - 0.0355, 0.379], ['bottom']);
+            }
+        });
     });
 
 /** A plan chest, `width` along x and facing +z: a stack of shallow drawers in pale oak, each with a brass pull and a card in a holder. */
@@ -329,6 +405,27 @@ export const addPlanChest = (context: ChunkContext, placement: PropPlacement, wi
             mesh.box('plasticWhite', [half * 0.5, y + 0.03, 0.45], [half * 0.5 + 0.1, y + 0.09, 0.453]);
         }
         context.addBoxCollider({ x0: -half, z0: -0.45, x1: half, z1: 0.48 });
+        context.withDetail('plan chest', () => {
+            mesh.box('galleryOak', [-half - 0.02, 0.9, -0.47], [half + 0.02, 0.93, 0.48]);
+            mesh.box('galleryDarkOak', [-half - 0.01, 0, -0.46], [half + 0.01, 0.045, 0.47], ['bottom']);
+            for (let drawer = 0; drawer < drawers; drawer++) {
+                const y = 0.06 + (drawer * 0.78) / drawers;
+                raisedFrame(mesh, 'galleryOak', [-half + 0.03, y], [half - 0.03, y + 0.112], 0.45, {
+                    width: 0.014,
+                    proud: 0.01,
+                });
+                raisedFrame(mesh, 'brass', [half * 0.5 - 0.006, y + 0.024], [half * 0.5 + 0.106, y + 0.096], 0.45, {
+                    width: 0.008,
+                    proud: 0.006,
+                });
+                for (const x of [-0.09, 0.09])
+                    mesh.box('brass', [x - 0.012, y + 0.05, 0.45], [x + 0.012, y + 0.085, 0.456], ['n']);
+            }
+            for (const turns of [1, 3] as const)
+                context.withFrame({ position: [0, 0], turns }, () =>
+                    raisedFrame(mesh, 'galleryOak', [-0.45, 0.045], [0.45, 0.9], half, { width: 0.07 }),
+                );
+        });
     });
 
 /** A small spot on a track under the ceiling at `ceiling`, aimed down, and the pool of warm light under it. */
@@ -337,6 +434,22 @@ export const addGallerySpot = (context: ChunkContext, [x, z]: Vec2, ceiling: num
     mesh.box('metalDark', [x - 0.04, ceiling - 0.28, z - 0.04], [x + 0.04, ceiling - 0.04, z + 0.04]);
     mesh.cylinder('metalDark', [x, z], 0.07, [ceiling - 0.28, ceiling - 0.14], { segments: 10 });
     mesh.cylinder('bulbWarm', [x, z], 0.05, [ceiling - 0.285, ceiling - 0.28], { segments: 8 });
+    context.withDetail(
+        `spot ${x.toFixed(2)} ${z.toFixed(2)}`,
+        () => {
+            mesh.box('metalDark', [x - 0.16, ceiling - 0.03, z - 0.018], [x + 0.16, ceiling, z + 0.018], ['top']);
+            for (const sign of [-1, 1])
+                mesh.box(
+                    'metalDark',
+                    [x + sign * 0.075, ceiling - 0.21, z - 0.01],
+                    [x + sign * 0.082, ceiling - 0.03, z + 0.01],
+                );
+            for (const y of [0.17, 0.2, 0.23])
+                mesh.cylinder('metalDark', [x, z], 0.076, [ceiling - y - 0.006, ceiling - y], { segments: 10 });
+            mesh.cylinder('metalDark', [x, z], 0.074, [ceiling - 0.3, ceiling - 0.28], { segments: 10, capped: false });
+        },
+        true,
+    );
     context.addLight([x, ceiling - 0.5, z], { color: 0xffe8c8, candela, behavior: { kind: 'steady' } });
 };
 
@@ -389,6 +502,13 @@ export const addPilaster = (
             );
         block(depth * 1.3, 0.08, height - 0.5, height - 0.28, capital);
         block(depth * 1.6, 0.14, height - 0.28, height, capital);
+        context.withDetail('pilaster', () => {
+            block(depth * 1.45, 0.07, 0, 0.12, material);
+            block(depth * 1.2, 0.03, 0.5, 0.55, material);
+            block(depth * 1.12, 0.02, height - 0.6, height - 0.56, material);
+            block(depth * 1.45, 0.11, height - 0.31, height - 0.25, capital);
+            block(depth * 1.7, 0.17, height - 0.06, height, capital);
+        });
     });
 
 /**
@@ -449,6 +569,19 @@ export const addVitrine = (context: ChunkContext, placement: PropPlacement, leng
         mesh.box('glass', [-half + 0.03, base + 0.03, -0.37], [half - 0.03, base + 0.62, 0.37], ['bottom']);
         mesh.box('brass', [-half + 0.02, base + 0.62, -0.38], [half - 0.02, base + 0.65, 0.38]);
         context.addBoxCollider({ x0: -half - 0.02, z0: -0.42, x1: half + 0.02, z1: 0.42 });
+        context.withDetail('vitrine', () => {
+            drawCaseJoinery(context, half, 0.4, base - 0.01);
+            drawGlassCorners(context, half - 0.03, 0.37, base, base + 0.62);
+            mesh.orientedBox('galleryWhite', [-half + 0.2, y + 0.02, 0.28], [0.14, 0.004, 0.07], [0.5, 0, 0]);
+            mesh.orientedBox('metalDark', [-half + 0.19, y + 0.025, 0.275], [0.09, 0.002, 0.006], [0.5, 0, 0]);
+            if (object === 'blade') {
+                for (const x of [-0.25, 0.12]) mesh.box('metalDark', [x - 0.01, y, -0.04], [x + 0.01, y + 0.04, 0.04]);
+                mesh.box('pewter', [-0.33, y + 0.05, -0.003], [0.2, y + 0.056, 0.003]);
+            } else if (object !== 'coins')
+                mesh.cylinder('metalDark', [0, 0], object === 'crown' ? 0.2 : 0.13, [y, y + 0.012], {
+                    segments: 16,
+                });
+        });
     });
 
 /**

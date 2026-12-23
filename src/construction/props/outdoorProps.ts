@@ -933,6 +933,17 @@ export const addDrum = (context: ChunkContext, placement: PropPlacement): void =
             mesh.withFrame({ position: [0, 0.29], turns: 0, pose: { roll: Math.PI / 2 } }, () =>
                 mesh.cylinder(material, [0, 0], 0.29, [-height / 2, height / 2], { segments: 12 }),
             );
+            context.withDetail('fallen drum', () =>
+                mesh.withFrame({ position: [0, 0.29], turns: 0, pose: { roll: Math.PI / 2 } }, () => {
+                    for (const y of [-0.22, 0.2, 0.48, -0.5])
+                        mesh.cylinder(material, [0, 0], 0.299, [y * height - 0.012, y * height + 0.012], {
+                            segments: 18,
+                        });
+                    mesh.cylinder('metalDark', [0, 0], 0.27, [height / 2, height / 2 + 0.003], { segments: 18 });
+                    mesh.cylinder('chrome', [0.17, 0.05], 0.028, [height / 2, height / 2 + 0.015], { segments: 8 });
+                    mesh.box('plasticWhite', [-0.1, -0.12, 0.27], [0.1, 0.08, 0.296]);
+                }),
+            );
             context.addBoxCollider({ x0: -height / 2 - 0.05, z0: -0.3, x1: height / 2 + 0.05, z1: 0.3 });
             return;
         }
@@ -1249,6 +1260,27 @@ export const addPicnicTable = (context: ChunkContext, placement: PropPlacement):
                 context.addSurface({ x0: -half + 0.15, z0, x1: half - 0.15, z1 }, 0.46, 'seat');
             }
             context.addSurface({ x0: -half + 0.1, z0: -depth + 0.05, x1: half - 0.1, z1: depth - 0.05 }, 0.78, 'table');
+            context.withDetail('picnic table', () => {
+                for (let gap = 1; gap < 5; gap++) {
+                    const z = -depth + (gap * depth * 2) / 5;
+                    mesh.box('darkPaint', [-half, 0.7802, z - 0.005], [half, 0.7815, z + 0.005], ['bottom']);
+                }
+                for (const x of [-half + 0.25, half - 0.25]) {
+                    mesh.box('deadwood', [x - 0.03, 0.67, -depth + 0.04], [x + 0.03, 0.74, depth - 0.04]);
+                    for (const side of [-1, 1]) {
+                        stud(mesh, 'metalDark', [x, 0.43, side * (bench * 0.82)], 0.075);
+                        stud(mesh, 'metalDark', [x, 0.784, side * (depth - 0.08)], 0.022);
+                        mesh.tube('deadwood', [x, 0.42, 0], [x - Math.sign(x) * 0.42, 0.74, 0], 0.025, 5);
+                        if (side !== missing)
+                            mesh.box(
+                                'darkPaint',
+                                [-half, 0.4602, side * (bench + 0.05) - 0.005],
+                                [half, 0.4615, side * (bench + 0.05) + 0.005],
+                                ['bottom'],
+                            );
+                    }
+                }
+            });
             context.addBoxCollider({ x0: -half, z0: -bench - 0.2, x1: half, z1: bench + 0.2 });
             return;
         }

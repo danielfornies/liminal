@@ -65,6 +65,10 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
   `context.random`, never a `random` taken from the context before.
 - **Finish small parts cheaply.** A sphere or torus costs a hundred triangles or more however small it is.
   `elements/fixings.ts` draws studs, rivets, thin rings and bands for a fraction of that.
+  Its `raisedFrame` lays stiles and rails on a plain face, for doors, panels and carved stone.
+- **No prop is a bare box or ball.** Give each cabinet its panels, handles and plinth, each sign its writing,
+  and each bush or clipped tree tufts of `addLeafClump` round its outline. Draw them in the prop's own
+  materials, or in plain ones the room already uses, so they add triangles but no draw call.
 - **Read `mesh.layoutTriangles` to thin out a crowded room**, never the triangles drawn. It counts a room as
   drawn at detail 1 and leaves out what `withDetail` draws, so the oddities, art, dressing and things left
   behind a room gets are the same at every quality, and finer parts never crowd them out.
