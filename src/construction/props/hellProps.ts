@@ -3,6 +3,7 @@ import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
+import { addPaintedDoor } from '../elements/paintedDoors';
 import { addFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
@@ -467,10 +468,18 @@ export const addIronDoor = (context: ChunkContext, { position, normal }: RockSpo
     ) => mesh.orientedBox(material, at(along, up, away), size, [0, turn, 0]);
     for (const side of [-1, 1]) {
         slab(side * (width / 2 + 0.3), height / 2, 0.25, [0.6, height + 0.4, 0.6], 'hellBasaltRed');
-        slab(side * (width / 4 + 0.02), height / 2, 0.12, [width / 2 - 0.04, height, 0.14], 'hellIron');
-        for (let band = 1; band <= 5; band++)
-            slab(side * (width / 4), (band / 6) * height, 0.2, [width / 2 - 0.02, 0.2, 0.06], 'hellIron');
-        mesh.torus('hellIron', at(side * 0.55, height * 0.45, 0.24), 0.2, 0.025, { axis: 'z', turn: -turn });
+        const doorway = {
+            from: at(side * (width / 2), 0, 0.12),
+            to: at(side * 0.02, 0, 0.12),
+            height,
+            out: [ux, 0, uz] as Vec3,
+        };
+        addPaintedDoor(context, doorway, { style: 'oak' }, () => {
+            slab(side * (width / 4 + 0.02), height / 2, 0.12, [width / 2 - 0.04, height, 0.14], 'hellIron');
+            for (let band = 1; band <= 5; band++)
+                slab(side * (width / 4), (band / 6) * height, 0.2, [width / 2 - 0.02, 0.2, 0.06], 'hellIron');
+            mesh.torus('hellIron', at(side * 0.55, height * 0.45, 0.24), 0.2, 0.025, { axis: 'z', turn: -turn });
+        });
     }
     slab(0, height + 0.3, 0.25, [width + 1.5, 0.7, 0.7], 'hellBasaltRed');
     addGlow(context, 'lavaSeam', { behavior: fire, lightPosition: at(0, 1.4, 1.2), candela: 24 }, (slot) =>

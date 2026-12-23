@@ -71,6 +71,11 @@ export type Door = {
     sign?: 'doNotDisturb';
     /** Never opens: what lies behind it is not there. Tried, it gives a little and rattles. */
     sealed?: true;
+    /**
+     * Painted on a front with something solid behind it, which stops a body without its help. It is always `sealed`,
+     * and tried only from the front.
+     */
+    painted?: true;
     /** What its body is painted, on a style that is painted, in place of the style's own. */
     paint?: MaterialKey;
     /** The front door of the player's real home: opening it is going out, and the end of the game. */

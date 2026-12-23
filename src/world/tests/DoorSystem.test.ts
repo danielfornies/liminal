@@ -179,13 +179,45 @@ describe('DoorSystem', () => {
             shaken = Math.max(shaken, Math.abs(parts.turn.rotation.y - rest));
             turned = Math.max(turned, parts.handles[0].part.rotation.z);
         }
-        expect(shaken).toBeGreaterThan(0.002);
-        expect(shaken).toBeLessThan(0.02);
+        expect(shaken).toBeGreaterThan(0.015);
+        expect(shaken).toBeLessThan(0.06);
         expect(turned).toBeGreaterThan(0.1);
-        step(0.5);
+        step(1);
         expect(parts.turn.rotation.y).toBeCloseTo(rest, 6);
         expect(parts.handles[0].part.rotation.z).toBeCloseTo(0, 6);
         expect(system.openness(sealed)).toBe(0);
+    });
+
+    test('a painted door is tried from the front alone, stops nobody and never opens', () => {
+        const system = new DoorSystem({});
+        const painted: Door = { ...door(), sealed: true, painted: true };
+        expect(system.aimed([0.5, 1.6, 6.5], [0, 0, -1], [painted])).toBe(painted);
+        expect(system.aimed([0.5, 1.6, 3.5], [0, 0, 1], [painted])).toBeUndefined();
+        expect(system.colliders([painted])).toEqual([]);
+        system.toggle(painted);
+        run(system, [painted], 3);
+        expect(system.openness(painted)).toBe(0);
+        expect(system.isKnownLocked(painted)).toBe(true);
+    });
+
+    test('a painted door up on a gallery is not reached from the floor below it', () => {
+        const upstairs: Door = { ...door(), sealed: true, painted: true, bottom: 3 };
+        expect(new DoorSystem({}).aimed([0.5, 1.6, 6.5], [0, 0, -1], [upstairs])).toBeUndefined();
+    });
+
+    test('a shutter is heaved up when tried, and falls back', () => {
+        const system = new DoorSystem({});
+        const { parts, step } = hung(system, { ...door(0, 'sink'), sealed: true, painted: true });
+        const shutter: Door = { ...door(0, 'sink'), sealed: true, painted: true };
+        system.toggle(shutter);
+        let lifted = 0;
+        for (let frame = 0; frame < 60; frame++) {
+            step(1 / 60);
+            lifted = Math.max(lifted, parts.slide.position.y);
+        }
+        expect(lifted).toBeGreaterThan(0.02);
+        step(1);
+        expect(parts.slide.position.y).toBeCloseTo(0, 6);
     });
 
     test('waits for someone standing in its way', () => {

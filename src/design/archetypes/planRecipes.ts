@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
+import { addPaintedDoor } from '../../construction/elements/paintedDoors';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
@@ -103,10 +104,7 @@ export const addFacePanel = (
     material: MaterialKey,
     frame?: MaterialKey,
 ): void => {
-    const face = wall.at + wall.facing * (planWallHalf + 0.006);
-    const point = (along: number, height: number, out = 0): Vec3 =>
-        wall.axis === 'x' ? [along, height, face + wall.facing * out] : [face + wall.facing * out, height, along];
-    const normal: Vec3 = wall.axis === 'x' ? [0, 0, wall.facing] : [wall.facing, 0, 0];
+    const { point, normal } = faceFrame(wall);
     context.mesh.quad(
         material,
         [point(start, bottom), point(end, bottom), point(end, top), point(start, top)],
@@ -118,7 +116,27 @@ export const addFacePanel = (
             [0, 1],
         ],
     );
-    if (!frame) return;
+    if (frame) addPanelFrame(context, wall, [start, end], [bottom, top], frame);
+};
+
+/** Places on a face of a plan wall, `along` it, up it and `out` from it, and the way it looks. */
+const faceFrame = (wall: PlanWallFace) => {
+    const face = wall.at + wall.facing * (planWallHalf + 0.006);
+    const point = (along: number, height: number, out = 0): Vec3 =>
+        wall.axis === 'x' ? [along, height, face + wall.facing * out] : [face + wall.facing * out, height, along];
+    const normal: Vec3 = wall.axis === 'x' ? [0, 0, wall.facing] : [wall.facing, 0, 0];
+    return { point, normal };
+};
+
+/** The frame round a panel on a face of a plan wall. */
+const addPanelFrame = (
+    context: ChunkContext,
+    wall: PlanWallFace,
+    [start, end]: Vec2,
+    [bottom, top]: Vec2,
+    frame: MaterialKey,
+): void => {
+    const { point } = faceFrame(wall);
     const trim = 0.06;
     const piece = (along: Vec2, heights: Vec2) =>
         context.mesh.box(frame, point(along[0], heights[0], -0.006), point(along[1], heights[1], 0.04));
@@ -137,6 +155,22 @@ const coreFaces = (core: Rect): { wall: PlanWallFace; span: Vec2 }[] => [
     { wall: { axis: 'z', at: core.x1, facing: 1 }, span: [core.z0, core.z1] },
 ];
 
+/** The doors of a lift on a face of a core, `centre` along it: called for, they shudder in their track and stay shut. */
+const addLiftDoors = (context: ChunkContext, wall: PlanWallFace, centre: number, material: MaterialKey): void => {
+    const { point, normal } = faceFrame(wall);
+    const span: Vec2 = [centre - 0.55, centre + 0.55];
+    const heights: Vec2 = [0, 2.15];
+    const doorway = { from: point(span[0], 0), to: point(span[1], 0), height: heights[1], out: normal };
+    addPaintedDoor(context, doorway, { style: 'metal', motion: 'slide' }, () => {
+        addFacePanel(context, wall, span, heights, material);
+        // The joint where the two leaves meet.
+        context.mesh.withoutHolding(() =>
+            context.mesh.box('metalDark', point(centre - 0.006, 0.01), point(centre + 0.006, heights[1], 0.004)),
+        );
+    });
+    addPanelFrame(context, wall, span, heights, 'metalDark');
+};
+
 /**
  * Dresses a ring's core: a sealed core gets lift doors that never open, a court of light its skylight,
  * gravel and a tree nobody can reach. Returns how many lights it gave.
@@ -149,7 +183,7 @@ export const dressCore = (context: ChunkContext, plan: FloorPlan, door: Material
             const middle = (span[0] + span[1]) / 2;
             const pairs = span[1] - span[0] > 4.4 ? [middle - 1.2, middle + 1.2] : [middle];
             for (const centre of pairs) {
-                addFacePanel(context, wall, [centre - 0.55, centre + 0.55], [0, 2.15], door, 'metalDark');
+                addLiftDoors(context, wall, centre, door);
                 addFacePanel(context, wall, [centre + 0.75, centre + 0.85], [1.05, 1.25], 'signalAmber', 'metalDark');
             }
         }

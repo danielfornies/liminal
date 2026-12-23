@@ -96,7 +96,10 @@ const toPlan = ([x, , z]: Vec3): Vec2 => [x, z];
 /** Where the leaves of doors already hung rest, shut and fully open, as segments a new leaf must miss. */
 const restingLeaves = (context: ChunkContext): [Vec2, Vec2][] =>
     context.hungDoors.flatMap((door) =>
-        door.leaves.flatMap((leaf) => [0, 1].map((openness) => leafPose(door, leaf, openness).segment)),
+        // A painted door takes no floor.
+        (door.painted ? [] : door.leaves).flatMap((leaf) =>
+            [0, 1].map((openness) => leafPose(door, leaf, openness).segment),
+        ),
     );
 
 /** How far a leaf may swing before it meets anything in the room, from shut; 0 if it cannot open at all. */

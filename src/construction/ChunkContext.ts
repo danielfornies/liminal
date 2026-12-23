@@ -32,6 +32,7 @@ import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
+import type { PaintedLeaf } from './elements/paintedDoors';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
@@ -626,6 +627,15 @@ export class ChunkContext {
     /** Hangs a door, in chunk coordinates. Its leaves are built apart from the chunk's mesh, so they can turn. */
     addDoor(door: Door): void {
         this.doors.push(door);
+    }
+
+    /** How the leaf of each door painted on a front is drawn, in its own frame, in place of its style's leaf. */
+    readonly paintedLeaves = new Map<Door, PaintedLeaf>();
+
+    /** Hangs a door painted on a front (see `addPaintedDoor` in `elements/paintedDoors.ts`). */
+    addPaintedDoor(door: Door, leaf: PaintedLeaf): void {
+        this.doors.push(door);
+        this.paintedLeaves.set(door, leaf);
     }
 
     /** Height of the open ground at a chunk-local point, from the floor plane; 0 unless the zone is open land. */

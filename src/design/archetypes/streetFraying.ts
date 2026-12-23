@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { cityFacings } from '../../construction/elements/cityFacades';
+import { addPaintedDoor, doorwayOnFace } from '../../construction/elements/paintedDoors';
 import { addParkedCar } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -176,7 +177,9 @@ const drawFlat = (context: ChunkContext, [width, height]: Vec2, facing: Material
     frontWindows(context, width, [4.2, height - 0.5], 0.15);
     // A door and a shop window on the ground floor, the door painted on.
     const door = random.range(-width / 2 + 0.8, width / 2 - 1.8);
-    mesh.box('darkPaint', [door, 0, 0.15], [door + 1, 2.3, 0.18]);
+    addPaintedDoor(context, doorwayOnFace([door, door + 1], [0, 2.3], 0.15), { style: 'metal' }, () =>
+        mesh.box('darkPaint', [door, 0, 0.15], [door + 1, 2.3, 0.18]),
+    );
     mesh.box(random.chance(0.4) ? 'litWindow' : 'darkWindow', [door + 1.3, 0.6, 0.15], [width / 2 - 0.4, 3, 0.18]);
     const reach = propReach(height);
     for (const x of [-width / 2 + 0.5, 0, width / 2 - 0.5]) {

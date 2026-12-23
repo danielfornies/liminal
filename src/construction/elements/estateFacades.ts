@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadeSite, glazingBars } from './facadeSite';
+import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
  * The blocks round the empty lots, after the large-panel estates built from Berlin to Pripyat: one storey-high
@@ -111,14 +112,18 @@ const drawBalcony = (site: FacadeSite, [x0, x1]: Vec2, floor: number, front: Mat
 
 /** The way in to a stair: a steel door under a concrete canopy on two fins, a step before it and a lamp over it. */
 const drawEntrance = (site: FacadeSite, middle: number, street: number): void => {
-    const { mesh, random } = site;
+    const { mesh, random, context } = site;
     const span: Vec2 = [middle - 1.1, middle + 1.1];
     const head = street + 2.15;
     if (!site.isClearOfOpening({ span, heights: [street, head + 0.4] })) return;
 
-    mesh.box(random.pick(doorPaints), [middle - 0.55, street, 0], [middle + 0.55, head, 0.05], ['n', 'bottom']);
-    mesh.box('darkWindow', [middle - 0.4, street + 1.2, 0.05], [middle - 0.12, head - 0.25, 0.058], ['n']);
-    mesh.box('metalPaint', [middle + 0.36, street + 0.95, 0.05], [middle + 0.4, street + 1.25, 0.1], ['n']);
+    const paint = random.pick(doorPaints);
+    const doorway = doorwayOnFace([middle - 0.55, middle + 0.55], [street, head], 0);
+    addPaintedDoor(context, doorway, { style: 'metal' }, () => {
+        mesh.box(paint, [middle - 0.55, street, 0], [middle + 0.55, head, 0.05], ['n', 'bottom']);
+        mesh.box('darkWindow', [middle - 0.4, street + 1.2, 0.05], [middle - 0.12, head - 0.25, 0.058], ['n']);
+        mesh.box('metalPaint', [middle + 0.36, street + 0.95, 0.05], [middle + 0.4, street + 1.25, 0.1], ['n']);
+    });
     // The plate of bells, a row to a floor.
     mesh.box('metalPaint', [middle + 0.68, street + 1.2, 0], [middle + 0.86, street + 1.55, 0.03], ['n']);
     if (!site.isFreeInFront(span, 0.8) || !site.mount({ span, heights: [street, head + 0.35] })) return;

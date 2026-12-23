@@ -3,6 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addLimb, wanderingPath } from '../elements/nature';
+import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { wayAlong } from '../elements/wayOn';
 
 /**
@@ -453,12 +454,18 @@ export const addMotelSign = (context: ChunkContext, placement: PropPlacement, li
 const drawMotelRoom = (context: ChunkContext, x: number, glass?: BacklitGlass): void => {
     const { mesh, random } = context;
     const paint: MaterialKey = random.pick(['fairRed', 'fairTeal', 'fairBlue', 'darkPaint', 'fairYellow'] as const);
-    mesh.box(paint, [x - 0.5, 0, -0.22], [x + 0.5, 2.1, -0.18]);
-    mesh.box('brass', [x + 0.35, 1, -0.17], [x + 0.42, 1.05, -0.15]);
+    const handle = {
+        at: [x + 0.39, 1, -0.16] as Vec3,
+        turn: 0.6,
+        draw: () => mesh.tube('chrome', [x + 0.3, 1.0, -0.16], [x + 0.4, 1.0, -0.16], 0.008, 4, true),
+    };
+    addPaintedDoor(context, doorwayOnFace([x - 0.5, x + 0.5], [0, 2.1], -0.2), { style: 'panel', handle }, () => {
+        mesh.box(paint, [x - 0.5, 0, -0.22], [x + 0.5, 2.1, -0.18]);
+        mesh.box('brass', [x + 0.35, 1, -0.17], [x + 0.42, 1.05, -0.15]);
+        mesh.box('darkPaint', [x - 0.015, 1.5, -0.2], [x + 0.015, 1.53, -0.195]);
+    });
     for (const dx of [-0.54, 0.51]) mesh.box('metalPaint', [x + dx, 0, -0.24], [x + dx + 0.03, 2.13, -0.18]);
     mesh.box('metalPaint', [x - 0.54, 2.1, -0.24], [x + 0.54, 2.13, -0.18]);
-    mesh.tube('chrome', [x + 0.3, 1.0, -0.16], [x + 0.4, 1.0, -0.16], 0.008, 4, true);
-    mesh.box('darkPaint', [x - 0.015, 1.5, -0.2], [x + 0.015, 1.53, -0.195]);
     mesh.box('plasticWhite', [x - 0.12, 2.25, -0.2], [x + 0.12, 2.45, -0.18]);
     mesh.box('darkPaint', [x - 0.04, 2.3, -0.18], [x + 0.04, 2.4, -0.17]);
     for (const [x0, x1] of [

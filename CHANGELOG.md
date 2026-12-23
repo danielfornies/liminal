@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 12:29
+
+- Whatever looks like a door can be tried now. Shop doors, front doors, rolled-down shutters, motel rooms and lifts used to be only part of the wall. They still do not open, but they shake and rattle under your hand.
+- A locked door shakes hard enough to see: its handle turns three times and the leaf knocks in its frame.
+- Handles take a moment longer to turn before a door opens.
+
 ## 23 December 2026, 10:57
 
 - The bridges over chasms, rope gorges and rivers of lava always lead somewhere now. Now and then a statue, a brazier or the rock itself stood in the way at the far side.

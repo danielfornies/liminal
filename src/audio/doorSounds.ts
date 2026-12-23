@@ -274,13 +274,15 @@ const run = (
         });
 };
 
-/** Someone trying a locked door: the handle worked twice against its latch, and the leaf knocking in its frame. */
+/** Someone trying a locked door: the handle worked against its latch, and the leaf knocking in its frame at each tug (`doorMotion.rattle`). */
 const rattle = (context: AudioContext, output: Output, noise: NoiseBank, voice: DoorVoice, at: DoorPlacement) => {
     for (const [delay, level] of [
-        [0.08, 0.8],
-        [0.16, 0.45],
-        [0.36, 1],
-        [0.44, 0.5],
+        [0.13, 0.8],
+        [0.26, 0.45],
+        [0.49, 1],
+        [0.62, 0.5],
+        [0.81, 0.85],
+        [0.94, 0.4],
     ]) {
         const jitter = delay + Math.random() * 0.02;
         noiseBurst(context, output, noise, {

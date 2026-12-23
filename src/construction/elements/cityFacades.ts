@@ -16,6 +16,7 @@ import {
     sillCorbels,
 } from './facadeSite';
 import { addGlow } from './lighting';
+import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
  * The night streets' blocks of flats over shops: brick tenements dressed in stone with iron fire escapes,
@@ -206,7 +207,10 @@ const drawShop = (site: FacadeSite, finish: Finish, bay: Bay, span: Vec2): void 
     glyphs(site, sign, [span[0] + 0.45, span[1] - 0.45], head + 0.35, face + 0.1);
     const opening: Vec2 = [span[0] + 0.22, span[1] - 0.22];
     if (state === 'shuttered') {
-        flush(mesh, 'shutterSteel', [opening[0], street, face], [opening[1], head, face + 0.04]);
+        const shutter = doorwayOnFace(opening, [street, head - 0.3], face);
+        addPaintedDoor(context, shutter, { style: 'metal', motion: 'sink' }, () =>
+            flush(mesh, 'shutterSteel', [opening[0], street, face], [opening[1], head, face + 0.04]),
+        );
         flush(mesh, 'metalDark', [opening[0], head - 0.3, face], [opening[1], head, face + 0.14]);
         return;
     }
@@ -214,7 +218,11 @@ const drawShop = (site: FacadeSite, finish: Finish, bay: Bay, span: Vec2): void 
     const door: Vec2 = doorLeft ? [opening[0], opening[0] + 1] : [opening[1] - 1, opening[1]];
     const window: Vec2 = doorLeft ? [door[1] + 0.1, opening[1]] : [opening[0], door[0] - 0.1];
     const glass: MaterialKey = state === 'lit' ? 'litWindow' : 'darkWindow';
-    flush(mesh, glass, [door[0] + 0.08, street, face], [door[1] - 0.08, street + 2.3, face + 0.006]);
+    const leaf: Vec2 = [door[0] + 0.08, door[1] - 0.08];
+    addPaintedDoor(context, doorwayOnFace(leaf, [street, street + 2.3], face, !doorLeft), { style: 'glass' }, () => {
+        flush(mesh, glass, [leaf[0], street, face], [leaf[1], street + 2.3, face + 0.006]);
+        drawShopLeaf(site, { face, paint }, leaf, street, doorLeft);
+    });
     flush(mesh, paint, [door[0], street + 2.3, 0], [door[1], street + 2.4, face + 0.06]);
     if (window[1] - window[0] < 0.6) return;
 
@@ -237,6 +245,29 @@ const drawShop = (site: FacadeSite, finish: Finish, bay: Bay, span: Vec2): void 
     }
     if (random.chance(0.35)) drawAwning(site, [span[0] + 0.2, span[1] - 0.2], head + 0.05, face);
 };
+
+/** The rails and stiles round a shop door's glass, and the bar it is pulled by at its free edge. */
+const drawShopLeaf = (
+    { mesh }: FacadeSite,
+    { face, paint }: { face: number; paint: MaterialKey },
+    [x0, x1]: Vec2,
+    street: number,
+    hingeAtStart: boolean,
+): void =>
+    mesh.withoutHolding(() => {
+        const [bottom, top] = [street + 0.01, street + 2.3];
+        for (const [a, b, low, high] of [
+            [x0, x0 + 0.07, bottom, top],
+            [x1 - 0.07, x1, bottom, top],
+            [x0 + 0.07, x1 - 0.07, bottom, street + 0.22],
+            [x0 + 0.07, x1 - 0.07, top - 0.08, top],
+        ])
+            flush(mesh, paint, [a, low, face], [b, high, face + 0.03]);
+        const pull = hingeAtStart ? x1 - 0.12 : x0 + 0.12;
+        mesh.tube('chrome', [pull, street + 0.85, face + 0.06], [pull, street + 1.3, face + 0.06], 0.012, 6, true);
+        for (const y of [street + 0.9, street + 1.25])
+            mesh.tube('chrome', [pull, y, face], [pull, y, face + 0.06], 0.008, 5);
+    });
 
 /** A shop front's cornice over its fascia, the capitals and bases of its pilasters and the border of its sign board. */
 const drawShopMouldings = (
@@ -295,24 +326,11 @@ const drawAwning = (site: FacadeSite, span: Vec2, high: number, face: number): v
     }
 };
 
-/** The door to the stair up to the flats: steps, a glazed leaf under a lit fanlight, and the bell plate beside it. */
-const drawStairDoor = (site: FacadeSite, finish: Finish, bay: Bay, x: number): void => {
-    const { mesh, random } = site;
-    const { street, base } = bay;
-    const face = finish.face;
-    const paint = random.pick(shopPaints);
-    flush(mesh, finish.trim, [x - 0.75, base - 0.5, 0], [x + 0.75, street + 3, face + 0.06]);
+/** The leaf of a stair door: glazed above, moulded below, a letter slot, a number over the glass and a kick plate. */
+const drawStairLeaf = (site: FacadeSite, paint: MaterialKey, x: number, [street, face]: Vec2): void => {
+    const { mesh } = site;
     flush(mesh, paint, [x - 0.55, street, face + 0.06], [x + 0.55, street + 2.4, face + 0.08]);
     flush(mesh, 'darkWindow', [x - 0.38, street + 1.1, face + 0.08], [x + 0.38, street + 2.1, face + 0.086]);
-    flush(
-        mesh,
-        random.chance(0.6) ? 'litWindow' : 'darkWindow',
-        [x - 0.55, street + 2.48, face + 0.06],
-        [x + 0.55, street + 2.92, face + 0.066],
-    );
-    flush(mesh, 'chrome', [x + 0.82, street + 1.2, face], [x + 0.98, street + 1.6, face + 0.03]);
-    for (const y of [street + 1.3, street + 1.4, street + 1.5])
-        mesh.tube('brass', [x + 0.9, y, face + 0.03], [x + 0.9, y, face + 0.045], 0.011, 6, true);
     for (const [x0, x1, y0, y1] of [
         [x - 0.45, x + 0.45, street + 0.12, street + 0.9],
         [x - 0.3, x + 0.3, street + 2.15, street + 2.3],
@@ -327,7 +345,41 @@ const drawStairDoor = (site: FacadeSite, finish: Finish, bay: Bay, x: number): v
     }
     for (const y of [street + 0.96, street + 0.99])
         mesh.box('brass', [x - 0.3, y, face + 0.082], [x - 0.05, y + 0.02, face + 0.092], ['n']);
-    mesh.tube('brass', [x + 0.46, street + 1.0, face + 0.09], [x + 0.46, street + 1.1, face + 0.12], 0.016, 6, true);
+    flush(mesh, 'brass', [x - 0.06, street + 2.19, face + 0.092], [x + 0.06, street + 2.27, face + 0.105]);
+    flush(mesh, 'metalDark', [x - 0.45, street + 0.02, face + 0.08], [x + 0.45, street + 0.08, face + 0.092]);
+};
+
+/** The door to the stair up to the flats: steps, a glazed leaf under a lit fanlight, and the bell plate beside it. */
+const drawStairDoor = (site: FacadeSite, finish: Finish, bay: Bay, x: number): void => {
+    const { mesh, random, context } = site;
+    const { street, base } = bay;
+    const face = finish.face;
+    const paint = random.pick(shopPaints);
+    flush(mesh, finish.trim, [x - 0.75, base - 0.5, 0], [x + 0.75, street + 3, face + 0.06]);
+    const handle = {
+        at: [x + 0.46, street + 1.05, face + 0.08] as Vec3,
+        turn: 0.6,
+        draw: () =>
+            mesh.tube(
+                'brass',
+                [x + 0.46, street + 1.0, face + 0.09],
+                [x + 0.46, street + 1.1, face + 0.12],
+                0.016,
+                6,
+                true,
+            ),
+    };
+    const doorway = doorwayOnFace([x - 0.55, x + 0.55], [street, street + 2.4], face + 0.06);
+    addPaintedDoor(context, doorway, { style: 'panel', handle }, () => drawStairLeaf(site, paint, x, [street, face]));
+    flush(
+        mesh,
+        random.chance(0.6) ? 'litWindow' : 'darkWindow',
+        [x - 0.55, street + 2.48, face + 0.06],
+        [x + 0.55, street + 2.92, face + 0.066],
+    );
+    flush(mesh, 'chrome', [x + 0.82, street + 1.2, face], [x + 0.98, street + 1.6, face + 0.03]);
+    for (const y of [street + 1.3, street + 1.4, street + 1.5])
+        mesh.tube('brass', [x + 0.9, y, face + 0.03], [x + 0.9, y, face + 0.045], 0.011, 6, true);
     for (const y of [street + 2.48, street + 2.7])
         flush(mesh, finish.trim, [x - 0.55, y, face + 0.066], [x + 0.55, y + 0.025, face + 0.08]);
     for (const bar of [-0.27, 0, 0.27])
@@ -337,10 +389,8 @@ const drawStairDoor = (site: FacadeSite, finish: Finish, bay: Bay, x: number): v
             [x + bar - 0.012, street + 2.48, face + 0.066],
             [x + bar + 0.012, street + 2.92, face + 0.08],
         );
-    flush(mesh, 'brass', [x - 0.06, street + 2.19, face + 0.092], [x + 0.06, street + 2.27, face + 0.105]);
     if (site.isFreeInFront([x - 0.8, x + 0.8], 0.5))
         flush(mesh, 'concrete', [x - 0.8, base - 0.3, 0], [x + 0.8, street + 0.14, face + 0.4]);
-    flush(mesh, 'metalDark', [x - 0.45, street + 0.02, face + 0.08], [x + 0.45, street + 0.08, face + 0.092]);
 };
 
 /** The ground floor: shops, the stair door to the flats, or a door between a shop and its neighbour. */

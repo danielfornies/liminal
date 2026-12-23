@@ -6,6 +6,7 @@ import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal } from '../edgeFrame';
 import { addSlab, type GuardOptions } from './organic';
+import { addPaintedDoor, type PaintedDoorLook } from './paintedDoors';
 import { addSwitchback, type StairFinish } from './stairs';
 
 /**
@@ -67,19 +68,22 @@ const sideFrame = (side: Side, size: number): SideFrame => {
     };
 };
 
-/** A framed flat panel on the block's front: a door, window or shutter. */
-const frontPanel = (
+/** What a panel on the block's front is made of, and its frame. */
+type PanelMaterials = { face: MaterialKey; trim: MaterialKey };
+
+/** A flat panel on the block's front: a door, window or shutter. */
+const panelFace = (
     context: ChunkContext,
     frame: SideFrame,
     side: Side,
     depth: number,
     [a0, a1]: Vec2,
     [h0, h1]: Vec2,
-    materials: { face: MaterialKey; trim: MaterialKey },
+    material: MaterialKey,
 ): void => {
     const face = depth + 0.012;
     context.mesh.quad(
-        materials.face,
+        material,
         [frame.at(a0, h0, face), frame.at(a1, h0, face), frame.at(a1, h1, face), frame.at(a0, h1, face)],
         wallFaceNormal(side),
         [
@@ -89,13 +93,20 @@ const frontPanel = (
             [0, 1],
         ],
     );
+};
+
+/** The frame round a panel on the block's front, open at its foot. */
+const panelTrim = (
+    context: ChunkContext,
+    frame: SideFrame,
+    depth: number,
+    [a0, a1]: Vec2,
+    [h0, h1]: Vec2,
+    material: MaterialKey,
+): void => {
     const trim = 0.08;
     const box = (along: Vec2, heights: Vec2) =>
-        context.mesh.box(
-            materials.trim,
-            frame.at(along[0], heights[0], depth),
-            frame.at(along[1], heights[1], depth + 0.06),
-        );
+        context.mesh.box(material, frame.at(along[0], heights[0], depth), frame.at(along[1], heights[1], depth + 0.06));
     box([a0 - trim, a0], [h0, h1 + trim]);
     box([a1, a1 + trim], [h0, h1 + trim]);
     box([a0, a1], [h1, h1 + trim]);
@@ -138,19 +149,38 @@ const addFront = (context: ChunkContext, frame: SideFrame, options: DeckBlockOpt
         for (let index = 0; index < count; index++) {
             const middle = 0.4 + bay * (index + 0.5);
             if (level === 0 && passage && middle + 1.5 > passage[0] && middle - 1.5 < passage[1]) continue;
+            // A door painted on the front, tried from the ground or from a walkway someone can stand on.
+            const tried = (span: Vec2, heights: Vec2, look: PaintedDoorLook, materials: PanelMaterials) => {
+                const doorway = {
+                    from: frame.at(span[0], heights[0], depth),
+                    to: frame.at(span[1], heights[0], depth),
+                    height: heights[1] - heights[0],
+                    out: wallFaceNormal(side),
+                };
+                if (level <= walkable)
+                    addPaintedDoor(context, doorway, look, () =>
+                        panelFace(context, frame, side, depth, span, heights, materials.face),
+                    );
+                else panelFace(context, frame, side, depth, span, heights, materials.face);
+                panelTrim(context, frame, depth, span, heights, materials.trim);
+            };
             if (level === 0 && random.chance(0.6)) {
-                frontPanel(context, frame, side, depth, [middle - 1.3, middle + 1.3], [0, 2.6], {
-                    face: 'metalPaint',
-                    trim: materials.frame,
-                });
+                tried(
+                    [middle - 1.3, middle + 1.3],
+                    [0, 2.6],
+                    { style: 'metal', motion: 'sink' },
+                    { face: 'metalPaint', trim: materials.frame },
+                );
                 continue;
             }
-            frontPanel(context, frame, side, depth, [middle - 1.25, middle - 0.35], [floor, floor + 2.1], door);
+            tried([middle - 1.25, middle - 0.35], [floor, floor + 2.1], { style: 'metal' }, door);
             const window = random.chance(0.18) ? 'litWindow' : 'darkWindow';
-            frontPanel(context, frame, side, depth, [middle + 0.05, middle + 1.35], [floor + 0.95, floor + 2.15], {
-                face: window,
-                trim: materials.frame,
-            });
+            const pane: [Vec2, Vec2] = [
+                [middle + 0.05, middle + 1.35],
+                [floor + 0.95, floor + 2.15],
+            ];
+            panelFace(context, frame, side, depth, ...pane, window);
+            panelTrim(context, frame, depth, ...pane, materials.frame);
             if (level > walkable || !random.chance(0.55)) continue;
 
             const lamp = frame.at(middle - 0.8, floor + 2.45, depth + 0.1);

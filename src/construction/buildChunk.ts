@@ -18,6 +18,7 @@ import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
+import { putPaintedLeaf } from './elements/paintedDoors';
 import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged } from './merge';
@@ -319,12 +320,15 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
             const meshesOf = (mesh: MeshBatcher) => merged(mesh.entries().map(welded)).meshes;
             const mesh = new MeshBatcher([0, 0], detail);
             const moving = new Map<string, { handle: DoorHandle; mesh: MeshBatcher }>();
-            drawLeaf(mesh, door, leaf, (handle) => {
+            const partFor = (handle: DoorHandle) => {
                 const key = JSON.stringify(handle);
                 const part = moving.get(key) ?? { handle, mesh: new MeshBatcher([0, 0], detail) };
                 moving.set(key, part);
                 return part.mesh;
-            });
+            };
+            const painted = context.paintedLeaves.get(door);
+            if (painted) putPaintedLeaf(mesh, painted, partFor);
+            else drawLeaf(mesh, door, leaf, partFor);
             const handles = [...moving.values()].map((part) => ({ handle: part.handle, meshes: meshesOf(part.mesh) }));
             return { meshes: meshesOf(mesh), handles };
         }),

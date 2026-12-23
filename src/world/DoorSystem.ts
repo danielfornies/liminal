@@ -41,33 +41,43 @@ export const doorMotion = {
     weight: { opening: [1.34, 0.72], closing: [1.26, 0.78] },
     handle: {
         /** Seconds a hand takes to work a handle all the way, and as long for it to spring back. */
-        workSeconds: 0.17,
+        workSeconds: 0.24,
         /** How far it is worked when the latch lets go and the leaf begins to move. */
         latchAt: 0.85,
         /** The leaf is let go once this open; drawn shut, the handle is worked again from here until it is home. */
-        releasedAt: 0.12,
+        releasedAt: 0.2,
     },
     /**
      * A locked door tried: when the hand works the handle and lets it back, in seconds, how far it gives, and how
-     * far the free edge of the leaf jolts against its latch, in metres, how often a second and how soon it stills.
+     * far each tug jolts the free edge of the leaf against its latch, in metres, `after` it begins, how often a
+     * second it knocks and how soon it stills. A jolt towards whoever tries a door hardly shows from the front, so a
+     * leaf knocks aside as well, and the gap at its latch flashes open. A painted one stays behind the plinth and
+     * mouldings round it. A shutter is heaved upwards instead.
      */
     rattle: {
         tugs: [
-            [0, 0.15],
-            [0.27, 0.42],
+            [0, 0.24],
+            [0.36, 0.58],
+            [0.68, 0.86],
         ] as Vec2[],
-        gives: 0.55,
-        jolt: 0.009,
-        rate: 6.5,
-        stilling: 4.5,
-        after: 0.1,
-        seconds: 1,
+        gives: 0.9,
+        jolt: 0.055,
+        /** The shares of a jolt a leaf goes out into the room and aside, by how it is hung. */
+        hung: { out: 1, aside: 0.3 },
+        painted: { out: 0.12, aside: 0.7 },
+        sliding: { out: 0, aside: 0.6 },
+        rate: 7,
+        stilling: 7,
+        after: 0.12,
+        seconds: 1.6,
     },
     /** How far the free edge springs back off the frame as a leaf falls shut, in metres. */
     rebound: 0.004,
     /** How far from the eyes a door can be reached, in metres. */
     reach: 2.4,
 } as const;
+
+const { handle: grasp, rattle, rebound, weight } = doorMotion;
 
 /** Seconds a door takes to open fully, or to shut, once its latch has let go. */
 export const doorSeconds = (door: Door): number => doorMotion.swingSeconds[door.style] * doorMotion.pace[door.motion];
@@ -96,15 +106,17 @@ export type DoorEvent = { door: Door; kind: DoorDeed };
  */
 export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number, jolt = 0): boolean => {
     const { angle, shift } = leafPose(door, leaf, openness);
-    const swings = door.motion === 'swing';
-    const yaw = leafYaw(leaf, angle + (swings ? jolt / leaf.width : 0));
-    const x = shift[0] - (swings ? 0 : jolt);
+    const heaved = door.motion === 'sink';
+    const share = door.motion === 'slide' ? rattle.sliding : door.painted ? rattle.painted : rattle.hung;
+    const yaw = leafYaw(leaf, angle + (heaved ? 0 : (jolt * share.out) / leaf.width));
+    const x = shift[0] - (heaved ? 0 : jolt * share.aside);
+    const y = shift[1] + (heaved ? jolt : 0);
     const { rotation } = parts.turn;
     const { position } = parts.slide;
-    if (rotation.y === yaw && position.x === x && position.y === shift[1] && position.z === shift[2]) return false;
+    if (rotation.y === yaw && position.x === x && position.y === y && position.z === shift[2]) return false;
 
     rotation.y = yaw;
-    position.set(x, shift[1], shift[2]);
+    position.set(x, y, shift[2]);
     parts.follow?.();
     return true;
 };
@@ -136,9 +148,9 @@ type DoorState = {
     target: number;
     grip: number;
     knocked?: { by: 'tried' | 'shut'; seconds: number };
+    /** The leaves last posed at rest as this door stands: nothing to do for them until it moves. */
+    settled?: readonly LeafParts[];
 };
-
-const { handle: grasp, rattle, rebound, weight } = doorMotion;
 
 /** How far a hand wants the handle worked now. */
 const gripWanted = ({ openness, target, knocked }: DoorState): number => {
@@ -151,15 +163,19 @@ const gripWanted = ({ openness, target, knocked }: DoorState): number => {
     return openness < grasp.releasedAt ? 1 : 0;
 };
 
+/** How far something knocked `reach` metres off its place stands from it `seconds` later, knocking back and stilling. */
+const knock = (reach: number, seconds: number): number =>
+    (reach * (1 - Math.cos(2 * Math.PI * rattle.rate * seconds)) * Math.exp(-rattle.stilling * seconds)) / 2;
+
 /** How far the free edge of a leaf stands off its place, `seconds` after it was knocked: only ever into its room. */
 const joltOf = ({ knocked }: DoorState): number => {
     if (!knocked) return 0;
 
-    const since = knocked.seconds - (knocked.by === 'tried' ? rattle.after : 0);
-    if (since <= 0) return 0;
+    if (knocked.by === 'shut') return knock(rebound, knocked.seconds);
 
-    const reach = knocked.by === 'tried' ? rattle.jolt : rebound;
-    return (reach * (1 - Math.cos(2 * Math.PI * rattle.rate * since)) * Math.exp(-rattle.stilling * since)) / 2;
+    // Each tug takes over from the one before, where it stilled.
+    const since = rattle.tugs.map(([from]) => knocked.seconds - from - rattle.after).filter((seconds) => seconds > 0);
+    return since.length ? knock(rattle.jolt, Math.min(...since)) : 0;
 };
 
 const cross = (a: Vec2, b: Vec2) => a[0] * b[1] - a[1] * b[0];
@@ -286,6 +302,8 @@ export class DoorSystem {
         for (const door of doors) {
             const [cx, cz] = door.center;
             if (Math.hypot(cx - eye[0], cz - eye[2]) > doorMotion.reach + door.halfWidth + 0.5) continue;
+            // Nobody reaches a painted door through the wall it is painted on.
+            if (door.painted && (eye[0] - cx) * door.normal[0] + (eye[2] - cz) * door.normal[1] <= 0) continue;
 
             const top = door.bottom + door.height;
             const openness = this.openness(door);
@@ -299,7 +317,7 @@ export class DoorSystem {
                 ...(door.motion === 'swing' ? door.leaves.map((leaf) => leafPose(door, leaf, openness).segment) : []),
             ];
             for (const target of targets) {
-                const distance = rayToUpright(eye, direction, target, 0, top);
+                const distance = rayToUpright(eye, direction, target, door.painted ? door.bottom : 0, top);
                 if (distance !== undefined && distance < nearestDistance) {
                     nearest = door;
                     nearestDistance = distance;
@@ -317,6 +335,10 @@ export class DoorSystem {
         let moved = false;
         for (const { door, leaves } of doors) {
             const state = this.stateOf(door);
+            const still = !state.knocked && state.grip === 0 && state.openness === state.target;
+            if (still && state.settled === leaves) continue;
+
+            state.settled = still ? leaves : undefined;
             this.handle(state, deltaSeconds);
             if (state.openness !== state.target) this.swing(door, state, deltaSeconds, body);
             const jolt = joltOf(state);
@@ -335,6 +357,8 @@ export class DoorSystem {
     colliders(doors: Iterable<Door>): Collider[] {
         const colliders: Collider[] = [];
         for (const door of doors) {
+            if (door.painted) continue;
+
             const openness = this.openness(door);
             for (const leaf of door.leaves) {
                 const { segment, bottom } = leafPose(door, leaf, openness);

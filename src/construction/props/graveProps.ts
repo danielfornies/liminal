@@ -4,6 +4,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump, addLimb, addLump } from '../elements/nature';
+import { addPaintedDoor } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawCandle } from './catacombProps';
 import { addStatue } from './sculptureProps';
@@ -537,7 +538,15 @@ export const addGateChapels = (context: ChunkContext, placement: PropPlacement, 
             const door = side * (half + width / 2);
             for (const front of [-1, 1]) {
                 const z = front * (depth / 2);
-                mesh.box('oakBeam', [door - 0.55, 0, z - 0.05 * front], [door + 0.55, 2.1, z + 0.02 * front]);
+                const doorway = {
+                    from: [door - 0.55, 0, z] as Vec3,
+                    to: [door + 0.55, 0, z] as Vec3,
+                    height: 2.1,
+                    out: [0, 0, front] as Vec3,
+                };
+                addPaintedDoor(context, doorway, { style: 'oak' }, () =>
+                    mesh.box('oakBeam', [door - 0.55, 0, z - 0.05 * front], [door + 0.55, 2.1, z + 0.02 * front]),
+                );
                 mesh.box('graveMarble', [door - 0.7, 2.1, z - 0.08 * front], [door + 0.7, 2.22, z + 0.06 * front]);
             }
         }

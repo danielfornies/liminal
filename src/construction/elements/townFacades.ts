@@ -14,6 +14,7 @@ import {
     shutters,
     sillCorbels,
 } from './facadeSite';
+import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
  * The little town the fair came to, its high street shut up: brick, rendered, weatherboarded and
@@ -236,7 +237,7 @@ const drawShopWindow = (site: FacadeSite, finish: Finish, bay: Bay, window: Vec2
  * one end with a fanlight, and the window, its glass dark, whitewashed over or boarded up.
  */
 const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
-    const { mesh, random } = site;
+    const { mesh, random, context } = site;
     const [x0, x1] = bay.span;
     const { street, base } = bay;
     const face = finish.face;
@@ -259,12 +260,26 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     const door: Vec2 = doorLeft ? [x0 + 0.34, x0 + 1.29] : [x1 - 1.29, x1 - 0.34];
     const window: Vec2 = doorLeft ? [door[1] + 0.12, x1 - 0.3] : [x0 + 0.3, door[0] - 0.12];
     // The door: its leaf, glazed above a panel, and a fanlight over it.
-    mesh.box(paint, [door[0], base - 0.5, 0], [door[1], street + 2.2, face + 0.02]);
-    mesh.box('darkWindow', [door[0] + 0.12, street + 1.05, face + 0.02], [door[1] - 0.12, street + 2.05, face + 0.026]);
+    const knob = doorLeft ? door[1] - 0.12 : door[0] + 0.12;
+    const doorway = doorwayOnFace(door, [street, street + 2.2], face, !doorLeft);
+    addPaintedDoor(context, doorway, { style: 'panel' }, () => {
+        mesh.box(paint, [door[0], base - 0.5, 0], [door[1], street + 2.2, face + 0.02]);
+        mesh.box(
+            'darkWindow',
+            [door[0] + 0.12, street + 1.05, face + 0.02],
+            [door[1] - 0.12, street + 2.05, face + 0.026],
+        );
+        mesh.sphere('brass', [knob, street + 1, face + 0.05], 0.03, 5);
+        drawShopDoorFittings(site, finish, door, street, knob);
+    });
     mesh.box('darkWindow', [door[0], street + 2.26, 0], [door[1], head - 0.06, face + 0.01]);
     mesh.box(finish.trim, [door[0], street + 2.2, 0], [door[1], street + 2.26, face + 0.05]);
-    mesh.sphere('brass', [doorLeft ? door[1] - 0.12 : door[0] + 0.12, street + 1, face + 0.05], 0.03, 5);
-    drawShopDoorFittings(site, finish, door, [street, head], doorLeft);
+    mesh.box(
+        finish.trim,
+        [door[0] + 0.45, street + 2.28, face + 0.01],
+        [door[0] + 0.5, head - 0.08, face + 0.04],
+        ['n'],
+    );
     drawShopMouldings(site, finish, [x0, x1], head);
     if (window[1] - window[0] < 0.6) return;
 
@@ -272,13 +287,7 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
 };
 
 /** The brass kick plate, letterbox and pull of a shop door, and the panel mouldings of its lower leaf. */
-const drawShopDoorFittings = (
-    site: FacadeSite,
-    finish: Finish,
-    door: Vec2,
-    [street, head]: Vec2,
-    doorLeft: boolean,
-): void => {
+const drawShopDoorFittings = (site: FacadeSite, finish: Finish, door: Vec2, street: number, hand: number): void => {
     const { mesh } = site;
     const face = finish.face;
     mesh.box(
@@ -287,19 +296,12 @@ const drawShopDoorFittings = (
         [door[1] - 0.06, street + 0.24, face + 0.03],
         ['n'],
     );
-    const hand = doorLeft ? door[1] - 0.12 : door[0] + 0.12;
     mesh.box('brass', [hand - 0.03, street + 0.9, face + 0.02], [hand + 0.03, street + 1.12, face + 0.034], ['n']);
     mesh.box('brass', [door[0] + 0.2, street + 0.78, face + 0.02], [door[1] - 0.2, street + 0.82, face + 0.034], ['n']);
     for (const y of [street + 0.3, street + 0.95])
         mesh.box(finish.trim, [door[0] + 0.1, y, face + 0.02], [door[1] - 0.1, y + 0.025, face + 0.032], ['n']);
     for (const x of [door[0] + 0.1, door[1] - 0.125])
         mesh.box(finish.trim, [x, street + 0.3, face + 0.02], [x + 0.025, street + 0.95, face + 0.032], ['n']);
-    mesh.box(
-        finish.trim,
-        [door[0] + 0.45, street + 2.28, face + 0.01],
-        [door[0] + 0.5, head - 0.08, face + 0.04],
-        ['n'],
-    );
 };
 
 /** A shop's cornice over its fascia, and the bead round its sign board. */
@@ -611,7 +613,7 @@ const drawPassage = (site: FacadeSite, finish: Finish, bay: Bay, { span, heights
     return Math.max(bay.street + townStorey.ground, heights[1] + 0.7);
 };
 
-/** A front door's letterbox, knocker, fanlight bars and the iron stays of its hood. */
+/** A front door's letterbox, knocker and lock plate. */
 const drawDoorFittings = (site: FacadeSite, finish: Finish, door: number, high: number): void => {
     const { mesh } = site;
     mesh.box(
@@ -627,6 +629,11 @@ const drawDoorFittings = (site: FacadeSite, finish: Finish, door: number, high: 
         ['n'],
     );
     mesh.sphere('brass', [door, high + 1.65, finish.face + 0.06], 0.035, 6);
+};
+
+/** The bars of a front door's fanlight and the iron stays of its hood. */
+const drawHoodFittings = (site: FacadeSite, finish: Finish, door: number, high: number): void => {
+    const { mesh } = site;
     for (const x of [-0.3, -0.15, 0, 0.15, 0.3])
         mesh.box(
             finish.trim,
@@ -645,17 +652,22 @@ const drawDoorFittings = (site: FacadeSite, finish: Finish, door: number, high: 
 
 /** A panelled front door under a hood on brackets, a fanlight over it and a step before it, and a window or two beside it. */
 const drawFrontDoor = (site: FacadeSite, finish: Finish, bay: Bay): void => {
-    const { mesh, random } = site;
+    const { mesh, random, context } = site;
     const door = random.range(bay.span[0] + 0.9, bay.span[1] - 0.9);
     const [low, high] = site.groundRange([door - 0.5, door + 0.5]);
-    mesh.box(finish.paint, [door - 0.48, low - 0.3, 0], [door + 0.48, high + 2.15, finish.face + 0.03]);
-    for (let panel = 0; panel < 2; panel++)
-        for (const side of [-1, 1])
-            mesh.box(
-                finish.paint,
-                [door + side * 0.22 - 0.15, high + 0.3 + panel * 0.95, finish.face + 0.03],
-                [door + side * 0.22 + 0.15, high + 1.05 + panel * 0.95, finish.face + 0.05],
-            );
+    const doorway = doorwayOnFace([door - 0.48, door + 0.48], [high, high + 2.15], finish.face);
+    addPaintedDoor(context, doorway, { style: 'panel' }, () => {
+        mesh.box(finish.paint, [door - 0.48, low - 0.3, 0], [door + 0.48, high + 2.15, finish.face + 0.03]);
+        for (let panel = 0; panel < 2; panel++)
+            for (const side of [-1, 1])
+                mesh.box(
+                    finish.paint,
+                    [door + side * 0.22 - 0.15, high + 0.3 + panel * 0.95, finish.face + 0.03],
+                    [door + side * 0.22 + 0.15, high + 1.05 + panel * 0.95, finish.face + 0.05],
+                );
+        mesh.sphere('brass', [door + 0.33, high + 1.05, finish.face + 0.06], 0.03, 5);
+        drawDoorFittings(site, finish, door, high);
+    });
     mesh.box('darkWindow', [door - 0.48, high + 2.2, 0], [door + 0.48, high + 2.55, finish.face + 0.01]);
     mesh.box(finish.trim, [door - 0.62, high + 2.55, 0], [door + 0.62, high + 2.7, finish.face + 0.35]);
     for (const side of [-1, 1])
@@ -664,8 +676,7 @@ const drawFrontDoor = (site: FacadeSite, finish: Finish, bay: Bay): void => {
             [door + side * 0.55 - 0.06, high + 2.2, 0],
             [door + side * 0.55 + 0.06, high + 2.55, finish.face + 0.3],
         );
-    mesh.sphere('brass', [door + 0.33, high + 1.05, finish.face + 0.06], 0.03, 5);
-    drawDoorFittings(site, finish, door, high);
+    drawHoodFittings(site, finish, door, high);
     if (site.isFreeInFront([door - 0.65, door + 0.65], 0.45))
         mesh.box('sandstone', [door - 0.62, low - 0.3, 0], [door + 0.62, high + 0.12, finish.face + 0.32]);
     for (const x of [door - 1.5, door + 1.5])

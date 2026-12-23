@@ -4,6 +4,7 @@ import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadePatch, type FacadeSite } from './facadeSite';
+import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
  * The megacity's slab blocks, after the tong lau and the walled blocks of Hong Kong: an arcade of pilotis
@@ -248,7 +249,7 @@ const drawStorey = (
 
 /** The arcade at a slab's foot: pilotis, and between them shops behind roller shutters, under a canopy. */
 const drawArcade = (surface: SlabSurface, [x0, x1]: Vec2, [bottom, head]: Vec2, front: number, lit: number): void => {
-    const { mesh, random } = surface;
+    const { mesh, random, context } = surface;
     const columns = Math.max(1, Math.floor((x1 - x0) / (columnPitch * 1.25)));
     const pitch = (x1 - x0) / columns;
     for (let column = 0; column < columns; column++) {
@@ -264,13 +265,18 @@ const drawArcade = (surface: SlabSurface, [x0, x1]: Vec2, [bottom, head]: Vec2, 
             [b - 0.25, bottom + shopHeight, front + 0.006],
             ['n'],
         );
-        if (down > 0)
-            mesh.box(
-                'shutterSteel',
-                [a + 0.25, bottom + shopHeight * (1 - down), front + 0.04],
-                [b - 0.25, bottom + shopHeight, front + 0.1],
-                ['n', 'bottom'],
+        if (down > 0) {
+            const shutter: Vec2 = [bottom + shopHeight * (1 - down), bottom + shopHeight];
+            const doorway = doorwayOnFace([a + 0.25, b - 0.25], shutter, front + 0.04);
+            addPaintedDoor(context, doorway, { style: 'metal', motion: 'sink' }, () =>
+                mesh.box(
+                    'shutterSteel',
+                    [a + 0.25, shutter[0], front + 0.04],
+                    [b - 0.25, shutter[1], front + 0.1],
+                    ['n', 'bottom'],
+                ),
             );
+        }
         mesh.box(
             'darkPaint',
             [a + 0.2, bottom + shopHeight, front + 0.02],

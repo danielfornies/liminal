@@ -484,7 +484,6 @@ export class MeshBatcher {
         const toLocal = this.frame ? new Matrix4().copy(this.frame).invert() : new Matrix4();
         const toChunk = this.frame ? this.frame.clone() : new Matrix4();
         const localNormals = new Matrix3().getNormalMatrix(toLocal);
-        const chunkNormals = new Matrix3().getNormalMatrix(toChunk);
         const point = new Vector3();
         const parts: DrawnPart[] = drawn.map(({ bucket, start }) => {
             const soup: Soup = { positions: [], normals: [], uvs: bucket.uvs.slice(start * 2) };
@@ -515,14 +514,37 @@ export class MeshBatcher {
             bucket.uvs.length = start * 2;
             if (bucket.hangs) bucket.hangs.length = Math.min(bucket.hangs.length, start * 4);
         }
-        for (const { slot, soup } of reworked) {
+        this.put(reworked, toChunk);
+    }
+
+    /**
+     * Draws `draw` and takes it out again, one part per material in the current frame's own coordinates, for
+     * something that moves apart from the chunk. The room weighs as if it had stayed (see {@link layoutTriangles}).
+     */
+    lift(draw: () => void): readonly DrawnPart[] {
+        let lifted: readonly DrawnPart[] = [];
+        let held = this.held;
+        this.rework(draw, (drawn) => {
+            lifted = drawn;
+            held = this.held;
+            return [];
+        });
+        this.held = held;
+        return lifted;
+    }
+
+    /** Adds `parts` as they are, each corner moved by `placed`. */
+    put(parts: readonly DrawnPart[], placed: Matrix4): void {
+        const normals = new Matrix3().getNormalMatrix(placed);
+        const point = new Vector3();
+        for (const { slot, soup } of parts) {
             const bucket = this.bucketOf(slot);
             for (let i = 0; i < soup.positions.length / 3; i++) {
-                point.fromArray(soup.positions, i * 3).applyMatrix4(toChunk);
+                point.fromArray(soup.positions, i * 3).applyMatrix4(placed);
                 bucket.positions.push(point.x, point.y, point.z);
                 point
                     .fromArray(soup.normals, i * 3)
-                    .applyMatrix3(chunkNormals)
+                    .applyMatrix3(normals)
                     .normalize();
                 bucket.normals.push(point.x, point.y, point.z);
             }

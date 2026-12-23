@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import {
     type ArchKind,
     archHead,
@@ -10,6 +10,7 @@ import {
     shutters,
     voussoirs,
 } from './facadeSite';
+import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
  * The houses of an old desert quarter, long empty: whitewashed or mud-rendered fronts flaking off, arched
@@ -33,7 +34,7 @@ type Finish = { render: (typeof renders)[number]; trim: MaterialKey; paint: Mate
 
 /** A door under an arch at `x`, its sill at the ground there, its leaf painted, gone, or boarded over. */
 const drawDoor = (site: FacadeSite, finish: Finish, x: number, kind: ArchKind): void => {
-    const { mesh, random } = site;
+    const { mesh, random, context } = site;
     const width = random.range(1.05, 1.35);
     const span: Vec2 = [x - width / 2, x + width / 2];
     const [low, high] = site.groundRange(span);
@@ -50,20 +51,29 @@ const drawDoor = (site: FacadeSite, finish: Finish, x: number, kind: ArchKind): 
     voussoirs(site, archHead(kind, span, springing, segments), 0.24, [0, front], stones);
     const leaf = random.weighted({ painted: 6, gone: 1.4, boarded: 1.2 });
     const opening = archOpening(kind, span, [low - 0.3, springing], segments);
-    site.shape(leaf === 'painted' ? finish.paint : 'darkWindow', opening, [0, finish.face + 0.04]);
+    if (leaf !== 'painted') site.shape('darkWindow', opening, [0, finish.face + 0.04]);
     if (leaf === 'painted') {
-        // Iron studs in rows, and a ring to knock with.
-        for (let row = 0; row < 3; row++)
-            for (const offset of [-0.3, 0, 0.3]) {
-                const y = high + 0.5 + row * 0.55;
-                mesh.box(
-                    'metalDark',
-                    [x + offset - 0.025, y, finish.face + 0.04],
-                    [x + offset + 0.025, y + 0.05, finish.face + 0.065],
-                );
-            }
-        mesh.torus('brass', [x + width * 0.25, high + 1.15, finish.face + 0.06], 0.07, 0.012, { axis: 'z' });
-        drawDoorIronwork(site, finish, [span[0], span[1]], high, springing);
+        const ring: Vec3 = [x + width * 0.25, high + 1.15, finish.face + 0.06];
+        const handle = {
+            at: [ring[0], ring[1] + 0.07, ring[2]] as Vec3,
+            turn: 0.5,
+            draw: () => mesh.torus('brass', ring, 0.07, 0.012, { axis: 'z' }),
+        };
+        addPaintedDoor(context, doorwayOnFace(span, [high, springing], finish.face), { style: 'plank', handle }, () => {
+            site.shape(finish.paint, opening, [0, finish.face + 0.04]);
+            // Iron studs in rows, and a ring to knock with.
+            for (let row = 0; row < 3; row++)
+                for (const offset of [-0.3, 0, 0.3]) {
+                    const y = high + 0.5 + row * 0.55;
+                    mesh.box(
+                        'metalDark',
+                        [x + offset - 0.025, y, finish.face + 0.04],
+                        [x + offset + 0.025, y + 0.05, finish.face + 0.065],
+                    );
+                }
+            drawDoorIronwork(site, finish, span, high, springing);
+        });
+        mesh.box(finish.trim, [span[0] - 0.12, high - 0.08, 0], [span[1] + 0.12, high, finish.face + 0.3], ['n']);
     } else if (leaf === 'boarded') {
         for (let board = 0; board < 3; board++) {
             const y = high + 0.5 + board * 0.6 + random.range(-0.1, 0.1);
@@ -77,7 +87,7 @@ const drawDoor = (site: FacadeSite, finish: Finish, x: number, kind: ArchKind): 
     }
 };
 
-/** The plank seams of a painted door, its strap hinges and the worn step under it, and a stone sill at the jambs' feet. */
+/** The plank seams of a painted door and its strap hinges. */
 const drawDoorIronwork = (site: FacadeSite, finish: Finish, span: Vec2, high: number, springing: number): void => {
     const { mesh } = site;
     const face = finish.face;
@@ -101,7 +111,6 @@ const drawDoorIronwork = (site: FacadeSite, finish: Finish, span: Vec2, high: nu
                 ['n'],
             );
         }
-    mesh.box(finish.trim, [span[0] - 0.12, high - 0.08, 0], [span[1] + 0.12, high, face + 0.3], ['n']);
 };
 
 /** How a window is closed: shuttered, barred, a pair of arched lights round a little column, or not at all. */
@@ -259,9 +268,38 @@ const drawMashrabiyaFrame = (
         mesh.box(wood, [x, sill - 0.12, face + 0.05], [x + 0.07, sill, front - 0.05], ['n', 'top']);
 };
 
+/** The joints between a shop's folding boards, and the iron bars across them. */
+const drawFoldingBoards = ({ mesh }: FacadeSite, face: number, span: Vec2, [low, head]: Vec2): void => {
+    const leaves = Math.max(2, Math.round((span[1] - span[0]) / 0.55));
+    for (let leaf = 1; leaf < leaves; leaf++) {
+        const x = span[0] + ((span[1] - span[0]) * leaf) / leaves;
+        mesh.box('darkPaint', [x - 0.015, low, face + 0.015], [x + 0.015, head - 0.05, face + 0.03]);
+    }
+    for (const y of [low + 0.35, head - 0.35])
+        mesh.box('metalDark', [span[0] + 0.02, y, face + 0.03], [span[1] - 0.02, y + 0.05, face + 0.04], ['n']);
+};
+
+/** Ribs across a rolled-down steel shutter, its pull and its padlock's ring, and rust where the paint went. */
+const drawShutterRibs = (site: FacadeSite, face: number, span: Vec2, [low, head]: Vec2): void => {
+    const { mesh, random } = site;
+    const middle = (span[0] + span[1]) / 2;
+    for (let y = low + 0.2; y < head - 0.1; y += 0.16)
+        mesh.box('metalDark', [span[0] + 0.02, y, face + 0.015], [span[1] - 0.02, y + 0.02, face + 0.03]);
+    mesh.box('metalDark', [middle - 0.15, low + 0.1, face + 0.03], [middle + 0.15, low + 0.14, face + 0.06], ['n']);
+    mesh.torus('metalDark', [middle, low + 0.3, face + 0.04], 0.04, 0.008, { axis: 'z' });
+    if (!random.chance(0.6)) return;
+
+    const rust = random.range(span[0], span[1] - 0.6);
+    mesh.box(
+        'metalRust',
+        [rust, low, face + 0.016],
+        [rust + random.range(0.3, 0.6), low + random.range(0.4, 1.3), face + 0.02],
+    );
+};
+
 /** A shop's front: its opening under a flat or round head, closed with a rolled-down shutter, folding boards, or nothing. */
 const drawShopfront = (site: FacadeSite, finish: Finish, span: Vec2, street: number): void => {
-    const { mesh, random } = site;
+    const { mesh, random, context } = site;
     const [low] = site.groundRange(span);
     const head = street + random.range(2.4, 2.8);
     const kind: ArchKind = random.chance(0.4) ? 'round' : 'flat';
@@ -269,40 +307,27 @@ const drawShopfront = (site: FacadeSite, finish: Finish, span: Vec2, street: num
     const outline = archOpening(kind, span, [low - 0.3, springing], mesh.segments(10, 5));
     const closing = random.weighted({ shutter: 3, boards: 2, gaping: 1.5 });
     const face = finish.face;
-    site.shape(closing === 'gaping' ? 'darkWindow' : closing === 'shutter' ? 'metalPaint' : 'plankOld', outline, [
-        0,
-        face + 0.015,
-    ]);
-    if (closing === 'shutter' && kind === 'flat') {
-        // Ribs across the rolled-down steel, its box above, rust where the paint went.
-        for (let y = low + 0.2; y < head - 0.1; y += 0.16)
-            mesh.box('metalDark', [span[0] + 0.02, y, face + 0.015], [span[1] - 0.02, y + 0.02, face + 0.03]);
+    const front = closing === 'gaping' ? 'darkWindow' : closing === 'shutter' ? 'metalPaint' : 'plankOld';
+    const drawFront = () => site.shape(front, outline, [0, face + 0.015]);
+    const shutter = closing === 'shutter';
+    const doorway = doorwayOnFace(span, [low, springing], face);
+    if (closing === 'gaping') drawFront();
+    else
+        addPaintedDoor(
+            context,
+            doorway,
+            shutter ? { style: 'metal', motion: 'sink' } : { style: 'plank', motion: 'slide' },
+            () => {
+                drawFront();
+                if (shutter && kind === 'flat') drawShutterRibs(site, face, span, [low, head]);
+                else if (!shutter) drawFoldingBoards(site, face, span, [low, head]);
+            },
+        );
+    if (shutter && kind === 'flat') {
+        // The box the shutter rolls into, and the tracks it runs in.
         mesh.box('metalPaint', [span[0] - 0.05, head, face], [span[1] + 0.05, head + 0.32, face + 0.28]);
         for (const x of [span[0] - 0.06, span[1] + 0.02])
             mesh.box('metalDark', [x, low - 0.3, face], [x + 0.04, head, face + 0.05], ['n']);
-        mesh.box(
-            'metalDark',
-            [(span[0] + span[1]) / 2 - 0.15, low + 0.1, face + 0.03],
-            [(span[0] + span[1]) / 2 + 0.15, low + 0.14, face + 0.06],
-            ['n'],
-        );
-        mesh.torus('metalDark', [(span[0] + span[1]) / 2, low + 0.3, face + 0.04], 0.04, 0.008, { axis: 'z' });
-        if (random.chance(0.6)) {
-            const rust = random.range(span[0], span[1] - 0.6);
-            mesh.box(
-                'metalRust',
-                [rust, low, face + 0.016],
-                [rust + random.range(0.3, 0.6), low + random.range(0.4, 1.3), face + 0.02],
-            );
-        }
-    } else if (closing === 'boards') {
-        const leaves = Math.max(2, Math.round((span[1] - span[0]) / 0.55));
-        for (let leaf = 1; leaf < leaves; leaf++) {
-            const lx = span[0] + ((span[1] - span[0]) * leaf) / leaves;
-            mesh.box('darkPaint', [lx - 0.015, low, face + 0.015], [lx + 0.015, head - 0.05, face + 0.03]);
-        }
-        for (const y of [low + 0.35, head - 0.35])
-            mesh.box('metalDark', [span[0] + 0.02, y, face + 0.03], [span[1] - 0.02, y + 0.05, face + 0.04], ['n']);
     }
     voussoirs(
         site,

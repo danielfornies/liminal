@@ -4,6 +4,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
 import { addGlow } from '../elements/lighting';
+import { addPaintedDoor, doorwayOnWall } from '../elements/paintedDoors';
 import type { Quad } from '../quads';
 
 /**
@@ -381,10 +382,13 @@ export const addRollerDoor = (context: ChunkContext, side: Side, along: number, 
     const { mesh, random } = context;
     const paint = random.pick(['shutterSteel', 'corrugatedRust', 'corrugatedGreen', 'corrugatedGrey'] as const);
     const at = (offset: number, y: number, depth: number) => wallFacePoint(side, along + offset, y, depth);
-    mesh.box(paint, at(-width / 2, 0, 0.02), at(width / 2, height, 0.1), [side]);
+    const doorway = doorwayOnWall(side, [along - width / 2, along + width / 2], [0, height], 0.02);
+    addPaintedDoor(context, doorway, { style: 'metal', motion: 'sink' }, () => {
+        mesh.box(paint, at(-width / 2, 0, 0.02), at(width / 2, height, 0.1), [side]);
+        mesh.box('metalDark', at(-0.15, 0.1, 0.1), at(0.15, 0.16, 0.14));
+    });
     mesh.box('concrete', at(-width / 2 - 0.12, 0, 0.02), at(-width / 2, height + 0.2, 0.2));
     mesh.box('concrete', at(width / 2, 0, 0.02), at(width / 2 + 0.12, height + 0.2, 0.2));
     mesh.box('concrete', at(-width / 2 - 0.12, height, 0.02), at(width / 2 + 0.12, height + 0.25, 0.3));
-    mesh.box('metalDark', at(-0.15, 0.1, 0.1), at(0.15, 0.16, 0.14));
     if (random.chance(0.4)) mesh.box('signOrange', at(width / 2 - 0.5, 1.4, 0.1), at(width / 2 - 0.1, 1.8, 0.103));
 };

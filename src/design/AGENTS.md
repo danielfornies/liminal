@@ -298,10 +298,14 @@ Sliding and sinking leaves have flush pulls, and they roll or grind instead of c
 then does the latch let the leaf go. It moves off briskly and drifts to its stop, or gathers way and is slowed
 into its frame. The pace, the handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
 
-**A door that will not open says so.** Tried, its handle turns twice, its leaf jolts against the latch and it
-rattles, and from then on the prompt says it is locked. A door is `sealed` where nothing lies behind it: a
+**A door that will not open says so.** Tried, its handle is worked three times, its leaf knocks against the
+latch and the gap there flashes open, it rattles, and from then on the prompt says it is locked. A door is `sealed` where nothing lies behind it: a
 locked room of a floor plan, a gallery's painted doors, an alley's back doors. Keep these few, since a locked
 door reads as a way on: the odds of a locked room are at most 0.12 (`locked` in each `PlanStyle`).
+
+**Whatever looks like a door can be tried.** A door that is only part of a front (a house's or a shop's, a
+rolled-down shutter, a motel room's, a lift's) is drawn inside `addPaintedDoor`
+(`construction/elements/paintedDoors.ts`), which hangs what is drawn as a `sealed` leaf that shakes.
 
 Doors start shut, ajar
 or open. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you
