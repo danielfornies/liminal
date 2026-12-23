@@ -27,6 +27,25 @@ describe('what the dreamer stares at', () => {
         expect(dreamer.stared).toEqual([]);
     });
 
+    test('adds up frame by frame as they walk, even with the most things kept already', () => {
+        const dreamer = freshDreamer();
+        const frame = 1 / 60;
+        const look = (motif: Motif, seconds: number) => {
+            for (let stretch = 0; stretch < seconds; stretch += frame) {
+                fade(dreamer, frame);
+                stare(dreamer, motif, frame, stretch);
+            }
+        };
+        for (const id of oddityIds.slice(0, returningConfig.kept)) look({ kind: 'oddity', id }, 4);
+        expect(dreamer.stared.length).toBe(returningConfig.kept);
+        look(doll, 20);
+        expect(dreamer.stared[0].motif).toEqual(doll);
+        expect(dreamer.stared[0].seconds).toBeGreaterThan(returningConfig.least);
+        look({ kind: 'thing', id: 'umbrella' }, 0.3);
+        fade(dreamer, frame);
+        expect(dreamer.stared.some(({ motif }) => sameMotif(motif, { kind: 'thing', id: 'umbrella' }))).toBe(false);
+    });
+
     test('comes back into a few rooms ahead once held long enough, and never before', () => {
         const chunks = [...journeyPlan(4242).places.keys()].map(chunkOfKey);
         const brief = { ...freshDreamer(), stared: [{ motif: doll, seconds: returningConfig.least - 1 }] };

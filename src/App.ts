@@ -1645,7 +1645,7 @@ export class App {
         this.dreamer.beheld[tone] = (this.dreamer.beheld[tone] ?? 0) + deltaSeconds;
         if (!motif) return;
 
-        stare(this.dreamer, motif, deltaSeconds);
+        stare(this.dreamer, motif, deltaSeconds, seconds);
         rememberStared(this.statueMemory, motif, seconds);
     }
 

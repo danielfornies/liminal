@@ -51,11 +51,15 @@ export const isMotif = (value: unknown): value is Motif => {
 /** Whether two motifs are the same thing. */
 export const sameMotif = (a: Motif, b: Motif): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Counts `deltaSeconds` of the dreamer holding `motif` in view, keeping only the things held longest. */
-export const stare = (dreamer: Dreamer, motif: Motif, deltaSeconds: number): void => {
+/**
+ * Counts `deltaSeconds` more of the dreamer holding `motif` in view, `stretch` seconds of it without a break so far,
+ * keeping only the things held longest. A thing not kept yet comes in with the whole stretch, since a moment alone is
+ * too short to be kept (`dreamerConfig.forgotten`).
+ */
+export const stare = (dreamer: Dreamer, motif: Motif, deltaSeconds: number, stretch = deltaSeconds): void => {
     const held = dreamer.stared.find((stare) => sameMotif(stare.motif, motif));
     if (held) held.seconds += deltaSeconds;
-    else dreamer.stared.push({ motif, seconds: deltaSeconds });
+    else dreamer.stared.push({ motif, seconds: stretch });
     dreamer.stared.sort((a, b) => b.seconds - a.seconds);
     dreamer.stared.length = Math.min(dreamer.stared.length, returningConfig.kept);
 };
