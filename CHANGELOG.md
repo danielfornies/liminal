@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 18:39
+
+- Every place runs a little more smoothly on high and medium graphics: the soft shading in corners and under furniture takes half the work it did, and looks the same.
+
 ## 23 December 2026, 18:38
 
 - Places now run into one another. Step through a doorway and something of the last place has come with you: wet footprints from the baths, blown sand, roots, a few loose tiles, a stray trolley.
