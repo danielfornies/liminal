@@ -126,6 +126,12 @@ const mouthField = (mouth: Mouth, size: number): Field => {
     };
 };
 
+/** How far from a corner the rock stands back from a door hung in the wall, if that leaves the door's way open. */
+const cornerRock = 1.6;
+
+/** How much of a hung door's opening the rock of a corner leaves open at least, for a body to pass. */
+const leafWay = 1.1;
+
 /**
  * The mouths of a chunk's openings and how each edge's seam is meshed. A mouth joined to a cave beyond is
  * shaped from the edge alone and stays inside the opening, so the edge wall is lost in the rock. Where a
@@ -176,7 +182,10 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
         mouths.push(
             {
                 side,
-                along: [Math.max(1.6, span[0] - 1), Math.min(size - 1.6, span[1] + 1)],
+                along: [
+                    Math.max(Math.min(cornerRock, span[1] - leafWay), span[0] - 1),
+                    Math.min(Math.max(size - cornerRock, span[0] + leafWay), span[1] + 1),
+                ],
                 heights: [floor - 0.6, top + 0.9],
                 depth: [0.25, Math.max(3, width + 0.7)],
                 radius: 0.9,
@@ -192,6 +201,27 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
     }
     return { mouths, seams };
 };
+
+/**
+ * The way through a doorway the rock lets a body by: `half` either side of its middle, four columns of the grid
+ * that stops bodies, and `depth` in from the seam, where the passage behind the mouth has widened.
+ */
+const doorwayFloor = { half: 0.5, depth: 2.25 };
+
+/**
+ * The floor of each doorway onto a cave carved alike. The rock of a narrow one leaves a body just room to
+ * pass, and the grid that stops bodies at the rock, coarser than the rock itself, may not.
+ */
+const doorwaysOf = ({ info, size }: ChunkContext, seams: Record<Side, Seam>): Rect[] =>
+    sides.flatMap((side) => {
+        const { shape, level } = info.edges[side];
+        if (shape.kind !== 'door' || seams[side] !== 'joined' || Math.abs(level) > 0.05) return [];
+
+        const middle = (shape.start + shape.end) / 2;
+        const [ax, az] = edgePoint(side, middle - doorwayFloor.half, 0, size);
+        const [bx, bz] = edgePoint(side, middle + doorwayFloor.half, doorwayFloor.depth, size);
+        return [{ x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) }];
+    });
 
 /** The shortest distance from `[x, z]` to the path through `points`. */
 const distanceToPath = (points: readonly Vec2[], x: number, z: number): number => {
@@ -485,6 +515,7 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
     const blocked = stopAtRock(
         context,
         context.hewn.rock.length ? airOf(context, shape, mouths, seams, { rugged, melded: false }) : air,
+        doorwaysOf(context, seams),
     );
     for (const { rect, top } of context.hewn.stops) {
         context.addBoxCollider(rect, { bottom: -0.4, top });
@@ -597,9 +628,10 @@ const neighbours: readonly Vec2[] = [
 
 /**
  * Stops the player wherever the rock stands at body height: columns of a fine grid merged into boxes, the
- * floor under each reserved. Returns the steps from open columns into the rock beside them.
+ * floor under each reserved. It lets bodies through `doorways`, whose floor stays reserved all the same.
+ * Returns the steps from open columns into the rock beside them.
  */
-const stopAtRock = (context: ChunkContext, air: Field): { edges: WallStep[] } => {
+const stopAtRock = (context: ChunkContext, air: Field, doorways: readonly Rect[]): { edges: WallStep[] } => {
     const { size } = context;
     const step = 0.25;
     const count = Math.round(size / step);
@@ -613,10 +645,13 @@ const stopAtRock = (context: ChunkContext, air: Field): { edges: WallStep[] } =>
     const solidAt = (i: number, j: number) => i >= 0 && j >= 0 && i < count && j < count && solid[j * count + i];
     // The rock stops bodies on the floor it was sampled at, not those on stairs and landings above it or in a
     // shaft below; hewn stairs stop them with colliders of their own.
-    for (const rect of mergeRuns(solidAt, count, step)) {
+    const inDoorway = (i: number, j: number) => {
+        const [x, z] = [(i + 0.5) * step, (j + 0.5) * step];
+        return doorways.some((rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1);
+    };
+    for (const rect of mergeRuns((i, j) => solidAt(i, j) && !inDoorway(i, j), count, step))
         context.addBoxCollider(rect, { bottom: -0.4, top: 2 });
-        context.placement.reserve(rect);
-    }
+    for (const rect of mergeRuns(solidAt, count, step)) context.placement.reserve(rect);
     const edges: WallStep[] = [];
     for (let j = 1; j < count - 1; j++)
         for (let i = 1; i < count - 1; i++) {
