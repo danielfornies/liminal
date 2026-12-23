@@ -8,7 +8,7 @@ export const outdoorZones = {
         enclosure: 'outdoor',
         ceilingHeight: 9,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.4, edgeRadius: 0.02 },
+        form: { cornerRadius: 2.4, facade: 'estate', edgeRadius: 0.02 },
         materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'panelConcrete', wallUpper: 'panelConcrete' },
         // The blocks that wall the lots in: pebbledash under a cold grey-blue, or old brick under a warm brown.
         // The panel blocks' own lots sink into an overcast grey-green.

@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addGardenTemple, templeReach } from '../../construction/elements/gardenPieces';
 import { offsetPath } from '../../construction/elements/organic';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import {
@@ -136,6 +137,27 @@ const flowerHill: Archetype = {
         if (random.chance(0.6)) benchBy(context, hub);
         flowerBeds(context, random.integer(5, 9));
         drawPaths(context, trails, hub);
+    },
+};
+
+/**
+ * A temple in the garden, as the English set theirs on a rise to be walked to: a ring of white columns on
+ * steps under a dome, open all round to the flowers, the paths meeting beneath it.
+ */
+const gardenTemple: Archetype = {
+    zone: 'meadow',
+    label: 'Temple in the flowers',
+    weight: 1.3,
+    build: (context) => {
+        const { random, size } = context;
+        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        context.flatten(rectAround(hub, templeReach + 0.5));
+        const trails = layPaths(context, hub);
+        context.placement.reserve(rectAround(hub, templeReach + 0.2));
+        drawPaths(context, trails, hub);
+        addGardenTemple(context, hub);
+        blossomTrees(context, random.integer(2, 4));
+        flowerBeds(context, random.integer(6, 9), 0.15);
     },
 };
 
@@ -313,6 +335,7 @@ const rainbowFoot: Archetype = {
 
 export const heavenFieldArchetypes = {
     flowerHill,
+    gardenTemple,
     poppyWalls,
     whiteArches,
     sunflowers,

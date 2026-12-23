@@ -3,7 +3,6 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/ed
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
-import { addWallPanel } from '../../construction/elements/wallDecor';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import { lerp } from '../../shared/math';
 import { hash, hashUnit, type SeededRandom } from '../../shared/random';
@@ -480,26 +479,6 @@ export const alongWall = (
 export const isSolidAt = (context: ChunkContext, side: Side, along: number, margin = 0.5): boolean => {
     const span = openSpanOf(context.info.edges[side].shape);
     return !span || along < span[0] - margin || along > span[1] + margin;
-};
-
-/**
- * Rows of windows up the outdoor façade at `side`, from `firstFloor` metres to near its top: mostly dark,
- * a few lit by someone still awake.
- */
-export const facadeWindows = (
-    context: ChunkContext,
-    side: Side,
-    options: { firstFloor?: number; storey?: number; spacing?: number; lit?: number } = {},
-): void => {
-    const { random, size, ceilingHeight } = context;
-    const storey = options.storey ?? 3;
-    const lit = options.lit ?? 0.15;
-    for (let bottom = options.firstFloor ?? 3.6; bottom + 1.6 < ceilingHeight - 0.6; bottom += storey) {
-        for (const along of gridCenters(size, options.spacing ?? 2.6)) {
-            const material = random.chance(lit) ? 'litWindow' : 'darkWindow';
-            addWallPanel(context, side, [along - 0.6, along + 0.6], [bottom, bottom + 1.5], material, 'concrete');
-        }
-    }
 };
 
 /** Turns a point a number of quarter turns about the middle of the chunk. */

@@ -2047,21 +2047,25 @@ export const addLockerBank = (context: ChunkContext, placement: PropPlacement, c
         context.addBoxCollider({ x0: -half, z0: -0.26, x1: half, z1: 0.3 });
     });
 
-/** A rack of servers: a black cabinet of pull-out units, green lights, a loom of cable out of its top. */
+/**
+ * A rack of servers, taller than a person: a black cabinet filled with `units` machines from foot to head, green
+ * lights, a loom of cable out of its top.
+ */
 export const addServerRack = (context: ChunkContext, placement: PropPlacement, units = 10): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const high = 0.2 + units * 0.0445;
+        const high = 2.05;
+        const pitch = (high - 0.2) / units;
         context.addEmitter('serverRack', [0, high / 2, 0]);
         mesh.box('serverBlack', [-0.3, 0, -0.5], [0.3, high, 0.5], ['n']);
         mesh.box('metalDark', [-0.3, high, -0.5], [0.3, high + 0.03, 0.5]);
         const present: boolean[] = [];
         for (let unit = 0; unit < units; unit++) {
-            const y = 0.12 + unit * 0.0445;
+            const y = 0.12 + unit * pitch;
             present.push(!random.chance(0.12));
             if (!present[unit]) continue;
-            mesh.box('metalPaint', [-0.26, y, 0.5], [0.26, y + 0.04, 0.515]);
-            mesh.box('metalDark', [-0.2, y + 0.012, 0.515], [0.1, y + 0.03, 0.52]);
+            mesh.box('metalPaint', [-0.26, y, 0.5], [0.26, y + pitch - 0.012, 0.515]);
+            mesh.box('metalDark', [-0.2, y + 0.012, 0.515], [0.1, y + pitch - 0.03, 0.52]);
             for (let led = 0; led < 3; led++)
                 if (random.chance(0.7))
                     mesh.box(
@@ -2090,7 +2094,7 @@ export const addServerRack = (context: ChunkContext, placement: PropPlacement, u
                 for (const x of [-0.27, 0.27]) mesh.box('rubber', [x - 0.03, 0, -0.47], [x + 0.03, 0.05, -0.43]);
                 for (let unit = 0; unit < units; unit++) {
                     if (!present[unit]) continue;
-                    const y = 0.12 + unit * 0.0445;
+                    const y = 0.12 + unit * pitch;
                     mesh.box('chrome', [0.25, y + 0.012, 0.52], [0.29, y + 0.028, 0.535]);
                     mesh.box('metalPaint', [-0.17, y + 0.014, 0.52], [-0.05, y + 0.028, 0.5215]);
                 }
@@ -2261,10 +2265,13 @@ const drawMovingBoxesDetails = (
 };
 
 /** A heap of packed boxes taped shut, sides marked in thick pen, one burst open with the last of its contents in sight. */
-export const addMovingBoxes = (context: ChunkContext, placement: PropPlacement): void =>
+export const addMovingBoxes = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    columns = context.random.integer(1, 3),
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const columns = random.integer(1, 3);
         for (let column = 0; column < columns; column++) {
             const x = (column - (columns - 1) / 2) * 0.58;
             const stack = random.integer(1, 3);

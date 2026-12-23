@@ -54,8 +54,9 @@ every opening to a hub with `layTrails`. The trail is kept clear, so no tree or 
 from another. A room that asks for joined trails meets each open side where its neighbour does
 (`crossingOf`), so paths run on from one chunk into the next. A trail to a raised opening starts at the foot
 of the stair cut up to it (`context.stairFeet`).
-Something too big to stand between the trails, such as a ghost train or a big top, is set in the middle
-first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
+**Whatever stands where the trails meet is claimed before `layTrails`**, which reserves its hub: a claim made
+there afterwards is refused, and the room ships without it. Something too big to stand between the trails, such
+as a ghost train or a big top, is set in the middle first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
 
 ## Some places at the edges of the map
 
@@ -67,11 +68,25 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
-  - a natural arch of rock far overhead.
+  - a natural arch of rock far overhead;
+  - a tomb front cut in the cliff over a court, after Petra (`addRockCutTomb` in
+    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber. `tombPlace` finds where its block
+    keeps clear of the trails.
 
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
   towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
+- **Desert** (`desert.ts`): dunes and what the sand has half swallowed. Its buildings are in
+  `construction/elements/desertBuildings.ts`:
+  - The temple (`obeliskCourt`) has obelisks along the way in, each further gone than the last, a pylon gate
+    cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
+  - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
+    well, a dome and a windcatcher on its roof.
+- **Empty lots** (`field.ts`): waste ground and farmland between panel blocks. Its timber buildings are in
+  `construction/elements/farmBuildings.ts`:
+  - The tithe barn's great doors face each other, so the way runs through over its threshing floor.
+  - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
+  - The picnic site has a table under a shingled shelter.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -181,7 +196,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
 
   The four places:
   - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
-    decades ago in pale daylight. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
+    decades ago in pale daylight, shut in by the blocks of the town it was built for, after Pripyat. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
     roof, birches grown up through it all (`grownOver`).
   - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): at
     dusk, almost every bulb dead. Its rooms: the midway and sideshow alley (a paved lane between stall rows),
@@ -227,15 +242,18 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   a light with no source, its walls worked in gilt tracery (the `aureate` order).
   - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid
     with gold rings.
-  - The spire stair winds up round a column of gold light.
+  - The spire stair winds up round a column of gold light. In its corners, and the reliquary's, stand gabled
+    tabernacles with a gilt niche (`construction/elements/gardenPieces.ts`).
   - The sanctuary is a round hall under a dome on a drum, open at the oculus to one beam that falls on a golden
     altar, a ring of slender piers under a ring beam round it.
-  - The blossom garden has white blossom trees on marble. The reliquary is a small gold chamber with a casket
+  - The blossom garden is quartered like a cloister garth: four marble beds, a white blossom tree in each, round a
+    basin. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
   sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
+  - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path
     where that is the way on.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
@@ -491,13 +509,13 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 
 | Zone | File | Some of its rooms |
 | --- | --- | --- |
-| Offices | `officeHalls.ts` | a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
+| Offices | `officeHalls.ts`, with `officeKit.ts` for what the floors share | a boardroom, a mail room, a reception and a break room, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); ranks of glass meeting rooms (`addGlassRoom`); a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room of glazed cold aisles, an atrium, a floor half moved out, an office of one desk |
 | Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the restaurant (a serving line along a wall, oblong tables for four), returns, a mattress hall (beds to try along the walls, stock stacked behind), a market hall (a gondola of shelving between rows of bins), the exit bistro, a showroom of the unsold |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge under a low ceiling, the breakfast room, a linen store, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
-| Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
+| Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); a boiler room with its boilers in a row under a flue breeching, a header behind and a duty and standby pump pair beside them, a pump hall of pool pumps under a hung header with sand filters and a bunded chemical store, an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`, `plantProps.ts`); a laundry laid out as the work flows, roll cages, washers and dryers across a drained aisle, a flatwork ironer and folding tables (`laundryProps.ts`); a linen store of double-sided racks, a staff canteen with a kitchenette, lockers and a clocking-in station; the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 

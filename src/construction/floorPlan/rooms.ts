@@ -15,6 +15,8 @@ export type RoomRules = {
     door: { width: number; height: number };
     /** Odds that a room nobody passes through keeps its door shut. Shut rooms are never furnished or lit. */
     locked: number;
+    /** Odds that a room nobody passes through is solid instead: no door to it, only wall. None unless given. */
+    solid?: number;
     /** Odds of a door between two neighbouring rooms, beyond those needed to reach rooms behind rooms. */
     connecting: number;
     /** Puts connecting doors in the middle of their walls, so they line up from room to room: an enfilade. */

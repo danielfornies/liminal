@@ -215,6 +215,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   grilled windows, caged balconies, grids of air-conditioning units and laundry poles. Bays stand a little
   proud of one another and drainpipes run down the joints. `addWindowRows` draws the same front on the blocks
   the rooms build inside a chunk.
+- `estate` (the empty lots and the overgrown park): large-panel blocks (`estateFacades.ts`), after the estates
+  built from Berlin to Pripyat. Every bay is one width: a room's window, a kitchen's pair, a stack of balconies or a
+  stair with its door at the foot. The wall itself is the panel, tarred joints drawn on it, or floor slabs showing
+  between brick, so a front costs few triangles.
 
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
@@ -498,6 +502,7 @@ and builds it:
    space.
 3. **Doors**: each room gets a door off the corridor, a real one that opens and shuts (`hangRoomDoor`). A few
    rooms are locked: nothing is inside, and the door only rattles (`Door.sealed`), a blind down behind any glass.
+   `PlanStyle.solid` walls some rooms up instead, with no door, as the core round an office's one great room is.
    Neighbours may be joined by connecting doors, lined up into an enfilade where the style asks. An open
    leaf stands back into the room only where the room has floor for it and a way round its edge, and that
    floor is kept clear, so a leaf never shuts a narrow room off.

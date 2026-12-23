@@ -528,12 +528,18 @@ const drawBranchDetail = (context: ChunkContext, foot: Vec3, tip: Vec3): void =>
         true,
     );
 
-/** A low drift of sand heaped against the foot of a wall, sunk into the ground. */
-export const addSandDrift = (context: ChunkContext, position: Vec2, length: number, yaw: number): void => {
+/** A low drift of `sand` heaped against the foot of a wall, sunk into the ground. */
+export const addSandDrift = (
+    context: ChunkContext,
+    position: Vec2,
+    length: number,
+    yaw: number,
+    sand: MaterialKey = 'canyonSand',
+): void => {
     const { random } = context;
     const ground = context.groundHeight(position);
     context.mesh.ellipsoid(
-        'canyonSand',
+        sand,
         [position[0], ground, position[1]],
         [length, random.range(0.2, 0.4), length * random.range(0.35, 0.55)],
         [0, 1, 0],

@@ -14,10 +14,10 @@ export const fairZones = {
         enclosure: 'outdoor',
         ceilingHeight: 8,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.4, edgeRadius: 0.02 },
-        // Walled in by the birch wood that has taken it back, or by the empty panel blocks of the town it was
-        // built for, under a cold grey-blue. The wood's own shadows are a faded olive.
-        materials: { floor: 'parkGround', ceiling: 'plaster', wallLower: 'birchWall', wallUpper: 'thicketAutumn' },
+        form: { cornerRadius: 2.4, facade: 'estate', edgeRadius: 0.02 },
+        // Walled in by the empty panel blocks of the town it was built for, their pebbledash in shadows of faded
+        // olive, or their bare concrete under a cold grey-blue.
+        materials: { floor: 'parkGround', ceiling: 'plaster', wallLower: 'fieldRender', wallUpper: 'fieldRender' },
         finishes: [
             {
                 floor: 'parkGround',

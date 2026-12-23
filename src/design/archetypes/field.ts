@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { BacklitGlass } from '../../construction/elements/backlit';
+import { addPicnicShelter, addTitheBarn, barnSize } from '../../construction/elements/farmBuildings';
 import { addPool } from '../../construction/elements/pool';
 import { drawPoolShape } from '../../construction/elements/poolShapes';
 import { addStreetLamp } from '../../construction/props/cityProps';
@@ -53,23 +54,15 @@ import {
     anyWay,
     askew,
     axisFrame,
-    facadeWindows,
     fixtureState,
     footprintOf,
     layTrails,
     nudged,
     preferredAxis,
     randomTurns,
-    solidSides,
     standsBare,
     turnsToward,
 } from './recipes';
-
-/** Panel-block façades with their rows of small windows. */
-const panelFacades = (context: ChunkContext): void => {
-    for (const side of solidSides(context))
-        facadeWindows(context, side, { firstFloor: 1.2, storey: 2.8, spacing: 3.2, lit: 0.1 });
-};
 
 /** Concrete slabs dropped wherever the ground is free, each turned however it landed. */
 const scatterSlabs = (context: ChunkContext, count: number): void => {
@@ -198,7 +191,6 @@ const emptyLot: Archetype = {
         }
         scatterSlabs(context, random.integer(0, 4));
         litter(context, random.integer(3, 8));
-        panelFacades(context);
     },
 };
 
@@ -263,7 +255,6 @@ const panelRuins: Archetype = {
                     { state: 'dead', height: random.range(4, 5.5) },
                 );
         }
-        panelFacades(context);
     },
 };
 
@@ -318,7 +309,6 @@ const monument: Archetype = {
             );
         scatterSlabs(context, random.integer(0, 3));
         litter(context, random.integer(2, 5));
-        panelFacades(context);
     },
 };
 
@@ -387,7 +377,6 @@ const orchard: Archetype = {
         const stack = freeSpot(context, 1.6, 2.5);
         if (stack && random.chance(0.6)) addHaystack(context, anyWay(random, stack), random.range(0.9, 1.3));
         beastAmong(context, 0.1);
-        panelFacades(context);
     },
 };
 
@@ -421,7 +410,6 @@ const hayField: Archetype = {
         const trough = freeSpot(context, 1.4, 2.5);
         if (trough && random.chance(0.5)) addTrough(context, anyWay(random, trough));
         beastAmong(context, 0.12);
-        panelFacades(context);
     },
 };
 
@@ -443,11 +431,9 @@ const glasshouse: Archetype = {
     weight: 1.8,
     build: (context) => {
         const { size, random } = context;
-        layTrails(context, hubOf(context), 0.9);
         const houses = random.integer(1, 2);
         const glass = random.pick(glasshouseGlass);
         for (let each = 0; each < houses; each++) {
-            // The trails cross the middle, so a glasshouse looks the whole lot over, a little shorter each try.
             let length = random.range(3.6, 6.2);
             for (let attempt = 0; attempt < 30; attempt++, length = Math.max(3, length * 0.97)) {
                 const reach = (length + 0.6) / 2 + 1;
@@ -461,6 +447,7 @@ const glasshouse: Archetype = {
                 break;
             }
         }
+        layTrails(context, hubOf(context), 0.9);
         const crops: CropKind[] = ['cabbage', 'beans', 'pumpkin', 'corn'];
         for (let bed = random.integer(1, 3); bed > 0; bed--) {
             const length = random.range(2.6, 4);
@@ -477,7 +464,6 @@ const glasshouse: Archetype = {
         crates(context, random.integer(0, 2));
         const barrow = freeSpot(context, 0.8, 2);
         if (barrow && random.chance(0.5)) addWheelbarrow(context, anyWay(random, barrow));
-        panelFacades(context);
     },
 };
 
@@ -518,13 +504,47 @@ const pylonLine: Archetype = {
             });
         litter(context, random.integer(1, 4));
         beastAmong(context, 0.08);
-        panelFacades(context);
     },
 };
 
 /**
- * Allotments: rows of narrow beds each with its own crop, sheds of boards and tin, a well, water butts,
- * a wheelbarrow, a scarecrow in the middle of a bed, bees along the fence. Nobody is working them.
+ * One allotment on its `ground`, fenced off from its neighbours: a shed in a corner away from the lane, long
+ * beds side by side with a trodden way between them, each with its own crop, and whatever its keeper left.
+ */
+const layPlot = (context: ChunkContext, frame: AxisFrame, ground: { along: Vec2; across: Vec2 }): void => {
+    const { random, size } = context;
+    const { along, across } = ground;
+    const outward = across[0] < size / 2 ? -1 : 1;
+    const back = outward < 0 ? across[0] : across[1];
+    const shed = frame.point(random.pick([along[0] + 1.2, along[1] - 1.2]), back - outward * 1.1);
+    if (context.placement.claim(rectAround(shed, 1.15), { borderMargin: 0.3 })) {
+        context.flatten(rectAround(shed, 1.3));
+        addPlotShed(context, {
+            position: shed,
+            turns: frame.facingAcross(outward < 0 ? 1 : -1),
+            pose: askew(random, 0.05),
+        });
+    }
+    const crops: CropKind[] = ['cabbage', 'corn', 'wheat', 'sunflower', 'beans', 'pumpkin'];
+    const [near, far] = outward < 0 ? [across[0] + 2.5, across[1]] : [across[0], across[1] - 2.5];
+    const length = far - near;
+    for (let bed = along[0] + 0.75; bed < along[1] - 0.6; bed += 1.85) {
+        const position = frame.point(bed, (near + far) / 2);
+        const placement: PropPlacement = { position, turns: frame.axis === 'x' ? 1 : 0 };
+        const footprint = footprintOf(placement, [length, 1.2]);
+        if (!context.placement.claim(footprint, { borderMargin: 0.3 })) continue;
+
+        context.flatten(footprint);
+        addCropBed(context, placement, length, 1.1, random.pick(crops));
+        if (random.chance(0.12))
+            addScarecrow(context, { position, turns: randomTurns(random), pose: askew(random, 0.5, 0.1) });
+    }
+};
+
+/**
+ * Allotments: four plots about the crossing of two trodden lanes, each with its shed, its long beds of one
+ * crop apiece and a fence at its back, a well or a tap where the lanes meet, bees, a barrow. Nobody is
+ * working them.
  */
 const allotments: Archetype = {
     zone: 'field',
@@ -533,35 +553,62 @@ const allotments: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
-        layTrails(context, hubOf(context), 0.9);
-        const crops: CropKind[] = ['cabbage', 'corn', 'wheat', 'sunflower', 'beans', 'pumpkin'];
-        for (let across = 2.2; across < size - 1.5; across += 3.1) {
-            for (let along = 1.4; along < size - 3; along += 4.4) {
-                if (random.chance(0.2)) continue;
-
-                const length = random.range(3, 3.8);
-                const position = frame.point(along + length / 2, across);
-                const placement: PropPlacement = { position, turns: frame.axis === 'x' ? 0 : 1 };
-                const footprint = footprintOf(placement, [length, 1.6]);
-                if (!context.placement.claim(footprint, { borderMargin: 0.3 })) continue;
-
-                context.flatten(footprint);
-                addCropBed(context, placement, length, 1.5, random.pick(crops));
-            }
-        }
+        const middle = size / 2;
+        gravelLane(context, frame, middle, 0.8);
+        gravelLane(context, axisFrame(frame.axis === 'x' ? 'z' : 'x'), middle, 0.8);
+        const [inner, outer] = [middle - 1.3, 1.1];
+        for (const along of [
+            [outer, inner],
+            [size - inner, size - outer],
+        ] as Vec2[])
+            for (const across of [
+                [outer, inner],
+                [size - inner, size - outer],
+            ] as Vec2[])
+                layPlot(context, frame, { along, across });
         for (const make of [
-            (at: Vec2) => addPlotShed(context, { position: at, turns: randomTurns(random), pose: askew(random, 0.08) }),
             (at: Vec2) => addWell(context, { position: at, turns: randomTurns(random) }),
-            (at: Vec2) =>
-                addScarecrow(context, { position: at, turns: randomTurns(random), pose: askew(random, 0.5, 0.1) }),
             (at: Vec2) => addWheelbarrow(context, anyWay(random, at)),
-            (at: Vec2) => addBeehives(context, { position: at, turns: randomTurns(random) }, random.integer(2, 5)),
+            (at: Vec2) => addBeehives(context, { position: at, turns: randomTurns(random) }, random.integer(2, 4)),
             (at: Vec2) => addPumpkins(context, { position: at, turns: 0 }),
         ]) {
-            const at = freeSpot(context, 1.5, 2.4);
-            if (at && random.chance(0.7)) make(at);
+            const at = freeSpot(context, 0.9, 1.4);
+            if (at && random.chance(0.8)) make(at);
         }
-        panelFacades(context);
+    },
+};
+
+/**
+ * A tithe barn standing alone in the grass with its great doors open on both sides, so that the way runs
+ * straight through over the threshing floor, ricks and bales outside it and a trough by the door.
+ */
+const titheBarn: Archetype = {
+    zone: 'field',
+    label: 'Tithe barn',
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const placement: PropPlacement = { position: [middle, middle], turns: frame.axis === 'x' ? 1 : 0 };
+        const footprint = footprintOf(placement, barnSize);
+        context.flatten(expandRect(footprint, 1.2));
+        context.placement.reserve(expandRect(footprint, 0.5));
+        gravelLane(context, frame, middle, 0.9);
+        addTitheBarn(context, placement, random.chance(0.6));
+        const fence = frame.point(random.range(2.5, 4), random.pick([1.6, size - 1.6]));
+        if (context.placement.claim(rectAround(fence, 1.6, 1.6), { borderMargin: 0 }))
+            addFenceRun(context, { position: fence, turns: frame.axis === 'x' ? 0 : 1 }, 3);
+        for (const [radius, draw] of [
+            [1.3, (at: Vec2) => addHaystack(context, anyWay(random, at), 0.9)],
+            [1.1, (at: Vec2) => addTrough(context, anyWay(random, at))],
+            [0.9, (at: Vec2) => addWheelbarrow(context, anyWay(random, at))],
+            [0.9, (at: Vec2) => addPumpkins(context, { position: at, turns: 0 })],
+        ] as const) {
+            const at = freeSpot(context, radius, radius + 0.4);
+            if (at && random.chance(0.75)) draw(at);
+        }
+        beastAmong(context, 0.12);
     },
 };
 
@@ -597,40 +644,48 @@ const scarecrowField: Archetype = {
             }
         }
         beastAmong(context, 0.3);
-        panelFacades(context);
     },
 };
 
-/** A picnic place: tables round a ring of fire stones, rugs spread and abandoned, a well, the grass worn bare. */
+/**
+ * A picnic place: a table under a shingled shelter, two more in the open, a ring of fire stones between them,
+ * rugs spread and abandoned, a well, the grass worn bare.
+ */
 const picnicSite: Archetype = {
     zone: 'field',
     label: 'Picnic site',
     weight: 1.6,
     build: (context) => {
         const { size, random, mesh } = context;
-        const hub = hubOf(context, 2);
-        layTrails(context, hub, 0.9);
-        context.flatten(rectAround(hub, 4));
-        context.placement.reserve(rectAround(hub, 1.1));
-        addStones(context, { position: hub, turns: 0, pose: askew(random, Math.PI) });
-        const tables = random.integer(2, 4);
-        const start = random.range(0, Math.PI * 2);
-        for (let table = 0; table < tables; table++) {
-            const angle = start + (table / tables) * Math.PI * 2;
-            const position: Vec2 = [hub[0] + Math.cos(angle) * 3.6, hub[1] + Math.sin(angle) * 3.6];
-            if (
-                position[0] > 2 &&
-                position[1] > 2 &&
-                position[0] < size - 2 &&
-                position[1] < size - 2 &&
-                context.placement.claim(rectAround(position, 1.7))
-            )
+        const frame = axisFrame(preferredAxis(context));
+        const hub = hubOf(context, 1);
+        const shelterSide = random.pick([-1, 1]);
+        const shelter: PropPlacement = {
+            position: frame.point(size / 2 + random.range(-1.5, 1.5), size / 2 + shelterSide * 4.6),
+            turns: frame.axis === 'x' ? 0 : 1,
+        };
+        const roof = footprintOf(shelter, [5.4, 3.6]);
+        // Claimed ahead of the trails, which would otherwise take the ground from under it.
+        if (context.placement.claim(roof, { borderMargin: 0.8 })) {
+            context.flatten(expandRect(roof, 0.6));
+            addPicnicShelter(context, shelter, [5.4, 3.6]);
+            addPicnicTable(context, { position: shelter.position, turns: shelter.turns });
+        }
+        for (const angle of [-0.75, 0.75]) {
+            const position = frame.point(
+                size / 2 + Math.sin(angle) * 5.2,
+                size / 2 - shelterSide * Math.cos(angle) * 5.2,
+            );
+            if (context.placement.claim(rectAround(position, 1.4)))
                 addPicnicTable(context, {
                     position,
                     turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]),
                     pose: askew(random, 0.1),
                 });
         }
+        layTrails(context, hub, 0.9);
+        context.flatten(rectAround(hub, 2));
+        addStones(context, { position: hub, turns: 0, pose: askew(random, Math.PI) });
         for (let rug = random.integer(1, 3); rug > 0; rug--) {
             const at = freeSpot(context, 1.1, 2.5);
             if (!at) continue;
@@ -649,7 +704,6 @@ const picnicSite: Archetype = {
         const well = freeSpot(context, 1.2, 2.5);
         if (well && random.chance(0.5)) addWell(context, { position: well, turns: 0 });
         litter(context, random.integer(2, 6));
-        panelFacades(context);
     },
 };
 
@@ -687,7 +741,6 @@ const busStop: Archetype = {
         scatterSlabs(context, random.integer(0, 2));
         litter(context, random.integer(2, 6));
         beastAmong(context, 0.08);
-        panelFacades(context);
     },
 };
 
@@ -774,7 +827,6 @@ const lido: Archetype = {
                 { state: fixtureState(random, { flickering: 0.3, dead: 0.5 }), height: 5 },
             );
         litter(context, random.integer(2, 6));
-        panelFacades(context);
     },
 };
 
@@ -787,6 +839,7 @@ export const fieldArchetypes = {
     glasshouse,
     pylonLine,
     allotments,
+    titheBarn,
     scarecrowField,
     picnicSite,
     busStop,

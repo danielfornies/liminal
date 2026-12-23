@@ -5,6 +5,7 @@ import type { ChunkContext } from '../ChunkContext';
 import type { CornerPlan } from '../perimeter';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
+import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
@@ -16,6 +17,7 @@ const facadeBuilders = {
     city: cityFacade,
     backs: backsFacade,
     slab: slabFacade,
+    estate: estateFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**

@@ -2,13 +2,14 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
+import { addRakingPier, pierSize } from '../../construction/elements/megaPieces';
 import { addSlab, polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { signedArea } from '../../construction/MeshBatcher';
 import { addSteamVent } from '../../construction/props/sprawlProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
@@ -27,7 +28,7 @@ import {
     windowFace,
 } from './megastructureParts';
 import { addChasm, chasmRoom } from './megastructureSpaces';
-import { axisFrame, preferredAxis, solidSides } from './recipes';
+import { axisFrame, footprintOf, preferredAxis, solidSides, turnsToward } from './recipes';
 
 /**
  * A spire hanging from far overhead down to `tip`, at `[x, z]`: a stub `width` across tapering in steps to
@@ -237,6 +238,29 @@ const overhangingWall = (context: ChunkContext, side: Side, bottom: number): voi
     }
 };
 
+/** A low kerb of concrete along an arc round `centre`, between the two `radii` and the two `angles`, wide enough to sit on. */
+const addKerb = (context: ChunkContext, centre: Vec2, radii: Vec2, angles: Vec2): void => {
+    const pieces = 5;
+    const [inner, outer] = radii;
+    for (let piece = 0; piece < pieces; piece++) {
+        const [a, b] = [piece, piece + 1].map((step) => angles[0] + ((angles[1] - angles[0]) * step) / pieces);
+        const outline = [
+            polar(centre, a, inner),
+            polar(centre, b, inner),
+            polar(centre, b, outer),
+            polar(centre, a, outer),
+        ];
+        context.mesh.prism('megaPaleConcrete', outline, [0, 0.46]);
+        context.addPolygonCollider(outline, { top: 0.44 });
+        const middle = (a + b) / 2;
+        const seat = polar(centre, middle, (inner + outer) / 2);
+        if (piece % 2 === 0)
+            context.withFrame({ position: seat, turns: 0, pose: { yaw: Math.PI / 2 - middle } }, () =>
+                context.addSeat([0, 0.46, 0], { span: 0.3, backless: true }),
+            );
+    }
+};
+
 /**
  * A well so deep that looking up is the point of it: walls of stacked blocks that reach further in the
  * higher they climb until they nearly close overhead, an opening at the top onto the structure going on
@@ -262,6 +286,16 @@ const spireWell: Archetype = {
             candela: 22,
         });
         mesh.disc('wellPatch', centre, [0, 2.6], 0.012);
+        // Round the light a kerb to sit on, broken where the ways come in, and piers leaning away from it.
+        for (let quarter = 0; quarter < 4; quarter++) {
+            const [from, to] = [quarter * (Math.PI / 2) + 0.42, (quarter + 1) * (Math.PI / 2) - 0.42];
+            addKerb(context, centre, [3.5, 4], [from, to]);
+            const [dx, dz] = polar([0, 0], (from + to) / 2, 1);
+            const position: Vec2 = [size / 2 + Math.sign(dx) * 5.1, size / 2 + Math.sign(dz) * 5.1];
+            const placement: PropPlacement = { position, turns: turnsToward([0, -Math.sign(dz)]) };
+            if (context.placement.claim(footprintOf(placement, pierSize)))
+                addRakingPier(context, placement, random.range(9, 14), 'megaPaleConcrete');
+        }
         for (let block = random.integer(3, 5); block > 0; block--) {
             const [x, z] = polar(centre, random.range(0, Math.PI * 2), random.range(3.6, 6));
             const y = context.ceilingHeight - random.range(4, 16);

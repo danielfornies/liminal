@@ -108,14 +108,14 @@ export const addAirHandler = (context: ChunkContext, placement: PropPlacement, l
         mesh.box('plasticWhite', [gaugeX - 0.045, 1.355, 0.612], [gaugeX + 0.045, 1.445, 0.618], ['n']);
         const ducts: number[] = [-half + 0.45, half - 0.45];
         for (const x of ducts) {
-            mesh.box('fabricDark', [x - 0.3, top, -0.3], [x + 0.3, top + 0.2, 0.3]);
+            mesh.box('metalDark', [x - 0.3, top, -0.3], [x + 0.3, top + 0.2, 0.3]);
             mesh.box(casing, [x - 0.32, top + 0.2, -0.32], [x + 0.32, context.ceilingHeight, 0.32]);
             mesh.box('metalDark', [x - 0.34, top + 0.7, -0.34], [x + 0.34, top + 0.74, 0.34]);
         }
         mesh.tube('metalDark', [half + 0.02, 0.2, 0.3], [half + 0.12, 0.2, 0.3], 0.02, 6);
         mesh.tube('metalDark', [half + 0.12, 0.2, 0.3], [half + 0.12, 0.02, 0.3], 0.02, 6);
         mesh.box('metalDark', [half - 0.3, 0.7, 0.6], [half - 0.1, 0.9, 0.62]);
-        mesh.box('signalGreen', [half - 0.26, 0.82, 0.62], [half - 0.22, 0.86, 0.625]);
+        mesh.box('ledGreen', [half - 0.26, 0.82, 0.62], [half - 0.22, 0.86, 0.625]);
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.65, x1: half + 0.05, z1: 0.65 });
     });
 

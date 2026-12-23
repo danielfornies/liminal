@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { raisedOpenings } from '../../construction/elements/levels';
+import { addManifold, manifoldSize } from '../../construction/elements/megaPieces';
 import { addEdgeGuard, addPathGuard, addSlab } from '../../construction/elements/organic';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -28,7 +29,16 @@ import { megastructureHalls } from './megastructureHalls';
 import { cellWalls, coldBulb, cornersOf, guard, hangingCables, railing, slungCable } from './megastructureParts';
 import { megastructureSpaces } from './megastructureSpaces';
 import { megastructureVistas } from './megastructureVistas';
-import { type AxisFrame, alongHeading, anyWay, askew, axisFrame, axisFrameTowards, preferredAxis } from './recipes';
+import {
+    type AxisFrame,
+    alongHeading,
+    anyWay,
+    askew,
+    axisFrame,
+    axisFrameTowards,
+    footprintOf,
+    preferredAxis,
+} from './recipes';
 
 /**
  * A builders' trestle: a plank or two on a pair of sawhorses left in the structure, a hard hat, a flask or a
@@ -515,6 +525,15 @@ const pipeGallery: Archetype = {
             const top = ceilingHeight - random.range(1, 3);
             const end: Vec3 = [b[0], top + random.range(-1, 1), b[1]];
             slungCable(context, [a[0], top, a[1]], end, random.range(1.5, 4), random.range(0.025, 0.07));
+        }
+        // Manifolds stand against the wall across from the great duct, where no slimmer one runs along it.
+        for (const along of [3, 8, size - 3]) {
+            const placement: PropPlacement = {
+                position: frame.point(along, lowAtStart ? size - 1.7 : 1.7),
+                turns: frame.facingAcross(lowAtStart ? -1 : 1),
+            };
+            if (random.chance(0.8) && context.placement.claim(footprintOf(placement, manifoldSize)))
+                addManifold(context, placement, ceilingHeight - 0.6);
         }
         context.mesh.level('grating', frame.rect([0.2, size - 0.2], [size / 2 - 0.3, size / 2 + 0.3]), 0.005);
         for (let along = 3; along < size - 1; along += random.range(5, 7)) {

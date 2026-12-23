@@ -14,6 +14,7 @@ import {
     rectKeepout,
     trailKeepouts,
 } from '../../construction/elements/rock';
+import { addRockCutTomb, tombSize } from '../../construction/elements/rockCutTomb';
 import { addFern } from '../../construction/props/forestProps';
 import {
     addAnimalSkull,
@@ -37,12 +38,13 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf, distanceBetween, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
-import { rectAround } from '../../shared/rect';
+import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace } from './cave';
-import { askew, layTrails, randomTurns, type Trail } from './recipes';
+import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, type Trail } from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
 const companion: Partial<Record<MaterialKey, MaterialKey>> = {
@@ -698,6 +700,82 @@ const pictographWall: Archetype = {
 };
 
 /**
+ * Where a tomb's block fits between `trails`: against whichever side and however far along it the ways keep
+ * furthest off, as near the middle of that side as leaves them a body's width.
+ */
+const tombPlace = (
+    context: ChunkContext,
+    trails: readonly Trail[],
+): { frame: AxisFrame; front: number; across: number } => {
+    const { size } = context;
+    const points = pointsOf(trails);
+    const half = tombSize.width / 2;
+    const places = sides.flatMap((side) => {
+        const frame = axisFrameTowards(side);
+        return [10.8, 11.5, 12.2].flatMap((front) =>
+            Array.from({ length: 23 }, (_, step) => {
+                const across = 3.6 + step * 0.4;
+                const { x0, z0, x1, z1 } = frame.rect([front, front + tombSize.depth], [across - half, across + half]);
+                const clear = Math.min(
+                    1.3,
+                    ...points.map(([x, z]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))),
+                );
+                return { frame, front, across, clear, off: Math.abs(across - size / 2) };
+            }),
+        );
+    });
+    return places.sort((a, b) => b.clear - a.clear || a.off - b.off)[0];
+};
+
+/**
+ * A tomb front cut in the cliff over a court of sand, columns below and a broken pediment above, its door
+ * open on a bare chamber. Whoever carved it carved the canyon's own stone and left the rest of the wall wild.
+ */
+const tombFront: Archetype = {
+    zone: 'canyon',
+    label: 'Rock-cut tomb',
+    weight: 1.3,
+    build: (context) => {
+        const { random, size, placement } = context;
+        const radius = random.range(3, 3.4);
+        const hub: Vec2 = [size / 2, size / 2];
+        const trails = layTrails(context, hub, 0.75);
+        const { frame, front, across } = tombPlace(context, trails);
+        const half = tombSize.width / 2;
+        const block = frame.rect([front, front + tombSize.depth], [across - half, across + half]);
+        const forecourt = frame.rect([front - 1.5, front], [across - half + 0.4, across + half - 0.4]);
+        context.flatten(expandRect(block, 0.8));
+        context.flatten(expandRect(forecourt, 0.5));
+        context.flatten(rectAround(hub, radius));
+        placement.reserve(expandRect(block, 0.1));
+        placement.reserve(forecourt);
+        const feet = cutSlot(
+            context,
+            [
+                ...trailKeepouts(trails, 1.2),
+                discKeepout(hub, radius, true),
+                rectKeepout(forecourt, 0.1),
+                rectKeepout(block, -0.05),
+            ],
+            { minimum: 13 },
+        );
+        const [stone] = strataOf(context);
+        addRockCutTomb(
+            context,
+            { position: frame.point(front, across), turns: frame.facingAlong(-1), elevation: 0 },
+            { stone, floor: context.info.zone.materials.floor },
+        );
+        for (let each = random.integer(1, 3); each > 0; each--) {
+            const angle = random.range(0, Math.PI * 2);
+            const at = polar(hub, angle, radius - 0.8);
+            if (placement.claim(rectAround(at, 0.7))) addBoulder(context, at, random.range(0.3, 0.55), stone);
+        }
+        sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
+        beastAmong(context, 0.2);
+    },
+};
+
+/**
  * A dry fall: a chute worn pale down the cliff in two or three runs where a river once poured over the lip,
  * the court below it bare, a jam of driftwood and a skull left where the last pool dried.
  */
@@ -831,6 +909,7 @@ export const canyonArchetypes = {
     ladderSlot,
     hangingGarden,
     pictographWall,
+    tombFront,
     dryFall,
     ropeGorge,
     hoodooGarden,

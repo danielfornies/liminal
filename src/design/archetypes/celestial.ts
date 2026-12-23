@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addGardenBasin, addMarbleBed, addTabernacle } from '../../construction/elements/gardenPieces';
 import { addDome, addDomeRibs, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addClusteredPier } from '../../construction/elements/sacred';
 import {
@@ -31,6 +32,19 @@ const goldenGlow = (context: ChunkContext, count: number, height: number): void 
 /** Rings of gold inlaid in the marble floor round `center`, one for each pair of radii. */
 const inlayRings = (context: ChunkContext, center: [number, number], radii: [number, number][]): void => {
     for (const [inner, outer] of radii) context.mesh.disc('spireGold', center, [inner, outer], 0.012);
+};
+
+/** A gabled tabernacle of marble in each free corner of the room, its gilt niche turned to the middle. */
+const cornerTabernacles = (context: ChunkContext): void => {
+    const { size, placement } = context;
+    for (const x of [2.05, size - 2.05])
+        for (const z of [2.05, size - 2.05])
+            if (placement.claim(rectAround([x, z], 0.95), { ignoreCorners: true }))
+                addTabernacle(context, {
+                    position: [x, z],
+                    turns: 0,
+                    pose: { yaw: Math.atan2(size / 2 - x, size / 2 - z) },
+                });
 };
 
 /**
@@ -75,6 +89,15 @@ const spireStair: Archetype = {
         buildSpiralHall(context);
         const { size, placement } = context;
         const core = rectAround([size / 2, size / 2], 0.9);
+        inlayRings(
+            context,
+            [size / 2, size / 2],
+            [
+                [1.1, 1.25],
+                [6.6, 6.75],
+            ],
+        );
+        cornerTabernacles(context);
         if (placement.claim(core)) addLightColumn(context, [size / 2, size / 2], 0.7, context.ceilingHeight - 0.4);
         goldenGlow(context, 2, context.ceilingHeight - 0.5);
     },
@@ -159,12 +182,23 @@ const terraceGarden: Archetype = {
     label: 'Blossom garden',
     weight: 1.5,
     build: (context) => {
-        const { random, size } = context;
+        const { random, size, placement } = context;
         context.raiseCeiling(random.pick([7, 8]));
         const middle = size / 2;
         for (const radius of [3.2, 6])
             context.mesh.disc('spireGoldDeep', [middle, middle], [radius, radius + 0.12], 0.012);
-        const trees = random.integer(5, 8);
+        // Four beds of white marble quarter the garden, as a cloister garth or a paradise garden is quartered,
+        // round a basin where the walks cross.
+        if (placement.claim(rectAround([middle, middle], 1.3))) addGardenBasin(context, [middle, middle]);
+        for (const x of [middle - 3.7, middle + 3.7])
+            for (const z of [middle - 3.7, middle + 3.7])
+                if (placement.claim(rectAround([x, z], 1.7))) {
+                    addMarbleBed(context, [x, z], 1.5);
+                    context.withFrame({ position: [x, z], turns: 0, elevation: 0.45 }, () =>
+                        addBlossomTree(context, [0, 0], random.range(3.2, 4)),
+                    );
+                }
+        const trees = random.integer(0, 2);
         for (let tree = 0; tree < trees; tree++) {
             const spot = claimFreeSpot(context, random, [0.8, 0.8], { clearance: 1.2, margin: 1.5 });
             if (spot) addBlossomTree(context, spot, random.range(3.4, 4.6));
@@ -190,6 +224,15 @@ const reliquary: Archetype = {
             addReliquary(context, { position: [middle, middle], turns: frame.facingAcross(1) });
             context.addBeam(rectAround([middle, middle], 0.8), context.ceilingHeight, 'spireShaft');
         }
+        inlayRings(
+            context,
+            [middle, middle],
+            [
+                [1.9, 2.05],
+                [4.4, 4.55],
+            ],
+        );
+        cornerTabernacles(context);
         for (const side of [-1, 1]) {
             const [x, z] = frame.point(middle, middle + side * 3.2);
             if (placement.claim(rectAround([x, z], 1.4)))

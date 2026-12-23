@@ -37,7 +37,6 @@ import {
     askew,
     axisFrame,
     claimFreeSpot,
-    facadeWindows,
     fixtureState,
     gridCenters,
     preferredAxis,
@@ -593,14 +592,9 @@ const lonelyLamp = (context: ChunkContext): void => {
         );
 };
 
-const fieldLivingRoom = livingRoomIn('field', 0.8, (context) => {
-    for (const side of solidSides(context))
-        facadeWindows(context, side, { firstFloor: 1.2, storey: 2.8, spacing: 3.2, lit: 0.1 });
-    lonelyLamp(context);
-});
+const fieldLivingRoom = livingRoomIn('field', 0.8, lonelyLamp);
 
 const streetLivingRoom = livingRoomIn('street', 0.6, (context) => {
-    for (const side of solidSides(context)) facadeWindows(context, side, { lit: 0.12 });
     lonelyLamp(context);
     lonelyLamp(context);
 });

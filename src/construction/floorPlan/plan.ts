@@ -201,14 +201,42 @@ const connectRooms = (
 };
 
 /**
- * Hangs the plan's doors. Rooms nobody can reach are walled up. Then some rooms are locked, and some
+ * Walls up some of the rooms nobody passes through, on the odds `solid`, and takes away their doors. `rooms` come
+ * as they were reached, so going back through them meets a room behind another before the one in front.
+ */
+const wallUpRooms = (
+    grid: PlanGrid,
+    random: SeededRandom,
+    solid: number,
+    rooms: DraftRoom[],
+    doors: PlanDoor[],
+): DraftRoom[] => {
+    const kept = new Set(rooms);
+    for (const room of rooms.toReversed()) {
+        if ([...kept].some((other) => other.via === room.id) || !random.chance(solid)) continue;
+
+        kept.delete(room);
+        grid.fill(room.cells, spaces.sealed);
+        const elsewhere = (door: PlanDoor) => !door.spaces.includes(room.id);
+        doors.splice(0, doors.length, ...doors.filter(elsewhere));
+        for (const other of kept) other.doors = other.doors.filter(elsewhere);
+    }
+    return rooms.filter((room) => kept.has(room));
+};
+
+/**
+ * Hangs the plan's doors. Rooms nobody can reach are walled up, and some others with them. Then some rooms are locked, and some
  * neighbours get a door between them.
  */
 const hangDoors = (grid: PlanGrid, random: SeededRandom, rules: RoomRules, rooms: DraftRoom[]): PlanDoor[] => {
     const doors: PlanDoor[] = [];
     const reached = reachRooms(grid, random, rules, rooms, doors);
     for (const room of rooms) if (!reached.has(room.id)) grid.fill(room.cells, spaces.sealed);
-    const open = rooms.filter((room) => reached.has(room.id));
+    const byId = new Map(rooms.map((room) => [room.id, room]));
+    const inOrder = [...reached].flatMap((id) => byId.get(id) ?? []);
+    const open = rules.solid
+        ? wallUpRooms(grid, random, rules.solid, inOrder, doors)
+        : rooms.filter((room) => reached.has(room.id));
     const passedThrough = new Set(open.map((room) => room.via));
     for (const room of open) room.locked = !passedThrough.has(room.id) && random.chance(rules.locked);
     connectRooms(grid, random, rules, open, doors);

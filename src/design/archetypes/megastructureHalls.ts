@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling, addBacklitPanel, letDaylightIn } from '../../construction/elements/backlit';
 import { wallFrame } from '../../construction/elements/levels';
+import { addCableAnchor, addPortalGantry, addRakingPier, pierSize } from '../../construction/elements/megaPieces';
 import { addSlab } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { addCeilingBeams } from '../../construction/elements/vaults';
@@ -37,6 +38,7 @@ import {
     askew,
     axisFrame,
     claimFreeSpot,
+    footprintOf,
     gridCenters,
     preferredAxis,
     randomTurns,
@@ -251,6 +253,24 @@ const conveyorHall: Archetype = {
                 mesh.box('woodPanel', [x - 0.3, 0.03, z - 0.3], [x + 0.3, 0.45, z + 0.3]);
             }
         }
+        const gantryHeight = Math.min(ceilingHeight - 1, 4.4);
+        const [left, right] = [Math.max(1.2, lanes[0] - 1.9), Math.min(size - 1.2, lanes[lanes.length - 1] + 1.9)];
+        for (const along of [3.4, 8, size - 3.4]) {
+            const feet = [left, right].map((across) => rectAround(frame.point(along, across), 0.35));
+            if (!feet.every((foot) => context.placement.isFree(foot))) continue;
+
+            for (const foot of feet) context.placement.reserve(foot);
+            addPortalGantry(
+                context,
+                { position: frame.point(along, (left + right) / 2), turns: frame.axis === 'x' ? 1 : 0 },
+                right - left,
+                gantryHeight,
+            );
+        }
+        for (let stack = random.integer(2, 4); stack > 0; stack--) {
+            const spot = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5 });
+            if (spot) addCrateStack(context, anyWay(random, spot));
+        }
         // Overhead the belts climb in the dark on tie rods, laden with crates.
         const high = ceilingHeight - random.range(2.4, 3.2);
         const overhead = lanes.length > 1 ? 6 : random.pick([8, 11.5]);
@@ -328,6 +348,16 @@ const slabGallery: Archetype = {
                 mesh.tube('metalDark', [x, y + 0.9, z], [x, top, z], 0.04, 5);
             }
         }
+        // The piers that carry the slabs, in two ranks leaning away from the way through between them.
+        for (const side of [-1, 1] as const)
+            for (const along of [2.6, 6.2, size - 6.2, size - 2.6]) {
+                const placement: PropPlacement = {
+                    position: frame.point(along, size / 2 + side * 5.2),
+                    turns: frame.facingAcross(side === 1 ? -1 : 1),
+                };
+                if (context.placement.claim(footprintOf(placement, pierSize), { ignoreOpenEdges: true }))
+                    addRakingPier(context, placement, top - 1.6);
+            }
         const slits = highSlits(context, 1.3);
         if (!slits)
             addBacklitCeiling(context, rectOf(4, 4, size - 4, size - 4), top, {
@@ -485,6 +515,11 @@ const cableForest: Archetype = {
                 5,
             );
         }
+        for (const x of [4, size - 4])
+            for (const z of [4, size - 4]) {
+                const placement: PropPlacement = { position: [x, z], turns: z < size / 2 ? 0 : 2 };
+                if (context.placement.claim(rectAround([x, z], 1.1))) addCableAnchor(context, placement, ceilingHeight);
+            }
         for (let rope = random.integer(3, 6); rope > 0; rope--) {
             const y = ceilingHeight - random.range(1, 4);
             slungCable(
