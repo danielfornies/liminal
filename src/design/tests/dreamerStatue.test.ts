@@ -13,6 +13,7 @@ import {
     mayWarn,
     poseBehind,
     rememberAnswer,
+    stateFound,
     statueConfig,
     wearOf,
 } from '../dreamerStatue';
@@ -134,6 +135,28 @@ describe('how worn the statue is found', () => {
 
     test('is not at all for a walk begun before the answers were counted', () => {
         expect(wearOf(remembering({ behind: 4, nearness: 3, last: 'fled' }))).toBe(0);
+    });
+});
+
+describe('how the statue is found', () => {
+    test('shows how it was met: run from, stared at and passed by each break it elsewhere', () => {
+        expect(stateFound(freshStatue())).toEqual({ wear: 0, split: 0, gone: 0, mended: false });
+        expect(stateFound(answered('fled'))).toMatchObject({ wear: 1 / 3, split: 0, gone: 0 });
+        expect(stateFound(answered('stared', 'stared', 'stared'))).toMatchObject({ wear: 0, split: 2, gone: 0 });
+        expect(stateFound(answered('passed'))).toMatchObject({ gone: 0 });
+        expect(stateFound(answered('passed', 'passed', 'passed', 'passed'))).toMatchObject({ wear: 0, gone: 2 });
+    });
+
+    test('mends a step of each with a kindness, and is drawn together once nothing is left to mend', () => {
+        expect(stateFound(answered('approached'))).toMatchObject({ mended: true });
+        expect(stateFound(answered('stared', 'stared', 'rested'))).toMatchObject({ split: 1, mended: false });
+        expect(stateFound(answered('fled', 'approached'))).toMatchObject({ wear: 0, mended: false });
+        expect(stateFound(answered('fled', 'approached', 'held'))).toMatchObject({ wear: 0, mended: true });
+    });
+
+    test('is whole the last time, whatever it had been through', () => {
+        const parted = { ...answered('stared', 'stared', 'passed', 'passed', 'passed'), unburdened: true } as const;
+        expect(stateFound(parted)).toEqual({ wear: 0 });
     });
 });
 

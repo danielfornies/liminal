@@ -2,10 +2,12 @@ import { Box3, Frustum, Matrix4, type Mesh, type Object3D, type PerspectiveCamer
 import { meshFrom } from '../construction/buildChunk';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
-import { type DreamerState, dreamerName, dreamerStone } from '../construction/props/dreamer/statue';
+import type { DreamerState } from '../construction/props/dreamer/slips';
+import { dreamerEyes, dreamerName, dreamerStone } from '../construction/props/dreamer/statue';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { Standing } from '../types/statue';
+import type { StatueEyes } from './StatueEyes';
 
 /** How far out the statue reaches from where it stands, with an arm held out, and how tall it is, in metres. */
 export const statueReach = 1.1;
@@ -37,6 +39,7 @@ export class StatueFigure {
     private readonly box = new Box3();
     private readonly point = new Vector3();
     private readonly look = new Vector3();
+    private eyesWarmed?: Promise<void>;
 
     constructor(
         private readonly scene: Scene,
@@ -45,6 +48,8 @@ export class StatueFigure {
         private readonly warm: (mesh: Object3D) => Promise<void>,
         /** The mesh layer it is drawn on, where that is not the one everything is on. */
         private readonly layer = 0,
+        /** The points of light in its face, drawn wherever it stands. */
+        private readonly eyes?: StatueEyes,
     ) {}
 
     /** Has the statue carved in each of `poses`, as `stateOf` has it, and lets go of any other but the one that stands. */
@@ -65,7 +70,9 @@ export class StatueFigure {
         if (!carving?.mesh || carving.compiling) return;
 
         carving.compiling = true;
+        if (this.eyes) this.eyesWarmed ??= this.warm(this.eyes.group);
         await this.warm(carving.mesh);
+        await this.eyesWarmed;
         carving.ready = true;
     }
 
@@ -98,6 +105,10 @@ export class StatueFigure {
         mesh.position.set(...feet);
         mesh.rotation.set(0, turn, 0);
         mesh.updateMatrix();
+        if (this.eyes) {
+            this.eyes.settle(dreamerEyes(pose, state));
+            mesh.add(this.eyes.group);
+        }
         mesh.updateMatrixWorld(true);
         this.scene.add(mesh);
         this.shown = name;

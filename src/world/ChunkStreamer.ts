@@ -11,7 +11,7 @@ import {
 import type { Drawing, DrawRequest } from '../construction/chunkWorker';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
-import type { DreamerState } from '../construction/props/dreamer/statue';
+import type { DreamerState } from '../construction/props/dreamer/slips';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';

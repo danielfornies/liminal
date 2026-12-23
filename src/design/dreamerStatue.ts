@@ -1,4 +1,5 @@
 import type { DreamerPose } from '../construction/props/dreamer/poses';
+import { type DreamerState, goneSteps, splitSteps } from '../construction/props/dreamer/slips';
 import { clamp } from '../shared/math';
 import type { StatueAnswer, StatueMemory } from '../types/statue';
 
@@ -127,6 +128,22 @@ export const statueConfig = {
     answers: { seen: 0.25, sight: 13, approach: 2.4, flight: 6, rest: 6, middle: 0.3, stare: 5 },
     /** At least how many times it was found by someone it stays outside from at the end (see {@link isEstranged}). */
     estranged: { found: 2 },
+    /**
+     * Two points of light where its eyes would be, only where it stands in the dark. `dark` and `lit` are the light on
+     * it at which they are open and gone, as lamps, sky and the place's exposure make it. They take `opens` seconds to
+     * come and `closes` to go. Each is `radius` metres, and never less than `least` of its distance from the eye. Their
+     * `glow` is weakest in the black, as the eye opens up to it.
+     */
+    eyes: {
+        dark: 0.3,
+        lit: 0.75,
+        opens: 2.5,
+        closes: 0.35,
+        radius: 0.004,
+        least: 0.0012,
+        color: 0xe4ece6,
+        glow: { black: 1.3, dim: 3.1 },
+    },
     /** For trying it out: seconds before it first comes, and between its comings. */
     trial: { settle: 5, rest: [6, 9] as [number, number] },
 } as const;
@@ -276,6 +293,9 @@ const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((
 const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
     kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
 
+/** How many times it is passed by before any of it is missing: anyone may walk past once. */
+const passesForgiven = 1;
+
 /** How many times it is run from before it is worn as far as it goes. */
 const flightsToWear = 3;
 
@@ -290,6 +310,24 @@ export const wearOf = ({ last, answers = {}, unburdened }: StatueMemory): number
     const { fled = 0 } = answers;
     const flights = last === 'fled' ? fled : Math.min(fled, flightsToWear);
     return clamp(flights - kindnessOf(answers), 0, flightsToWear) / flightsToWear;
+};
+
+/**
+ * How it is found, which says how it was met. Running from it takes its body apart (see {@link wearOf}), staring at it
+ * opens its head, and walking past it time after time leaves part of it missing. A kindness mends a step of each, and
+ * once nothing is left to mend, draws it together. The last time, its coat put off, it is whole whatever it had been
+ * through.
+ */
+export const stateFound = (memory: StatueMemory): DreamerState => {
+    const wear = wearOf(memory);
+    if (memory.unburdened) return { wear };
+
+    const { answers = {} } = memory;
+    const kindness = kindnessOf(answers);
+    const split = clamp((answers.stared ?? 0) - kindness, 0, splitSteps);
+    const gone = clamp((answers.passed ?? 0) - passesForgiven - kindness, 0, goneSteps);
+    const mended = kindness > (answers.fled ?? 0) && !wear && !split && !gone;
+    return { wear, split, gone, mended };
 };
 
 /**

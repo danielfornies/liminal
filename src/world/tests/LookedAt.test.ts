@@ -19,7 +19,7 @@ const row = ({ walls = [] as Collider[], thing = [24, 8] as [number, number], ra
     const physics = new WorldPhysics({ around: () => [chunk as never], chunkAt: () => chunk as never });
     const world: LookingWorld = {
         physics,
-        around: () => [{ doors: [], seats: [] }],
+        around: () => [{ doors: [], seats: [], fixtures: [] }],
         builtZone: () => 'gallery',
         wayOn: ({ x }) => (x < 3 ? { side: 'e', shape: { kind: 'open' }, height: 0 } : undefined),
         inSight: () => true,

@@ -1,3 +1,4 @@
+import type { DreamerState } from '../construction/props/dreamer/slips';
 import { archetypes } from '../design/archetypes';
 import { dreamerConfig, fleeingOf, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { moodOf } from '../design/moods';
@@ -22,7 +23,7 @@ export type HudState = {
     architect: boolean;
     dreamer: Dreamer;
     reactions: LearntReactions;
-    statue: StatueMemory & { standing: boolean; wear: number };
+    statue: StatueMemory & { standing: boolean; found: DreamerState };
 };
 
 /** How many of `items` have `answer`, as `"<count> <answer>"`. */
@@ -110,10 +111,10 @@ const statueLine = ({
     answers,
     nearness,
     last,
-    wear,
+    found: { wear = 0, split = 0, gone = 0, mended },
     standing,
 }: HudState['statue']): string =>
-    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''}${answers?.joined ? ', joined on its bench' : ''}${retraced ? ', where they stood' : ''}${wentFirst ? ', at a door' : ''}${offered ? `, its hand out${answers?.held ? ' and taken' : ''}` : ''}${unburdened ? ', a last time' : ''} · nearness ${nearness} · worn ${Math.round(wear * 3)}/3 · ${last ?? 'not met'}`;
+    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''}${answers?.joined ? ', joined on its bench' : ''}${retraced ? ', where they stood' : ''}${wentFirst ? ', at a door' : ''}${offered ? `, its hand out${answers?.held ? ' and taken' : ''}` : ''}${unburdened ? ', a last time' : ''} · nearness ${nearness} · worn ${Math.round(wear * 3)}/3, split ${split}/2, gone ${gone}/2${mended ? ', mended' : ''} · ${last ?? 'not met'}`;
 
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you

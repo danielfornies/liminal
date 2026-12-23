@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { faceStone } from '../props/dreamer/head';
+import { headFrame } from '../props/dreamer/frames';
+import { faceStone, headStones } from '../props/dreamer/head';
 import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/poses';
-import { wearStep } from '../props/dreamer/slips';
-import { type DreamerState, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
-import { meshStones, type Stone, slipped, stoneOf } from '../props/dreamer/stone';
+import { type DreamerState, driftOf, slipsOf, wearStep } from '../props/dreamer/slips';
+import { dreamerEyes, dreamerName, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
+import { meshStones, reachThrough, type Stone, slipped, stoneOf } from '../props/dreamer/stone';
+import { minus, times } from '../props/figures';
 import type { WeldedGeometry } from '../weld';
 
 /** The most triangles the statue may take: about a quarter of what a whole chunk may. */
@@ -13,6 +15,10 @@ const cornersOf = ({ corners: { positions } }: WeldedGeometry): number[][] =>
     Array.from({ length: positions.length / 3 }, (_, index) => [...positions.subarray(index * 3, index * 3 + 3)]);
 
 const statueIn = (pose: DreamerPose, state?: DreamerState) => cornersOf(dreamerStatue(pose, state));
+
+/** The corners between two heights. */
+const meshSlice = (corners: readonly number[][], [low, high]: readonly [number, number]): number[][] =>
+    corners.filter(([, y]) => y > low && y < high);
 
 /** The corner that lies furthest along `axis`, on the side of `sign`. */
 const furthest = (corners: readonly number[][], axis: number, sign: 1 | -1): number[] =>
@@ -70,10 +76,11 @@ const mainPoses = [
     'unburdened',
 ] as const satisfies readonly DreamerPose[];
 
-const states = { 'without its coat': { bare: true }, 'come apart': { wear: 1 } } as const satisfies Record<
-    string,
-    DreamerState
->;
+const states = {
+    'without its coat': { bare: true },
+    'come apart': { wear: 1 },
+    'broken every way': { wear: 1, split: 2, gone: 2 },
+} as const satisfies Record<string, DreamerState>;
 
 describe.each(Object.entries(states))('the statue %s', (_, state) => {
     test.each(mainPoses)('stands on the floor %s, whole and within its triangles', (pose) => {
@@ -82,7 +89,7 @@ describe.each(Object.entries(states))('the statue %s', (_, state) => {
         expect(corners.flat().every(Number.isFinite)).toBe(true);
         expect(statue.indices.length / 3).toBeLessThan(mostTriangles);
         expect(Math.abs(furthest(corners, 1, -1)[1])).toBeLessThan(0.04);
-        expect(furthest(corners, 1, 1)[1]).toBeLessThan(2.05);
+        expect(furthest(corners, 1, 1)[1]).toBeLessThan(2.12);
     });
 });
 
@@ -104,6 +111,46 @@ describe('the statue as it changes', () => {
         expect([...widths].sort((a, b) => a - b)).toEqual(widths);
         expect(widths[3]).toBeGreaterThan(widths[0] + 0.1);
         expect(dreamerStatue('waiting', { wear: 1 }).slot.material).toBe(dreamerStone);
+    });
+
+    test('breaks where it was hurt: its head opens when stared at, and its waist goes missing when passed by', () => {
+        const height = (state?: DreamerState) => furthest(statueIn('waiting', state), 1, 1)[1];
+        expect(height({ split: 1 })).toBeGreaterThan(height() + 0.02);
+        expect(height({ split: 2 })).toBeGreaterThan(height({ split: 1 }) + 0.02);
+        const trunkAt = (y: number, state?: DreamerState) =>
+            meshSlice(statueIn('waiting', state), [y - 0.012, y + 0.012]).filter(([x]) => Math.abs(x) < 0.13).length;
+        const waist = [1.1, 1.12].map((y) => trunkAt(y, { gone: 2 }));
+        expect(waist).toEqual([0, 0]);
+    });
+
+    test('is drawn together by kindness, though never quite', () => {
+        const mended = dreamerStatue('waiting', { mended: true });
+        expect(mended).not.toEqual(dreamerStatue('waiting'));
+        expect(widestAtThigh({ mended: true })).toBeLessThanOrEqual(widestAtThigh());
+    });
+
+    test('has a name of its own for every shape', () => {
+        const names = [{}, { mended: true }, { wear: 1 }, { split: 1 }, { split: 2 }, { gone: 1 }, { bare: true }].map(
+            (state) => dreamerName('waiting', state),
+        );
+        expect(new Set(names).size).toBe(names.length);
+        expect(dreamerName('waiting', { wear: 0, split: 0, gone: 0, mended: false })).toBe(dreamerName('waiting'));
+    });
+
+    test.each(dreamerPoses)('would have its eyes level with nothing of its head before them %s', (pose) => {
+        const body = dreamerBody(pose);
+        const at = headFrame(body);
+        const ahead = minus(at(0, 0, 1), at(0, 0, 0));
+        for (const state of [{}, { mended: true }, { wear: 0.67 }, { wear: 1 }, { split: 2 }, { wear: 1, split: 2 }]) {
+            const [right, left] = dreamerEyes(pose, state);
+            expect(left[1]).toBeCloseTo(right[1], 6);
+            expect(Math.hypot(left[0] - right[0], left[2] - right[2])).toBeCloseTo(0.066, 3);
+
+            const pieces = slipsOf(body, driftOf(state)).reduce(slipped, headStones(body));
+            for (const eye of [right, left])
+                for (const piece of pieces)
+                    expect(reachThrough(piece, times(eye, 1 / 1.03), ahead) ?? -1).toBeLessThan(0);
+        }
     });
 
     test('keeps a hand that says something where it was, however far apart it comes', () => {

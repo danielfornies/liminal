@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { statueConfig } from '../../design/dreamerStatue';
 import type { Vec3 } from '../../types/geometry';
-import type { Seat } from '../../types/world';
+import type { LightFixture, Seat } from '../../types/world';
 import { type Staying, StoodPlaces } from '../StoodPlaces';
 import type { StatueWorld } from '../statuePlaces';
 import { placeWhereStood } from '../statuePlaces';
@@ -17,12 +17,12 @@ const walker = () => {
 };
 
 /** An empty floor of one room, with a wall before anything nearer than `wall` to its far side, and `seats` on it. */
-const floor = (wall = 100, seats: Seat[] = []): StatueWorld => ({
+const floor = (wall = 100, seats: Seat[] = [], fixtures: LightFixture[] = []): StatueWorld => ({
     physics: {
         floorAt: () => ({ height: 0 }) as ReturnType<StatueWorld['physics']['floorAt']>,
         isAnyBlocked: (points, _feet, _height, radius = 0) => points.some(([, z]) => z + radius > wall),
     },
-    around: () => [{ doors: [], seats }],
+    around: () => [{ doors: [], seats, fixtures }],
     builtZone: () => 'gallery',
     wayOn: () => undefined,
     inSight: () => true,
@@ -65,6 +65,20 @@ describe('the statue where they stood', () => {
         expect(Math.cos(found?.standing.turn ?? 0)).toBeCloseTo(1);
         expect(placeWhereStood(floor(8.8), [place], [8, 0, 1])?.standing.feet[2]).toBeCloseTo(7.4);
         expect(placeWhereStood(floor(), [place], [8, 0, 7])).toBeUndefined();
+    });
+
+    test('steps back from a low lamp, which would shine out of its stone, and not from one high over it', () => {
+        const place = { feet: [8, 0, 8] as Vec3, yaw: Math.PI };
+        const lampAt = (height: number): LightFixture => ({
+            position: [8, height, 8.5],
+            color: 0xffffff,
+            candela: 1,
+            behavior: { kind: 'steady' },
+        });
+        const stands = (height: number) =>
+            placeWhereStood(floor(100, [], [lampAt(height)]), [place], [8, 0, 1])?.standing.feet[2];
+        expect(stands(1.2)).toBeCloseTo(7.4);
+        expect(stands(6)).toBeCloseTo(8);
     });
 
     test('sits where they sat, on the seat they sat on', () => {

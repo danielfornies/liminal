@@ -1,5 +1,5 @@
 import { type DreamerPose, dreamerPoses } from '../construction/props/dreamer/poses';
-import type { DreamerState } from '../construction/props/dreamer/statue';
+import type { DreamerState } from '../construction/props/dreamer/slips';
 import {
     comesNext,
     distanceBehind,
@@ -18,9 +18,9 @@ import {
     parting,
     poseBehind,
     rememberAnswer,
+    stateFound,
     statueConfig,
     warding,
-    wearOf,
 } from '../design/dreamerStatue';
 import { lookedAtConfig, lookingPose, mayLook } from '../design/lookedAt';
 import { worldConfig } from '../design/worldConfig';
@@ -111,27 +111,32 @@ const isOccasion = (where: StatueTrial['where'] | undefined): where is OccasionK
 const poseOf = { warning: warding, parting } as const satisfies Record<Meeting, DreamerPose>;
 
 /**
- * For trying it out: where it always comes, soon and as often as it can, and how it stands and how worn, if always one
- * way. `looking` is before anything worth a look on the way, and `hand` is holding out its hand.
+ * For trying it out: where it always comes, soon and as often as it can, and how it stands and what has become of it, if
+ * always one way. `looking` is before anything worth a look on the way, and `hand` is holding out its hand.
  */
-export type StatueTrial = { where: Whereabouts | 'looking' | 'hand'; pose?: DreamerPose; wear?: number };
+export type StatueTrial = { where: Whereabouts | 'looking' | 'hand'; pose?: DreamerPose; state?: DreamerState };
 
 /** The places a trial word may name. */
 const trialPlaces = ['behind', 'ahead', 'beside', 'warning', 'parting', 'looking', 'hand', ...occasionKinds] as const;
 
+/** What has become of it, as a trial names it: `kind`, or the steps it is run from, stared at and passed by. */
+const trialState = (word: string): DreamerState => {
+    const [wear, split = 0, gone = 0] = [...word].map(Number);
+    return word === 'kind' ? { mended: true } : { wear: wear / 3, split, gone };
+};
+
 /**
- * The trial a word asks for: `behind`, `ahead`, `beside`, `warning`, `parting`, `looking`, `hand`,
- * `stood`, `door`, or a pose to come in from behind, and
- * after a colon how many thirds worn, as in `behind:2`; none for any other.
+ * The trial a word asks for: one of `trialPlaces`, or a pose to come in from behind, and after a colon what has become of
+ * it, as in `behind:2`, `behind:312` or `behind:kind` (see {@link trialState}); none for any other.
  */
 export const statueTrialOf = (word: string | null): StatueTrial | undefined => {
-    const [, named, thirds] = word?.match(/^(\w+)(?::([0-3]))?$/) ?? [];
-    const worn = thirds ? { wear: Number(thirds) / 3 } : {};
+    const [, named, state] = word?.match(/^(\w+)(?::(kind|[0-3](?:[0-2][0-2])?))?$/) ?? [];
+    const found = state ? { state: trialState(state) } : {};
     const where = trialPlaces.find((each) => each === named);
-    if (where) return { where, ...worn };
+    if (where) return { where, ...found };
 
     const pose = dreamerPoses.find((each) => each === named);
-    return pose && { where: 'behind', pose, ...worn };
+    return pose && { where: 'behind', pose, ...found };
 };
 
 /** The statue as it stands now, and what the player has made of it so far. */
@@ -206,7 +211,7 @@ export class DreamerStatue {
 
     /** What the dreamer has made of it. It follows from what it remembers, which changes only as it goes. */
     private readonly stateOf = (pose: DreamerPose): DreamerState =>
-        pose === parting ? { bare: true } : { wear: this.trial?.wear ?? wearOf(this.memory) };
+        pose === parting ? { bare: true } : (this.trial?.state ?? stateFound(this.memory));
 
     update(state: StatueState): void {
         if (!state.active) {

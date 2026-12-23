@@ -1,6 +1,6 @@
 import type { DreamerPose } from '../construction/props/dreamer/poses';
-import type { DreamerState } from '../construction/props/dreamer/statue';
-import { inGlassConfig, wearOf } from '../design/dreamerStatue';
+import type { DreamerState } from '../construction/props/dreamer/slips';
+import { inGlassConfig, stateFound } from '../design/dreamerStatue';
 import { distanceBetween } from '../shared/geometry';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { GlassPlace, Standing, StatueMemory } from '../types/statue';
@@ -79,7 +79,7 @@ export class InTheGlass {
         return this.place;
     }
 
-    private readonly stateOf = (): DreamerState => ({ wear: wearOf(this.memory) });
+    private readonly stateOf = (): DreamerState => stateFound(this.memory);
 
     update({ deltaSeconds, active, place, elsewhere, eye, yaw }: InGlassState): void {
         if (!active) return;

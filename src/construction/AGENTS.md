@@ -605,8 +605,10 @@ none of its poses are among those the world's own statues pick from (`figures.ts
 - **Hands** (`hand.ts`) take a gesture, the way the fingers run and the way the palm faces. They are a little
   bigger than life, so a gesture reads across a dim room. Feet are in `foot.ts`. Both are solids, meshed finely.
 - **The head** (`head.ts`) is a hood round a blank face of two great planes, one looking ahead and one away. **Never
-  give it eyes, a nose or a mouth.** What it feels shows in the tilt of its head, its shoulders and its hands, so a
-  pose has to say it all.
+  carve eyes, a nose or a mouth into it.** In the dark alone, two points of light show where eyes would be
+  (`dreamerEyes`, lit by `rendering/StatueEyes.ts`), level with the floor and just clear of the foremost piece of the
+  face, so that the gaze stays whole while the head does not. What it feels shows in the tilt of its head, its
+  shoulders and its hands, so a pose has to say it all.
 - **The coat** (`coat.ts`) hangs open to the knee in great folds, pushed out by a leg that strides, and lies along each
   thigh when it sits or crouches. Its studs, half belt, pocket flaps and cuff straps are what it is known by.
 - **The same coat, empty** (`hangingCoat.ts`), hangs in dark cloth from the stand by the front door of the
@@ -615,18 +617,21 @@ none of its poses are among those the world's own statues pick from (`figures.ts
 - **Under the coat** (`clothes.ts`) are a hooded sweatshirt and straight trousers, turned up over the ankles. Nothing on
   them carries a mark or a word.
 
-Two things can have become of it, as `DreamerState` says. Any pose takes either, or both:
+**Where it is broken says how it was met.** `DreamerState` (`slips.ts`) holds what has become of it, any of it together,
+in any pose:
 
-- **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, **and is in one piece**: every cut
-  has closed to a seam. `unburdened` is the pose made for it: arms loose, palms turned forward, as someone who has set
-  something down.
-- **`wear`, from 0 to 1: it has come further apart** (`slips.ts`). It comes in three steps, so there are only ever three
-  more meshes of a pose, each told from the last across a dim room:
+- **`wear`, from 0 to 1: run from, its body comes apart**, in three steps, each told from the last across a dim room:
   - first its head and chest slide further, and a slab below the waist is drawn out sideways, like a drawer;
   - then a second slab comes out at the shoulders, and a forearm that hangs at rest leaves its elbow;
-  - at the last the cut across its chest stands open too.
+  - at the last the cut across its chest stands wide open, and a slab through its shins is drawn out the other way.
+- **`split`, 1 or 2: stared at, its head opens.** The crown lifts off its brow, then a slice of its cheek slides out.
+- **`gone`, 1 or 2: passed by, its waist is missing**, and what is above it hangs over the gap.
+- **`mended`: met kindly, it is drawn together**, its cuts still showing.
+- **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, and where nothing has broken it
+  since, **in one piece**: every cut has closed to a seam. `unburdened` is the pose made for it: arms loose, palms turned
+  forward, as someone who has set something down.
 
-A slip cuts the stones of some parts along a plane and slides what lies past it (`slipped`). **A hand and its forearm
+A slip cuts the stones of some parts along a plane and slides what lies past it, or takes it away (`slipped`). **A hand and its forearm
 never slip**, for a hand may be on a door, a wall or a face. The stone and the figure stay the same at every step, so it
 is always known for the same person.
 

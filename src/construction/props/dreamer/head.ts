@@ -1,8 +1,8 @@
 import type { Vec3 } from '../../../types/geometry';
-import { plus, times } from '../figures';
+import { minus, plus, times, unit } from '../figures';
 import { bar, headFrame, trunkFrame } from './frames';
 import type { DreamerBody } from './poses';
-import { type Stone, stoneOf } from './stone';
+import { reachThrough, type Slip, type Stone, slipped, stoneOf } from './stone';
 
 /** The statue's head: a neck, a blank face of two great planes and the hood drawn up round it. */
 
@@ -115,6 +115,41 @@ export const headStones = (body: DreamerBody): Stone[] => {
         5,
     );
     return [neck, faceStone(body), ...hoodStones(body)];
+};
+
+/**
+ * Where two eyes would be: how far either side of their middle, how far up the head, how far off the stone, and how much
+ * is left free beside them.
+ */
+const eyes = { apart: 0.032, up: 0.012, off: 0.004, free: 0.008 } as const;
+/** How far to its right the two may move together, from where a slipped hood would cover one: the first that will do. */
+const eyeShifts = [0, 0.004, 0.008, 0.012, 0.016, 0.02] as const;
+
+/**
+ * Where two eyes would be, on a head cut by `slips`: side by side and level with the floor however the head leans or has
+ * slid apart, both as far out as the foremost piece of the face, and clear of the hood.
+ */
+export const eyePoints = (body: DreamerBody, slips: readonly Slip[]): Vec3[] => {
+    const at = headFrame(body);
+    const middle = at(0, eyes.up, 0);
+    const ahead = minus(at(0, 0, 1), at(0, 0, 0));
+    const across = unit([ahead[2], 0, -ahead[0]]);
+    const furthestOut = (stones: readonly Stone[], asides: readonly number[]): number =>
+        Math.max(
+            ...asides.flatMap((aside) =>
+                stones.map((stone) => reachThrough(stone, plus(middle, times(across, aside)), ahead) ?? 0),
+            ),
+        );
+    const face = slips.reduce(slipped, [faceStone(body)]);
+    const hood = slips.reduce(slipped, hoodStones(body));
+    const placed = eyeShifts.map((shift) => {
+        const asides = [-eyes.apart - shift, eyes.apart - shift];
+        const edges = [asides[0] - eyes.free, ...asides, asides[1] + eyes.free];
+        const out = furthestOut(face, asides) + eyes.off;
+        return { asides, out, isClear: furthestOut(hood, edges) < out };
+    });
+    const { asides, out } = placed.find(({ isClear }) => isClear) ?? placed[0];
+    return asides.map((aside) => plus(plus(middle, times(across, aside)), times(ahead, out)));
 };
 
 /** The folds the foot of the hood lies in, as points of the trunk. */

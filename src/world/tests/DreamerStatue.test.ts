@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { DreamerPose } from '../../construction/props/dreamer/poses';
-import { type DreamerState, dreamerName } from '../../construction/props/dreamer/statue';
+import type { DreamerState } from '../../construction/props/dreamer/slips';
+import { dreamerName } from '../../construction/props/dreamer/statue';
 import { freshStatue, type OccasionKind, statueConfig } from '../../design/dreamerStatue';
 import { lookedAtConfig } from '../../design/lookedAt';
 import type { DarkAdvance } from '../../types/followingDark';
@@ -586,8 +587,18 @@ describe('statueTrialOf', () => {
         expect(statueTrialOf('warning')).toEqual({ where: 'warning' });
         expect(statueTrialOf('looming')).toEqual({ where: 'behind', pose: 'looming' });
         expect(statueTrialOf('parting')).toEqual({ where: 'parting' });
-        expect(statueTrialOf('behind:2')).toEqual({ where: 'behind', wear: 2 / 3 });
-        expect(statueTrialOf('stopping:3')).toEqual({ where: 'behind', pose: 'stopping', wear: 1 });
+        expect(statueTrialOf('behind:2')).toEqual({
+            where: 'behind',
+            state: { wear: 2 / 3, split: 0, gone: 0 },
+        });
+        expect(statueTrialOf('stopping:3')).toEqual({
+            where: 'behind',
+            pose: 'stopping',
+            state: { wear: 1, split: 0, gone: 0 },
+        });
+        expect(statueTrialOf('behind:312')).toEqual({ where: 'behind', state: { wear: 1, split: 1, gone: 2 } });
+        expect(statueTrialOf('behind:kind')).toEqual({ where: 'behind', state: { mended: true } });
+        expect(statueTrialOf('behind:31')).toBeUndefined();
         expect(statueTrialOf('behind:4')).toBeUndefined();
         expect(statueTrialOf('dancing')).toBeUndefined();
         expect(statueTrialOf(null)).toBeUndefined();

@@ -203,6 +203,10 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), echo: estranged }).echo).toEqual(estranged);
         expect(parseSave({ ...emptySave(), echo: { ...estranged, estranged: 'yes' } }).echo).toEqual({ tones: [] });
         expect(parseSave({ ...emptySave(), echo: { ...estranged, worn: 1 / 3 } }).echo?.worn).toBe(1 / 3);
+        expect(parseSave({ ...emptySave(), echo: { ...estranged, split: 2, gone: 1 } }).echo).toMatchObject({
+            split: 2,
+            gone: 1,
+        });
         expect(parseSave({ ...emptySave(), echo: { ...estranged, worn: 'very' } }).echo).toEqual(estranged);
         const kept = { kind: 'animal', species: 'horse' };
         expect(parseSave({ ...emptySave(), echo: { tones: [], ways: 'kept', kept } }).echo).toEqual({

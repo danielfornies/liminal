@@ -165,6 +165,7 @@ const addWindow = (context: ChunkContext, wall: number, half: number): void => {
 /** The garden and the window onto it, in the house's east wall at `wall`, `half` as thick each way. */
 export const addGarden = (context: ChunkContext, wall: number, half: number): void => {
     const { mesh, ceilingHeight } = context;
+    const { echo } = context.info;
     const west = wall + half;
     addWindow(context, wall, half);
     const garden = rectOf(west, 16 - edge, edge, edge);
@@ -176,7 +177,7 @@ export const addGarden = (context: ChunkContext, wall: number, half: number): vo
         mesh.sculpture('clippedHedge', 'houseGarden:hedge', 0.16, () => hedgeSolid(west));
         mesh.withFrame(
             { position: watcher.position, turns: 0, pose: { yaw: watcher.yaw } },
-            () => drawDreamerStatue(mesh, watcher.pose, { wear: context.info.echo?.worn }),
+            () => drawDreamerStatue(mesh, watcher.pose, { wear: echo?.worn, split: echo?.split, gone: echo?.gone }),
             lawnHeight,
         );
     });

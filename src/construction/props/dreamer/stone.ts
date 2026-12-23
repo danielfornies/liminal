@@ -127,8 +127,8 @@ export const movedStone = (stone: Stone, by: Vec3): Stone => ({
     planes: stone.planes.map(({ facing, reach }) => ({ facing, reach: reach + dot(facing, by) })),
 });
 
-/** A cut through the statue: all of `parts` past `from`, and short of `to` if given, slides `by`. */
-export type Slip = { parts: readonly Part[]; from: Plane; to?: Plane; by: Vec3 };
+/** A cut through the statue: all of `parts` past `from`, and short of `to` if given, slides `by`, or is `gone`. */
+export type Slip = { parts: readonly Part[]; from: Plane; to?: Plane; by: Vec3 | 'gone' };
 
 /** The stones once cut and slid. A stone the cut only grazes stays in one piece. */
 export const slipped = (stones: readonly Stone[], { parts, from, to, by }: Slip): Stone[] => {
@@ -143,8 +143,22 @@ export const slipped = (stones: readonly Stone[], { parts, from, to, by }: Slip)
         if (!slid) return [stone];
 
         const rest = [within(stone, from), to && within(beyond, { facing: times(to.facing, -1), reach: -to.reach })];
-        return [movedStone(slid, by), ...rest.filter((piece) => piece !== undefined)];
+        return [...(by === 'gone' ? [] : [movedStone(slid, by)]), ...rest.filter((piece) => piece !== undefined)];
     });
+};
+
+/** How far from `from` along `way` a line comes out of a stone, or nothing where it misses it. */
+export const reachThrough = ({ planes }: Stone, from: Vec3, way: Vec3): number | undefined => {
+    let [enters, leaves] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+    for (const { facing, reach } of planes) {
+        const lean = dot(way, facing);
+        const left = reach - dot(from, facing);
+        if (Math.abs(lean) < 1e-6) {
+            if (left < 0) return undefined;
+        } else if (lean > 0) leaves = Math.min(leaves, left / lean);
+        else enters = Math.max(enters, left / lean);
+    }
+    return enters < leaves ? leaves : undefined;
 };
 
 /** The triangles of `stones`, their edges bevelled and every plane of them flat. */

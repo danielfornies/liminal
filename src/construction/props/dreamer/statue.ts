@@ -1,15 +1,16 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
+import type { Vec3 } from '../../../types/geometry';
 import { MeshBatcher } from '../../MeshBatcher';
 import { type WeldedGeometry, welded } from '../../weld';
-import { plus } from '../figures';
+import { plus, times } from '../figures';
 import { sweatshirtFront, sweatshirtStones, trouserStones } from './clothes';
 import { coatStones } from './coat';
 import { footSolid } from './foot';
 import { handSolid } from './hand';
-import { cowlStones, headStones } from './head';
+import { cowlStones, eyePoints, headStones } from './head';
 import { type DreamerBody, type DreamerPose, dreamerBody } from './poses';
-import { driftOf, loosened, slipsOf, wearStep } from './slips';
-import { meshStones, type Stone, slipped } from './stone';
+import { type DreamerState, driftOf, loosened, slipsOf, stateName } from './slips';
+import { meshStones, type Slip, type Stone, slipped } from './stone';
 
 /** The stone the statue of the dreamer is cut from. */
 export const dreamerStone: MaterialKey = 'honedSlate';
@@ -22,13 +23,26 @@ const bareStature = 1.005;
 /** The cubes its hands and feet are meshed with, in metres: fine, as they are all of it that looks alive. */
 const cells = { hand: 0.0058, foot: 0.006 } as const;
 
-/** How the statue has changed since it was carved: `bare`, its coat put off; `wear`, how far it has come apart, 0 to 1. */
-export type DreamerState = { bare?: boolean; wear?: number };
-
 /** A name for the statue in `pose` and `state` that says everything that shapes it. */
-export const dreamerName = (pose: DreamerPose, { bare = false, wear = 0 }: DreamerState = {}): string => {
-    const step = wearStep(wear);
-    return `dreamer:${pose}${bare ? ':bare' : ''}${step ? `:worn${step}` : ''}`;
+export const dreamerName = (pose: DreamerPose, state: DreamerState = {}): string =>
+    `dreamer:${pose}${stateName(state)}`;
+
+/** Its body in `pose` and `state`, and the cuts through it. */
+const cutBody = (pose: DreamerPose, state: DreamerState): { body: DreamerBody; slips: Slip[] } => {
+    const drift = driftOf(state);
+    const body = loosened(dreamerBody(pose), drift);
+    return { body, slips: slipsOf(body, drift) };
+};
+
+const statureOf = ({ bare }: DreamerState): number => (bare ? bareStature : stature);
+
+/**
+ * Where on its blank face two eyes would be, from where it stands: they show only as points of light in the dark
+ * (`rendering/StatueEyes.ts`). They stay level and together however far its head has come apart.
+ */
+export const dreamerEyes = (pose: DreamerPose, state: DreamerState = {}): Vec3[] => {
+    const { body, slips } = cutBody(pose, state);
+    return eyePoints(body, slips).map((point) => times(point, statureOf(state)));
 };
 
 const stonesOf = (body: DreamerBody, bare: boolean): Stone[] => [
@@ -39,19 +53,17 @@ const stonesOf = (body: DreamerBody, bare: boolean): Stone[] => [
 ];
 
 /**
- * The statue of the dreamer, always the same person, in `pose`: in their coat, or `bare` without it, and come apart as far
- * as `wear` says, in three steps. It stands on the floor at its origin facing +z.
+ * The statue of the dreamer, always the same person, in `pose`: in their coat, or `bare` without it, and come apart as
+ * `state` says. It stands on the floor at its origin facing +z.
  */
 export const drawDreamerStatue = (mesh: MeshBatcher, pose: DreamerPose, state: DreamerState = {}): void =>
     mesh.withFrame(
-        { position: [0, 0], turns: 0, pose: { scale: state.bare ? bareStature : stature } },
+        { position: [0, 0], turns: 0, pose: { scale: statureOf(state) } },
         () => {
-            const { bare = false, wear = 0 } = state;
             const name = dreamerName(pose, state);
-            const drift = driftOf(bare, wear);
-            const body = loosened(dreamerBody(pose), drift);
+            const { body, slips } = cutBody(pose, state);
             mesh.faceted(dreamerStone, `${name}:stones`, () =>
-                meshStones(slipsOf(body, drift).reduce(slipped, stonesOf(body, bare))),
+                meshStones(slips.reduce(slipped, stonesOf(body, state.bare ?? false))),
             );
             for (const { side, bones, hand, apart } of body.arms) {
                 const [elbow, wrist] = [bones.joint, bones.end].map((at) => (apart ? plus(at, apart) : at));

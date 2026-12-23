@@ -743,8 +743,8 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 
 - **It never changes while it could be seen.** It comes and goes only outside the view and a margin round it, its
   shadow too, or behind a wall. Where the player's room or its own holds a looking-glass, it does neither.
-- **It stands on open, level, dry floor** (`world/statuePlaces.ts`), clear of doors, openings and stairs, with room
-  to pass it all round. It is never found at home, nor in the first minutes (`settleSeconds`).
+- **It stands on open, level, dry floor** (`world/statuePlaces.ts`), clear of doors, openings, stairs and low lamps, with
+  room to pass it all round. It is never found at home, nor in the first minutes (`settleSeconds`).
 - **Behind means avoided.** The first time it waits at the far end of the room. Each time the player breaks into a
   run from it, it stands a step nearer (`distances`), never within arm's reach.
 - **Its pose answers what they last did** (`postures`): fled, stared, sat down by it, or passed on. It sits only on a
@@ -752,11 +752,15 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 - **Walk up to it and it stays.** It goes only once they have left it and turned away. The next time it stands
   ahead, beside the opening the journey leaves the room by, and points through it. **It never lies**: with no
   way on known, it does not point.
-- **It comes apart under someone who runs from it** (`wearOf`), its pieces sliding further out of line: a
-  third more each time they flee, a third less for each kindness (`kindAnswers`), so the first flight already shows at its next coming. Nothing explains it. It
-  follows from what the save remembers, which changes only as the statue goes, so it is carved as it will stand
-  before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
-  (`save.echo.worn`) have come as far apart as the rest.
+- **Where it breaks says how it was met** (`stateFound`, `construction/AGENTS.md` § The statue of the dreamer). Running
+  from it takes its body apart, a third more each time (`wearOf`). Staring at it opens its head. Walking past it, more
+  than once, leaves its waist missing. A kindness (`kindAnswers`) mends a step of each, and draws it together once
+  nothing is left to mend. So the first answer already shows at its next coming, and nothing explains it.
+- **It is broken before it comes, and never changes while it stands**, as what the save remembers changes only as it
+  goes. Its raised palm and the one on the lawn at the end (`save.echo`) are as broken as the rest.
+- **In the dark it has eyes** (`statueConfig.eyes`): two points of light, level with each other however far its head has
+  come apart. They open slowly where little light falls on its face, or as the lamps round it die, and are gone at once in
+  the light. So whoever can make out its face finds it blank.
 - **It may keep a place for them** on a bench (§ The empty place), stand where they stood (§ Where they stood), go in
   first at a door they left knocking (§ It goes first) or hold out its hand (§ The hand).
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
@@ -765,7 +769,8 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 The save keeps the counts, the nearness, the last answer, how often each was given and what was stared at
 (`statue`, `types/statue.ts`), with which of its scenes were found, and nothing of it is in a chunk. Architect mode shows the counts and answers. `?statue=behind`, `ahead`, `looking`
 or a pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
-`behind:2`, keeps it that many thirds apart. Pointing ahead needs a
+`behind:2`, keeps it that many thirds apart. Two more figures, `0` to `2`, open its head and empty its waist, as in
+`behind:312`, and `:kind` draws it together. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
 
 ### The statue looking at what they looked at

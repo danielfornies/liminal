@@ -76,7 +76,7 @@ export type Pace = (typeof paces)[number];
  * knocking doors were answered, and most dead ends, where most were answered one way; how the dream was last
  * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`. `estranged` is
  * for someone who ran from the statue of the dreamer all the way (`isEstranged`): it stands outside the house,
- * `worn` as they left it, from 0 to 1, where it is worn at all.
+ * come apart as they left it: `worn` from 0 to 1, and `split` and `gone` in steps (`DreamerState`), where it is at all.
  */
 export type DreamEcho = {
     tones: Tone[];
@@ -86,4 +86,6 @@ export type DreamEcho = {
     kept?: Motif;
     estranged?: true;
     worn?: number;
+    split?: number;
+    gone?: number;
 };

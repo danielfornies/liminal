@@ -12,7 +12,7 @@ import {
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
-import { isEstranged, wearOf } from '../design/dreamerStatue';
+import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { fearAt } from '../design/fear';
@@ -69,8 +69,10 @@ import type {
     GroundInfo,
     Soils,
 } from '../types/chunk';
+import type { DreamEcho } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
+import type { StatueMemory } from '../types/statue';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -89,6 +91,12 @@ import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKey
 import { pocketsOf } from './pockets';
 import { planVersion, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
+
+/** What the house keeps of a statue that stays outside it: how it had come apart. */
+const estrangedEcho = (statue: StatueMemory): Partial<DreamEcho> => {
+    const { wear, split, gone } = stateFound(statue);
+    return { estranged: true, worn: wear, ...(split ? { split } : {}), ...(gone ? { gone } : {}) };
+};
 
 /** The edge between two neighbouring chunks as a line in world metres, from its lower end. */
 const edgeSegment = (a: ChunkCoordinates, b: ChunkCoordinates): [Vec2, Vec2] => {
@@ -960,7 +968,7 @@ export class WorldLayout {
             const { dreamer = freshDreamer(), statue } = this.save;
             this.save.echo = {
                 ...echoOf(dreamer),
-                ...(statue && isEstranged(statue) ? { estranged: true, worn: wearOf(statue) } : {}),
+                ...(statue && isEstranged(statue) ? estrangedEcho(statue) : {}),
             };
             this.landOnBand.clear();
             for (const side of sides) {

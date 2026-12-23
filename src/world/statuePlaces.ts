@@ -18,7 +18,7 @@ export type WayOn = { side: Side; shape: EdgeShape; height: number };
 /** What choosing a place asks of the world. */
 export type StatueWorld = {
     physics: Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked'>;
-    around: (position: Vec2) => Pick<ChunkContents, 'doors' | 'seats'>[];
+    around: (position: Vec2) => Pick<ChunkContents, 'doors' | 'seats' | 'fixtures'>[];
     /** The zone of a chunk that stands built, or none. */
     builtZone: (coordinates: ChunkCoordinates) => ZoneId | undefined;
     /** The way on out of a built chunk, where the layout knows one. */
@@ -36,6 +36,8 @@ export const headroom = 2.05;
 /** How far it keeps from the borders between chunks, where openings are, and from any door. */
 const fromBorder = 1.3;
 const fromDoor = 2.2;
+/** How far it keeps from a lamp no higher than itself, which would shine out of its stone. */
+const fromLamp = 0.9;
 /** How high over its floor a seat may be for it to sit there, and how far either side of its middle one sits. */
 const seatHeights = [0.42, 0.52] as const;
 const seatSpan = 0.3;
@@ -63,7 +65,7 @@ export const isAbroad = (world: StatueWorld, [x, z]: Vec2): boolean => {
     return !!zone && !homes.has(zone);
 };
 
-/** Whether it may stand at `feet`: out in the dream, clear of doors and openings, with room to pass it all round. */
+/** Whether it may stand at `feet`: out in the dream, clear of doors, openings and low lamps, with room to pass it all round. */
 export const mayStand = (world: StatueWorld, feet: Vec3): boolean => {
     const at: Vec2 = [feet[0], feet[2]];
     const coordinates = chunkAt(at[0], at[1], chunkSize);
@@ -73,7 +75,15 @@ export const mayStand = (world: StatueWorld, feet: Vec3): boolean => {
     if (within.some((along) => along < fromBorder || along > chunkSize - fromBorder)) return false;
     if (world.around(at).some(({ doors }) => doors.some(({ center }) => distanceBetween(center, at) < fromDoor)))
         return false;
-    return hasRoomRound(world.physics, feet, headroom);
+    const isAtLamp = world
+        .around(at)
+        .some(({ fixtures }) =>
+            fixtures.some(
+                ({ position: [x, y, z] }) =>
+                    y > feet[1] && y < feet[1] + headroom && distanceBetween([x, z], at) < fromLamp,
+            ),
+        );
+    return !isAtLamp && hasRoomRound(world.physics, feet, headroom);
 };
 
 /** How it sits on a seat: along with it, or turned to face someone at `body` where there is no back to it. */

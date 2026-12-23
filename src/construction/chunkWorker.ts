@@ -4,7 +4,7 @@ import type { ChunkInfo } from '../types/chunk';
 import { buffersOf, type DrawnChunk, drawChunk, drawStatue, transferablesOf } from './buildChunk';
 import type { DrawnMesh } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
-import type { DreamerState } from './props/dreamer/statue';
+import type { DreamerState } from './props/dreamer/slips';
 import { fetchScans } from './sculpt/scans';
 
 /**

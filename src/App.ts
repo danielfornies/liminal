@@ -22,8 +22,8 @@ import {
     type Homecoming,
     isPartingDue,
     type OccasionKind,
+    stateFound,
     statueConfig,
-    wearOf,
 } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
@@ -68,6 +68,7 @@ import {
 import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
+import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
@@ -318,6 +319,10 @@ export class App {
     private readonly statueMemory: StatueMemory;
     private readonly statue: DreamerStatue;
     private readonly statueFigure: StatueFigure;
+    private readonly statueEyes: StatueEyes;
+    private readonly glassEyes: StatueEyes;
+    /** The lamps that shine on the statue where it stands, among the chunks built then. */
+    private litBy?: { standing: Standing; version: number; lamps: ReturnType<typeof lampsOn> };
     /** The one who stands in a looking-glass and nowhere else. */
     private readonly inTheGlass: InTheGlass;
     private readonly glassFigure: StatueFigure;
@@ -476,8 +481,10 @@ export class App {
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
-        this.statueFigure = this.createStatueFigure();
-        this.glassFigure = this.createStatueFigure(inGlassLayer);
+        this.statueEyes = new StatueEyes(this.shared, 0);
+        this.glassEyes = new StatueEyes(this.shared, inGlassLayer);
+        this.statueFigure = this.createStatueFigure(this.statueEyes);
+        this.glassFigure = this.createStatueFigure(this.glassEyes, inGlassLayer);
         this.tiredLamp = new TiredLamp(this.shared);
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
         this.statue = this.createStatue(options.statue);
@@ -542,13 +549,14 @@ export class App {
     }
 
     /** The statue as it is drawn, on a mesh layer of its own if `layer` says so. */
-    private createStatueFigure(layer?: number): StatueFigure {
+    private createStatueFigure(eyes: StatueEyes, layer?: number): StatueFigure {
         return new StatueFigure(
             this.scene,
             this.library,
             (pose, state) => this.streamer.carveStatue(pose, state),
             (mesh) => this.shaders.warm(mesh),
             layer,
+            eyes,
         );
     }
 
@@ -1178,7 +1186,7 @@ export class App {
             statue: {
                 ...this.statueMemory,
                 standing: this.statue.standing !== undefined,
-                wear: wearOf(this.statueMemory),
+                found: stateFound(this.statueMemory),
             },
         });
         this.minimap.draw({
@@ -1799,6 +1807,28 @@ export class App {
             held: this.handInHand.isTaken,
             yaw: this.player.yaw,
         });
+        const { standing } = this.statue;
+        if (standing) this.statueEyes.update(deltaSeconds, this.lightOnStatue(standing), this.camera.position);
+        const { standsIn } = this.inTheGlass;
+        if (standsIn) this.glassEyes.update(deltaSeconds, this.lightOnStatue(standsIn.stands), this.camera.position);
+    }
+
+    /** How brightly the statue is lit where it stands: by the place, and by the lamps that still burn there. */
+    private lightOnStatue(standing: Standing): number {
+        const [x, y, z] = standing.feet;
+        const face: Vec3 = [x, y + 1.6, z];
+        const { version } = this.streamer;
+        if (this.litBy?.standing !== standing || this.litBy.version !== version)
+            this.litBy = {
+                standing,
+                version,
+                lamps: lampsOn(face, this.lampsAround([x, z]).fixtures, (lamp) => this.inSight([x, z], lamp, y)),
+            };
+        const { enclosure, atmosphere } = zones[this.zoneAt([x, z])];
+        // The dark that follows takes the light of the place with its lamps.
+        const ambient = ambientOf(atmosphere, enclosure === 'outdoor') * this.suppliedAt(face);
+        const lamps = lampLight(this.litBy.lamps, this.seconds, (at) => this.powerAt(at) * this.tiredLamp.levelAt(at));
+        return ambient + lamps * atmosphere.exposure;
     }
 
     /**
