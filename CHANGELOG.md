@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 10:52
+
+- Stay somewhere for a while, walk on, and look back. Your place may have been taken.
+- If you leave a door knocking, someone else may answer it.
+- When a hand is held out to you, you can take it: look at it from close by and press E.
+
 ## 23 December 2026, 10:40
 
 - You can walk through every doorway in the caves now. A few of the narrowest looked open but would not let you by.
