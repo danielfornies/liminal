@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 02:49
+
+- The empty lots and the closed park are now walled in by real blocks of flats, with windows, balconies, stair doors and aerials, where there used to be blank boxes
+- There is more to find in the open: a tithe barn you can walk straight through, proper allotments with sheds and long beds, and a picnic table under a shelter
+- The desert has a temple with a great gate and a hall of columns, and a caravanserai with arches round a court. The buried car can be seen again
+- Somewhere in the canyons a tomb front is carved into the cliff, and its door is open
+- The flower hills have a little round temple where the paths meet, and the golden garden is laid out in beds round a basin
+- The offices are done out properly: a boardroom, a mail room, a reception, a break room, aisles of tall servers and rows of glass meeting rooms
+- The great halls of the megastructure now have leaning piers, gantries, cable anchors and pipework at eye level, where they were bare floor
+
 ## 23 December 2026, 02:10
 
 - The house you wake to at the end is no longer the same for everyone. It remembers how you treated the one made of stone
