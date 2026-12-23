@@ -24,6 +24,8 @@ import { amberHallArchetypes } from './amberHalls';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
 import { bedroomArchetypes } from './bedroom';
+import { betweenLandArchetypes } from './betweenLands';
+import { betweenRoomArchetypes } from './betweenRooms';
 import { brutalistArchetypes } from './brutalist';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
@@ -201,6 +203,8 @@ export const archetypes = dressed({
     ...galleryExtraArchetypes,
     ...galleryTurbineArchetypes,
     ...galleryModernArchetypes,
+    ...betweenRoomArchetypes,
+    ...betweenLandArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

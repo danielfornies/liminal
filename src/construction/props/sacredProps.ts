@@ -7,6 +7,7 @@ import { raisedFrame, stud } from '../elements/fixings';
 import { addLightCone } from '../elements/lightVolumes';
 import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
 import { circlePoints } from '../elements/rotunda';
+import { drawDrape } from '../elements/soft';
 
 /**
  * What stands in a cathedral and in the golden spires: pews and stalls, altars and tombs, votive candles
@@ -142,6 +143,77 @@ export const addAltar = (context: ChunkContext, placement: PropPlacement, width 
             mesh.orientedBox('brass', [0.38, 1.13, 0.12], [0.34, 0.025, 0.24], [0.35, -0.25, 0]);
             mesh.orientedBox('marbleWhite', [0.38, 1.15, 0.12], [0.31, 0.02, 0.22], [0.35, -0.25, 0]);
         });
+    });
+
+/** The colours of the vestments, one to each season of the church's year. */
+const vestments = ['grandVelvetGreen', 'velvet', 'grandIvory', 'grandVelvetBlue', 'fabricDark'] as const;
+
+/**
+ * A vestment press `width` wide against the wall behind it, facing +z: a broad oak chest of shallow drawers a robe
+ * lies flat in, one of them left out with the cloth over its edge, under a panelled back with a cross on it.
+ */
+export const addVestmentPress = (context: ChunkContext, placement: PropPlacement, width = 2.2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = width / 2;
+        const drawers = 6;
+        const [foot, top] = [0.12, 1.02];
+        const pitch = (top - foot) / drawers;
+        mesh.box('pewOak', [-half, 0, -0.42], [half, top, 0.38], ['bottom']);
+        mesh.box('pewOak', [-half - 0.05, top, -0.42], [half + 0.05, top + 0.05, 0.44]);
+        mesh.box('pewOak', [-half, top + 0.05, -0.42], [half, 1.95, -0.36]);
+        mesh.box('pewOak', [-half - 0.05, 1.95, -0.42], [half + 0.05, 2.04, -0.28]);
+        mesh.box('brass', [-0.02, 1.3, -0.36], [0.02, 1.8, -0.33]);
+        mesh.box('brass', [-0.13, 1.6, -0.36], [0.13, 1.64, -0.33]);
+        const pulled = random.chance(0.6) ? random.integer(1, drawers - 1) : -1;
+        const cloth = random.pick(vestments);
+        for (let drawer = 0; drawer < drawers; drawer++) {
+            const y = foot + drawer * pitch;
+            const out = drawer === pulled ? random.range(0.18, 0.32) : 0;
+            mesh.box('pewOak', [-half + 0.05, y + 0.015, 0.36], [half - 0.05, y + pitch - 0.015, 0.4 + out]);
+            for (const x of [-half * 0.5, half * 0.5])
+                mesh.box(
+                    'brass',
+                    [x - 0.06, y + pitch / 2 - 0.01, 0.4 + out],
+                    [x + 0.06, y + pitch / 2 + 0.01, 0.425 + out],
+                );
+            if (out)
+                drawDrape(mesh, cloth, {
+                    top: { x0: -half * 0.45, z0: 0.3, x1: half * 0.2, z1: 0.41 + out },
+                    height: y + pitch + 0.01,
+                    hang: { s: random.range(0.2, 0.42) },
+                    shoulder: 0.03,
+                    folds: 0.03,
+                });
+        }
+        context.addBoxCollider({ x0: -half - 0.05, z0: -0.42, x1: half + 0.05, z1: 0.46 });
+    });
+
+/** A rail of vestments on an oak stand, `length` along x: robes hung over it in the colours of the year, a gap or two between. */
+export const addVestmentRail = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        for (const x of [-half, half]) {
+            mesh.box('pewOak', [x - 0.035, 0, -0.035], [x + 0.035, 1.72, 0.035]);
+            mesh.box('pewOak', [x - 0.045, 0, -0.28], [x + 0.045, 0.07, 0.28]);
+        }
+        mesh.tube('brass', [-half, 1.68, 0], [half, 1.68, 0], 0.018, 8);
+        for (let x = -half + 0.32; x < half - 0.2; x += 0.5) {
+            if (random.chance(0.2)) continue;
+
+            const robe = random.pick(vestments);
+            const wide = random.range(0.17, 0.22);
+            drawDrape(mesh, robe, {
+                top: { x0: x - wide, z0: -0.03, x1: x + wide, z1: 0.03 },
+                height: 1.71,
+                hang: { n: random.range(1.1, 1.35), s: random.range(1.1, 1.35) },
+                shoulder: 0.05,
+                folds: 0.05,
+            });
+            if (random.chance(0.6)) mesh.box('brass', [x - 0.015, 0.75, 0.115], [x + 0.015, 1.6, 0.122]);
+        }
+        context.addBoxCollider({ x0: -half - 0.05, z0: -0.2, x1: half + 0.05, z1: 0.2 });
     });
 
 /** A standing iron candelabrum of five candles, `height` tall. */

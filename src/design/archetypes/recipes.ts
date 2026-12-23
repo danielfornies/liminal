@@ -8,7 +8,7 @@ import { lerp } from '../../shared/math';
 import { hash, hashUnit, type SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type Side, sides, type ZoneId } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
 import { moodOf, tintedTraits } from '../moods';
 import { worldConfig } from '../worldConfig';
@@ -62,6 +62,27 @@ export const axisFrameTowards = (side: Side): AxisFrame => {
         endSide: frame.startSide,
         facingAlong: (sign) => frame.facingAlong(sign === 1 ? -1 : 1),
     };
+};
+
+/**
+ * The frame that runs towards a way into one of `zones`, the widest such way first, for a room that turns into the
+ * place next door along its length. Where none of them lies beside it, it runs down the preferred axis, either way.
+ */
+export const frameTowards = (context: ChunkContext, zones: readonly ZoneId[]): AxisFrame => {
+    const { edges } = context.info;
+    const [beside] = sides
+        .filter((side) => edges[side].shape.kind !== 'wall' && zones.includes(edges[side].neighbor.zone))
+        .sort((a, b) => openness(context, b) - openness(context, a));
+    if (beside) return axisFrameTowards(beside);
+
+    const { startSide, endSide } = axisFrame(preferredAxis(context));
+    return axisFrameTowards(context.random.chance(0.5) ? startSide : endSide);
+};
+
+/** How far along `frame` a point of the chunk lies, in metres. */
+export const alongIn = (frame: AxisFrame, [x, z]: Vec2): number => {
+    const [from, to] = [frame.point(0, 0), frame.point(1, 0)];
+    return (x - from[0]) * (to[0] - from[0]) + (z - from[1]) * (to[1] - from[1]);
 };
 
 /** The way `along` grows in a frame, as an angle on the floor plane. */

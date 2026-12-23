@@ -189,6 +189,7 @@ const knownRecord = ({
     onward,
     turned,
     wayIn,
+    mingles,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -201,6 +202,7 @@ const knownRecord = ({
     ...(sides.some((side) => side === onward) ? { onward } : {}),
     ...(turnings.some((turning) => turning === turned) ? { turned } : {}),
     ...(sides.some((side) => side === wayIn) ? { wayIn } : {}),
+    ...(mingles === true ? { mingles } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

@@ -67,6 +67,8 @@ type JourneyShape = {
     asWalked?: true;
     /** Whether the ways over the clouds run on in lines that never come to a dead end (`skyLines.ts`). */
     skyLines?: true;
+    /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
+    kindredBands?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -190,6 +192,18 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the sixth, unrelated places meeting through a relative of both: the cathedral and hell through the catacombs. */
+    7: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        kindredBands: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -206,8 +220,14 @@ export const endsInWonder = (edition: JourneyEdition): boolean => {
     return shape.blindWays.wondrous === true;
 };
 
+/** Whether unrelated indoor places meet through a relative of both in worlds planned by `edition`. */
+export const laysKindredBands = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.kindredBands === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 6;
+export const latestJourney: JourneyEdition = 7;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

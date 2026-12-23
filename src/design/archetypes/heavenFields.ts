@@ -30,14 +30,14 @@ const pathMargin = 0.3;
  * Winds a path from every opening to `hub`, crossing open sides where the next chunk's paths do, and keeps
  * it clear. Nothing is drawn until {@link drawPaths}.
  */
-const layPaths = (context: ChunkContext, hub: Vec2): Trail[] => {
+export const layPaths = (context: ChunkContext, hub: Vec2): Trail[] => {
     context.flatten(rectAround(hub, 1.8));
     context.placement.reserve(rectAround(hub, 1.4));
     return layTrails(context, hub, pathHalf + pathMargin, 0.4, true);
 };
 
 /** Draws the paths laid by {@link layPaths}: worn pale earth lying on the grass, and a round where they meet. */
-const drawPaths = (context: ChunkContext, trails: readonly Trail[], hub: Vec2): void => {
+export const drawPaths = (context: ChunkContext, trails: readonly Trail[], hub: Vec2): void => {
     const lifted = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]) + 0.02, z];
     for (const { points } of trails) {
         if (points.length < 2) continue;
@@ -62,7 +62,7 @@ const isOpenGround = (context: ChunkContext, point: Vec2): boolean => {
 };
 
 /** A bed of flowers round `center`, `radius` across, `density` tufts to the square metre, thinning at its edge. */
-const bloom = (
+export const bloom = (
     context: ChunkContext,
     center: Vec2,
     radius: number,

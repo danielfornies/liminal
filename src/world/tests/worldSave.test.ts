@@ -33,6 +33,15 @@ describe('worldSave', () => {
         expect(parsed.chunks['2,0'].mood).toBeUndefined();
     });
 
+    test('keeps that a place leaks into the next, and takes no other word for it', () => {
+        const chunk = { zone: 'office', archetype: 'openOffice', variant: 0 };
+        const chunks = { '1,0': { ...chunk, mingles: true }, '2,0': { ...chunk, mingles: 'yes' }, '3,0': chunk };
+        const parsed = parseSave({ ...emptySave(), chunks });
+        expect(parsed.chunks['1,0'].mingles).toBe(true);
+        expect(parsed.chunks['2,0'].mingles).toBeUndefined();
+        expect(parsed.chunks['3,0'].mingles).toBeUndefined();
+    });
+
     test('keeps how the dream turned the strangeness of each place and coloured it, less what this build does not know', () => {
         const chunks = {
             '1,0': {

@@ -12,7 +12,9 @@ the save, physics, doors and unease.
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
-| `transitions.ts` | How two zones meet |
+| `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
+| `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
+| `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
@@ -204,12 +206,49 @@ Themes belong to families (`regionConfig.families`), and `transitions.ts` says h
 - **Kin** zones (the spa and the sauna, the hotel and the palace) meet through doors and wide openings as
   their enclosures allow.
 - **Unrelated** indoor zones (an office and a sauna) never touch. One side of their border becomes a
-  one-chunk band of service corridors, so you pass through the back-of-house between them, as in a real
-  building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
+  one-chunk band of something between them:
+  - **From journey edition 7 on, a place kin to both**, where there is one: the catacombs between a cathedral and
+    hell, the hotel between a spa and a palace. `transitionConfig.bands` weighs which places are drawn on, and
+    a band keeps its kind for a stretch (`bandStretch`). The back-of-house stays one of them, and the only one where
+    nothing else is kin to both.
+  - **Before it, service corridors**, so you pass through the back-of-house, as in a real building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
   through a door, with no wide gap.
 - **Where the world frays** (the same `strangenessAt` that brings oddities, above
   `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
   desert, and a hotel corridor opens wide onto a bath hall.
+
+### The room at the border
+
+Where one place borders another, the room beside the border is likelier one that belongs between the two
+(`suitedTo` in `meetings.ts`): the crypt beside the catacombs, the trolley bay beside the car park. Such rooms take
+`meetingConfig.share` of the draws, and every other room can still come up. The room is drawn only among those that
+climb and descend as the rules' own choice does, so no edge and no way through changes. Where the world frays, the
+borders stop making sense and the lean falls away. Seven rooms are made for borders alone (`archetypes/AGENTS.md`
+§ Rooms between two places).
+
+### What leaks through a doorway
+
+A few metres into a room, something of the place next door has come in (`minglings.ts`). Each place has its own
+`leaks`, and up to four of them come through one way in:
+
+- **underfoot**: wet footprints out of the baths, sand, leaves or soot blown in, petals and scraps, puddles, moss
+  and tufts of grass;
+- **in the walls and floor**: its tiles coming loose among the room's own, its dado showing through the plaster,
+  mould, roots, papers, sprayed names, cracks of lava;
+- **left standing**: a thing of its own from `strays.ts`, such as a lounger, a trolley or a gravestone's lantern, or
+  something small dropped on the way.
+
+**Now and then one line runs on through the wall** (`construction/elements/crossings.ts`): a painted stripe, a carpet
+runner, a rill of water, mine rails, pipes, a neon tube or a root. Each room lays its own half, and both draw what
+they share from the edge alone, so the halves meet.
+
+- **Only rooms planned with it have any.** A new room keeps `mingles` in its record. Rooms visited before, the
+  curated world's and previews have none, and are left as they were. A line needs it on both sides.
+- **It goes in last**, on streams of its own, round whatever stands in the room and never across a way through. A room
+  already dear to draw (`minglingConfig.mostTriangles`) takes nothing, nor does a hall of turned statues.
+- **It fades where the world frays**, as the borders do.
+- **A new zone** adds its row to `leaks`, and its rooms to `suitedTo`. `tests/minglings.test.ts` walks two worlds'
+  borders and checks that nothing is cut off.
 
 Every doorway has a sill through the depth of the wall. Wherever a wide opening joins two different floors, a
 thin metal strip marks where one floor ends.
@@ -1059,7 +1098,7 @@ record (`returns`), and it is set in before the room's oddities (`bringBack`), a
 - a painting stands on easels in a row, all of that subject;
 - a piece of furniture stands three to five times over in a row;
 - an animal comes back cast in stone or metal, as much bigger than life as the free floor allows;
-- a small thing left behind comes back as big as a person.
+- a small thing left behind comes back as big as a person, or as near it as the free floor allows.
 
 It takes only the floor the room left free (`returningConfig.room`), and where it finds none it does not
 come. It is marked as itself, so holding it in view again keeps it coming back.

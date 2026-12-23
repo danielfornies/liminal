@@ -88,6 +88,8 @@ export type Turning = (typeof turnings)[number];
  * `turned` is how its statues stand to `wayIn`, the side it is walked in by.
  *
  * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
+ * `mingles` marks a room its neighbours leak into through its doorways (`design/minglings.ts`); a room built
+ * before they did, or pinned by a plan, has none and stays as it was.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -105,6 +107,7 @@ export type ChunkRecord = {
     onward?: Side;
     turned?: Turning;
     wayIn?: Side;
+    mingles?: true;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

@@ -211,6 +211,7 @@ export const moodConfig = {
             'clubIsland',
             'clubMirrorRoom',
             'dreamSteps',
+            'lightsOutBaths',
         ],
         curious: [
             'nativityHall',
@@ -235,6 +236,7 @@ export const moodConfig = {
             'exhibitionHall',
             'lightWell',
             'brutalistLightWell',
+            'exhibitRoom',
         ],
         hopeful: [
             'campusQuad',
@@ -270,6 +272,7 @@ export const moodConfig = {
             'rooftopDeck',
             'clerestoryConcourse',
             'overpass',
+            'playingField',
         ],
         lonely: [
             'lockerCorridor',
@@ -324,6 +327,7 @@ export const moodConfig = {
             'parkTeaCups',
             'returnsHall',
             'checkouts',
+            'sacristy',
         ],
         eerie: [
             'passionHall',
@@ -354,6 +358,10 @@ export const moodConfig = {
             'chapel',
             'palaceKitchen',
             'warehouse',
+            'lightsOutBaths',
+            'lastCabinets',
+            'tilesInLeaves',
+            'scorchedHillside',
         ],
         creepy: [
             'infantsClassroom',

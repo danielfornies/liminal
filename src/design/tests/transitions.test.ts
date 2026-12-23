@@ -1,7 +1,9 @@
+import { typedEntries } from '../../shared/objects';
 import { zoneIds } from '../../types/world';
 import { proceduralZone } from '../../world/zoneMap';
+import { latestJourney, useJourneyEdition } from '../journey';
 import { chunkStrangeness } from '../strangeness';
-import { kinship, transitionConfig, yieldsTo } from '../transitions';
+import { bandOdds, kinship, transitionConfig, yieldsTo } from '../transitions';
 import { zones } from '../zones';
 
 describe('kinship', () => {
@@ -59,12 +61,48 @@ describe('borders between unrelated places', () => {
     });
 
     test('the band of service corridors between them is laid somewhere', () => {
+        useJourneyEdition(4242, 6);
         let buffers = 0;
         for (let x = -40; x < 40; x++)
             for (let z = -40; z < 40; z++) {
                 const distance = Math.hypot(x, z);
                 if (distance > 8 && proceduralZone(4242, { x, z }) === 'service') buffers++;
             }
+        useJourneyEdition(4242, latestJourney);
         expect(buffers).toBeGreaterThan(20);
+    });
+});
+
+describe('the bands between unrelated places', () => {
+    test('are kin to every place they part', () => {
+        expect(bandOdds(['cathedral', 'hell'])).toHaveProperty('catacombs');
+        expect(bandOdds(['brutalist', 'hotel'])).toHaveProperty('amberHalls');
+        for (const a of zoneIds)
+            for (const b of zoneIds)
+                for (const [band] of typedEntries(bandOdds([a, b]))) {
+                    expect(kinship(band, a)).not.toBe('foreign');
+                    expect(kinship(band, b)).not.toBe('foreign');
+                }
+    });
+
+    test('are of many kinds from the seventh edition on, and always the back-of-house before it', () => {
+        const zonesOf = (seed: number) =>
+            Array.from({ length: 50 * 50 }, (_, index) =>
+                proceduralZone(seed, { x: Math.floor(index / 50) - 25, z: (index % 50) - 25 }),
+            );
+        const kinds = new Set<string>();
+        for (const seed of [4242, 7, 99]) {
+            const latest = zonesOf(seed);
+            useJourneyEdition(seed, 6);
+            const before = zonesOf(seed);
+            useJourneyEdition(seed, latestJourney);
+            latest.forEach((zone, index) => {
+                if (zone === before[index]) return;
+
+                expect(before[index]).toBe('service');
+                kinds.add(zone);
+            });
+        }
+        expect(kinds.size).toBeGreaterThan(5);
     });
 });

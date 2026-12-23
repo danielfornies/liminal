@@ -1371,3 +1371,90 @@ const detailPicnicTable = (context: ChunkContext, style: 'round' | 'square', rad
     mesh.box('metalPaint', [-radius, 0.7, -radius], [radius, 0.74, -radius + 0.04]);
     mesh.box('metalPaint', [-radius, 0.7, radius - 0.04], [radius, 0.74, radius]);
 };
+
+/** How a pitch's posts stand: a football goal with what is left of its net, a rugby H, or a netball ring on a pole. */
+export type GoalKind = 'football' | 'rugby' | 'netball';
+
+/** What stands at the end of a school pitch, its mouth facing +z: white paint flaking off steel, a post never quite plumb. */
+export const addGoal = (context: ChunkContext, placement: PropPlacement, kind: GoalKind): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const post = (x: number, top: number, radius = 0.05): void => {
+            mesh.tube('plasticWhite', [x, -0.3, 0], [x + random.range(-0.04, 0.04), top, 0], radius, 8, true);
+            context.addCircleCollider([x, 0], radius + 0.03);
+        };
+        if (kind === 'netball') {
+            post(0, 3.05);
+            mesh.tube('plasticWhite', [0, 3.02, 0], [0, 3.02, 0.18], 0.02, 6);
+            mesh.torus('fairRed', [0, 3.02, 0.38], 0.2, 0.012, { axis: 'y' });
+            return;
+        }
+        const half = kind === 'rugby' ? 1.6 : random.pick([1.5, 1.9]);
+        const bar = kind === 'rugby' ? 2.6 : 2.05;
+        for (const x of [-half, half]) post(x, kind === 'rugby' ? random.range(5.2, 6.4) : bar);
+        mesh.tube('plasticWhite', [-half, bar, 0], [half, bar, 0], 0.045, 8);
+        if (kind === 'rugby') {
+            for (const x of [-half, half]) mesh.cylinder('fairBlue', [x, 0], 0.16, [0, 1.6], { segments: 10 });
+            return;
+        }
+        // The net hangs from the bar to a rail behind on the ground, more of it gone each year.
+        for (const x of [-half, half]) mesh.tube('plasticWhite', [x, bar, 0], [x, 0.03, -0.9], 0.025, 6);
+        mesh.tube('plasticWhite', [-half, 0.03, -0.9], [half, 0.03, -0.9], 0.025, 6);
+        const strands = Math.round(half * 10);
+        const kept = random.range(0.45, 0.95);
+        for (let strand = 1; strand < strands; strand++) {
+            if (!random.chance(kept)) continue;
+
+            const x = -half + (strand / strands) * half * 2;
+            mesh.tube('rope', [x, bar, 0], [x + random.range(-0.08, 0.08), 0.04, -0.9], 0.006, 3);
+        }
+        for (let row = 1; row < 7; row++) {
+            if (!random.chance(kept)) continue;
+
+            const t = row / 7;
+            mesh.tube('rope', [-half, bar * (1 - t), -0.9 * t], [half, bar * (1 - t), -0.9 * t], 0.006, 3);
+        }
+        context.addBoxCollider({ x0: -half, z0: -0.95, x1: half, z1: -0.55 }, { top: 0.8 });
+    });
+
+/** A hurdle on a running track, its bar along x, standing or knocked flat. */
+export const addHurdle = (context: ChunkContext, placement: PropPlacement, fallen = false): void =>
+    context.withFrame(
+        fallen ? { ...placement, pose: { ...placement.pose, pitch: Math.PI / 2 - 0.05 } } : placement,
+        () => {
+            const { mesh } = context;
+            for (const x of [-0.45, 0.45]) {
+                mesh.box('metalPaint', [x - 0.02, 0, -0.02], [x + 0.02, 0.76, 0.02]);
+                mesh.box('metalPaint', [x - 0.02, 0, 0], [x + 0.02, 0.04, 0.45]);
+            }
+            mesh.box('plasticWhite', [-0.52, 0.7, -0.03], [0.52, 0.78, -0.015]);
+            for (const x of [-0.35, 0, 0.35]) mesh.box('fairRed', [x - 0.08, 0.7, -0.032], [x + 0.08, 0.78, -0.03]);
+            if (!fallen) context.addBoxCollider({ x0: -0.5, z0: -0.05, x1: 0.5, z1: 0.05 }, { top: 0.8 });
+        },
+    );
+
+/** A school's wooden scoreboard on two posts, facing +z: hooks for the numbers of two sides, a few plates still hung on them. */
+export const addScoreboard = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const x of [-0.9, 0.9]) {
+            mesh.box('deadwood', [x - 0.05, -0.3, -0.05], [x + 0.05, 2.5, 0.05]);
+            context.addCircleCollider([x, 0], 0.08);
+        }
+        mesh.box('darkPaint', [-1.1, 1.2, 0.05], [1.1, 2.45, 0.09]);
+        mesh.box('plasticWhite', [-0.012, 1.25, 0.09], [0.012, 2.4, 0.094]);
+        for (const x of [-0.75, -0.35, 0.35, 0.75]) {
+            if (random.chance(0.35)) continue;
+
+            mesh.orientedBox('plasticWhite', [x, 1.75, 0.1], [0.28, 0.42, 0.012], [0, 0, random.range(-0.12, 0.12)]);
+        }
+    });
+
+/** A ball nobody came back for, gone a little soft. */
+export const addLostBall = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const radius = random.range(0.1, 0.13);
+        const cover = random.pick(['plasticWhite', 'fairRed', 'fairYellow', 'terracotta'] as const);
+        mesh.ellipsoid(cover, [0, radius * 0.9, 0], [radius, radius * 0.92, radius]);
+    });

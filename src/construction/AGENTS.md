@@ -338,6 +338,8 @@ levels:
 - `descent.ts`: the passage from the foot of a shaft to the neighbour below.
 - `breach.ts`: a floor or an edge wall broken round something gone through it by force, dished in or heaved
   out (`addFloorBreach`, `addWallBreach`). See `design/AGENTS.md` § Dreams and oddities.
+- `crossings.ts`: a line that runs on through the wall from one place into the next, each room laying its own half.
+  See `design/AGENTS.md` § What leaks through a doorway.
 - `sweep.ts`: a chunk of solid mass with a way swept through it, curving or slanting between its openings
   (`buildSweep`). The way is a distance field over the floor. Its walls are traced along the field's zero
   line on a 20 cm grid, shaded smooth along curves and broken sharp at corners, so any curve or angle comes

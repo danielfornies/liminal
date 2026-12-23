@@ -237,6 +237,8 @@ export const sprawlMaterials = {
     holoHaze: { kind: 'volume', color: '#3fd8ff', intensity: 0.12 },
     /** A sheet of rainwater on the paving: almost black, and a near-perfect mirror. */
     puddle: { kind: 'standard', color: '#06090d', roughness: 0.03, metalness: 0, reflection: { intensity: 1.8 } },
+    /** A thin film of water on a floor that shows through it, as wet feet and dripping towels leave. */
+    wetFilm: { kind: 'glass', color: '#16201f', opacity: 0.26, footstep: 'water' },
     /** Vapour breathing out of a vent, lit from the street's neon. */
     steamPlume: { kind: 'volume', color: '#a9c4d2', intensity: 0.1 },
     /** Pale street light falling down a manhole into the dark. */

@@ -23,6 +23,8 @@ export const returningConfig = {
     kept: 6,
     /** The floor a thing come back keeps clear round it and from the walls, in metres: less than an oddity. */
     room: { clearance: 0.4, margin: 0.3, attempts: 80 },
+    /** The least share of its full size a small thing comes back at, where the free floor is tight. */
+    leastGrown: 0.6,
 } as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -91,17 +93,20 @@ const toneOf = (motif: Motif): Tone => {
     }
 };
 
-/** A small thing left behind, grown as big as a person, standing on the floor. */
+/** A small thing left behind, grown as big as a person or as near it as the free floor allows, standing on the floor. */
 const grownThing = (context: ChunkContext, random: SeededRandom, thing: Extract<Motif, { kind: 'thing' }>['id']) => {
-    const scale = Math.min(14, 1.2 / smallThingReach[thing]);
-    const reach = smallThingReach[thing] * scale;
-    const position = claimFreeSpot(context, random, [reach, reach], returningConfig.room);
-    if (!position) return false;
+    const largest = Math.min(14, 1.2 / smallThingReach[thing]);
+    for (let scale = largest; scale >= largest * returningConfig.leastGrown; scale *= 0.8) {
+        const reach = smallThingReach[thing] * scale;
+        const position = claimFreeSpot(context, random, [reach, reach], returningConfig.room);
+        if (!position) continue;
 
-    context.withFrame({ position, turns: 0, pose: { scale, yaw: random.range(-Math.PI, Math.PI) } }, () =>
-        addSmallThing(context, { position: [0, 0], turns: 0 }, thing, random),
-    );
-    return true;
+        context.withFrame({ position, turns: 0, pose: { scale, yaw: random.range(-Math.PI, Math.PI) } }, () =>
+            addSmallThing(context, { position: [0, 0], turns: 0 }, thing, random),
+        );
+        return true;
+    }
+    return false;
 };
 
 /** Sets `motif` in the room again, a little wrong. Returns whether it found room. */

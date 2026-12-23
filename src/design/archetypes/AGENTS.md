@@ -520,6 +520,30 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
+## Rooms between two places
+
+Seven rooms are half one place and half the next (`betweenRooms.ts` under a roof, `betweenLands.ts` in the open). Each
+runs towards the place it leads into wherever that lies beside it (`frameTowards`), and comes up most there
+(`design/meetings.ts`). They are full of their own things, so no dead end finishes in one (`holdsOddities: false`). Each
+is laid in one of several ways:
+
+- **Where the lamps go out** (`lightsOutBaths`, spa to night pools): a bath hall whose tiles turn black a few squares
+  at a time (`tileOver`) while its lamps stutter and die. One long pool, two end to end, three plunge pools or two
+  channels.
+- **Sacristy stair** (`sacristy`, cathedral to catacombs): oak presses and rails of vestments under a low ceiling, and a
+  stair down into a crypt, cut stone at its foot and bones further in. An ossuary, tombs or a fallen crypt.
+- **The last cabinets** (`lastCabinets`, arcade to club): rows of machines that go dark one after the next, then a
+  cleared floor with a lit floor, lasers, moving heads or a wall of LEDs, and someone dancing.
+- **The room as an exhibit** (`exhibitRoom`, gallery to anywhere): the place next door set up as a work of art, its
+  floor, its walls and its things roped off under spotlights, a real door in it. `exhibits` lists what each of
+  twenty-two places is shown by: lived in, one thing over and over in rows, or one thing alone.
+- **Playing field** (`playingField`, field to school): a football or rugby pitch, a netball court or a running track,
+  its lines half gone, with changing cabins, a scoreboard and a lost ball.
+- **Scorched hillside** (`scorchedHillside`, meadow to hell): flowers, then dry grass, then ash and dead trunks, towards
+  an iron door, a split in the ground, one of the damned or a door frame left standing.
+- **Tiles in the leaves** (`tilesInLeaves`, forest to poolrooms): white tile breaking up through the leaf litter
+  (`breakThrough`), then a pool, the corner of a room, pillars or a doorway.
+
 ## Rooms of every place
 
 Each zone has many more rooms than the few above. The larger sets live in files of their own:

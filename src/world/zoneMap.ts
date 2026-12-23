@@ -1,9 +1,9 @@
 import type { ArchetypeId } from '../design/archetypes';
-import { drawTheme, type Stretch, stretchMixAt, worldKey } from '../design/journey';
+import { drawTheme, journeyEditionOf, laysKindredBands, type Stretch, stretchMixAt, worldKey } from '../design/journey';
 import { wingMood } from '../design/moods';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
-import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
+import { bandOdds, kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig, type ZoneOdds } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
@@ -250,7 +250,7 @@ const ringOffsets = [-1, 0, 1]
     .filter(([dx, dz]) => dx || dz);
 
 /**
- * Whether a chunk gives way to the back-of-house: an indoor chunk touching, even at a corner, an unrelated
+ * Whether a chunk gives way to the band between unrelated places: an indoor chunk touching, even at a corner, an unrelated
  * indoor zone that outranks its own. Corners count so the band never breaks into a chequerboard along a
  * diagonal border. Where the world frays the band is left out and the two places meet head on.
  */
@@ -266,11 +266,47 @@ const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): bo
 };
 
 /**
+ * The relative that would stand on a border chunk between unrelated places, kin to every indoor place round it, or
+ * the back-of-house. The draw is shared over a stretch of the border, so the band runs on as one place.
+ */
+const kindredBand = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId => {
+    const { bandStretch, buffer } = transitionConfig;
+    const around = ringOffsets
+        .map(([dx, dz]) => settledZone(seed, { x: coordinates.x + dx, z: coordinates.z + dz }))
+        .filter((other) => zones[other].enclosure === 'indoor' && other !== buffer);
+    const odds = bandOdds([...new Set([zone, ...around])]);
+    const { x, z } = nearestCell(coordinates.x + 0.5, coordinates.z + 0.5, bandStretch, hash(seed, 'band'));
+    return new SeededRandom(hash(seed, 'band', x, z)).weighted({ [buffer]: 1, ...odds });
+};
+
+/**
+ * What stands on the border chunk at `coordinates`, whose own zone gives way (see {@link isBuffer}): a relative of
+ * the places it parts, where the world's edition lays them, or the back-of-house. Of two unrelated bands
+ * that would touch, one falls back to the back-of-house, as one side of any other border does.
+ */
+const bandAt = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId => {
+    const { buffer } = transitionConfig;
+    if (!laysKindredBands(journeyEditionOf(seed))) return buffer;
+
+    const band = kindredBand(seed, coordinates, zone);
+    const clashes = ringOffsets.some(([dx, dz]) => {
+        const beside = { x: coordinates.x + dx, z: coordinates.z + dz };
+        const other = settledZone(seed, beside);
+        if (!isBuffer(seed, beside, other)) return false;
+
+        const next = kindredBand(seed, beside, other);
+        return kinship(band, next) === 'foreign' && yieldsTo(seed, band, next);
+    });
+    return clashes ? buffer : band;
+};
+
+/**
  * Which zone a chunk belongs to by the rules alone: in a dream that starts in the baths, the spa around
  * the origin inside a band of service corridors; then districts of one theme each, drawn from the families of themes that follow one another
  * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
- * side's border chunks become service corridors, so you pass through the back-of-house between them.
+ * side's border chunks become a relative of both or service corridors ({@link bandAt}), so you pass through
+ * somewhere that belongs between them.
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
@@ -278,7 +314,7 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
     if (!zone) {
         if (finalZones.size >= rawZoneCacheLimit) finalZones.clear();
         const settled = settledZone(seed, coordinates);
-        zone = isBuffer(seed, coordinates, settled) ? transitionConfig.buffer : settled;
+        zone = isBuffer(seed, coordinates, settled) ? bandAt(seed, coordinates, settled) : settled;
         finalZones.set(key, zone);
     }
     return zone;

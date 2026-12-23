@@ -35,6 +35,7 @@ import {
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
+import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { returnsAt } from '../design/returning';
@@ -1435,7 +1436,9 @@ export class WorldLayout {
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
         const dreamt = !(overrides.zone || overrides.mood || planned);
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
-        const archetype = dreamt ? this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing) : ruled;
+        const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
+        const met = suitedOdds === roomOdds ? ruled : this.metRoom(coordinates, zone, suitedOdds, ruled, ruledWing);
+        const archetype = dreamt ? this.dreamtRoom(coordinates, zone, suitedOdds, met, wing) : ruled;
         const record: ChunkRecord = {
             zone,
             archetype,
@@ -1444,6 +1447,7 @@ export class WorldLayout {
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
+            ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
         return this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
@@ -1538,6 +1542,37 @@ export class WorldLayout {
             ...(tint ? { tint } : {}),
             ...(returns ? { returns } : {}),
         };
+    }
+
+    /**
+     * `odds` turned towards the rooms that suit the places this chunk borders and can be walked to from
+     * (`design/meetings.ts`). They read the neighbours' zones alone, as the edges between follow from the rooms.
+     */
+    private bordersOdds(
+        coordinates: ChunkCoordinates,
+        zone: ZoneId,
+        odds: Partial<Record<ArchetypeId, number>>,
+    ): Partial<Record<ArchetypeId, number>> {
+        const beside = sides
+            .filter((side) => !this.sealed(edgeKey(coordinates, side)))
+            .map((side) => this.zoneOf(neighborOf(coordinates, side)))
+            .filter((other) => other !== zone);
+        return beside.length ? metOdds(odds, beside, chunkStrangeness(this.seed, coordinates)) : odds;
+    }
+
+    /**
+     * The room of a new chunk on a border, drawn again by `odds` among the rooms that climb and descend as `ruled`
+     * does, so every edge, and every way through, stays as the journey planned it.
+     */
+    private metRoom(
+        coordinates: ChunkCoordinates,
+        zone: ZoneId,
+        odds: Partial<Record<ArchetypeId, number>>,
+        ruled: ArchetypeId,
+        mood: Mood,
+    ): ArchetypeId {
+        const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'met archetype'));
+        return random.weighted(moodedOdds(alikeOdds(zone, odds, ruled), mood));
     }
 
     /**

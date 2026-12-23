@@ -1,3 +1,4 @@
+import { typedEntries } from '../shared/objects';
 import { hashUnit } from '../shared/random';
 import type { ZoneId } from '../types/world';
 import { type EdgeOdds, regionConfig } from './worldConfig';
@@ -12,14 +13,41 @@ export type Kinship = 'same' | 'kin' | 'foreign';
 
 /**
  * How unrelated places meet. Real buildings do not open an office straight onto a bath hall. Between them
- * runs a band of service corridors (locker rooms, showers, back passages), and the way through is a door
- * you have to open. Where the world frays, in its strangest wings, all that falls away: the office door
+ * runs a band one room deep, of a place kin to both (`bands`: the catacombs between a cathedral and hell) or of
+ * service corridors (locker rooms, showers, back passages), and the way through is a door you have to open. Where the world frays, in its strangest wings, all that falls away: the office door
  * opens onto the desert, and the hotel corridor gives straight onto a pool.
  */
 export const transitionConfig = {
     /** The back-of-house: kin to every zone, and the band laid between unrelated indoor zones. */
     connective: ['service'] as readonly ZoneId[],
     buffer: 'service' as ZoneId,
+    /**
+     * The zones that may stand between two unrelated indoor places in place of the back-of-house, each kin to
+     * both: how readily each comes up against the others and the back-of-house itself. Left out are the places too
+     * vast or too far gone to be passed through in one room, such as the megastructure and hell.
+     */
+    bands: {
+        service: 0.6,
+        catacombs: 2,
+        parking: 1.6,
+        amberHalls: 1.6,
+        palace: 1.4,
+        gallery: 1.4,
+        arcade: 1.4,
+        school: 1.4,
+        sewer: 1.4,
+        cave: 1.2,
+        nightPools: 1.2,
+        spa: 1.2,
+        hotel: 1.2,
+        office: 1,
+        club: 1,
+        sauna: 0.8,
+        brutalist: 0.8,
+        poolrooms: 0.35,
+    } as Partial<Record<ZoneId, number>>,
+    /** A band keeps to one zone for a stretch about this many chunks across, then may take another. */
+    bandStretch: 5,
     /** At or above this strangeness, unrelated places meet with nothing between them. */
     surrealFrom: 0.72,
     /** Openings across a border between unrelated zones, by how enclosed they are, where reality holds. */
@@ -65,3 +93,11 @@ export const kinship = (a: ZoneId, b: ZoneId): Kinship => {
  */
 export const yieldsTo = (seed: number, zone: ZoneId, other: ZoneId): boolean =>
     hashUnit(seed, 'yield', zone) < hashUnit(seed, 'yield', other);
+
+/** The zones that may stand between places of the zones `around`, unrelated to none of them, and the odds of each. */
+export const bandOdds = (around: readonly ZoneId[]): Partial<Record<ZoneId, number>> =>
+    Object.fromEntries(
+        typedEntries(transitionConfig.bands).filter(([band]) =>
+            around.every((zone) => kinship(band, zone) !== 'foreign'),
+        ),
+    );

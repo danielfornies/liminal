@@ -70,7 +70,7 @@ const neonBehavior = (context: ChunkContext): LightBehavior =>
     context.random.chance(0.85) ? { kind: 'buzz' } : { kind: 'flicker' };
 
 /** A straight neon tube just under the ceiling, down the frame's axis at `across`. */
-const ceilingNeon = (
+export const ceilingNeon = (
     context: ChunkContext,
     frame: AxisFrame,
     across: number,
@@ -90,12 +90,13 @@ const ceilingNeon = (
     );
 };
 
-/** Cabinets back to back down the axis at `across`, each pair facing out into an aisle. */
-const cabinetRow = (
+/** Cabinets back to back down the axis at `across`, each pair facing out into an aisle, `lit` of them switched on. */
+export const cabinetRow = (
     context: ChunkContext,
     frame: AxisFrame,
     across: number,
     [from, to]: Vec2 = [2.2, context.size - 2.2],
+    lit = 0.85,
 ): void => {
     const { random } = context;
     // Some rows are packed tight and some have been picked over, a cabinet or two gone from every few.
@@ -117,7 +118,7 @@ const cabinetRow = (
                 0.03,
             );
             addArcadeCabinet(context, placement, random.pick(neonColors), {
-                isOn: random.chance(0.85),
+                isOn: random.chance(lit),
                 castsLight: random.chance(0.25),
             });
             if (random.chance(0.15)) stool(context, frame, along, center + sign * random.range(0.9, 1.3));

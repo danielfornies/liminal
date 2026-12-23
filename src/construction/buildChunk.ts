@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, Vector3 } from 'three';
 import { archetypes } from '../design/archetypes';
+import { mingle } from '../design/minglings';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
 import { workWalls } from '../design/wallWorks';
@@ -303,6 +304,13 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
         workWalls(context);
     } catch (error) {
         console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    }
+    if (!info.record.turned) {
+        try {
+            mingle(context);
+        } catch (error) {
+            console.error(`Mingling failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+        }
     }
     buildShell(context);
     try {
