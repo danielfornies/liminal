@@ -2,7 +2,7 @@ import { Box3, Frustum, Matrix4, type Mesh, type Object3D, type PerspectiveCamer
 import { meshFrom } from '../construction/buildChunk';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
-import { type DreamerState, dreamerName, dreamerStoneAt } from '../construction/props/dreamer/statue';
+import { type DreamerState, dreamerName, dreamerStone } from '../construction/props/dreamer/statue';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { Standing } from '../types/statue';
@@ -55,7 +55,7 @@ export class StatueFigure {
         for (const { pose, state, name } of wanted) {
             if (!this.carvings.has(name)) this.make(pose, state);
             // Its shaders are other ones once its stone has its textures, and would be compiled again at first sight.
-            if (this.library.prepare([dreamerStoneAt(state)])) void this.compile(name);
+            if (this.library.prepare([dreamerStone])) void this.compile(name);
         }
     }
 

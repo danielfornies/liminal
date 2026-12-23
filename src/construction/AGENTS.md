@@ -586,9 +586,10 @@ by name, and a whole `throng` of eight costs about what four dancers standing ap
 
 ## The statue of the dreamer
 
-One statue is always the same person: someone of today, of no clear age or gender, a little taller than the
-player, in a coat a size too big and stone rubbed smooth by years of hands (`props/dreamer/`). It has no face.
-Only the house draws it, in the garden of its estranged ending (`design/AGENTS.md` § The exit and the house), and
+One statue is always the same person: someone of no clear age or gender, a little taller than the player, hooded and
+barefoot in a coat a size too big (`props/dreamer/`). It is slate cut into hard planes and come apart along clean cuts,
+its pieces slid out of line, as if seen at several moments at once. **Only its hands and feet are lifelike.** Only the
+house draws it, in the garden of its estranged ending (`design/AGENTS.md` § The exit and the house), and
 none of its poses are among those the world's own statues pick from (`figures.ts`).
 
 - **Poses** (`poses.ts`) place the hips, the neck, each wrist and each ankle, and say which way elbows and
@@ -598,44 +599,40 @@ none of its poses are among those the world's own statues pick from (`figures.ts
   hands on a wall about 0.36 m in front of its origin. `sitting` and `grieving` need a seat about 0.45 m high.
   `atDoorRight` and `atDoorLeft`, one the other mirrored, have a hand on a handle beside them, where `doorHandAt` in
   `world/doorPlaces.ts` says.
+- **Stones** (`stone.ts`) are convex blocks. `stoneOf` takes the points round one and runs its small planes together
+  into great ones, and `meshStones` bevels every edge. Set the points in the frame of the trunk or the head
+  (`frames.ts`), so that they follow any pose. Fewer, larger planes look cut; many small ones look like a poor mesh.
 - **Hands** (`hand.ts`) take a gesture, the way the fingers run and the way the palm faces. They are a little
-  bigger than life, so a gesture reads across a dim room.
-- **The head** (`head.ts`) has short hair over one smooth surface, with only the turn of a brow, cheeks and a
-  chin to tell which way it looks. **Never give it eyes, a nose or a mouth.** What it feels shows in the tilt
-  of its head, its shoulders and its hands, so a pose has to say it all.
-- **The coat** (`coat.ts`) is plain and straight, open in front, and ends halfway down the thigh, lying along
-  each thigh when it sits or crouches. Its edges are bands of their own, meshed finer than its cloth.
+  bigger than life, so a gesture reads across a dim room. Feet are in `foot.ts`. Both are solids, meshed finely.
+- **The head** (`head.ts`) is a hood round a blank face of two great planes, one looking ahead and one away. **Never
+  give it eyes, a nose or a mouth.** What it feels shows in the tilt of its head, its shoulders and its hands, so a
+  pose has to say it all.
+- **The coat** (`coat.ts`) hangs open to the knee in great folds, pushed out by a leg that strides, and lies along each
+  thigh when it sits or crouches. Its studs, half belt, pocket flaps and cuff straps are what it is known by.
 - **The same coat, empty** (`hangingCoat.ts`), hangs in dark cloth from the stand by the front door of the
   house (`addCoatStand` with `left: 'dreamerCoat'`), and nowhere else, unless the statue stands outside in it.
-  It is `coat.ts` and the collar of `clothes.ts` meshed as they are worn, then let fall from the hook by
-  `fallen`, so **a change to the coat changes both**. It adds about 9,000 triangles, not counted in
-  `layoutTriangles`.
-- **Under the coat** (`clothes.ts`) are a sweatshirt, whose hood lies down over the coat's collar, straight
-  trousers and trainers on thick soles. Nothing on them carries a mark or a word.
+  Its folds are set down on their own, so **a detail added to the coat is added to both**.
+- **Under the coat** (`clothes.ts`) are a hooded sweatshirt and straight trousers, turned up over the ankles. Nothing on
+  them carries a mark or a word.
 
 Two things can have become of it, as `DreamerState` says. Any pose takes either, or both:
 
-- **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, with sleeves of its own and
-  ribs and a pocket meshed finer than the cloth (`ribsSolid`). `unburdened` is the pose made for it: arms loose,
-  palms turned forward, as someone who has set something down.
-- **`wear`, from 0 to 1: it has worn away** (`wear.ts`), like stone left out for centuries. It comes in three
-  steps, so there are only ever three more meshes of a pose, each told from the last across a dim room:
-  - first the stone is stained in runs, its edges are chipped and a bite is gone from the coat's hem;
-  - then the hem is broken away along one side, and a corner of the hood with it;
-  - at the last much of the coat's lower half, the forearm at its left and the side of its head are gone.
-    `pointing` and `stopping` keep both hands (`keepingHands`), since a hand is all they say.
+- **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, **and is in one piece**: every cut
+  has closed to a seam. `unburdened` is the pose made for it: arms loose, palms turned forward, as someone who has set
+  something down.
+- **`wear`, from 0 to 1: it has come further apart** (`slips.ts`). It comes in three steps, so there are only ever three
+  more meshes of a pose, each told from the last across a dim room:
+  - first its head and chest slide further, and a slab below the waist is drawn out sideways, like a drawer;
+  - then a second slab comes out at the shoulders, and a forearm that hangs at rest leaves its elbow;
+  - at the last the cut across its chest stands open too.
 
-**Shape alone does not show in flat light**, so each step has a darker stone of its own (`stone` in `wear.ts`,
-`rainwornStone` in `artMaterials.ts`). `dreamerStoneAt(state)` names the one to have ready before it is shown.
-
-What wears away is softened by blurring the samples of its solid (`softened` in `sculpt/weathering.ts`), then given
-hollows and rough patches. **Break pieces off after the softening, not before**: a break that has been softened
-looks like wax. A lost forearm is cut from its own sleeve alone (`wornClothes`), and a sleeve stays whole where the
-coat breaks beside it (`brokenCoat`). Keep the head's hollows shallow, or they turn into eyes.
+A slip cuts the stones of some parts along a plane and slides what lies past it (`slipped`). **A hand and its forearm
+never slip**, for a hand may be on a door, a wall or a face. The stone and the figure stay the same at every step, so it
+is always known for the same person.
 
 `dreamerStatue(pose, state)` draws it by itself, to show outside any chunk, as plain data a worker can hand
-over. It takes about half a second, far more than a frame, so **make it ahead in a worker**, never as
-it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes about half the chunk's triangles.
+over. It takes over a tenth of a second, far more than a frame, so **make it ahead in a worker**, never as
+it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes about 32,000 triangles.
 
 The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carveStatue` asks a chunk worker for it
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.

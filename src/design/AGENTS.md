@@ -737,7 +737,7 @@ where they come out under the sky. It leaves nothing in the world.
 
 ### The statue behind you
 
-Turn round, and someone in worn stone stands where nobody stood (`dreamerStatue.ts`, played out by
+Turn round, and someone cut from slate stands where nobody stood (`dreamerStatue.ts`, played out by
 `world/DreamerStatue.ts`; the figure itself is in `construction/AGENTS.md`). It is no uneasy moment and has no
 mood of its own: it waits while one plays, but for the dark (§ The statue before the dark), and makes no sound.
 
@@ -752,11 +752,11 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 - **Walk up to it and it stays.** It goes only once they have left it and turned away. The next time it stands
   ahead, beside the opening the journey leaves the room by, and points through it. **It never lies**: with no
   way on known, it does not point.
-- **It wears away under someone who runs from it** (`wearOf`): a third more each time they flee, a third less for
-  each kindness (`kindAnswers`), so the first flight already shows at its next coming. Nothing explains it. It
+- **It comes apart under someone who runs from it** (`wearOf`), its pieces sliding further out of line: a
+  third more each time they flee, a third less for each kindness (`kindAnswers`), so the first flight already shows at its next coming. Nothing explains it. It
   follows from what the save remembers, which changes only as the statue goes, so it is carved as it will stand
   before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
-  (`save.echo.worn`) are as worn as the rest.
+  (`save.echo.worn`) have come as far apart as the rest.
 - **It may keep a place for them** on a bench (§ The empty place), stand where they stood (§ Where they stood), go in
   first at a door they left knocking (§ It goes first) or hold out its hand (§ The hand).
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
@@ -765,7 +765,7 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 The save keeps the counts, the nearness, the last answer, how often each was given and what was stared at
 (`statue`, `types/statue.ts`), with which of its scenes were found, and nothing of it is in a chunk. Architect mode shows the counts and answers. `?statue=behind`, `ahead`, `looking`
 or a pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
-`behind:2`, keeps it that many thirds worn. Pointing ahead needs a
+`behind:2`, keeps it that many thirds apart. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
 
 ### The statue looking at what they looked at
@@ -899,15 +899,15 @@ they find the coat by the front door (§ Home). Nothing says a word of either.
   `daylight` up. With no such place it looks again further on, and the walk may end without it.
 - **It is the last.** It counts (`unburdened`) once they have had it in sight for `seen` seconds within `sight`
   metres. After that the statue never comes again, nor its raised palm. One passed unseen is looked for again.
-- **It is whole.** Whatever wear was left went with the coat, and wear counts from nothing afterwards.
+- **It is whole**, for the only time: every cut in it has closed to a seam. Wear counts from nothing afterwards.
 - **Their answer counts as any other.** Someone who runs from it, and has then fled more often than they were
-  kind, comes home to a bare stand: it has its coat back on, out on the lawn, and is worn by that one flight.
+  kind, comes home to a bare stand: it has its coat back on, out on the lawn, and has come apart by that one flight.
 
 `?statue=parting` brings it within seconds, again and again, anywhere with a way on.
 
 ### The one in the looking-glass
 
-They come into a small washroom, and in the glass over the basin someone in worn stone stands behind them, beside the
+They come into a small washroom, and in the glass over the basin someone cut from slate stands behind them, beside the
 door they came in by. They turn round, and the room is empty. They turn back, and so is the glass (`world/InTheGlass.ts`,
 tuned in `inGlassConfig`).
 
@@ -920,7 +920,7 @@ tuned in `inGlassConfig`).
   have been seen for `seen` seconds and nobody looks. The save keeps that (`mirrored`), so it happens once in a world.
 - **There is one of them.** They make way while the statue stands near, and the statue does not come while the
   player is in the room with the glass. After the last meeting they are not there.
-- **It needs no earlier meeting**, takes no turn of the statue's, and is no answer to anything. They are as worn as
+- **It needs no earlier meeting**, takes no turn of the statue's, and is no answer to anything. They are as far apart as
   the statue is.
 
 `?archetype=hotelWashroom` makes every room one, and has them come back each time.

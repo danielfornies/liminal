@@ -881,6 +881,11 @@ export class MeshBatcher {
         if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar', 2);
     }
 
+    /** A sculpture made of flat planes, as `make` has it at any detail, remembered under `name` as {@link sculpture} is. */
+    faceted(input: SlotInput, name: string, make: () => SculptedMesh): void {
+        this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
+    }
+
     /**
      * A sculpture scanned in a museum (`sculpt/scans.ts`) as it was carved, its fine surface from detail 1
      * up and its coarse one below, or always its coarse one where many stand together. It counts in

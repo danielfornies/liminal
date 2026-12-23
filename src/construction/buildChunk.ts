@@ -348,8 +348,8 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 };
 
 /**
- * The statue of the dreamer by itself in `pose` and `state`, to stand outside any chunk. It takes about half a second,
- * so it is made in a worker.
+ * The statue of the dreamer by itself in `pose` and `state`, to stand outside any chunk. It takes far longer
+ * than a frame, so it is made in a worker.
  */
 export const drawStatue = (pose: DreamerPose, detail: number, state?: DreamerState): DrawnMesh => {
     const mesh = new MeshBatcher([0, 0], Math.min(1, detail));

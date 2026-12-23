@@ -135,7 +135,10 @@ const fingerSolid = (index: number, curl: number, fan: number, side: number): So
     for (const [bone, share] of bones.entries()) {
         const direction: Vec3 = [Math.sin(lean) * Math.cos(bend), Math.cos(lean) * Math.cos(bend), Math.sin(bend)];
         const to = plus(from, times(direction, length * share));
-        parts.push(roundCone(from, to, 0.0102 - bone * 0.0009, 0.0093 - bone * 0.0009));
+        parts.push(roundCone(from, to, 0.0098 - bone * 0.0009, 0.0089 - bone * 0.0009));
+        // The knuckle it bends at, standing out on the back of the hand.
+        const knuckle = bone ? 0.0098 - bone * 0.0008 : 0.0104;
+        parts.push(ellipsoid(plus(from, [0, bone ? 0 : 0.006, bone ? -0.0012 : -0.0055]), [knuckle, knuckle, knuckle]));
         from = to;
         bend += curl * (bone ? 0.8 : 1.1);
     }
@@ -154,6 +157,10 @@ const restingHand = ({ curls, fan, thumb }: Shape, side: -1 | 1): Solid => {
         ellipsoid([side * 0.026, 0.034, 0.01], [0.018, 0.032, 0.015]),
         ellipsoid([side * -0.028, 0.034, 0.008], [0.014, 0.034, 0.013]),
     );
+    // The tendons that run from the wrist to each knuckle, under the skin of its back.
+    const tendons = fingers.map(({ across, along }) =>
+        roundCone([side * across * 0.35, 0.016, -0.0145], [side * across, along, -0.0125], 0.0035, 0.0045),
+    );
     const thumbSolid = smoothUnion(
         0.004,
         roundCone(root, joint, 0.0145, 0.0112),
@@ -161,7 +168,7 @@ const restingHand = ({ curls, fan, thumb }: Shape, side: -1 | 1): Solid => {
     );
     return smoothUnion(
         0.006,
-        palm,
+        smoothUnion(0.005, palm, ...tendons),
         thumbSolid,
         smoothUnion(0.0015, ...curls.map((curl, index) => fingerSolid(index, curl, fan, side))),
     );

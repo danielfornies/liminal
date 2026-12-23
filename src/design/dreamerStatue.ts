@@ -3,7 +3,7 @@ import { clamp } from '../shared/math';
 import type { StatueAnswer, StatueMemory } from '../types/statue';
 
 /**
- * The statue of the dreamer: someone in worn stone and a coat a size too big, found standing where nobody stood.
+ * The statue of the dreamer: someone cut from slate, in a coat a size too big, found standing where nobody stood.
  * It comes, goes and changes only while nobody could see it, and makes no sound. Behind the dreamer it is what
  * they turn from, nearer the more they run from it; once they have walked up to it, it stands ahead and points
  * along the way on. Once in a world it stands ahead of someone the dark comes after, its palm raised, and stopping
@@ -280,8 +280,8 @@ const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
 const flightsToWear = 3;
 
 /**
- * How worn it is found, from 0 to 1 in thirds: a third more for each time they ran from it, a third less for each
- * kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
+ * How worn it is found, which is how far its pieces have slid apart, from 0 to 1 in thirds: a third more for each time
+ * they ran from it, a third less for each kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
  * The last time they find it whole, whatever it had been through, so only running from it even then wears it.
  */
 export const wearOf = ({ last, answers = {}, unburdened }: StatueMemory): number => {

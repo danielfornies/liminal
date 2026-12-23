@@ -1,170 +1,171 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
-import { clamp, lerp, smoothstep } from '../../../shared/math';
 import type { Vec3 } from '../../../types/geometry';
 import type { MeshBatcher } from '../../MeshBatcher';
-import { type Solid, smoothUnion } from '../../sculpt/sdf';
-import type { SculptedMesh } from '../../sculpt/surfaceNets';
-import { cross, minus, plus, times, unit } from '../figures';
-import { outsideEllipse, roundedMax, spineLength } from './cloth';
-import { collarSolid } from './clothes';
-import { bandsSolid, coatSolid } from './coat';
-import { type DreamerBody, dreamerBody } from './poses';
+import { stud } from './clothes';
+import { bar, slab } from './frames';
+import { meshStones, type Stone, stoneOf } from './stone';
 
 /**
- * The statue's coat with nobody in it, hanging by its collar from a hook: the coat of `coat.ts` cut for an
- * upright body with its arms let down, and then fallen in on itself.
+ * The statue's coat with nobody in it, hanging by its collar from a hook: the lapels, studs, flaps, straps and half belt
+ * of `coat.ts` in the same great planes, fallen in on themselves.
  */
 
 /** The cloth of the coat, wherever it is met as a coat and not as stone. */
 export const dreamerCloth: MaterialKey = 'fabricDark';
 
-/** The top of the collar at the back, up the spine: where the hook holds the coat. */
-const heldAt = 0.53;
+/** Its folds from the hook at the origin, its front towards +z. */
+const folds: readonly (readonly Vec3[])[] = [
+    // The collar, standing at the back where the hook holds it, and its leaves falling open.
+    [
+        [-0.07, -0.05, 0.03],
+        [0.07, -0.055, 0.03],
+        [0.004, 0.006, 0],
+        [0, 0, 0.026],
+        [-0.085, -0.13, 0],
+        [0.085, -0.13, 0],
+        [0, -0.12, 0.05],
+    ],
+    [
+        [-0.03, -0.022, 0.03],
+        [-0.082, -0.075, 0.04],
+        [-0.12, -0.165, 0.075],
+        [-0.07, -0.18, 0.112],
+        [-0.034, -0.12, 0.092],
+        [-0.08, -0.12, 0.022],
+    ],
+    [
+        [0.03, -0.022, 0.03],
+        [0.08, -0.085, 0.036],
+        [0.114, -0.18, 0.068],
+        [0.07, -0.19, 0.1],
+        [0.034, -0.125, 0.084],
+        [0.08, -0.13, 0.02],
+    ],
+    // The lapels, the fronts and the back they hang against.
+    [
+        [-0.036, -0.135, 0.09],
+        [-0.108, -0.19, 0.1],
+        [-0.12, -0.25, 0.112],
+        [-0.036, -0.42, 0.132],
+        [-0.03, -0.38, 0.098],
+        [-0.1, -0.24, 0.07],
+    ],
+    [
+        [0.036, -0.14, 0.082],
+        [0.104, -0.2, 0.092],
+        [0.12, -0.26, 0.1],
+        [0.044, -0.37, 0.12],
+        [0.034, -0.34, 0.085],
+        [0.1, -0.24, 0.06],
+    ],
+    [
+        [-0.05, -0.15, 0.07],
+        [-0.13, -0.24, 0.05],
+        [-0.022, -0.5, 0.108],
+        [-0.15, -0.55, 0.07],
+        [-0.024, -1.06, 0.122],
+        [-0.116, -1.1, 0.128],
+        [-0.19, -1.085, 0.06],
+        [-0.09, -1.07, 0.03],
+        [-0.1, -0.3, 0.015],
+    ],
+    [
+        [0.05, -0.15, 0.062],
+        [0.128, -0.25, 0.045],
+        [0.03, -0.5, 0.095],
+        [0.15, -0.55, 0.062],
+        [0.012, -1.1, 0.104],
+        [0.112, -1.12, 0.138],
+        [0.178, -1.08, 0.05],
+        [0.09, -1.07, 0.02],
+        [0.1, -0.3, 0.012],
+    ],
+    [
+        [-0.09, -0.12, 0],
+        [0.09, -0.12, 0],
+        [-0.13, -0.26, 0.05],
+        [0.13, -0.27, 0.045],
+        [-0.17, -0.6, 0.045],
+        [0.16, -0.6, 0.04],
+        [-0.06, -0.5, -0.03],
+        [-0.05, -1.09, -0.052],
+        [-0.18, -1.07, 0.03],
+        [0.006, -1.07, 0.03],
+    ],
+    [
+        [0.08, -0.13, 0],
+        [0.02, -0.3, 0.05],
+        [0.14, -0.4, 0.04],
+        [0.05, -0.5, -0.035],
+        [0.062, -1.06, -0.06],
+        [0.17, -1.09, 0.02],
+        [0.012, -1.075, 0],
+        [0.02, -0.5, 0],
+    ],
+    // The half belt.
+    [
+        [-0.075, -0.46, -0.02],
+        [0.075, -0.468, -0.022],
+        [-0.075, -0.505, -0.02],
+        [0.075, -0.513, -0.022],
+        [-0.07, -0.465, -0.05],
+        [0.07, -0.473, -0.053],
+        [-0.07, -0.5, -0.05],
+        [0.07, -0.508, -0.053],
+    ],
+];
 
-/** The body the coat is cut for: standing straight, its arms hanging, its hips at the origin. */
-const wearer = (): DreamerBody => {
-    const standing = dreamerBody('waiting');
-    return {
-        ...standing,
-        hips: [0, 0, 0],
-        neck: [0, spineLength, 0],
-        up: [0, 1, 0],
-        twist: 0,
-        hunch: 0,
-        coat: { hem: heldAt - 0.8 },
-        legs: standing.legs.map((leg, index) => {
-            const x = index ? 0.08 : -0.08;
-            return { ...leg, bones: { root: [x, 0, 0], joint: [x, -0.42, 0], end: [x, -0.84, 0] } };
-        }),
-        arms: standing.arms.map((arm) => ({
-            ...arm,
-            bones: {
-                root: [arm.side * 0.185, 0.43, 0],
-                joint: [arm.side * 0.235, 0.16, 0],
-                end: [arm.side * 0.235, -0.09, 0.03],
-            },
-        })),
-    };
-};
-
-/** How much narrower and flatter the empty coat hangs than it is worn. */
-const collapsed = { across: 1.5, through: 2.6 } as const;
-
-/** Deep soft folds that fan out from the hook as the coat widens below it, from -1 to 1. */
-const pleatsAt = (u: number, down: number): number =>
-    Math.sin(u * 24 + 0.9 + Math.sin(down * 4) * 0.5) * 0.65 + Math.sin(u * 43 + 2.4 + down * 1.8) * 0.35;
-
-/**
- * Where a point of the worn coat, `u` across it, `v` up the spine and `w` out in front, ends up once the coat
- * hangs from a hook at the origin, its front towards +z. The shoulders slide down from the collar and take the
- * sleeves with them, the front of the neck sinks, and the two fronts swing in towards each other.
- */
-const fallen = ([u, v, w]: Vec3): Vec3 => {
-    const down = heldAt - v;
-    const below = smoothstep(0.02, 0.3, down);
-    const slope = lerp(u < 0 ? 1.25 : 1.05, 0.25, smoothstep(0.2, 0.75, down));
-    const slid = slope * (Math.hypot(Math.max(Math.abs(u) - 0.04, 0), 0.03) - 0.03);
-    const sunk = 0.3 * smoothstep(-0.08, 0.14, w) * 0.2 * (1 - below);
-    const drawnIn = 0.55 * smoothstep(0, 0.1, w) * below * Math.exp(-((u / 0.11) ** 2));
-    const limp = 1 - lerp(0.2, 0.1, smoothstep(0.15, 0.65, down)) * smoothstep(0.12, 0.27, Math.abs(u));
+/** An empty sleeve: slid down off the shoulder, folded once at the elbow and hanging to its cuff. */
+const sleeveStones = (side: -1 | 1): Stone[] => {
+    const elbow: Vec3 = [side * 0.196, -0.52, 0.05];
+    const wrist: Vec3 = [side * 0.19, -0.775, 0.085 + side * 0.008];
     return [
-        (u / lerp(1.15, collapsed.across, below)) * (1 - drawnIn) * limp,
-        -down - slid - sunk,
-        (w + lerp(0.1, 0.135, below)) / lerp(1.35, collapsed.through, below) +
-            lerp(0.012, 0.03, smoothstep(0.1, 0.7, down)) * below * pleatsAt(u, down),
+        stoneOf('arms', [
+            [side * 0.06, -0.09, 0.012],
+            [side * 0.07, -0.16, 0.07],
+            [side * 0.15, -0.2, 0.02],
+            [side * 0.176, -0.27, 0.062],
+            [side * 0.19, -0.3, 0.012],
+            [side * 0.1, -0.33, 0],
+            [side * 0.11, -0.33, 0.07],
+        ]),
+        bar(
+            'arms',
+            { at: [side * 0.15, -0.24, 0.036], wide: 0.044, deep: 0.05, turn: 0.4 },
+            { at: elbow, wide: 0.036, deep: 0.056, turn: 0.4 + side * 0.3 },
+            5,
+        ),
+        bar(
+            'forearm',
+            { at: [elbow[0] - side * 0.004, elbow[1] + 0.03, elbow[2] + 0.004], wide: 0.039, deep: 0.058, turn: 0.2 },
+            { at: wrist, wide: 0.034, deep: 0.055, turn: 0.2 + side * 0.4 },
+            4,
+        ),
+        bar(
+            'forearm',
+            { at: [wrist[0], wrist[1] + 0.066, wrist[2] - 0.009], wide: 0.045, deep: 0.067, turn: 0.2 + side * 0.35 },
+            { at: [wrist[0], wrist[1] - 0.004, wrist[2]], wide: 0.042, deep: 0.063, turn: 0.2 + side * 0.4 },
+            4,
+        ),
+        slab('forearm', [side * 0.226, wrist[1] + 0.03, wrist[2] + 0.02], [0, 0, 1], [0, 1, 0], [0.06, 0.024, 0.02]),
     ];
 };
 
-/** A mesh with every point carried by `move`, which bends space smoothly and never turns it inside out. */
-const moved = ({ positions, normals }: SculptedMesh, move: (point: Vec3) => Vec3): SculptedMesh => {
-    const result = { positions: new Float32Array(positions.length), normals: new Float32Array(normals.length) };
-    for (let i = 0; i < positions.length; i += 3) {
-        const at: Vec3 = [positions[i], positions[i + 1], positions[i + 2]];
-        const [a, b, c] = (
-            [
-                [0.002, 0, 0],
-                [0, 0.002, 0],
-                [0, 0, 0.002],
-            ] as const
-        ).map((step) => minus(move(plus(at, [...step])), move(minus(at, [...step]))));
-        // A facing is carried by the planes between the axes, not by the axes themselves.
-        const facing = plus(
-            plus(times(cross(b, c), normals[i]), times(cross(c, a), normals[i + 1])),
-            times(cross(a, b), normals[i + 2]),
-        );
-        result.positions.set(move(at), i);
-        result.normals.set(unit(facing), i);
-    }
-    return result;
-};
+const stones = (): Stone[] => [
+    ...folds.map((points) => stoneOf('trunk', points)),
+    ...sleeveStones(-1),
+    ...sleeveStones(1),
+    ...[-0.055, 0.055].map((x) => stud('trunk', [x, -0.487, -0.052], [0, 0, -1])),
+    stud('trunk', [0.072, -0.44, 0.1], [0.2, 0, 1]),
+    stud('trunk', [0.074, -0.545, 0.106], [0.2, 0, 1]),
+    slab('skirts', [-0.1, -0.66, 0.114], [1, -0.1, 0.12], [0, 1, 0.03], [0.095, 0.05, 0.034]),
+    slab('skirts', [0.1, -0.7, 0.112], [1, 0.1, -0.02], [0, 1, 0.04], [0.095, 0.05, 0.034]),
+];
 
-/** A mesh without the triangles that lie wholly inside `cover`, where nobody sees them. */
-const uncovered = ({ positions, normals }: SculptedMesh, { field }: Solid): SculptedMesh => {
-    const seen = (_: number, i: number): boolean => {
-        const start = i - (i % 9);
-        return [0, 3, 6].some(
-            (corner) =>
-                field(positions[start + corner], positions[start + corner + 1], positions[start + corner + 2]) > -0.009,
-        );
-    };
-    return { positions: positions.filter(seen), normals: normals.filter(seen) };
-};
-
-/** How far a point lies inside the open front, from the neck down to the hem and in to the back of the coat. */
-const insideFront = (u: number, v: number, w: number): number =>
-    Math.min(lerp(0.088, 0.066, smoothstep(0, 0.3, v)) - Math.abs(u), w + 0.05);
-
-/** What fills the coat where a body would be, so that no hollow is left inside to mesh. */
-const filling: Solid = {
-    field: (u, v, w) => {
-        const upper = smoothstep(0.26, 0.44, v);
-        const within = outsideEllipse(u, w, lerp(0.192, 0.14, upper), lerp(0.142, 0.112, upper));
-        // Up the back of the neck it rises to the fold of the collar, and slopes down from there to the chest.
-        const top = (v - 0.51 + 1.5 * clamp(w + 0.1, 0, 0.06)) / 1.8;
-        return roundedMax(0.02, Math.max(within, heldAt - 0.78 - v), top);
-    },
-    bounds: [
-        [-0.2, -0.26, -0.15],
-        [0.2, 0.53, 0.15],
-    ],
-};
-
-const clothSolid = (): Solid => {
-    const filled = smoothUnion(0.005, coatSolid(wearer()), filling);
-    return { ...filled, field: (u, v, w) => Math.max(filled.field(u, v, w), insideFront(u, v, w)) };
-};
-
-/** The collar, a little wider than it is worn so that it stays clear of the shoulders it falls onto. */
-const looseCollar: Solid = { ...collarSolid, field: (u, v, w) => collarSolid.field(u / 1.08, v, w / 1.08) };
-
-const parts = {
-    cloth: { cell: 0.0305, solid: clothSolid, settle: (worn: SculptedMesh) => moved(worn, fallen) },
-    bands: {
-        cell: 0.019,
-        solid: () => bandsSolid(wearer()),
-        settle: (worn: SculptedMesh) => moved(uncovered(worn, clothSolid()), fallen),
-    },
-    collar: {
-        cell: 0.0135,
-        solid: () => looseCollar,
-        settle: (worn: SculptedMesh) => moved(uncovered(worn, clothSolid()), fallen),
-    },
-} as const;
-
-/**
- * The empty coat hanging from a hook whose end is `hook`, its front towards +z of the frame it is drawn in. It
- * is meshed as it is worn and let fall afterwards: once fallen, its cloth is too thin to mesh.
- */
+/** The empty coat hanging from a hook whose end is `hook`, its front towards +z of the frame it is drawn in. */
 export const drawHangingCoat = (mesh: MeshBatcher, hook: Vec3): void =>
     mesh.withFrame(
         { position: [hook[0], hook[2]], turns: 0 },
-        () =>
-            mesh.withoutRefinement(() => {
-                for (const part of ['cloth', 'bands', 'collar'] as const) {
-                    const { cell, solid, settle } = parts[part];
-                    // The cloth is as fine at the low preset: any coarser and its sheets would break into holes.
-                    mesh.sculpture(dreamerCloth, `dreamer:hangingCoat:${part}`, cell * mesh.detail, solid, settle);
-                }
-            }),
+        () => mesh.faceted(dreamerCloth, 'dreamer:hangingCoat', () => meshStones(stones())),
         hook[1],
     );

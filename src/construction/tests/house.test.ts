@@ -6,7 +6,7 @@ import type { StatueMemory } from '../../types/statue';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import type { ChunkContext } from '../ChunkContext';
-import { dreamerStone, dreamerStoneAt } from '../props/dreamer/statue';
+import { dreamerStone } from '../props/dreamer/statue';
 import { cellMeters, flood, openingCells } from '../walkGraph';
 import { build, checkRooms, walkGraph } from './archetypeChecks';
 
@@ -62,12 +62,12 @@ describe('the house', () => {
                 for (let i = 0; i < positions.length; i += 3)
                     if (Math.hypot(positions[i] - 1.55, positions[i + 2] - 9.18) < 0.45) heights.push(positions[i + 1]);
                 const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
-                expect(heights.length / 3).toBeGreaterThan(5000);
-                expect(heights.length / 3).toBeLessThan(10000);
-                // A coat as long as the statue's, clear of the floor; the coats of other stands reach lower.
-                expect(lowest).toBeGreaterThan(0.7);
-                expect(highest - lowest).toBeGreaterThan(0.75);
-                expect(highest - lowest).toBeLessThan(0.95);
+                expect(heights.length / 3).toBeGreaterThan(1000);
+                expect(heights.length / 3).toBeLessThan(3000);
+                // A coat as long as the statue's, clear of the floor.
+                expect(lowest).toBeGreaterThan(0.45);
+                expect(highest - lowest).toBeGreaterThan(1.05);
+                expect(highest - lowest).toBeLessThan(1.25);
             }
     });
 
@@ -109,8 +109,8 @@ describe('the house one who ran from the statue comes home to', () => {
             expect(info.echo).toEqual({ tones: [], estranged: true, worn: 1 });
             const drawn = (material: string) =>
                 context.mesh.entries().find(({ slot }) => slot.material === material)?.positions ?? [];
-            const stone = drawn(dreamerStoneAt({ wear: 1 }));
-            expect(stone.length / 9).toBeGreaterThan(40_000);
+            const stone = drawn(dreamerStone);
+            expect(stone.length / 9).toBeGreaterThan(25_000);
             for (let i = 0; i < stone.length; i += 3) expect(stone[i]).toBeGreaterThan(9.7);
             const cloth = drawn('fabricDark');
             for (let i = 0; i < cloth.length; i += 3)
@@ -118,13 +118,18 @@ describe('the house one who ran from the statue comes home to', () => {
         }
     });
 
-    test('has the statue as unworn as ever where it was settled before it wore', () => {
-        const [{ info }] = houses(undefined, estranged);
+    test('has the statue hardly come apart where it was settled before it did', () => {
+        const [{ info, context }] = houses(undefined, estranged);
         const { worn: _, ...echo } = info.echo ?? { tones: [] };
-        const { mesh } = build({ ...info, echo });
-        const stones = mesh.entries().map(({ slot }) => slot.material);
-        expect(stones).toContain(dreamerStone);
-        expect(stones).not.toContain(dreamerStoneAt({ wear: 1 }));
+        /** How far apart its stone reaches along the wall it stands at. */
+        const widthOf = ({ mesh }: typeof context): number => {
+            const stone = mesh.entries().find(({ slot }) => slot.material === dreamerStone)?.positions ?? [];
+            let [least, most] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+            for (let i = 2; i < stone.length; i += 3)
+                [least, most] = [Math.min(least, stone[i]), Math.max(most, stone[i])];
+            return most - least;
+        };
+        expect(widthOf(build({ ...info, echo }))).toBeLessThan(widthOf(context) - 0.02);
     });
 
     test('stays within what one room may cost', () => {

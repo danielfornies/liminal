@@ -212,12 +212,7 @@ const blockSize = 4;
  * clear of the surface take the value at their middle, which has the right sign, without sampling each
  * point: only points near the surface need their true distance, and most of a figure's box is empty air.
  */
-export const sampleGrid = (
-    field: Field,
-    origin: readonly number[],
-    n: readonly number[],
-    cell: number,
-): Float32Array => {
+const sampleGrid = (field: Field, origin: readonly number[], n: readonly number[], cell: number): Float32Array => {
     const grid: Grid = { values: new Float32Array(n[0] * n[1] * n[2]), origin, n, cell };
     for (let k0 = 0; k0 < n[2]; k0 += blockSize)
         for (let j0 = 0; j0 < n[1]; j0 += blockSize)

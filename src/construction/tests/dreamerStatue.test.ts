@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { headSolid } from '../props/dreamer/head';
+import { faceStone } from '../props/dreamer/head';
 import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/poses';
-import { type DreamerState, dreamerStatue, dreamerStone, dreamerStoneAt } from '../props/dreamer/statue';
-import { wearStep } from '../props/dreamer/wear';
+import { wearStep } from '../props/dreamer/slips';
+import { type DreamerState, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
+import { meshStones, type Stone, slipped, stoneOf } from '../props/dreamer/stone';
 import type { WeldedGeometry } from '../weld';
 
-/** The most triangles the statue may take: about half of what a whole chunk may. */
-const mostTriangles = 80_000;
+/** The most triangles the statue may take: about a quarter of what a whole chunk may. */
+const mostTriangles = 40_000;
 
 const cornersOf = ({ corners: { positions } }: WeldedGeometry): number[][] =>
     Array.from({ length: positions.length / 3 }, (_, index) => [...positions.subarray(index * 3, index * 3 + 3)]);
@@ -28,22 +29,14 @@ describe('the statue of the dreamer', () => {
         expect(furthest(corners, 1, 1)[1]).toBeLessThan(2);
     });
 
-    test('has one smooth face, with no eyes, nose or mouth in it', () => {
-        const { field } = headSolid();
-        /** How far forward the face stands at a height and a distance to one side. */
-        const faceAt = (x: number, y: number): number => {
-            let z = 0.2;
-            for (let step = 0; step < 60; step++) z -= field(x, y, z) * 0.8;
-            return z;
-        };
-        const reach = 0.012;
-        for (let y = -0.06; y <= 0.03; y += 0.01)
-            for (let x = -0.03; x <= 0.03; x += 0.01) {
-                const around = [faceAt(x - reach, y), faceAt(x + reach, y), faceAt(x, y - reach), faceAt(x, y + reach)];
-                const bulge = faceAt(x, y) - around.reduce((sum, z) => sum + z, 0) / around.length;
-                // A nose or a lip would stand out by more than this, and an eye or a mouth sink in by more.
-                expect(Math.abs(bulge)).toBeLessThan(0.004);
-            }
+    test('has a blank face of a few great planes, with no eyes, nose or mouth in it', () => {
+        const face = faceStone(dreamerBody('waiting'));
+        const { normals } = meshStones([face]);
+        const facings = new Set<string>();
+        for (let i = 0; i < normals.length; i += 9)
+            if (normals[i + 2] > 0.8) facings.add([...normals.subarray(i, i + 3)].map((n) => n.toFixed(1)).join());
+        // One convex stone has no hollow in it, and its front is too plain to draw a feature with.
+        expect(facings.size).toBeLessThan(12);
     });
 
     test('looks back over its shoulder with its face turned past its side', () => {
@@ -77,7 +70,7 @@ const mainPoses = [
     'unburdened',
 ] as const satisfies readonly DreamerPose[];
 
-const states = { 'without its coat': { bare: true }, 'worn away': { wear: 1 } } as const satisfies Record<
+const states = { 'without its coat': { bare: true }, 'come apart': { wear: 1 } } as const satisfies Record<
     string,
     DreamerState
 >;
@@ -89,51 +82,85 @@ describe.each(Object.entries(states))('the statue %s', (_, state) => {
         expect(corners.flat().every(Number.isFinite)).toBe(true);
         expect(statue.indices.length / 3).toBeLessThan(mostTriangles);
         expect(Math.abs(furthest(corners, 1, -1)[1])).toBeLessThan(0.04);
+        expect(furthest(corners, 1, 1)[1]).toBeLessThan(2.05);
     });
 });
 
 describe('the statue as it changes', () => {
-    /** Whether there is stone out at its left side at the height `y`. */
-    const sleeveAt = (corners: readonly number[][], y: number): boolean =>
-        corners.some(([x, height]) => x > 0.2 && Math.abs(height - y) < 0.012);
-
-    test('keeps a hanging hand joined to its sleeve where the coat has broken off above it', () => {
-        const corners = statueIn('stopping', { wear: 1 });
-        for (let y = 0.9; y < 1.3; y += 0.025) expect(sleeveAt(corners, y)).toBe(true);
-    });
-
-    /** How far down the outside of the thigh its clothes reach out wider than a leg. */
-    const widestAtThigh = (corners: readonly number[][]): number =>
-        Math.max(...corners.filter(([, y]) => y > 0.76 && y < 0.82).map(([x, , z]) => (z > 0.1 ? Math.abs(x) : 0)));
+    /** How far the outside of its clothes reaches below the waist. */
+    const widestAtThigh = (state?: DreamerState): number =>
+        Math.max(...statueIn('embracing', state).map(([x, y]) => (y > 0.6 && y < 0.75 ? Math.abs(x) : 0)));
 
     test('has no coat over its thighs once it has put it off', () => {
-        expect(widestAtThigh(statueIn('embracing'))).toBeGreaterThan(
-            widestAtThigh(statueIn('embracing', { bare: true })),
-        );
+        expect(widestAtThigh()).toBeGreaterThan(widestAtThigh({ bare: true }) + 0.03);
         const height = (state?: DreamerState) => furthest(statueIn('waiting', state), 1, 1)[1];
         expect(height({ bare: true })).toBeLessThan(height());
     });
 
-    test('wears away in three steps, and not at all until the first', () => {
+    test('comes further apart in three steps, always of the same stone', () => {
         expect([0, 0.1, 0.33, 0.67, 1, 2].map(wearStep)).toEqual([0, 0, 1, 2, 3, 3]);
         expect(dreamerStatue('waiting', { wear: 0 })).toEqual(dreamerStatue('waiting'));
-        const worn = [0.33, 0.67, 1].map((wear) => dreamerStatue('waiting', { wear }).slot.material);
-        expect(worn).toEqual([0.33, 0.67, 1].map((wear) => dreamerStoneAt({ wear })));
-        expect(new Set([dreamerStone, ...worn]).size).toBe(4);
+        const widths = [0, 0.33, 0.67, 1].map((wear) => widestAtThigh({ wear }));
+        expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+        expect(widths[3]).toBeGreaterThan(widths[0] + 0.1);
+        expect(dreamerStatue('waiting', { wear: 1 }).slot.material).toBe(dreamerStone);
     });
 
-    test('loses a forearm at the last, but never where a hand says it all', () => {
-        const reach = (pose: DreamerPose, wear: number, sign: 1 | -1) => furthest(statueIn(pose, { wear }), 0, sign)[0];
-        expect(reach('embracing', 0.67, 1)).toBeGreaterThan(0.7);
-        expect(reach('embracing', 1, 1)).toBeLessThan(0.62);
-        expect(reach('embracing', 1, -1)).toBeLessThan(-0.7);
-        expect(reach('pointing', 1, -1)).toBeLessThan(-0.9);
-        expect(
-            Math.max(
-                ...statueIn('stopping', { wear: 1 })
-                    .filter(([x]) => x < -0.3)
-                    .map(([, y]) => y),
-            ),
-        ).toBeGreaterThan(1.68);
+    test('keeps a hand that says something where it was, however far apart it comes', () => {
+        const palm = (state?: DreamerState): number[] =>
+            furthest(
+                statueIn('stopping', state).filter(([x]) => x < -0.3),
+                1,
+                1,
+            );
+        expect(palm({ wear: 1 })).toEqual(palm());
+        const fingertip = (state?: DreamerState): number[] => furthest(statueIn('pointing', state), 0, -1);
+        expect(fingertip({ wear: 1 })).toEqual(fingertip());
+    });
+});
+
+describe('a stone', () => {
+    const cube = (part: Stone['part']): Stone =>
+        stoneOf(
+            part,
+            [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z): [number, number, number] => [x, y, z]))),
+        );
+    /** The volume its triangles close in, from outside: less than its due where any is missing or turned inwards. */
+    const volumeOf = (stones: readonly Stone[]): number => {
+        const { positions: p } = meshStones(stones);
+        let sum = 0;
+        for (let i = 0; i < p.length; i += 9)
+            sum +=
+                p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) -
+                p[i + 1] * (p[i + 3] * p[i + 8] - p[i + 5] * p[i + 6]) +
+                p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]);
+        return sum / 6;
+    };
+
+    test('is closed all round, bevels and all', () => {
+        expect(volumeOf([cube('trunk')])).toBeCloseTo(1, 2);
+    });
+
+    test('is cut in two and slid, and none of it lost', () => {
+        const pieces = slipped([cube('trunk'), cube('legs')], {
+            parts: ['trunk'],
+            from: { facing: [0, 1, 0], reach: 0.4 },
+            by: [0.5, 0, 0],
+        });
+        expect(pieces).toHaveLength(3);
+        expect(volumeOf(pieces)).toBeCloseTo(2, 1);
+        const { positions } = meshStones(pieces);
+        expect(Math.max(...positions.filter((_, index) => index % 3 === 0))).toBeCloseTo(1.5, 1);
+    });
+
+    test('has a slab drawn out of its middle, its ends left where they were', () => {
+        const pieces = slipped([cube('skirts')], {
+            parts: ['skirts'],
+            from: { facing: [0, 1, 0], reach: 0.3 },
+            to: { facing: [0, 1, 0], reach: 0.6 },
+            by: [0.2, 0, 0],
+        });
+        expect(pieces).toHaveLength(3);
+        expect(volumeOf(pieces)).toBeCloseTo(1, 1);
     });
 });

@@ -58,7 +58,7 @@ export const isSeenInGlass = (place: GlassPlace, eye: Vec3, yaw: number): boolea
 };
 
 /**
- * Someone in worn stone who stands behind the dreamer in a looking-glass and nowhere else: turn round and the room
+ * Someone cut from slate who stands behind the dreamer in a looking-glass and nowhere else: turn round and the room
  * is empty, turn back and so is the glass. They are there before it comes into view, and go once they have been seen
  * and nobody looks. Once in a world.
  */
