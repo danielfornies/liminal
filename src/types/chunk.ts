@@ -5,6 +5,7 @@ import type { DreamEcho, Sight } from './dreamer';
 import type { Rect, Vec2 } from './geometry';
 import type { Spot } from './lights';
 import type { SoundEmitter } from './samples';
+import type { GlassPlace } from './statue';
 import type {
     ChunkCoordinates,
     ChunkRecord,
@@ -97,6 +98,8 @@ export type ChunkContents = {
     spawn?: Spawn & { height: number };
     /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */
     exit?: ExitPortal;
+    /** The looking-glass someone may be seen in who is not in the room, if this chunk holds it. */
+    inGlass?: GlassPlace;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
     doors: Door[];
     /** Chairs, benches and loungers nobody sits on, where the player may. */

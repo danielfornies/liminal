@@ -857,6 +857,26 @@ they find the coat by the front door (§ Home). Nothing says a word of either.
 
 `?statue=parting` brings it within seconds, again and again, anywhere with a way on.
 
+### The one in the looking-glass
+
+They come into a small washroom, and in the glass over the basin someone in worn stone stands behind them, beside the
+door they came in by. They turn round, and the room is empty. They turn back, and so is the glass (`world/InTheGlass.ts`,
+tuned in `inGlassConfig`).
+
+- **A room marks its glass** with `context.setInGlass`: where the glass hangs and where they stand. Only `hotelWashroom`
+  does. The curated world holds one on the way to its exit, and a custom dream may ask for one; the rules never lay it.
+- **They are drawn in the glass alone**, on a mesh layer that only the capture of the mirrors' room draws
+  (`inGlassLayer`). They have no body, so the player walks through where they stand, and the lowest quality, which
+  draws no mirrors, has none of this.
+- **They come and go while the glass is out of view**, a shut door hiding it as a wall does. They are there before the door is opened, and go once they
+  have been seen for `seen` seconds and nobody looks. The save keeps that (`mirrored`), so it happens once in a world.
+- **There is one of them.** They make way while the statue stands near, and the statue does not come while the
+  player is in the room with the glass. After the last meeting they are not there.
+- **It needs no earlier meeting**, takes no turn of the statue's, and is no answer to anything. They are as worn as
+  the statue is.
+
+`?archetype=hotelWashroom` makes every room one, and has them come back each time.
+
 ### What works on the dreamer
 
 The dream learns which moments move the player (`reactions.ts`, tuned in `uneaseConfig.reactions`). It reads

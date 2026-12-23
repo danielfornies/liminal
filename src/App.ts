@@ -4,7 +4,14 @@ import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
 import type { TitleMusic } from './audio/TitleMusic';
-import { airLayer, mirrorLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
+import {
+    airLayer,
+    inGlassLayer,
+    mirrorLayer,
+    reflectiveLayer,
+    standInLayer,
+    weatherLayer,
+} from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
@@ -71,7 +78,7 @@ import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
-import type { Standing, StatueMemory } from './types/statue';
+import type { GlassPlace, Standing, StatueMemory } from './types/statue';
 import type { WeatherState } from './types/weather';
 import type {
     Bed,
@@ -100,6 +107,7 @@ import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
 import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
+import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
 import {
@@ -296,6 +304,9 @@ export class App {
     private readonly statueMemory: StatueMemory;
     private readonly statue: DreamerStatue;
     private readonly statueFigure: StatueFigure;
+    /** The one who stands in a looking-glass and nowhere else. */
+    private readonly inTheGlass: InTheGlass;
+    private readonly glassFigure: StatueFigure;
     /** How the room answers someone sitting beside it, the lamp dim until then, and how much sound is left. */
     private readonly company = new Company();
     private readonly tiredLamp: TiredLamp;
@@ -404,7 +415,7 @@ export class App {
                   this.renderer,
                   this.shared,
                   preset.mirrorTexels,
-                  [reflectiveLayer, airLayer],
+                  [reflectiveLayer, airLayer, inGlassLayer],
                   (key) => this.library.roleOf(key).mirror,
               )
             : undefined;
@@ -448,15 +459,22 @@ export class App {
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
-        this.statueFigure = new StatueFigure(
-            this.scene,
-            this.library,
-            (pose, state) => this.streamer.carveStatue(pose, state),
-            (mesh) => this.shaders.warm(mesh),
-        );
+        this.statueFigure = this.createStatueFigure();
+        this.glassFigure = this.createStatueFigure(inGlassLayer);
         this.tiredLamp = new TiredLamp(this.shared);
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
         this.statue = this.createStatue(options.statue);
+        this.inTheGlass = new InTheGlass(
+            this.statueMemory,
+            {
+                prepare: (poses, stateOf) => this.glassFigure.prepare(poses, stateOf),
+                isReady: (pose, state) => this.glassFigure.isReady(pose, state),
+                couldBeSeen: (place) => this.isGlassNearView(place),
+                arrive: (pose, standing, state) => this.glassFigure.show(pose, standing, state),
+                leave: () => this.glassFigure.hide(),
+            },
+            this.previewing,
+        );
         this.bindEvents();
     }
 
@@ -503,6 +521,17 @@ export class App {
                 glimpseLookedAt: () => this.glimpse.wasLookedAt,
             },
             { counts, reactions: this.reactions, only },
+        );
+    }
+
+    /** The statue as it is drawn, on a mesh layer of its own if `layer` says so. */
+    private createStatueFigure(layer?: number): StatueFigure {
+        return new StatueFigure(
+            this.scene,
+            this.library,
+            (pose, state) => this.streamer.carveStatue(pose, state),
+            (mesh) => this.shaders.warm(mesh),
+            layer,
         );
     }
 
@@ -1680,10 +1709,11 @@ export class App {
             this.warmSound();
             this.shared.u_lightFieldStrength.value = 1 + statueConfig.beside.fuller * this.company.warmth;
         }
+        const inGlass = this.lookInGlass(deltaSeconds, position);
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: this.unease.playing !== undefined,
+            busy: this.unease.playing !== undefined || inGlass,
             dark: this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
             nearExit: this.nearExit,
@@ -1696,6 +1726,54 @@ export class App {
             warmed: this.company.isWarmed,
             yaw: this.player.yaw,
         });
+    }
+
+    /**
+     * Lets someone stand in a looking-glass near the player, if mirrors are drawn. Whether the player is in the room
+     * with it while they do, so that the statue does not come then as well.
+     */
+    private lookInGlass(deltaSeconds: number, position: Vec2): boolean {
+        if (!this.mirrors) return false;
+
+        const here = this.streamer.chunkAt(position)?.inGlass;
+        const { x, y, z } = this.camera.position;
+        this.inTheGlass.update({
+            deltaSeconds,
+            active: this.outInTheDream,
+            place: here ?? this.streamer.around(position).find((chunk) => chunk.inGlass)?.inGlass,
+            elsewhere: this.statue.standing !== undefined,
+            eye: [x, y, z],
+            yaw: this.player.yaw,
+        });
+        const { standsIn } = this.inTheGlass;
+        return standsIn !== undefined && here === standsIn;
+    }
+
+    /** Whether any of a looking-glass is in view or nearly, with no wall or shut door before it. */
+    private isGlassNearView({ middle: [x, y, z], facing, halfWidth }: GlassPlace): boolean {
+        const { position } = this.camera;
+        const toGlass = new Vector3(x, y, z).sub(position);
+        const wide = Math.atan2(halfWidth, toGlass.length());
+        const half = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * Math.hypot(1, this.camera.aspect));
+        if (toGlass.angleTo(this.camera.getWorldDirection(this.lookDirection)) > half + wide + 0.2) return false;
+
+        const colliders = this.streamer
+            .around([position.x, position.z], 2)
+            .flatMap((chunk) => [...chunk.colliders, ...this.shutPanels(chunk.doors)]);
+        // Just out from the wall it hangs on, which would hide it.
+        const before: Vec3 = [x + facing[0] * 0.15, this.player.position.y, z + facing[1] * 0.15];
+        return !hiddenByWalls(colliders, [position.x, position.y, position.z], before, halfWidth);
+    }
+
+    /** The panelled doors among `doors` that stand shut, as the walls they are to the eye. */
+    private shutPanels(doors: readonly Door[]): Collider[] {
+        return doors
+            .filter((door) => door.style === 'panel' && this.doors.openness(door) === 0)
+            .map(({ center: [x, z], normal, halfWidth, bottom, height, thickness }) => {
+                const [alongX, alongZ] = normal[0] === 0 ? [halfWidth, thickness] : [thickness, halfWidth];
+                const rect = { x0: x - alongX, z0: z - alongZ, x1: x + alongX, z1: z + alongZ };
+                return { shape: 'box', ...rect, bottom, top: bottom + height, wall: true };
+            });
     }
 
     /** Whether the player sits, or is sitting down, in the place the statue left free beside it. */

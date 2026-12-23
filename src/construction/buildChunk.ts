@@ -185,6 +185,9 @@ export const standInLayer = 4;
  */
 export const mirrorLayer = 5;
 
+/** Mesh layer of who stands in a looking-glass and nowhere else: only the capture of the room it shows draws it. */
+export const inGlassLayer = 6;
+
 /** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
 const hangingReach = 2;
 

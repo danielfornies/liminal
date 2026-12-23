@@ -43,6 +43,8 @@ export class StatueFigure {
         private readonly library: MaterialLibrary,
         private readonly carve: (pose: DreamerPose, state?: DreamerState) => Promise<DrawnMesh>,
         private readonly warm: (mesh: Object3D) => Promise<void>,
+        /** The mesh layer it is drawn on, where that is not the one everything is on. */
+        private readonly layer = 0,
     ) {}
 
     /** Has the statue carved in each of `poses`, as `stateOf` has it, and lets go of any other but the one that stands. */
@@ -74,7 +76,10 @@ export class StatueFigure {
         this.carvings.set(name, carving);
         void this.carve(pose, state).then(
             (geometry) => {
-                if (this.carvings.get(name) === carving) carving.mesh = meshFrom(geometry, this.library, 0).mesh;
+                if (this.carvings.get(name) !== carving) return;
+
+                carving.mesh = meshFrom(geometry, this.library, 0).mesh;
+                if (this.layer) carving.mesh.layers.set(this.layer);
             },
             (error: Error) => console.error(`The statue could not be carved ${name}`, error),
         );

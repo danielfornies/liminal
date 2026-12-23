@@ -138,10 +138,14 @@ const basinProfile: Vec2[] = [
     [0, 0.8],
 ];
 
+/** The mirror over a basin, in metres: how wide it is, and the heights it hangs between. */
+const basinGlass = { width: 0.66, from: 1.22, to: 1.9 };
+
 /** A pedestal basin on the wall behind it with brass taps, a mirror in a brass frame above it and a lamp either side. */
-export const addBasin = (context: ChunkContext, placement: PropPlacement): void =>
+export const addBasin = (context: ChunkContext, placement: PropPlacement, glass = basinGlass): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
+        const side = glass.width / 2;
         context.withDetail('basin', () => {
             mesh.lathe('porcelain', [0, 0, 0.17], pedestalProfile, 16);
             mesh.lathe('porcelain', [0, 0, 0.23], basinProfile, 20, [1.3, 1]);
@@ -149,8 +153,8 @@ export const addBasin = (context: ChunkContext, placement: PropPlacement): void 
         mesh.box('porcelain', [-0.24, 0.88, 0], [0.24, 0.92, 0.04]);
         mesh.tube('brass', [0, 0.92, 0.06], [0, 1.04, 0.06], 0.012, 6);
         mesh.tube('brass', [0, 1.04, 0.06], [0, 1.04, 0.2], 0.01, 6, true);
-        mesh.box('brass', [-0.37, 1.18, 0.005], [0.37, 1.94, 0.03]);
-        mesh.box('mirrorSilver', [-0.33, 1.22, 0.03], [0.33, 1.9, 0.035]);
+        mesh.box('brass', [-side - 0.04, glass.from - 0.04, 0.005], [side + 0.04, glass.to + 0.04, 0.03]);
+        mesh.box('mirrorSilver', [-side, glass.from, 0.03], [side, glass.to, 0.035]);
         mesh.tube('brass', [-0.45, 1.3, 0.06], [0.45, 1.3, 0.06], 0.01, 6);
         context.addBoxCollider({ x0: -0.27, z0: 0, x1: 0.27, z1: 0.46 }, { top: 0.92 });
     });

@@ -101,6 +101,20 @@ export const statueConfig = {
     trial: { settle: 5, rest: [6, 9] as [number, number] },
 } as const;
 
+/**
+ * Someone in stone in a looking-glass and nowhere else (`world/InTheGlass.ts`). They are found once seen for `seen`
+ * seconds, at least `margin` metres in from the edge of the glass, from within `sight` metres of it and no more than
+ * `middle` radians off the middle of the view. Then they go, once the glass has been out of view for `leaves` seconds.
+ */
+export const inGlassConfig = {
+    pose: 'waiting' as DreamerPose,
+    seen: 0.5,
+    margin: 0.12,
+    sight: 4.2,
+    middle: 0.6,
+    leaves: 0.15,
+} as const;
+
 /** A way the statue may be found, and within how many metres it reads, for a gesture lost from further off. */
 type Posture = { pose: DreamerPose; within?: number };
 

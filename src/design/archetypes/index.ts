@@ -44,6 +44,7 @@ import { grandStepArchetypes } from './grandSteps';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
+import { hotelWashroomArchetypes } from './hotelWashroom';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megablockArchetypes } from './megablock';
@@ -123,6 +124,7 @@ export const archetypes = dressed({
     ...saunaArchetypes,
     ...officeArchetypes,
     ...hotelArchetypes,
+    ...hotelWashroomArchetypes,
     ...palaceArchetypes,
     ...brutalistArchetypes,
     ...megastructureArchetypes,

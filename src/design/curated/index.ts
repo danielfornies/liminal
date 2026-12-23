@@ -1,6 +1,7 @@
 import type { WorldPlan } from '../../types/world';
 import { arrival } from './arrival';
 import { gildedRooms } from './gildedRooms';
+import { lastWashroom } from './lastWashroom';
 
 /**
  * The curated world: one long walk from the bedroom to the exit, made by hand, act after act, each act in a
@@ -9,6 +10,6 @@ import { gildedRooms } from './gildedRooms';
 export const curatedWorld: WorldPlan = {
     name: 'First Draft',
     seed: 20261219,
-    exit: { x: 1, z: -6 },
-    acts: { arrival, gildedRooms },
+    exit: { x: 1, z: -7 },
+    acts: { arrival, gildedRooms, lastWashroom },
 };

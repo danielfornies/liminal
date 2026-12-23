@@ -255,6 +255,7 @@ const parseStatue = (value: unknown): StatueMemory | undefined => {
         ...(isRecord(value.answers) ? { answers: parseAnswers(value.answers) } : {}),
         ...(value.warned === true ? { warned: true } : {}),
         ...(value.unburdened === true ? { unburdened: true } : {}),
+        ...(value.mirrored === true ? { mirrored: true } : {}),
         ...(isRecord(value.looked) ? { looked: parseLooked(value.looked) } : {}),
     };
 };

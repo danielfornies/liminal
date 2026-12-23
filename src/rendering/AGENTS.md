@@ -147,7 +147,7 @@ its point light until another clearly outranks it, and fades as it gains or lose
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
 (`reflectionCut` in `PlanarReflection.ts`). So it costs a fraction of the view rather than a second one.
 
-Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them. A material
+Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them, but once (`design/AGENTS.md` § The one in the looking-glass). A material
 with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views
 (`MirrorProbe.ts`, `mirrorTexels` in `quality.ts`). A flat glass and the fair's bent ones read it alike:
 

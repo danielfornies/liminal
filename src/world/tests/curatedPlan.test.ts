@@ -63,7 +63,7 @@ describe('freezing a plan', () => {
     test('names what the plan leaves to the rules', () => {
         const { rooms, edges } = ruledParts(sketch);
         expect(rooms['0,-1']).toEqual(expect.arrayContaining(['archetype', 'variant']));
-        expect(rooms['1,-6']).toBeUndefined();
+        expect(rooms[chunkKey(curatedWorld.exit)]).toBeUndefined();
         expect(edges).toContain(betweenActs);
         expect(edges).toHaveLength(Object.values(curatedWorld.acts).flatMap(({ edges }) => Object.keys(edges)).length);
     });
@@ -169,6 +169,6 @@ describe('a plan patch', () => {
             edges: {},
         });
         expect(apart.acts.gildedRooms.chunks[betweenTheActs]).toEqual(room);
-        expect(apart.acts.gildedRooms.chunks[alone]).toEqual(room);
+        expect(Object.values(apart.acts).at(-1)?.chunks[alone]).toEqual(room);
     });
 });

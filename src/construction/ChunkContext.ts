@@ -16,6 +16,7 @@ import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/lights';
 import type { EmitterKind, SoundEmitter } from '../types/samples';
+import type { GlassPlace } from '../types/statue';
 import {
     type Collider,
     type ColliderSpan,
@@ -74,6 +75,13 @@ const liftPoint = ([x, y, z]: Vec3, [ox, oz]: Vec2, elevation: number): Vec3 => 
 /** A lamp's hook moved to world coordinates and lifted to the chunk's elevation, if it hangs. */
 const liftHang = (hang: Hang | undefined, origin: Vec2, elevation: number): { hang?: Hang } =>
     hang ? { hang: { ...hang, pivot: liftPoint(hang.pivot, origin, elevation) } } : {};
+
+/** A looking-glass, and whoever may stand in it, moved to world coordinates and lifted to the chunk's elevation. */
+const liftGlass = (glass: GlassPlace, origin: Vec2, elevation: number): GlassPlace => ({
+    ...glass,
+    middle: liftPoint(glass.middle, origin, elevation),
+    stands: { ...glass.stands, feet: liftPoint(glass.stands.feet, origin, elevation) },
+});
 
 /** A spot moved to world coordinates and lifted to the chunk's elevation. */
 const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
@@ -330,6 +338,7 @@ export class ChunkContext {
     readonly wallBands: WallBand[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
+    private inGlass?: GlassPlace;
     private raisedCeiling?: number;
     private soffitHeight?: number;
     private droppedCeiling?: number;
@@ -1387,6 +1396,23 @@ export class ChunkContext {
         this.exit = { position, radius };
     }
 
+    /**
+     * Marks the looking-glass at `glass` on a wall, its middle `height` up, as one where someone may be seen who
+     * stands at `stands`, facing it, and is not in the room.
+     */
+    setInGlass(place: { stands: Vec2; glass: Vec2; height: number; halfWidth: number }): void {
+        const { stands, glass, height, halfWidth } = place;
+        const [x, z] = [stands[0] - glass[0], stands[1] - glass[1]];
+        // The wall it hangs on runs along x or z, whichever they stand further off from it.
+        const facing: Vec2 = Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)];
+        this.inGlass = {
+            middle: [glass[0], height, glass[1]],
+            facing,
+            halfWidth,
+            stands: { feet: [stands[0], 0, stands[1]], turn: Math.atan2(-facing[0], -facing[1]) },
+        };
+    }
+
     /** How high the current frame stands above the chunk's floor plane. */
     private get lift(): number {
         return this.mesh.toChunk([0, 0, 0])[1];
@@ -1448,6 +1474,7 @@ export class ChunkContext {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
                 radius: this.exit.radius,
             },
+            ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)))

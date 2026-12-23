@@ -6,17 +6,15 @@ import type { Act } from '../../types/world';
  */
 export const gildedRooms: Act = {
     name: 'The Gilded Rooms',
-    note: 'Through a door at the end of the guest wing into a palace: an enfilade, the library off it, the hall of mirrors, and the exit beyond.',
+    note: 'Through a door at the end of the guest wing into a palace: an enfilade, the library off it, and the hall of mirrors.',
     chunks: {
         '0,-4': { zone: 'palace', archetype: 'enfilade', variant: 0, elevation: 0, finish: 2, mood: 'dreamy' },
         '1,-4': { zone: 'palace', archetype: 'library', variant: 0, elevation: 0, mood: 'eerie' },
         '1,-5': { zone: 'palace', archetype: 'mirrorGallery', variant: 0, elevation: 0, mood: 'eerie' },
-        '1,-6': { zone: 'palace', elevation: 0 },
     },
     edges: {
         'h:0:-3': { kind: 'door', start: 7.24, end: 8.76 },
         'v:1:-4': { kind: 'wide', start: 10.48, end: 14.72 },
         'h:1:-4': { kind: 'door', start: 10.92, end: 13.08 },
-        'h:1:-5': { kind: 'door', start: 11.06, end: 12.95 },
     },
 };
