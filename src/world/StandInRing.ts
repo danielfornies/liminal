@@ -1,11 +1,4 @@
-import {
-    BufferAttribute,
-    BufferGeometry,
-    DynamicDrawUsage,
-    type InterleavedBufferAttribute,
-    Mesh,
-    type Scene,
-} from 'three';
+import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute, Mesh, type Scene } from 'three';
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
 import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
@@ -301,7 +294,7 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     geometry.setAttribute('normal', new BufferAttribute(normals, 3));
     geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
     geometry.setAttribute('a_light', new BufferAttribute(lights, 2));
-    const presence = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+    const presence = new BufferAttribute(new Float32Array(count), 1);
     geometry.setAttribute('a_presence', presence);
     writePresence(sector, presence);
     geometry.computeBoundingSphere();

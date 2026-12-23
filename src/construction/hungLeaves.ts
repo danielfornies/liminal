@@ -1,4 +1,4 @@
-import { type BufferAttribute, DynamicDrawUsage, Group, Matrix4, type Mesh, type Object3D, Vector3 } from 'three';
+import { type BufferAttribute, Group, Matrix4, type Mesh, type Object3D, Vector3 } from 'three';
 import type { AnimatedGlow, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { DoorHandle } from '../types/doors';
 import type { LeafParts } from '../world/DoorSystem';
@@ -49,7 +49,6 @@ const carriedMesh = (carried: readonly Carried[], meshOf: MeshMaker): ReturnType
     const { geometry } = made.mesh;
     const positions = geometry.getAttribute('position') as BufferAttribute;
     const normals = geometry.getAttribute('normal') as BufferAttribute;
-    for (const attribute of [positions, normals]) attribute.setUsage(DynamicDrawUsage);
     for (const [index, each] of carried.entries()) {
         const { from, to } = stretches[index];
         const { positions: ownPositions, normals: ownNormals } = each.drawn.corners;

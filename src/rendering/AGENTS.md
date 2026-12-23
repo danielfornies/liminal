@@ -63,6 +63,9 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - three.js compiles one scene at a time, so warmings take turns, and between its steps it leaves its own
   target bound: each frame starts by binding the screen again.
 
+- **Never mark an attribute `DynamicDrawUsage`.** three.js sends such an attribute to the GPU again at every draw,
+  changed or not: the doors of a school came to 3.6 MB a frame. `needsUpdate`, with `addUpdateRange` where only
+  a part changed, sends it once.
 - **Render targets read with v running down.** A lookup worked out with three.js's projection matrices,
   such as the floor's mirror or the sun's shadow map, flips its v.
 - **`copyTextureToTexture` copies one slice** of a 3D texture unless it is given a `Box3` of its depth.
@@ -114,7 +117,7 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
   (`landBelow.ts`).
 
 Their noise is baked the first time a sea of cloud comes near (`u_cloudSeaNear`), and elsewhere the pass
-costs one comparison a pixel. Lightning lights the deck from within, brightest round where it struck
+is not drawn, and costs one comparison a pixel. Lightning lights the deck from within, brightest round where it struck
 (`u_weatherFlash`), so a storm below flashes through the clouds under your feet.
 
 Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in its sky (`auroraOver` in

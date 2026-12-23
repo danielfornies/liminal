@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicMaterial, type Object3D, Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, type Object3D, StaticDrawUsage, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import type { MaterialLibrary } from '../../materials/MaterialLibrary';
 import type { DoorHandle } from '../../types/doors';
@@ -92,6 +92,13 @@ describe('hangLeaves', () => {
         const positions = glass.geometry.getAttribute('position');
         const half = positions.array.length / 2;
         expect('updateRanges' in positions && positions.updateRanges).toEqual([{ start: half, count: half }]);
+    });
+
+    test('sends nothing to the GPU while every door hangs still', () => {
+        // three.js sends an attribute of any other usage again at every draw.
+        for (const { geometry } of hang([leafAt(2)]))
+            for (const name of ['position', 'normal'])
+                expect(geometry.getAttribute(name)).toMatchObject({ usage: StaticDrawUsage, version: 0 });
     });
 
     test('leaves a looking-glass on its own leaf', () => {

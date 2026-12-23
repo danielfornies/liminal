@@ -20,7 +20,7 @@ const shadowBox = { halfExtent: 48, reach: 400 } as const;
 /** How far up the sun's eye sits from the player, so the tallest structure overhead still casts. */
 const sunEyeMetres = 200;
 /** How far, roughly, the player walks before the sun's shadow box follows (see `followFocus`). */
-const shadowStepMetres = 1;
+const shadowStepMetres = 2;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
 const adaptationRate = 0.9;
 
@@ -232,7 +232,7 @@ export class AtmosphereRig {
 
     /**
      * Keeps the sun's shadow box around the player. It moves in steps of whole shadow texels, against
-     * shimmer, and about a metre long, so its shadows are redrawn only now and then as the player walks.
+     * shimmer, and about `shadowStepMetres` long, so its shadows are redrawn only now and then as the player walks.
      * Returns whether it moved.
      */
     private followFocus(focus: Vector3): boolean {

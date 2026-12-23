@@ -184,8 +184,9 @@ export class ContactShadows {
     /**
      * Gives the shadows to the lamps that light the view most: the brightest for a point a little ahead of the
      * eye, wherever they rank among the point lights round the player. They fade as they pass from lamp to lamp.
+     * Returns whether any lamp has them.
      */
-    private chooseLamps(camera: PerspectiveCamera, seconds: number): void {
+    private chooseLamps(camera: PerspectiveCamera, seconds: number): boolean {
         camera.getWorldDirection(this.ahead).multiplyScalar(contactConfig.lookAhead).add(camera.position);
         const lightAhead = new Map(
             this.lights
@@ -211,18 +212,23 @@ export class ContactShadows {
                 channels[this.lights.indexOf(slot.key)] = channel;
             } else lamp.set(0, 0, 0, 0);
         });
+        return slots.some((slot) => slot && slot.presence > 0);
     }
 
     /** Finds the shadows in the frame just drawn into `depth` by `camera`, for the next frame's surfaces to read. */
     update(depth: DepthTexture, camera: PerspectiveCamera, seconds: number): void {
         if (!this.visible) return;
 
+        // By daylight, or away from every lamp, there is nothing to find.
+        if (!this.chooseLamps(camera, seconds)) {
+            this.shared.u_contactStrength.value = 0;
+            return;
+        }
         this.depth.value = depth;
         this.projectionInverse.value.copy(camera.projectionMatrixInverse);
         this.cameraWorld.value.copy(camera.matrixWorld);
         this.near.value = camera.near;
         this.far.value = camera.far;
-        this.chooseLamps(camera, seconds);
         this.shared.u_contactViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         const previous = this.renderer.getRenderTarget();
         this.renderer.setRenderTarget(this.target);

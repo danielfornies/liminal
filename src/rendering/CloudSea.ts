@@ -83,6 +83,9 @@ export const cloudSeaConfig = {
     hazePerMeter: 0.0006,
 } as const;
 
+/** How near a sea of cloud must be, as `u_cloudSeaNear`, before any of it is drawn. */
+const nearEnough = 0.002;
+
 /**
  * What the sky dome writes for its opacity, where everything solid writes 1. Glass over the sky lowers it by
  * as much as it hides, so the opacity left in the frame says how much of the sky still shows through a pixel
@@ -260,12 +263,14 @@ type CloudSample = { density: Node<'float'>; height: Node<'float'> };
  * - It drifts on the wind and slowly reshapes as the sky's clouds do.
  *
  * It is drawn at half the view's size, and only laid over it at full size, so its marching costs a quarter of
- * what it would. It costs one comparison a pixel where no place near has any (`u_cloudSeaNear`).
+ * what it would. Where no place near has any (`u_cloudSeaNear`) it is not drawn, and costs one comparison a pixel.
  */
 export class CloudSea {
     private readonly volume = texture3D(emptyVolume());
     private readonly land: LandBelow;
     private filled = false;
+    /** What {@link veil} draws, once {@link over} has laid it over the view. */
+    private drawn: ReturnType<typeof rtt> | null = null;
 
     constructor(
         private readonly shared: SharedUniforms,
@@ -277,7 +282,10 @@ export class CloudSea {
     /** Bakes the cloud's noise the first time a sea of cloud is near, so no other place pays for it. */
     update(): void {
         this.land.update();
-        if (this.filled || this.shared.u_cloudSeaNear.value <= 0) return;
+        const near = this.shared.u_cloudSeaNear.value;
+        // Its first drawing goes ahead wherever that is, so its shader is compiled behind the title.
+        if (this.drawn) this.drawn.autoUpdate = near > nearEnough;
+        if (this.filled || near <= 0) return;
 
         this.volume.value = cloudVolume();
         this.filled = true;
@@ -291,9 +299,10 @@ export class CloudSea {
             resolutionScale: cloudSeaConfig.resolution,
             type: HalfFloatType,
         });
+        this.drawn = veil;
         return Fn(() => {
             const result = vec4(lit).toVar();
-            If(shared.u_cloudSeaNear.greaterThan(0.002), () => {
+            If(shared.u_cloudSeaNear.greaterThan(nearEnough), () => {
                 const { eye, direction, open, glass, distance, reach } = ray(uv());
                 const far = veilAt(veil, reach, (at) => ray(at).reach).toVar();
                 const cloud = far.rgb.toVar();
@@ -324,7 +333,7 @@ export class CloudSea {
         const { shared } = this;
         return Fn(() => {
             const result = vec4(0, 0, 0, 1).toVar();
-            If(shared.u_cloudSeaNear.greaterThan(0.002), () => {
+            If(shared.u_cloudSeaNear.greaterThan(nearEnough), () => {
                 const { eye, direction, open, reach } = ray(uv());
                 const surface = reach.toVar();
                 const land = vec4(0).toVar();
