@@ -12,6 +12,7 @@ import {
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
+import { isEstranged } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { fearAt } from '../design/fear';
@@ -863,7 +864,8 @@ export class WorldLayout {
             const bedroomDoor = edgeKey(chunk, door.side);
             this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
             this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
-            this.save.echo = echoOf(this.save.dreamer ?? freshDreamer());
+            const { dreamer = freshDreamer(), statue } = this.save;
+            this.save.echo = { ...echoOf(dreamer), ...(statue && isEstranged(statue) ? { estranged: true } : {}) };
             this.landOnBand.clear();
             for (const side of sides) {
                 const key = edgeKey(house, side);

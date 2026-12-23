@@ -74,6 +74,14 @@ export type Pace = (typeof paces)[number];
  * What the dream leaves in the house and the bedroom woken to (see `design/archetypes/house.ts`), and says on
  * the last card: the tones of what held the eye longest over the whole walk, the longest first; how most
  * knocking doors were answered, and most dead ends, where most were answered one way; how the dream was last
- * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`.
+ * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`. `estranged` is
+ * for someone who ran from the statue of the dreamer all the way (`isEstranged`): it stands outside the house.
  */
-export type DreamEcho = { tones: Tone[]; knocks?: KnockAnswer; ways?: WayAnswer; pace?: Pace; kept?: Motif };
+export type DreamEcho = {
+    tones: Tone[];
+    knocks?: KnockAnswer;
+    ways?: WayAnswer;
+    pace?: Pace;
+    kept?: Motif;
+    estranged?: true;
+};

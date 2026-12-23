@@ -405,7 +405,7 @@ export class MaterialLibrary {
         const material = new HazedMaterial(
             this.shared,
             { color: new Color(spec.color).multiplyScalar(spec.luminance) },
-            { fan: spec.fan, hanging, lava: spec.lava },
+            { fan: spec.fan, hanging, lava: spec.lava, afar: spec.afar },
         );
         this.paint(key, spec, ({ map }) => {
             material.map = map;

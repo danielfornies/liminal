@@ -155,5 +155,7 @@ export const dreamMaterials = {
         textures: textures.paintedSky,
         repeatMeters: [9, 9],
     },
+    /** The painted sky's own weather, endlessly far off: what is seen over a garden through a window. */
+    skyAfar: { kind: 'emissive', color: '#ffffff', luminance: 1.6, textures: textures.paintedSky, afar: true },
     portalLight: glow('#fff6e6', 10),
 } as const satisfies Record<string, MaterialSpec>;

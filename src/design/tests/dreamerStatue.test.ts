@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { dreamerPoses } from '../../construction/props/dreamer/poses';
-import { type StatueMemory, statueAnswers } from '../../types/statue';
+import { type StatueAnswer, type StatueMemory, statueAnswers } from '../../types/statue';
 import {
     comesNext,
     distanceBehind,
     freshStatue,
     guiding,
+    homecomings,
+    isEstranged,
     poseBehind,
     rememberAnswer,
     statueConfig,
@@ -82,5 +84,38 @@ describe('what the statue remembers', () => {
         expect(comesNext(remembering({ last: 'approached', behind }))).toBe('ahead');
         expect(comesNext(remembering({ last: 'approached', ahead }))).toBe('behind');
         expect(comesNext(remembering({ last: 'fled', behind }))).toBeUndefined();
+    });
+});
+
+describe('how the dream ends with the statue', () => {
+    /** What it remembers of someone who gave these answers, found once for each. */
+    const answered = (...answers: StatueAnswer[]) => {
+        const memory = { ...freshStatue(), behind: answers.length };
+        for (const answer of answers) rememberAnswer(memory, answer, 'waiting');
+        return memory;
+    };
+
+    test('is estranged only from someone who ran from it all the way', () => {
+        expect(isEstranged(answered('fled', 'fled'))).toBe(true);
+        expect(isEstranged(answered('approached', 'fled', 'fled'))).toBe(true);
+        expect(isEstranged(answered('fled', 'passed'))).toBe(true);
+        expect(isEstranged(answered('fled'))).toBe(false);
+        expect(isEstranged(answered('approached', 'fled'))).toBe(false);
+        expect(isEstranged(answered('passed', 'stared', 'passed'))).toBe(false);
+        expect(isEstranged(freshStatue())).toBe(false);
+    });
+
+    test('makes peace with someone kind to it at the last', () => {
+        for (const kind of ['approached', 'rested'] as const)
+            expect(isEstranged(answered('fled', 'fled', 'fled', kind))).toBe(false);
+    });
+
+    test('hangs the coat in doubt, as for a walk begun before the answers were counted', () => {
+        expect(isEstranged(remembering({ behind: 4, nearness: 3, last: 'fled' }))).toBe(false);
+    });
+
+    test('can be tried both ways', () => {
+        expect(isEstranged(homecomings.trusted)).toBe(false);
+        expect(isEstranged(homecomings.estranged)).toBe(true);
     });
 });

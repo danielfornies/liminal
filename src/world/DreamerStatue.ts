@@ -112,6 +112,11 @@ export class DreamerStatue {
         else this.wait(state);
     }
 
+    /** Settles how the player took it where it still stands, as the dream ends: walking up to it counts even then. */
+    conclude(): void {
+        if (this.visit) this.go(this.visit);
+    }
+
     /** Counts down to its next coming, and then looks for somewhere to stand unseen. */
     private wait({ deltaSeconds, busy }: StatueState): void {
         this.next ??= this.plan(true);

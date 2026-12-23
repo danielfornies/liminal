@@ -1,6 +1,8 @@
 import { dreamerConfig, freshDreamer } from '../../design/dreamer';
+import { homecomings } from '../../design/dreamerStatue';
 import { bedroomConfig } from '../../design/worldConfig';
 import type { Dreamer } from '../../types/dreamer';
+import type { StatueMemory } from '../../types/statue';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import type { ChunkContext } from '../ChunkContext';
@@ -11,10 +13,11 @@ import { build, checkRooms, walkGraph } from './archetypeChecks';
  * The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked
  * first, as `dreamer` walked it.
  */
-const houses = (dreamer?: Dreamer) =>
+const houses = (dreamer?: Dreamer, statue?: StatueMemory) =>
     [3, 41, 977].map((seed) => {
         const layout = new WorldLayout(seed, emptySave());
         layout.save.dreamer = dreamer;
+        layout.save.statue = statue;
         layout.commitInfo(bedroomConfig.house);
         layout.wakeHome();
         const info = layout.commitInfo(bedroomConfig.house);
@@ -94,6 +97,49 @@ describe('the house one who fled comes home to', () => {
 
 describe('the house one who faced the dream comes home to', () => {
     checkRooms('house', () => houses(faced()));
+});
+
+describe('the house one who ran from the statue comes home to', () => {
+    const { trusted, estranged } = homecomings;
+    checkRooms('house', () => houses(undefined, estranged));
+
+    test('has the statue out in the garden, and its coat nowhere in the house', () => {
+        for (const { info, context } of houses(undefined, estranged)) {
+            expect(info.echo).toEqual({ tones: [], estranged: true });
+            const drawn = (material: string) =>
+                context.mesh.entries().find(({ slot }) => slot.material === material)?.positions ?? [];
+            const stone = drawn('wornStone');
+            expect(stone.length / 9).toBeGreaterThan(50_000);
+            for (let i = 0; i < stone.length; i += 3) expect(stone[i]).toBeGreaterThan(9.7);
+            const cloth = drawn('fabricDark');
+            for (let i = 0; i < cloth.length; i += 3)
+                expect(Math.hypot(cloth[i] - 1.55, cloth[i + 2] - 9.18)).toBeGreaterThan(0.45);
+        }
+    });
+
+    test('stays within what one room may cost', () => {
+        const [{ context }] = houses(undefined, estranged);
+        const triangles = context.mesh.entries().reduce((sum, { positions }) => sum + positions.length / 9, 0);
+        expect(triangles).toBeLessThan(150_000);
+        expect(context.contents().fixtures.length).toBeLessThanOrEqual(32);
+    });
+
+    test('is the house it always was for anyone else', () => {
+        const [plain] = houses();
+        const [trusting] = houses(undefined, trusted);
+        expect(trusting.info.echo).toEqual({ tones: [] });
+        expect(trusting.context.mesh.entries()).toEqual(plain.context.mesh.entries());
+        expect(trusting.context.contents().colliders).toEqual(plain.context.contents().colliders);
+    });
+
+    test('never changes once it stands, whatever the statue is told afterwards', () => {
+        const layout = new WorldLayout(3, emptySave());
+        layout.save.statue = { ...estranged };
+        layout.wakeHome();
+        layout.save.statue = { ...trusted };
+        layout.wakeHome();
+        expect(layout.commitInfo(bedroomConfig.house).echo?.estranged).toBe(true);
+    });
 });
 
 describe('what the dream leaves in the house', () => {

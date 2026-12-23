@@ -26,6 +26,7 @@ import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { subjectsOfTone } from '../artworks';
 import type { Archetype } from './archetype';
+import { addGarden, gardenWindow } from './houseGarden';
 
 /**
  * The plan, in chunk metres: the bedroom's door opens in the middle of the south edge of the hall, which
@@ -78,6 +79,12 @@ const addHouseWall = (context: ChunkContext, path: Vec2[]): void =>
         wainscot: { material: 'doorFrame', height: context.info.zone.wainscotHeight },
     });
 
+/** A stretch of a wall inside the house that runs along `axis` at `at`, papered between two `heights`: under or over a hole in it. */
+const fillWall = (context: ChunkContext, axis: 'x' | 'z', at: number, [start, end]: Vec2, [y0, y1]: Vec2): void =>
+    axis === 'x'
+        ? context.mesh.box('bedroomWallpaper', [start, y0, at - wallHalf], [end, y1, at + wallHalf])
+        : context.mesh.box('bedroomWallpaper', [at - wallHalf, y0, start], [at + wallHalf, y1, end]);
+
 /**
  * The lining of a way through a wall inside the house, running along `axis` at `at`: a jamb at each end
  * of `span` and a head at `height`, with the wall above it filled in to the ceiling.
@@ -88,7 +95,7 @@ const lineOpening = (context: ChunkContext, axis: 'x' | 'z', at: number, [start,
         axis === 'x'
             ? mesh.box(material, [a0, y0, at - depth], [a1, y1, at + depth])
             : mesh.box(material, [at - depth, y0, a0], [at + depth, y1, a1]);
-    box('bedroomWallpaper', [start, end], [height, ceilingHeight], wallHalf);
+    fillWall(context, axis, at, [start, end], [height, ceilingHeight]);
     const lining = wallHalf + 0.012;
     box('doorFrame', [start, start + 0.025], [0, height], lining);
     box('doorFrame', [end - 0.025, end], [0, height], lining);
@@ -218,11 +225,25 @@ const faces = {
 
 /** The walls inside the house, the ways through them, and the windows in its edge walls. */
 const addHouseWalls = (context: ChunkContext): void => {
+    const eastWall: Vec2[][] = context.info.echo?.estranged
+        ? [
+              [
+                  [plan.east, 0],
+                  [plan.east, gardenWindow.span[0]],
+              ],
+              [
+                  [plan.east, gardenWindow.span[1]],
+                  [plan.east, 16],
+              ],
+          ]
+        : [
+              [
+                  [plan.east, 0],
+                  [plan.east, 16],
+              ],
+          ];
     const walls: Vec2[][] = [
-        [
-            [plan.east, 0],
-            [plan.east, 16],
-        ],
+        ...eastWall,
         [
             [0, plan.living],
             [openings.living[0], plan.living],
@@ -253,6 +274,18 @@ const addHouseWalls = (context: ChunkContext): void => {
     lineOpening(context, 'x', plan.living, openings.living, 2.2);
     lineOpening(context, 'z', plan.bath, openings.bath, doorHeight);
     lineOpening(context, 'z', plan.kitchen, openings.kitchen, doorHeight);
+    if (context.info.echo?.estranged) {
+        const { span, heights } = gardenWindow;
+        // Not held against the house, so that nothing else in it changes for the garden.
+        context.mesh.withoutHolding(() => {
+            fillWall(context, 'z', plan.east, span, [0, heights[0]]);
+            fillWall(context, 'z', plan.east, span, [heights[1], context.ceilingHeight]);
+            const skirting = wallHalf + 0.004;
+            const top = context.info.zone.wainscotHeight ?? 0;
+            context.mesh.box('doorFrame', [plan.east - skirting, 0, span[0]], [plan.east, top, span[1]]);
+            addGarden(context, plan.east, wallHalf);
+        });
+    }
     for (const { side, span, heights } of windows) addSkyWindow(context, side, span, heights);
 };
 
@@ -300,7 +333,8 @@ const furnishEntrance = (context: ChunkContext): void => {
         const letters = { position: [0.45, along - 0.1] satisfies Vec2, turns: 1 as const, elevation: 0.008 };
         addSmallThing(context, letters, 'papers', echoRandom(context, 'letters'));
     }
-    addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 }, { left: 'dreamerCoat' });
+    const left = echo?.estranged ? 'nothing' : 'dreamerCoat';
+    addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 }, { left });
     addTelephoneTable(context, { position: [3, faces.entranceSouth - 0.18], turns: 2 });
     hangPainting(context, [3, faces.entranceSouth], 2, { subject: 'window', echo: 2 }, 0.55, 1.3);
     context.addDaylight(rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2), context.ceilingHeight);

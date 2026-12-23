@@ -40,6 +40,7 @@ import {
     sin,
     smoothstep,
     step,
+    texture,
     uv,
     vec2,
     vec3,
@@ -780,34 +781,59 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
 /** The parameters three.js's unlit material takes. */
 type BasicParameters = ConstructorParameters<typeof MeshBasicNodeMaterial>[0];
 
+/** Where the look towards a point meets a sheet of cloud far overhead, in repeats of its texture. */
+const cloudsAfar = () => {
+    const look = normalize(positionWorld.sub(cameraPosition));
+    return look.xz.div(look.y.max(0).add(0.3)).mul(0.3);
+};
+
 /**
  * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
  * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable;
- * a `lava` one creeps and glows as molten rock.
+ * a `lava` one creeps and glows as molten rock; one `afar` shows its texture as a sky without end.
  */
 export class HazedMaterial extends MeshBasicNodeMaterial {
     private readonly fan: boolean;
     private readonly hanging: boolean;
     private readonly lava?: LavaFlow;
+    private readonly afar: boolean;
 
     constructor(
         private readonly shared: SharedUniforms,
         parameters: BasicParameters = {},
-        { fan = false, hanging = false, lava }: { fan?: boolean; hanging?: boolean; lava?: LavaFlow } = {},
+        {
+            fan = false,
+            hanging = false,
+            lava,
+            afar = false,
+        }: {
+            fan?: boolean;
+            hanging?: boolean;
+            lava?: LavaFlow;
+            afar?: boolean;
+        } = {},
     ) {
         super(parameters);
         this.fan = fan;
         this.hanging = hanging;
         this.lava = lava;
+        this.afar = afar;
         if (hanging) this.positionNode = hangingPosition(shared);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
         super.setupDiffuseColor(builder);
+        if (this.afar && this.map) {
+            const color = texture(this.map, cloudsAfar()).rgb.mul(
+                nodeOf<'vec3'>(materialReference('color', 'color'), "The sky's colour"),
+            );
+            diffuseColor.assign(vec4(color, 1));
+            return;
+        }
         if (this.lava) {
             diffuseColor.assign(
                 vec4(lavaColor(this.shared, diffuseColor.rgb, positionWorld, this.lava), diffuseColor.a),

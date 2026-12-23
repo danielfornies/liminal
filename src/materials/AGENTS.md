@@ -89,6 +89,10 @@ needs, since each one costs on every pixel it covers:
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
 
+An emissive material that is `afar` lays its texture across the sky by where one looks, not by where the
+surface stands: `skyAfar`, the painted sky seen over a garden through a window. It has no parallax, so it needs
+no distance. Ambient occlusion still finds its creases, so lay it in curves.
+
 ## Paints
 
 Each draw costs the processor time, so a chunk draws alike materials together. A flat colour with no texture or

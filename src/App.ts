@@ -10,7 +10,7 @@ import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
-import { freshStatue, statueConfig } from './design/dreamerStatue';
+import { freshStatue, type Homecoming, statueConfig } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
 import { moodOf } from './design/moods';
@@ -113,7 +113,7 @@ import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
 
 /** A fixed camera for screenshots and tests, skipping the title screen. Angles in radians. */
 /** A pinned camera: where the player stands, on a floor `height` above the ground there, and where they look. */
@@ -139,6 +139,8 @@ export type AppOptions = {
     unease?: UneaseKind;
     /** Has the statue of the dreamer come soon and often, where and how this says, to try it. */
     statue?: StatueTrial;
+    /** Opens the world at its end, awake at home, the statue taken this way: a preview, never saved. */
+    home?: Homecoming;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -329,7 +331,11 @@ export class App {
             this.camera.layers.enable(layer);
         this.layout = new WorldLayout(
             options.seed,
-            this.previewing ? emptySave() : loadSave(options.seed, options.dream),
+            options.home
+                ? homeSave(options.home)
+                : this.previewing
+                  ? emptySave()
+                  : loadSave(options.seed, options.dream),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -520,8 +526,14 @@ export class App {
 
     /** Whether this world previews one zone, archetype, mood or overgrowth everywhere: such a world is never saved. */
     private get previewing(): boolean {
-        const overrides = this.options.overrides;
-        return !!(overrides?.zone || overrides?.archetype || overrides?.mood || overrides?.overgrowth !== undefined);
+        const { overrides, home } = this.options;
+        return !!(
+            home ||
+            overrides?.zone ||
+            overrides?.archetype ||
+            overrides?.mood ||
+            overrides?.overgrowth !== undefined
+        );
     }
 
     /** The player, walking the floors and colliders of the loaded chunks. */
@@ -1308,6 +1320,7 @@ export class App {
     private wakeForReal(): void {
         const { save } = this.layout;
         save.awake = true;
+        this.streamer.hurry();
         this.save();
         if (save.escaped) this.ending.show(save.escaped, 'awake', save.echo);
         document.exitPointerLock();
@@ -1428,8 +1441,13 @@ export class App {
         const { save } = this.layout;
         save.escaped ??= { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount };
         this.audio.exitReached();
+        this.statue.conclude();
         // The house, and the bedroom, rebuild with their neighbours: the dream beyond the house is walled off.
-        if (this.layout.wakeHome()) this.streamer.rebuild(bedroomConfig.house);
+        if (this.layout.wakeHome()) {
+            this.streamer.rebuild(bedroomConfig.house);
+            // Its door is locked until they have slept.
+            this.streamer.leaveToWorkers(bedroomConfig.house);
+        }
         const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;
         if (homecoming) {
             this.comeHome(homecoming);

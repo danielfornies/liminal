@@ -169,6 +169,31 @@ export const addTinyDoor = (
 };
 
 /**
+ * The painted frame of a window over `span` metres of a wall, between `heights`: architraves, a sill, bars between
+ * its `panes` and a rail across them, `rail` of the way up. `point` is where a spot along the wall, up it and out
+ * of it lies.
+ */
+export const drawWindowFrame = (
+    mesh: ChunkContext['mesh'],
+    point: (along: number, height: number, depth: number) => Vec3,
+    { span: [a0, a1], heights: [y0, y1], panes, rail }: { span: Vec2; heights: Vec2; panes: number; rail: number },
+): void => {
+    const bar = 0.05;
+    const piece = (along: Vec2, vertical: Vec2, depth: number) =>
+        mesh.box('doorFrame', point(along[0], vertical[0], 0), point(along[1], vertical[1], depth));
+    piece([a0 - 0.1, a0], [y0 - 0.1, y1 + 0.1], 0.1);
+    piece([a1, a1 + 0.1], [y0 - 0.1, y1 + 0.1], 0.1);
+    piece([a0, a1], [y1, y1 + 0.1], 0.1);
+    piece([a0 - 0.16, a1 + 0.16], [y0 - 0.1, y0], 0.2);
+    for (let pane = 1; pane < panes; pane++) {
+        const along = a0 + ((a1 - a0) * pane) / panes;
+        piece([along - bar / 2, along + bar / 2], [y0, y1], 0.05);
+    }
+    const across = y0 + (y1 - y0) * rail;
+    piece([a0, a1], [across - bar / 2, across + bar / 2], 0.05);
+};
+
+/**
  * A window in the bare wall at `side` onto a bright afternoon sky, deep underground or in the dead of
  * night: a painted sky behind glazing bars, its light falling into the room.
  * @param span Metres along the wall.
@@ -188,20 +213,8 @@ export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heig
         [u1, v1],
         [u0, v1],
     ]);
-    const bar = 0.05;
-    const piece = (along: Vec2, vertical: Vec2, depth: number) =>
-        mesh.box('doorFrame', point(along[0], vertical[0], 0), point(along[1], vertical[1], depth));
-    piece([a0 - 0.1, a0], [y0 - 0.1, y1 + 0.1], 0.1);
-    piece([a1, a1 + 0.1], [y0 - 0.1, y1 + 0.1], 0.1);
-    piece([a0, a1], [y1, y1 + 0.1], 0.1);
-    piece([a0 - 0.16, a1 + 0.16], [y0 - 0.1, y0], 0.2);
-    const panes = Math.max(2, Math.round((a1 - a0) / context.random.pick([0.6, 0.8, 0.8, 1.1])));
-    for (let pane = 1; pane < panes; pane++) {
-        const along = a0 + ((a1 - a0) * pane) / panes;
-        piece([along - bar / 2, along + bar / 2], [y0, y1], 0.05);
-    }
-    const rail = y0 + (y1 - y0) * context.random.range(0.5, 0.72);
-    piece([a0, a1], [rail - bar / 2, rail + bar / 2], 0.05);
+    const panes = Math.max(2, Math.round((a1 - a0) / random.pick([0.6, 0.8, 0.8, 1.1])));
+    drawWindowFrame(mesh, point, { span, heights, panes, rail: random.range(0.5, 0.72) });
     const area = (a1 - a0) * (y1 - y0);
     context.addLight(point((a0 + a1) / 2, (y0 + y1) / 2, 1.2), {
         color: 0xd6e6ff,

@@ -19,6 +19,8 @@ export type StatueMemory = {
     nearness: number;
     last?: StatueAnswer;
     pose?: DreamerPose;
+    /** How many times the dreamer answered it each way: none of the answers given before they were counted. */
+    answers?: Partial<Record<StatueAnswer, number>>;
 };
 
 /** Where the statue stands in the world, its feet at `feet`, turned `turn` radians from +z; `seat` is what it sits on. */

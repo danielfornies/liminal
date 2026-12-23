@@ -1,6 +1,7 @@
 import { dreamerPoses } from '../construction/props/dreamer/poses';
 import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
+import { type Homecoming, homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
 import { type DreamtStretch, isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
@@ -118,6 +119,14 @@ export type WorldSave = {
  */
 export const planVersion = (plan: WorldPlan): number => hash(JSON.stringify(plan));
 
+/** A world to look at the house in, awake at home already, its exit reached by someone who took the statue so. */
+export const homeSave = (homecoming: Homecoming): WorldSave => ({
+    ...emptySave(),
+    escaped: { seconds: 0, places: 0 },
+    awake: true,
+    statue: { ...homecomings[homecoming] },
+});
+
 /** A world as exported to a file: its seed and its save. */
 export type WorldExport = WorldSave & { seed: number };
 
@@ -203,6 +212,13 @@ const parseReactions = (value: unknown): WorldSave['reactions'] => {
     );
 };
 
+const parseAnswers = (value: unknown): StatueMemory['answers'] => {
+    const counts = validEntries(value, isCount);
+    return Object.fromEntries(
+        statueAnswers.filter((answer) => answer in counts).map((answer) => [answer, counts[answer]]),
+    );
+};
+
 /** What the statue remembers, less an answer or a pose this build does not know. */
 const parseStatue = (value: unknown): StatueMemory | undefined => {
     if (!isRecord(value)) return undefined;
@@ -216,6 +232,7 @@ const parseStatue = (value: unknown): StatueMemory | undefined => {
         nearness: countOf(value.nearness),
         ...(last ? { last } : {}),
         ...(pose ? { pose } : {}),
+        ...(isRecord(value.answers) ? { answers: parseAnswers(value.answers) } : {}),
     };
 };
 
@@ -245,6 +262,7 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
         ...(ways ? { ways } : {}),
         ...(pace ? { pace } : {}),
         ...(isMotif(value.kept) ? { kept: value.kept } : {}),
+        ...(value.estranged === true ? { estranged: true } : {}),
     };
 };
 

@@ -41,6 +41,8 @@ export const statueConfig = {
      * `stare` seconds is staring.
      */
     answers: { seen: 0.25, sight: 13, approach: 2.4, flight: 6, rest: 6, middle: 0.3, stare: 5 },
+    /** At least how many times it was found by someone it stays outside from at the end (see {@link isEstranged}). */
+    estranged: { found: 2 },
     /** For trying it out: seconds before it first comes, and between its comings. */
     trial: { settle: 5, rest: [6, 9] as [number, number] },
 } as const;
@@ -108,10 +110,34 @@ export const poseBehind = (memory: StatueMemory, seats: boolean, random = Math.r
     return (answer === 'rested' ? from[0] : from[Math.floor(random() * from.length)]).pose;
 };
 
+/** The two ways the dream may end with it, as `?home=` names them, and what it remembers of someone who comes to each. */
+export const homecomings = {
+    trusted: { behind: 1, ahead: 1, nearness: 0, last: 'approached', answers: { approached: 2 } },
+    estranged: { behind: 3, ahead: 0, nearness: 3, last: 'fled', answers: { fled: 3 } },
+} as const satisfies Record<string, StatueMemory>;
+export type Homecoming = keyof typeof homecomings;
+
+/** The answers that make peace with it. */
+const kindAnswers: readonly StatueAnswer[] = ['approached', 'rested'];
+
+/**
+ * Whether the dreamer ran from it all the way: found it more than once, fled more often than they were kind to it,
+ * and were not kind the last time. Then the house woken to has no coat in the hall, and it stands outside.
+ */
+export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory): boolean => {
+    const kindness = kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
+    return (
+        behind + ahead >= statueConfig.estranged.found &&
+        (answers.fled ?? 0) > kindness &&
+        !kindAnswers.some((answer) => answer === last)
+    );
+};
+
 /** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they walked up to it. */
 export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {
     const steps: Record<StatueAnswer, number> = { fled: 1, approached: -nearest, rested: -1, stared: 0, passed: 0 };
     memory.nearness = Math.max(0, Math.min(nearest, memory.nearness + steps[answer]));
     memory.last = answer;
+    memory.answers = { ...memory.answers, [answer]: (memory.answers?.[answer] ?? 0) + 1 };
     memory.pose = pose;
 };

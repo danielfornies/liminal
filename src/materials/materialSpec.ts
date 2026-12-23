@@ -104,6 +104,8 @@ export type EmissiveSpec = Common & {
     color: string;
     luminance: number;
     daylight?: boolean;
+    /** Endlessly far off: its texture is laid across the sky by where one looks, wherever the surface stands. */
+    afar?: true;
     /** The face of a ventilation fan: its blades turn over the glow (see `materials/nodes/fan.ts`). */
     fan?: boolean;
     /** Molten rock: veins of fire wander through a dark crust, creeping across the ground or pouring down a wall. */

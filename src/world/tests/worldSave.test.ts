@@ -102,6 +102,8 @@ describe('worldSave', () => {
             ahead: 0,
             nearness: 0,
         });
+        const counted = { ...statue, ahead: 1, answers: { fled: 2, danced: 4, rested: -1 } };
+        expect(parseSave({ ...emptySave(), statue: counted }).statue).toEqual({ ...counted, answers: { fled: 2 } });
         expect(parseSave(emptySave()).statue).toBeUndefined();
     });
 
@@ -164,6 +166,9 @@ describe('worldSave', () => {
         const echo = { tones: ['dreadful', 'grey', 'tender'], knocks: 'ignored', pace: 'rushing' };
         expect(parseSave({ ...emptySave(), echo }).echo).toEqual({ tones: ['dreadful', 'tender'], pace: 'rushing' });
         expect(parseSave({ ...emptySave(), echo: { pace: 'rushing' } }).echo).toBeUndefined();
+        const estranged = { tones: [], estranged: true };
+        expect(parseSave({ ...emptySave(), echo: estranged }).echo).toEqual(estranged);
+        expect(parseSave({ ...emptySave(), echo: { ...estranged, estranged: 'yes' } }).echo).toEqual({ tones: [] });
         const kept = { kind: 'animal', species: 'horse' };
         expect(parseSave({ ...emptySave(), echo: { tones: [], ways: 'kept', kept } }).echo).toEqual({
             tones: [],

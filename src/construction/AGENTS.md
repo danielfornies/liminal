@@ -549,7 +549,8 @@ by name, and a whole `throng` of eight costs about what four dancers standing ap
 
 One statue is always the same person: someone of today, of no clear age or gender, a little taller than the
 player, in a coat a size too big and stone rubbed smooth by years of hands (`props/dreamer/`). It has no face.
-No room draws it, and none of its poses are among those the world's own statues pick from (`figures.ts`).
+Only the house draws it, in the garden of its estranged ending (`design/AGENTS.md` § The exit and the house), and
+none of its poses are among those the world's own statues pick from (`figures.ts`).
 
 - **Poses** (`poses.ts`) place the hips, the neck, each wrist and each ankle, and say which way elbows and
   knees point. `dreamerBody` works out the joints. A new pose is a new entry in `dreamerPoses` and `poses`.
@@ -564,9 +565,10 @@ No room draws it, and none of its poses are among those the world's own statues 
 - **The coat** (`coat.ts`) is plain and straight, open in front, and ends halfway down the thigh, lying along
   each thigh when it sits or crouches. Its edges are bands of their own, meshed finer than its cloth.
 - **The same coat, empty** (`hangingCoat.ts`), hangs in dark cloth from the stand by the front door of the
-  house (`addCoatStand` with `left: 'dreamerCoat'`), and nowhere else. It is `coat.ts` and the collar of
-  `clothes.ts` meshed as they are worn, then let fall from the hook by `fallen`, so **a change to the coat
-  changes both**. It adds about 9,000 triangles, not counted in `layoutTriangles`.
+  house (`addCoatStand` with `left: 'dreamerCoat'`), and nowhere else, unless the statue stands outside in it.
+  It is `coat.ts` and the collar of `clothes.ts` meshed as they are worn, then let fall from the hook by
+  `fallen`, so **a change to the coat changes both**. It adds about 9,000 triangles, not counted in
+  `layoutTriangles`.
 - **Under the coat** (`clothes.ts`) are a sweatshirt, whose hood lies down over the coat's collar, straight
   trousers and trainers on thick soles. Nothing on them carries a mark or a word.
 

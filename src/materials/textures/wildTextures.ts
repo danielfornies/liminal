@@ -128,6 +128,77 @@ export const thicketTexture = ({ seed, color, tint, size = 512 }: Options & { ti
         .toTextureSet(1.8);
 };
 
+/** Leaves of a clipped hedge across its texture, and how many of them lie over one another at each. */
+const hedgeCells = 44;
+const hedgeLayers = 3;
+
+/**
+ * The small narrow leaves of a clipped hedge, lying over one another every way, the outermost catching the light
+ * and the ones beneath in the shade of them. `rows` is how many leaves stand up the texture. A `ragged` strip is the
+ * hedge's top edge: shoots standing up from its foot (v = 0), ever fewer the higher, with clear air between.
+ */
+const hedgeLeaves = ({ seed, color, tip, size = 512 }: Options & { tip: Rgb }, rows: number, ragged: boolean) => {
+    const noise = new PeriodicNoise(seed);
+    const leaves = Array.from({ length: hedgeCells * rows * hedgeLayers }, (_, index) => {
+        const random = (salt: number) => hashUnit(seed, index, salt);
+        const angle = ragged ? Math.PI / 2 + (random(3) - 0.5) * 1.7 : random(3) * Math.PI * 2;
+        return {
+            across: random(1),
+            up: random(2),
+            cos: Math.cos(angle),
+            sin: Math.sin(angle),
+            length: 0.55 + 0.4 * random(4),
+            width: 0.17 + 0.09 * random(5),
+            depth: random(6),
+            tone: random(7),
+        };
+    });
+    return new TexelCanvas(size, (size * rows) / hedgeCells)
+        .paint((texel, { u, v }) => {
+            const [x, y] = [u * hedgeCells, v * rows];
+            const [column, row] = [Math.floor(x), Math.floor(y)];
+            const young = noise.fractal(u, v, 3, 3);
+            let top = -1;
+            writeRgb(texel.color, color, 0.42);
+            texel.relief = 0;
+            texel.roughness = 0.96;
+            texel.alpha = ragged ? 0 : 1;
+            for (let cell = 0; cell < 9; cell++) {
+                const [i, j] = [column + (cell % 3) - 1, row + Math.floor(cell / 3) - 1];
+                if (ragged && (j < 0 || j >= rows)) continue;
+
+                const first = (((j + rows) % rows) * hedgeCells + ((i + hedgeCells) % hedgeCells)) * hedgeLayers;
+                for (let layer = 0; layer < hedgeLayers; layer++) {
+                    const leaf = leaves[first + layer];
+                    if (leaf.depth <= top || (ragged && leaf.tone < (j + leaf.up) / rows)) continue;
+
+                    const [dx, dy] = [x - i - leaf.across, y - j - leaf.up];
+                    const along = (dx * leaf.cos + dy * leaf.sin) / leaf.length;
+                    const beside = Math.abs(dy * leaf.cos - dx * leaf.sin) / leaf.width;
+                    if (beside > 1 - along * along) continue;
+
+                    top = leaf.depth;
+                    const light = 0.62 + 0.42 * leaf.depth - 0.1 * smoothstep(0.25, 0, beside);
+                    writeRgb(texel.color, mixRgb(color, tip, 0.45 * leaf.tone + 0.55 * young), light);
+                    texel.relief = 0.3 + 0.5 * leaf.depth + 0.2 * (1 - beside);
+                    texel.roughness = 0.88 + 0.08 * leaf.tone;
+                    texel.alpha = 1;
+                }
+            }
+        })
+        .toTextureSet(1.4);
+};
+
+/** The face of a clipped hedge, close-leaved. */
+export const clippedHedgeTexture = (options: Options & { tip: Rgb }) => hedgeLeaves(options, hedgeCells, false);
+
+/** How much wider than tall the strip of {@link hedgeFringeTexture} is. */
+export const hedgeFringeAspect = 11;
+
+/** The shoots along the top of a clipped hedge, seen side on, for a card standing along its edge. */
+export const hedgeFringeTexture = (options: Options & { tip: Rgb }) =>
+    hedgeLeaves(options, hedgeCells / hedgeFringeAspect, true);
+
 /** Straw: bundled stalks lying one way, bright and dull strands, a darker weathered patch. */
 export const strawTexture = ({ seed, color, size = 256 }: Options) => {
     const noise = new PeriodicNoise(seed);

@@ -73,6 +73,19 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
 };
 
 describe('the comings and goings of the statue', () => {
+    test('counts someone standing before it as the dream ends as having walked up to it', () => {
+        const { world, statue, memory, run, arrive } = hall({ ...freshStatue(), behind: 2, answers: { fled: 2 } });
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 8.5] });
+        expect(memory.answers).toEqual({ fled: 2 });
+        statue.conclude();
+        expect(memory).toMatchObject({ last: 'approached', answers: { fled: 2, approached: 1 } });
+        expect(statue.standing).toBeUndefined();
+        statue.conclude();
+        expect(memory.answers).toEqual({ fled: 2, approached: 1 });
+    });
+
     test('lets a new world be for the first minutes', () => {
         const { statue, run } = hall(freshStatue(), 0);
         run(statueConfig.settleSeconds - 1);

@@ -6,9 +6,12 @@ import { plasterTexture } from '../textures/surfaceTextures';
 import {
     adobeTexture,
     birchBarkTexture,
+    clippedHedgeTexture,
     frondTexture,
     furrowTexture,
     grassTuftTexture,
+    hedgeFringeAspect,
+    hedgeFringeTexture,
     leafClusterTexture,
     mossTexture,
     pebbledashTexture,
@@ -29,6 +32,10 @@ const grassSurface = () =>
 const forestFloorMeters: Vec2 = [3, 3];
 const forestFloorSurface = () =>
     photoGroundTexture({ seed: 76, color: hex('#4a3a26'), meters: forestFloorMeters, ground: 'forestFloor' });
+
+/** A garden hedge in daylight, its face and the shoots along its top. */
+const hedgeLeaf = { color: hex('#3a5030'), tip: hex('#75904e') };
+const hedgeMeters = 1.5;
 
 const textures = {
     sand: recipe(sandSurface),
@@ -86,6 +93,8 @@ const textures = {
     grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#8c9850') })),
     dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#8a7448'), tip: hex('#d6c08a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
+    clippedHedge: recipe(() => clippedHedgeTexture({ seed: 8221, ...hedgeLeaf })),
+    hedgeFringe: recipe(() => hedgeFringeTexture({ seed: 8222, ...hedgeLeaf })),
     leafDark: recipe(() => leafClusterTexture({ seed: 8215, color: hex('#1a2614'), tip: hex('#4c6a2c') })),
     leafOlive: recipe(() => leafClusterTexture({ seed: 8216, color: hex('#28321a'), tip: hex('#6c7a3a') })),
     leafAutumn: recipe(() => leafClusterTexture({ seed: 8217, color: hex('#5a2a12'), tip: hex('#c8762c') })),
@@ -225,6 +234,20 @@ export const outdoorMaterials = {
         repeatMeters: [1, 1],
         cutout: true,
         sway: 0.14,
+        castShadow: false,
+    },
+    /** A clipped garden hedge in daylight, leaf by leaf, and the shoots that stand ragged along its top. */
+    clippedHedge: {
+        kind: 'standard',
+        textures: textures.clippedHedge,
+        repeatMeters: [hedgeMeters, hedgeMeters],
+        patches: { cover: 0.4, meters: 0.9, amount: 0.22, roughness: 0 },
+    },
+    hedgeFringe: {
+        kind: 'standard',
+        textures: textures.hedgeFringe,
+        repeatMeters: [hedgeMeters, hedgeMeters / hedgeFringeAspect],
+        cutout: true,
         castShadow: false,
     },
     /**

@@ -45,6 +45,8 @@ export class ChunkStreamer {
     private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
+    /** Near chunks that may take their time (see {@link leaveToWorkers}). */
+    private readonly unhurried = new Set<string>();
     private readonly drawers = new WorkerPool<DrawRequest, Drawing>(
         () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
         spareCores(3),
@@ -184,6 +186,19 @@ export class ChunkStreamer {
         }
     }
 
+    /**
+     * Leaves the drawing of a chunk nobody can see or enter yet to the workers, however near it is: the house, while
+     * the bedroom door is locked on it.
+     */
+    leaveToWorkers(coordinates: ChunkCoordinates): void {
+        this.unhurried.add(chunkKey(coordinates));
+    }
+
+    /** Ends that wait: whatever is near and still missing is built at once again. */
+    hurry(): void {
+        this.unhurried.clear();
+    }
+
     rebuildAll(): void {
         this.held.clear();
         this.drawing.clear();
@@ -207,7 +222,8 @@ export class ChunkStreamer {
      */
     private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
         const key = chunkKey(coordinates);
-        const urgent = Math.hypot(coordinates.x - center.x, coordinates.z - center.z) <= urgentRadius;
+        const away = Math.hypot(coordinates.x - center.x, coordinates.z - center.z);
+        const urgent = away === 0 || (away <= urgentRadius && !this.unhurried.has(key));
         const warming = this.warming.get(key);
         if (warming) {
             if (urgent || inPlace) this.show(key, warming);

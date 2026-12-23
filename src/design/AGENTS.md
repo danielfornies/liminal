@@ -723,9 +723,10 @@ mood of its own: it waits while one plays, and makes no sound.
   way on known, it does not point.
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count.
 
-The save keeps the counts, the nearness and the last answer (`statue`, `types/statue.ts`), and nothing of it is in
-a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a pose brings it within seconds, again and again,
-and leaves the save as it was. Pointing ahead needs a journey, so try it in a whole world, not with `?zone=`.
+The save keeps the counts, the nearness, the last answer and how often each was given (`statue`,
+`types/statue.ts`), and nothing of it is in a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a
+pose brings it within seconds, again and again, and leaves the save as it was. Pointing ahead needs a
+journey, so try it in a whole world, not with `?zone=`.
 
 ### What works on the dreamer
 
@@ -994,9 +995,31 @@ chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of t
 walled off from the dream on every side. A world whose exit was reached before the house existed finds it
 there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
 
-On the coat stand by the front door hangs one coat, dark and plain, whatever the dream left: the coat the
-statue of the dreamer wears (`construction/AGENTS.md` § The statue of the dreamer). The house says nothing
-of it, and hangs nothing else there.
+The house ends one of two ways, by how the dreamer took the statue (`isEstranged` in `dreamerStatue.ts`). It
+is settled once, on coming home, and kept as `save.echo.estranged`. Neither the house nor the card says a word
+of it.
+
+- **Trusted, or hardly met:** the coat the statue wears hangs on the stand by the front door, dark and plain,
+  and nothing else with it (`construction/AGENTS.md` § The statue of the dreamer).
+- **Estranged:** the stand is bare. The kitchen has a window it otherwise lacks, seen from the hall over the
+  table laid for breakfast. Out on the lawn stands the statue in its coat, looking in.
+
+It is estranged only from someone who found it at least `estranged.found` times, fled more often than they were
+kind to it, and were not kind the last time. `kindAnswers` lists the kind answers. In any doubt the coat hangs,
+as for a walk begun before the answers were counted. `?home=trusted` and `?home=estranged` open each, and save
+nothing.
+
+The garden (`archetypes/houseGarden.ts`) fills the sealed strip between the house's east wall and the chunk's
+edge:
+
+- a clipped hedge hides the edge walls, leaf by leaf, with ragged shoots along its top (`clippedHedge` and
+  `hedgeFringe`). The churchyards' `yewHedge` is painted for dusk, and looks like cloth in daylight;
+- `skyAfar` hides what is over the hedge. It is laid by where one looks, so it is as far off from every spot, and
+  it curves at every turn, since a crease gathers shade and shows as a line across the sky;
+- the sun is a floodlight from the north, as daylight alone comes from everywhere and leaves the statue flat.
+
+**Keep everything out there lower than the ceiling, and leave the window without a pane**: a lamp's glint on
+one gives the garden away.
 
 Its front door, at the end of the entrance hall, is the end of the game. When you open it, the morning rises
 to fill the view, then the last card shows, with only a new world to follow. Reloading that world shows the

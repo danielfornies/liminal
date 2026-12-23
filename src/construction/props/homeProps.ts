@@ -1145,12 +1145,12 @@ const hangDreamerCoat = (mesh: ChunkContext['mesh'], high: number): void => {
 
 /**
  * A stand of coat hooks, bentwood or brass. What still hangs from it is `left`: whatever coat, hat or umbrella
- * somebody happened to leave, or the coat the statue of the dreamer wears, and nothing else.
+ * somebody happened to leave, the coat the statue of the dreamer wears and nothing else, or nothing at all.
  */
 export const addCoatStand = (
     context: ChunkContext,
     placement: PropPlacement,
-    { left = 'anything' }: { left?: 'anything' | 'dreamerCoat' } = {},
+    { left = 'anything' }: { left?: 'anything' | 'dreamerCoat' | 'nothing' } = {},
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -1163,7 +1163,7 @@ export const addCoatStand = (
         const hat = random.chance(0.35) && random.pick(['fabricDark', 'woodPanel', 'rubber'] as const);
         const umbrella = random.chance(0.25);
         if (left === 'dreamerCoat') mesh.withoutHolding(() => hangDreamerCoat(mesh, high));
-        else drawLeftOnCoatStand(mesh, high, { coat, hat, umbrella });
+        else if (left === 'anything') drawLeftOnCoatStand(mesh, high, { coat, hat, umbrella });
         context.withDetail('coatStandFittings', () => {
             drawCoatStandFittings(mesh, wood, high, hooks);
         });
