@@ -99,3 +99,16 @@ export const mouthed = (tube: Solid, lip: Vec3, along: Vec3, hollow: number): So
     const within = roundCone(plus(lip, times(along, 0.024)), plus(lip, times(along, 0.06)), hollow, hollow);
     return subtract(cut, within, 0.006);
 };
+
+/** What is left of a solid that has broken off at `at`, square to `facing`, the face of the break rough. */
+export const brokenOff = (solid: Solid, at: Vec3, facing: Vec3): Solid => {
+    const [fx, fy, fz] = unit(facing);
+    return {
+        field: (x, y, z) => {
+            const past = (x - at[0]) * fx + (y - at[1]) * fy + (z - at[2]) * fz;
+            const rough = 0.009 * valueNoise(x * 24, y * 24, z * 24) + 0.005 * valueNoise(x * 60, y * 60, z * 60);
+            return Math.max(solid.field(x, y, z), past + rough);
+        },
+        bounds: solid.bounds,
+    };
+};

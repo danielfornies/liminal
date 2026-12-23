@@ -112,15 +112,17 @@ const sheetOf = (body: DreamerBody, setBack: number, proud: number): Solid & { w
 };
 
 /** A wide sleeve down over the wrist, its seam dropped a hand below the shoulder. */
-const sleeve = (bones: Bones): Solid => {
+const sleeve = (bones: Bones, broken?: number): Solid => {
     const { root, joint, end } = bones;
     const [down, along] = [unit(minus(joint, root)), unit(minus(end, joint))];
-    const forearm = mouthed(
-        roundCone(joint, plus(end, times(along, 0.03)), 0.068, 0.06),
-        plus(end, times(along, 0.008)),
-        along,
-        0.034,
-    );
+    const forearm = broken
+        ? roundCone(joint, lerp3(joint, end, broken + 0.2), 0.068, 0.064)
+        : mouthed(
+              roundCone(joint, plus(end, times(along, 0.03)), 0.068, 0.06),
+              plus(end, times(along, 0.008)),
+              along,
+              0.034,
+          );
     const tube = creased(smoothUnion(0.04, roundCone(root, joint, 0.066, 0.067), forearm), bones, 0.0095);
     return {
         field: (x, y, z) => {
@@ -138,7 +140,12 @@ export const coatSolid = (body: DreamerBody): Solid => {
     const { arms, hips, neck, up } = body;
     const yoke = lerp3(hips, neck, 0.92);
     const shoulders = arms.map(({ bones: { root } }) => roundCone(yoke, plus(root, times(up, -0.004)), 0.064, 0.064));
-    const draped = smoothUnion(0.045, sheetOf(body, 0.012, 0), ...arms.map(({ bones }) => sleeve(bones)), ...shoulders);
+    const draped = smoothUnion(
+        0.045,
+        sheetOf(body, 0.012, 0),
+        ...arms.map(({ bones, broken }) => sleeve(bones, broken)),
+        ...shoulders,
+    );
     return {
         field: (x, y, z) => {
             const distance = draped.field(x, y, z);

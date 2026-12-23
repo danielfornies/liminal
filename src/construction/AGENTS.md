@@ -582,7 +582,21 @@ none of its poses are among those the world's own statues pick from (`figures.ts
 - **Under the coat** (`clothes.ts`) are a sweatshirt, whose hood lies down over the coat's collar, straight
   trousers and trainers on thick soles. Nothing on them carries a mark or a word.
 
-`dreamerStatue(pose)` draws it by itself, to show outside any chunk, as plain data a worker can hand
+Two things can have become of it, as `DreamerState` says. Any pose takes either, or both:
+
+- **`bare`: it has put its coat off.** It stands in the sweatshirt, a little smaller, with sleeves of its own and
+  ribs and a pocket meshed finer than the cloth (`ribsSolid`). `unburdened` is the pose made for it: arms loose,
+  palms turned forward, as someone who has set something down.
+- **`wear`, from 0 to 1: it has worn away** (`wear.ts`), like stone left out for centuries. It comes in three
+  steps, so there are only ever three more meshes of a pose. Folds, fingers and hair run together, pieces break
+  from the coat and the fingertips, and at the last the forearm at its left is gone. `pointing` and `stopping`
+  keep both hands (`keepingHands`), since a hand is all they say.
+
+What wears away is softened by blurring the samples of its solid (`softened` in `sculpt/weathering.ts`), then given
+hollows and rough patches. **Break pieces off after the softening, not before**: a break that has been softened
+looks like wax. Keep the head's hollows shallow, or they turn into eyes.
+
+`dreamerStatue(pose, state)` draws it by itself, to show outside any chunk, as plain data a worker can hand
 over. It takes about half a second, far more than a frame, so **make it ahead in a worker**, never as
 it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes about half the chunk's triangles.
 

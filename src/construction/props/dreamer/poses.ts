@@ -26,6 +26,7 @@ export const dreamerPoses = [
     'lookingBack',
     'looming',
     'facingWall',
+    'unburdened',
 ] as const;
 export type DreamerPose = (typeof dreamerPoses)[number];
 
@@ -368,6 +369,24 @@ const poses: Record<DreamerPose, Pose> = {
         legs: standing,
         coat: straightCoat,
     },
+    unburdened: {
+        ...upright,
+        neck: [0, 1.465, -0.005],
+        head: [0.1, 0, 0.09],
+        arms: [
+            {
+                wrist: [-0.3, 0.9, 0.12],
+                elbow: [-0.5, 0, -1],
+                hand: { gesture: 'offering', fingers: [-0.22, -1, 0.3], palm: [0.35, 0.25, 1] },
+            },
+            {
+                wrist: [0.3, 0.9, 0.12],
+                elbow: [0.5, 0, -1],
+                hand: { gesture: 'offering', fingers: [0.22, -1, 0.3], palm: [-0.35, 0.25, 1] },
+            },
+        ],
+        coat: straightCoat,
+    },
 };
 
 /** The two bones of a limb, their joint bent the way asked. */
@@ -382,7 +401,8 @@ export type DreamerBody = {
     twist: number;
     hunch: number;
     head: { at: Vec3; turn: Vec3 };
-    arms: readonly { side: -1 | 1; bones: Bones; hand: Hand }[];
+    /** An arm `broken` off has only that share of its forearm left, and no hand. */
+    arms: readonly { side: -1 | 1; bones: Bones; hand: Hand; broken?: number }[];
     legs: readonly { bones: Bones; toes: Vec3 }[];
     coat: Pose['coat'];
 };

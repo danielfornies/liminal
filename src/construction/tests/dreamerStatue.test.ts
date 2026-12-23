@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { headSolid } from '../props/dreamer/head';
 import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/poses';
-import { dreamerStatue, dreamerStone } from '../props/dreamer/statue';
+import { type DreamerState, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
+import { wearStep } from '../props/dreamer/wear';
 import type { WeldedGeometry } from '../weld';
 
 /** The most triangles the statue may take: about half of what a whole chunk may. */
@@ -10,7 +11,7 @@ const mostTriangles = 80_000;
 const cornersOf = ({ corners: { positions } }: WeldedGeometry): number[][] =>
     Array.from({ length: positions.length / 3 }, (_, index) => [...positions.subarray(index * 3, index * 3 + 3)]);
 
-const statueIn = (pose: DreamerPose) => cornersOf(dreamerStatue(pose));
+const statueIn = (pose: DreamerPose, state?: DreamerState) => cornersOf(dreamerStatue(pose, state));
 
 /** The corner that lies furthest along `axis`, on the side of `sign`. */
 const furthest = (corners: readonly number[][], axis: number, sign: 1 | -1): number[] =>
@@ -60,5 +61,67 @@ describe('the statue of the dreamer', () => {
         const raised = statueIn('stopping').filter(([x, y]) => x < -0.3 && y > 1.6);
         expect(raised.length).toBeGreaterThan(100);
         expect(Math.max(...raised.map(([, y]) => y))).toBeGreaterThan(1.68);
+    });
+});
+
+/** The poses told by a hand held away from the body, and those met most often. */
+const mainPoses = [
+    'waiting',
+    'stopping',
+    'looming',
+    'embracing',
+    'offering',
+    'pointing',
+    'sitting',
+    'grieving',
+    'unburdened',
+] as const satisfies readonly DreamerPose[];
+
+const states = { 'without its coat': { bare: true }, 'worn away': { wear: 1 } } as const satisfies Record<
+    string,
+    DreamerState
+>;
+
+describe.each(Object.entries(states))('the statue %s', (_, state) => {
+    test.each(mainPoses)('stands on the floor %s, whole and within its triangles', (pose) => {
+        const statue = dreamerStatue(pose, state);
+        const corners = cornersOf(statue);
+        expect(corners.flat().every(Number.isFinite)).toBe(true);
+        expect(statue.indices.length / 3).toBeLessThan(mostTriangles);
+        expect(Math.abs(furthest(corners, 1, -1)[1])).toBeLessThan(0.04);
+    });
+});
+
+describe('the statue as it changes', () => {
+    /** How far down the outside of the thigh its clothes reach out wider than a leg. */
+    const widestAtThigh = (corners: readonly number[][]): number =>
+        Math.max(...corners.filter(([, y]) => y > 0.76 && y < 0.82).map(([x, , z]) => (z > 0.1 ? Math.abs(x) : 0)));
+
+    test('has no coat over its thighs once it has put it off', () => {
+        expect(widestAtThigh(statueIn('embracing'))).toBeGreaterThan(
+            widestAtThigh(statueIn('embracing', { bare: true })),
+        );
+        const height = (state?: DreamerState) => furthest(statueIn('waiting', state), 1, 1)[1];
+        expect(height({ bare: true })).toBeLessThan(height());
+    });
+
+    test('wears away in three steps, and not at all until the first', () => {
+        expect([0, 0.1, 0.33, 0.67, 1, 2].map(wearStep)).toEqual([0, 0, 1, 2, 3, 3]);
+        expect(dreamerStatue('waiting', { wear: 0 })).toEqual(dreamerStatue('waiting'));
+    });
+
+    test('loses a forearm at the last, but never where a hand says it all', () => {
+        const reach = (pose: DreamerPose, wear: number, sign: 1 | -1) => furthest(statueIn(pose, { wear }), 0, sign)[0];
+        expect(reach('embracing', 0.67, 1)).toBeGreaterThan(0.7);
+        expect(reach('embracing', 1, 1)).toBeLessThan(0.62);
+        expect(reach('embracing', 1, -1)).toBeLessThan(-0.7);
+        expect(reach('pointing', 1, -1)).toBeLessThan(-0.9);
+        expect(
+            Math.max(
+                ...statueIn('stopping', { wear: 1 })
+                    .filter(([x]) => x < -0.3)
+                    .map(([, y]) => y),
+            ),
+        ).toBeGreaterThan(1.68);
     });
 });

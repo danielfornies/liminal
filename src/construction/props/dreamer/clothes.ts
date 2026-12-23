@@ -10,7 +10,7 @@ import {
     subtract,
     valueNoise,
 } from '../../sculpt/sdf';
-import { cross, minus, plus, skinAt, times, unit } from '../figures';
+import { cross, lerp3, minus, plus, skinAt, times, unit } from '../figures';
 import {
     alongTrunk,
     boundsAround,
@@ -24,6 +24,7 @@ import {
 } from './cloth';
 import { coatSolid } from './coat';
 import type { Bones, DreamerBody } from './poses';
+import { armsSnapped, bitten } from './wear';
 
 /** What the statue wears with its coat: a hooded sweatshirt, straight trousers and trainers, all plain. */
 
@@ -35,17 +36,40 @@ const sweatshirtCut: Profile = [
     [0.52, 0.07, 0.068],
 ];
 
-/** The sweatshirt's body, loose over its ribbed hem, with the pocket across its front. */
-const sweatshirt = (body: DreamerBody): Solid => {
+/** The sweatshirt as it falls with no coat over it. */
+const looseCut: Profile = [
+    [-0.07, 0.192, 0.136],
+    [0.02, 0.197, 0.144],
+    [0.2, 0.182, 0.133],
+    [0.33, 0.17, 0.126],
+    [0.43, 0.135, 0.102],
+    [0.52, 0.07, 0.068],
+];
+
+/** How deep the sweatshirt's folds are with no coat over it. */
+const looseSlack = 0.012;
+
+/** How far the sweatshirt's cloth stands out in soft folds up to `slack` deep. */
+const slouchAt = (slack: number, u: number, v: number, w: number): number =>
+    slack * valueNoise(u * 12, v * 16, w * 12) * smoothstep(-0.02, 0.04, v);
+
+/**
+ * The sweatshirt's body, loose over its ribbed hem, with the pocket across its front. `loose`, it is cut for wearing
+ * without a coat, and its hem and pocket are left to {@link ribsSolid}.
+ */
+const sweatshirt = (body: DreamerBody, loose = false): Solid => {
+    const [cut, slack] = loose ? [looseCut, looseSlack] : [sweatshirtCut, 0.005];
     const local = alongTrunk(body);
     return {
         field: (x, y, z) => {
             const [u, v, w] = local(x, y, z);
-            const [a, b] = profileAt(sweatshirtCut, v);
+            const [a, b] = profileAt(cut, v);
             const rib = smoothstep(-0.018, -0.026, v) * 0.008;
             const pocket =
-                w > 0 ? 0.007 * smoothstep(0.012, 0.022, v) * smoothstep(0.17, 0.162, v + Math.abs(u) * 0.3) : 0;
-            const slouch = 0.005 * valueNoise(u * 12, v * 16, w * 12) * smoothstep(-0.02, 0.04, v);
+                w > 0 && !loose
+                    ? 0.007 * smoothstep(0.012, 0.022, v) * smoothstep(0.17, 0.162, v + Math.abs(u) * 0.3)
+                    : 0;
+            const slouch = slouchAt(slack, u, v, w);
             return Math.max(outsideEllipse(u, w, a, b) + rib - pocket - slouch, -0.075 - v, v - 0.53);
         },
         bounds: boundsAround([body.hips, body.neck], 0.24),
@@ -124,9 +148,9 @@ const cords = (): Solid => {
     return smoothUnion(0.003, ...hang(-1, 0.17), ...hang(1, 0.145));
 };
 
-/** What lies round the neck: the coat's collar, the hood over it, and the hood's cord. */
-export const neckwearSolid = (body: DreamerBody): Solid => {
-    const around = smoothUnion(0.004, collarSolid, hood(), cords());
+/** What lies round the neck: the hood and its cord, over the coat's collar if it wears one. Only the hood is left of it `worn`. */
+export const neckwearSolid = (body: DreamerBody, { bare, worn: thin }: { bare: boolean; worn?: boolean }): Solid => {
+    const around = thin ? hood() : smoothUnion(0.004, ...(bare ? [] : [collarSolid]), hood(), cords());
     return worn(body, around, 0.32);
 };
 
@@ -185,12 +209,99 @@ const trainer = ({ end }: Bones, toes: Vec3): Solid => {
 export const shoesSolid = ({ legs }: DreamerBody): Solid =>
     smoothUnion(0, ...legs.map(({ bones, toes }) => trainer(bones, toes)));
 
-/** The coat, the sweatshirt and the trousers, as one solid. */
-export const clothedSolid = (body: DreamerBody): Solid => {
-    const trousers = smoothUnion(
+/** A sweatshirt's sleeve, soft and close, pushed into folds over the ribbed cuff that gathers it at the wrist. */
+const softSleeve = (bones: Bones, broken?: number): Solid => {
+    const { root, joint, end } = bones;
+    const along = unit(minus(end, joint));
+    const gathered = plus(end, times(along, -0.055));
+    const reach = broken ? lerp3(joint, end, broken + 0.2) : gathered;
+    const folded = creased(
+        smoothUnion(0.03, roundCone(root, joint, 0.06, 0.051), roundCone(joint, reach, 0.05, 0.0465)),
+        { root, joint, end: gathered },
+        0.0075,
+    );
+    if (broken) return folded;
+
+    return smoothUnion(0.008, folded, roundCone(gathered, plus(end, times(along, -0.02)), 0.033, 0.031));
+};
+
+/** The ribbed cuff that holds a sweatshirt's sleeve at the wrist. */
+const ribbedCuff = ({ joint, end }: Bones): Solid => {
+    const along = unit(minus(end, joint));
+    const across = unit(cross(along, Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const over = cross(along, across);
+    const tube = mouthed(
+        roundCone(plus(end, times(along, -0.056)), plus(end, times(along, 0.02)), 0.0385, 0.0365),
+        plus(end, times(along, 0.002)),
+        along,
+        0.027,
+    );
+    return {
+        field: (x, y, z) => {
+            const [dx, dy, dz] = minus([x, y, z], end);
+            const angle = Math.atan2(
+                dx * across[0] + dy * across[1] + dz * across[2],
+                dx * over[0] + dy * over[1] + dz * over[2],
+            );
+            return tube.field(x, y, z) - 0.0013 * Math.sin(angle * 11);
+        },
+        bounds: tube.bounds,
+    };
+};
+
+/** The sweatshirt with its sleeves, worn with nothing over it: its shoulders its own, its body loose over the hem. */
+const wholeSweatshirt = (body: DreamerBody): Solid => {
+    const { arms, hips, neck, up } = body;
+    const yoke = lerp3(hips, neck, 0.93);
+    return smoothUnion(
+        0.035,
+        sweatshirt(body, true),
+        ...arms.map(({ bones: { root } }) => roundCone(yoke, plus(root, times(up, -0.004)), 0.056, 0.058)),
+        ...arms.map(({ bones, broken }) => softSleeve(bones, broken)),
+    );
+};
+
+const trousersSolid = (body: DreamerBody): Solid =>
+    smoothUnion(
         0.04,
         ellipsoid(plus(body.hips, [0, -0.01, -0.005]), [0.162, 0.115, 0.116]),
         ...body.legs.map(({ bones }) => trouserLeg(bones)),
     );
-    return smoothUnion(0.006, coatSolid(body), sweatshirt(body), trousers);
+
+/**
+ * Everything it wears but what is round its neck, as one solid, `bare` without the coat. Where it has worn away,
+ * `soften` wears its cloth and `bite` is how big the pieces broken from the coat are.
+ */
+export const clothedSolid = (
+    body: DreamerBody,
+    bare: boolean,
+    { soften, bite }: { soften: (cloth: Solid) => Solid; bite: number } = { soften: (cloth) => cloth, bite: 0 },
+): Solid => {
+    if (bare) return armsSnapped(soften(smoothUnion(0.006, wholeSweatshirt(body), trousersSolid(body))), body);
+    if (!bite) return smoothUnion(0.006, coatSolid(body), sweatshirt(body), trousersSolid(body));
+
+    const under = soften(smoothUnion(0.006, sweatshirt(body), trousersSolid(body)));
+    return smoothUnion(0.006, armsSnapped(bitten(soften(coatSolid(body)), body, bite), body), under);
+};
+
+/** The sweatshirt's ribbed hem and cuffs and the pocket across its front, carved finer than its cloth. */
+export const ribsSolid = (body: DreamerBody): Solid => {
+    const local = alongTrunk(body);
+    const field: Field = (x, y, z) => {
+        const [u, v, w] = local(x, y, z);
+        const [a, b] = profileAt(looseCut, v);
+        const ribs = 0.0016 * Math.sin(Math.atan2(u, w) * 44);
+        const hem = roundedMax(
+            0.012,
+            Math.abs(outsideEllipse(u, w, a - 0.006, b - 0.006) - ribs) - 0.011,
+            -0.078 - v,
+            v + 0.026,
+        );
+        const cloth = outsideEllipse(u, w, a, b) - slouchAt(looseSlack, u, v, w);
+        const slant = Math.abs(u) - lerp(0.128, 0.078, smoothstep(0.03, 0.15, v));
+        const pocket = roundedMax(0.007, Math.abs(cloth) - 0.0085, slant, v - 0.165, -0.03 - v, -w);
+        return Math.min(hem, pocket) * 0.85;
+    };
+    const hemmed: Solid = { field, bounds: boundsAround([body.hips, plus(body.hips, times(body.up, 0.17))], 0.2) };
+    return smoothUnion(0, hemmed, ...body.arms.filter(({ broken }) => !broken).map(({ bones }) => ribbedCuff(bones)));
 };
