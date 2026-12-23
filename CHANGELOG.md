@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 18:38
+
+- Places now run into one another. Step through a doorway and something of the last place has come with you: wet footprints from the baths, blown sand, roots, a few loose tiles, a stray trolley.
+- Sometimes a line carries on through the wall into the next room: a painted stripe, a carpet, a trickle of water, rails, pipes or a neon tube.
+- Rooms where two places meet now suit both of them more often, such as a crypt beside the catacombs.
+- In new worlds, two places with nothing in common can be joined by one that is related to both, where there used to be only service corridors.
+- Seven new rooms stand between places. Among them are baths where the lamps go out, a sacristy, a whole room put on show in a gallery, a school playing field and a burnt hillside.
+- Small things you have stared at find their way back to you more often, sometimes a little smaller than before.
+
 ## 23 December 2026, 18:31
 
 - The game now opens on a signature, DAFO, that surfaces slowly out of the dark in broken letters while the game downloads. It goes dark once everything is ready, and the title card fades in. Click or press a key to move on sooner
