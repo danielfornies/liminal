@@ -1,10 +1,11 @@
 import { wallFacePoint } from '../construction/edgeFrame';
-import { statueConfig } from '../design/dreamerStatue';
+import type { DreamerPose } from '../construction/props/dreamer/poses';
+import { keepingPlace, retracing, statueConfig } from '../design/dreamerStatue';
 import { worldConfig } from '../design/worldConfig';
 import { distanceBetween } from '../shared/geometry';
 import type { ChunkContents } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { Standing, StatueSeat } from '../types/statue';
+import type { Standing, StatueSeat, StoodPlace } from '../types/statue';
 import type { ChunkCoordinates, EdgeShape, Seat, Side, ZoneId } from '../types/world';
 import { chunkAt, neighborOf } from './chunkKeys';
 import type { StatueWish } from './DreamerStatue';
@@ -31,7 +32,7 @@ export type StatueWorld = {
 const { chunkSize } = worldConfig;
 
 /** How tall the statue stands, and the room it needs over its raised hand. */
-const headroom = 2.05;
+export const headroom = 2.05;
 /** How far it keeps from the borders between chunks, where openings are, and from any door. */
 const fromBorder = 1.3;
 const fromDoor = 2.2;
@@ -56,12 +57,17 @@ const attempts = 8;
 const spread = (width: number) => (Math.random() * 2 - 1) * width;
 const turnTowards = ([x, z]: Vec2, [toX, toZ]: Vec2): number => Math.atan2(toX - x, toZ - z);
 
+/** Whether a point lies in a built room out in the dream, where it may be found. */
+export const isAbroad = (world: StatueWorld, [x, z]: Vec2): boolean => {
+    const zone = world.builtZone(chunkAt(x, z, chunkSize));
+    return !!zone && !homes.has(zone);
+};
+
 /** Whether it may stand at `feet`: out in the dream, clear of doors and openings, with room to pass it all round. */
 export const mayStand = (world: StatueWorld, feet: Vec3): boolean => {
     const at: Vec2 = [feet[0], feet[2]];
     const coordinates = chunkAt(at[0], at[1], chunkSize);
-    const zone = world.builtZone(coordinates);
-    if (!zone || homes.has(zone)) return false;
+    if (!isAbroad(world, at)) return false;
 
     const within = [at[0] - coordinates.x * chunkSize, at[1] - coordinates.z * chunkSize];
     if (within.some((along) => along < fromBorder || along > chunkSize - fromBorder)) return false;
@@ -144,6 +150,10 @@ export const isBeside = ({ feet, seat }: Standing, [x, z]: Vec2): boolean =>
     distanceBetween([seat.free.hips[0], seat.free.hips[2]], [x, z]) < seat.free.span + 0.15 &&
     distanceBetween([feet[0], feet[2]], [x, z]) < statueConfig.beside.near;
 
+/** Whether it may sit upright on a seat, neither too high for it nor too narrow. */
+const maySitOn = ({ hips: [, y], floor, posture, span }: Seat): boolean =>
+    posture === 'upright' && span >= seatSpan && y - floor >= seatHeights[0] && y - floor <= seatHeights[1];
+
 /** A free seat behind someone at `from`, near enough and in view of them, with nobody on it. */
 const seatBehind = (world: StatueWorld, from: Vec3, yaw: number): Standing | undefined => {
     const body: Vec2 = [from[0], from[2]];
@@ -153,27 +163,70 @@ const seatBehind = (world: StatueWorld, from: Vec3, yaw: number): Standing | und
     const standings = world
         .around(body)
         .flatMap(({ seats }) => seats)
-        .filter(({ hips: [x, y, z], floor, posture, span }) => {
-            const height = y - floor;
+        .filter((seat) => {
+            const {
+                hips: [x, , z],
+                floor,
+            } = seat;
             const distance = distanceBetween([x, z], body);
-            const zone = world.builtZone(chunkAt(x, z, chunkSize));
             return (
-                posture === 'upright' &&
-                span >= seatSpan &&
-                height >= seatHeights[0] &&
-                height <= seatHeights[1] &&
+                maySitOn(seat) &&
                 Math.abs(floor - from[1]) < 0.5 &&
                 distance >= nearest &&
                 distance <= furthest &&
                 (x - body[0]) * fx + (z - body[1]) * fz < 0 &&
-                !!zone &&
-                !homes.has(zone) &&
+                isAbroad(world, [x, z]) &&
                 world.inSight(body, [x, z], from[1])
             );
         })
         .map((seat) => sitOn(seat, body))
         .filter((standing) => hasFreeKnees(world, standing));
     return standings[Math.floor(Math.random() * standings.length)];
+};
+
+/** How it sits where they sat, over `hips` and turned as they were, on a seat that is still there. */
+const sitWhere = (world: StatueWorld, { yaw }: StoodPlace, hips: Vec2): Standing | undefined => {
+    const [fx, fz] = headingOf(yaw);
+    const seat = world
+        .around(hips)
+        .flatMap(({ seats }) => seats)
+        .find((each) => maySitOn(each) && distanceBetween([each.hips[0], each.hips[2]], hips) <= each.span + 0.1);
+    if (!seat) return undefined;
+
+    const { feet, turn } = sitOn({ ...seat, hips: [hips[0], seat.hips[1], hips[1]] }, [hips[0] + fx, hips[1] + fz]);
+    const standing = { feet, turn, seat: { takes: [seat] } };
+    return hasFreeKnees(world, standing) ? standing : undefined;
+};
+
+/** How it stands where they stood, turned as they were, a little back from there where that is too tight to pass it. */
+const standWhere = (world: StatueWorld, { feet: [x, y, z], yaw }: StoodPlace): Standing | undefined => {
+    const [fx, fz] = headingOf(yaw);
+    const feet = statueConfig.stood.back
+        .map((back): Vec3 => [x - fx * back, y, z - fz * back])
+        .find((place) => mayStand(world, place));
+    return feet && { feet, turn: yaw + Math.PI };
+};
+
+/** Where someone at `from` lingered, the first of `places` that is near, out of view, and in sight once they turn to it. */
+export const placeWhereStood = (
+    world: StatueWorld,
+    places: readonly StoodPlace[],
+    from: Vec3,
+): { pose: DreamerPose; standing: Standing } | undefined => {
+    const body: Vec2 = [from[0], from[2]];
+    const [nearest, furthest] = statueConfig.stood.within;
+    for (const place of places) {
+        const distance = distanceBetween([place.feet[0], place.feet[2]], body);
+        if (distance < nearest || distance > furthest || Math.abs(place.feet[1] - from[1]) > 0.5) continue;
+
+        const standing = place.hips ? sitWhere(world, place, place.hips) : standWhere(world, place);
+        if (!standing || !isAbroad(world, [standing.feet[0], standing.feet[2]])) continue;
+        if (!world.inSight(body, [standing.feet[0], standing.feet[2]], from[1]) || world.couldBeSeen(standing))
+            continue;
+
+        return { pose: standing.seat ? keepingPlace : retracing, standing };
+    }
+    return undefined;
 };
 
 /** Whether one could walk past the knees of the statue sitting so, and sit down and stand up anywhere beside it. */

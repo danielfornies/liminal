@@ -753,12 +753,13 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
   follows from what the save remembers, which changes only as the statue goes, so it is carved as it will stand
   before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
   (`save.echo.worn`) are as worn as the rest.
-- **It may keep a place for them** on a bench (§ The empty place).
+- **It may keep a place for them** on a bench (§ The empty place), stand where they stood (§ Where they stood), go in
+  first at a door they left knocking (§ It goes first) or hold out its hand (§ The hand).
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
   and none follows its last meeting (§ The last meeting).
 
 The save keeps the counts, the nearness, the last answer, how often each was given and what was stared at
-(`statue`, `types/statue.ts`), and nothing of it is in a chunk. Architect mode shows the counts and answers. `?statue=behind`, `ahead`, `looking`
+(`statue`, `types/statue.ts`), with which of its scenes were found, and nothing of it is in a chunk. Architect mode shows the counts and answers. `?statue=behind`, `ahead`, `looking`
 or a pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
 `behind:2`, keeps it that many thirds worn. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
@@ -832,6 +833,49 @@ light warms, and the sound of the place draws back. It stays so while they are i
 
 `?statue=beside` keeps a place within seconds, again and again. Benches are far apart, so try it where there are
 some: `?zone=street&archetype=busStation` or `?zone=brutalist&archetype=clerestoryConcourse`.
+
+### Where they stood
+
+They linger somewhere, walk on, look back, and someone in stone is standing on that very spot, looking at what they
+looked at. Where they sat, it sits.
+
+- **They linger** by staying within `still` metres for `least` seconds (`statueConfig.stood`, followed by
+  `world/StoodPlaces.ts`). The last `kept` places are kept in mind for the visit alone, each with the way they faced longest.
+- **It comes while the place is near**, out of view, and in plain sight once they turn round (`placeWhereStood` in
+  `world/statuePlaces.ts`). Where the spot is too tight to pass it, it stands up to a step back. It sits only on a seat
+  any sitting coming could take.
+
+### It goes first
+
+A door knocks, and they walk past. They look back, and the statue has its hand on the handle. They look away and back
+again: nobody is there, the door stands open, and the knocking has stopped.
+
+- **The door is one still knocking** that they heard, came within `near` metres of and are leaving (`statueConfig.door`,
+  `KnockingDoors.left`). For someone who has left a door knocking before, any they hear will do. The curated
+  world has no dead ends, so it does not happen there.
+- **It stands beside the doorway, never in it** (`world/doorPlaces.ts`), past the free edge of the leaf, so they can still
+  open the door themselves. That answers the knock as ever. Only a single swinging leaf has a handle for it.
+- **It goes in only once found.** The door it leaves open is no answer of theirs: it is neither opened nor passed, and
+  the dream neither lets go nor presses harder.
+
+Both of these are occasions (`occasionKinds`): each happens once in a world, to someone who has met the statue, and takes the
+place of an ordinary coming, up to `occasions.early` seconds before it is due. One that nobody saw leaves the next
+coming to the others.
+
+### The hand
+
+Once met a few times (`statueConfig.hand`), it is found holding out its hand. Look at it from close by, and E takes it.
+The view settles before the statue, and the sound of the place falls away to almost nothing for as long as they stay.
+Moving lets go, and the sound comes slowly back (`world/HandInHand.ts`).
+
+- **It takes the place of one coming behind them**, once in a world. Straight after they stopped at its palm or joined it on
+  its bench, it points the way first. Someone who ran may find it so again among its ordinary poses, and any hand it
+  holds out may be taken, but not once they have run from it.
+- **Nothing uneasy begins** and no door knocks from when they take it until the sound is back.
+- **Taking it is `held`**, a kind answer. The next time it stands ahead and points the way.
+
+`?statue=stood`, `door` and `hand` bring each within seconds, again and again. `door` has every dead end's door knock, so it
+needs a whole world, not `?zone=`, and that world is not saved.
 
 ### The last meeting
 

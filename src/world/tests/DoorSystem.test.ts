@@ -97,7 +97,7 @@ describe('DoorSystem', () => {
         const system = new DoorSystem(saved);
         const open = door(1);
         expect(system.openness(open)).toBe(1);
-        system.shut(open.key);
+        system.stand(open.key, 0);
         expect(system.openness(open)).toBe(0);
         expect(system.isOpening(open)).toBe(false);
         expect(saved[open.key]).toBe(0);

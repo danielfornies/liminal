@@ -569,6 +569,8 @@ none of its poses are among those the world's own statues pick from (`figures.ts
 - **Which way to turn it.** It faces +z. `pointing` points to its own right, towards -x, so turn the whole
   statue to aim it. `lookingBack` and `facingWall` are meant to be met from behind, and `facingWall` lays its
   hands on a wall about 0.36 m in front of its origin. `sitting` and `grieving` need a seat about 0.45 m high.
+  `atDoorRight` and `atDoorLeft`, one the other mirrored, have a hand on a handle beside them, where `doorHandAt` in
+  `world/doorPlaces.ts` says.
 - **Hands** (`hand.ts`) take a gesture, the way the fingers run and the way the palm faces. They are a little
   bigger than life, so a gesture reads across a dim room.
 - **The head** (`head.ts`) has short hair over one smooth surface, with only the turn of a brow, cheeks and a

@@ -251,10 +251,10 @@ export class DoorSystem {
         return this.stateOf(door).target > 0.5;
     }
 
-    /** Shuts a door at once, wherever it stood, without a sound: as it was all along. */
-    shut(key: string): void {
-        this.saved[key] = 0;
-        this.states.set(key, { openness: 0, target: 0, grip: 0 });
+    /** Stands a door `openness` of the way open at once, 0 being shut, without a sound: as it was all along. */
+    stand(key: string, openness: 0 | 1): void {
+        this.saved[key] = openness;
+        this.states.set(key, { openness, target: openness, grip: 0 });
     }
 
     /**

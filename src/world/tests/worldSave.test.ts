@@ -120,6 +120,8 @@ describe('worldSave', () => {
         const parted = { ...statue, ahead: 1, unburdened: true };
         expect(parseSave({ ...emptySave(), statue: parted }).statue?.unburdened).toBe(true);
         expect(parseSave({ ...emptySave(), statue: { ...parted, mirrored: true } }).statue?.mirrored).toBe(true);
+        const occasions = { retraced: true, wentFirst: true, offered: true };
+        expect(parseSave({ ...emptySave(), statue: { ...parted, ...occasions } }).statue).toMatchObject(occasions);
         expect(parseSave({ ...emptySave(), statue: { ...parted, unburdened: 1 } }).statue).not.toHaveProperty(
             'unburdened',
         );

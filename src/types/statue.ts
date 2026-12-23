@@ -1,12 +1,14 @@
 import type { DreamerPose } from '../construction/props/dreamer/poses';
+import type { Door } from './doors';
 import type { Motif } from './dreamer';
 import type { Vec2, Vec3 } from './geometry';
 import type { Seat } from './world';
 
-export const statueAnswers = ['fled', 'approached', 'heeded', 'joined', 'rested', 'stared', 'passed'] as const;
+export const statueAnswers = ['fled', 'approached', 'heeded', 'joined', 'held', 'rested', 'stared', 'passed'] as const;
 /**
  * What the dreamer did on finding the statue: ran from it, walked up to it, stopped before its raised palm, took the
- * empty place beside it until the room warmed, sat down near it, held it in view, or saw it and walked on.
+ * empty place beside it until the room warmed, took the hand it held out, sat down near it, held it in view, or saw it
+ * and walked on.
  */
 export type StatueAnswer = (typeof statueAnswers)[number];
 
@@ -14,7 +16,8 @@ export type StatueAnswer = (typeof statueAnswers)[number];
  * What the statue remembers of the dreamer, kept in the save: how many times it was seen behind them and ahead
  * of them, how near it has come, from 0 to 3, how they answered it last, and how it stood then. `warned` is whether
  * it was seen holding up its palm while the dark came on, and `unburdened` whether it was found without its coat, the
- * last time it is met. `mirrored` is whether it was found in a looking-glass and nowhere else. `looked` is what they stared at, the latest last, and whether it has been found looking at
+ * last time it is met. `retraced`, `wentFirst` and `offered` are whether it was found where they had stood, at a door
+ * they left knocking, and holding out its hand. `mirrored` is whether it was found in a looking-glass and nowhere else. `looked` is what they stared at, the latest last, and whether it has been found looking at
  * another such thing (see `design/lookedAt.ts`).
  */
 export type StatueMemory = {
@@ -28,6 +31,9 @@ export type StatueMemory = {
     warned?: true;
     unburdened?: true;
     mirrored?: true;
+    retraced?: true;
+    wentFirst?: true;
+    offered?: true;
     looked?: { at: Motif[]; found?: true };
 };
 
@@ -40,5 +46,14 @@ export type StatueSeat = { takes: readonly Seat[]; free?: Seat };
  */
 export type GlassPlace = { middle: Vec3; facing: Vec2; halfWidth: number; stands: Standing };
 
-/** Where the statue stands in the world, its feet at `feet`, turned `turn` radians from +z; `seat` is what it sits on. */
-export type Standing = { feet: Vec3; turn: number; seat?: StatueSeat };
+/**
+ * Where the statue stands in the world, its feet at `feet`, turned `turn` radians from +z; `seat` is what it sits on,
+ * and `door` the door it has its hand on.
+ */
+export type Standing = { feet: Vec3; turn: number; seat?: StatueSeat; door?: Door };
+
+/**
+ * Somewhere the dreamer lingered: where their feet were, which way they looked longest, and, where they sat, the
+ * place on the floor their hips were over.
+ */
+export type StoodPlace = { feet: Vec3; yaw: number; hips?: Vec2 };

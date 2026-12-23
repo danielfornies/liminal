@@ -103,6 +103,9 @@ const statueLine = ({
     behind,
     ahead,
     warned,
+    retraced,
+    wentFirst,
+    offered,
     unburdened,
     answers,
     nearness,
@@ -110,7 +113,7 @@ const statueLine = ({
     wear,
     standing,
 }: HudState['statue']): string =>
-    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''}${answers?.joined ? ', joined on its bench' : ''}${unburdened ? ', a last time' : ''} · nearness ${nearness} · worn ${Math.round(wear * 3)}/3 · ${last ?? 'not met'}`;
+    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''}${answers?.joined ? ', joined on its bench' : ''}${retraced ? ', where they stood' : ''}${wentFirst ? ', at a door' : ''}${offered ? `, its hand out${answers?.held ? ' and taken' : ''}` : ''}${unburdened ? ', a last time' : ''} · nearness ${nearness} · worn ${Math.round(wear * 3)}/3 · ${last ?? 'not met'}`;
 
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you

@@ -10,6 +10,7 @@ const timing: Record<RestKind, { settle: number; rise: number }> = {
     sit: { settle: 1.35, rise: 1.2 },
     recline: { settle: 1.8, rise: 1.5 },
     lean: { settle: 0.95, rise: 0.75 },
+    hold: { settle: 1.6, rise: 1 },
 };
 
 /**
@@ -21,6 +22,7 @@ const bodily: Record<RestKind, { bow: number; rising: number; give: number; nod:
     sit: { bow: 0.16, rising: 0.22, give: 0.05, nod: 0.22 },
     recline: { bow: 0.1, rising: 0.16, give: 0.04, nod: 0.15 },
     lean: { bow: 0.06, rising: 0.04, give: 0.02, nod: 0.08 },
+    hold: { bow: 0.02, rising: 0, give: 0, nod: 0.1 },
 };
 
 /**
@@ -98,7 +100,7 @@ const settledSway = { sway: 0.004, turn: 0.006, inSeconds: 4 };
 const angleBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /**
- * Sitting down, lying back or leaning on a rail, and getting up again: the body turns, bows and sinks into
+ * Sitting down, lying back, leaning on a rail or taking a hand held out, and getting up again: the body turns, bows and sinks into
  * the rest (`shapes`), stays there breathing, never quite still, while they look about as far as the body
  * lets them, and on {@link rise} leans forward and pushes back up onto their feet. Only the eye moves; the
  * player is handed the standing pose once it is done.

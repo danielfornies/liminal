@@ -256,6 +256,9 @@ const parseStatue = (value: unknown): StatueMemory | undefined => {
         ...(value.warned === true ? { warned: true } : {}),
         ...(value.unburdened === true ? { unburdened: true } : {}),
         ...(value.mirrored === true ? { mirrored: true } : {}),
+        ...(value.retraced === true ? { retraced: true } : {}),
+        ...(value.wentFirst === true ? { wentFirst: true } : {}),
+        ...(value.offered === true ? { offered: true } : {}),
         ...(isRecord(value.looked) ? { looked: parseLooked(value.looked) } : {}),
     };
 };

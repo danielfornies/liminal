@@ -1,4 +1,6 @@
+import { statueConfig } from '../design/dreamerStatue';
 import { insistenceOf, knockConfig, knocksAt } from '../design/knocking';
+import { distanceBetween } from '../shared/geometry';
 import type { Door } from '../types/doors';
 import type { Dreamer, KnockAnswer } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
@@ -16,8 +18,15 @@ export type KnockingHooks = {
     openness: (door: Door) => number;
 };
 
-/** A dead end's door that knocks: where it stands, how insistently, when it knocks next, and whether it has been heard. */
-type Knocking = { center: Vec2; insistence: number; untilNext: number; heard: boolean };
+/** A dead end's door that knocks: how insistently, when it knocks next, whether it has been heard, and how near they came. */
+type Knocking = {
+    door: Door;
+    insistence: number;
+    untilNext: number;
+    heard: boolean;
+    distance: number;
+    nearest: number;
+};
 
 const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
 
@@ -55,7 +64,9 @@ export class KnockingDoors {
         for (const [key, knocking] of this.met) {
             if (knocking === 'quiet') continue;
 
-            const distance = Math.hypot(knocking.center[0] - position[0], knocking.center[1] - position[1]);
+            const distance = distanceBetween(knocking.door.center, position);
+            knocking.distance = distance;
+            knocking.nearest = Math.min(knocking.nearest, distance);
             const reach = knockConfig.reach[knocking.insistence];
             if (knocking.heard && distance > reach + knockConfig.passedBeyond) {
                 this.answer(key, 'passed');
@@ -66,10 +77,31 @@ export class KnockingDoors {
             knocking.untilNext -= deltaSeconds;
             if (knocking.untilNext > 0) continue;
 
-            this.hooks.knock(knocking.center, knockConfig.level[knocking.insistence]);
+            this.hooks.knock(knocking.door.center, knockConfig.level[knocking.insistence]);
             knocking.heard = true;
             knocking.untilNext = between(knockConfig.between[knocking.insistence]);
         }
+    }
+
+    /**
+     * The doors still knocking that the dreamer heard and is walking past, or, for someone who has left one knocking
+     * before, any they hear.
+     */
+    get left(): Door[] {
+        const { near, past } = statueConfig.door;
+        return [...this.met.values()].flatMap((knocking) => {
+            if (knocking === 'quiet' || !knocking.heard) return [];
+
+            const { door, insistence, distance, nearest } = knocking;
+            return insistence > 0 || (nearest <= near && distance >= nearest + past) ? [door] : [];
+        });
+    }
+
+    /** Has a door knock no more, with no answer from the dreamer. Returns whether it was knocking until then. */
+    quieten({ key }: Door): boolean {
+        const knocking = this.met.get(key);
+        this.met.set(key, 'quiet');
+        return knocking !== undefined && knocking !== 'quiet';
     }
 
     /** Hears a door being opened. Returns whether that answered a door heard knocking, whose knocking then stops. */
@@ -93,7 +125,16 @@ export class KnockingDoors {
         const knocks = this.hooks.openness(door) === 0 && (fear || knocksAt(this.seed, door.key, insistence));
         this.met.set(
             door.key,
-            knocks ? { center: door.center, insistence, untilNext: between([0.5, 2]), heard: false } : 'quiet',
+            knocks
+                ? {
+                      door,
+                      insistence,
+                      untilNext: between([0.5, 2]),
+                      heard: false,
+                      distance: Number.POSITIVE_INFINITY,
+                      nearest: Number.POSITIVE_INFINITY,
+                  }
+                : 'quiet',
         );
     }
 

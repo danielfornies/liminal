@@ -1,10 +1,12 @@
+import { worldConfig } from '../design/worldConfig';
 import { closestOnSegment, distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
+import type { Standing } from '../types/statue';
 import type { Rail, Seat } from '../types/world';
 
-/** How the body rests: sat up on a seat, lying back on a lounger, or leaning on a rail. */
-export type RestKind = 'sit' | 'recline' | 'lean';
+/** How the body rests: sat up on a seat, lying back on a lounger, leaning on a rail, or standing with a hand held. */
+export type RestKind = 'sit' | 'recline' | 'lean' | 'hold';
 
 /**
  * A way to rest and look about. The eyes settle at `eye`, the body facing `yaw` (0 looks down -z) with
@@ -40,6 +42,13 @@ export const resting = {
     railReach: 0.95,
     railFacing: 0.5,
     railEndMargin: 0.2,
+    /**
+     * The hand the statue holds out (`offering`): how high it is, how far ahead of its feet and to its right, how
+     * near the gaze must pass to the line from it up to the statue's face, and from how far off.
+     */
+    hand: { up: 1.12, ahead: 0.6, aside: 0.16, aimRadius: 0.35, reach: 1.9 },
+    /** Holding it, how far before the statue one stands, how far the eyes lean in, and how far they drop. */
+    holding: { apart: 1.24, lean: 0.12, drop: 0.05 },
 } as const;
 
 /** Unit vector along the floor that yaw looks along. */
@@ -238,5 +247,33 @@ export const leaningOn = ({ rail, point, outward }: RailAhead, body: Vec2, gazeY
         pitch: -0.4,
         pitchRange: [-1.35, 0.9],
         standing: [body[0], rail.floor, body[1]],
+    };
+};
+
+/** Whether the eyes look at the hand the statue holds out, or at whoever holds it out, from within reach. */
+export const isHandAimed = (eye: Vec3, direction: Vec3, { feet: [x, y, z], turn }: Standing): boolean => {
+    const { up, ahead, aside, aimRadius, reach } = resting.hand;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const hand: Vec3 = [x + sin * ahead - cos * aside, y + up, z + cos * ahead + sin * aside];
+    if (distanceBetween([hand[0], hand[2]], [eye[0], eye[2]]) > reach) return false;
+
+    const { distance, gap } = rayToSegment(eye, direction, hand, [x, y + 1.6, z]);
+    // From behind it, its back is in the way.
+    const isBefore = (eye[0] - x) * sin + (eye[2] - z) * cos > ahead * 0.5;
+    return isBefore && distance > 0 && gap <= aimRadius;
+};
+
+/** Standing before the statue with its hand in theirs, the eyes on the two hands. */
+export const holdingHandOf = ({ feet: [x, y, z], turn }: Standing): Rest => {
+    const { apart, lean, drop } = resting.holding;
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    return {
+        kind: 'hold',
+        eye: [x + sin * (apart - lean), y + worldConfig.eyeHeight - drop, z + cos * (apart - lean)],
+        yaw: turn,
+        turn: 1.3,
+        pitch: -0.3,
+        pitchRange: [-1.1, 0.8],
+        standing: [x + sin * apart, y, z + cos * apart],
     };
 };

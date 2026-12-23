@@ -8,7 +8,8 @@ import type { StatueAnswer, StatueMemory } from '../types/statue';
  * they turn from, nearer the more they run from it; once they have walked up to it, it stands ahead and points
  * along the way on. Once in a world it stands ahead of someone the dark comes after, its palm raised, and stopping
  * sends the dark off. Once, to someone who has met it, it comes sitting at one end of a bench, the other end free:
- * whoever sits down there and stays finds the room warming round them. Played out by `world/DreamerStatue.ts`.
+ * whoever sits down there and stays finds the room warming round them. Once each it is found where they had lingered,
+ * turned as they were, at a door they left knocking, about to go in, and holding out a hand they may take. Played out by `world/DreamerStatue.ts`.
  */
 export const statueConfig = {
     /** Seconds of a world's play before it first comes, and the least of any visit. */
@@ -71,6 +72,35 @@ export const statueConfig = {
         fuller: 0.5,
         quiet: 0.5,
     },
+    /**
+     * A chance to stand somewhere that means something to them, where they lingered or at a door they left knocking,
+     * may take the place of a coming up to `early` seconds before it is due.
+     */
+    occasions: { early: 120 },
+    /**
+     * Where they stood. Someone who stays within `still` metres for `least` seconds has lingered there, and it keeps the
+     * last `kept` such places in mind, turned as they were turned longest, a turn within `sameWay` radians being the
+     * same way. It stands there while they are `within` two distances of it, or up to a step back where that spot is tight.
+     */
+    stood: {
+        still: 0.4,
+        least: 8,
+        kept: 6,
+        sameWay: 0.5,
+        within: [4, 12] as [number, number],
+        back: [0, 0.3, 0.6, 0.9],
+    },
+    /**
+     * At a door that knocks. They have walked past one once they were within `near` metres of it and are `past` metres
+     * further off again. It stands there while they are `within` two distances.
+     */
+    door: { near: 10, past: 3, within: [4, 24] as [number, number] },
+    /**
+     * Holding out its hand, once met `met` times: how far behind them it stands. Whoever holds it for `holds` seconds
+     * has taken it. The sound of the place falls to `quiet` of itself over `quietens` seconds while they do, and comes
+     * back over `returns` once they let go.
+     */
+    hand: { met: 2, distances: [3.2, 6] as [number, number], holds: 2, quiet: 0.04, quietens: 3.5, returns: 14 },
     /**
      * Someone who made peace with it (see {@link hasMadePeace}) finds it a last time, without its coat, within
      * `rooms` rooms of the exit on foot: ahead of them, `soonest` metres on at least and never nearer than
@@ -139,6 +169,7 @@ const postures: Record<StatueAnswer | 'first' | 'hounded', readonly Posture[]> =
     approached: [{ pose: 'embracing' }],
     heeded: [{ pose: 'embracing' }],
     joined: [{ pose: 'embracing' }],
+    held: [{ pose: 'embracing' }],
 };
 
 const nearest = statueConfig.distances.length - 1;
@@ -157,6 +188,12 @@ export const warding: DreamerPose = 'stopping';
 /** How it sits beside an empty place. */
 export const keepingPlace: DreamerPose = 'sitting';
 
+/** How it holds out a hand for them to take. */
+export const offering: DreamerPose = 'offering';
+
+/** How it stands where they stood: as anyone stands. */
+export const retracing: DreamerPose = 'waiting';
+
 /** How it stands the last time, its coat put off: palms open. */
 export const parting: DreamerPose = 'unburdened';
 
@@ -170,10 +207,33 @@ export const mayWarn = ({ behind, ahead, warned, unburdened }: StatueMemory, may
 export const mayKeepPlace = ({ behind, ahead, answers, unburdened }: StatueMemory): boolean =>
     behind + ahead > 0 && !answers?.joined && !unburdened;
 
-/** The answers it takes as being followed, so that it goes on ahead. */
-const trusting: ReadonlySet<StatueAnswer | undefined> = new Set(['approached', 'heeded', 'joined']);
+/** What stands for a moment that means something to them: a place where they `stood`, or a `door` they left knocking. */
+export const occasionKinds = ['door', 'stood'] as const;
+export type OccasionKind = (typeof occasionKinds)[number];
 
-/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked or sat down beside it, else behind them, until it has been seen there enough, or for the last time. */
+/** What it remembers once it was found so. */
+export const occasionFound = { door: 'wentFirst', stood: 'retraced' } as const satisfies Record<
+    OccasionKind,
+    keyof StatueMemory
+>;
+
+/** The occasions it may still take in this world: each once, with someone who has met it but not for the last time. */
+export const occasionsLeft = (memory: StatueMemory): OccasionKind[] =>
+    memory.behind + memory.ahead > 0 && !memory.unburdened
+        ? occasionKinds.filter((kind) => !memory[occasionFound[kind]])
+        : [];
+
+/**
+ * Whether it is to hold out its hand the next time it comes: once, to someone who has met it a few times. Someone who
+ * has just done what it asked of them is shown the way first.
+ */
+export const mayOffer = ({ behind, ahead, offered, last, answers }: StatueMemory): boolean =>
+    behind + ahead >= statueConfig.hand.met && !offered && !answers?.held && last !== 'heeded' && last !== 'joined';
+
+/** The answers it takes as being followed, so that it goes on ahead. */
+const trusting: ReadonlySet<StatueAnswer | undefined> = new Set(['approached', 'heeded', 'joined', 'held']);
+
+/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked, sat down beside it or took its hand, else behind them, until it has been seen there enough, or for the last time. */
 export const comesNext = ({ last, ahead, behind, unburdened }: StatueMemory): 'ahead' | 'behind' | undefined => {
     if (unburdened) return undefined;
     if (trusting.has(last) && ahead < statueConfig.times.ahead) return 'ahead';
@@ -209,7 +269,7 @@ export const homecomings = {
 export type Homecoming = keyof typeof homecomings;
 
 /** The answers that make peace with it. */
-const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'rested'];
+const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'held', 'rested'];
 
 const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((kind) => kind === answer);
 
@@ -258,6 +318,7 @@ export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose:
         approached: -nearest,
         heeded: -nearest,
         joined: -nearest,
+        held: -nearest,
         rested: -1,
         stared: 0,
         passed: 0,

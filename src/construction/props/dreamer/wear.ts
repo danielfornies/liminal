@@ -105,7 +105,13 @@ export const wearStep = (wear: number): number => Math.round(Math.min(Math.max(w
 export const wearAt = (wear: number): Wear | undefined => steps[wearStep(wear) - 1];
 
 /** The poses that say what they say with their hands, and so never lose one. */
-const keepingHands: ReadonlySet<DreamerPose> = new Set(['pointing', 'stopping']);
+const keepingHands: ReadonlySet<DreamerPose> = new Set([
+    'pointing',
+    'stopping',
+    'offering',
+    'atDoorRight',
+    'atDoorLeft',
+]);
 
 /** The share of its fingers left in `pose`: a hand the whole pose hangs on keeps nearly all of them. */
 export const fingersLeft = (pose: DreamerPose, { fingers }: Wear): number =>

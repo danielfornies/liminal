@@ -27,6 +27,8 @@ export const dreamerPoses = [
     'looming',
     'facingWall',
     'unburdened',
+    'atDoorRight',
+    'atDoorLeft',
 ] as const;
 export type DreamerPose = (typeof dreamerPoses)[number];
 
@@ -77,7 +79,51 @@ const seated = {
     coat: { hem: 0.435 },
 } satisfies Partial<Pose>;
 
+/** `pose` as a looking-glass shows it: its left hand doing what its right one did. */
+const mirrored = ({ hips, neck, twist = 0, hunch, head = [0, 0, 0], arms, legs, coat }: Pose): Pose => {
+    const across = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
+    const arm = ({ wrist, elbow, hand }: ArmPose): ArmPose => ({
+        wrist: across(wrist),
+        elbow: across(elbow),
+        hand: { ...hand, fingers: across(hand.fingers), palm: across(hand.palm) },
+    });
+    const leg = ({ ankle, knee, toes }: LegPose): LegPose => ({
+        ankle: across(ankle),
+        knee: across(knee),
+        toes: across(toes),
+    });
+    return {
+        hips: across(hips),
+        neck: across(neck),
+        twist: -twist,
+        hunch,
+        head: [head[0], -head[1], -head[2]],
+        arms: [arm(arms[1]), arm(arms[0])],
+        legs: [leg(legs[1]), leg(legs[0])],
+        coat: { hem: coat.hem, sweep: coat.sweep && [-coat.sweep[0], coat.sweep[1]] },
+    };
+};
+
+/** Its right hand on the handle of a door beside it, its head bent to it. */
+const atDoor: Pose = {
+    ...upright,
+    neck: [-0.02, 1.445, 0.045],
+    hunch: 0.01,
+    head: [0.3, -0.5, 0],
+    arms: [
+        {
+            wrist: [-0.42, 1.045, 0.35],
+            elbow: [-0.6, -1, -0.3],
+            hand: { gesture: 'grasping', fingers: [-0.3, -0.12, 1], palm: [0.05, -1, -0.12] },
+        },
+        atRest(1),
+    ],
+    coat: straightCoat,
+};
+
 const poses: Record<DreamerPose, Pose> = {
+    atDoorRight: atDoor,
+    atDoorLeft: mirrored(atDoor),
     waiting: { ...upright, arms: [atRest(-1), atRest(1)], coat: straightCoat },
     sitting: {
         ...seated,

@@ -17,7 +17,14 @@ import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
-import { freshStatue, type Homecoming, isPartingDue, statueConfig, wearOf } from './design/dreamerStatue';
+import {
+    freshStatue,
+    type Homecoming,
+    isPartingDue,
+    type OccasionKind,
+    statueConfig,
+    wearOf,
+} from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
 import { rememberStared } from './design/lookedAt';
@@ -104,9 +111,11 @@ import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
-import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
+import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
+import { placeAtDoor } from './world/doorPlaces';
 import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
+import { HandInHand } from './world/HandInHand';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
@@ -114,6 +123,8 @@ import {
     type AimedSeat,
     aimedSeat,
     approachTo,
+    holdingHandOf,
+    isHandAimed,
     leaningOn,
     type RailAhead,
     type Rest,
@@ -121,11 +132,13 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
+import { type Staying, StoodPlaces } from './world/StoodPlaces';
 import {
     isBeside,
     mayStand,
     middleOfOpening,
     placeForStatue,
+    placeWhereStood,
     type StatueWorld,
     seatsLeft,
     type WayOn,
@@ -218,12 +231,13 @@ const saveIntervalSeconds = 5;
 /** How long the floor's mirror takes to fade out of one floor's height, and again into the next's. */
 const mirrorFadeSeconds = 0.6;
 
-/** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, or get up. */
+/** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, take a hand, or get up. */
 type Action =
     | { kind: 'bed'; home: Spawn & { bed: Bed } }
     | { kind: 'door'; door: Door }
     | { kind: 'seat'; aimed: AimedSeat }
     | { kind: 'rail'; ahead: RailAhead }
+    | { kind: 'hand'; statue: Standing }
     | { kind: 'rise' };
 
 /**
@@ -309,6 +323,9 @@ export class App {
     private readonly glassFigure: StatueFigure;
     /** How the room answers someone sitting beside it, the lamp dim until then, and how much sound is left. */
     private readonly company = new Company();
+    /** The hand of the statue in the player's, and the places they lingered in. */
+    private readonly handInHand = new HandInHand();
+    private readonly stoodPlaces = new StoodPlaces();
     private readonly tiredLamp: TiredLamp;
     /** The bench whose lamp was last chosen. */
     private dimmedFor?: Standing;
@@ -564,14 +581,41 @@ export class App {
                     this.searchAhead(world, soonest, standing, where === 'parting'),
                 lookedAt: (deltaSeconds, position) => lookedAt.advance(deltaSeconds, position),
                 find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
+                occasion: (kinds) => this.occasionFor(world, kinds),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
                 arrive: (pose, standing, state) => this.statueFigure.show(pose, standing, state),
-                leave: () => this.statueFigure.hide(),
+                leave: ({ door }, found) => {
+                    this.statueFigure.hide();
+                    if (door && found) this.goThrough(door);
+                },
             },
             this.layout.save.playSeconds ?? 0,
             trial,
         );
+    }
+
+    /** Somewhere out of view for the statue to stand that means something to the player, if there is any now. */
+    private occasionFor(world: StatueWorld, kinds: readonly OccasionKind[]): Occasion | undefined {
+        for (const where of kinds) {
+            const found =
+                where === 'door'
+                    ? placeAtDoor(
+                          world,
+                          this.knocking.left.filter((door) => this.doors.openness(door) === 0),
+                          this.feet,
+                      )
+                    : placeWhereStood(world, this.stoodPlaces.places, this.feet);
+            if (found) return { where, ...found };
+        }
+        return undefined;
+    }
+
+    /** Leaves the door the statue had its hand on standing open, and quiet, unless the player opened it first. */
+    private goThrough(door: Door): void {
+        if (!this.knocking.quieten(door) || this.doors.openness(door) > 0) return;
+
+        this.doors.stand(door.key, 1);
     }
 
     /** The dreamer the walk goes on as: the one `preset` asks for, else the one the save remembers, if any. */
@@ -586,17 +630,22 @@ export class App {
                 const heard = this.placeSound(at);
                 this.audio.knockAtDoor({ ...heard, level: heard.level * level });
             },
-            behind: (key) =>
-                this.layout.isFearDoor(key) ? 'fear' : this.layout.isDeadEndDoor(key) ? 'deadEnd' : undefined,
+            behind: (key) => {
+                const deadEnd = this.layout.isDeadEndDoor(key);
+                // To try the statue at a door that knocks, every one that may does.
+                if (this.layout.isFearDoor(key) || (deadEnd && this.options.statue?.where === 'door')) return 'fear';
+                return deadEnd ? 'deadEnd' : undefined;
+            },
             openness: (door) => this.doors.openness(door),
         });
     }
 
-    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere: such a world is never saved. */
+    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere, or has every door knock: such a world is never saved. */
     private get previewing(): boolean {
-        const { overrides, home } = this.options;
+        const { overrides, home, statue } = this.options;
         return !!(
             home ||
+            statue?.where === 'door' ||
             overrides?.zone ||
             overrides?.archetype ||
             overrides?.mood ||
@@ -908,7 +957,7 @@ export class App {
         this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
-        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.company.holds);
+        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
         this.wade(deltaSeconds);
@@ -1180,8 +1229,8 @@ export class App {
     }
 
     /**
-     * What E would do now: get up, when resting; otherwise lie down in the bed, work the door looked at, sit
-     * on the seat looked at, or lean on the rail stood at, in that order. Nothing in architect mode, where E
+     * What E would do now: get up, when resting; otherwise lie down in the bed, take the hand held out to them, work
+     * the door looked at, sit on the seat looked at, or lean on the rail stood at, in that order. Nothing in architect mode, where E
      * edits edges.
      */
     private action(): Action | undefined {
@@ -1190,9 +1239,19 @@ export class App {
 
         const home = this.aimedBed();
         if (home) return { kind: 'bed', home };
+        const statue = this.aimedHand();
+        if (statue) return { kind: 'hand', statue };
         const door = this.aimedDoor();
         if (door) return { kind: 'door', door };
         return this.player.inWater ? undefined : this.aimedRest();
+    }
+
+    /** The statue, while the player looks at the hand it holds out, within reach. */
+    private aimedHand(): Standing | undefined {
+        const { offers } = this.statue;
+        const { x, y, z } = this.camera.position;
+        const look = this.camera.getWorldDirection(this.lookDirection);
+        return offers && isHandAimed([x, y, z], [look.x, look.y, look.z], offers) ? offers : undefined;
     }
 
     /** The seat looked at that the player can walk up to, or else the rail in front of them with room to lean. */
@@ -1246,6 +1305,11 @@ export class App {
             case 'rail':
                 this.settle(leaningOn(action.ahead, body, this.player.yaw));
                 return;
+            case 'hand': {
+                const rest = holdingHandOf(action.statue);
+                this.settle({ ...rest, standing: this.standable(rest.standing) });
+                return;
+            }
             case 'rise':
                 this.getUp();
                 return;
@@ -1265,7 +1329,11 @@ export class App {
             },
             seat: () => (action?.kind === 'seat' && action.aimed.seat.posture === 'reclined' ? 'lie back' : 'sit'),
             rail: () => 'lean',
-            rise: () => ((this.repose?.restedSeconds ?? 0) > restHintSeconds ? undefined : 'get up'),
+            hand: () => 'take hand',
+            rise: () => {
+                if ((this.repose?.restedSeconds ?? 0) > restHintSeconds) return undefined;
+                return this.repose?.rest.kind === 'hold' ? 'let go' : 'get up';
+            },
         };
         const label = action && labels[action.kind]();
         if (!label && this.canUse && !this.repose && this.player.facesLowCeiling) this.prompt.show('crouch', 'C');
@@ -1372,7 +1440,7 @@ export class App {
      */
     private comeHome({ position, yaw }: Stance): void {
         this.layout.save.awake = false;
-        this.doors.shut(bedroomDoorKey);
+        this.doors.stand(bedroomDoorKey, 0);
         this.player.teleport([position[0], 0, position[1]], yaw);
         // The rooms around fill in and light up behind the white as it clears, a little each frame.
         this.eyes.dazzle();
@@ -1584,7 +1652,7 @@ export class App {
             pressure,
             haunted: isHaunted(this.layout.seed, here, pressure),
             active: this.outInTheDream,
-            held: this.company.holds,
+            held: this.holdsUnease,
             moving: this.player.speed > 0.4,
             running: this.player.speed > dreamerConfig.rushingSpeed,
             resting: this.repose !== undefined,
@@ -1705,8 +1773,10 @@ export class App {
         if (this.outInTheDream) {
             const quiet = this.repose?.settled === true && this.unease.playing === undefined;
             this.company.update({ deltaSeconds, position, beside, quiet });
+            this.handInHand.update(deltaSeconds, this.holdsHand && quiet);
+            this.stoodPlaces.update(deltaSeconds, this.staying);
             this.tireLamp(deltaSeconds);
-            this.warmSound();
+            this.quietenPlace();
             this.shared.u_lightFieldStrength.value = 1 + statueConfig.beside.fuller * this.company.warmth;
         }
         const inGlass = this.lookInGlass(deltaSeconds, position);
@@ -1724,6 +1794,8 @@ export class App {
             resting: this.repose !== undefined,
             beside,
             warmed: this.company.isWarmed,
+            holding: this.holdsHand,
+            held: this.handInHand.isTaken,
             yaw: this.player.yaw,
         });
     }
@@ -1786,6 +1858,27 @@ export class App {
         return isBeside(standing, [x, z]);
     }
 
+    /** Whether the player has the statue's hand in theirs, or is taking it. */
+    private get holdsHand(): boolean {
+        return this.repose?.rest.kind === 'hold' && !this.repose.rising;
+    }
+
+    /** Whether nothing uneasy may begin, for the statue is with the player, or was until just now. */
+    private get holdsUnease(): boolean {
+        return this.company.holds || this.handInHand.holds;
+    }
+
+    /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */
+    private get staying(): Staying | undefined {
+        const { repose, feet } = this;
+        if (!repose)
+            return this.player.speed < dreamerConfig.lingeringSpeed ? { feet, yaw: this.player.yaw } : undefined;
+        if (!repose.settled || repose.rest.kind !== 'sit') return undefined;
+
+        const { eye, yaw, standing } = repose.rest;
+        return { feet: standing, yaw, hips: [eye[0], eye[2]] };
+    }
+
     /** Turns a lamp near an empty place down out of sight, and lets it come on as the room warms. */
     private tireLamp(deltaSeconds: number): void {
         const { standing } = this.statue;
@@ -1815,12 +1908,15 @@ export class App {
         return this.isHiddenByWalls([x, this.player.position.y, z]);
     }
 
-    /** Draws the place's sound back as far as the room has warmed. */
-    private warmSound(): void {
+    /** Draws the place's sound back as far as the room has warmed, or the hand in theirs has quietened it. */
+    private quietenPlace(): void {
         const { warmth } = this.company;
-        this.audio.spared = warmth > 0;
-        const soundLeft = lerp(1, statueConfig.beside.quiet, warmth);
-        if (Math.abs(soundLeft - this.soundLeft) < 0.02 && (warmth > 0 || this.soundLeft === 1)) return;
+        const { quiet } = this.handInHand;
+        const { beside, hand } = statueConfig;
+        const isQuieter = warmth > 0 || quiet > 0;
+        this.audio.spared = isQuieter;
+        const soundLeft = Math.min(lerp(1, beside.quiet, warmth), lerp(1, hand.quiet, quiet));
+        if (Math.abs(soundLeft - this.soundLeft) < 0.02 && (isQuieter || this.soundLeft === 1)) return;
 
         this.soundLeft = soundLeft;
         this.audio.hush(soundLeft, 1);

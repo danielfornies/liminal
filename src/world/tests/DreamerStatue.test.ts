@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { DreamerPose } from '../../construction/props/dreamer/poses';
 import { type DreamerState, dreamerName } from '../../construction/props/dreamer/statue';
-import { freshStatue, statueConfig } from '../../design/dreamerStatue';
+import { freshStatue, type OccasionKind, statueConfig } from '../../design/dreamerStatue';
 import { lookedAtConfig } from '../../design/lookedAt';
 import type { DarkAdvance } from '../../types/followingDark';
 import type { Standing, StatueMemory } from '../../types/statue';
-import { DreamerStatue, type StatueState, type StatueWish, statueTrialOf } from '../DreamerStatue';
+import { DreamerStatue, type Occasion, type StatueState, type StatueWish, statueTrialOf } from '../DreamerStatue';
 import type { Looking } from '../LookedAt';
 
 const spot: Standing = { feet: [0, 0, 10], turn: 0 };
@@ -29,6 +29,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         left: 0,
         changedInView: false,
         looking: undefined as Looking | undefined,
+        occasions: {} as Partial<Record<OccasionKind, Occasion>>,
+        leftFound: [] as boolean[],
     };
     const change = () => {
         if (world.view !== 'away') world.changedInView = true;
@@ -46,6 +48,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 return { advance: () => world.ahead };
             },
             lookedAt: () => world.looking,
+            occasion: (kinds) => kinds.map((kind) => world.occasions[kind]).find((each) => each),
             find: (wish) => {
                 if (wish.where === 'beside') return world.bench;
 
@@ -60,7 +63,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 expect(world.carvedAs).toContain(dreamerName(pose, state));
                 world.worn.push(Math.round((state.wear ?? 0) * 3));
             },
-            leave: () => {
+            leave: (_, found) => {
+                world.leftFound.push(found);
                 change();
                 world.left++;
             },
@@ -82,6 +86,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 resting: false,
                 beside: false,
                 warmed: false,
+                holding: false,
+                held: false,
                 yaw: 0,
                 ...state,
             });
@@ -674,5 +680,102 @@ describe('the empty place beside the statue', () => {
         world.view = 'away';
         run(statueConfig.leaves.unseen * 2, beside);
         expect(statue.standing).toBe(bench);
+    });
+});
+
+describe('the occasions the statue comes for', () => {
+    const met: StatueMemory = { ...freshStatue(), behind: 1 };
+    const occasions = {
+        stood: { where: 'stood', pose: 'waiting', standing: { feet: [0, 0, 8], turn: 1 } },
+        door: { where: 'door', pose: 'atDoorLeft', standing: { feet: [0, 0, 8], turn: 2 } },
+    } as const satisfies Record<OccasionKind, Occasion>;
+    const beenSeen = ({ world, run, leave }: ReturnType<typeof hall>) => {
+        world.view = 'seen';
+        run(1);
+        leave();
+    };
+
+    test.each([
+        ['stood', 'retraced'],
+        ['door', 'wentFirst'],
+    ] as const)('comes for one by the %s, once, in place of an ordinary coming', (kind, flag) => {
+        const place = hall({ ...met });
+        const { world, memory, statue, arrive } = place;
+        world.occasions = { [kind]: occasions[kind] };
+        arrive();
+        expect(statue.standing).toBe(occasions[kind].standing);
+        expect(memory[flag]).toBeUndefined();
+        beenSeen(place);
+        expect(memory).toMatchObject({ [flag]: true, behind: 2 });
+        expect(world.leftFound).toEqual([true]);
+        arrive();
+        expect(statue.standing).toBe(spot);
+        expect(world.changedInView).toBe(false);
+    });
+
+    test('keeps one that nobody saw for another time', () => {
+        const { world, memory, statue, run, arrive } = hall({ ...met });
+        world.occasions = { door: occasions.door };
+        arrive();
+        run(statueConfig.leaves.unseen + 1);
+        expect(statue.standing).toBeUndefined();
+        expect(world.leftFound).toEqual([false]);
+        expect(memory.wentFirst).toBeUndefined();
+        // The next is one of the others, and only then may it be tried again.
+        arrive();
+        expect(statue.standing).toBe(spot);
+    });
+
+    test('takes none with someone who has never met it, nor while something else goes on', () => {
+        const stranger = hall();
+        stranger.world.occasions = occasions;
+        stranger.arrive();
+        expect(stranger.statue.standing).toBe(spot);
+        const busy = hall({ ...met });
+        busy.world.occasions = occasions;
+        busy.run(700, { busy: true });
+        expect(busy.statue.standing).toBeUndefined();
+    });
+});
+
+describe('the hand it holds out', () => {
+    test('is held out once, to someone who has met it a few times', () => {
+        const { world, statue, memory, run, arrive, leave } = hall({ ...freshStatue(), behind: 1 });
+        arrive();
+        expect(statue.offers).toBeUndefined();
+        world.view = 'seen';
+        run(1);
+        leave();
+        arrive();
+        expect(world.poses.at(-1)).toBe('offering');
+        expect(statue.offers).toBe(spot);
+        world.view = 'seen';
+        run(1);
+        leave();
+        expect(memory).toMatchObject({ offered: true, last: 'passed' });
+        arrive();
+        expect(world.poses.at(-1)).not.toBe('offering');
+    });
+
+    test('stays while they hold it, and remembers that they took it', () => {
+        const { world, statue, memory, run, arrive, leave } = hall({ ...freshStatue(), behind: 2 });
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 8.9] });
+        world.view = 'away';
+        run(90, { position: [0, 8.9], holding: true, held: true, moving: false, resting: true });
+        expect(statue.standing).toBeDefined();
+        leave();
+        expect(memory).toMatchObject({ last: 'held', answers: { held: 1 }, nearness: 0 });
+    });
+
+    test('is no longer held out to someone who ran from it', () => {
+        const { world, statue, run, arrive } = hall({ ...freshStatue(), behind: 2 });
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 4] });
+        for (let z = 4; z > 0; z -= 0.25) run(0.05, { position: [0, z], running: true, speed: 4.6 });
+        run(1, { position: [0, 0] });
+        expect(statue.offers).toBeUndefined();
     });
 });
