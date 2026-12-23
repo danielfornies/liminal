@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 04:47
+
+- Now and then there is a free place on a bench, next to someone. You may sit down. There is no hurry.
+
 ## 23 December 2026, 03:50
 
 - The one made of stone shows what each meeting with you has done to them, for worse or for better.
