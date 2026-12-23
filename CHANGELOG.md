@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 09:35
+
+- What you stare at stays with you now. Look at something for long enough, and it may be waiting in a room further on, not quite as it was.
+- You will come upon the free place on the bench, next to someone, on more of your walks.
+
 ## 23 December 2026, 09:45
 
 - The baths have a domed rotunda: a round pool in a ring of marble columns, under a dome open to the sky.
