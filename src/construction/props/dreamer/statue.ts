@@ -3,12 +3,12 @@ import { MeshBatcher } from '../../MeshBatcher';
 import { placed, roundCone, type Solid, smoothUnion } from '../../sculpt/sdf';
 import { type WeldedGeometry, welded } from '../../weld';
 import { plus, times } from '../figures';
-import { clothedSolid, neckwearSolid, ribsSolid, shoesSolid } from './clothes';
+import { clothedSolid, neckwearSolid, ribsSolid, shoesSolid, wornClothes, wornNeckwear } from './clothes';
 import { bandsSolid } from './coat';
 import { handSolid } from './hand';
 import { headSolid } from './head';
 import { type DreamerBody, type DreamerPose, dreamerBody } from './poses';
-import { fingersLeft, fingersLost, wearAt, wearStep, weathered, wornBody } from './wear';
+import { fingersLeft, fingersLost, sheared, type Wear, wearAt, wearStep, weathered, wornBody } from './wear';
 
 /** The stone the statue of the dreamer is cut from. */
 export const dreamerStone: MaterialKey = 'wornStone';
@@ -34,10 +34,10 @@ const wornCells = { clothes: 0.0155, neckwear: 0.0125, shoes: 0.012, head: 0.007
 
 const headSize = 1.06;
 
-const neckedHead = ({ head, neck, up }: DreamerBody): Solid =>
+const neckedHead = ({ head, neck, up }: DreamerBody, bareHead = headSolid()): Solid =>
     smoothUnion(
         0.02,
-        placed(headSolid(), { ...head, scale: headSize }),
+        placed(bareHead, { ...head, scale: headSize }),
         roundCone(plus(neck, times(up, -0.05)), plus(head.at, [0, -0.025, 0]), 0.057, 0.052),
     );
 
@@ -53,7 +53,7 @@ const carved = (body: DreamerBody, bare: boolean): Part[] => [
     bare
         ? { name: 'ribs', cell: cells.ribs, solid: () => ribsSolid(body) }
         : { name: 'bands', cell: cells.bands, solid: () => bandsSolid(body) },
-    { name: 'neckwear', cell: cells.neckwear, solid: () => neckwearSolid(body, { bare }) },
+    { name: 'neckwear', cell: cells.neckwear, solid: () => neckwearSolid(body, bare) },
     { name: 'shoes', cell: cells.shoes, solid: () => shoesSolid(body) },
     { name: 'head', cell: cells.head, solid: () => neckedHead(body) },
     ...body.arms.map(({ side, bones, hand }) => ({
@@ -63,67 +63,67 @@ const carved = (body: DreamerBody, bare: boolean): Part[] => [
     })),
 ];
 
-/** The statue worn away by `step`, its coarser detail meshed coarser. The coat's bands have worn into its cloth. */
-const wornAway = (whole: DreamerBody, pose: DreamerPose, bare: boolean, step: number): Part[] => {
-    const wear = wearAt(step);
+/** The statue worn away, its coarser detail meshed coarser. The coat's bands have worn into its cloth. */
+const wornAway = (whole: DreamerBody, pose: DreamerPose, bare: boolean, wear: Wear): Part[] => {
     const body = wornBody(whole, pose, wear);
-    const { cloth, neck, depth, bite } = wear;
-    const part = (name: string, cell: number, spread: number, solid: () => Solid, deep = depth): Part => ({
-        name,
-        cell,
-        solid: () => weathered(solid(), cell, spread, deep),
-    });
+    const { cloth, neck, depth } = wear;
+    const softenAt = (cell: number, spread: number, deep: number) => (solid: Solid) =>
+        weathered(solid, cell, spread, deep);
+    const { clothes, neckwear, shoes, head, hand: palm } = wornCells;
+    const softHead = (): Solid => {
+        const soft = softenAt(head / headSize, wear.head, depth * 0.15)(headSolid());
+        return neckedHead(body, wear.maimed ? sheared(soft) : soft);
+    };
     return [
         {
             name: 'clothes',
-            cell: wornCells.clothes,
-            solid: () => {
-                const soften = (solid: Solid) => weathered(solid, wornCells.clothes, cloth, depth);
-                return clothedSolid(body, bare, { soften, bite });
-            },
+            cell: clothes,
+            solid: () => wornClothes(body, bare, wear, softenAt(clothes, cloth, depth)),
         },
-        part('neckwear', wornCells.neckwear, neck, () => neckwearSolid(body, { bare, worn: step > 1 }), depth * 0.4),
-        part('shoes', wornCells.shoes, cloth * 0.5, () => shoesSolid(body), depth * 0.6),
-        part('head', wornCells.head, wear.head, () => neckedHead(body), depth * 0.15),
+        {
+            name: 'neckwear',
+            cell: neckwear,
+            solid: () => wornNeckwear(body, bare, wear.hood, softenAt(neckwear, neck, depth * 0.3)),
+        },
+        { name: 'shoes', cell: shoes, solid: () => softenAt(shoes, cloth * 0.5, depth * 0.6)(shoesSolid(body)) },
+        { name: 'head', cell: head, solid: softHead },
         ...body.arms
             .filter(({ broken }) => !broken)
-            .map(({ side, bones, hand }) =>
-                part(
-                    `hand:${side}`,
-                    wornCells.hand,
-                    wear.hand,
-                    () =>
-                        fingersLost(
-                            handSolid(bones.joint, bones.end, hand, side),
-                            bones.end,
-                            hand.fingers,
-                            hand.palm,
-                            fingersLeft(pose, wear),
-                        ),
-                    depth * 0.3,
-                ),
-            ),
+            .map(({ side, bones, hand }) => ({
+                name: `hand:${side}`,
+                cell: palm,
+                solid: () => {
+                    const whole = handSolid(bones.joint, bones.end, hand, side);
+                    const left = fingersLost(whole, bones.end, hand.fingers, hand.palm, fingersLeft(pose, wear));
+                    return softenAt(palm, wear.hand, depth * 0.3)(left);
+                },
+            })),
     ];
 };
+
+/** A name for the statue in `pose` and `state` that says everything that shapes it. */
+export const dreamerName = (pose: DreamerPose, { bare = false, wear = 0 }: DreamerState = {}): string => {
+    const step = wearStep(wear);
+    return `dreamer:${pose}${bare ? ':bare' : ''}${step ? `:worn${step}` : ''}`;
+};
+
+/** The stone the statue is of once it has worn away as far as `wear`: what to have ready before it is shown. */
+export const dreamerStoneAt = ({ wear = 0 }: DreamerState = {}): MaterialKey => wearAt(wear)?.stone ?? dreamerStone;
 
 /**
  * The statue of the dreamer, always the same person, in `pose`: in their coat, or `bare` without it, and worn away as far
  * as `wear` says, in three steps. It stands on the floor at its origin facing +z.
  */
-export const drawDreamerStatue = (
-    mesh: MeshBatcher,
-    pose: DreamerPose,
-    { bare = false, wear = 0 }: DreamerState = {},
-): void =>
+export const drawDreamerStatue = (mesh: MeshBatcher, pose: DreamerPose, state: DreamerState = {}): void =>
     mesh.withFrame(
-        { position: [0, 0], turns: 0, pose: { scale: bare ? bareStature : stature } },
+        { position: [0, 0], turns: 0, pose: { scale: state.bare ? bareStature : stature } },
         () => {
-            const step = wearStep(wear);
+            const { bare = false, wear = 0 } = state;
+            const worn = wearAt(wear);
             const body = dreamerBody(pose);
-            const parts = step ? wornAway(body, pose, bare, step) : carved(body, bare);
-            const state = `${bare ? ':bare' : ''}${step ? `:worn${step}` : ''}`;
-            for (const { name, cell, solid } of parts)
-                mesh.sculpture(dreamerStone, `dreamer:${pose}${state}:${name}`, cell, solid);
+            const stone = dreamerStoneAt(state);
+            for (const { name, cell, solid } of worn ? wornAway(body, pose, bare, worn) : carved(body, bare))
+                mesh.sculpture(stone, `${dreamerName(pose, state)}:${name}`, cell, solid);
         },
         0,
     );

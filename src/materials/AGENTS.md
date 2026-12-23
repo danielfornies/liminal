@@ -83,7 +83,7 @@ needs, since each one costs on every pixel it covers:
 | `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |
 | `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
-| `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina; its cracks may smoulder, hot at the foot of a wall and cooling as they climb (`smoulders`, hell's basalt) |
+| `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle, patina or the dark `runs` rain leaves down old stone; its cracks may smoulder, hot at the foot of a wall and cooling as they climb (`smoulders`, hell's basalt) |
 | `translucency` | Light soaking through, as in marble, alabaster, porcelain and leaves |
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |

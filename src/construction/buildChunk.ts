@@ -22,7 +22,7 @@ import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
-import { drawDreamerStatue } from './props/dreamer/statue';
+import { type DreamerState, drawDreamerStatue } from './props/dreamer/statue';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
@@ -341,12 +341,12 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 };
 
 /**
- * The statue of the dreamer by itself in `pose`, to stand outside any chunk. It takes about half a second,
+ * The statue of the dreamer by itself in `pose` and `state`, to stand outside any chunk. It takes about half a second,
  * so it is made in a worker.
  */
-export const drawStatue = (pose: DreamerPose, detail: number): DrawnMesh => {
+export const drawStatue = (pose: DreamerPose, detail: number, state?: DreamerState): DrawnMesh => {
     const mesh = new MeshBatcher([0, 0], Math.min(1, detail));
-    drawDreamerStatue(mesh, pose);
+    drawDreamerStatue(mesh, pose, state);
     return merged(mesh.entries().map(welded)).meshes[0];
 };
 

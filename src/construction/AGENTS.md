@@ -588,13 +588,19 @@ Two things can have become of it, as `DreamerState` says. Any pose takes either,
   ribs and a pocket meshed finer than the cloth (`ribsSolid`). `unburdened` is the pose made for it: arms loose,
   palms turned forward, as someone who has set something down.
 - **`wear`, from 0 to 1: it has worn away** (`wear.ts`), like stone left out for centuries. It comes in three
-  steps, so there are only ever three more meshes of a pose. Folds, fingers and hair run together, pieces break
-  from the coat and the fingertips, and at the last the forearm at its left is gone. `pointing` and `stopping`
-  keep both hands (`keepingHands`), since a hand is all they say.
+  steps, so there are only ever three more meshes of a pose, each told from the last across a dim room:
+  - first the stone is stained in runs, its edges are chipped and a bite is gone from the coat's hem;
+  - then the hem is broken away along one side, and a corner of the hood with it;
+  - at the last much of the coat's lower half, the forearm at its left and the side of its head are gone.
+    `pointing` and `stopping` keep both hands (`keepingHands`), since a hand is all they say.
+
+**Shape alone does not show in flat light**, so each step has a darker stone of its own (`stone` in `wear.ts`,
+`rainwornStone` in `artMaterials.ts`). `dreamerStoneAt(state)` names the one to have ready before it is shown.
 
 What wears away is softened by blurring the samples of its solid (`softened` in `sculpt/weathering.ts`), then given
 hollows and rough patches. **Break pieces off after the softening, not before**: a break that has been softened
-looks like wax. Keep the head's hollows shallow, or they turn into eyes.
+looks like wax. A lost forearm is cut from its own sleeve alone (`wornClothes`), and a sleeve stays whole where the
+coat breaks beside it (`brokenCoat`). Keep the head's hollows shallow, or they turn into eyes.
 
 `dreamerStatue(pose, state)` draws it by itself, to show outside any chunk, as plain data a worker can hand
 over. It takes about half a second, far more than a frame, so **make it ahead in a worker**, never as
@@ -602,3 +608,4 @@ it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes a
 
 The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carveStatue` asks a chunk worker for it
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
+Both take a `DreamerState`; give `prepare`, `isReady` and `show` of `StatueFigure` the same one.

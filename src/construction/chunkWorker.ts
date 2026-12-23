@@ -4,6 +4,7 @@ import type { ChunkInfo } from '../types/chunk';
 import { buffersOf, type DrawnChunk, drawChunk, drawStatue, transferablesOf } from './buildChunk';
 import type { DrawnMesh } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
+import type { DreamerState } from './props/dreamer/statue';
 import { fetchScans } from './sculpt/scans';
 
 /**
@@ -12,7 +13,7 @@ import { fetchScans } from './sculpt/scans';
  */
 export type DrawRequest = { detail: number } & (
     | { kind: 'chunk'; info: ChunkInfo; oddities: OddityOptions }
-    | { kind: 'statue'; pose: DreamerPose }
+    | { kind: 'statue'; pose: DreamerPose; state?: DreamerState }
 );
 
 /** What it answers, of the same kind. */
@@ -23,7 +24,8 @@ const scansLoaded = fetchScans();
 
 servePool(
     async (request: DrawRequest): Promise<Drawing> => {
-        if (request.kind === 'statue') return { kind: 'statue', statue: drawStatue(request.pose, request.detail) };
+        if (request.kind === 'statue')
+            return { kind: 'statue', statue: drawStatue(request.pose, request.detail, request.state) };
 
         await scansLoaded;
         return { kind: 'chunk', chunk: drawChunk(request.info, request.detail, request.oddities) };

@@ -57,6 +57,16 @@ const paintingSpecs = Object.fromEntries(
 
 const wornStoneTexture = recipe(() => plasterTexture({ seed: 13901, color: hex('#b9b3a7') }));
 
+/** The worn stone left out in the rain, darker and more stained the longer it stood there. */
+const rainwornStone = (color: string, stain: number): StandardSpec => ({
+    kind: 'standard',
+    color,
+    textures: wornStoneTexture,
+    repeatMeters: [0.9, 0.9],
+    normalScale: 1,
+    solid: { pattern: 'runs', color: '#1f1e1a', scale: 1, amount: stain },
+});
+
 /** Statues, casts and paintings: what the world remembers people with. */
 export const artMaterials = {
     bronze: { ...plain('#5a4326', 0.34, 0.9), solid: { pattern: 'patina', color: '#4f8a74', scale: 1.6, amount: 0.8 } },
@@ -105,6 +115,10 @@ export const artMaterials = {
         normalScale: 0.5,
         solid: { pattern: 'patina', color: '#5b574f', scale: 1.9, amount: 0.5 },
     },
+    /** The same stone as rain and years leave it, step by step: see `props/dreamer/wear.ts`. */
+    wornStoneStained: rainwornStone('#d8d3c8', 0.56),
+    wornStoneWeathered: rainwornStone('#aaa599', 0.8),
+    wornStoneBlackened: rainwornStone('#827d73', 0.92),
     /** Grey-green jade, deep and waxy, light staying in it. */
     jade: {
         ...plain('#6f9c84', 0.28),

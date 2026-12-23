@@ -78,8 +78,11 @@ const hangingBelow = ({ hips, up, legs, coat }: DreamerBody): Hanging => {
     };
 };
 
-/** The cloth of the coat's body, its edges set back or its surface standing proud by so much, in metres. */
-const sheetOf = (body: DreamerBody, setBack: number, proud: number): Solid & { within: Field } => {
+/**
+ * The cloth of the coat's body, its edges set back or its surface standing proud by so much, in metres, and `thick`
+ * below the waist.
+ */
+const sheetOf = (body: DreamerBody, setBack: number, proud: number, thick = 0.04): Solid & { within: Field } => {
     const { hips, neck, legs, coat } = body;
     const local = alongTrunk(body);
     const hanging = hangingBelow(body);
@@ -97,7 +100,7 @@ const sheetOf = (body: DreamerBody, setBack: number, proud: number): Solid & { w
         const chest = v < waist.from ? lerp(folded, smoothed, smoothstep(waist.to, waist.from, v)) : smoothed;
         const upper = Math.max(roundedMax(0.014, chest - proud, gap), waist.end - v, v - 0.475, -0.045 - chest);
         // Below the waist the cloth is a sheet with a smooth lining, so no fold is so deep it breaks through.
-        const skin = roundedMax(0.014, folded - proud, -0.04 - smooth);
+        const skin = roundedMax(0.014, folded - proud, -thick - smooth);
         // It gives way to the cloth over the trunk, but not where a thigh lifts it up in front of the body.
         const covered = Math.min(v - waist.to - 0.01, 0.05 - trunk);
         const lower = Math.max(roundedMax(0.014, skin, gap, hemAt(x, z) + setBack - y), covered);
@@ -134,15 +137,15 @@ const sleeve = (bones: Bones, broken?: number): Solid => {
     };
 };
 
-/** The coat but for its collar and the bands down its edges. */
-export const coatSolid = (body: DreamerBody): Solid => {
+/** The coat but for its collar and the bands down its edges, as `thick` below the waist as asked. */
+export const coatSolid = (body: DreamerBody, thick?: number): Solid => {
     const local = alongTrunk(body);
     const { arms, hips, neck, up } = body;
     const yoke = lerp3(hips, neck, 0.92);
     const shoulders = arms.map(({ bones: { root } }) => roundCone(yoke, plus(root, times(up, -0.004)), 0.064, 0.064));
     const draped = smoothUnion(
         0.045,
-        sheetOf(body, 0.012, 0),
+        sheetOf(body, 0.012, 0, thick),
         ...arms.map(({ bones, broken }) => sleeve(bones, broken)),
         ...shoulders,
     );

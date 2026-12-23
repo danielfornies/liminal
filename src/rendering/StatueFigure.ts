@@ -2,7 +2,7 @@ import { Box3, Frustum, Matrix4, type Mesh, type Object3D, type PerspectiveCamer
 import { meshFrom } from '../construction/buildChunk';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
-import { dreamerStone } from '../construction/props/dreamer/statue';
+import { type DreamerState, dreamerName, dreamerStoneAt } from '../construction/props/dreamer/statue';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { Standing } from '../types/statue';
@@ -29,8 +29,9 @@ const shadow = { x: (-sunX / sunY) * statueHeight, z: (-sunZ / sunY) * statueHei
 export class StatueFigure {
     /** Counts every coming and going, so the sun's shadows can be drawn again. */
     version = 0;
-    private readonly carvings = new Map<DreamerPose, Carving>();
-    private shown?: DreamerPose;
+    /** Each carving by what `dreamerName` calls it. */
+    private readonly carvings = new Map<string, Carving>();
+    private shown?: string;
     private readonly frustum = new Frustum();
     private readonly matrix = new Matrix4();
     private readonly box = new Box3();
@@ -40,23 +41,25 @@ export class StatueFigure {
     constructor(
         private readonly scene: Scene,
         private readonly library: MaterialLibrary,
-        private readonly carve: (pose: DreamerPose) => Promise<DrawnMesh>,
+        private readonly carve: (pose: DreamerPose, state?: DreamerState) => Promise<DrawnMesh>,
         private readonly warm: (mesh: Object3D) => Promise<void>,
     ) {}
 
-    /** Has the statue carved in each of `poses`, and lets go of any other but the one that stands. */
-    prepare(poses: readonly DreamerPose[]): void {
+    /** Has the statue carved in each of `poses`, in `state`, and lets go of any other but the one that stands. */
+    prepare(poses: readonly DreamerPose[], state?: DreamerState): void {
+        const names = poses.map((pose) => dreamerName(pose, state));
         for (const [other, carving] of this.carvings)
-            if (other !== this.shown && !poses.includes(other)) this.drop(other, carving);
-        for (const pose of poses) if (!this.carvings.has(pose)) this.make(pose);
+            if (other !== this.shown && !names.includes(other)) this.drop(other, carving);
+        for (const pose of poses) if (!this.carvings.has(dreamerName(pose, state))) this.make(pose, state);
     }
 
-    /** Has the statue carved in `pose` by a worker. */
-    private make(pose: DreamerPose): void {
+    /** Has the statue carved in `pose` and `state` by a worker. */
+    private make(pose: DreamerPose, state?: DreamerState): void {
+        const name = dreamerName(pose, state);
         const carving: Carving = { ready: false };
-        this.carvings.set(pose, carving);
-        const wanted = () => this.carvings.get(pose) === carving;
-        void this.carve(pose).then(
+        this.carvings.set(name, carving);
+        const wanted = () => this.carvings.get(name) === carving;
+        void this.carve(pose, state).then(
             async (geometry) => {
                 if (!wanted()) return;
 
@@ -65,17 +68,19 @@ export class StatueFigure {
                 await this.warm(mesh);
                 if (wanted()) carving.ready = true;
             },
-            (error: Error) => console.error(`The statue could not be carved ${pose}`, error),
+            (error: Error) => console.error(`The statue could not be carved ${name}`, error),
         );
     }
 
-    isReady(pose: DreamerPose): boolean {
-        return this.carvings.get(pose)?.ready === true && this.library.prepare([dreamerStone]);
+    isReady(pose: DreamerPose, state?: DreamerState): boolean {
+        const ready = this.carvings.get(dreamerName(pose, state))?.ready === true;
+        return ready && this.library.prepare([dreamerStoneAt(state)]);
     }
 
-    show(pose: DreamerPose, { feet, turn }: Standing): void {
+    show(pose: DreamerPose, { feet, turn }: Standing, state?: DreamerState): void {
         this.hide();
-        const mesh = this.carvings.get(pose)?.mesh;
+        const name = dreamerName(pose, state);
+        const mesh = this.carvings.get(name)?.mesh;
         if (!mesh) return;
 
         mesh.position.set(...feet);
@@ -83,7 +88,7 @@ export class StatueFigure {
         mesh.updateMatrix();
         mesh.updateMatrixWorld(true);
         this.scene.add(mesh);
-        this.shown = pose;
+        this.shown = name;
         this.version++;
     }
 
@@ -134,8 +139,8 @@ export class StatueFigure {
         return inView ? angle : undefined;
     }
 
-    private drop(pose: DreamerPose, { mesh }: Carving): void {
-        this.carvings.delete(pose);
+    private drop(name: string, { mesh }: Carving): void {
+        this.carvings.delete(name);
         mesh?.geometry.dispose();
         // The renderer keeps what it drew the mesh with until the mesh says it is gone.
         mesh?.dispatchEvent({ type: 'dispose' } as never);

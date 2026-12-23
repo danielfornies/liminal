@@ -11,6 +11,7 @@ import {
 import type { Drawing, DrawRequest } from '../construction/chunkWorker';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
+import type { DreamerState } from '../construction/props/dreamer/statue';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -76,11 +77,11 @@ export class ChunkStreamer {
         this.drawers.terminate();
     }
 
-    /** Has a worker carve the statue of the dreamer in `pose`, between two chunks. */
-    async carveStatue(pose: DreamerPose): Promise<DrawnMesh> {
-        if (!this.drawers.size) return drawStatue(pose, this.detail);
+    /** Has a worker carve the statue of the dreamer in `pose` and `state`, between two chunks. */
+    async carveStatue(pose: DreamerPose, state?: DreamerState): Promise<DrawnMesh> {
+        if (!this.drawers.size) return drawStatue(pose, this.detail, state);
 
-        const drawing = await this.drawers.run({ kind: 'statue', pose, detail: this.detail });
+        const drawing = await this.drawers.run({ kind: 'statue', pose, state, detail: this.detail });
         if (drawing.kind !== 'statue') throw new Error('A worker drew a chunk where the statue was asked for');
         return drawing.statue;
     }

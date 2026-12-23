@@ -14,6 +14,7 @@ import { cross, lerp3, minus, plus, skinAt, times, unit } from '../figures';
 import {
     alongTrunk,
     boundsAround,
+    brokenOff,
     creased,
     mouthed,
     outsideEllipse,
@@ -24,7 +25,7 @@ import {
 } from './cloth';
 import { coatSolid } from './coat';
 import type { Bones, DreamerBody } from './poses';
-import { armsSnapped, bitten } from './wear';
+import { brokenCoat, chipped, type Wear } from './wear';
 
 /** What the statue wears with its coat: a hooded sweatshirt, straight trousers and trainers, all plain. */
 
@@ -35,6 +36,15 @@ const sweatshirtCut: Profile = [
     [0.43, 0.13, 0.1],
     [0.52, 0.07, 0.068],
 ];
+
+/** A coat thicker than any body, so that it is stone all through where it breaks. */
+const solidThrough = 1;
+
+/** A sleeve cut off to the rough face of a break, `share` of the way down the forearm. */
+const snapped = (cloth: Solid, { joint, end }: Bones, share: number): Solid => {
+    const at = lerp3(joint, end, share);
+    return subtract(cloth, brokenOff(roundCone(at, end, 0.09, 0.09), at, minus(joint, end)));
+};
 
 /** The sweatshirt as it falls with no coat over it. */
 const looseCut: Profile = [
@@ -148,10 +158,19 @@ const cords = (): Solid => {
     return smoothUnion(0.003, ...hang(-1, 0.17), ...hang(1, 0.145));
 };
 
-/** What lies round the neck: the hood and its cord, over the coat's collar if it wears one. Only the hood is left of it `worn`. */
-export const neckwearSolid = (body: DreamerBody, { bare, worn: thin }: { bare: boolean; worn?: boolean }): Solid => {
-    const around = thin ? hood() : smoothUnion(0.004, ...(bare ? [] : [collarSolid]), hood(), cords());
-    return worn(body, around, 0.32);
+/** What lies round the neck: the hood and its cord, over the coat's collar if it wears one. */
+export const neckwearSolid = (body: DreamerBody, bare: boolean): Solid =>
+    worn(body, smoothUnion(0.004, ...(bare ? [] : [collarSolid]), hood(), cords()), 0.32);
+
+/** What is left of it worn away: at first all but the cord, then only the hood, with pieces gone. */
+export const wornNeckwear = (
+    body: DreamerBody,
+    bare: boolean,
+    pieces: Wear['hood'],
+    soften: (cloth: Solid) => Solid,
+): Solid => {
+    const whole = bare || pieces.length ? hood() : smoothUnion(0.004, collarSolid, hood());
+    return worn(body, chipped(soften(whole), pieces), 0.34);
 };
 
 const trouserLeg = (bones: Bones): Solid => {
@@ -268,20 +287,33 @@ const trousersSolid = (body: DreamerBody): Solid =>
         ...body.legs.map(({ bones }) => trouserLeg(bones)),
     );
 
+/** Everything it wears but what is round its neck, as one solid, `bare` without the coat. */
+export const clothedSolid = (body: DreamerBody, bare: boolean): Solid =>
+    bare
+        ? smoothUnion(0.006, wholeSweatshirt(body), trousersSolid(body))
+        : smoothUnion(0.006, coatSolid(body), sweatshirt(body), trousersSolid(body));
+
 /**
- * Everything it wears but what is round its neck, as one solid, `bare` without the coat. Where it has worn away,
- * `soften` wears its cloth and `bite` is how big the pieces broken from the coat are.
+ * What it wears worn away: its cloth as `soften` leaves it, and pieces broken out of that. An arm broken off is cut from
+ * its sleeve alone, so what the arm hung against stays whole.
  */
-export const clothedSolid = (
-    body: DreamerBody,
-    bare: boolean,
-    { soften, bite }: { soften: (cloth: Solid) => Solid; bite: number } = { soften: (cloth) => cloth, bite: 0 },
-): Solid => {
-    if (bare) return armsSnapped(soften(smoothUnion(0.006, wholeSweatshirt(body), trousersSolid(body))), body);
-    if (!bite) return smoothUnion(0.006, coatSolid(body), sweatshirt(body), trousersSolid(body));
+export const wornClothes = (body: DreamerBody, bare: boolean, wear: Wear, soften: (cloth: Solid) => Solid): Solid => {
+    const outer = (of: DreamerBody): Solid =>
+        bare ? smoothUnion(0.006, wholeSweatshirt(of), trousersSolid(of)) : coatSolid(of, solidThrough);
+    const lost = body.arms.find(({ broken }) => broken);
+    const cut = (arm: DreamerBody['arms'][number]): Solid => {
+        const { bones, broken = 1 } = arm;
+        // Only its own sleeve is taken from the whole, so nothing beyond the arm need be softened twice.
+        const bounds = boundsAround([bones.root, bones.joint, lerp3(bones.joint, bones.end, broken)], 0.1);
+        return snapped(soften({ field: outer({ ...body, arms: [arm] }).field, bounds }), bones, broken);
+    };
+    const left = lost
+        ? smoothUnion(0, cut(lost), soften(outer({ ...body, arms: body.arms.filter((arm) => arm !== lost) })))
+        : soften(outer(body));
+    if (bare) return left;
 
     const under = soften(smoothUnion(0.006, sweatshirt(body), trousersSolid(body)));
-    return smoothUnion(0.006, armsSnapped(bitten(soften(coatSolid(body)), body, bite), body), under);
+    return smoothUnion(0.004, brokenCoat(left, body, wear), under);
 };
 
 /** The sweatshirt's ribbed hem and cuffs and the pocket across its front, carved finer than its cloth. */

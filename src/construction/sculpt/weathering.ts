@@ -1,4 +1,4 @@
-import { lerp, smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import { padded, type Solid, valueNoise } from './sdf';
 import { sampleGrid } from './surfaceNets';
@@ -37,15 +37,19 @@ export const softened = (solid: Solid, cell: number, spread: number): Solid => {
     }
     return {
         field: (x, y, z) => {
-            const [gx, gy, gz] = [(x - origin[0]) / cell, (y - origin[1]) / cell, (z - origin[2]) / cell];
-            const i = Math.min(Math.max(Math.floor(gx), 0), nx - 2);
-            const j = Math.min(Math.max(Math.floor(gy), 0), ny - 2);
-            const k = Math.min(Math.max(Math.floor(gz), 0), nz - 2);
+            const gx = clamp((x - origin[0]) / cell, 0, nx - 1);
+            const gy = clamp((y - origin[1]) / cell, 0, ny - 1);
+            const gz = clamp((z - origin[2]) / cell, 0, nz - 1);
+            const i = Math.min(Math.floor(gx), nx - 2);
+            const j = Math.min(Math.floor(gy), ny - 2);
+            const k = Math.min(Math.floor(gz), nz - 2);
             const [tx, ty, tz] = [gx - i, gy - j, gz - k];
             const at = i + nx * (j + ny * k);
             const row = (start: number) => lerp(values[start], values[start + 1], tx);
             const sheet = (start: number) => lerp(row(start), row(start + nx), ty);
-            return lerp(sheet(at), sheet(at + nx * ny), tz);
+            // Beyond the samples the solid is at least as far off as they are.
+            const beyond = Math.hypot(x - origin[0] - gx * cell, y - origin[1] - gy * cell, z - origin[2] - gz * cell);
+            return lerp(sheet(at), sheet(at + nx * ny), tz) + beyond;
         },
         bounds,
     };

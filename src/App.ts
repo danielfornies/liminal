@@ -427,7 +427,7 @@ export class App {
         this.statueFigure = new StatueFigure(
             this.scene,
             this.library,
-            (pose) => this.streamer.carveStatue(pose),
+            (pose, state) => this.streamer.carveStatue(pose, state),
             (mesh) => this.shaders.warm(mesh),
         );
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());

@@ -13,7 +13,7 @@ type Common = {
 };
 
 /** Patterns {@link StandardSpec.solid} draws through a material, in the order the shader numbers them. */
-export const solidPatterns = ['veins', 'crackle', 'patina'] as const;
+export const solidPatterns = ['veins', 'crackle', 'patina', 'runs'] as const;
 
 export type SolidPattern = (typeof solidPatterns)[number];
 
@@ -36,7 +36,8 @@ export type StandardSpec = Common & {
     /**
      * A pattern running through the material in three dimensions, as veins run through a block of stone,
      * so a carved or cast shape shows it without seams: `veins` of marble, the `crackle` of an old glaze,
-     * blotches of `patina` (which also dull a metal where they lie). `color` is the pattern's, `scale` how
+     * blotches of `patina` (which also dull a metal where they lie), the dark `runs` rain leaves down stone (at a
+     * `scale` of 1, true to a person's size). `color` is the pattern's, `scale` how
      * many repeats a metre holds. A pattern that `smoulders` burns `color` at `luminance`, in patches, at
      * the foot of what it covers, and cools to nothing `reach` metres up, as cracked rock hot from below.
      */

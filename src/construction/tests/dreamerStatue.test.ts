@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { headSolid } from '../props/dreamer/head';
 import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/poses';
-import { type DreamerState, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
+import { type DreamerState, dreamerStatue, dreamerStone, dreamerStoneAt } from '../props/dreamer/statue';
 import { wearStep } from '../props/dreamer/wear';
 import type { WeldedGeometry } from '../weld';
 
@@ -93,6 +93,15 @@ describe.each(Object.entries(states))('the statue %s', (_, state) => {
 });
 
 describe('the statue as it changes', () => {
+    /** Whether there is stone out at its left side at the height `y`. */
+    const sleeveAt = (corners: readonly number[][], y: number): boolean =>
+        corners.some(([x, height]) => x > 0.2 && Math.abs(height - y) < 0.012);
+
+    test('keeps a hanging hand joined to its sleeve where the coat has broken off above it', () => {
+        const corners = statueIn('stopping', { wear: 1 });
+        for (let y = 0.9; y < 1.3; y += 0.025) expect(sleeveAt(corners, y)).toBe(true);
+    });
+
     /** How far down the outside of the thigh its clothes reach out wider than a leg. */
     const widestAtThigh = (corners: readonly number[][]): number =>
         Math.max(...corners.filter(([, y]) => y > 0.76 && y < 0.82).map(([x, , z]) => (z > 0.1 ? Math.abs(x) : 0)));
@@ -108,6 +117,9 @@ describe('the statue as it changes', () => {
     test('wears away in three steps, and not at all until the first', () => {
         expect([0, 0.1, 0.33, 0.67, 1, 2].map(wearStep)).toEqual([0, 0, 1, 2, 3, 3]);
         expect(dreamerStatue('waiting', { wear: 0 })).toEqual(dreamerStatue('waiting'));
+        const worn = [0.33, 0.67, 1].map((wear) => dreamerStatue('waiting', { wear }).slot.material);
+        expect(worn).toEqual([0.33, 0.67, 1].map((wear) => dreamerStoneAt({ wear })));
+        expect(new Set([dreamerStone, ...worn]).size).toBe(4);
     });
 
     test('loses a forearm at the last, but never where a hand says it all', () => {

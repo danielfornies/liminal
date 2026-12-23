@@ -1,4 +1,21 @@
-import { abs, clamp, dot, Fn, float, floor, fract, If, Loop, length, mix, pow, sin, smoothstep, vec3 } from 'three/tsl';
+import {
+    abs,
+    clamp,
+    dot,
+    Fn,
+    float,
+    floor,
+    fract,
+    If,
+    Loop,
+    length,
+    mix,
+    normalLocal,
+    pow,
+    sin,
+    smoothstep,
+    vec3,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SolidPattern } from '../materialSpec';
 import { namedLoop } from './namedLoop';
@@ -106,7 +123,25 @@ const patina = Fn(
     { p: 'vec3', return: 'float' },
 );
 
-const patterns = { veins, crackle, patina } satisfies Record<SolidPattern, unknown>;
+/**
+ * What centuries of rain leave on a statue standing on a floor at 0: dark runs down its sides, a crust over whatever faces `up`, blotches where
+ * the damp stays, and pits gone black.
+ */
+const runs = Fn(
+    ([p, up]: [Node<'vec3'>, Node<'float'>]) => {
+        const run = smoothstep(0.4, 0.56, solidFbm(p.mul(vec3(17, 0.8, 17)))).toVar();
+        const damp = smoothstep(0.42, 0.6, solidFbm(p.mul(3.6).add(5))).toVar();
+        const crust = smoothstep(0.15, 0.75, up).mul(damp.mul(0.5).add(0.45));
+        const pit = smoothstep(0.7, 0.8, solidNoise(p.mul(42)));
+        // They start from the head and shoulders, and thin out on their way to the feet.
+        const fed = smoothstep(0.1, 1.35, p.y).mul(0.55).add(0.45);
+        return clamp(run.mul(fed).mul(damp.mul(0.15).add(0.85)).add(crust.mul(0.7)).add(pit.mul(0.45)), 0, 1);
+    },
+    { p: 'vec3', up: 'float', return: 'float' },
+);
+
+const patterns = { veins, crackle, patina, runs } satisfies Record<SolidPattern, unknown>;
 
 /** How much of `pattern`'s colour shows at a point, from 0 to 1. */
-export const solidPattern = (pattern: SolidPattern, point: Node<'vec3'>): Node<'float'> => patterns[pattern](point);
+export const solidPattern = (pattern: SolidPattern, point: Node<'vec3'>): Node<'float'> =>
+    pattern === 'runs' ? runs(point, normalLocal.y) : patterns[pattern](point);
