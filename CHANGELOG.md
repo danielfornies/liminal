@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 16:44
+
+- The statue has changed. It is cut from slate in broad, sharp planes now: someone barefoot in a long coat, with a hood up and a blank face.
+- Its pieces have slid out of line, as if it stood in several moments at once. Each time you run from it they drift further apart, and being kind to it draws them back together.
+- The coat you may find hanging in the hall at the end is cut the same way, so you can tell whose it is.
+
 ## 23 December 2026, 16:16
 
 - The forest is wilder. Rock faces and mountainsides now close it in where there used to be plain walls, and the ground rises, dips and rolls underfoot.
