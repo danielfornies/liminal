@@ -49,6 +49,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     pressure: 1,
     haunted: false,
     active: true,
+    held: false,
     moving: true,
     running: false,
     resting: false,
@@ -127,6 +128,8 @@ describe('Unease', () => {
         const { hooks } = recorder();
         expect(run(new Unease(hooks), 600, { pressure: 0 })).toEqual([]);
         expect(run(new Unease(hooks), 600, { pressure: 50, active: false })).toEqual([]);
+        expect(run(new Unease(hooks), 600, { pressure: 50, held: true })).toEqual([]);
+        expect(run(new Unease(hooks, { only: 'knock' }), 60, { held: true })).toEqual([]);
     });
 
     test('comes once settled where the place presses, and rests between moments', () => {

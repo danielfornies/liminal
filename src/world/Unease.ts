@@ -39,6 +39,8 @@ export type UneaseState = {
     haunted: boolean;
     /** Whether the player is out in the dream and free to move: no moment starts otherwise. */
     active: boolean;
+    /** Whether they sit beside the statue, or its room is still warm: no moment starts then either. */
+    held: boolean;
     moving: boolean;
     running: boolean;
     /** Whether the player sits, reclines or leans, so the body does not say how they take a moment. */
@@ -229,7 +231,7 @@ export class Unease {
             }
             return effects;
         }
-        if (!state.active) return calm;
+        if (!this.mayBegin(state)) return calm;
 
         if (this.only) {
             if (this.played < this.nextAllowed || (setOffWalking.includes(this.only) && !state.moving)) return calm;
@@ -237,14 +239,19 @@ export class Unease {
             this.begin(state);
             return effects;
         }
-        if (state.pressure <= 0 || this.played < uneaseConfig.settleSeconds) return calm;
-
         if (holdsBack(this.wary, this.played - this.nextAllowed)) return calm;
 
         const haunting = entered && state.haunted && this.played >= this.nextAllowed - uneaseConfig.haunting.early;
         const chance = (uneaseConfig.perMinute / 60) * state.pressure * state.deltaSeconds;
         if (haunting || (this.played >= this.nextAllowed && Math.random() < chance)) this.begin(state);
         return effects;
+    }
+
+    /** Whether a moment may begin where the player is: one being tried out may, however calm the place. */
+    private mayBegin({ active, held, pressure }: UneaseState): boolean {
+        if (!active || held) return false;
+
+        return this.only !== undefined || (pressure > 0 && this.played >= uneaseConfig.settleSeconds);
     }
 
     /** Hears one of the player's footfalls, which a follower keeps pace with. */

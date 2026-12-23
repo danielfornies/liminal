@@ -2,10 +2,10 @@ import type { DreamerPose } from '../construction/props/dreamer/poses';
 import type { Vec3 } from './geometry';
 import type { Seat } from './world';
 
-export const statueAnswers = ['fled', 'approached', 'heeded', 'rested', 'stared', 'passed'] as const;
+export const statueAnswers = ['fled', 'approached', 'heeded', 'joined', 'rested', 'stared', 'passed'] as const;
 /**
- * What the dreamer did on finding the statue: ran from it, walked up to it, stopped before its raised palm, sat
- * down near it, held it in view, or saw it and walked on.
+ * What the dreamer did on finding the statue: ran from it, walked up to it, stopped before its raised palm, took the
+ * empty place beside it until the room warmed, sat down near it, held it in view, or saw it and walked on.
  */
 export type StatueAnswer = (typeof statueAnswers)[number];
 
@@ -25,5 +25,8 @@ export type StatueMemory = {
     warned?: true;
 };
 
+/** What the statue sits on: every seat it `takes` from the dreamer, and the `free` part it leaves beside it, if any. */
+export type StatueSeat = { takes: readonly Seat[]; free?: Seat };
+
 /** Where the statue stands in the world, its feet at `feet`, turned `turn` radians from +z; `seat` is what it sits on. */
-export type Standing = { feet: Vec3; turn: number; seat?: Seat };
+export type Standing = { feet: Vec3; turn: number; seat?: StatueSeat };

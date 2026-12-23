@@ -163,6 +163,17 @@ const takes = (point: Vec3, seat: Seat): boolean => {
     );
 };
 
+/** A seat moved to world coordinates and lifted to the chunk's elevation, with whatever of `strewn` lies on it. */
+const liftSeat = (seat: Seat, strewn: readonly Vec3[], origin: Vec2, elevation: number): Seat => {
+    const lying = strewn.filter((point) => takes(point, seat)).map(([x, , z]) => offsetPoint([x, z], origin));
+    return {
+        ...seat,
+        hips: liftPoint(seat.hips, origin, elevation),
+        floor: seat.floor + elevation,
+        ...(lying.length ? { strewn: lying } : {}),
+    };
+};
+
 const offsetDoor = (door: Door, origin: Vec2): Door => ({
     ...door,
     center: offsetPoint(door.center, origin),
@@ -288,6 +299,8 @@ export class ChunkContext {
     private readonly emitters: (SoundEmitter | LoneStatue)[] = [];
     /** Where figures sit, so the seats under them are not offered. */
     private readonly taken: Vec3[] = [];
+    /** Where things were left lying on seats. */
+    private readonly strewn: Vec3[] = [];
     private seatsWithheld = 0;
     /** Beams of light through the air, in chunk coordinates. */
     private readonly castBeams: Beam[] = [];
@@ -898,6 +911,11 @@ export class ChunkContext {
         this.taken.push(this.mesh.toChunk([0, 0.45, 0]));
     }
 
+    /** Marks a thing left lying at `point` on a seat, in chunk coordinates. */
+    strewSeat(point: Vec3): void {
+        this.strewn.push(point);
+    }
+
     /** Builds without offering any seat inside, as for chairs stacked into a tower. */
     withoutSeats(draw: () => void): void {
         this.seatsWithheld++;
@@ -1432,11 +1450,7 @@ export class ChunkContext {
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)))
-                .map((seat) => ({
-                    ...seat,
-                    hips: [seat.hips[0] + ox, seat.hips[1] + elevation, seat.hips[2] + oz],
-                    floor: seat.floor + elevation,
-                })),
+                .map((seat) => liftSeat(seat, this.strewn, origin, elevation)),
             rails: this.rails.map((rail) => ({
                 ...rail,
                 from: offsetPoint(rail.from, origin),

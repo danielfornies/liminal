@@ -22,7 +22,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
-| `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, three at most. It is left out of the rooms' sheens, since a capture is kept |
+| `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
+| `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
@@ -306,6 +307,13 @@ The dark that follows the player (`design/AGENTS.md` § The dark that follows) i
 - the rooms' sheens are captured without it, since a capture is kept (`App.lampsFrom`).
 
 Caught, the picture goes black in the grade (`blackout`).
+
+One lamp may be dim near the bench where the statue keeps a place (`TiredLamp.ts`, `design/AGENTS.md` § The empty
+place). `u_tiredLamp` says where its light is and how much is left of it, and only glowing things read it
+(`materials/nodes/tiredLamp.ts`): the glass within a metre of the light, and the cone of air under it. Its point light
+and spot dim with it (`App.liftAt`). A lamp with another close by, as in a strip of them, is never chosen, for half of
+it would stay lit. As the room warms, the lamps near the bench turn amber and brighten (`LampSway` in
+`FixtureLights.ts`), the light field fills the room more (`u_lightFieldStrength`), and the grade's tint warms.
 
 ## Water
 

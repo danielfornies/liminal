@@ -752,6 +752,7 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
   follows from what the save remembers, which changes only as the statue goes, so it is carved as it will stand
   before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
   (`save.echo.worn`) are as worn as the rest.
+- **It may keep a place for them** on a bench (§ The empty place).
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count.
 
 The save keeps the counts, the nearness, the last answer and how often each was given (`statue`,
@@ -781,6 +782,31 @@ dark gains on whoever runs from it, with no word or sound.
 
 `App` passes plain facts between the two (`types/followingDark.ts`): `world/Unease.ts` and `world/DreamerStatue.ts`
 do not know each other. `?statue=warning` brings both within seconds, again and again, and works with `?zone=`.
+
+### The empty place
+
+The statue sits at one end of a bench or a sofa, and the other end is free. Nothing says why. Sit down there, and for
+a while nothing happens at all. Stay, and the room answers (`statueConfig.beside`): a lamp that was dim comes on, the
+light warms, and the sound of the place draws back. It stays so while they are in the room, and fades once they leave.
+
+- **It is one of the statue's ordinary comings**, met behind or ahead, and counts as one. So it comes no oftener for it.
+  Wherever the look for a place finds such a bench, out of view in the room or in the next `rooms` on the way, it sits
+  there instead. With none, it comes as it would have.
+- **It comes only to someone who has met the statue**, and until they have stayed once. Getting up too soon spoils
+  nothing: the room cools again, and the place may be kept for them another time.
+- **Two share one bench** (`besideOn` in `world/statuePlaces.ts`). The statue keeps to one end, its elbows clear of the
+  arm, with `apart` metres at least from its hips to theirs. The two halves of a divided bench count as one. A bench
+  too short, with things left lying near where either sits (`Seat.strewn`), or with no room to pass its knees, is left
+  alone. The player is offered the free part alone (`seatsLeft`).
+- **Nothing uneasy begins** from when they sit down until the room has cooled, the dark included, and no door knocks.
+  What was already playing ends first, and only then do the still seconds count (`world/Company.ts`).
+- **It never touches them or turns to them**, and it is still sitting there when they get up. It goes unseen, as ever.
+- **Nothing in the room changes for good.** The dim lamp is a working lamp turned down (`rendering/TiredLamp.ts`),
+  out of sight. Only what the statue remembers is saved: staying is `joined`, a kind answer, and next time it stands
+  ahead and points the way.
+
+`?statue=beside` keeps a place within seconds, again and again. Benches are far apart, so try it where there are
+some: `?zone=street&archetype=busStation` or `?zone=brutalist&archetype=clerestoryConcourse`.
 
 ### What works on the dreamer
 

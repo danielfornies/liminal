@@ -173,6 +173,8 @@ export const createSharedUniforms = () => ({
      * front stands in the world, and how dark it is behind it, 0 while there is none.
      */
     u_followingDark: sharedVector4(new Vector4(1, 0, 0, 0)),
+    /** The one lamp gone dim (see `nodes/tiredLamp.ts`): where its light is, and how much of its glow is left. */
+    u_tiredLamp: sharedVector4(new Vector4(0, 1e6, 0, 1)),
     /** The colours of the great windows' glass, linear, six a palette: see `nodes/stainedLight.ts`. */
     u_windowPalettes: sharedArray(
         windowPaletteIds.flatMap((id) =>

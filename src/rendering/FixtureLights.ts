@@ -1,4 +1,4 @@
-import { PointLight, type Scene, type Vector3 } from 'three';
+import { Color, PointLight, type Scene, type Vector3 } from 'three';
 import { HeldSlots } from '../shared/heldSlots';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { clamp, smoothstep } from '../shared/math';
@@ -15,6 +15,12 @@ export type SwingOf = (hang: Hang) => Vec2;
 
 /** How far a fixture's point light reaches: brighter fixtures carry further. */
 export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixture.candela) * 3.6, 8, 24);
+
+/** What a moment does to a lamp at a point: how much of its light it gives, and how far it turns warm, from 0 to 1. */
+export type LampSway = { power: (position: Vec3) => number; warmth: (position: Vec3) => number };
+
+/** The colour a lamp turns towards as it warms, and how far it goes at most. */
+const warmLight = { color: new Color(0xffb765), most: 0.6 };
 
 /** A fixture in reach: how much of its light arrives, how far it reaches, and how it ranks for a point light. */
 type Candidate = { seed: number; weight: number; reach: number; score: number };
@@ -58,16 +64,10 @@ export class FixtureLights {
     }
 
     /**
-     * Lights the fixtures nearest `focus`, swinging those that hang as `swing` says; `power` scales each by
-     * where it hangs, as when the power fails.
+     * Lights the fixtures nearest `focus`, swinging those that hang as `swing` says; `sway` changes each by where
+     * it hangs, as when the power fails.
      */
-    update(
-        focus: Vector3,
-        fixtures: SeededFixture[],
-        seconds: number,
-        swing: SwingOf,
-        power?: (position: Vec3) => number,
-    ): void {
+    update(focus: Vector3, fixtures: SeededFixture[], seconds: number, swing: SwingOf, sway?: LampSway): void {
         const candidates = candidatesNear(focus, fixtures);
         const scores = new Map([...candidates].map(([fixture, { score }]) => [fixture, score]));
         const slots = this.slots.update(scores, seconds);
@@ -82,7 +82,8 @@ export class FixtureLights {
             const { hang } = fixture;
             light.position.set(...(hang ? swungPoint(fixture.position, hang.pivot, swing(hang)) : fixture.position));
             light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, candidate.seed));
-            const supply = power ? power(fixture.position) : 1;
+            if (sway) light.color.lerp(warmLight.color, warmLight.most * sway.warmth(fixture.position));
+            const supply = sway ? sway.power(fixture.position) : 1;
             const level = lightLevel(fixture.behavior, seconds, candidate.seed);
             light.intensity = fixture.candela * level * candidate.weight * slot.presence * supply;
             light.distance = candidate.reach * 1.4;

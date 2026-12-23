@@ -14,6 +14,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         view: 'away' as 'away' | 'near' | 'seen',
         offCentre: 0.6,
         place: spot as Standing | undefined,
+        bench: undefined as Standing | undefined,
         ahead: undefined as Standing | undefined,
         carved: [] as DreamerPose[],
         /** What it was last carved as, and how many thirds worn it came each time. */
@@ -38,6 +39,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
             isReady: (pose, state) => world.ready && world.carvedAs.includes(dreamerName(pose, state)),
             searchAhead: () => ({ advance: () => world.ahead }),
             find: (wish) => {
+                if (wish.where === 'beside') return world.bench;
+
                 world.wishes.push(wish);
                 return world.place;
             },
@@ -68,6 +71,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 moving: true,
                 running: false,
                 resting: false,
+                beside: false,
+                warmed: false,
                 yaw: 0,
                 ...state,
             });
@@ -391,5 +396,71 @@ describe('statueTrialOf', () => {
         expect(statueTrialOf('behind:4')).toBeUndefined();
         expect(statueTrialOf('dancing')).toBeUndefined();
         expect(statueTrialOf(null)).toBeUndefined();
+    });
+});
+
+describe('the empty place beside the statue', () => {
+    const seat = { hips: [0, 0.45, 10], yaw: 0, span: 0.9, posture: 'upright', backless: true, floor: 0 } as const;
+    const bench: Standing = {
+        feet: [-0.7, 0, 10],
+        turn: Math.PI,
+        seat: { takes: [{ ...seat, hips: [...seat.hips] }], free: { ...seat, hips: [0.5, 0.45, 10], span: 0.4 } },
+    };
+    const met = (): StatueMemory => ({ ...freshStatue(), behind: 1, last: 'passed', answers: { passed: 1 } });
+    const onBench = (memory = met()) => {
+        const all = hall(memory);
+        all.world.bench = bench;
+        return all;
+    };
+    const beside: Partial<StatueState> = { position: [0.3, 10], moving: false, resting: true, beside: true };
+
+    test('is offered only to someone who has met it', () => {
+        const { world, arrive } = onBench(freshStatue());
+        arrive();
+        expect(world.poses).toEqual(['waiting']);
+    });
+
+    test('takes the turn of an ordinary coming, and counts as one', () => {
+        const { world, statue, memory, run, arrive } = onBench();
+        arrive();
+        expect(statue.standing).toBe(bench);
+        expect(world.poses).toEqual(['sitting']);
+        world.view = 'seen';
+        run(1, { position: [0, 2] });
+        expect(memory.behind).toBe(2);
+    });
+
+    test('is joined by staying until the room warms, and then it goes on ahead and keeps no other place', () => {
+        const { world, memory, run, arrive, leave } = onBench();
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 8] });
+        run(18, beside);
+        run(1, { ...beside, warmed: true });
+        leave();
+        expect(memory).toMatchObject({ last: 'joined', nearness: 0, answers: { passed: 1, joined: 1 } });
+        arrive();
+        expect(world.poses).toEqual(['sitting', 'pointing']);
+        expect(world.changedInView).toBe(false);
+    });
+
+    test('may come again to someone who got up too soon', () => {
+        const { world, memory, run, arrive, leave } = onBench();
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 8] });
+        run(5, beside);
+        leave();
+        expect(memory.answers?.joined).toBeUndefined();
+        arrive();
+        expect(world.poses).toEqual(['sitting', 'sitting']);
+    });
+
+    test('never leaves someone sitting beside it, however long they look away', () => {
+        const { world, statue, run, arrive } = onBench();
+        arrive();
+        world.view = 'away';
+        run(statueConfig.leaves.unseen * 2, beside);
+        expect(statue.standing).toBe(bench);
     });
 });

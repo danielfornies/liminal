@@ -74,6 +74,7 @@ import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
+import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
 import type { PaintTable } from './PaintTable';
@@ -849,6 +850,7 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
 
     setupOutput(builder: NodeBuilder, outputNode: Node): Node {
         const output = nodeOf<'vec4'>(outputNode, 'The glow');
-        return super.setupOutput(builder, vec4(applyAtmosphericFog(this.shared, output.rgb, positionWorld), output.a));
+        const glow = output.rgb.mul(leftByTiredLamp(this.shared, positionWorld));
+        return super.setupOutput(builder, vec4(applyAtmosphericFog(this.shared, glow, positionWorld), output.a));
     }
 }

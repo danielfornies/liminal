@@ -4,7 +4,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
 {
   "-1,-3": {
     "archetype": "breakfastRoom",
-    "fingerprint": "50d789b2d8a3545c",
+    "fingerprint": "7048c959cbbdda72",
     "lights": 5,
     "triangles": 38172,
     "variant": 0,
@@ -12,7 +12,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-1": {
     "archetype": "hotelCorridor",
-    "fingerprint": "926af46fc65acf8d",
+    "fingerprint": "ff5d0db6f7cf86b9",
     "lights": 15,
     "triangles": 62030,
     "variant": 0,
@@ -20,7 +20,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-2": {
     "archetype": "lobby",
-    "fingerprint": "b0bd0cbbccd19acc",
+    "fingerprint": "a970be124d3de18e",
     "lights": 12,
     "triangles": 43284,
     "variant": 0,
@@ -44,7 +44,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "1,-2": {
     "archetype": "barLounge",
-    "fingerprint": "46706b2ccdd31c6",
+    "fingerprint": "109d8228783c5dd3",
     "lights": 3,
     "triangles": 34428,
     "variant": 0,

@@ -54,6 +54,7 @@ import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
@@ -61,7 +62,8 @@ import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
-import { clamp, dampFactor } from './shared/math';
+import { distanceBetween } from './shared/geometry';
+import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
@@ -91,6 +93,7 @@ import { Prompt } from './ui/Prompt';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
+import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
@@ -108,13 +111,16 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
-import { mayStand, placeForStatue, type StatueWorld, type WayOn } from './world/statuePlaces';
+import { isBeside, mayStand, placeForStatue, type StatueWorld, seatsLeft, type WayOn } from './world/statuePlaces';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
+
+/** What the light of a room is multiplied by once it has warmed round someone beside the statue. */
+const companyTint = [1.12, 1.01, 0.83] as const;
 
 /** A fixed camera for screenshots and tests, skipping the title screen. Angles in radians. */
 /** A pinned camera: where the player stands, on a floor `height` above the ground there, and where they look. */
@@ -280,6 +286,12 @@ export class App {
     private readonly statueMemory: StatueMemory;
     private readonly statue: DreamerStatue;
     private readonly statueFigure: StatueFigure;
+    /** How the room answers someone sitting beside it, the lamp dim until then, and how much sound is left. */
+    private readonly company = new Company();
+    private readonly tiredLamp: TiredLamp;
+    /** The bench whose lamp was last chosen. */
+    private dimmedFor?: Standing;
+    private soundLeft = 1;
     /** The dead ends' doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -430,6 +442,7 @@ export class App {
             (pose, state) => this.streamer.carveStatue(pose, state),
             (mesh) => this.shaders.warm(mesh),
         );
+        this.tiredLamp = new TiredLamp(this.shared);
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
         this.statue = this.createStatue(options.statue);
         this.bindEvents();
@@ -484,6 +497,7 @@ export class App {
     /** The comings and goings of the statue, stood where nobody looks on the floors of the built chunks. */
     private createStatue(trial?: StatueTrial): DreamerStatue {
         const world: StatueWorld = {
+            couldBeSeen: (standing) => this.couldBeSeen(standing),
             physics: this.physics,
             around: (position: Vec2) => this.streamer.around(position),
             builtZone: (coordinates: ChunkCoordinates) =>
@@ -839,7 +853,7 @@ export class App {
         this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
-        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream);
+        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.company.holds);
         this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
         this.wade(deltaSeconds);
@@ -913,16 +927,17 @@ export class App {
             wind: sky.traits.wind,
         };
         const swing = (hang: Hang) => swingTilt(hang, weather, this.atmosphere.windAt([hang.pivot[0], hang.pivot[2]]));
-        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, (position) =>
-            this.powerAt(position),
-        );
+        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, {
+            power: (position) => this.powerAt(position) * this.liftAt(position),
+            warmth: (position) => this.warmthAt(position),
+        });
         this.lightSpots = () =>
             this.spotLights.update(
                 this.camera.position,
                 spots,
                 this.seconds,
                 swing,
-                (position) => this.uneaseEffects.power * this.suppliedAt(position),
+                (position) => this.uneaseEffects.power * this.suppliedAt(position) * this.liftAt(position),
             );
         this.lightSpots();
     }
@@ -949,7 +964,7 @@ export class App {
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
             // A room's sheen is kept, and the statue is not.
-            this.statueFigure.without(draw);
+            this.statueFigure.without(() => this.tiredLamp.without(draw));
         });
         this.lightSpots();
         this.shared.u_contactStrength.value = contact;
@@ -1023,7 +1038,8 @@ export class App {
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity * this.mirrorPresence);
         // When the lamps fail, the light they spread in the room goes with them.
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
-        const [r, g, b] = this.atmosphere.tint;
+        const warmed = this.company.warmth;
+        const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
         this.post.render({
             seconds: this.seconds,
             tint: [r * dimmed, g * dimmed, b * dimmed],
@@ -1136,7 +1152,10 @@ export class App {
             eye,
             [look.x, look.y, look.z],
             feet,
-            nearby.flatMap((chunk) => chunk.seats).filter((seat) => seat !== this.statue.standing?.seat),
+            seatsLeft(
+                nearby.flatMap((chunk) => chunk.seats),
+                this.statue.standing?.seat,
+            ),
         );
         if (aimed && !this.physics.isAnyBlocked(approachTo(aimed.seat, body), feet)) return { kind: 'seat', aimed };
 
@@ -1510,6 +1529,7 @@ export class App {
             pressure,
             haunted: isHaunted(this.layout.seed, here, pressure),
             active: this.outInTheDream,
+            held: this.company.holds,
             moving: this.player.speed > 0.4,
             running: this.player.speed > dreamerConfig.rushingSpeed,
             resting: this.repose !== undefined,
@@ -1623,6 +1643,14 @@ export class App {
 
     /** Lets the statue come, watch or go, as the player walks. */
     private moveStatue(deltaSeconds: number, position: Vec2): void {
+        const beside = this.sitsBeside;
+        if (this.outInTheDream) {
+            const quiet = this.repose?.settled === true && this.unease.playing === undefined;
+            this.company.update({ deltaSeconds, position, beside, quiet });
+            this.tireLamp(deltaSeconds);
+            this.warmSound();
+            this.shared.u_lightFieldStrength.value = 1 + statueConfig.beside.fuller * this.company.warmth;
+        }
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
@@ -1634,16 +1662,89 @@ export class App {
             running: this.player.speed > dreamerConfig.rushingSpeed,
             speed: this.player.speed,
             resting: this.repose !== undefined,
+            beside,
+            warmed: this.company.isWarmed,
             yaw: this.player.yaw,
         });
     }
 
-    /** The statue is stone: it stops a body, but never where one could not walk round it. On a seat, the seat does. */
+    /** Whether the player sits, or is sitting down, in the place the statue left free beside it. */
+    private get sitsBeside(): boolean {
+        const { repose } = this;
+        const { standing } = this.statue;
+        if (!repose || repose.rising || !standing) return false;
+
+        const [x, , z] = repose.rest.eye;
+        return isBeside(standing, [x, z]);
+    }
+
+    /** Turns a lamp near an empty place down out of sight, and lets it come on as the room warms. */
+    private tireLamp(deltaSeconds: number): void {
+        const { standing } = this.statue;
+        const free = standing?.seat?.free;
+        if (free && standing !== this.dimmedFor) {
+            this.dimmedFor = standing;
+            // From before the bench, whose own box would stand in the way.
+            const at: Vec2 = [free.hips[0] + Math.sin(standing.turn), free.hips[2] + Math.cos(standing.turn)];
+            const fixtures = this.lampsAround(at).fixtures.map(({ fixture }) => fixture);
+            const seat = { hips: free.hips, yaw: standing.turn + Math.PI };
+            this.tiredLamp.choose(lampOver(fixtures, seat, (lamp) => this.inSight(at, lamp, free.floor)));
+        }
+        this.tiredLamp.update({
+            deltaSeconds,
+            tired: !!free && !this.company.isWarmed,
+            unseen: (lamp) => this.isOutOfSight(lamp),
+            warmth: this.company.warmth,
+        });
+    }
+
+    /** Whether a point is well out of the player's view, or behind walls. */
+    private isOutOfSight([x, y, z]: Vec3): boolean {
+        const { position } = this.camera;
+        const away = new Vector3(x, y, z).sub(position);
+        if (away.angleTo(this.camera.getWorldDirection(this.lookDirection)) > 1.35) return true;
+
+        return this.isHiddenByWalls([x, this.player.position.y, z]);
+    }
+
+    /** Draws the place's sound back as far as the room has warmed. */
+    private warmSound(): void {
+        const { warmth } = this.company;
+        this.audio.spared = warmth > 0;
+        const soundLeft = lerp(1, statueConfig.beside.quiet, warmth);
+        if (Math.abs(soundLeft - this.soundLeft) < 0.02 && (warmth > 0 || this.soundLeft === 1)) return;
+
+        this.soundLeft = soundLeft;
+        this.audio.hush(soundLeft, 1);
+    }
+
+    /** How far a lamp at `position` has turned warm, from 0 to 1, for someone sitting beside the statue. */
+    private warmthAt([x, , z]: Vec3): number {
+        const { place, warmth } = this.company;
+        if (!place || warmth === 0) return 0;
+
+        const { lampsWithin } = statueConfig.beside;
+        return warmth * smoothstep(lampsWithin, lampsWithin / 2, distanceBetween(place, [x, z]));
+    }
+
+    /** How much more light a lamp at `position` gives as the room warms, or less, if it is the one gone dim. */
+    private liftAt(position: Vec3): number {
+        return this.tiredLamp.levelAt(position) * (1 + statueConfig.beside.brighter * this.warmthAt(position));
+    }
+
+    /**
+     * The statue is stone: it stops a body, but never where one could not walk round it. On a seat, the seat does,
+     * and, where the player may come to sit beside it, its knees.
+     */
     private statueColliders(): Collider[] {
         const standing = this.statue?.standing;
-        if (!standing || standing.seat) return [];
+        if (!standing || (standing.seat && !standing.seat.free)) return [];
 
         const [x, bottom, z] = standing.feet;
+        if (standing.seat) {
+            const knees: Vec2 = [x + Math.sin(standing.turn) * 0.45, z + Math.cos(standing.turn) * 0.45];
+            return [{ shape: 'circle', center: knees, radius: 0.25, bottom, top: bottom + 0.6 }];
+        }
         return [{ shape: 'circle', center: [x, z], radius: 0.3, bottom, top: bottom + 1.9 }];
     }
 

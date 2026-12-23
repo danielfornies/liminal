@@ -168,6 +168,8 @@ export class AudioEngine {
     private beds?: Map<SoundBed, GainNode>;
     /** What drains out when the place falls silent: every bed, the room tone and the music. */
     private readonly hushes: GainNode[] = [];
+    /** Whether the place keeps its distant noises to itself for now: whatever slams, drips or falls far off. */
+    spared = false;
     /** Each bed's level as the weather moves it, after the zone's own level. */
     private readonly bedScales = new Map<SoundBed, GainNode>();
     /** The walls the club's beat passes through before it reaches the ears. */
@@ -518,7 +520,7 @@ export class AudioEngine {
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [
-            { key: 'event', voice: anyDistantEvent, perSecond: eventsPerMinute / 60 },
+            { key: 'event', voice: anyDistantEvent, perSecond: this.spared ? 0 : eventsPerMinute / 60 },
             ...bedAccents.map(({ bed, voice, perSecond }) => ({
                 key: bed,
                 voice,

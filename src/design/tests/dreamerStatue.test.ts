@@ -142,6 +142,7 @@ describe('how the dream ends with the statue', () => {
         expect(isEstranged(answered('fled', 'passed'))).toBe(true);
         expect(isEstranged(answered('fled'))).toBe(false);
         expect(isEstranged(answered('approached', 'fled'))).toBe(false);
+        expect(isEstranged(answered('fled', 'fled', 'joined'))).toBe(false);
         expect(isEstranged(answered('passed', 'stared', 'passed'))).toBe(false);
         expect(isEstranged(freshStatue())).toBe(false);
     });

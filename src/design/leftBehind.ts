@@ -967,6 +967,7 @@ const leaveOn = (
             thing,
             random,
         );
+        if (surface.kind === 'seat') context.strewSeat([at[0], center[1], at[1]]);
         const tones: Partial<Record<SmallThing, Tone>> = thingTones;
         const tone = tones[thing];
         if (tone) context.addLesserSight(at, reach, tone, { kind: 'thing', id: thing });

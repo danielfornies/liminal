@@ -211,7 +211,7 @@ export type SeatPosture = 'upright' | 'reclined';
  * Somewhere to sit. `hips` is the middle of where one sits, on the seat; a bench or a sofa lets one sit
  * anywhere up to `span` metres either side of it, across the way it faces. `yaw` is the way the sitter
  * looks (0 looks down -z); a `backless` seat, such as a bench, may be sat on facing either way. `floor` is
- * the height of the floor it stands on, where one sits down from.
+ * the height of the floor it stands on, where one sits down from. `strewn` is where things were left lying on it.
  */
 export type Seat = {
     hips: Vec3;
@@ -220,6 +220,7 @@ export type Seat = {
     posture: SeatPosture;
     backless: boolean;
     floor: number;
+    strewn?: readonly Vec2[];
 };
 
 /** A guard to lean on: the line `from`–`to` along its top at `top`, over a floor at `floor`. */
