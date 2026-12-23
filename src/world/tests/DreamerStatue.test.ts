@@ -90,8 +90,12 @@ describe('the comings and goings of the statue', () => {
         const { statue, run } = hall(freshStatue(), 0);
         run(statueConfig.settleSeconds - 1);
         expect(statue.standing).toBeUndefined();
-        run(70);
-        expect(statue.standing).toBeDefined();
+        // It may have come and, never seen, gone again by the end of the longest wait.
+        const came = Array.from({ length: 70 }, () => {
+            run(1);
+            return statue.standing !== undefined;
+        });
+        expect(came).toContain(true);
     });
 
     test('comes only unseen, once carved, and while nothing else goes on', () => {
