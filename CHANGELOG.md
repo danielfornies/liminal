@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 10:15
+
+- Five rooms that had gone missing can be found again: a lap pool between two rows of columns in the baths, a narrow crawl through the caves, a garden of balanced rock spires in the desert, and a lecture theatre and a planted court under a skylight in the concrete halls.
+
 ## 23 December 2026, 09:50
 
 - The curated world has one more room before its exit: a small washroom you have to walk through. Take a moment at the mirror.
