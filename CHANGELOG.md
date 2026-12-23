@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 09:50
+
+- The curated world has one more room before its exit: a small washroom you have to walk through. Take a moment at the mirror.
+
 ## 23 December 2026, 09:35
 
 - What you stare at stays with you now. Look at something for long enough, and it may be waiting in a room further on, not quite as it was.
