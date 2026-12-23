@@ -250,7 +250,7 @@ const inGap = (angle: number, gap: RoundRoomGap, margin: number): boolean => {
     return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
 };
 
-const rotunda: Archetype = {
+const domedRotunda: Archetype = {
     zone: 'spa',
     label: 'Domed rotunda',
     takesStairs: false,
@@ -301,6 +301,6 @@ export const spaArchetypes = {
     colonnade,
     plungeBaths,
     fountainHall,
-    rotunda,
+    domedRotunda,
     ...spaPlaceArchetypes,
 } satisfies Record<string, Archetype>;

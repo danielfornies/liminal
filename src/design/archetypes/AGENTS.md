@@ -713,7 +713,7 @@ catacombs' burial passage.
   archetype furnishes `plan.rooms` and lights `plan.corridors`.
 - **Galleries and decks**: the ballroom gallery (hotel) and gallery atrium (concrete halls) ring tall halls
   with balconies. Deck access (night streets) and tenement decks (back alleys) stack walkways along a block.
-- **Beyond the box**: the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda
+- **Beyond the box**: the abyss, the monolith stair and the curved gallery (concrete halls), the domed rotunda
   (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel),
   the helix ramp (car park), subway stairs (back alleys), the overpass (night streets), the stepwell (desert),
   and the void crossing and stair canyon (megastructure).

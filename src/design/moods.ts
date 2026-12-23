@@ -166,6 +166,7 @@ export const moodConfig = {
         serene: [
             'grandPool',
             'rotunda',
+            'domedRotunda',
             'restGallery',
             'lakeSauna',
             'coolingTerrace',
