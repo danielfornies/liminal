@@ -40,7 +40,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
  * megastructure, a retail park, fairgrounds by day, at dusk and at night, a cathedral and its graves, golden
- * spires, hell, the clubs, a school, the galleries) one after the
+ * spires, hell, the clubs, a school, the galleries, the far north) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -89,7 +89,7 @@ export const regionConfig = {
         land: {
             weight: 1.9,
             zones: { field: 2, desert: 1.6, forest: 2.2, canyon: 1.2 },
-            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5 },
+            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5 },
         },
         megastructure: {
             weight: 1.6,
@@ -127,7 +127,16 @@ export const regionConfig = {
         depths: {
             weight: 1.5,
             zones: { canyon: 3, cave: 3.2, desert: 0.6 },
-            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5, hell: 0.4 },
+            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5, hell: 0.4, winter: 0.4 },
+        },
+        /**
+         * The far north: snow over dead woods, crags and frozen rivers, the caves of ice under it, and now and then
+         * a sauna's warmth or a door into the tiled dream.
+         */
+        frozen: {
+            weight: 1.6,
+            zones: { winter: 4, forest: 1, cave: 0.8 },
+            pockets: { cave: 0.8, winter: 0.5, sauna: 0.6, poolrooms: 0.4, cemetery: 0.4 },
         },
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
@@ -226,6 +235,12 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'canyon|desert': { wide: 0.55, open: 0.25, wall: 0.2 },
     'canyon|field': { wide: 0.5, open: 0.2, wall: 0.3 },
     'cave|forest': { wide: 0.75, wall: 0.25 },
+    'forest|winter': { open: 0.88, wide: 0.12 },
+    'field|winter': { open: 0.8, wide: 0.2 },
+    'desert|winter': { open: 0.7, wide: 0.3 },
+    'canyon|winter': { wide: 0.5, open: 0.2, wall: 0.3 },
+    'cave|winter': { wide: 0.72, door: 0.08, wall: 0.2 },
+    'cemetery|winter': { open: 0.6, wide: 0.25, wall: 0.15 },
     'canyon|forest': { wide: 0.45, open: 0.15, wall: 0.4 },
     'canyon|cave': { wide: 0.55, door: 0.25, wall: 0.2 },
     'cave|nightPools': { wide: 0.45, door: 0.35, wall: 0.2 },

@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { type Cave, type CaveSpace, carveCave, type RockSpot } from '../../construction/elements/caveHollow';
 import { addDescendingShaft } from '../../construction/elements/descent';
+import { addIcicles } from '../../construction/elements/ice';
 import { addBulb } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { addPathGuard, addSlab } from '../../construction/elements/organic';
@@ -14,6 +15,7 @@ import {
     rectKeepout,
 } from '../../construction/elements/rock';
 import { paintRock } from '../../construction/elements/rockArt';
+import { addSnowdrift } from '../../construction/elements/snowpack';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addFern } from '../../construction/props/forestProps';
 import {
@@ -44,6 +46,7 @@ import {
     type CrystalKind,
     type TimberState,
 } from '../../construction/props/rockProps';
+import { addFrozenBlock, frozenThings } from '../../construction/props/winterProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rockPictureCells } from '../../materials/wallSheets';
@@ -67,6 +70,7 @@ import {
     fixtureState,
     layTrails,
     preferredAxis,
+    randomTurns,
     type Trail,
 } from './recipes';
 
@@ -134,8 +138,13 @@ const paintedByHand = (context: ChunkContext, cave: Cave): void => {
  * Hollows the chunk out of the zone's rock round `spaces`, as `rugged` as `CaveOptions` says, now and then
  * with pictures painted on its walls.
  */
-export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[], rugged = 1): Cave => {
-    const cave = carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike, rugged });
+export const hollow = (
+    context: ChunkContext,
+    spaces: readonly CaveSpace[],
+    rugged = 1,
+    materials: readonly MaterialKey[] = stoneOf(context),
+): Cave => {
+    const cave = carveCave(context, { spaces, materials, joins: hollowedAlike, rugged });
     paintedByHand(context, cave);
     return cave;
 };
@@ -1439,6 +1448,76 @@ const piercedRoof: Archetype = {
     },
 };
 
+/**
+ * A cave melted through old ice: blue walls with a day long gone still in them, a frozen lake for a floor, icicles
+ * off the roof, drifts blown in at the mouths, and now and then something held in a block that did not melt.
+ */
+const iceCave: Archetype = {
+    zone: 'cave',
+    label: 'Ice cave',
+    weight: 1.1,
+    build: (context) => {
+        const { random, size, placement, mesh } = context;
+        const roof = random.range(4.8, 8);
+        context.raiseCeiling(roof + 1.2);
+        const hub = hubOf(context, 1.5);
+        const trails = layTrails(context, hub, 0.9);
+        const cave = hollow(
+            context,
+            [
+                ...chamberWithPassages(context, { hub, trails, roof, half: 1.5, passageRoof: random.range(2.9, 3.8) }),
+                ...pillars(context, random.integer(0, 2)),
+            ],
+            0.6,
+            ['crevasseIce', 'crevasseIce', 'fallIceDeep'],
+        );
+        const lake = ragged(context, hub, [random.range(3, 4.4), random.range(2.4, 3.6)], {
+            turn: random.range(0, Math.PI),
+        });
+        mesh.polygon('blackIce', lake, 0.012, 'up');
+        for (let row = random.integer(16, 26); row > 0; row--) {
+            const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+            const top = cave.roofAt(at);
+            if (top === undefined || top < 2.6) continue;
+
+            const [dx, dz] = [random.range(-0.45, 0.45), random.range(-0.45, 0.45)];
+            addIcicles(
+                context,
+                [at[0] - dx, top + 0.12, at[1] - dz],
+                [at[0] + dx, top + 0.12, at[1] + dz],
+                Math.min(random.range(0.5, 1.8), top - 2.2),
+                9,
+            );
+        }
+        for (const { position, normal } of cave.wallSpots(random.integer(3, 5), [0.6, 2.4])) {
+            const [x, y, z] = position;
+            context.addLight([x + normal[0] * 0.7, y, z + normal[2] * 0.7], {
+                color: 0x56c4ff,
+                candela: random.range(3, 6),
+                behavior: { kind: 'pulse', periodSeconds: random.range(9, 16), minimum: 0.6 },
+            });
+        }
+        for (const { side, points } of trails)
+            if (random.chance(0.6))
+                addSnowdrift(context, points[1] ?? hub, {
+                    width: 1.3,
+                    reach: 1.6,
+                    height: 0.12,
+                    yaw: side === 'n' || side === 's' ? 0 : Math.PI / 2,
+                });
+        if (random.chance(0.45))
+            for (let attempt = 0; attempt < 12; attempt++) {
+                const at: Vec2 = [random.range(4, size - 4), random.range(4, size - 4)];
+                if ((cave.roofAt(at) ?? 0) < 3.2 || !placement.claim(rectAround(at, 1.2))) continue;
+
+                addFrozenBlock(context, { position: at, turns: randomTurns(random) }, random.pick(frozenThings));
+                break;
+            }
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(2, 5) });
+        if (random.chance(0.4)) lampAlong(context, trails);
+    },
+};
+
 export const caveArchetypes = {
     cavern,
     caveCrawlway,
@@ -1452,4 +1531,5 @@ export const caveArchetypes = {
     batDome,
     flowstoneTerraces,
     piercedRoof,
+    iceCave,
 } satisfies Record<string, Archetype>;

@@ -166,6 +166,12 @@ const pointAlong = ({ from, to }: NearEdge, along: number): Vec2 => [
     lerp(from[1], to[1], along / size),
 ];
 
+/** How high the ridge along the edge `key` stands between the two rooms, before it runs down to its ends. */
+export const ridgeHeightOf = (seed: number, key: string, between: readonly [ChunkRecord, ChunkRecord]): number => {
+    const [least, most] = between.flatMap(({ zone }) => zones[zone].form?.crags ?? [])[0]?.height ?? stackHeight;
+    return least + (most - least) * hashUnit(hash(seed, key, 'crag'), 1) ** 1.4;
+};
+
 /** The ridges along one closed edge, and the way through them where the edge has a gap. */
 const raiseEdge = (
     seed: number,
@@ -176,9 +182,8 @@ const raiseEdge = (
     if (shape.kind === 'open' || !edge.between.some(standsInCrags)) return { ridges: [], tunnels: [] };
 
     const roll = (draw: number) => hashUnit(hash(seed, edge.key, 'crag'), draw);
-    const [least, most] = edge.between.flatMap(({ zone }) => zones[zone].form?.crags ?? [])[0]?.height ?? stackHeight;
     const radius = within(ridgeRadius, roll(0));
-    const height = least + (most - least) * roll(1) ** 1.4;
+    const height = ridgeHeightOf(seed, edge.key, edge.between);
     const ends: Vec2 = [endShare(edge, edge.from, edges), endShare(edge, edge.to, edges)];
     const whole: Ridge = { from: edge.from, to: edge.to, radius, height, ends };
     if (shape.kind === 'wall') return { ridges: [whole], tunnels: [] };
@@ -566,6 +571,14 @@ const surveyOf = (columns: Columns, { count, cell }: { count: number; cell: numb
 /** The furthest beyond its foot that rock leans out at body height, in metres. */
 const overhang = 1.5;
 
+/** The corners of a square round a cell, in cells from its middle. */
+const besideCell: readonly Vec2[] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+];
+
 /** Stops bodies wherever the rock stands at their height, and keeps things off the ground there. */
 const stopAtCrags = (context: ChunkContext, field: Field, { foot, ground }: Survey) => {
     const step = 0.25;
@@ -586,7 +599,12 @@ const stopAtCrags = (context: ChunkContext, field: Field, { foot, ground }: Surv
 
         const [x, z] = middleOf(index);
         const floor = ground(x, z);
-        return [0.1, 0.8, heartHigh + 0.2].every((up) => field(x, floor + up, z) < -0.3 * caution);
+        // The rock is meshed coarsely, and dips in between: round the cell too it must be well inside.
+        return [0.1, 0.8, heartHigh + 0.2].every(
+            (up) =>
+                field(x, floor + up, z) < -0.3 * caution &&
+                besideCell.every(([dx, dz]) => field(x + dx * step, floor + up, z + dz * step) < -0.2 * caution),
+        );
     });
     const runsOf = (cells: readonly boolean[]): Rect[] =>
         mergeRuns((i, j) => i >= 0 && j >= 0 && i < count && j < count && cells[j * count + i], count, step);
@@ -666,12 +684,13 @@ export type CrownPlanting = { trees: number; height: Vec2 };
 
 /**
  * Conifers rooted on the ledges and crowns of the crags, out of anyone's reach, and ferns hanging off the lower
- * ones, from a stream of their own.
+ * ones, from a stream of their own. In the winter half of them are dead, the birches bare, and no fern lives.
  */
 export const plantCrags = (context: ChunkContext, crags: Crags, { trees, height }: CrownPlanting): void => {
     const { coordinates, record, worldSeed } = context.info;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'crownWood'));
     const taken: Vec2[] = [];
+    const wintry = record.zone === 'winter';
     context.withRandom(random, () =>
         context.outOfReach(() => {
             for (let attempt = 0; attempt < trees * 9 && taken.length < trees; attempt++) {
@@ -704,14 +723,16 @@ export const plantCrags = (context: ChunkContext, crags: Crags, { trees, height 
                         decay: 'whole',
                     },
                     {
-                        kind: random.weighted({ conifer: 5, dead: 0.7, birch: 0.8 }),
+                        kind: random.weighted(
+                            wintry ? { conifer: 3, dead: 3, birch: 1.6 } : { conifer: 5, dead: 0.7, birch: 0.8 },
+                        ),
                         girth: random.range(0.1, 0.2),
                         height: random.range(height[0], height[1]),
-                        bare: false,
+                        bare: wintry,
                     },
                 );
             }
-            for (let fern = 0; fern < trees * 3; fern++) {
+            for (let fern = 0; !wintry && fern < trees * 3; fern++) {
                 const point: Vec2 = [random.range(0.4, size - 0.4), random.range(0.4, size - 0.4)];
                 const top = crags.blocksAt(point) ? crags.topAt(point) : undefined;
                 if (top === undefined || top - context.groundHeight(point) > 7) continue;

@@ -132,6 +132,9 @@ Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in
 hems brightest, rays shimmering up through them, brightening and dying away stretch by stretch. It
 reads its strength from the sky's map, so it fades in and out at the borders of the place.
 
+The barren winter's aurora is another (`polarAurora`): green curtains hemmed in violet, shown only as brightly as the
+weather's `aurora` (`u_polarAurora`), so it comes and goes with the `northernLights`.
+
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
 `types/zones.ts`). The pool halls sink into olive-green in their corners, and the night pools into olive murk.
 A wing done out in another finish may carry its own grade, and the air blends it through the doorways like any
@@ -402,11 +405,15 @@ and showers come and go with it:
     it sideways, harder in a gale (`gustCarry`).
   - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
     leaves tumble across the fields and the fairs by day and at dusk.
+  - Snow falls in flakes that tumble and wander, driven flat across the view in a blizzard, and spindrift smokes along
+    the ground in the gusts.
   - Thistledown and grass seed hang over the forest, the fields, the fair and the overgrown park. Fireflies blink in the forest.
   - Warm vapour hangs in the baths, the sewers and the smoky arcade, and drops fall from the damp ceilings
     of the caves, the sewers, the baths and the car park.
   - Nothing is drawn close enough to the eye to smear across it.
-- **Cover**: rain and blown sand keep to the open air. A map of the highest thing over each patch of ground
+- **Crows** (`weather/CrowFlight.ts`) wheel a little way off wherever snow lies, one draw of a dozen birds moved in the
+  shader. In a blizzard they are down in the trees.
+- **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
   depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way

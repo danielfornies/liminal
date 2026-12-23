@@ -258,6 +258,15 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'tufts', tuft: 'grassTuft', odds: 0.6 },
         left('log', 'stump', 'fern', 'toadstools', 'boughs'),
     ],
+    // Snow blown in over the sill and trodden further, frost still lying on it.
+    winter: [
+        { ...drifted('winterSnowFringe'), odds: 4.5 },
+        { by: 'tracks', print: 'winterSnow', odds: 2.5 },
+        { by: 'puddles', odds: 1.2 },
+        { by: 'bits', bits: ['winterSnow', 'fallIce'], odds: 0.8 },
+        left('sled', 'snowshoes', 'log', 'boughs', 'stones'),
+        dropped('can', 'mug', 'candle'),
+    ],
     canyon: [
         { ...drifted('canyonSandFringe'), odds: 3 },
         dusty('canyonSand'),

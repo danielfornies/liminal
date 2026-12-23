@@ -106,6 +106,8 @@ Past the built chunks, the world goes on in rough stand-ins out to the quality p
 - its ceiling and roof indoors;
 - its edge walls round their openings.
 
+Where edges close on rock (`form.crags`) it draws their ridges, so the horizon is jagged rather than boxed.
+
 It has no room, no props and no lamps: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
@@ -424,7 +426,7 @@ Open land of a zone with `form.crags`, as the forest is, has living rock where i
 - a ridge runs along each closed edge, split by a cleft or pierced by an arch at its gap, and now and then a stack
   stands at a corner where all four edges are open;
 - a room may fill itself with rock round its ways (`mass`), tunnel through it (`tunnels`) and stand stacks of its own;
-- `plantCrags` roots conifers and ferns on the crowns, out of reach.
+- `plantCrags` roots conifers and ferns on the crowns, out of reach, and in the winter dead trees and bare birches.
 
 **Rock near a border is made from the edges alone**, never from the room, so the chunks either side raise the same
 rock and their meshes meet. `GroundInfo.corners` gives a chunk the edges beyond its corners for this. A room's own
@@ -433,6 +435,14 @@ rock gives way before an open side, so keep its tunnels clear of there: thin roc
 
 The ground of a room takes a shape of its own from `shapeGround` (`elements/relief.ts`): mounds, hollows, banks
 along ways. It settles back to the land at the border. Shape it before the trails' props, and raise crags after it.
+
+**Keep a hole in the floor at least 4 m from an open border**, or the ground there, which must meet the land next door,
+stands above the hole's level rim and shows its bare edge (`borderMeters` in `terrain.ts`).
+
+Snow and ice have pieces of their own: `elements/snowpack.ts` lays a blanket of snow on a roof or a stack and heaps
+drifts against what stands in the wind, and `elements/ice.ts` lays frozen rivers and lakes, hangs icicles, freezes a
+waterfall to a crag and opens a window of ice in the floor. Snow lying on everything else is the shader's work
+(`materials/AGENTS.md` § Snow).
 
 Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 

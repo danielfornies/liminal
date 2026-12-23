@@ -75,6 +75,15 @@ const sources = {
         freesound('HenKonen', 682128, '10938187', 'Footsteps Grass', { takes: 7 }),
         freesound('Adielees9', 331167, '4800355', 'Grass_Footsteps', { takes: 7 }),
     ],
+    snow: [
+        freesound('mshahen', 559459, '2679905', 'Footsteps or Walking in Hard Crunchy Snow', { takes: 9 }),
+        freesound('Nox_Sound', 613849, '9250976', 'Footsteps_Mountain_Boots_Snow_Walk_Mono.wav', { takes: 7 }),
+    ],
+    ice: [
+        freesound('kyles', 452229, '612689', 'footsteps ice snow melted surface lake ice crushing cracking wet.flac', {
+            takes: 12,
+        }),
+    ],
     wading: [
         freesound('ryansitz', 342932, '5800259', 'Wading in Shallow Water.wav', { takes: 10, rise: 14 }),
         freesound('ChristopherJngs', 861369, '8154783', 'Splashing Footsteps Shallow Water', { takes: 6, rise: 14 }),

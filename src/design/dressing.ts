@@ -117,6 +117,11 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         furniture: { chance: 0.1, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.05,
     },
+    winter: {
+        art: { chance: 0.14, scales: { large: 2, colossal: 1.5 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 1, neglected: true },
+        tableau: 0.05,
+    },
     megastructure: { art: { chance: 0.12, scales: { large: 1, colossal: 3 } } },
     // White statues standing among the flowers, now and then as big as the hill.
     meadow: { art: { chance: 0.14, scales: { large: 2, colossal: 1 } }, tableau: 0.03 },
@@ -230,6 +235,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     field: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
+    winter: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     canyon: { pools: [{ chance: 0.05, pool: 'dreamlike', most: 1, neglected: true }] },
     megablock: {
         pools: [
@@ -530,6 +536,7 @@ const beastOdds: Partial<Record<ZoneId, number>> = {
     field: 0.34,
     desert: 0.32,
     canyon: 0.3,
+    winter: 0.2,
     cave: 0.3,
     cemetery: 0.22,
     ghostPark: 0.25,

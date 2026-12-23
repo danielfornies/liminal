@@ -134,6 +134,7 @@ const furniture = {
         table: { ...homely.table, tube: 1 },
     },
     forest: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
+    winter: { ...rustic, bench: { log: 1 }, woods: ['plankOld', 'cabinLog'] },
     cemetery: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
     fair: { ...rustic, bench: { park: 3, slats: 1 }, woods: ['plankOld', 'teak'], chair: { rustic: 1, stacking: 1 } },
     ghostPark: { ...rustic, bench: { park: 3, slats: 1 }, woods: ['plankOld'], chair: { rustic: 1, stacking: 1 } },

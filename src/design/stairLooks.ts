@@ -901,6 +901,15 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
         },
         { material: 'mossStone', finish: { form: 'hewn' }, guard: timber('plankOld') },
     ],
+    winter: [
+        {
+            material: 'plankOld',
+            finish: { form: 'slatted', trim: 'cabinLog' },
+            guard: timber('cabinLog'),
+            weight: 2,
+        },
+        { material: 'frostRock', finish: { form: 'hewn' }, guard: timber('plankOld') },
+    ],
     field: [
         { material: 'concrete', finish: { form: 'block' }, guard: timber('bleachedWood') },
         {

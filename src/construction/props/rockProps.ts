@@ -77,7 +77,7 @@ const drawBoulderDetail = (context: ChunkContext, [x, z]: Vec2, radius: number, 
         const { random, mesh } = context;
         const ground = context.groundHeight([x, z]);
         const layered = material.startsWith('canyon') || material === 'caveLimestone';
-        const mossy = !layered && !material.startsWith('cave');
+        const mossy = !layered && !material.startsWith('cave') && !material.startsWith('frost');
         for (let pebble = random.integer(3, 6) + Math.round(radius * 3); pebble > 0; pebble--) {
             const angle = random.range(0, Math.PI * 2);
             const reach = radius * random.range(1.05, 1.9);

@@ -15,11 +15,14 @@ export const particleKinds = [
     'drips',
     'veils',
     'embers',
+    'snow',
+    'spindrift',
 ] as const;
 /**
  * What drifts in the air around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
  * carried on the wind, fireflies, thistledown and grass seed, a humid vapour hanging in warm halls, drops
- * falling from a damp ceiling, veils of fine dust dragged along open ground, or sparks rising off fires.
+ * falling from a damp ceiling, veils of fine dust dragged along open ground, sparks rising off fires, falling
+ * snow, or spindrift, the lying snow a wind drags along the ground.
  */
 export type ParticleKind = (typeof particleKinds)[number];
 
@@ -90,6 +93,16 @@ export type Atmosphere = {
      * the place (`rendering/SkyDome.ts`). Left out, there is none.
      */
     aurora?: number;
+    /**
+     * How bright an aurora of the far north hangs in the sky, from 0 to 1, green at its hems and violet above, on
+     * the nights the weather lets it (`WeatherTraits.aurora`). Left out, there is none.
+     */
+    polarAurora?: number;
+    /**
+     * How much snow lies on whatever faces the sky there, from 0 to 1 (`materials/nodes/snowCover.ts`). It thins
+     * out across the border into the next place. Left out, there is none.
+     */
+    snowCover?: number;
     /**
      * How far the sun comes out now and then, from 0 to 1, over a place dimmer than the day: it lights the ground
      * in patches and stands in beams for half a minute (`rendering/weather/sunBreaks.ts`). Left out, it never does.

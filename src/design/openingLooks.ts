@@ -57,6 +57,7 @@ const openings = {
     desert: { style: 'stone', casing: 'sandstone', frames: ['sandstone'] },
     furnitureStore: { style: 'steel', casing: 'frame', frames: ['frame', 'metalPaint'] },
     forest: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
+    winter: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     cemetery: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     fair: { style: 'timber', casing: 'plankOld', frames: ['plankOld', 'metalRust'] },
     ghostPark: { style: 'timber', casing: 'plankOld', frames: ['plankOld', 'metalRust'] },

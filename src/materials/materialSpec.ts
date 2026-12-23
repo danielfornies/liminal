@@ -75,6 +75,11 @@ export type StandardSpec = Common & {
      * towards `color` (black, so darker, by default) and add `roughness` to its own, below 0 for a gloss.
      */
     patches?: { cover: number; meters: number; amount?: number; color?: string; roughness?: number };
+    /**
+     * How it takes the snow of a place where snow lies (`nodes/snowCover.ts`): blown `thin` and patchy, as off
+     * ice, or `never`, as what is snow already. Left out, snow lies on it as on anything.
+     */
+    snow?: 'thin' | 'never';
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
     /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */

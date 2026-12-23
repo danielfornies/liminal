@@ -53,6 +53,7 @@ const everyFamily: Record<FamilyId, number> = {
     nightlife: 1,
     learning: 1,
     art: 1,
+    frozen: 1,
 };
 
 export const worldPresets = {
@@ -62,17 +63,24 @@ export const worldPresets = {
         start: 'baths',
         families: everyFamily,
     },
+    /** The north, where it never thaws: dead woods, frozen rivers and cabins in the snow, and the caves and forests round it. */
+    longWinter: {
+        name: 'Long Winter',
+        start: 'frozen',
+        families: { frozen: 1.6, depths: 0.8, land: 0.5 },
+        themes: { desert: 0 },
+    },
     /** Raw concrete and the rain: brutalist halls and car parks, the megastructure, the endless blocks and the sewers. */
     greyHours: {
         name: 'Grey Hours',
         start: 'raw',
         families: { raw: 1, megastructure: 1.5, sprawl: 1.2 },
     },
-    /** Out under the sky almost all the way: fields and woods, desert, the canyons, a park gone to the birches, a fair at dusk. */
+    /** Out under the sky almost all the way: fields and woods, desert, the canyons, the snows, a park gone to the birches, a fair at dusk. */
     farWeather: {
         name: 'Far Weather',
         start: 'land',
-        families: { land: 1, depths: 1, overgrown: 1, fairground: 1 },
+        families: { land: 1, depths: 1, frozen: 1, overgrown: 1, fairground: 1 },
     },
     /**
      * The fairs from day into night: a park the birches took back, a fair left at dusk, then one still running

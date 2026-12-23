@@ -12,7 +12,7 @@ import { addHangingLantern } from '../props/forestProps';
 type Gable = { half: number; deep: number; eaves: number; ridge: number };
 
 /** The rafters of a gabled roof along x and its covering in strips, a strip gone here and there where `holes` lets it. */
-const addGabledRoof = (
+export const addGabledRoof = (
     context: ChunkContext,
     { half, deep, eaves, ridge }: Gable,
     covering: 'corrugatedRust' | 'slate' | 'plankOld',

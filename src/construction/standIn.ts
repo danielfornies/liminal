@@ -1,8 +1,11 @@
 import { worldConfig } from '../design/worldConfig';
+import { clamp } from '../shared/math';
+import { hash, valueNoise } from '../shared/random';
 import type { ChunkInfo } from '../types/chunk';
-import type { Rect } from '../types/geometry';
+import type { Rect, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
+import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -24,6 +27,43 @@ import {
  * gives way to the other.
  */
 export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06 } as const;
+
+/** How a ridge of crags is drawn from afar: the peaks along an edge, and how far its foot reaches into the chunk. */
+const ridgeConfig = { peaks: 8, foot: 1.7, crest: 0.25 } as const;
+
+/** A jagged ridge along a closed edge, as high as the crag that stands there, broken where a way goes through it. */
+const drawRidge = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
+    const { info, size } = owner;
+    const { key, shape, neighbor } = info.edges[side];
+    const span = openSpanOf(shape);
+    const height = ridgeHeightOf(info.worldSeed, key, [info.record, neighbor]);
+    const seed = hash(info.worldSeed, 'ridge from afar');
+    const { peaks, foot, crest } = ridgeConfig;
+    const crestAt = (along: number): number => {
+        const [x, , z] = wallFacePoint(side, along, 0, 0);
+        const [wx, wz] = [info.coordinates.x * size + x, info.coordinates.z * size + z];
+        const ends = clamp(Math.min(along, size - along) / 5, 0, 1);
+        return height * (0.5 + 0.4 * ends + 0.5 * valueNoise(wx * 0.31, wz * 0.31, seed));
+    };
+    const step = size / peaks;
+    for (let peak = 0; peak < peaks; peak++) {
+        const [from, to] = [peak * step, (peak + 1) * step];
+        if (span && to > span[0] && from < span[1]) continue;
+
+        const corner = (along: number, up: number, inset: number): Vec3 => wallFacePoint(side, along, up, inset);
+        const [nx, , nz] = wallFaceNormal(side);
+        mesh.quad(
+            info.zone.materials.wallLower,
+            [
+                corner(from, -1.5, foot),
+                corner(to, -1.5, foot),
+                corner(to, crestAt(to), crest),
+                corner(from, crestAt(from), crest),
+            ],
+            [nx * 0.99, 0.14, nz * 0.99],
+        );
+    }
+};
 
 /** One edge wall as its pieces round the opening, inward faces only, lower and upper finish split at the wainscot. */
 const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
@@ -90,5 +130,12 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         mesh.level(ceiling, area, zone.ceilingHeight, 'down');
         mesh.level(wallUpper, area, zone.ceilingHeight);
     }
-    for (const side of sides) if (!isAloftEdge(owner, side)) drawEdgeWall(owner, mesh, side);
+    for (const side of sides) {
+        if (isAloftEdge(owner, side)) continue;
+
+        const { shape, neighbor } = info.edges[side];
+        if (standsInCrags(info.record) && standsInCrags(neighbor)) {
+            if (shape.kind !== 'open') drawRidge(owner, mesh, side);
+        } else drawEdgeWall(owner, mesh, side);
+    }
 };

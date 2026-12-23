@@ -225,7 +225,7 @@ const caveHalf = 1.15;
 const caveCover: Record<'open' | 'closed', number> = { open: 3.4, closed: 2.4 };
 
 /** A cave leading out from the rim of a hole at `hub` as far as the rock is thick enough to hold it, if that is far enough. */
-const caveInto = ({ info, size }: ChunkContext, hub: Vec2, angle: number, radius: number): Vec2[] => {
+export const caveInto = ({ info, size }: ChunkContext, hub: Vec2, angle: number, radius: number): Vec2[] => {
     const isCovered = ([x, z]: Vec2): boolean => {
         const insets = { n: z, s: size - z, w: x, e: size - x };
         return sides.every(

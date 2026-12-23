@@ -80,6 +80,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     an entry there, within 1.9 m of its middle.
   - `sunThrough` leaves a gap in the crowns, where the sun stands in beams whenever the cloud parts
     (`rendering/AGENTS.md` § Weather).
+- **Barren winter** (`winter.ts`, `winterWilds.ts`, family `frozen`, a pocket of the `land` and the `depths`): snow
+  over rock that was never level, in a dusk that never ends. Dead trees and birches stand bare, spruces carry snow,
+  and crags close the edges as in the forest. Nothing in it says who left, or why.
+  - Open land: a snowfield with poles marking a way across, prints that stop, or one thing lit in all of it; a lake
+    of black ice; a line of poles and their wires; a plantation half felled; a hot spring steaming among the stones.
+  - Shelter: a log cabin to walk into (`elements/cabin.ts`), its lamp lit and its stove going, only just empty, or
+    left to the snow; a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
+  - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
+    hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with wolves along it.
+  - Stranger things: people made of snow, all pointing at one empty place; a garden of blocks of ice, each with
+    something held in it; a great dead tree black with crows; a plane that did not reach where it was going.
+  - `windfall` strews what lies about in any of them, and `bootPrints` leaves a line of steps along a trail.
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;
@@ -119,6 +131,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a roof pierced by chimneys, each letting down a shaft of day;
   - a mine gallery shored with timber, its carts left in bays cut into the rock;
   - a lake under a roof that comes down close to the water;
+  - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
   - a sinkhole whose stair winds down to the level below;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
@@ -679,7 +692,7 @@ to stand a flat thing against:
 - a school corridor stands banks of lockers;
 - a burial passage keeps ledges of candles, its only light, between stacks of bones and shelves of skulls.
 
-Places grown rather than built wind already: the forest, canyon, caves, hell, fields, cemetery and fairs,
+Places grown rather than built wind already: the forest, the winter, canyon, caves, hell, fields, cemetery and fairs,
 the fair hall under its roof among them, whose paths wind from every opening.
 
 `construction/elements/sweep.ts` traces the walls from the way's distance field (see

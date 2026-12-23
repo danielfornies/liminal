@@ -309,7 +309,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel fire doors in the back-of-house, the car park and the alleys;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure;
-- ledged plank doors on strap hinges in the caves;
+- ledged plank doors on strap hinges in the caves and the barren winter;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs out of doors, the cemetery, the
   catacombs and hell, and paling gates in the fields and the forest;
 - blast doors in the fair under the roof, as in the megastructure round it.
@@ -703,7 +703,8 @@ gives every new chunk that mood, to look at it. The dream colours a place's trai
 ## Weather
 
 The open air has weather, and it changes as you walk (`weather.ts`, words in `types/weather.ts`): `clear`,
-`overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm` or `storm`.
+`overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm`,
+`storm`, `snowfall`, `blizzard` or `northernLights`.
 
 - **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
   fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
@@ -712,6 +713,8 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.
+- **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
+  metres to see by, and thins in its lulls. The aurora comes on hard clear nights.
 - **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then
   stays, or turns over `turnSeconds` into one it can become (`turns`). So a storm comes on through a distant
   one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
@@ -736,7 +739,8 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a door you passed swings shut behind you, the oftener the more you flee (§ The dreamer);
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
-- a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`);
+- a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
+  more often a wolf;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows).
 
 Nothing ever happens.

@@ -71,6 +71,8 @@ export const distantCallKinds = [
     'rats',
     'crack',
     'knock',
+    'wolf',
+    'iceQuake',
 ] as const;
 export type DistantCallKind = (typeof distantCallKinds)[number];
 

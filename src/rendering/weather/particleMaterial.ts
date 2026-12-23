@@ -208,7 +208,12 @@ const moteLit = (
         return { tint: particleLight(shared, at).mul(color).mul(fog), alpha };
     }
     // Matter, seen through the haze: the haze takes over from it as it recedes.
-    return { tint: particleLight(shared, at).mul(color), alpha: alpha.mul(fog) };
+    return {
+        tint: particleLight(shared, at)
+            .mul(color)
+            .mul(look.brightness ?? 1),
+        alpha: alpha.mul(fog),
+    };
 };
 
 /**

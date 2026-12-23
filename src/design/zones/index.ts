@@ -10,6 +10,7 @@ import { homeZones } from './home';
 import { learningZones } from './learning';
 import { megastructureZones } from './megastructure';
 import { nightlifeZones } from './nightlife';
+import { northZones } from './north';
 import { officeZones } from './offices';
 import { outdoorZones } from './outdoors';
 import { sacredZones } from './sacred';
@@ -27,6 +28,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...megastructureZones,
     ...storeZones,
     ...wildZones,
+    ...northZones,
     ...fairZones,
     ...homeZones,
     ...sacredZones,

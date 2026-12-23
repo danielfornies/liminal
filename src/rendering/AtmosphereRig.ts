@@ -40,6 +40,8 @@ const lookSamples = [
  * particle is drawn, so rain in the street outside shows from a doorway. Looked at a few times a second.
  */
 const nearbyRings = [0, 6, 12] as const;
+/** Rings further out, where only lying snow is looked for: it is seen from afar. */
+const snowRings = [28, 52] as const;
 const nearbySeconds = 0.25;
 
 /**
@@ -60,6 +62,8 @@ export class AtmosphereRig {
     private adaptedOnce = false;
     /** The most of each kind of particle in the air near the eye, by {@link particleKinds} order. */
     private readonly nearby = new Float32Array(particleKinds.length);
+    /** The most snow lying near the eye, and further out than any other thing in the air is looked for. */
+    private snowNear = 0;
     private nearbyAge = Number.POSITIVE_INFINITY;
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
@@ -134,6 +138,11 @@ export class AtmosphereRig {
     /** The most of `kind` there is in the air near the eye, lately. */
     densityNear(kind: ParticleKind): number {
         return this.nearby[particleKinds.indexOf(kind)];
+    }
+
+    /** The most snow lying anywhere near the eye, from 0 to 1. */
+    get snow(): number {
+        return this.snowNear;
     }
 
     get tint(): Vec3 {
@@ -218,11 +227,15 @@ export class AtmosphereRig {
     private gatherNearby(x: number, z: number): void {
         this.nearbyAge = 0;
         this.nearby.fill(0);
-        for (const radius of nearbyRings) {
+        this.snowNear = 0;
+        for (const radius of [...nearbyRings, ...snowRings]) {
             const points = radius === 0 ? 1 : 8;
             for (let point = 0; point < points; point++) {
                 const angle = (point / points) * Math.PI * 2;
                 this.map.sampleAt(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, this.sample);
+                this.snowNear = Math.max(this.snowNear, this.sample[channels.snowCover]);
+                if (radius > nearbyRings[nearbyRings.length - 1]) continue;
+
                 particleKinds.forEach((kind, index) => {
                     this.nearby[index] = Math.max(this.nearby[index], this.sample[particleChannels[kind]]);
                 });

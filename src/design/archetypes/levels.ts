@@ -133,6 +133,12 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         stair: { width: 1.5, material: 'hellBasalt' },
         thickness: 0.7,
     },
+    winter: {
+        floor: 'plankOld',
+        fascia: 'cabinLog',
+        underside: 'plankOld',
+        stair: { width: 1.3, material: 'plankOld' },
+    },
     canyon: {
         floor: 'canyonSand',
         fascia: 'canyonRock',
@@ -205,6 +211,7 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     catacombs: { odds: 0.35, forms: { core: 2, drum: 1 } },
     hell: { odds: 0 },
     canyon: { odds: 0 },
+    winter: { odds: 0 },
 };
 
 /**

@@ -54,6 +54,9 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     graveMarble: 'tile',
     discoTile: 'tile',
 
+    winterSnow: 'snow',
+    winterSnowFringe: 'snow',
+
     nightDeck: 'wood',
     saunaWood: 'wood',
     saunaBench: 'wood',

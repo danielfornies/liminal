@@ -228,6 +228,10 @@ export const createSharedUniforms = () => ({
      * dries slowly once it stops. 0 where no rain falls near, so surfaces skip all their rain work there.
      */
     u_rainSoak: sharedNumber(0),
+    /** The most snow lying anywhere near the player, from 0 to 1: 0 where none lies, so surfaces skip its work. */
+    u_snowNear: sharedNumber(0),
+    /** How brightly the weather lets an aurora of the far north show, from 0 to 1 (`WeatherTraits.aurora`). */
+    u_polarAurora: sharedNumber(0),
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: texture(new DepthTexture(1, 1)),
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */

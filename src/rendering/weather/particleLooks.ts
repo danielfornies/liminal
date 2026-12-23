@@ -39,6 +39,8 @@ export type ParticleLook = {
     opacity: number;
     /** Light of its own, in linear units, as fireflies have. */
     glow?: number;
+    /** For matter seen `over` what is behind, how much more light it throws back than the air round it: 1 unless given. */
+    brightness?: number;
     /** Distance from the eye, in metres, within which it fades away rather than smear across the lens. */
     near: Vec2;
     /** How much more of it the gusts lift, as a share of it in a lull: blown sand comes in streams. */
@@ -47,9 +49,10 @@ export type ParticleLook = {
     fromSky?: boolean;
     /**
      * What of the weather thickens it (see `WeatherTraits`): `rain` falls only as hard as it rains, `dust`
-     * blows as thick as the weather lifts it, and `wind` is torn loose as hard as it blows.
+     * blows as thick as the weather lifts it, `wind` is torn loose as hard as it blows, and `snow` falls as hard
+     * as it snows.
      */
-    follows?: 'rain' | 'dust' | 'wind';
+    follows?: 'rain' | 'dust' | 'wind' | 'snow';
 };
 
 export const particleLooks: Record<ParticleKind, ParticleLook> = {
@@ -277,6 +280,49 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         opacity: 0.08,
         gusting: 2,
         near: [2.5, 5],
+        follows: 'dust',
+    },
+    snow: {
+        // Flakes near and far, slow and wandering in still air, driven flat across the view in a blizzard.
+        count: 9000,
+        fullDensity: 0.7,
+        radius: 11,
+        below: -2.5,
+        above: 7,
+        size: [0.019, 0.019],
+        velocity: [0, -0.9, 0],
+        carried: 0.95,
+        gustCarry: 0.5,
+        wander: 0.35,
+        wanderHertz: 0.14,
+        shape: 'flake',
+        blending: 'over',
+        color: '#eef3fa',
+        opacity: 0.95,
+        brightness: 7,
+        near: [0.55, 1.1],
+        fromSky: true,
+        follows: 'snow',
+    },
+    spindrift: {
+        // Lying snow dragged off along the ground in low white banks, thickest in the gusts.
+        count: 46,
+        fullDensity: 0.4,
+        radius: 13,
+        below: -1.8,
+        above: 0,
+        size: [2.8, 1.5],
+        velocity: [0, 0, 0],
+        carried: 1.05,
+        wander: 0.5,
+        wanderHertz: 0.04,
+        shape: 'puff',
+        blending: 'over',
+        color: '#dfe8f2',
+        opacity: 0.1,
+        gusting: 2.2,
+        near: [2.5, 5],
+        fromSky: true,
         follows: 'dust',
     },
 };

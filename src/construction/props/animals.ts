@@ -1764,6 +1764,9 @@ export const animalExtent = (
     return { half, height: Math.max(0, high[1]), length: high[2] - low[2], zRange: [low[2], high[2]] };
 };
 
+/** Where the middle of an animal's head is at life size, for eyes to be set in it. */
+export const animalHead = (species: AnimalSpecies, pose: AnimalPose): Vec3 => anatomyOf(species, pose, 'natural').head;
+
 /** Cube sizes animals are meshed with, by how big they stand: life size, crowds, giants. */
 const animalCells = [1, 0.8, 0.65, 0.55];
 

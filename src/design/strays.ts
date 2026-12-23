@@ -55,6 +55,7 @@ import {
     addTowelStand,
 } from '../construction/props/spaProps';
 import { addMattressTower, addTrolley } from '../construction/props/storeProps';
+import { addSled, addSnowshoes } from '../construction/props/winterProps';
 import { SeededRandom } from '../shared/random';
 import type { PropPlacement, Vec2 } from '../types/geometry';
 
@@ -76,6 +77,8 @@ export const strays = {
     stoneLantern: { half: [0.35, 0.35], place: addStoneLantern },
     rockPile: { half: [0.6, 0.6], place: (context, at, random) => addRockPile(context, at, random.range(0.5, 0.8)) },
     bucket: { half: [0.2, 0.2], place: addBucket },
+    sled: { half: [0.45, 1.1], place: (context, at, random) => addSled(context, at, random.chance(0.5)) },
+    snowshoes: { half: [0.35, 0.25], place: (context, at) => addSnowshoes(context, at) },
     vihta: { half: [0.3, 0.3], place: (context, at) => addVihta(context, at, false) },
     woodenTub: { half: [0.5, 0.5], place: (context, at) => addWoodenTub(context, at, 0.45) },
     mopBucket: { half: [0.35, 0.35], place: addMopBucket },

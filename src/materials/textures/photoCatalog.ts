@@ -29,6 +29,10 @@ export const photoCatalog = {
     asphalt: { asset: 'asphalt_01', meters: 2.08 },
     /** The deep-furrowed bark of an old willow, its furrows running down the image. */
     bark: { asset: 'bark_willow_02', meters: 2.15 },
+    /** Powder snow, wind-pocked and untrodden. */
+    snow: { asset: 'snow_02', meters: 2 },
+    /** Snow trodden into a trail of footprints. */
+    troddenSnow: { asset: 'snow_01', meters: 2 },
 } as const satisfies Record<string, { asset: string; meters: number; grain?: true }>;
 
 export type PhotoName = keyof typeof photoCatalog;

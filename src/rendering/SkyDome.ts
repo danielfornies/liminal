@@ -18,6 +18,7 @@ import {
     normalize,
     positionLocal,
     pow,
+    select,
     sin,
     smoothstep,
     vec2,
@@ -137,8 +138,9 @@ type SkyView = {
     sunStrength: Node<'float'>;
     toSun: Node<'float'>;
     lightning: Node<'vec3'>;
-    /** How bright the aurora hangs over the eye, from 0 to 1. */
+    /** How bright the auroras hang over the eye, from 0 to 1: the blood red one, and the far north's. */
     aurora: Node<'float'>;
+    polarAurora: Node<'float'>;
 };
 
 const skyViewOf = (shared: SharedUniforms): SkyView => {
@@ -152,6 +154,7 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
     const haze = skyAir(shared, cameraPosition.xz.add(direction.xz.mul(skyDistance * 0.5)), 0).toVar();
     const sunPower = max(max(sunAndClouds.r, sunAndClouds.g), sunAndClouds.b).toVar();
     const sunStrength = sunPower.div(sunPower.add(2)).toVar();
+    const auroras = skyAir(shared, cameraPosition.xz, 4).toVar();
     return {
         direction,
         up,
@@ -164,7 +167,8 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
         sunStrength,
         toSun: max(dot(direction, normalize(shared.u_sunDirection)), 0).toVar(),
         lightning: lightningInSky(shared, direction).toVar(),
-        aurora: skyAir(shared, cameraPosition.xz, 4).r.toVar(),
+        aurora: auroras.r,
+        polarAurora: auroras.g.mul(shared.u_polarAurora).toVar(),
     };
 };
 
@@ -203,28 +207,40 @@ const auroraSheet = Fn(
 );
 
 /**
- * An aurora the red of blood: two sheets of curtains, one high over the other, folding across the sky and
- * reshaping as they go, rays shimmering up through them. Its colour wanders between crimson, ember and a
- * bruised violet. Nothing where the place has none.
+ * An aurora: two sheets of curtains, one high over the other, folding across the sky and reshaping as they go,
+ * rays shimmering up through them. Over hell on earth it is the red of blood, wandering between crimson, ember and
+ * a bruised violet; in the far north green, its hems nearly white, its veils going to violet and rose. Nothing
+ * where the place has none.
  */
 const auroraOver = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
-    const { up, height, direction, aurora } = view;
+    const { up, height, direction, aurora, polarAurora } = view;
+    const brightest = max(aurora, polarAurora).toVar();
     const glow = vec3(0).toVar();
-    If(aurora.greaterThan(0.002).and(up.greaterThan(0.02)), () => {
+    If(brightest.greaterThan(0.002).and(up.greaterThan(0.02)), () => {
         const time = shared.u_time;
         // Where the ray meets a sheet high above, so the curtains close in towards the horizon.
         const sheet = direction.xz.div(height.add(0.12)).mul(2.5).toVar();
         const near = auroraSheet(sheet, time).toVar();
         const far = auroraSheet(vec2(sheet.y, sheet.x.negate()).mul(0.62).add(71.3), time.mul(0.7).add(90)).toVar();
         const wander = valueNoise(sheet.mul(0.12).add(vec2(time.mul(0.018), time.mul(-0.013)))).toVar();
-        const veil = mix(vec3(0.5, 0.0, 0.05), vec3(0.34, 0.01, 0.42), smoothstep(0.4, 0.75, wander));
-        const edge = mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.06, 0.05), smoothstep(0.2, 0.5, wander));
+        const polar = polarAurora.greaterThan(aurora);
+        const violet = smoothstep(0.4, 0.75, wander).toVar();
+        const veil = select(
+            polar,
+            mix(vec3(0.02, 0.4, 0.2), vec3(0.24, 0.08, 0.42), violet),
+            mix(vec3(0.5, 0.0, 0.05), vec3(0.34, 0.01, 0.42), violet),
+        ).toVar();
+        const edge = select(
+            polar,
+            mix(vec3(0.3, 1.0, 0.5), vec3(0.16, 0.9, 0.62), violet),
+            mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.06, 0.05), smoothstep(0.2, 0.5, wander)),
+        );
         glow.assign(
             mix(veil, edge, near.y)
                 .mul(near.x)
                 .add(veil.mul(far.x).mul(0.55))
                 .mul(smoothstep(0.04, 0.3, up))
-                .mul(aurora)
+                .mul(brightest)
                 .mul(3.6),
         );
     });

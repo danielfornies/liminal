@@ -35,6 +35,8 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
         banks: mix('banks'),
         dust: mix('dust'),
         rain: mix('rain'),
+        snow: mix('snow'),
+        aurora: mix('aurora'),
         strikesPerMinute: mix('strikesPerMinute'),
         strikeMeters: [lerp(strikeFrom[0], strikeTo[0], t), lerp(strikeFrom[1], strikeTo[1], t)],
     };

@@ -18,6 +18,9 @@ single steps or breaths, levelled, made mono and encoded as AAC.
 | `gravel.m4a` | Footsteps_Mountain_Boots_Gravel_Mono | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/556002/ |
 | `grass.m4a` | Footsteps Grass | HenKonen | https://freesound.org/people/HenKonen/sounds/682128/ |
 | `grass.m4a` | Grass_Footsteps | Adielees9 | https://freesound.org/people/Adielees9/sounds/331167/ |
+| `snow.m4a` | Footsteps or Walking in Hard Crunchy Snow | mshahen | https://freesound.org/people/mshahen/sounds/559459/ |
+| `snow.m4a` | Footsteps_Mountain_Boots_Snow_Walk_Mono.wav | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/613849/ |
+| `ice.m4a` | footsteps ice snow melted surface lake ice crushing cracking wet.flac | kyles | https://freesound.org/people/kyles/sounds/452229/ |
 | `wading.m4a` | Wading in Shallow Water.wav | ryansitz | https://freesound.org/people/ryansitz/sounds/342932/ |
 | `wading.m4a` | Splashing Footsteps Shallow Water | ChristopherJngs | https://freesound.org/people/ChristopherJngs/sounds/861369/ |
 | `wadingDeep.m4a` | water movements more sudden leg out of water.flac | kyles | https://freesound.org/people/kyles/sounds/637953/ |

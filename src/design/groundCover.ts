@@ -21,7 +21,7 @@ import { askew, standsBare } from './archetypes/recipes';
 type Growth = {
     grass: number;
     edgeGrass: number;
-    tuft: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>;
+    tuft: Extract<MaterialKey, 'grassTuft' | 'dryTuft' | 'frostTuft'>;
     height: Vec2;
     sward: number;
     moss: number;
@@ -53,6 +53,16 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
     },
     sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 4, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
+    // Straw-dry stalks standing up out of the snow, and now and then a young birch or a dead one.
+    winterSnow: {
+        grass: 0.045,
+        edgeGrass: 0.12,
+        tuft: 'frostTuft',
+        height: [0.22, 0.6],
+        sward: 0,
+        moss: 0,
+        stray: { fern: 0, tree: 0.05, kinds: { birch: 2, dead: 2, conifer: 1 } },
+    },
     // Heaven's hills: a deep sward, and flowers of every colour all through it.
     heavenLawn: {
         grass: 0.3,

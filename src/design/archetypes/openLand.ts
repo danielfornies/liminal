@@ -54,6 +54,10 @@ const girthOf = (kind: TreeKind, context: ChunkContext): number => {
     }
 };
 
+/** Whether the winter has had the leaves off a tree of `kind`: every one but the conifers. */
+const hasShed = ({ info }: ChunkContext, kind: TreeKind): boolean =>
+    info.record.zone === 'winter' && kind !== 'conifer';
+
 /** Plants a tree at `position` if there is room for its trunk and `spacing` round it. */
 export const plantAt = (
     context: ChunkContext,
@@ -80,7 +84,7 @@ export const plantAt = (
     addTree(
         context,
         { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
-        { kind, girth, height, bare: standsBare(context, position) },
+        { kind, girth, height, bare: hasShed(context, kind) || standsBare(context, position) },
     );
     return true;
 };

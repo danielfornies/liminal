@@ -74,6 +74,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
+import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
 import { leftByTiredLamp } from './nodes/tiredLamp';
@@ -342,6 +343,7 @@ const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
         !!spec.puddles,
         !!spec.wear,
         !!spec.patches,
+        spec.snow ?? '',
     ].join(':');
 
 /**
@@ -469,14 +471,25 @@ class Surface {
             condensation: this.condensation,
             puddles: !!spec.puddles,
         });
-        const finishedRoughness = wet.roughness.toVar();
+        const snow =
+            spec.snow === 'never'
+                ? null
+                : snowOn(shared, {
+                      position: positionWorld,
+                      surfaceNormal,
+                      normal: wet.normal.toVar(),
+                      hold: spec.snow ?? 'lies',
+                  });
+        const finishedRoughness = (snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness).toVar();
         const stained =
             grain.patch && this.patches
                 ? mix(diffuseColor.rgb, this.patches.color, grain.patch.mul(this.patches.amount))
                 : diffuseColor.rgb;
-        diffuseColor.assign(vec4(stained.mul(grain.tint).mul(wet.tint), diffuseColor.a));
+        const own = stained.mul(grain.tint).mul(wet.tint);
+        diffuseColor.assign(vec4(snow ? mix(own, snow.color, snow.amount) : own, diffuseColor.a));
+        if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
-        const normal = wet.normal.toVar();
+        const normal = (snow ? snow.normal : wet.normal).toVar();
         replaceNormal(builder, normal);
         this.finish = {
             normal,

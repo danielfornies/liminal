@@ -147,6 +147,7 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
     field: styles.weathered,
     desert: styles.weathered,
     forest: styles.weathered,
+    winter: styles.weathered,
     cemetery: styles.weathered,
     canyon: styles.weathered,
     cave: styles.weathered,

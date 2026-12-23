@@ -223,6 +223,7 @@ export const showWeatherAir = (shared: SharedUniforms, { traits, drift, flash }:
     shared.u_weatherFlash.value.set(flash.toward[0], flash.toward[1], flash.near, flash.brightness);
     shared.u_weatherGlow.value = traits.hazeGlow;
     shared.u_groundMist.value = traits.groundMist;
+    shared.u_polarAurora.value = traits.aurora;
 };
 
 /**

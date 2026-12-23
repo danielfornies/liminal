@@ -31,7 +31,7 @@ export const addGrassTuft = (
     random: SeededRandom,
     position: Vec2,
     height: number,
-    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft' | 'flowerTuft' | 'poppyTuft'>,
+    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft' | 'frostTuft' | 'flowerTuft' | 'poppyTuft'>,
     { cards = 3, width = height * random.range(0.95, 1.35) }: TuftSpread = {},
 ): void => {
     const ground = context.groundHeight(position) - rootDepth;

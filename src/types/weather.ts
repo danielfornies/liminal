@@ -7,6 +7,8 @@ import type { Vec2, Vec3 } from './geometry';
  *   distance gone pale, only in heaven. `fog`: the near world only, low banks rolling over the ground.
  * - `gale`: the wind tearing across. `drizzle`: a fine rain. `rain`: rain in earnest.
  * - `dustStorm`: a brown wall of blown sand, only over the desert.
+ * - `snowfall`: snow coming down thick and slow. `blizzard`: a white wall of it driven sideways, nothing to be
+ *   seen past a few steps. `northernLights`: a night hard and clear with an aurora over it.
  * - `distantStorm`: thunder rolling round the horizon, flickers in far cloud. `storm`: the storm overhead.
  */
 export const weatherStates = [
@@ -20,6 +22,9 @@ export const weatherStates = [
     'dustStorm',
     'distantStorm',
     'storm',
+    'snowfall',
+    'blizzard',
+    'northernLights',
 ] as const;
 export type WeatherState = (typeof weatherStates)[number];
 
@@ -39,6 +44,8 @@ export const isWeatherState = (value: unknown): value is WeatherState => weather
  * - `banks`, from 0 to 1, is how patchily the haze lies, in banks drifting on the wind.
  * - `dust` scales how thick the blown sand and dust hang.
  * - `rain` is how hard it rains, as a share of a downpour.
+ * - `snow` is how hard it snows, as a share of a blizzard, and `aurora` how brightly a polar aurora shows, from 0
+ *   to 1, in a place whose sky holds one.
  * - Lightning strikes `strikesPerMinute` times a minute, between `strikeMeters` away.
  */
 export type WeatherTraits = {
@@ -55,6 +62,8 @@ export type WeatherTraits = {
     banks: number;
     dust: number;
     rain: number;
+    snow: number;
+    aurora: number;
     strikesPerMinute: number;
     strikeMeters: Vec2;
 };

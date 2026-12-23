@@ -111,6 +111,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     field: { brightness: 0.75, depth: 0.35, motion: 0.3, intensity: 0.4, texture: 0.5 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
+    winter: { brightness: 0.4, depth: 0.7, motion: 0.12, intensity: 0.45, texture: 0.7 },
     cemetery: { brightness: 0.2, depth: 0.8, motion: 0.15, intensity: 0.5, texture: 0.6 },
     canyon: { brightness: 0.85, depth: 0.45, motion: 0.2, intensity: 0.45, texture: 0.55 },
     cave: { brightness: 0.05, depth: 0.95, motion: 0.15, intensity: 0.65, texture: 0.45 },
@@ -164,14 +165,17 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'meadow', 'house'], moods: ['hopeful', 'solitary'] },
     'artemis-i': {
-        zones: ['nightPools', 'street', 'field', 'forest', 'megablock'],
+        zones: ['nightPools', 'street', 'field', 'forest', 'megablock', 'winter'],
         moods: ['lonely', 'solitary', 'curious'],
     },
     'artemis-ii': {
         zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls', 'arcade', 'club', 'alley', 'nightFair'],
         moods: ['lonely', 'melancholy', 'curious'],
     },
-    'artemis-iii': { zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade'], moods: ['solitary', 'lonely'] },
+    'artemis-iii': {
+        zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade', 'winter'],
+        moods: ['solitary', 'lonely'],
+    },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
     atbassphere2: {
         zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky'],
@@ -188,7 +192,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'hopeful', 'dreamy'],
     },
     'cathedral-ii': {
-        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery'],
+        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter'],
         moods: ['dreamy', 'melancholy', 'solitary'],
     },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
@@ -206,13 +210,26 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock'],
         moods: ['curious', 'lonely', 'melancholy'],
     },
-    'the-breeze-above-the-horizon': { zones: ['field', 'desert', 'canyon'], moods: ['hopeful', 'serene', 'solitary'] },
+    'the-breeze-above-the-horizon': {
+        zones: ['field', 'desert', 'canyon', 'winter'],
+        moods: ['hopeful', 'serene', 'solitary'],
+    },
     'the-end-of-summer': {
         zones: ['field', 'desert', 'hotel', 'fair', 'ghostPark', 'house', 'cemetery', 'school'],
         moods: ['melancholy', 'hopeful'],
     },
     'the-void': {
-        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'forest', 'amberHalls', 'cathedral', 'catacombs'],
+        zones: [
+            'brutalist',
+            'nightPools',
+            'megastructure',
+            'cave',
+            'forest',
+            'amberHalls',
+            'cathedral',
+            'catacombs',
+            'winter',
+        ],
         moods: ['eerie', 'dreamy', 'menacing'],
     },
     'third-encounter': {

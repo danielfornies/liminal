@@ -1059,6 +1059,7 @@ export class App {
             pixelHeight: this.renderer.domElement.height,
             windHere: this.atmosphere.wind,
             sunBreaks: this.atmosphere.sunBreaks,
+            snowNear: this.atmosphere.snow,
             sky,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             pools: () => this.steamingPools(focus),
@@ -2219,7 +2220,9 @@ export class App {
             const reach = furthest ? Math.hypot(furthest[0] - x, furthest[2] - z) : 0;
             if (!furthest || reach < 7) continue;
             const distance = Math.min(reach - 0.6, 7 * (1 + far + spread * (2 * Math.random() - 1)));
-            this.glimpse.show([x + direction[0] * distance, furthest[1], z + direction[1] * distance], [x, y, z]);
+            const feet: Vec3 = [x + direction[0] * distance, furthest[1], z + direction[1] * distance];
+            const shape = this.atmosphere.snow > 0.5 && Math.random() < 0.7 ? 'wolf' : 'person';
+            this.glimpse.show(feet, [x, y, z], shape);
             return true;
         }
         return false;

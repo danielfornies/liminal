@@ -10,9 +10,9 @@ describe('particle looks', () => {
         expect(size[0] / near[0]).toBeLessThan(0.004);
     });
 
-    test('only rain and blown sand keep to the open air, and the map of cover reaches past them', () => {
+    test('only rain, snow and blown sand keep to the open air, and the map of cover reaches past them', () => {
         const openAir = particleKinds.filter((kind) => particleLooks[kind].fromSky);
-        expect(openAir.sort()).toEqual(['rain', 'sand']);
+        expect(openAir.sort()).toEqual(['rain', 'sand', 'snow', 'spindrift']);
         for (const kind of openAir) {
             expect(particleLooks[kind].radius + coverConfig.recenter).toBeLessThan(coverConfig.size / 2);
         }

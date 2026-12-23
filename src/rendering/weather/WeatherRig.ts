@@ -6,6 +6,7 @@ import { type ParticleKind, particleKinds } from '../../types/zones';
 import type { WeatherNow } from '../../world/WeatherSpells';
 import { AirParticles } from './AirParticles';
 import { CoverMap } from './CoverMap';
+import { CrowFlight } from './CrowFlight';
 import { Lightning, type Strike } from './Lightning';
 import { PoolMist, type SteamingPool } from './PoolMist';
 import { particleLooks } from './particleLooks';
@@ -25,6 +26,8 @@ export type WeatherWorld = {
     windHere: number;
     /** How far the sun comes out through breaks in the cloud where the player is (`Atmosphere.sunBreaks`). */
     sunBreaks: number;
+    /** The most snow lying anywhere near, from 0 to 1 (`Atmosphere.snowCover`). */
+    snowNear: number;
     /** The weather over the player now (see `WeatherSpells`). */
     sky: WeatherNow;
     densityNear: (kind: ParticleKind) => number;
@@ -81,6 +84,7 @@ const cloudConfig = {
 export class WeatherRig {
     private readonly air: AirParticles;
     private readonly mist: PoolMist;
+    private readonly crows: CrowFlight;
     private readonly cover: CoverMap;
     private readonly lightning = new Lightning();
     private readonly splashes: RainSplashes;
@@ -102,6 +106,7 @@ export class WeatherRig {
     ) {
         this.air = new AirParticles(scene, shared, layer, particleShare);
         this.mist = new PoolMist(scene, shared, layer);
+        this.crows = new CrowFlight(scene, shared, layer);
         this.cover = new CoverMap(shared, coverLayers);
         this.splashes = new RainSplashes(scene, shared, layer, particleShare);
     }
@@ -126,12 +131,14 @@ export class WeatherRig {
         const out = sunBreakAt(seconds, traits) * world.sunBreaks;
         this.shared.u_sunBreak.value = out < 0.004 ? 0 : out;
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
-        const weather = { rain, dust: traits.dust, wind: traits.wind };
+        const weather = { rain, dust: traits.dust, wind: traits.wind, snow: traits.snow };
         const densityNear = (kind: ParticleKind) => {
             const { follows } = particleLooks[kind];
             return world.densityNear(kind) * (follows ? weather[follows] : 1);
         };
-        const openAir = openAirKinds.some((kind) => densityNear(kind) > 0.001);
+        const openAir = world.snowNear > 0.001 || openAirKinds.some((kind) => densityNear(kind) > 0.001);
+        this.shared.u_snowNear.value = world.snowNear;
+        this.crows.update(deltaSeconds, camera, world.snowNear, traits.snow);
         this.cover.update(world.renderer, this.scene, camera.position, openAir, world.covers(), world.coversVersion);
         const rainNear = world.densityNear('rain') > 0.001;
         this.soak(deltaSeconds, rainNear, rain);

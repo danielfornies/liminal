@@ -52,6 +52,7 @@ export const zoneIds = [
     'club',
     'school',
     'gallery',
+    'winter',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
@@ -147,6 +148,8 @@ export const footstepSurfaces = [
     'sand',
     'gravel',
     'grass',
+    'snow',
+    'ice',
 ] as const;
 export type FootstepSurface = (typeof footstepSurfaces)[number];
 

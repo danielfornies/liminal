@@ -422,6 +422,10 @@ const leavings: Record<ZoneId, Leavings> = {
     field: { tops: wildTop, seats: wildSeat },
     desert: { tops: { ...wildTop, sunglasses: 1, hat: 1 }, seats: { ...wildSeat, sunglasses: 1, hat: 1.5 } },
     forest: { tops: wildTop, seats: wildSeat },
+    winter: {
+        tops: { ...wildTop, can: 2, mug: 1.5, notebook: 0.8, thermos: 1.5, candle: 1 },
+        seats: { ...wildSeat, gloves: 2, scarf: 2, hat: 1, jacket: 1 },
+    },
     cemetery: {
         tops: { flowers: 3, candle: 2, leaves: 2, lantern: 0.6, letter: 0.5, photoFrame: 0.4 },
         seats: { leaves: 3, flowers: 1, hat: 0.5, gloves: 0.5, thermos: 0.4 },
@@ -896,6 +900,7 @@ const widenings: Partial<Record<ZoneId, [Things[], Things[]]>> = {
     field: [[wildCuriosTop], [wildSeatExtra]],
     desert: [[wildCuriosTop], [wildSeatExtra]],
     forest: [[wildCuriosTop], [wildSeatExtra]],
+    winter: [[wildCuriosTop], [wildSeatExtra]],
     cemetery: [[wildCuriosTop], [wildSeatExtra]],
     canyon: [[wildCuriosTop], [wildSeatExtra]],
     cave: [[wildCuriosTop, sewerCuriosTop], [wildSeatExtra]],

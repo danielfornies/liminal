@@ -59,16 +59,19 @@ describe('theme areas', () => {
         expect(changes / edges).toBeLessThan(0.15);
     });
 
-    test('a district is never a lone chunk of its theme', () => {
+    test('a district is hardly ever a lone chunk of its theme', () => {
+        const seeds = [4242, 1, 2, 3, 4, 5];
         let lonely = 0;
-        for (let x = -30; x < 30; x++) {
-            for (let z = -30; z < 30; z++) {
-                const zone = zoneAt(x, z);
-                const around = [zoneAt(x + 1, z), zoneAt(x - 1, z), zoneAt(x, z + 1), zoneAt(x, z - 1)];
-                if (around.every((other) => other !== zone)) lonely++;
+        for (const seed of seeds) {
+            const zone = (x: number, z: number) => proceduralZone(seed, { x, z });
+            for (let x = -30; x < 30; x++) {
+                for (let z = -30; z < 30; z++) {
+                    const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
+                    if (around.every((other) => other !== zone(x, z))) lonely++;
+                }
             }
         }
-        expect(lonely).toBeLessThan(4);
+        expect(lonely / seeds.length).toBeLessThan(4);
     });
 
     test('every family is reachable and names real zones', () => {

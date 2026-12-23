@@ -83,6 +83,8 @@ import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
+import { winterArchetypes } from './winter';
+import { winterWildArchetypes } from './winterWilds';
 
 /** The trees on the crags along a wood's closed edges: a handful, since most of them stand over the trees below. */
 const crownWood = { trees: 5, height: [3.5, 7] } satisfies CrownPlanting;
@@ -166,6 +168,8 @@ export const archetypes = dressed({
     ...desertArchetypes,
     ...forestArchetypes,
     ...forestWildArchetypes,
+    ...winterArchetypes,
+    ...winterWildArchetypes,
     ...canyonArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
