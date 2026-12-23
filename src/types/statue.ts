@@ -12,7 +12,8 @@ export type StatueAnswer = (typeof statueAnswers)[number];
 /**
  * What the statue remembers of the dreamer, kept in the save: how many times it was seen behind them and ahead
  * of them, how near it has come, from 0 to 3, how they answered it last, and how it stood then. `warned` is whether
- * it was seen holding up its palm while the dark came on.
+ * it was seen holding up its palm while the dark came on, and `unburdened` whether it was found without its coat, the
+ * last time it is met.
  */
 export type StatueMemory = {
     behind: number;
@@ -23,6 +24,7 @@ export type StatueMemory = {
     /** How many times the dreamer answered it each way: none of the answers given before they were counted. */
     answers?: Partial<Record<StatueAnswer, number>>;
     warned?: true;
+    unburdened?: true;
 };
 
 /** What the statue sits on: every seat it `takes` from the dreamer, and the `free` part it leaves beside it, if any. */

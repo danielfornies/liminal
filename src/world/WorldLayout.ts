@@ -402,6 +402,32 @@ export class WorldLayout {
         return !!exit && exit.x === coordinates.x && exit.z === coordinates.z;
     }
 
+    /** Whether the exit lies within `rooms` rooms of a chunk on foot: never where no exit is known. */
+    isNearExit(from: ChunkCoordinates, rooms: number): boolean {
+        const { exit } = this;
+        if (!exit || Math.abs(exit.x - from.x) + Math.abs(exit.z - from.z) > rooms) return false;
+
+        return this.memoised(() => {
+            const seen = new Set([chunkKey(from)]);
+            let reached = [from];
+            for (let walked = 0; walked <= rooms; walked++) {
+                if (reached.some((chunk) => this.isExit(chunk))) return true;
+
+                reached = reached.flatMap((chunk) =>
+                    sides.flatMap((side) => {
+                        const neighbor = neighborOf(chunk, side);
+                        const key = chunkKey(neighbor);
+                        if (seen.has(key) || this.edge(edgeKey(chunk, side)).kind === 'wall') return [];
+
+                        seen.add(key);
+                        return [neighbor];
+                    }),
+                );
+            }
+            return false;
+        });
+    }
+
     chunk(coordinates: ChunkCoordinates): ChunkRecord {
         return this.save.chunks[chunkKey(coordinates)] ?? this.proceduralChunk(coordinates);
     }

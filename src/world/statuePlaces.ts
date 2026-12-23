@@ -212,7 +212,7 @@ const placeBeside = (world: StatueWorld, from: Vec3): Standing | undefined => {
     const looked = [{ room: here, seenFrom: body }];
     for (let on = here; looked.length <= rooms; ) {
         const way = world.wayOn(on);
-        const entrance = way && middleOf(on, way.side, way.shape);
+        const entrance = way && middleOfOpening(on, way.side, way.shape);
         if (!entrance) break;
 
         on = neighborOf(on, way.side);
@@ -270,7 +270,7 @@ const placeBehind = (world: StatueWorld, from: Vec3, yaw: number, between: [numb
 };
 
 /** The middle of an opening in a chunk's border, in the world, or none in a wall. */
-const middleOf = ({ x, z }: ChunkCoordinates, side: Side, shape: EdgeShape): Vec2 | undefined => {
+export const middleOfOpening = ({ x, z }: ChunkCoordinates, side: Side, shape: EdgeShape): Vec2 | undefined => {
     if (shape.kind === 'wall') return undefined;
 
     const along = shape.kind === 'open' ? chunkSize / 2 : (shape.start + shape.end) / 2;
@@ -288,7 +288,7 @@ const placeAhead = (world: StatueWorld, from: Vec3): Standing | undefined => {
     const wayHere = world.wayOn(here);
     if (!wayHere) return undefined;
 
-    const entrance = middleOf(here, wayHere.side, wayHere.shape);
+    const entrance = middleOfOpening(here, wayHere.side, wayHere.shape);
     const next = neighborOf(here, wayHere.side);
     const rooms = [
         { room: here, way: wayHere, seenFrom: body },
@@ -296,7 +296,7 @@ const placeAhead = (world: StatueWorld, from: Vec3): Standing | undefined => {
     ];
     const { fromOpening, fromDreamer } = statueConfig.ahead;
     for (const { room, way, seenFrom } of rooms) {
-        const opening = way && middleOf(room, way.side, way.shape);
+        const opening = way && middleOfOpening(room, way.side, way.shape);
         if (!opening) continue;
 
         const inwards = Math.atan2(

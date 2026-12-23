@@ -61,6 +61,23 @@ describe('WayAhead', () => {
         expect(look({ mayStand: () => false })).toBeUndefined();
     });
 
+    test('openly, stands in plain view of where they are too, as long as they look elsewhere, and in daylight', () => {
+        const openly = (changes: Partial<AheadWorld>) =>
+            new WayAhead(worldOf({ hidden: () => true, ...changes }, twoRooms.slice(2)), {
+                from: start,
+                heading: [0, -1],
+                soonest: 5,
+                openly: true,
+            }).advance(60_000);
+        const standing = openly({ lamps: () => [], isInDaylight: () => true });
+        if (!standing || standing === 'looking') throw new Error('found no place');
+
+        const [x, , z] = standing.feet;
+        expect(Math.hypot(x - start[0], z - start[2])).toBeGreaterThan(statueConfig.warning.seenFrom[0]);
+        expect(openly({ lamps: () => [], isInDaylight: () => false })).toBeUndefined();
+        expect(openly({ hidden: () => false })).toBeUndefined();
+    });
+
     test('keeps out of rooms not built, and from behind doors that will not open', () => {
         expect(look({ colliders: ({ x, z }) => (x === 0 && z === 0 ? twoRooms : undefined) })).toBeUndefined();
         const locked: Collider = { shape: 'segment', from: [6, -0.1], to: [7.6, -0.1], radius: 0.03 };

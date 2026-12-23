@@ -16,6 +16,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         place: spot as Standing | undefined,
         bench: undefined as Standing | undefined,
         ahead: undefined as Standing | undefined,
+        soughtFor: [] as string[],
         carved: [] as DreamerPose[],
         /** What it was last carved as, and how many thirds worn it came each time. */
         carvedAs: [] as string[],
@@ -32,12 +33,15 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
     const statue = new DreamerStatue(
         memory,
         {
-            prepare: (poses, state) => {
+            prepare: (poses, stateOf) => {
                 world.carved = [...poses];
-                world.carvedAs = poses.map((pose) => dreamerName(pose, state));
+                world.carvedAs = poses.map((pose) => dreamerName(pose, stateOf(pose)));
             },
             isReady: (pose, state) => world.ready && world.carvedAs.includes(dreamerName(pose, state)),
-            searchAhead: () => ({ advance: () => world.ahead }),
+            searchAhead: (_, where) => {
+                world.soughtFor.push(where);
+                return { advance: () => world.ahead };
+            },
             find: (wish) => {
                 if (wish.where === 'beside') return world.bench;
 
@@ -66,6 +70,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 active: true,
                 busy: false,
                 darkMayCome: true,
+                nearExit: false,
                 speed: 1.55,
                 position: [0, 0],
                 moving: true,
@@ -386,11 +391,95 @@ describe('the statue before the dark', () => {
     });
 });
 
+describe('the last meeting', () => {
+    const friend = (): StatueMemory => ({
+        ...freshStatue(),
+        behind: 1,
+        ahead: 1,
+        last: 'approached',
+        answers: { approached: 2 },
+    });
+    const near = { nearExit: true };
+
+    test('is ahead, without its coat, in place of the next coming, and the last of all', () => {
+        const { world, statue, memory, run, leave } = hall(friend());
+        world.ahead = { feet: [0, 0, 8], turn: 0 };
+        world.view = 'away';
+        run(700, near);
+        expect(world.wishes).toHaveLength(0);
+        expect(world.poses).toEqual(['unburdened']);
+        expect(world.carvedAs).toContain('dreamer:unburdened:bare');
+        expect(memory.unburdened).toBeUndefined();
+        world.view = 'seen';
+        run(2, { ...near, position: [0, 0] });
+        expect(memory).toMatchObject({ unburdened: true, behind: 1, ahead: 1 });
+        run(1, { ...near, position: [0, 6] });
+        leave();
+        expect(memory).toMatchObject({ last: 'approached', answers: { approached: 3 }, pose: 'unburdened' });
+        run(2000, near);
+        run(2000);
+        run(10, { dark: { state: 'coming', noticedIn: 5 } as DarkAdvance });
+        expect(statue.standing).toBeUndefined();
+        expect(world.poses).toEqual(['unburdened']);
+    });
+
+    test('waits its turn as any coming does', () => {
+        const { world, memory, run, arrive, leave } = hall(friend());
+        memory.last = 'passed';
+        arrive();
+        world.view = 'seen';
+        run(1, { position: [0, 4] });
+        leave();
+        const before = world.poses.length;
+        world.ahead = { feet: [0, 0, 8], turn: 0 };
+        memory.last = 'approached';
+        run(statueConfig.rest.seen[0] - 5, near);
+        expect(world.poses).toHaveLength(before);
+        run(statueConfig.rest.seen[1], near);
+        expect(world.poses.slice(before)).toEqual(['unburdened']);
+    });
+
+    test('is not spent on a glimpse from afar, and is looked for again further on', () => {
+        const { world, statue, memory, run } = hall(friend());
+        world.ahead = { feet: [0, 0, 12], turn: 0 };
+        world.view = 'away';
+        run(600, near);
+        expect(statue.standing).toBeDefined();
+        world.view = 'seen';
+        run(3, near);
+        expect(memory.unburdened).toBeUndefined();
+        world.view = 'away';
+        run(1, { ...near, position: [0, -30] });
+        world.ahead = { feet: [0, 0, -22], turn: 0 };
+        run(2, { ...near, position: [0, -30] });
+        expect(statue.standing).toBe(world.ahead);
+    });
+
+    test('never comes right beside them, far from the exit, or to someone who ran', () => {
+        const close = hall(friend());
+        close.world.ahead = { feet: [0, 0, 3], turn: 0 };
+        close.run(700, near);
+        expect(close.world.poses).toEqual([]);
+
+        const farOff = hall(friend());
+        farOff.world.ahead = spot;
+        farOff.run(700);
+        expect(farOff.world.poses).not.toContain('unburdened');
+
+        const fled = hall({ ...freshStatue(), behind: 2, nearness: 2, last: 'fled', answers: { fled: 2 } });
+        fled.world.ahead = spot;
+        fled.run(700, near);
+        expect(fled.world.poses).not.toContain('unburdened');
+        expect(fled.world.soughtFor).toEqual([]);
+    });
+});
+
 describe('statueTrialOf', () => {
     test('reads where it comes, or how it stands', () => {
         expect(statueTrialOf('ahead')).toEqual({ where: 'ahead' });
         expect(statueTrialOf('warning')).toEqual({ where: 'warning' });
         expect(statueTrialOf('looming')).toEqual({ where: 'behind', pose: 'looming' });
+        expect(statueTrialOf('parting')).toEqual({ where: 'parting' });
         expect(statueTrialOf('behind:2')).toEqual({ where: 'behind', wear: 2 / 3 });
         expect(statueTrialOf('stopping:3')).toEqual({ where: 'behind', pose: 'stopping', wear: 1 });
         expect(statueTrialOf('behind:4')).toBeUndefined();

@@ -753,7 +753,8 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
   before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
   (`save.echo.worn`) are as worn as the rest.
 - **It may keep a place for them** on a bench (§ The empty place).
-- **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count.
+- **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
+  and none follows its last meeting (§ The last meeting).
 
 The save keeps the counts, the nearness, the last answer and how often each was given (`statue`,
 `types/statue.ts`), and nothing of it is in a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a
@@ -807,6 +808,30 @@ light warms, and the sound of the place draws back. It stays so while they are i
 
 `?statue=beside` keeps a place within seconds, again and again. Benches are far apart, so try it where there are
 some: `?zone=street&archetype=busStation` or `?zone=brutalist&archetype=clerestoryConcourse`.
+
+### The last meeting
+
+Near the end of the walk, someone who has been kind to the statue finds it once more on the way to the exit. It
+has put its coat off, and stands with its palms open, facing them (`unburdened`, carved `bare`). Home again,
+they find the coat by the front door (§ Home). Nothing says a word of either.
+
+- **It is for those who made peace with it** (`hasMadePeace`, tuned in `statueConfig.parting`): met at least
+  `met` times, its raised palm among them, and kind to it the last time or more often than they fled. Nobody is
+  both this and `isEstranged`.
+- **It is within `rooms` rooms of the exit on foot** (`WorldLayout.isNearExit`), so never where no exit is known,
+  such as under `?zone=`.
+- **It takes the place of the next ordinary coming**, after the same rest, so the statue comes no more often. It
+  comes even to someone who has met it all its other `times`.
+- **Its place is on the way on** (`world/WayAhead.ts`, searched `openly`): ahead and in the light, as before the
+  dark, but it may also stand where the player only looks away. Out of doors daylight lights it too, from
+  `daylight` up. With no such place it looks again further on, and the walk may end without it.
+- **It is the last.** It counts (`unburdened`) once they have had it in sight for `seen` seconds within `sight`
+  metres. After that the statue never comes again, nor its raised palm. One passed unseen is looked for again.
+- **It is whole.** Whatever wear was left went with the coat, and wear counts from nothing afterwards.
+- **Their answer counts as any other.** Someone who runs from it, and has then fled more often than they were
+  kind, comes home to a bare stand: it has its coat back on, out on the lawn, and is worn by that one flight.
+
+`?statue=parting` brings it within seconds, again and again, anywhere with a way on.
 
 ### What works on the dreamer
 

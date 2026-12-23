@@ -14,8 +14,10 @@ export type AheadWorld = {
     colliders: (coordinates: ChunkCoordinates) => readonly Collider[] | undefined;
     /** Whether the statue may stand there: on open floor, clear of doors, with room to pass it. */
     mayStand: (feet: Vec3) => boolean;
-    /** Whether walls hide all of it, standing there, from the player now. */
+    /** Whether nothing of it, standing there, is seen by the player now. */
     hidden: (feet: Vec3) => boolean;
+    /** Whether the day lights what stands there. */
+    isInDaylight?: (at: Vec3) => boolean;
     /** The lamps round `at`, and the lights that stand for the day let in. */
     lamps: (at: Vec3) => readonly Pick<LightFixture, 'position' | 'candela'>[];
     /** Whether a chunk lies on the way the journey takes from here. */
@@ -24,9 +26,10 @@ export type AheadWorld = {
 
 /**
  * Where the player sets out from, the way they are going, how many metres they walk before they should meet it, and
- * where it stands already, if it does.
+ * where it stands already, if it does. `openly`, it may be in plain view from where they are, as long as they look
+ * elsewhere: in open country no wall ever hides it.
  */
-export type SettingOut = { from: Vec3; heading: Vec2; soonest: number; standing?: Standing };
+export type SettingOut = { from: Vec3; heading: Vec2; soonest: number; standing?: Standing; openly?: boolean };
 
 /** A place on the floor the player could walk to, `length` metres on, and the one they would come from. */
 type Step = { at: Vec3; length: number; before?: Step };
@@ -179,21 +182,24 @@ export class WayAhead {
 
     /** Keeps `step` if the player would come on it in time, at the right distance, and in the light. */
     private meet(step: Step | undefined): void {
-        if (!step || this.isInSight(this.settingOut.from, step.at)) return;
-
-        const path = pathTo(step);
-        const first = path.findIndex(({ at }) => this.isInSight(at, step.at));
-        const seenFrom = path[first];
-        const further = path[first + lasting];
-        if (!further || seenFrom.length < this.settingOut.soonest) return;
+        const { from, soonest, openly } = this.settingOut;
+        if (!step || (!openly && this.isInSight(from, step.at))) return;
 
         const [nearest, furthest] = warning.seenFrom;
+        const path = pathTo(step);
+        const nearEnough = ({ at, length }: Step) =>
+            length >= soonest && distanceBetween(flat(at), flat(step.at)) <= furthest;
+        const first = path.findIndex((each) => (!openly || nearEnough(each)) && this.isInSight(each.at, step.at));
+        const seenFrom = path[first];
+        const further = path[first + lasting];
+        if (!further || seenFrom.length < soonest) return;
+
         const [eye, next, at] = [flat(seenFrom.at), flat(further.at), flat(step.at)];
         const distance = distanceBetween(eye, at);
         if (distance < nearest || distance > furthest || !isAheadOf(eye, next, at)) return;
         if (!path.slice(first, first + lasting + 1).every((each) => this.isInSight(each.at, step.at))) return;
         if (!this.world.hidden(step.at) || !this.world.mayStand(step.at)) return;
-        if (this.lightOn(step.at, eye) < warning.lit) return;
+        if (!this.world.isInDaylight?.(step.at) && this.lightOn(step.at, eye) < warning.lit) return;
 
         this.meetings.push({ feet: step.at, turn: Math.atan2(eye[0] - at[0], eye[1] - at[1]) });
     }

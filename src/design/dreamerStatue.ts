@@ -69,6 +69,13 @@ export const statueConfig = {
         fuller: 0.5,
         quiet: 0.5,
     },
+    /**
+     * Someone who made peace with it (see {@link hasMadePeace}) finds it a last time, without its coat, within
+     * `rooms` rooms of the exit on foot: ahead of them, `soonest` metres on at least and never nearer than
+     * `fromDreamer`. It comes but once, so it counts as found only once seen for `seen` seconds within `sight` metres.
+     * Out of doors, a sun or moon at least as strong as `daylight` lights it as well as a lamp.
+     */
+    parting: { met: 2, rooms: 10, soonest: 5, fromDreamer: 4.5, seen: 1, sight: 10, daylight: 0.4 },
     /** Seconds between looks for somewhere to stand, and looks for a seat before it stands instead. */
     searchSeconds: 0.4,
     seatSearches: 12,
@@ -134,21 +141,25 @@ export const warding: DreamerPose = 'stopping';
 /** How it sits beside an empty place. */
 export const keepingPlace: DreamerPose = 'sitting';
 
+/** How it stands the last time, its coat put off: palms open. */
+export const parting: DreamerPose = 'unburdened';
+
 export const freshStatue = (): StatueMemory => ({ behind: 0, ahead: 0, nearness: 0 });
 
-/** Whether it may still hold up its palm in this world: once, to someone who has met it, while the dark `mayCome`. */
-export const mayWarn = ({ behind, ahead, warned }: StatueMemory, mayCome: boolean): boolean =>
-    mayCome && !warned && behind + ahead > 0;
+/** Whether it may still hold up its palm in this world: once, to someone who has met it but not for the last time, while the dark `mayCome`. */
+export const mayWarn = ({ behind, ahead, warned, unburdened }: StatueMemory, mayCome: boolean): boolean =>
+    mayCome && !warned && !unburdened && behind + ahead > 0;
 
-/** Whether it may still sit beside an empty place in this world: to someone who has met it, until they have joined it. */
-export const mayKeepPlace = ({ behind, ahead, answers }: StatueMemory): boolean =>
-    behind + ahead > 0 && !answers?.joined;
+/** Whether it may still sit beside an empty place in this world: to someone who has met it, until they have joined it or met it for the last time. */
+export const mayKeepPlace = ({ behind, ahead, answers, unburdened }: StatueMemory): boolean =>
+    behind + ahead > 0 && !answers?.joined && !unburdened;
 
 /** The answers it takes as being followed, so that it goes on ahead. */
 const trusting: ReadonlySet<StatueAnswer | undefined> = new Set(['approached', 'heeded', 'joined']);
 
-/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked or sat down beside it, else behind them, until it has been seen there enough. */
-export const comesNext = ({ last, ahead, behind }: StatueMemory): 'ahead' | 'behind' | undefined => {
+/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked or sat down beside it, else behind them, until it has been seen there enough, or for the last time. */
+export const comesNext = ({ last, ahead, behind, unburdened }: StatueMemory): 'ahead' | 'behind' | undefined => {
+    if (unburdened) return undefined;
     if (trusting.has(last) && ahead < statueConfig.times.ahead) return 'ahead';
     return behind < statueConfig.times.behind ? 'behind' : undefined;
 };
@@ -184,6 +195,8 @@ export type Homecoming = keyof typeof homecomings;
 /** The answers that make peace with it. */
 const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'rested'];
 
+const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((kind) => kind === answer);
+
 const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
     kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
 
@@ -193,8 +206,11 @@ const flightsToWear = 3;
 /**
  * How worn it is found, from 0 to 1 in thirds: a third more for each time they ran from it, a third less for each
  * kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
+ * The last time they find it whole, whatever it had been through, so only running from it even then wears it.
  */
-export const wearOf = ({ last, answers = {} }: StatueMemory): number => {
+export const wearOf = ({ last, answers = {}, unburdened }: StatueMemory): number => {
+    if (unburdened) return last === 'fled' ? 1 / flightsToWear : 0;
+
     const { fled = 0 } = answers;
     const flights = last === 'fled' ? fled : Math.min(fled, flightsToWear);
     return clamp(flights - kindnessOf(answers), 0, flightsToWear) / flightsToWear;
@@ -205,9 +221,19 @@ export const wearOf = ({ last, answers = {} }: StatueMemory): number => {
  * and were not kind the last time. Then the house woken to has no coat in the hall, and it stands outside.
  */
 export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory): boolean =>
-    behind + ahead >= statueConfig.estranged.found &&
-    (answers.fled ?? 0) > kindnessOf(answers) &&
-    !kindAnswers.some((answer) => answer === last);
+    behind + ahead >= statueConfig.estranged.found && (answers.fled ?? 0) > kindnessOf(answers) && !isKind(last);
+
+/**
+ * Whether the dreamer made peace with it: met it more than once, its raised palm counted, and were kind the last
+ * time, or more often than they fled. Either alone rules out {@link isEstranged}, so nobody is ever both.
+ */
+export const hasMadePeace = ({ behind, ahead, warned, last, answers = {} }: StatueMemory): boolean =>
+    behind + ahead + (warned ? 1 : 0) >= statueConfig.parting.met &&
+    (isKind(last) || kindnessOf(answers) > (answers.fled ?? 0));
+
+/** Whether it is to be met for the last time, by someone `nearExit`, in place of any other coming. */
+export const isPartingDue = (memory: StatueMemory, nearExit: boolean): boolean =>
+    nearExit && !memory.unburdened && hasMadePeace(memory);
 
 /** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they trusted it. */
 export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {

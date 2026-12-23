@@ -188,6 +188,24 @@ describe('the exit', () => {
         }
     }, 180_000);
 
+    test('is near only within so many rooms on foot, and nowhere in a world without one', () => {
+        const layout = new WorldLayout(seeds[0] ?? 1, emptySave());
+        const exit = layout.exit;
+        if (!exit) throw new Error('no exit');
+        expect(layout.isNearExit(exit, 0)).toBe(true);
+        expect(layout.isNearExit(bedroomConfig.chunk, 10)).toBe(false);
+        const beside = sides.filter((side) => layout.edgesOf(exit)[side].shape.kind !== 'wall');
+        expect(beside.length).toBeGreaterThan(0);
+        for (const side of beside) {
+            expect(layout.isNearExit(neighborOf(exit, side), 0)).toBe(false);
+            expect(layout.isNearExit(neighborOf(exit, side), 1)).toBe(true);
+        }
+
+        const endless = new WorldLayout(1, emptySave(), { zone: 'spa' });
+        expect(endless.exit).toBeUndefined();
+        expect(endless.isNearExit(bedroomConfig.chunk, 10)).toBe(false);
+    });
+
     test('is walked to from the bedroom, inside a world walled off from what lies beyond', () => {
         // 229658 meets a cliff on its way that no room can climb.
         for (const seed of [...seeds.slice(0, 12), 229658]) {

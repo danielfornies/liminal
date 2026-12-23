@@ -117,6 +117,11 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), statue: counted }).statue).toEqual({ ...counted, answers: { fled: 2 } });
         expect(parseSave({ ...emptySave(), statue: { ...statue, ahead: 1, warned: true } }).statue?.warned).toBe(true);
         expect(parseSave({ ...emptySave(), statue: { ...statue, warned: 'yes' } }).statue).not.toHaveProperty('warned');
+        const parted = { ...statue, ahead: 1, unburdened: true };
+        expect(parseSave({ ...emptySave(), statue: parted }).statue?.unburdened).toBe(true);
+        expect(parseSave({ ...emptySave(), statue: { ...parted, unburdened: 1 } }).statue).not.toHaveProperty(
+            'unburdened',
+        );
         expect(parseSave(emptySave()).statue).toBeUndefined();
     });
 

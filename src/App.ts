@@ -10,7 +10,7 @@ import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
-import { freshStatue, type Homecoming, statueConfig, wearOf } from './design/dreamerStatue';
+import { freshStatue, type Homecoming, isPartingDue, statueConfig, wearOf } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
 import { moodOf } from './design/moods';
@@ -111,7 +111,15 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
-import { isBeside, mayStand, placeForStatue, type StatueWorld, seatsLeft, type WayOn } from './world/statuePlaces';
+import {
+    isBeside,
+    mayStand,
+    middleOfOpening,
+    placeForStatue,
+    type StatueWorld,
+    seatsLeft,
+    type WayOn,
+} from './world/statuePlaces';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
@@ -308,6 +316,8 @@ export class App {
     private alongBand?: number;
     /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
     private lastChunk?: ChunkCoordinates;
+    /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
+    private nearExit = false;
     private zone: ZoneId = 'spa';
     /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
     private castersVersion = '';
@@ -508,9 +518,10 @@ export class App {
         return new DreamerStatue(
             this.statueMemory,
             {
-                prepare: (poses, state) => this.statueFigure.prepare(poses, state),
+                prepare: (poses, stateOf) => this.statueFigure.prepare(poses, stateOf),
                 isReady: (pose, state) => this.statueFigure.isReady(pose, state),
-                searchAhead: (soonest, standing) => this.searchAhead(world, soonest, standing),
+                searchAhead: (soonest, where, standing) =>
+                    this.searchAhead(world, soonest, standing, where === 'parting'),
                 find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
@@ -807,6 +818,9 @@ export class App {
 
         this.lastChunk = here;
         this.layout.dreamAhead(here);
+        // Finding the way there on foot takes a few milliseconds, so only for those it matters to.
+        this.nearExit =
+            isPartingDue(this.statueMemory, true) && this.layout.isNearExit(here, statueConfig.parting.rooms);
         const plan = this.layout.journey;
         if (plan && this.outInTheDream)
             this.alongBand = answerWays(
@@ -1657,6 +1671,7 @@ export class App {
             busy: this.unease.playing !== undefined,
             dark: this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
+            nearExit: this.nearExit,
             position,
             moving: this.player.speed > 0.4,
             running: this.player.speed > dreamerConfig.rushingSpeed,
@@ -1778,8 +1793,11 @@ export class App {
         return angle !== undefined && this.inSight([x, z], [sx, sz], sy, 0.12) ? angle : undefined;
     }
 
-    /** Starts looking for where the player, hurrying on, would come upon the statue, `soonest` metres on at least. */
-    private searchAhead(world: StatueWorld, soonest: number, standing?: Standing): WayAhead {
+    /**
+     * Starts looking for where the player, going on, would come upon the statue, `soonest` metres on at least. For
+     * the `parting` that is on the way to the exit alone, and in the open too where they look elsewhere.
+     */
+    private searchAhead(world: StatueWorld, soonest: number, standing?: Standing, parting = false): WayAhead {
         const { feet } = this;
         const here = chunkAt(feet[0], feet[2], worldConfig.chunkSize);
         const onTheWay = new Set<string>();
@@ -1790,6 +1808,7 @@ export class App {
 
             on = neighborOf(on, way.side);
         }
+        const isOnTheWay = (coordinates: ChunkCoordinates) => onTheWay.has(chunkKey(coordinates));
         return new WayAhead(
             {
                 floorAt: (position, height) => this.physics.floorAt(position, height),
@@ -1798,13 +1817,39 @@ export class App {
                     const shut = chunk?.doors.filter((door) => this.doors.isLocked(door)) ?? [];
                     return chunk && [...chunk.colliders, ...this.doors.colliders(shut)];
                 },
-                mayStand: (at) => mayStand(world, at),
-                hidden: (at) => this.isHiddenByWalls(at),
+                mayStand: (at) =>
+                    (!parting || isOnTheWay(chunkAt(at[0], at[2], worldConfig.chunkSize))) && mayStand(world, at),
+                hidden: (at) => (parting ? !this.couldBeSeen({ feet: at, turn: 0 }) : this.isHiddenByWalls(at)),
+                isInDaylight: parting ? (at) => this.isInDaylight(at) : undefined,
                 lamps: (at) => this.lampsAround([at[0], at[2]]).fixtures.map(({ fixture }) => fixture),
-                isOnTheWay: (coordinates) => onTheWay.has(chunkKey(coordinates)),
+                isOnTheWay,
             },
-            { from: feet, heading: headingOf(this.player.yaw), soonest, standing },
+            {
+                from: feet,
+                heading: (parting && this.headingOnward(here)) || headingOf(this.player.yaw),
+                soonest,
+                standing,
+                openly: parting,
+            },
         );
+    }
+
+    /** Which way the way on to the exit lies from the player, in the chunk they are in, where the layout knows it. */
+    private headingOnward(here: ChunkCoordinates): Vec2 | undefined {
+        const way = this.wayOnFrom(here);
+        const opening = way && middleOfOpening(here, way.side, way.shape);
+        if (!opening) return undefined;
+
+        const { x, z } = this.player.position;
+        const [dx, dz] = [opening[0] - x, opening[1] - z];
+        const distance = Math.max(Math.hypot(dx, dz), 1e-6);
+        return [dx / distance, dz / distance];
+    }
+
+    /** Whether the sun or a bright moon lights whatever stands at `at`: out of doors, where no lamp need reach. */
+    private isInDaylight([x, , z]: Vec3): boolean {
+        const { enclosure, atmosphere } = zones[this.zoneAt([x, z])];
+        return enclosure === 'outdoor' && atmosphere.sun.intensity >= statueConfig.parting.daylight;
     }
 
     /** The opening the way on to the exit leaves a built chunk by, where the layout knows one. */

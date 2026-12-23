@@ -4,10 +4,12 @@ import {
     comesNext,
     distanceBehind,
     guiding,
+    isPartingDue,
     isSeated,
     keepingPlace,
     mayKeepPlace,
     mayWarn,
+    parting,
     poseBehind,
     rememberAnswer,
     statueConfig,
@@ -32,16 +34,17 @@ export type StatueSearch = { advance: (milliseconds: number) => Standing | 'look
 
 /** What the statue acts through and asks of the world. */
 export type StatueHooks = {
-    /** Has the statue carved in each of `poses`, in `state`, ready to be stood somewhere without a hitch, and in no other. */
-    prepare: (poses: readonly DreamerPose[], state: DreamerState) => void;
+    /** Has the statue carved in each of `poses`, as `stateOf` has it, ready to be stood somewhere without a hitch, and in no other. */
+    prepare: (poses: readonly DreamerPose[], stateOf: (pose: DreamerPose) => DreamerState) => void;
     isReady: (pose: DreamerPose, state: DreamerState) => boolean;
     /** Somewhere it may stand, if a look round finds one. */
     find: (wish: StatueWish) => Standing | undefined;
     /**
      * Starts looking for where someone hurrying on would come upon it, after walking `soonest` metres at least: where
-     * it is `standing` already, unless somewhere else has become much likelier.
+     * it is `standing` already, unless somewhere else has become much likelier. For the `parting` it looks only on
+     * the way to the exit.
      */
-    searchAhead: (soonest: number, standing?: Standing) => StatueSearch;
+    searchAhead: (soonest: number, where: Meeting, standing?: Standing) => StatueSearch;
     /** Whether anything of it, standing there, might be seen now, or by turning a little. */
     couldBeSeen: (standing: Standing) => boolean;
     /** How far from the middle of the view it is, in radians, while the player sees it. */
@@ -60,6 +63,8 @@ export type StatueState = {
     /** How the dark that follows takes the player, while it is here, and whether it is here or may yet come. */
     dark?: DarkAdvance;
     darkMayCome: boolean;
+    /** Whether the exit is a few rooms off, on foot (`statueConfig.parting`). */
+    nearExit: boolean;
     position: Vec2;
     moving: boolean;
     running: boolean;
@@ -72,20 +77,27 @@ export type StatueState = {
     yaw: number;
 };
 
-/** Where it stands: as it wished, or `warning` the dreamer of the dark behind them. */
-type Whereabouts = StatueWish['where'] | 'warning';
+/** Met on the way: `warning` the dreamer of the dark behind them, or, the last time, `parting` from them. */
+type Meeting = 'warning' | 'parting';
+
+/** Where it stands: as it wished, or where it is met on the way. */
+type Whereabouts = StatueWish['where'] | Meeting;
+
+const isMeeting = (where: Whereabouts): where is Meeting => where === 'warning' || where === 'parting';
+const poseOf = { warning: warding, parting } as const satisfies Record<Meeting, DreamerPose>;
 
 /** For trying it out: where it always comes, soon and as often as it can, and how it stands and how worn, if always one way. */
 export type StatueTrial = { where: Whereabouts; pose?: DreamerPose; wear?: number };
 
 /**
- * The trial a word asks for: `behind`, `ahead`, `beside`, `warning`, or a pose to come in from behind, and after a colon
- * how many thirds worn, as in `behind:2`; none for any other.
+ * The trial a word asks for: `behind`, `ahead`, `beside`, `warning`, `parting`, or a pose to come in from behind, and
+ * after a colon how many thirds worn, as in `behind:2`; none for any other.
  */
 export const statueTrialOf = (word: string | null): StatueTrial | undefined => {
     const [, where, thirds] = word?.match(/^(\w+)(?::([0-3]))?$/) ?? [];
     const worn = thirds ? { wear: Number(thirds) / 3 } : {};
-    if (where === 'behind' || where === 'ahead' || where === 'beside' || where === 'warning') return { where, ...worn };
+    if (where === 'behind' || where === 'ahead' || where === 'beside' || where === 'warning' || where === 'parting')
+        return { where, ...worn };
 
     const pose = dreamerPoses.find((each) => each === where);
     return pose && { where: 'behind', pose, ...worn };
@@ -109,6 +121,8 @@ type Visit = {
     answer?: StatueAnswer;
 };
 
+const distanceTo = ({ feet: [x, , z] }: Standing, position: Vec2): number => distanceBetween(position, [x, z]);
+
 const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
 
 /**
@@ -125,7 +139,7 @@ export class DreamerStatue {
     private searches = 0;
     private next?: { pose: DreamerPose; wish: StatueWish };
     private visit?: Visit;
-    private search?: StatueSearch;
+    private search?: StatueSearch & { where: Meeting };
 
     /** @param playedSeconds How long the world has been played already. */
     constructor(
@@ -146,9 +160,8 @@ export class DreamerStatue {
     }
 
     /** What the dreamer has made of it. It follows from what it remembers, which changes only as it goes. */
-    private get worn(): DreamerState {
-        return { wear: this.trial?.wear ?? wearOf(this.memory) };
-    }
+    private readonly stateOf = (pose: DreamerPose): DreamerState =>
+        pose === parting ? { bare: true } : { wear: this.trial?.wear ?? wearOf(this.memory) };
 
     update(state: StatueState): void {
         if (!state.active) {
@@ -156,17 +169,27 @@ export class DreamerStatue {
             return;
         }
         const mayWarnNow = this.trial ? this.trial.where === 'warning' : mayWarn(this.memory, state.darkMayCome);
-        if (!this.visit) this.next ??= this.plan(true);
-        const poses = [this.next?.pose, mayWarnNow && warding, this.keepsPlace && keepingPlace];
-        this.hooks.prepare(
-            poses.filter((pose) => !!pose),
-            this.worn,
-        );
+        const parts = this.trial ? this.trial.where === 'parting' : isPartingDue(this.memory, state.nearExit);
+        // It takes the place of the next ordinary coming, and its wait.
+        if (parts) this.next = undefined;
+        else if (!this.visit) this.next ??= this.plan(true);
+        const poses = [
+            this.next?.pose,
+            mayWarnNow && warding,
+            parts && parting,
+            !parts && this.keepsPlace && keepingPlace,
+        ].filter((pose) => !!pose);
+        this.hooks.prepare(poses, this.stateOf);
         const warns = mayWarnNow && state.dark?.state === 'coming';
-        if (!warns) this.search = undefined;
-        if (this.visit) this.watch(this.visit, state, warns);
-        else if (warns) this.comeAhead(state);
-        else this.wait(state);
+        const meeting = warns ? 'warning' : parts ? 'parting' : undefined;
+        if (this.search?.where !== meeting) this.search = undefined;
+        if (this.visit) this.watch(this.visit, state, meeting);
+        else {
+            if (!warns) this.untilNext -= state.deltaSeconds;
+            if (warns || (parts && this.untilNext <= 0 && !state.busy))
+                this.comeAhead(state, warns ? 'warning' : 'parting');
+            else this.wait(state);
+        }
     }
 
     /** Settles how the player took it where it still stands, as the dream ends: walking up to it counts even then. */
@@ -181,23 +204,28 @@ export class DreamerStatue {
     }
 
     /**
-     * Looks for where someone the dark comes after would come upon it, and stands there with its palm raised. Until
+     * Looks for where someone the dark comes after, or near the exit, would come upon it, and stands there. Until
      * they find it, it goes on looking, for they may turn another way, and moves where neither place is in view.
      */
-    private comeAhead({ deltaSeconds, dark, speed }: StatueState, already?: Standing): void {
+    private comeAhead({ deltaSeconds, dark, speed, position }: StatueState, where: Meeting, already?: Standing): void {
+        const pose = poseOf[where];
         this.untilSearch -= deltaSeconds;
-        if (!dark || this.untilSearch > 0 || !this.hooks.isReady(warding, this.worn)) return;
+        if (this.untilSearch > 0 || !this.hooks.isReady(pose, this.stateOf(pose))) return;
 
         const { pace, share, searchMilliseconds } = statueConfig.warning;
-        this.search ??= this.hooks.searchAhead(Math.max(2, dark.noticedIn * Math.max(speed, pace) * share), already);
+        const beforeDark = dark ? Math.max(2, dark.noticedIn * Math.max(speed, pace) * share) : 0;
+        const soonest = where === 'warning' ? beforeDark : statueConfig.parting.soonest;
+        this.search ??= Object.assign(this.hooks.searchAhead(soonest, where, already), { where });
         const standing = this.search.advance(searchMilliseconds);
         // They have walked on since it began, and a place hidden then may be in view now: the next best may do.
         if (standing === 'looking') return;
         if (standing && standing !== already && this.hooks.couldBeSeen(standing)) return;
+        if (standing && where === 'parting' && distanceTo(standing, position) < statueConfig.parting.fromDreamer)
+            return;
 
         this.search = undefined;
         this.untilSearch = statueConfig.searchSeconds;
-        if (standing && standing !== already) this.stand(warding, standing, 'warning');
+        if (standing && standing !== already) this.stand(pose, standing, where);
     }
 
     /** Whether its next coming may be beside an empty place. */
@@ -206,7 +234,7 @@ export class DreamerStatue {
     }
 
     private stand(pose: DreamerPose, standing: Standing, where: Whereabouts, coming?: 'behind' | 'ahead'): void {
-        this.hooks.arrive(pose, standing, this.worn);
+        this.hooks.arrive(pose, standing, this.stateOf(pose));
         this.visit = {
             pose,
             standing,
@@ -224,20 +252,19 @@ export class DreamerStatue {
         this.bearing.restart();
     }
 
-    /** Counts down to its next coming, and then looks for somewhere to stand unseen. */
+    /** Waits for its next coming, and then looks for somewhere to stand unseen. */
     private wait({ deltaSeconds, busy }: StatueState): void {
         if (!this.next) return;
 
         const { pose, wish } = this.next;
-        this.untilNext -= deltaSeconds;
         this.untilSearch -= deltaSeconds;
-        if (this.untilNext > 0 || this.untilSearch > 0 || busy || !this.hooks.isReady(pose, this.worn)) return;
+        if (this.untilNext > 0 || this.untilSearch > 0 || busy || !this.hooks.isReady(pose, this.stateOf(pose))) return;
 
         this.untilSearch = statueConfig.searchSeconds;
         this.searches++;
         const coming = wish.where === 'ahead' ? 'ahead' : 'behind';
         const place =
-            this.keepsPlace && this.hooks.isReady(keepingPlace, this.worn)
+            this.keepsPlace && this.hooks.isReady(keepingPlace, this.stateOf(keepingPlace))
                 ? this.hooks.find({ where: 'beside' })
                 : undefined;
         if (place && !this.hooks.couldBeSeen(place)) {
@@ -266,7 +293,7 @@ export class DreamerStatue {
     private plan(firstChoice: boolean): { pose: DreamerPose; wish: StatueWish } | undefined {
         const { memory, trial } = this;
         const where = trial?.where ?? comesNext(memory);
-        if (!where || where === 'warning') return undefined;
+        if (!where || isMeeting(where)) return undefined;
         if (where === 'beside') return { pose: keepingPlace, wish: { where } };
         if (where === 'ahead' && firstChoice) return { pose: guiding, wish: { where } };
 
@@ -275,20 +302,20 @@ export class DreamerStatue {
     }
 
     /**
-     * Reads how the player takes the statue standing there, and lets it go once they could not see it go. Where it
-     * `warns` of the dark, one that stands elsewhere unfound makes way at once.
+     * Reads how the player takes the statue standing there, and lets it go once they could not see it go. Where they
+     * should have a `meeting` with it now, one that stands otherwise unfound makes way at once.
      */
-    private watch(visit: Visit, state: StatueState, warns: boolean): void {
+    private watch(visit: Visit, state: StatueState, meeting: Meeting | undefined): void {
         const { deltaSeconds, position, resting } = state;
         const { answers, leaves } = statueConfig;
-        const [x, , z] = visit.standing.feet;
-        const distance = distanceBetween(position, [x, z]);
+        const distance = distanceTo(visit.standing, position);
         const receding = distance > visit.distance;
         visit.distance = distance;
 
         const offCentre = this.hooks.offCentre(visit.standing);
         visit.sinceSeen = offCentre === undefined ? visit.sinceSeen + deltaSeconds : 0;
-        if (offCentre !== undefined) this.see(visit, offCentre, state);
+        const tooFar = visit.where === 'parting' && distance > statueConfig.parting.sight;
+        if (offCentre !== undefined && !tooFar) this.see(visit, offCentre, state);
         const signs = this.bearing.update(state);
         if (visit.warned) this.readWarned(visit, state, receding);
         if (state.beside && state.warmed && visit.where === 'beside') visit.answer = 'joined';
@@ -302,11 +329,11 @@ export class DreamerStatue {
 
         const patience = this.isFound(visit)
             ? distance > leaves.beyond && !resting && visit.hiddenFor > leaves.turned
-            : visit.where === 'warning'
-              ? !warns
-              : warns || visit.hiddenFor > leaves.unseen;
+            : isMeeting(visit.where)
+              ? visit.where !== meeting
+              : meeting || visit.hiddenFor > leaves.unseen;
         if (patience || distance > leaves.lost) this.go(visit);
-        else if (warns && visit.where === 'warning' && !this.isFound(visit)) this.comeAhead(state, visit.standing);
+        else if (meeting && !this.isFound(visit)) this.comeAhead(state, meeting, visit.standing);
     }
 
     /** Reads how they take one that asks nothing of them: walking up to it, fleeing it, or resting near it. */
@@ -326,8 +353,10 @@ export class DreamerStatue {
             visit.answer = 'fled';
     }
 
-    private isFound({ seenFor, answer }: Visit): boolean {
-        return seenFor >= statueConfig.answers.seen || answer === 'joined';
+    private isFound({ seenFor, where, answer }: Visit): boolean {
+        return (
+            answer === 'joined' || seenFor >= (where === 'parting' ? statueConfig.parting : statueConfig.answers).seen
+        );
     }
 
     private see(visit: Visit, offCentre: number, { deltaSeconds, dark }: StatueState): void {
@@ -336,7 +365,8 @@ export class DreamerStatue {
         if (offCentre < statueConfig.answers.middle) visit.staredFor += deltaSeconds;
         if (before || !this.isFound(visit)) return;
 
-        if (visit.coming) this.memory[visit.coming]++;
+        if (visit.where === 'parting') this.memory.unburdened = true;
+        else if (visit.coming) this.memory[visit.coming]++;
         else if (dark?.state === 'coming') {
             visit.warned = true;
             this.memory.warned = true;
@@ -354,6 +384,9 @@ export class DreamerStatue {
             rememberAnswer(this.memory, visit.answer ?? quiet, visit.pose);
             this.next = undefined;
         }
-        this.untilNext = between(this.trial ? statueConfig.trial.rest : statueConfig.rest[found ? 'seen' : 'unseen']);
+        // A last meeting missed is looked for again further on, while there is a way left to the exit.
+        const missed = visit.where === 'parting' && !found;
+        const { rest, trial } = statueConfig;
+        this.untilNext = missed ? 0 : between(this.trial ? trial.rest : rest[found ? 'seen' : 'unseen']);
     }
 }

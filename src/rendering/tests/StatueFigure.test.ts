@@ -42,14 +42,14 @@ const figure = () => {
 test('compiles its shaders only once its own stone has its textures, and only once', async () => {
     const { statue, asked, settle } = figure();
     const worn = { wear: 1 };
-    statue.prepare(['waiting'], worn);
+    statue.prepare(['waiting'], () => worn);
     await settle();
-    statue.prepare(['waiting'], worn);
+    statue.prepare(['waiting'], () => worn);
     expect(asked.warmed).toHaveLength(0);
     expect(statue.isReady('waiting', worn)).toBe(false);
     asked.baked = true;
-    statue.prepare(['waiting'], worn);
-    statue.prepare(['waiting'], worn);
+    statue.prepare(['waiting'], () => worn);
+    statue.prepare(['waiting'], () => worn);
     await settle();
     expect(asked.warmed).toHaveLength(1);
     expect([...asked.stones]).toEqual([dreamerStoneAt(worn)]);
@@ -66,12 +66,12 @@ test('keeps the one that stands while another state of it is carved, and lets go
     await settle();
     statue.show('waiting', spot);
     const [standing] = scene.children;
-    statue.prepare(['waiting', 'stopping'], { wear: 1 / 3 });
+    statue.prepare(['waiting', 'stopping'], () => ({ wear: 1 / 3 }));
     expect(scene.children).toEqual([standing]);
     expect(statue.isReady('waiting')).toBe(true);
     expect(statue.nearView(new PerspectiveCamera(), spot)).toBe(true);
     statue.hide();
-    statue.prepare(['waiting', 'stopping'], { wear: 1 / 3 });
+    statue.prepare(['waiting', 'stopping'], () => ({ wear: 1 / 3 }));
     expect(scene.children).toEqual([]);
     expect(statue.isReady('waiting')).toBe(false);
 });

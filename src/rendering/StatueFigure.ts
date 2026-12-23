@@ -45,14 +45,16 @@ export class StatueFigure {
         private readonly warm: (mesh: Object3D) => Promise<void>,
     ) {}
 
-    /** Has the statue carved in each of `poses`, in `state`, and lets go of any other but the one that stands. */
-    prepare(poses: readonly DreamerPose[], state?: DreamerState): void {
-        const names = poses.map((pose) => dreamerName(pose, state));
+    /** Has the statue carved in each of `poses`, as `stateOf` has it, and lets go of any other but the one that stands. */
+    prepare(poses: readonly DreamerPose[], stateOf: (pose: DreamerPose) => DreamerState = () => ({})): void {
+        const wanted = poses.map((pose) => ({ pose, state: stateOf(pose), name: dreamerName(pose, stateOf(pose)) }));
         for (const [other, carving] of this.carvings)
-            if (other !== this.shown && !names.includes(other)) this.drop(other, carving);
-        for (const pose of poses) if (!this.carvings.has(dreamerName(pose, state))) this.make(pose, state);
-        // Its shaders are other ones once its stone has its textures, and would be compiled again at first sight.
-        if (this.library.prepare([dreamerStoneAt(state)])) for (const name of names) void this.compile(name);
+            if (other !== this.shown && !wanted.some(({ name }) => name === other)) this.drop(other, carving);
+        for (const { pose, state, name } of wanted) {
+            if (!this.carvings.has(name)) this.make(pose, state);
+            // Its shaders are other ones once its stone has its textures, and would be compiled again at first sight.
+            if (this.library.prepare([dreamerStoneAt(state)])) void this.compile(name);
+        }
     }
 
     /** Has the shaders of the carving called `name` compiled, once it is made. */

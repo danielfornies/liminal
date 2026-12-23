@@ -6,8 +6,10 @@ import {
     distanceBehind,
     freshStatue,
     guiding,
+    hasMadePeace,
     homecomings,
     isEstranged,
+    isPartingDue,
     mayWarn,
     poseBehind,
     rememberAnswer,
@@ -132,6 +134,63 @@ describe('how worn the statue is found', () => {
 
     test('is not at all for a walk begun before the answers were counted', () => {
         expect(wearOf(remembering({ behind: 4, nearness: 3, last: 'fled' }))).toBe(0);
+    });
+});
+
+describe('the last meeting', () => {
+    /** Every way to answer it up to `length` times. */
+    const walks = (length: number): StatueAnswer[][] =>
+        length
+            ? [
+                  ...walks(length - 1),
+                  ...walks(length - 1).flatMap((walk) => statueAnswers.map((answer) => [...walk, answer])),
+              ]
+            : [[]];
+
+    test('is for someone met twice and kind at the last, or kinder than not', () => {
+        expect(hasMadePeace(answered('approached'))).toBe(false);
+        expect(hasMadePeace(answered('passed', 'approached'))).toBe(true);
+        expect(hasMadePeace(answered('fled', 'fled', 'rested'))).toBe(true);
+        expect(hasMadePeace(answered('approached', 'rested', 'fled'))).toBe(true);
+        expect(hasMadePeace(answered('approached', 'fled'))).toBe(false);
+        expect(hasMadePeace(answered('passed', 'stared', 'passed'))).toBe(false);
+        expect(hasMadePeace(freshStatue())).toBe(false);
+        // Its raised palm is a meeting too, though it counts in neither number.
+        expect(hasMadePeace({ ...answered('heeded'), warned: true })).toBe(true);
+    });
+
+    test('is never due to anyone it stays outside from', () => {
+        for (const walk of walks(4))
+            for (const warned of [undefined, true] as const) {
+                const memory = { ...answered(...walk), warned };
+                expect(hasMadePeace(memory) && isEstranged(memory)).toBe(false);
+            }
+    });
+
+    test('is near the exit, and only once: it never comes again after it', () => {
+        const friend = answered('passed', 'approached');
+        expect(isPartingDue(friend, true)).toBe(true);
+        expect(isPartingDue(friend, false)).toBe(false);
+        const parted = { ...friend, unburdened: true } as const;
+        expect(isPartingDue(parted, true)).toBe(false);
+        expect(comesNext(parted)).toBeUndefined();
+        expect(mayWarn(parted, true)).toBe(false);
+    });
+
+    test('finds it whole, and leaves it whole unless they run from it even then', () => {
+        const friend = answered('fled', 'fled', 'fled', 'approached');
+        expect(wearOf(friend)).toBeCloseTo(2 / 3);
+        const parted: StatueMemory = { ...friend, unburdened: true };
+        expect(wearOf(parted)).toBe(0);
+        rememberAnswer(parted, 'fled', 'unburdened');
+        expect(wearOf(parted)).toBeCloseTo(1 / 3);
+        expect(isEstranged(parted)).toBe(true);
+    });
+
+    test('leaves the coat at home for someone kind for long, even if they run at the last', () => {
+        const parted: StatueMemory = { ...answered('approached', 'approached'), unburdened: true };
+        rememberAnswer(parted, 'fled', 'unburdened');
+        expect(isEstranged(parted)).toBe(false);
     });
 });
 
