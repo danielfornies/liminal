@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 01:07
+
+- Spiral stairs no longer have a post on every step. One rail sweeps round the whole way up on a few slim posts, or a single bent sheet of glass, or a smooth solid band, whichever suits the place
+- Where a spiral climbs inside a round tower, the railing that stood in front of the wall is gone. Most have a slim handrail fixed to the wall instead, and the tiles and marble run round the curve unbroken
+
 ## 23 December 2026, 01:06
 
 - In a new world, the first baths and the rooms behind them lead somewhere. Dead ends are fewer and only a room or two deep, and what waits at the end is always something strange
