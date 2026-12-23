@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 09:45
+
+- The baths have a domed rotunda: a round pool in a ring of marble columns, under a dome open to the sky.
+
 ## 23 December 2026, 05:38
 
 - Take your time over whatever catches your eye. You may not be the only one who notices it.
