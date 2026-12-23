@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { DreamerPose } from '../../construction/props/dreamer/poses';
+import { type DreamerState, dreamerName } from '../../construction/props/dreamer/statue';
 import { freshStatue, statueConfig } from '../../design/dreamerStatue';
 import type { DarkAdvance } from '../../types/followingDark';
 import type { Standing, StatueMemory } from '../../types/statue';
@@ -15,6 +16,9 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         place: spot as Standing | undefined,
         ahead: undefined as Standing | undefined,
         carved: [] as DreamerPose[],
+        /** What it was last carved as, and how many thirds worn it came each time. */
+        carvedAs: [] as string[],
+        worn: [] as number[],
         ready: true,
         wishes: [] as StatueWish[],
         poses: [] as DreamerPose[],
@@ -27,10 +31,11 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
     const statue = new DreamerStatue(
         memory,
         {
-            prepare: (poses) => {
+            prepare: (poses, state) => {
                 world.carved = [...poses];
+                world.carvedAs = poses.map((pose) => dreamerName(pose, state));
             },
-            isReady: () => world.ready,
+            isReady: (pose, state) => world.ready && world.carvedAs.includes(dreamerName(pose, state)),
             searchAhead: () => ({ advance: () => world.ahead }),
             find: (wish) => {
                 world.wishes.push(wish);
@@ -38,9 +43,11 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
             },
             couldBeSeen: () => world.view !== 'away',
             offCentre: () => (world.view === 'seen' ? world.offCentre : undefined),
-            arrive: (pose) => {
+            arrive: (pose, _, state: DreamerState) => {
                 change();
                 world.poses.push(pose);
+                expect(world.carvedAs).toContain(dreamerName(pose, state));
+                world.worn.push(Math.round((state.wear ?? 0) * 3));
             },
             leave: () => {
                 change();
@@ -92,6 +99,28 @@ describe('the comings and goings of the statue', () => {
         expect(statue.standing).toBeUndefined();
         statue.conclude();
         expect(memory.answers).toEqual({ fled: 2, approached: 1 });
+    });
+
+    test('comes back more worn each time they run from it, carved so before it stands there', () => {
+        const { world, memory, run, arrive, leave } = hall();
+        const flee = () => {
+            arrive();
+            world.view = 'seen';
+            run(1, { position: [0, 4] });
+            world.view = 'away';
+            for (let z = 4; z > -6; z -= 0.25) run(0.05, { position: [0, z], running: true, speed: 4.6 });
+            run(statueConfig.leaves.turned + 1, { position: [0, -6] });
+        };
+        for (let time = 0; time < 3; time++) flee();
+        expect(memory.answers).toEqual({ fled: 3 });
+        arrive();
+        expect(world.worn).toEqual([0, 1, 2, 3]);
+        world.view = 'seen';
+        run(1, { position: [0, 8.5] });
+        leave();
+        arrive();
+        expect(world.worn).toEqual([0, 1, 2, 3, 2]);
+        expect(world.changedInView).toBe(false);
     });
 
     test('lets a new world be for the first minutes', () => {
@@ -357,6 +386,9 @@ describe('statueTrialOf', () => {
         expect(statueTrialOf('ahead')).toEqual({ where: 'ahead' });
         expect(statueTrialOf('warning')).toEqual({ where: 'warning' });
         expect(statueTrialOf('looming')).toEqual({ where: 'behind', pose: 'looming' });
+        expect(statueTrialOf('behind:2')).toEqual({ where: 'behind', wear: 2 / 3 });
+        expect(statueTrialOf('stopping:3')).toEqual({ where: 'behind', pose: 'stopping', wear: 1 });
+        expect(statueTrialOf('behind:4')).toBeUndefined();
         expect(statueTrialOf('dancing')).toBeUndefined();
         expect(statueTrialOf(null)).toBeUndefined();
     });

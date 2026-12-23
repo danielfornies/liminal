@@ -10,7 +10,7 @@ import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
-import { freshStatue, type Homecoming, statueConfig } from './design/dreamerStatue';
+import { freshStatue, type Homecoming, statueConfig, wearOf } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
 import { moodOf } from './design/moods';
@@ -494,13 +494,13 @@ export class App {
         return new DreamerStatue(
             this.statueMemory,
             {
-                prepare: (poses) => this.statueFigure.prepare(poses),
-                isReady: (pose) => this.statueFigure.isReady(pose),
+                prepare: (poses, state) => this.statueFigure.prepare(poses, state),
+                isReady: (pose, state) => this.statueFigure.isReady(pose, state),
                 searchAhead: (soonest, standing) => this.searchAhead(world, soonest, standing),
                 find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
-                arrive: (pose, standing) => this.statueFigure.show(pose, standing),
+                arrive: (pose, standing, state) => this.statueFigure.show(pose, standing, state),
                 leave: () => this.statueFigure.hide(),
             },
             this.layout.save.playSeconds ?? 0,
@@ -1054,7 +1054,11 @@ export class App {
             architect: this.architecting,
             dreamer: this.dreamer,
             reactions: this.reactions,
-            statue: { ...this.statueMemory, standing: this.statue.standing !== undefined },
+            statue: {
+                ...this.statueMemory,
+                standing: this.statue.standing !== undefined,
+                wear: wearOf(this.statueMemory),
+            },
         });
         this.minimap.draw({
             position,

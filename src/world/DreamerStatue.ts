@@ -1,4 +1,5 @@
 import { type DreamerPose, dreamerPoses } from '../construction/props/dreamer/poses';
+import type { DreamerState } from '../construction/props/dreamer/statue';
 import {
     comesNext,
     distanceBehind,
@@ -9,6 +10,7 @@ import {
     rememberAnswer,
     statueConfig,
     warding,
+    wearOf,
 } from '../design/dreamerStatue';
 import { distanceBetween } from '../shared/geometry';
 import type { DarkAdvance } from '../types/followingDark';
@@ -24,9 +26,9 @@ export type StatueSearch = { advance: (milliseconds: number) => Standing | 'look
 
 /** What the statue acts through and asks of the world. */
 export type StatueHooks = {
-    /** Has the statue carved in each of `poses`, ready to be stood somewhere without a hitch, and in no other. */
-    prepare: (poses: readonly DreamerPose[]) => void;
-    isReady: (pose: DreamerPose) => boolean;
+    /** Has the statue carved in each of `poses`, in `state`, ready to be stood somewhere without a hitch, and in no other. */
+    prepare: (poses: readonly DreamerPose[], state: DreamerState) => void;
+    isReady: (pose: DreamerPose, state: DreamerState) => boolean;
     /** Somewhere it may stand, if a look round finds one. */
     find: (wish: StatueWish) => Standing | undefined;
     /**
@@ -38,7 +40,7 @@ export type StatueHooks = {
     couldBeSeen: (standing: Standing) => boolean;
     /** How far from the middle of the view it is, in radians, while the player sees it. */
     offCentre: (standing: Standing) => number | undefined;
-    arrive: (pose: DreamerPose, standing: Standing) => void;
+    arrive: (pose: DreamerPose, standing: Standing, state: DreamerState) => void;
     leave: () => void;
 };
 
@@ -64,15 +66,20 @@ export type StatueState = {
 /** Where it stands: as it wished, or `warning` the dreamer of the dark behind them. */
 type Whereabouts = StatueWish['where'] | 'warning';
 
-/** For trying it out: where it always comes, soon and as often as it can, and how it stands, if always one way. */
-export type StatueTrial = { where: Whereabouts; pose?: DreamerPose };
+/** For trying it out: where it always comes, soon and as often as it can, and how it stands and how worn, if always one way. */
+export type StatueTrial = { where: Whereabouts; pose?: DreamerPose; wear?: number };
 
-/** The trial a word asks for: `behind`, `ahead`, `warning`, or a pose to come in from behind; none for any other. */
+/**
+ * The trial a word asks for: `behind`, `ahead`, `warning`, or a pose to come in from behind, and after a colon how
+ * many thirds worn, as in `behind:2`; none for any other.
+ */
 export const statueTrialOf = (word: string | null): StatueTrial | undefined => {
-    if (word === 'behind' || word === 'ahead' || word === 'warning') return { where: word };
+    const [, where, thirds] = word?.match(/^(\w+)(?::([0-3]))?$/) ?? [];
+    const worn = thirds ? { wear: Number(thirds) / 3 } : {};
+    if (where === 'behind' || where === 'ahead' || where === 'warning') return { where, ...worn };
 
-    const pose = dreamerPoses.find((each) => each === word);
-    return pose && { where: 'behind', pose };
+    const pose = dreamerPoses.find((each) => each === where);
+    return pose && { where: 'behind', pose, ...worn };
 };
 
 /** The statue as it stands now, and what the player has made of it so far. */
@@ -126,6 +133,11 @@ export class DreamerStatue {
         return this.visit?.standing;
     }
 
+    /** What the dreamer has made of it. It follows from what it remembers, which changes only as it goes. */
+    private get worn(): DreamerState {
+        return { wear: this.trial?.wear ?? wearOf(this.memory) };
+    }
+
     update(state: StatueState): void {
         if (!state.active) {
             this.bearing.restart();
@@ -133,7 +145,7 @@ export class DreamerStatue {
         }
         const mayWarnNow = this.trial ? this.trial.where === 'warning' : mayWarn(this.memory, state.darkMayCome);
         if (!this.visit) this.next ??= this.plan(true);
-        this.hooks.prepare([...(this.next ? [this.next.pose] : []), ...(mayWarnNow ? [warding] : [])]);
+        this.hooks.prepare([...(this.next ? [this.next.pose] : []), ...(mayWarnNow ? [warding] : [])], this.worn);
         const warns = mayWarnNow && state.dark?.state === 'coming';
         if (!warns) this.search = undefined;
         if (this.visit) this.watch(this.visit, state, warns);
@@ -158,7 +170,7 @@ export class DreamerStatue {
      */
     private comeAhead({ deltaSeconds, dark, speed }: StatueState, already?: Standing): void {
         this.untilSearch -= deltaSeconds;
-        if (!dark || this.untilSearch > 0 || !this.hooks.isReady(warding)) return;
+        if (!dark || this.untilSearch > 0 || !this.hooks.isReady(warding, this.worn)) return;
 
         const { pace, share, searchMilliseconds } = statueConfig.warning;
         this.search ??= this.hooks.searchAhead(Math.max(2, dark.noticedIn * Math.max(speed, pace) * share), already);
@@ -173,7 +185,7 @@ export class DreamerStatue {
     }
 
     private stand(pose: DreamerPose, standing: Standing, where: Whereabouts): void {
-        this.hooks.arrive(pose, standing);
+        this.hooks.arrive(pose, standing, this.worn);
         this.visit = {
             pose,
             standing,
@@ -197,7 +209,7 @@ export class DreamerStatue {
         const { pose, wish } = this.next;
         this.untilNext -= deltaSeconds;
         this.untilSearch -= deltaSeconds;
-        if (this.untilNext > 0 || this.untilSearch > 0 || busy || !this.hooks.isReady(pose)) return;
+        if (this.untilNext > 0 || this.untilSearch > 0 || busy || !this.hooks.isReady(pose, this.worn)) return;
 
         this.untilSearch = statueConfig.searchSeconds;
         this.searches++;

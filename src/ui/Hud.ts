@@ -22,7 +22,7 @@ export type HudState = {
     architect: boolean;
     dreamer: Dreamer;
     reactions: LearntReactions;
-    statue: StatueMemory & { standing: boolean };
+    statue: StatueMemory & { standing: boolean; wear: number };
 };
 
 /** How many of `items` have `answer`, as `"<count> <answer>"`. */
@@ -99,8 +99,8 @@ const reactionsLine = (reactions: LearntReactions): string =>
     }`;
 
 /** What the statue makes of the dreamer: how often it was found, how near it has come, and how they last took it. */
-const statueLine = ({ behind, ahead, warned, nearness, last, standing }: HudState['statue']): string =>
-    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''} · nearness ${nearness} · ${last ?? 'not met'}`;
+const statueLine = ({ behind, ahead, warned, nearness, last, wear, standing }: HudState['statue']): string =>
+    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead${warned ? ', once before the dark' : ''} · nearness ${nearness} · worn ${Math.round(wear * 3)}/3 · ${last ?? 'not met'}`;
 
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you

@@ -278,6 +278,7 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
         ...(pace ? { pace } : {}),
         ...(isMotif(value.kept) ? { kept: value.kept } : {}),
         ...(value.estranged === true ? { estranged: true } : {}),
+        ...(value.estranged === true && isAmount(value.worn) ? { worn: Math.min(value.worn, 1) } : {}),
     };
 };
 

@@ -15,8 +15,8 @@ const viewMargin = 0.26;
 /** Where on it the eye rests, over its feet. */
 const chest = 1.35;
 
-/** The statue carved in one pose: being made, or ready to stand. */
-type Carving = { mesh?: Mesh; ready: boolean };
+/** The statue carved in one pose: being made, its shaders `compiling`, or ready to stand. */
+type Carving = { mesh?: Mesh; compiling?: true; ready: boolean };
 
 /** How far the sun throws the shadow of its head along the floor, `x` and `z`. */
 const [sunX, sunY, sunZ] = worldConfig.sunDirection;
@@ -51,6 +51,18 @@ export class StatueFigure {
         for (const [other, carving] of this.carvings)
             if (other !== this.shown && !names.includes(other)) this.drop(other, carving);
         for (const pose of poses) if (!this.carvings.has(dreamerName(pose, state))) this.make(pose, state);
+        // Its shaders are other ones once its stone has its textures, and would be compiled again at first sight.
+        if (this.library.prepare([dreamerStoneAt(state)])) for (const name of names) void this.compile(name);
+    }
+
+    /** Has the shaders of the carving called `name` compiled, once it is made. */
+    private async compile(name: string): Promise<void> {
+        const carving = this.carvings.get(name);
+        if (!carving?.mesh || carving.compiling) return;
+
+        carving.compiling = true;
+        await this.warm(carving.mesh);
+        carving.ready = true;
     }
 
     /** Has the statue carved in `pose` and `state` by a worker. */
@@ -58,23 +70,16 @@ export class StatueFigure {
         const name = dreamerName(pose, state);
         const carving: Carving = { ready: false };
         this.carvings.set(name, carving);
-        const wanted = () => this.carvings.get(name) === carving;
         void this.carve(pose, state).then(
-            async (geometry) => {
-                if (!wanted()) return;
-
-                const { mesh } = meshFrom(geometry, this.library, 0);
-                carving.mesh = mesh;
-                await this.warm(mesh);
-                if (wanted()) carving.ready = true;
+            (geometry) => {
+                if (this.carvings.get(name) === carving) carving.mesh = meshFrom(geometry, this.library, 0).mesh;
             },
             (error: Error) => console.error(`The statue could not be carved ${name}`, error),
         );
     }
 
     isReady(pose: DreamerPose, state?: DreamerState): boolean {
-        const ready = this.carvings.get(dreamerName(pose, state))?.ready === true;
-        return ready && this.library.prepare([dreamerStoneAt(state)]);
+        return this.carvings.get(dreamerName(pose, state))?.ready === true;
     }
 
     show(pose: DreamerPose, { feet, turn }: Standing, state?: DreamerState): void {

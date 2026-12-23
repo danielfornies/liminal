@@ -747,11 +747,17 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 - **Walk up to it and it stays.** It goes only once they have left it and turned away. The next time it stands
   ahead, beside the opening the journey leaves the room by, and points through it. **It never lies**: with no
   way on known, it does not point.
+- **It wears away under someone who runs from it** (`wearOf`): a third more each time they flee, a third less for
+  each kindness (`kindAnswers`), so the first flight already shows at its next coming. Nothing explains it. It
+  follows from what the save remembers, which changes only as the statue goes, so it is carved as it will stand
+  before it comes and never changes while it stands. Its raised palm and the one on the lawn at the end
+  (`save.echo.worn`) are as worn as the rest.
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count.
 
 The save keeps the counts, the nearness, the last answer and how often each was given (`statue`,
 `types/statue.ts`), and nothing of it is in a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a
-pose brings it within seconds, again and again, and leaves the save as it was. Pointing ahead needs a
+pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
+`behind:2`, keeps it that many thirds worn. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
 
 ### The statue before the dark
@@ -1050,7 +1056,8 @@ of it.
 - **Trusted, or hardly met:** the coat the statue wears hangs on the stand by the front door, dark and plain,
   and nothing else with it (`construction/AGENTS.md` § The statue of the dreamer).
 - **Estranged:** the stand is bare. The kitchen has a window it otherwise lacks, seen from the hall over the
-  table laid for breakfast. Out on the lawn stands the statue in its coat, looking in.
+  table laid for breakfast. Out on the lawn stands the statue in its coat, looking in, as
+  worn as they left it (`worn`, settled with it).
 
 It is estranged only from someone who found it at least `estranged.found` times, fled more often than they were
 kind to it, and were not kind the last time. `kindAnswers` lists the kind answers, stopping

@@ -12,6 +12,7 @@ import {
     poseBehind,
     rememberAnswer,
     statueConfig,
+    wearOf,
 } from '../dreamerStatue';
 
 const remembering = (memory: Partial<StatueMemory>): StatueMemory => ({ ...freshStatue(), ...memory });
@@ -97,14 +98,44 @@ describe('what the statue remembers', () => {
     });
 });
 
-describe('how the dream ends with the statue', () => {
-    /** What it remembers of someone who gave these answers, found once for each. */
-    const answered = (...answers: StatueAnswer[]) => {
-        const memory = { ...freshStatue(), behind: answers.length };
-        for (const answer of answers) rememberAnswer(memory, answer, 'waiting');
-        return memory;
-    };
+/** What it remembers of someone who gave these answers, found once for each. */
+const answered = (...answers: StatueAnswer[]) => {
+    const memory = { ...freshStatue(), behind: answers.length };
+    for (const answer of answers) rememberAnswer(memory, answer, 'waiting');
+    return memory;
+};
 
+describe('how worn the statue is found', () => {
+    /** The thirds it is worn after each of these answers in turn. */
+    const thirds = (...answers: StatueAnswer[]) =>
+        answers.map((_, index) => Math.round(wearOf(answered(...answers.slice(0, index + 1))) * 3));
+
+    test('is a third more after each flight, and a third less after each kindness', () => {
+        expect(wearOf(freshStatue())).toBe(0);
+        expect(thirds('fled', 'fled', 'fled', 'fled')).toEqual([1, 2, 3, 3]);
+        expect(thirds('fled', 'fled', 'approached', 'rested', 'heeded')).toEqual([1, 2, 1, 0, 0]);
+        expect(thirds('fled', 'passed', 'stared', 'fled')).toEqual([1, 1, 1, 2]);
+    });
+
+    test('always shows a flight or a kindness that it has room to show, whatever came before', () => {
+        const kind = new Set<StatueAnswer>(['approached', 'heeded', 'rested']);
+        const walks = (length: number): StatueAnswer[][] =>
+            length ? walks(length - 1).flatMap((walk) => statueAnswers.map((answer) => [...walk, answer])) : [[]];
+        for (const walk of walks(5)) {
+            const worn = [0, ...thirds(...walk)];
+            const [before, after] = worn.slice(-2);
+            const last = walk[walk.length - 1];
+            if (kind.has(last)) expect(after).toBeLessThanOrEqual(Math.max(0, before - 1));
+            else if (last !== 'fled') expect(after).toBeLessThanOrEqual(before);
+        }
+    });
+
+    test('is not at all for a walk begun before the answers were counted', () => {
+        expect(wearOf(remembering({ behind: 4, nearness: 3, last: 'fled' }))).toBe(0);
+    });
+});
+
+describe('how the dream ends with the statue', () => {
     test('is estranged only from someone who ran from it all the way', () => {
         expect(isEstranged(answered('fled', 'fled'))).toBe(true);
         expect(isEstranged(answered('approached', 'fled', 'fled'))).toBe(true);

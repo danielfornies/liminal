@@ -75,7 +75,8 @@ export type Pace = (typeof paces)[number];
  * the last card: the tones of what held the eye longest over the whole walk, the longest first; how most
  * knocking doors were answered, and most dead ends, where most were answered one way; how the dream was last
  * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`. `estranged` is
- * for someone who ran from the statue of the dreamer all the way (`isEstranged`): it stands outside the house.
+ * for someone who ran from the statue of the dreamer all the way (`isEstranged`): it stands outside the house,
+ * `worn` as they left it, from 0 to 1, where it is worn at all.
  */
 export type DreamEcho = {
     tones: Tone[];
@@ -84,4 +85,5 @@ export type DreamEcho = {
     pace?: Pace;
     kept?: Motif;
     estranged?: true;
+    worn?: number;
 };

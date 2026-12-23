@@ -176,7 +176,7 @@ export const addGarden = (context: ChunkContext, wall: number, half: number): vo
         mesh.sculpture('clippedHedge', 'houseGarden:hedge', 0.16, () => hedgeSolid(west));
         mesh.withFrame(
             { position: watcher.position, turns: 0, pose: { yaw: watcher.yaw } },
-            () => drawDreamerStatue(mesh, watcher.pose),
+            () => drawDreamerStatue(mesh, watcher.pose, { wear: context.info.echo?.worn }),
             lawnHeight,
         );
     });

@@ -1,4 +1,5 @@
 import type { DreamerPose } from '../construction/props/dreamer/poses';
+import { clamp } from '../shared/math';
 import type { StatueAnswer, StatueMemory } from '../types/statue';
 
 /**
@@ -144,18 +145,30 @@ export type Homecoming = keyof typeof homecomings;
 /** The answers that make peace with it. */
 const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'rested'];
 
+const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
+    kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
+
+/** How many times it is run from before it is worn as far as it goes. */
+const flightsToWear = 3;
+
+/**
+ * How worn it is found, from 0 to 1 in thirds: a third more for each time they ran from it, a third less for each
+ * kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
+ */
+export const wearOf = ({ last, answers = {} }: StatueMemory): number => {
+    const { fled = 0 } = answers;
+    const flights = last === 'fled' ? fled : Math.min(fled, flightsToWear);
+    return clamp(flights - kindnessOf(answers), 0, flightsToWear) / flightsToWear;
+};
+
 /**
  * Whether the dreamer ran from it all the way: found it more than once, fled more often than they were kind to it,
  * and were not kind the last time. Then the house woken to has no coat in the hall, and it stands outside.
  */
-export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory): boolean => {
-    const kindness = kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
-    return (
-        behind + ahead >= statueConfig.estranged.found &&
-        (answers.fled ?? 0) > kindness &&
-        !kindAnswers.some((answer) => answer === last)
-    );
-};
+export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory): boolean =>
+    behind + ahead >= statueConfig.estranged.found &&
+    (answers.fled ?? 0) > kindnessOf(answers) &&
+    !kindAnswers.some((answer) => answer === last);
 
 /** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they trusted it. */
 export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {

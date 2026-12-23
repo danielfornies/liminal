@@ -6,6 +6,7 @@ import type { StatueMemory } from '../../types/statue';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import type { ChunkContext } from '../ChunkContext';
+import { dreamerStone, dreamerStoneAt } from '../props/dreamer/statue';
 import { cellMeters, flood, openingCells } from '../walkGraph';
 import { build, checkRooms, walkGraph } from './archetypeChecks';
 
@@ -105,16 +106,25 @@ describe('the house one who ran from the statue comes home to', () => {
 
     test('has the statue out in the garden, and its coat nowhere in the house', () => {
         for (const { info, context } of houses(undefined, estranged)) {
-            expect(info.echo).toEqual({ tones: [], estranged: true });
+            expect(info.echo).toEqual({ tones: [], estranged: true, worn: 1 });
             const drawn = (material: string) =>
                 context.mesh.entries().find(({ slot }) => slot.material === material)?.positions ?? [];
-            const stone = drawn('wornStone');
-            expect(stone.length / 9).toBeGreaterThan(50_000);
+            const stone = drawn(dreamerStoneAt({ wear: 1 }));
+            expect(stone.length / 9).toBeGreaterThan(40_000);
             for (let i = 0; i < stone.length; i += 3) expect(stone[i]).toBeGreaterThan(9.7);
             const cloth = drawn('fabricDark');
             for (let i = 0; i < cloth.length; i += 3)
                 expect(Math.hypot(cloth[i] - 1.55, cloth[i + 2] - 9.18)).toBeGreaterThan(0.45);
         }
+    });
+
+    test('has the statue as unworn as ever where it was settled before it wore', () => {
+        const [{ info }] = houses(undefined, estranged);
+        const { worn: _, ...echo } = info.echo ?? { tones: [] };
+        const { mesh } = build({ ...info, echo });
+        const stones = mesh.entries().map(({ slot }) => slot.material);
+        expect(stones).toContain(dreamerStone);
+        expect(stones).not.toContain(dreamerStoneAt({ wear: 1 }));
     });
 
     test('stays within what one room may cost', () => {
