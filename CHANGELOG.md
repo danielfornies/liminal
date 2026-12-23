@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 10:57
+
+- The bridges over chasms, rope gorges and rivers of lava always lead somewhere now. Now and then a statue, a brazier or the rock itself stood in the way at the far side.
+
 ## 23 December 2026, 10:52
 
 - Stay somewhere for a while, walk on, and look back. Your place may have been taken.
