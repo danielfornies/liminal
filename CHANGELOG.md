@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 05:24
+
+- If you have been kind to the one made of stone, look out for them once more before the way out.
+
 ## 23 December 2026, 04:47
 
 - Now and then there is a free place on a bench, next to someone. You may sit down. There is no hurry.
