@@ -67,6 +67,8 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 - **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
+  A run of glass, or one no taller than a person, marks its colliders `showsBeyond`, so the statue never comes or
+  goes behind it as if hidden.
 - **Mark what may sound.** A prop that may be heard calls `context.addEmitter`: a gramophone, a radio, a
   television that is on, a statue, or a thing that runs on its own, such as a fountain, a boiler, a lit
   arcade cabinet or a clock whose pendulum swings. Statues sound only in groups, which `contents()` forms.

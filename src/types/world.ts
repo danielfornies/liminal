@@ -147,7 +147,8 @@ export type ColliderSpan = { bottom?: number; top?: number };
 
 /**
  * Something the player cannot walk through: a box, a post, a thick line (a wall or railing) or an outline.
- * A `wall` is part of a room's walls, standing floor to ceiling: lamps do not shine through it.
+ * A `wall` is part of a room's walls, standing floor to ceiling: lamps do not shine through it. One that
+ * `showsBeyond`, a glass partition or one no taller than a person, stops them all the same but hides nobody.
  */
 export type Collider = (
     | ({ shape: 'box' } & Rect)
@@ -155,7 +156,8 @@ export type Collider = (
     | { shape: 'segment'; from: Vec2; to: Vec2; radius: number }
     | { shape: 'polygon'; points: Vec2[] }
 ) &
-    ColliderSpan & { wall?: true };
+    ColliderSpan &
+    ({ wall?: undefined } | { wall: true; showsBeyond?: true });
 
 /**
  * A patch of floor at a height other than 0, such as a pool basin, one of its steps or a bridge. The rect

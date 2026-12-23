@@ -8,6 +8,7 @@ import {
     guiding,
     homecomings,
     isEstranged,
+    mayWarn,
     poseBehind,
     rememberAnswer,
     statueConfig,
@@ -73,6 +74,15 @@ describe('what the statue remembers', () => {
         expect(memory).toMatchObject({ nearness: 0, last: 'approached', pose: 'looming' });
     });
 
+    test('may hold up its palm once in a world, to someone it has met, while the dark may come', () => {
+        const known = remembering({ behind: 1 });
+        expect(mayWarn(known, true)).toBe(true);
+        expect(mayWarn(known, false)).toBe(false);
+        expect(mayWarn(freshStatue(), true)).toBe(false);
+        expect(mayWarn({ ...known, warned: true }, true)).toBe(false);
+        expect(comesNext(remembering({ last: 'heeded' }))).toBe('ahead');
+    });
+
     test('is never within reach of an arm', () => {
         for (const [nearest] of statueConfig.distances) expect(nearest).toBeGreaterThan(3);
     });
@@ -106,7 +116,7 @@ describe('how the dream ends with the statue', () => {
     });
 
     test('makes peace with someone kind to it at the last', () => {
-        for (const kind of ['approached', 'rested'] as const)
+        for (const kind of ['approached', 'heeded', 'rested'] as const)
             expect(isEstranged(answered('fled', 'fled', 'fled', kind))).toBe(false);
     });
 

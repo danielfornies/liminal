@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { DreamerPose } from '../../construction/props/dreamer/poses';
 import { freshStatue, statueConfig } from '../../design/dreamerStatue';
+import type { DarkAdvance } from '../../types/followingDark';
 import type { Standing, StatueMemory } from '../../types/statue';
 import { DreamerStatue, type StatueState, type StatueWish, statueTrialOf } from '../DreamerStatue';
 
@@ -12,6 +13,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         view: 'away' as 'away' | 'near' | 'seen',
         offCentre: 0.6,
         place: spot as Standing | undefined,
+        ahead: undefined as Standing | undefined,
+        carved: [] as DreamerPose[],
         ready: true,
         wishes: [] as StatueWish[],
         poses: [] as DreamerPose[],
@@ -24,8 +27,11 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
     const statue = new DreamerStatue(
         memory,
         {
-            prepare: () => undefined,
+            prepare: (poses) => {
+                world.carved = [...poses];
+            },
             isReady: () => world.ready,
+            searchAhead: () => ({ advance: () => world.ahead }),
             find: (wish) => {
                 world.wishes.push(wish);
                 return world.place;
@@ -49,6 +55,8 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 deltaSeconds: 0.05,
                 active: true,
                 busy: false,
+                darkMayCome: true,
+                speed: 1.55,
                 position: [0, 0],
                 moving: true,
                 running: false,
@@ -213,9 +221,141 @@ describe('the comings and goings of the statue', () => {
     });
 });
 
+describe('the statue before the dark', () => {
+    const coming: DarkAdvance = { state: 'coming', noticedIn: 4 };
+    const withdrawing: DarkAdvance = { state: 'withdrawing', noticedIn: 0 };
+    const caught: DarkAdvance = { state: 'caught', noticedIn: 0 };
+    const met = (): StatueMemory => ({ ...freshStatue(), behind: 1, last: 'passed' });
+    /** Someone who has met the statue, the dark coming after them, and it standing ahead unseen. */
+    const chased = (memory = met()) => {
+        const scene = hall(memory);
+        scene.world.ahead = spot;
+        const go = (seconds: number, state: Partial<StatueState> = {}) =>
+            scene.run(seconds, { busy: true, dark: coming, ...state });
+        go(1);
+        return { ...scene, go };
+    };
+
+    test('stands ahead with its palm raised, though another moment plays', () => {
+        const { statue, world } = chased();
+        expect(statue.standing).toBe(spot);
+        expect(world.poses).toEqual(['stopping']);
+        expect(statue.warns).toBe(false);
+    });
+
+    test('does not come to someone who never met it, nor twice in a world, nor where there is no place', () => {
+        expect(chased(freshStatue()).statue.standing).toBeUndefined();
+        expect(chased({ ...met(), warned: true }).statue.standing).toBeUndefined();
+        const { world, run } = hall(met());
+        run(20, { busy: true, dark: coming });
+        expect(world.poses).toEqual([]);
+    });
+
+    test('is carved ready only while it may still come', () => {
+        const ready = (memory: StatueMemory, darkMayCome = true) => {
+            const { world, run } = hall(memory);
+            run(0.1, { darkMayCome });
+            return world.carved.includes('stopping');
+        };
+        expect(ready(met())).toBe(true);
+        expect(ready(met(), false)).toBe(false);
+        expect(ready(freshStatue())).toBe(false);
+        expect(ready({ ...met(), warned: true })).toBe(false);
+    });
+
+    test('is trusted by someone who stops until the dark draws off, and shows them the way next', () => {
+        const { statue, world, memory, go, run, leave, arrive } = chased();
+        world.view = 'seen';
+        go(1);
+        expect(statue.warns).toBe(true);
+        go(3, { moving: false, speed: 0 });
+        go(3, { moving: false, speed: 0, dark: withdrawing });
+        run(20, { position: [0, 8.2] });
+        expect(statue.standing).toBe(spot);
+        leave();
+        expect(memory).toMatchObject({ behind: 1, ahead: 0, warned: true, last: 'heeded', nearness: 0 });
+        arrive();
+        expect(world.poses.at(-1)).toBe('pointing');
+    });
+
+    test('is fled from by someone who runs past, or is caught, and asks nothing more of them', () => {
+        const past = chased();
+        past.world.view = 'seen';
+        past.go(1, { running: true, position: [0, 6] });
+        past.world.view = 'away';
+        for (let step = 0; step < 40; step++) past.go(0.05, { running: true, position: [0, 12 + step * 0.1] });
+        expect(past.statue.warns).toBe(false);
+        past.go(8, { position: [0, 20], dark: withdrawing, moving: false });
+        expect(past.memory).toMatchObject({ last: 'fled', nearness: 1, warned: true });
+
+        const taken = chased();
+        taken.world.view = 'seen';
+        taken.go(1);
+        taken.go(1, { dark: caught });
+        taken.leave();
+        expect(taken.memory.last).toBe('fled');
+    });
+
+    test('goes unseen as soon as the dark does, and is not then found', () => {
+        const { statue, world, memory, go } = chased();
+        go(0.1, { dark: withdrawing });
+        expect(statue.standing).toBeUndefined();
+        expect(world.changedInView).toBe(false);
+        expect(memory).toEqual(met());
+    });
+
+    test('stays rather than vanish in view once the dark has gone, and does not count', () => {
+        const { statue, world, memory, go, run } = chased();
+        world.view = 'near';
+        go(5, { dark: withdrawing });
+        expect(statue.standing).toBe(spot);
+        world.view = 'seen';
+        run(2);
+        expect(statue.warns).toBe(false);
+        world.view = 'away';
+        run(5);
+        expect(statue.standing).toBeUndefined();
+        expect(world.changedInView).toBe(false);
+        expect(memory).toEqual(met());
+    });
+
+    test('moves unseen to where someone who turned another way will find it, and never once found', () => {
+        const elsewhere: Standing = { feet: [5, 0, 5], turn: 0 };
+        const turned = chased();
+        turned.world.ahead = elsewhere;
+        turned.world.view = 'near';
+        turned.go(3);
+        expect(turned.statue.standing).toBe(spot);
+        turned.world.view = 'away';
+        turned.go(3);
+        expect(turned.statue.standing).toBe(elsewhere);
+        expect(turned.world.changedInView).toBe(false);
+
+        const found = chased();
+        found.world.view = 'seen';
+        found.go(1);
+        found.world.ahead = elsewhere;
+        found.world.view = 'away';
+        found.go(2);
+        expect(found.statue.standing).toBe(spot);
+    });
+
+    test('makes way for itself where it stands behind them unfound', () => {
+        const { world, go } = chased();
+        expect(world.poses).toEqual(['stopping']);
+        const { run, arrive, world: other, statue } = hall(met());
+        arrive();
+        other.ahead = { feet: [3, 0, 3], turn: 0 };
+        run(1, { busy: true, dark: coming });
+        expect(statue.standing).toBe(other.ahead);
+        go(1);
+    });
+});
+
 describe('statueTrialOf', () => {
     test('reads where it comes, or how it stands', () => {
         expect(statueTrialOf('ahead')).toEqual({ where: 'ahead' });
+        expect(statueTrialOf('warning')).toEqual({ where: 'warning' });
         expect(statueTrialOf('looming')).toEqual({ where: 'behind', pose: 'looming' });
         expect(statueTrialOf('dancing')).toBeUndefined();
         expect(statueTrialOf(null)).toBeUndefined();

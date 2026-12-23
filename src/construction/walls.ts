@@ -1,7 +1,7 @@
 import { isLand } from '../design/elevation';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -372,6 +372,11 @@ const buildSolidSegment = (
     }
 };
 
+/** Whether someone past the wall is seen through it, or over it. */
+const showsBeyond = ({ finish, height }: WallRun): boolean =>
+    height < worldConfig.bodyHeight + 0.4 ||
+    [finish.lower, finish.upper].some((material) => materialCatalog[material].kind === 'glass');
+
 export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
     const [t0, t1] = run.across;
     const { lower, upper, wainscotHeight } = run.finish;
@@ -395,7 +400,7 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
                 ? { x0: segment.start, z0: t0, x1: segment.end, z1: t1 }
                 : { x0: t0, z0: segment.start, x1: t1, z1: segment.end };
         if (segment.isSill) context.addBoxCollider(rect, { top: top - 0.02 });
-        else context.addWallCollider(rect);
+        else context.addWallCollider(rect, showsBeyond(run));
     }
 };
 

@@ -57,6 +57,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     velocity: [0, -1.5],
     roofed: true,
     fleeing: 0,
+    warned: false,
     ...state,
 });
 
@@ -225,6 +226,34 @@ describe('Unease', () => {
         expect(counts.dark).toBe(1);
         run(unease, 20);
         expect(counts.dark).toBe(2);
+    });
+
+    test('says how the dark takes the player, and whether it may yet come', () => {
+        const unease = new Unease(recorder().hooks, { counts: { dark: 1 } });
+        expect(unease.darkMayCome).toBe(true);
+        expect(new Unease(recorder().hooks, { counts: { dark: 2 } }).darkMayCome).toBe(false);
+
+        const dark = new Unease(recorder().hooks, { only: 'dark' });
+        run(dark, 8);
+        const early = dark.update(frame()).dark;
+        expect(early?.state).toBe('coming');
+        expect(early?.noticedIn).toBeGreaterThan(5);
+        run(dark, 15);
+        expect(dark.update(frame()).dark).toEqual({ state: 'coming', noticedIn: 0 });
+        run(dark, uneaseConfig.dark.patienceWarned + 0.2, { moving: false, velocity: [0, 0], warned: true });
+        expect(dark.update(frame({ moving: false, velocity: [0, 0] })).dark?.state).toBe('withdrawing');
+    });
+
+    test('learns nothing of the dark from someone who stops before a raised palm', () => {
+        const stopped = (warned: boolean) => {
+            const reactions: LearntReactions = {};
+            const unease = new Unease(recorder().hooks, { reactions, only: 'dark' });
+            run(unease, 24);
+            run(unease, 20, { moving: false, velocity: [0, 0], warned });
+            return reactions.dark;
+        };
+        expect(stopped(true)).toBeUndefined();
+        expect(stopped(false)?.froze).toBeGreaterThan(0);
     });
 
     test('keeps the dark to roofed places, and to someone on the move', () => {

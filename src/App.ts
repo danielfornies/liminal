@@ -91,7 +91,7 @@ import { Prompt } from './ui/Prompt';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
-import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
+import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
 import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
@@ -108,8 +108,9 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
-import { placeForStatue, type WayOn } from './world/statuePlaces';
+import { mayStand, placeForStatue, type StatueWorld, type WayOn } from './world/statuePlaces';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
+import { WayAhead } from './world/WayAhead';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -482,7 +483,7 @@ export class App {
 
     /** The comings and goings of the statue, stood where nobody looks on the floors of the built chunks. */
     private createStatue(trial?: StatueTrial): DreamerStatue {
-        const world = {
+        const world: StatueWorld = {
             physics: this.physics,
             around: (position: Vec2) => this.streamer.around(position),
             builtZone: (coordinates: ChunkCoordinates) =>
@@ -493,8 +494,9 @@ export class App {
         return new DreamerStatue(
             this.statueMemory,
             {
-                prepare: (pose) => this.statueFigure.prepare(pose),
+                prepare: (poses) => this.statueFigure.prepare(poses),
                 isReady: (pose) => this.statueFigure.isReady(pose),
+                searchAhead: (soonest, standing) => this.searchAhead(world, soonest, standing),
                 find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
@@ -1511,6 +1513,7 @@ export class App {
             velocity: this.velocityTo(position, deltaSeconds),
             roofed: zones[record.zone].enclosure === 'indoor' && this.atmosphere.open < 0.3,
             fleeing: fleeingOf(this.dreamer),
+            warned: this.statue.warns,
         });
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
@@ -1619,9 +1622,12 @@ export class App {
             deltaSeconds,
             active: this.outInTheDream,
             busy: this.unease.playing !== undefined,
+            dark: this.uneaseEffects.dark,
+            darkMayCome: this.unease.darkMayCome,
             position,
             moving: this.player.speed > 0.4,
             running: this.player.speed > dreamerConfig.rushingSpeed,
+            speed: this.player.speed,
             resting: this.repose !== undefined,
             yaw: this.player.yaw,
         });
@@ -1646,8 +1652,14 @@ export class App {
         if (mirrored) return true;
         if (!this.statueFigure.nearView(this.camera, standing)) return false;
 
-        const colliders = this.streamer.around([position.x, position.z], 2).flatMap((chunk) => chunk.colliders);
-        return !hiddenByWalls(colliders, [position.x, position.y, position.z], standing.feet, statueReach);
+        return !this.isHiddenByWalls(standing.feet);
+    }
+
+    /** Whether walls hide the whole of the statue from the player, standing at `feet`. */
+    private isHiddenByWalls(feet: Vec3): boolean {
+        const { x, y, z } = this.camera.position;
+        const colliders = this.streamer.around([x, z], 2).flatMap((chunk) => chunk.colliders);
+        return hiddenByWalls(colliders, [x, y, z], feet, statueReach);
     }
 
     /** How far from the middle of the view the statue is, in radians, while the player sees it. */
@@ -1658,6 +1670,35 @@ export class App {
 
         const angle = this.statueFigure.offCentre(this.camera, standing);
         return angle !== undefined && this.inSight([x, z], [sx, sz], sy, 0.12) ? angle : undefined;
+    }
+
+    /** Starts looking for where the player, hurrying on, would come upon the statue, `soonest` metres on at least. */
+    private searchAhead(world: StatueWorld, soonest: number, standing?: Standing): WayAhead {
+        const { feet } = this;
+        const here = chunkAt(feet[0], feet[2], worldConfig.chunkSize);
+        const onTheWay = new Set<string>();
+        for (let on = here, length = 0; length < 4; length++) {
+            onTheWay.add(chunkKey(on));
+            const way = this.wayOnFrom(on);
+            if (!way) break;
+
+            on = neighborOf(on, way.side);
+        }
+        return new WayAhead(
+            {
+                floorAt: (position, height) => this.physics.floorAt(position, height),
+                colliders: (coordinates) => {
+                    const chunk = this.streamer.chunk(coordinates);
+                    const shut = chunk?.doors.filter((door) => this.doors.isLocked(door)) ?? [];
+                    return chunk && [...chunk.colliders, ...this.doors.colliders(shut)];
+                },
+                mayStand: (at) => mayStand(world, at),
+                hidden: (at) => this.isHiddenByWalls(at),
+                lamps: (at) => this.lampsAround([at[0], at[2]]).fixtures.map(({ fixture }) => fixture),
+                isOnTheWay: (coordinates) => onTheWay.has(chunkKey(coordinates)),
+            },
+            { from: feet, heading: headingOf(this.player.yaw), soonest, standing },
+        );
     }
 
     /** The opening the way on to the exit leaves a built chunk by, where the layout knows one. */

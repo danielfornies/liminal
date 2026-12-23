@@ -19,8 +19,11 @@ export type FollowingDark = {
     withdrawing: boolean;
 };
 
-/** How the player's body moves this frame: over the ground in metres a second, whatever they push against. */
-export type Pace = { deltaSeconds: number; velocity: Vec2; running: boolean };
+/**
+ * How the player's body moves this frame: over the ground in metres a second, whatever they push against. `warned` is
+ * whether someone in sight holds up a palm to them, so standing still sends the dark off sooner.
+ */
+export type Pace = { deltaSeconds: number; velocity: Vec2; running: boolean; warned?: boolean };
 
 const { dark } = uneaseConfig;
 
@@ -55,7 +58,7 @@ const comingOn = (gap: number, speed: number, away: number, running: boolean, ea
  */
 export const advanceDark = (
     before: FollowingDark,
-    { deltaSeconds, velocity, running }: Pace,
+    { deltaSeconds, velocity, running, warned }: Pace,
     eagerness = 1,
 ): FollowingDark => {
     const seconds = before.seconds + deltaSeconds;
@@ -69,8 +72,8 @@ export const advanceDark = (
     const stoodFor = moving ? 0 : before.stoodFor + deltaSeconds;
     // Further off it cannot be made out yet, so walking its way only holds it there.
     const facedFor = facing && before.gap <= dark.near ? before.facedFor + deltaSeconds : 0;
-    const withdrawing =
-        before.withdrawing || facedFor >= dark.faced || stoodFor >= dark.patience || seconds >= dark.longest;
+    const patience = warned ? dark.patienceWarned : dark.patience;
+    const withdrawing = before.withdrawing || facedFor >= dark.faced || stoodFor >= patience || seconds >= dark.longest;
     const speedOn = withdrawing
         ? -dark.withdrawing
         : moving && !facing
@@ -92,6 +95,9 @@ export const hasCaught = ({ gap, withdrawing }: FollowingDark): boolean => !with
 
 /** Whether the front has drawn so far off that nothing of it is left to see. */
 export const isGone = ({ gap, withdrawing }: FollowingDark): boolean => withdrawing && gap >= dark.from;
+
+/** Seconds until the dark is near enough to be noticed by someone who keeps moving. */
+export const noticedIn = ({ gap }: FollowingDark): number => Math.max(0, gap - dark.near) / dark.arriving;
 
 /** Where the dark stands in the world: everything `[x, z]` with `x * heading[0] + z * heading[1] < edge` is in it. */
 export type DarkFront = {

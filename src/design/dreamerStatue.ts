@@ -5,7 +5,8 @@ import type { StatueAnswer, StatueMemory } from '../types/statue';
  * The statue of the dreamer: someone in worn stone and a coat a size too big, found standing where nobody stood.
  * It comes, goes and changes only while nobody could see it, and makes no sound. Behind the dreamer it is what
  * they turn from, nearer the more they run from it; once they have walked up to it, it stands ahead and points
- * along the way on. Played out by `world/DreamerStatue.ts`.
+ * along the way on. Once in a world it stands ahead of someone the dark comes after, its palm raised, and stopping
+ * sends the dark off. Played out by `world/DreamerStatue.ts`.
  */
 export const statueConfig = {
     /** Seconds of a world's play before it first comes, and the least of any visit. */
@@ -24,6 +25,21 @@ export const statueConfig = {
     ] as [number, number][],
     /** Ahead, how far it stands from the opening it points to, and at least how far from the dreamer. */
     ahead: { fromOpening: [2.6, 7] as [number, number], fromDreamer: 4.5 },
+    /**
+     * Before the dark that follows (`followingDark.ts`), it holds up its palm where the dreamer comes on it round a
+     * corner or through a door, from `seenFrom` metres off: near enough to read, far enough to stop. Walking at
+     * `pace` metres a second, or faster if they are, they cover at least `share` of the way they have before the
+     * dark can be noticed, and at most `within` metres more. `lit` is the least light a lamp must throw on the side
+     * of it they see, in candela over square metres. The search takes `searchMilliseconds` of a frame.
+     */
+    warning: {
+        seenFrom: [4.8, 10] as [number, number],
+        pace: 1.55,
+        share: 0.9,
+        within: 16,
+        lit: 0.35,
+        searchMilliseconds: 1.5,
+    },
     /** Seconds between looks for somewhere to stand, and looks for a seat before it stands instead. */
     searchSeconds: 0.4,
     seatSearches: 12,
@@ -69,6 +85,7 @@ const postures: Record<StatueAnswer | 'first' | 'hounded', readonly Posture[]> =
         { pose: 'bowed', within: 8 },
     ],
     approached: [{ pose: 'embracing' }],
+    heeded: [{ pose: 'embracing' }],
 };
 
 const nearest = statueConfig.distances.length - 1;
@@ -81,11 +98,18 @@ export const isSeated = (pose: DreamerPose): boolean => seated.has(pose);
 /** How it stands ahead of the dreamer. */
 export const guiding: DreamerPose = 'pointing';
 
+/** How it stands before someone the dark comes after. */
+export const warding: DreamerPose = 'stopping';
+
 export const freshStatue = (): StatueMemory => ({ behind: 0, ahead: 0, nearness: 0 });
 
-/** Where it comes next: ahead of someone who last walked up to it, else behind them, until it has been seen there enough. */
+/** Whether it may still hold up its palm in this world: once, to someone who has met it, while the dark `mayCome`. */
+export const mayWarn = ({ behind, ahead, warned }: StatueMemory, mayCome: boolean): boolean =>
+    mayCome && !warned && behind + ahead > 0;
+
+/** Where it comes next: ahead of someone who last walked up to it or stopped when it asked, else behind them, until it has been seen there enough. */
 export const comesNext = ({ last, ahead, behind }: StatueMemory): 'ahead' | 'behind' | undefined => {
-    if (last === 'approached' && ahead < statueConfig.times.ahead) return 'ahead';
+    if ((last === 'approached' || last === 'heeded') && ahead < statueConfig.times.ahead) return 'ahead';
     return behind < statueConfig.times.behind ? 'behind' : undefined;
 };
 
@@ -118,7 +142,7 @@ export const homecomings = {
 export type Homecoming = keyof typeof homecomings;
 
 /** The answers that make peace with it. */
-const kindAnswers: readonly StatueAnswer[] = ['approached', 'rested'];
+const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'rested'];
 
 /**
  * Whether the dreamer ran from it all the way: found it more than once, fled more often than they were kind to it,
@@ -133,9 +157,16 @@ export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory)
     );
 };
 
-/** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they walked up to it. */
+/** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they trusted it. */
 export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {
-    const steps: Record<StatueAnswer, number> = { fled: 1, approached: -nearest, rested: -1, stared: 0, passed: 0 };
+    const steps: Record<StatueAnswer, number> = {
+        fled: 1,
+        approached: -nearest,
+        heeded: -nearest,
+        rested: -1,
+        stared: 0,
+        passed: 0,
+    };
     memory.nearness = Math.max(0, Math.min(nearest, memory.nearness + steps[answer]));
     memory.last = answer;
     memory.answers = { ...memory.answers, [answer]: (memory.answers?.[answer] ?? 0) + 1 };

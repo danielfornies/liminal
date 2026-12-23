@@ -37,6 +37,18 @@ describe('the dark that follows', () => {
         expect(isGone(waited)).toBe(true);
     });
 
+    test('leaves sooner whoever stops before a raised palm, and no other', () => {
+        const waited = (seconds: number, warned: boolean) => {
+            let now = followed;
+            for (let t = 0; t < seconds; t += 1 / 60)
+                now = advanceDark(now, { deltaSeconds: 1 / 60, velocity: still, running: false, warned });
+            return now.withdrawing;
+        };
+        expect(waited(tuning.patienceWarned - 0.5, true)).toBe(false);
+        expect(waited(tuning.patienceWarned + 0.1, true)).toBe(true);
+        expect(waited(tuning.patienceWarned + 0.1, false)).toBe(false);
+    });
+
     test('draws off for good from someone who walks into it, and never catches them', () => {
         const close = after(followed, 6, flight, true);
         const faced = after(close, tuning.faced + 0.1, back);

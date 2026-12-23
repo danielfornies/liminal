@@ -1,6 +1,14 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
 import { dreamerConfig } from '../design/dreamer';
-import { advanceDark, type DarkFront, darkBehind, frontOf, hasCaught, isGone } from '../design/followingDark';
+import {
+    advanceDark,
+    type DarkFront,
+    darkBehind,
+    frontOf,
+    hasCaught,
+    isGone,
+    noticedIn,
+} from '../design/followingDark';
 import {
     fadeReactions,
     holdsBack,
@@ -13,6 +21,7 @@ import {
 } from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
+import type { DarkAdvance } from '../types/followingDark';
 import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import type { FootstepSurface } from '../types/world';
@@ -42,15 +51,17 @@ export type UneaseState = {
     roofed: boolean;
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
+    /** Whether someone in sight holds up a palm to the player, so stopping answers them and not the moment. */
+    warned: boolean;
 };
 
 /**
  * What a moment does to the picture: `power` is how much light the lamps near the player give (1 as
  * normal), `dread` how far the dark closes in from the edges and the colour drains, from 0 to 1. `front` is
- * where the dark that follows stands, while it does, and `blackout` how far all has gone black once it has caught
- * the player, from 0 to 1, with only their breath to hear.
+ * where the dark that follows stands, while it does, and `dark` how it takes the player. `blackout` is how far all
+ * has gone black once it has caught them, from 0 to 1, with only their breath to hear.
  */
-export type UneaseEffects = { power: number; dread: number; front?: DarkFront; blackout?: number };
+export type UneaseEffects = { power: number; dread: number; front?: DarkFront; dark?: DarkAdvance; blackout?: number };
 
 /** A door shut behind the player: how far off, and how many seconds it takes to fall shut. */
 export type ShutDoor = { distance: number; seconds: number };
@@ -187,6 +198,12 @@ export class Unease {
         return this.episode?.kind;
     }
 
+    /** Whether the dark that follows is here, or may still come in this world. */
+    get darkMayCome(): boolean {
+        const { times = Number.POSITIVE_INFINITY } = uneaseConfig.kinds.dark;
+        return this.playing === 'dark' || this.only === 'dark' || (!this.only && (this.counts.dark ?? 0) < times);
+    }
+
     update(state: UneaseState): UneaseEffects {
         this.played += state.deltaSeconds;
         const entered = state.place !== this.place;
@@ -296,7 +313,11 @@ export class Unease {
         const signs = this.bearing.update(state);
         const unasked = this.reading || this.episode?.lasting || !this.last ? [] : signs.map(({ kind }) => kind);
         this.wary = warinessAfter(this.wary, state.deltaSeconds, unasked);
-        for (const sign of signs) this.answer({ ...sign, began: this.played - sign.heldSeconds });
+        for (const sign of signs) {
+            // Stopping before a raised palm says nothing of what the moment itself does to them.
+            if (sign.kind === 'froze' && state.warned) this.reading = undefined;
+            else this.answer({ ...sign, began: this.played - sign.heldSeconds });
+        }
         this.stopReading();
     }
 
@@ -626,6 +647,7 @@ const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: V
                     stage.notice();
                     episode.unnoticed = false;
                 }
+                effects.dark = { state: dark.withdrawing ? 'withdrawing' : 'coming', noticedIn: noticedIn(dark) };
                 const closeness = smoothstep(near + 4, 1, dark.gap);
                 effects.dread = 0.45 * closeness;
                 drainTo(1 - 0.85 * closeness, 1);
@@ -637,6 +659,7 @@ const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: V
                 caughtAt = episode.seconds;
                 drainTo(0, closes);
             }
+            effects.dark = { state: 'caught', noticedIn: 0 };
             const since = episode.seconds - caughtAt;
             // Until all is black the front still stands where it caught them.
             if (since < closes) effects.front = frontOf(dark, state.position, 1);

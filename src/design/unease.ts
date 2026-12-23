@@ -149,6 +149,8 @@ export const uneaseConfig = {
         facing: 2.1,
         faced: 0.7,
         patience: 7,
+        /** Seconds of standing still that do it before the statue's raised palm. */
+        patienceWarned: 3.5,
         longest: 75,
         withdrawing: 7,
         /** Slower than this over the ground is standing still, and how fast it swings round behind a turn. */

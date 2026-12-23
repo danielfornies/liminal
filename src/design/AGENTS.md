@@ -695,7 +695,8 @@ drains as it nears (`followingDark.ts`, tuned in `uneaseConfig.dark`). It moves 
 
 - **Walk**, and it comes up to `follows` metres behind, then keeps pace.
 - **Run**, and it gains on them, `gaining` faster than they go, so a long run brings it up to them.
-- **Stop**, and it stops where it is. After `patience` seconds of standing still it draws off.
+- **Stop**, and it stops where it is. After `patience` seconds of standing still it draws off, or after
+  `patienceWarned` where the statue holds up its palm to them (§ The statue before the dark).
 - **Turn and walk into it**, and in under a second (`faced`) it draws off for good, the lamps coming back on.
   Before it is `near` they cannot make it out, so walking its way only holds it there.
 
@@ -708,7 +709,7 @@ where they come out under the sky. It leaves nothing in the world.
 
 Turn round, and someone in worn stone stands where nobody stood (`dreamerStatue.ts`, played out by
 `world/DreamerStatue.ts`; the figure itself is in `construction/AGENTS.md`). It is no uneasy moment and has no
-mood of its own: it waits while one plays, and makes no sound.
+mood of its own: it waits while one plays, but for the dark (§ The statue before the dark), and makes no sound.
 
 - **It never changes while it could be seen.** It comes and goes only outside the view and a margin round it, its
   shadow too, or behind a wall. Where the player's room or its own holds a looking-glass, it does neither.
@@ -727,6 +728,28 @@ The save keeps the counts, the nearness, the last answer and how often each was 
 `types/statue.ts`), and nothing of it is in a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a
 pose brings it within seconds, again and again, and leaves the save as it was. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
+
+### The statue before the dark
+
+The lamps die behind the player, they hurry on, and round the next corner the statue stands in the light, facing
+them, its palm raised. Stop, and the dark stops too, then soon draws off. This is how the dream teaches that the
+dark gains on whoever runs from it, with no word or sound.
+
+- **It never blocks or harms.** Run past, and the dark does as it always does.
+- **It never lies.** It comes only while the dark comes on. Where the dark goes before they find it, it leaves as
+  soon as it can do so unseen. Rather than vanish in sight, it stays to be found late, and that counts for nothing.
+- **Its place is where they are going** (`world/WayAhead.ts`, tuned in `statueConfig.warning`): hidden from them
+  now, come upon from `seenFrom` metres through a door or round a corner, lit by a lamp on the side they see, and
+  met from the front by as many of the ways on as can be. If they turn elsewhere it looks again. The search is spread over many
+  frames, and the dark never waits for it. With no such place, the dark comes alone.
+- **It happens once in a world**, to someone who has met the statue before. It counts (`warned`) once they see it
+  while the dark comes, and takes none of its `times` behind or ahead.
+- **Their answer is remembered.** Stopping until the dark draws off is `heeded`: next time it stands ahead and
+  points the way. Running past is `fled`. The dream learns nothing about the dark itself from a stop before the
+  palm (§ What works on the dreamer).
+
+`App` passes plain facts between the two (`types/followingDark.ts`): `world/Unease.ts` and `world/DreamerStatue.ts`
+do not know each other. `?statue=warning` brings both within seconds, again and again, and works with `?zone=`.
 
 ### What works on the dreamer
 
@@ -1005,9 +1028,9 @@ of it.
   table laid for breakfast. Out on the lawn stands the statue in its coat, looking in.
 
 It is estranged only from someone who found it at least `estranged.found` times, fled more often than they were
-kind to it, and were not kind the last time. `kindAnswers` lists the kind answers. In any doubt the coat hangs,
-as for a walk begun before the answers were counted. `?home=trusted` and `?home=estranged` open each, and save
-nothing.
+kind to it, and were not kind the last time. `kindAnswers` lists the kind answers, stopping
+before its raised palm among them. In any doubt the coat hangs, as for a walk begun before the answers were
+counted. `?home=trusted` and `?home=estranged` open each, and save nothing.
 
 The garden (`archetypes/houseGarden.ts`) fills the sealed strip between the house's east wall and the chunk's
 edge:

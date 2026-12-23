@@ -82,6 +82,7 @@ export const hiddenByWalls = (colliders: readonly Collider[], eye: Vec3, at: Vec
         (collider): collider is Collider & { shape: 'box' } =>
             collider.shape === 'box' &&
             collider.wall === true &&
+            !collider.showsBeyond &&
             (collider.bottom ?? Number.NEGATIVE_INFINITY) <= low + 0.1 &&
             (collider.top ?? Number.POSITIVE_INFINITY) >= high,
     );

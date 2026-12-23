@@ -56,6 +56,10 @@ describe('hiddenByWalls', () => {
         expect(hiddenByWalls([wall], eye, [0, 0, 3], 1.1)).toBe(false);
     });
 
+    test('shows through a glass partition', () => {
+        expect(hiddenByWalls([{ ...wall, wall: true, showsBeyond: true }], eye, behind, 1.1)).toBe(false);
+    });
+
     test('shows through a doorway, over a low wall and past the end of one', () => {
         const [left, right]: Collider[] = [
             { shape: 'box', x0: -5, x1: -0.4, z0: 4, z1: 4.2, wall: true },

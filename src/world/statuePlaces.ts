@@ -46,7 +46,7 @@ const spread = (width: number) => (Math.random() * 2 - 1) * width;
 const turnTowards = ([x, z]: Vec2, [toX, toZ]: Vec2): number => Math.atan2(toX - x, toZ - z);
 
 /** Whether it may stand at `feet`: out in the dream, clear of doors and openings, with room to pass it all round. */
-const mayStand = (world: StatueWorld, feet: Vec3): boolean => {
+export const mayStand = (world: StatueWorld, feet: Vec3): boolean => {
     const at: Vec2 = [feet[0], feet[2]];
     const coordinates = chunkAt(at[0], at[1], chunkSize);
     const zone = world.builtZone(coordinates);

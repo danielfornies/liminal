@@ -745,9 +745,18 @@ export class ChunkContext {
         this.colliders.push({ shape: 'box', ...bounds, ...this.liftSpan(span) });
     }
 
-    /** A stretch of a room's wall, floor to ceiling: it stops the player and the light of lamps behind it. */
-    addWallCollider(rect: Rect): void {
-        this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect), ...this.liftSpan({}), wall: true });
+    /**
+     * A stretch of a room's wall, floor to ceiling: it stops the player and the light of lamps behind it, and hides
+     * who is there unless it `showsBeyond` (see `Collider`).
+     */
+    addWallCollider(rect: Rect, showsBeyond = false): void {
+        this.colliders.push({
+            shape: 'box',
+            ...this.mesh.toChunkRect(rect),
+            ...this.liftSpan({}),
+            wall: true,
+            ...(showsBeyond ? { showsBeyond } : {}),
+        });
     }
 
     addCircleCollider(center: Vec2, radius: number, span: ColliderSpan = {}): void {

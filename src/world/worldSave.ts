@@ -233,6 +233,7 @@ const parseStatue = (value: unknown): StatueMemory | undefined => {
         ...(last ? { last } : {}),
         ...(pose ? { pose } : {}),
         ...(isRecord(value.answers) ? { answers: parseAnswers(value.answers) } : {}),
+        ...(value.warned === true ? { warned: true } : {}),
     };
 };
 

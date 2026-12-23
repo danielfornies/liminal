@@ -24,7 +24,7 @@ const shadow = { x: (-sunX / sunY) * statueHeight, z: (-sunZ / sunY) * statueHei
 
 /**
  * The statue of the dreamer as it is drawn: carved ahead of time in a worker, its shaders compiled, and set down
- * whole between two frames. It keeps no more than the one that stands and the one to come.
+ * whole between two frames. It keeps no more than the one that stands and those asked for.
  */
 export class StatueFigure {
     /** Counts every coming and going, so the sun's shadows can be drawn again. */
@@ -44,11 +44,15 @@ export class StatueFigure {
         private readonly warm: (mesh: Object3D) => Promise<void>,
     ) {}
 
-    /** Has the statue carved in `pose`, and lets go of any other but the one that stands. */
-    prepare(pose: DreamerPose): void {
-        if (this.carvings.has(pose)) return;
+    /** Has the statue carved in each of `poses`, and lets go of any other but the one that stands. */
+    prepare(poses: readonly DreamerPose[]): void {
+        for (const [other, carving] of this.carvings)
+            if (other !== this.shown && !poses.includes(other)) this.drop(other, carving);
+        for (const pose of poses) if (!this.carvings.has(pose)) this.make(pose);
+    }
 
-        for (const [other, carving] of this.carvings) if (other !== this.shown) this.drop(other, carving);
+    /** Has the statue carved in `pose` by a worker. */
+    private make(pose: DreamerPose): void {
         const carving: Carving = { ready: false };
         this.carvings.set(pose, carving);
         const wanted = () => this.carvings.get(pose) === carving;

@@ -104,6 +104,8 @@ describe('worldSave', () => {
         });
         const counted = { ...statue, ahead: 1, answers: { fled: 2, danced: 4, rested: -1 } };
         expect(parseSave({ ...emptySave(), statue: counted }).statue).toEqual({ ...counted, answers: { fled: 2 } });
+        expect(parseSave({ ...emptySave(), statue: { ...statue, ahead: 1, warned: true } }).statue?.warned).toBe(true);
+        expect(parseSave({ ...emptySave(), statue: { ...statue, warned: 'yes' } }).statue).not.toHaveProperty('warned');
         expect(parseSave(emptySave()).statue).toBeUndefined();
     });
 

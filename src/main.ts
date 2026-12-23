@@ -73,6 +73,9 @@ const dream: Dream = curated
         : (lastWorld?.dream ?? defaultDream);
 /** Whether the URL names a world or a way of looking at one, besides the picture's quality and size. */
 const namesAWorld = [...parameters.keys()].some((name) => name !== 'quality' && name !== 'resolution');
+const statue = statueTrialOf(parameters.get('statue'));
+/** To try its warning, the dark it warns of must come too. */
+const tryingWarning = statue?.where === 'warning';
 const root = document.getElementById('app');
 if (root) {
     const game = new Game(
@@ -89,9 +92,10 @@ if (root) {
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',
-            statue: statueTrialOf(parameters.get('statue')),
+            statue,
             home: typedKeys(homecomings).find((id) => id === parameters.get('home')),
-            unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
+            unease:
+                uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },
