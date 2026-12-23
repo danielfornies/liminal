@@ -28,13 +28,11 @@ const cavesBehindNarrowDoors = (archetype: 'cavern' | 'caveCrawlway'): ChunkInfo
         });
     });
 
-test.each(['cavern', 'caveCrawlway'] as const)('lets a body through the narrowest doors of a %s', (id) => {
-    const infos = cavesBehindNarrowDoors(id);
-    expect(infos.some(({ edges }) => sides.some((side) => edges[side].shape.kind === 'door'))).toBe(true);
-
-    const cutOff = infos.flatMap((info) => {
+/** The openings of each room that cannot be reached on foot from its first. */
+const cutOffIn = (infos: readonly ChunkInfo[]): string[] =>
+    infos.flatMap((info) => {
         const context = new ChunkContext(info);
-        archetypes[id].build(context);
+        archetypes[info.record.archetype].build(context);
         buildShell(context);
         const graph = buildWalkGraph(context);
         const [first, ...others] = openingCells(context, graph);
@@ -45,5 +43,24 @@ test.each(['cavern', 'caveCrawlway'] as const)('lets a body through the narrowes
             .filter(({ cells }) => !cells.some(([cell, feet]) => reached.has(graph.landing(cell, feet))))
             .map(({ side }) => `seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}: ${side}`);
     });
-    expect(cutOff).toEqual([]);
+
+test.each(['cavern', 'caveCrawlway'] as const)('lets a body through the narrowest doors of a %s', (id) => {
+    const infos = cavesBehindNarrowDoors(id);
+    expect(infos.some(({ edges }) => sides.some((side) => edges[side].shape.kind === 'door'))).toBe(true);
+    expect(cutOffIn(infos)).toEqual([]);
+});
+
+/** Rooms whose trails come to the bank well away from the bridge, over a bank the rock or a prop could close. */
+const bridgeRooms = [
+    { archetype: 'chasm', seed: 6109 },
+    { archetype: 'ropeGorge', seed: 6110 },
+    { archetype: 'lavaAbyss', seed: 5019 },
+] as const;
+
+test.each(bridgeRooms)('leaves a way along the bank to the bridge of a $archetype', ({ archetype, seed }) => {
+    const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[archetype].zone, archetype });
+    const infos = Array.from({ length: 6 }, (_, index) =>
+        layout.commitInfo({ x: 3 + (index % 3) * 2, z: -5 + Math.floor(index / 3) * 3 }),
+    );
+    expect(cutOffIn(infos)).toEqual([]);
 });

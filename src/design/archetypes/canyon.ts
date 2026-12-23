@@ -43,7 +43,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace } from './cave';
+import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
 import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, type Trail } from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
@@ -844,11 +844,13 @@ const ropeGorge: Archetype = {
         });
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.2, 'rope');
+        const ways = waysToBridge(context, frame, { across, width, bridgeAt }, trails);
         const feet = cutSlot(context, [
             ...trailKeepouts(trails, 1.25),
             ...chasmLips(frame, size, across, width, short),
             discKeepout(from, 1.7),
             discKeepout(to, 1.7),
+            ...ways.map((way) => rectKeepout(way, 0.1)),
             rectKeepout(boundsOf(outline), 0.3, true),
         ]);
         sunInto(context, feet, pointsOf(trails), 3);

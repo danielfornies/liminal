@@ -54,6 +54,7 @@ import {
     passagesAlong,
     pillars,
     scree,
+    waysToBridge,
 } from './cave';
 import { type AxisFrame, anyWay, layTrails, randomTurns, type Trail } from './recipes';
 
@@ -430,6 +431,8 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
                 [-6, -14, -24].map((y): Vec3 => [hub[0], y, hub[1]]),
                 90,
             );
+        const ways = waysToBridge(context, frame, { across, width, bridgeAt }, trails);
+        kept.push(...ways.map((way) => rectKeepout(way, 0.3)));
         const wall = crackInset(false);
         const stopsShort = span[0] > wall + 0.01 || span[1] < size - wall - 0.01;
         kept.push(rectKeepout(boundsOf(outline), 2.4), discKeepout(from, 1.7), discKeepout(to, 1.7));
@@ -449,8 +452,8 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
         ...passagesAlong(trails, 1.2, 3.4),
     ]);
     if (span) {
-        brazierAt(context, frame.point(bridgeAt + 1.9, across - 1.4));
-        brazierAt(context, frame.point(bridgeAt - 1.9, across + width + 1.4));
+        brazierAt(context, frame.point(bridgeAt + 1.9, across - 0.65));
+        brazierAt(context, frame.point(bridgeAt - 1.9, across + width + 0.65));
     }
     hangChains(context, cave, random.integer(3, 6));
     dressRock(

@@ -812,6 +812,37 @@ export const chasmLips = (frame: AxisFrame, size: number, across: number, width:
           ]
         : [];
 
+/** How far back from a crack the way along its bank runs: past the ends of a bridge's rails, clear of its lamps. */
+const bankWay: Vec2 = [1.35, 2.55];
+
+/**
+ * The ways along the banks of a crack of `width` at `across`, each from where a trail comes to the bank to the
+ * foot of the bridge at `bridgeAt`. Trails make for the middle of the bridge, so they reach a bank anywhere.
+ * Their floor is reserved here; the rock is kept off them by whoever raises it.
+ */
+export const waysToBridge = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { across, width, bridgeAt }: { across: number; width: number; bridgeAt: number },
+    trails: readonly Trail[],
+): Rect[] =>
+    trails.flatMap(({ points }) => {
+        const path = points.map(([x, z]): Vec2 => (frame.axis === 'x' ? [x, z] : [z, x]));
+        const near = path[0][1] < across + width / 2;
+        const back = (at: number) => (near ? across - at : at - across - width);
+        const reached = path.find(([, at]) => back(at) < (bankWay[0] + bankWay[1]) / 2);
+        if (!reached || back(path[0][1]) < bankWay[0]) return [];
+
+        const edge = near ? across : across + width;
+        const [from, to] = near ? [edge - bankWay[1], edge - bankWay[0]] : [edge + bankWay[0], edge + bankWay[1]];
+        const way = frame.rect(
+            [Math.min(reached[0], bridgeAt) - 0.6, Math.max(reached[0], bridgeAt) + 0.6],
+            [from, to],
+        );
+        context.placement.reserve(way);
+        return [way];
+    });
+
 /**
  * A chasm: a fissure running the length of a long, low chamber, so deep that no light finds its bottom, a
  * bridge of old planks and rope laid across it with a lamp at either end, and the roof over the void hung
@@ -840,6 +871,7 @@ const chasm: Archetype = {
         });
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.3);
+        const ways = waysToBridge(context, frame, { across, width, bridgeAt }, trails);
         const [long, wide] = [size / 2 - 2, width / 2 + 2.8];
         const cave = hollow(context, [
             {
@@ -851,6 +883,10 @@ const chasm: Archetype = {
             },
             ...clearings([rectKeepout(boundsOf(outline), 1.2), discKeepout(from, 1.7), discKeepout(to, 1.7)], 4.5),
             ...clearings(chasmLips(frame, size, across, width, short), 3.2),
+            ...clearings(
+                ways.map((way) => rectKeepout(way, 0.3)),
+                3.2,
+            ),
             ...passagesAlong(trails, 1.2, 3.4),
         ]);
         for (const end of [from, to]) {

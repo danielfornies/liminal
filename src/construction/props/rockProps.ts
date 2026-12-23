@@ -1,6 +1,7 @@
 import { IcosahedronGeometry, Matrix4 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { boundsOf } from '../../shared/geometry';
 import { hashUnit } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -587,10 +588,13 @@ const drawDriftRipples = (context: ChunkContext, position: Vec2, length: number,
         true,
     );
 
+/** How far past each end of a bridge the floor is kept free, for whoever steps off it. */
+const bridgeLanding = 1;
+
 /**
  * A planked bridge over a crack from `from` to `to`, `width` wide at the floor plane, with a rope strung
  * along each side on stakes and a stringer slung under it. `iron` is hung with chain on posts of iron, its
- * deck bars of it. It is walked on like the floor.
+ * deck bars of it. It is walked on like the floor, and nothing is set down where it lands.
  */
 export const addPlankBridge = (
     context: ChunkContext,
@@ -607,12 +611,8 @@ export const addPlankBridge = (
     const [nx, nz] = [-uz, ux];
     const deck = orientedRect(from, angle, length, width);
     context.addFloorPolygon(deck.map(([x, z]): Vec3 => [x, 0, z]));
-    context.placement.reserve({
-        x0: Math.min(...deck.map(([x]) => x)),
-        z0: Math.min(...deck.map(([, z]) => z)),
-        x1: Math.max(...deck.map(([x]) => x)),
-        z1: Math.max(...deck.map(([, z]) => z)),
-    });
+    const landing: Vec2 = [from[0] - ux * bridgeLanding, from[1] - uz * bridgeLanding];
+    context.placement.reserve(boundsOf(orientedRect(landing, angle, length + bridgeLanding * 2, width)));
     const roped = style !== 'planks';
     const [barMaterial, cord, post] =
         style === 'iron'

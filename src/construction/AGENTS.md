@@ -415,7 +415,9 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 - However narrow a cave's door, a body fits through it: the grid that stops bodies at the rock leaves the
-  doorway's floor open (`doorwaysOf`), and `tests/caveDoorways.test.ts` checks it.
+  doorway's floor open (`doorwaysOf`), and `tests/caveWays.test.ts` checks it.
+- Trails make for the middle of a bridge, so a room with a crack keeps a way along each bank to the bridge's foot
+  (`waysToBridge` in `cave.ts`), clear of rock and props. A chasm, a rope gorge and a lava channel all do.
 - Over a hole in the floor (a fissure, a pool, an abyss) the air reaches down into it, so the hole stays open.
   `CaveOptions.rugged` folds the rock above head height into crags, leaving the walkable air as it was.
 - A room may hew rock instead of building it (`hewRock`, `elements/hewn.ts`): stairs, landings, tower
