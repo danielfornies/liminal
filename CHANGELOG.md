@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 14:54
+
+- Things that used to be plain boxes and balls now look made. Kitchen units, washstands, display cases, pews, altars and tombs have panels, handles and carving.
+- Schools look used: lessons on the boards, children's pictures on the walls, coats on the pegs, coloured trays in the cubbies and books under the desks.
+- Orange trees, clipped yews, street trees and office planters have real leaves. Cabbages have outer leaves and pumpkins have ribs.
+- Out in the streets, look again at the market stalls, the kiosk, the phone box and the petrol pumps.
+
 ## 23 December 2026, 14:46
 
 - One piece of music, The Stolen Child, no longer plays anywhere.
