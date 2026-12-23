@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 03:00
+
+- Someone may be standing in your way when the dark comes after you. It is worth noticing what they ask of you.
+- The one made of stone no longer comes or goes in plain view behind a glass wall.
+
 ## 23 December 2026, 02:49
 
 - The empty lots and the closed park are now walled in by real blocks of flats, with windows, balconies, stair doors and aerials, where there used to be blank boxes
