@@ -20,7 +20,7 @@ const radiusInChunks = 5;
 const cellPixels = 30;
 const ink = 'rgba(24, 19, 14, 0.85)';
 const paper = '#efe7d6';
-const labelFont = "9px 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
+const labelFont = "10px 'Jura', 'Century Gothic', sans-serif";
 
 /**
  * A top-down plan of the chunks around the player that they have stood in: zones, archetypes and the openings of their

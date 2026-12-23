@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 18:31
+
+- The game now opens on a signature, DAFO, that surfaces slowly out of the dark in broken letters while the game downloads. It goes dark once everything is ready, and the title card fades in. Click or press a key to move on sooner
+- The title card, the cards that follow it and the hints in the world are set in new, clearer lettering, with more room between the lines
+- The first world starts loading sooner: what it needs downloads while you are still choosing. After an update, your browser fetches only the parts of the game that changed
+- Clicking and dragging no longer selects the text on the screen
+
 ## 23 December 2026, 18:17
 
 - The statue now breaks according to how you treat it. Run from it and its body comes apart. Stare at it and its head opens. Walk past it again and again and part of it goes missing.

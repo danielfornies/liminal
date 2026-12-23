@@ -41,9 +41,17 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   meta tag. There is deliberately no `robots.txt`: a crawler that may not fetch a page never sees its
   `noindex`, and can still list the bare address.
 - **Browsers keep `/assets/` for a year without asking again.** Vite names every file there by a hash of its
-  contents, so a changed file arrives under a new name. three.js ships in a chunk of its own
-  (`vite.config.ts`), so a release that changes only the game leaves it in place. Never serve a file under
-  `/assets/` whose name does not change with its contents.
+  contents, so a changed file arrives under a new name. Never serve a file under `/assets/` whose name does not
+  change with its contents.
+- **A release downloads only the parts it changes.** The page's code ships in a chunk for each part, such as
+  the rooms or three.js (`vite.config.ts`). An import map in the page names them for each other, so a changed
+  chunk does not rename those that import it. Each worker stays whole apart from three.js, since a worker
+  cannot read an import map.
+- **The signature needs nothing but `index.html`.** Its styles and its four letters are inside the page, about
+  3 kB in all. `src/boot.ts` holds it up while the game downloads. Keep both free of anything that has to be
+  fetched first.
+- **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the workers and the scans,
+  one at a time and at low priority, while the player is still choosing.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token and the music key live in GitHub secrets
   (`AZURE_STATIC_WEB_APPS_TOKEN`, `MUSIC_CONTAINER_URL`).

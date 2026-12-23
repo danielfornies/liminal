@@ -71,13 +71,17 @@ const dream: Dream = curated
       : isPresetId(presetParameter)
         ? presetDream(presetParameter)
         : (lastWorld?.dream ?? defaultDream);
-/** Whether the URL names a world or a way of looking at one, besides the picture's quality and size. */
-const namesAWorld = [...parameters.keys()].some((name) => name !== 'quality' && name !== 'resolution');
+/** Whether the game opens on the title card: the URL names no world or way of looking at one, only the picture's quality and size. */
+export const opensOnCard = [...parameters.keys()].every((name) => name === 'quality' || name === 'resolution');
 const statue = statueTrialOf(parameters.get('statue'));
 /** To try its warning, the dark it warns of must come too. */
 const tryingWarning = statue?.where === 'warning';
-const root = document.getElementById('app');
-if (root) {
+
+/** Opens the game on the page: its title card, or at once the world the URL names. */
+export const openGame = (): void => {
+    const root = document.getElementById('app');
+    if (!root) return;
+
     const game = new Game(
         root,
         {
@@ -102,7 +106,7 @@ if (root) {
         },
         (error) => showFatal(root, error),
     );
-    if (namesAWorld) {
+    if (!opensOnCard) {
         const seed = curated
             ? curatedWorld.seed
             : seedParameter
@@ -110,4 +114,4 @@ if (root) {
               : (lastWorld?.seed ?? randomSeed());
         void game.open(seed, dream);
     } else game.offer();
-}
+};

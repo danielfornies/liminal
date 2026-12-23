@@ -5,9 +5,154 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>Wake Up</title>
+    <!--
+      The signature shown while the game downloads. All it needs is in this file, its four letters of Megrim
+      included (src/ui/fonts/), so it is up before anything else arrives. src/boot.ts takes it away.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Signature';
+        src: url(data:font/woff2;base64,d09GMgABAAAAAALIAAsAAAAABPQAAAJ6AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAVBEICoIcgW8LDgABNgIkAxgEIAWDHAcgG/gDyAQe/u0+7+BDIWcBuvsbVUKZMpXVATw9q33+P/fzfFse/4BbA2DkO3cVgVH0AT/4bGAVWCDtE9qwbdBW9RlegSz9lH6jA9kuXwH2aFrSJwIkuSajV9Ay8+AGA2bgXfmtKc3Eo5GnaCKcSqWfBz8JMD45eRxoKZJFQ//YBhRJtgGV+EusGJFR0UggmVTyhGhvVTaIz+KmuC6uiXMjTho1SQhWI+i5zAoYKRM6OppAFQ0zRyVk+5uqajQazdYNFp1NbbTprGW22mpzXY3VYtZZlp8vPitdfrnwwmxW26xtVtWsszVbPttfSNLCy+XnUGv+g/3Zo2c/Of/88fPll09fStLCiyeByQeSB3YWG4sZ3tn/NPVDs7ZyZeXKMW7XX6k/cP/phvtP9+9cOndj5dyNpcR5HvZ4BPgVntx15WKA3yfOmv72HDzdeLrn4F//r/PbGlO2TG3vL2os2t4/lbIlZdqMQDr5rgpuFmmibnX0H+Nu5VdR8eH3/4W4T9hFuHJG6T8Kp9zDp/RfzuKvhF38Vs4cpLZe+k2g5HZWdmSdXECT7EqT3E1Oq6aebAyjzDaiBiqv1KOaUOIOs7FKwsqgUJa2qhSSceSq9TEdjg/EAKEve0QpLQwyRAd99KIRiD8BBOBPMIGEoZHKMezXBmmjpQX58mUakWjk0EIbTnTQkzP0bfgQgs9I8K+nZkYjcKptbxJ99DOR2t9GO8NouNOExyr4/nivqKLRyARjk2modNBCN65k0kc7x9AqyRejsLTWQgNDswo1HUTzPmsaw7TvAMPpSA9DkN9Ha2mliAyyEZtHP7f3BHo1sumgqcQwbsCXLztPLBGIAQAAAA==) format('woff2');
+      }
+
+      body {
+        margin: 0;
+        background: #0b1011;
+      }
+
+      .signature {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        overflow: hidden;
+        color: #e8e1d3;
+        background: #0b1011;
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .signature .letters {
+        display: flex;
+        gap: 0.3em;
+        font: clamp(64px, 13vw, 176px) / 1.1 'Signature', sans-serif;
+        opacity: 0;
+        animation: signature-surface 2.6s 0.2s ease-out forwards;
+        transition: scale 1.4s ease-in;
+      }
+
+      .signature.leaving .letters {
+        scale: 1.04;
+      }
+
+      /* The dark that closes over it at the end, apart from the fade in, which may still be running. */
+      .signature::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: #0b1011;
+        opacity: 0;
+        transition: opacity 1.4s ease-in-out;
+      }
+
+      .signature.leaving::after {
+        opacity: 1;
+      }
+
+      /* Each letter is broken across at `--cut`, its two halves never quite meeting. */
+      .signature .letters span {
+        position: relative;
+        color: transparent;
+        animation: signature-float 9s var(--late) ease-in-out infinite alternate;
+      }
+
+      .signature .letters span::before,
+      .signature .letters span::after {
+        content: attr(data-letter);
+        position: absolute;
+        inset: 0;
+        color: #e8e1d3;
+        text-shadow:
+          0 0 0.05em rgba(255, 238, 215, 0.5),
+          0.09em 0.03em 0.05em rgba(178, 164, 232, 0.32),
+          -0.07em -0.02em 0.06em rgba(255, 170, 130, 0.22),
+          0 0 0.6em rgba(255, 200, 165, 0.25);
+      }
+
+      .signature .letters span::before {
+        clip-path: polygon(-50% -50%, 150% -50%, 150% var(--cut), -50% calc(var(--cut) + 9%));
+        translate: var(--slip) 0;
+        animation: signature-slip 7s var(--late) ease-in-out infinite;
+      }
+
+      .signature .letters span::after {
+        clip-path: polygon(-50% calc(var(--cut) + 11%), 150% calc(var(--cut) + 2%), 150% 150%, -50% 150%);
+        opacity: 0.72;
+      }
+
+      .signature .letters span:nth-child(1) { --cut: 58%; --slip: 0.035em; --late: -1s; }
+      .signature .letters span:nth-child(2) { --cut: 40%; --slip: -0.05em; --late: -4s; }
+      .signature .letters span:nth-child(3) { --cut: 52%; --slip: 0.07em; --late: -6.2s; }
+      .signature .letters span:nth-child(4) { --cut: 46%; --slip: -0.03em; --late: -2.6s; }
+
+      /* One letter fails now and then, like a lamp about to go. */
+      .signature .letters span:nth-child(3)::after {
+        animation: signature-fail 5.3s steps(1) infinite;
+      }
+
+      .signature p {
+        position: absolute;
+        inset: auto 24px 14vh;
+        margin: 0;
+        font: 17px / 1.6 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
+        text-align: center;
+      }
+
+      @keyframes signature-surface {
+        from { opacity: 0; filter: blur(18px); }
+        to { opacity: 1; filter: blur(0.4px); }
+      }
+
+      @keyframes signature-float {
+        from { transform: translateY(-0.025em) rotate(-0.7deg); }
+        to { transform: translateY(0.035em) rotate(0.8deg); }
+      }
+
+      @keyframes signature-slip {
+        0%, 58%, 100% { transform: none; }
+        64% { transform: translateX(0.11em); }
+        67% { transform: translateX(-0.06em); }
+        80% { transform: translateX(0.03em); }
+      }
+
+      @keyframes signature-fail {
+        0%, 100% { opacity: 0.72; }
+        61% { opacity: 0.12; }
+        63% { opacity: 0.6; }
+        66% { opacity: 0.06; }
+        71% { opacity: 0.72; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .signature .letters span,
+        .signature .letters span::before,
+        .signature .letters span::after {
+          animation: none !important;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div class="signature" id="signature">
+      <div class="letters" role="img" aria-label="DAFO">
+        <span data-letter="D">D</span><span data-letter="A">A</span><span data-letter="F">F</span
+        ><span data-letter="O">O</span>
+      </div>
+    </div>
     <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>
