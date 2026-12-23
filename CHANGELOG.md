@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 18:17
+
+- The statue now breaks according to how you treat it. Run from it and its body comes apart. Stare at it and its head opens. Walk past it again and again and part of it goes missing.
+- Being kind to it mends it, a little at a time.
+- In the dark, two small level points of light show where its eyes would be. In the light they are gone, and its face is blank again.
+
 ## 23 December 2026, 17:39
 
 - Places with many doors, such as hotels, offices and schools, run a little more smoothly.
