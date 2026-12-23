@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 10:40
+
+- You can walk through every doorway in the caves now. A few of the narrowest looked open but would not let you by.
+
 ## 23 December 2026, 10:15
 
 - Five rooms that had gone missing can be found again: a lap pool between two rows of columns in the baths, a narrow crawl through the caves, a garden of balanced rock spires in the desert, and a lecture theatre and a planted court under a skylight in the concrete halls.
