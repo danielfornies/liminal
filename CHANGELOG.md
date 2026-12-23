@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 03:50
+
+- The one made of stone shows what each meeting with you has done to them, for worse or for better.
+- The picture no longer catches for a moment the first time you see them.
+
 ## 23 December 2026, 03:19
 
 - Once in a while, a hall in the galleries is not as you would expect to find it. The statues there have made up their minds about you.
