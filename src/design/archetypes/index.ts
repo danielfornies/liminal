@@ -1,5 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import {
+    type Crags,
+    type CrownPlanting,
+    plantCrags,
+    raiseCrags,
+    standsInCrags,
+} from '../../construction/elements/crags';
 import { buildUnmelded } from '../../construction/elements/hewn';
+import { rollGround } from '../../construction/elements/relief';
 import { raiseWallOrder } from '../../construction/elements/wallOrders';
 import { typedEntries, typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
@@ -30,6 +38,7 @@ import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
+import { forestWildArchetypes } from './forestWilds';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { galleryArchetypes } from './gallery';
 import { galleryCourtArchetypes } from './galleryCourts';
@@ -73,8 +82,19 @@ import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
 
+/** The trees on the crags along a wood's closed edges: a handful, since most of them stand over the trees below. */
+const crownWood = { trees: 5, height: [3.5, 7] } satisfies CrownPlanting;
+
+/** Rolls the ground of a wood among crags and raises the crags along its closed edges, unless its room does. */
+const raiseWoods = (context: ChunkContext, { relief = 1 }: Archetype): Crags | undefined => {
+    if (relief === 'own' || !context.info.ground || !standsInCrags(context.info.record)) return undefined;
+
+    rollGround(context, relief);
+    return raiseCrags(context);
+};
+
 /**
- * An archetype that first climbs to any raised opening it is not built to reach itself (see
+ * An archetype that, among crags, first gets the ground and the rock of its wood (see {@link raiseWoods}); that climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, builds whatever rock it hewed that no cave
  * melded (see {@link buildUnmelded}), raises its zone's order along a hall's walls
  * (see {@link raiseWallOrder}) unless it works them itself, raises a dais where one belongs (see {@link raiseDais}), lets its
@@ -93,7 +113,9 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                 build: (context: ChunkContext) => {
                     if (archetype.connector === undefined && archetype.takesStairs !== false)
                         climbToRaisedOpenings(context, archetype.windingStairs);
+                    const crags = raiseWoods(context, archetype);
                     archetype.build(context);
+                    if (crags) plantCrags(context, crags, crownWood);
                     buildUnmelded(context);
                     if (!archetype.worksWalls) raiseWallOrder(context);
                     // A turned hall holds its figures and nothing the dream adds to a room besides.
@@ -141,6 +163,7 @@ export const archetypes = dressed({
     ...fieldArchetypes,
     ...desertArchetypes,
     ...forestArchetypes,
+    ...forestWildArchetypes,
     ...canyonArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,

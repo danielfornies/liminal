@@ -40,9 +40,9 @@ export type BoxFace = Side | 'top' | 'bottom';
 export type DrawnPart = { slot: BatchSlot; soup: Soup };
 
 /**
- * A slot's triangles. The triangles of lamps that swing on their cables (see {@link MeshBatcher.hanging}) are
- * batched apart and carry `hangs`: for each vertex, the hook it swings from and the cable's length, `x, y, z,
- * length`.
+ * A slot's triangles. Those the wind moves whole, lamps on their cables and trees ({@link MeshBatcher.hanging} and
+ * {@link MeshBatcher.rooted}), are batched apart and carry `hangs`: for each vertex, the hook it swings from and the
+ * cable's length, `x, y, z, length`, or the root and the height below 0.
  */
 export type BatchedGeometry = {
     slot: BatchSlot;
@@ -312,7 +312,7 @@ export class MeshBatcher {
      * (cylinders, lathes, rings), 2 for curves round two (spheres, tori, sculptures).
      */
     private growth = 0;
-    /** The hook what is drawn now hangs from, in chunk coordinates, if it swings. */
+    /** The hook or the root of what is drawn now, in chunk coordinates, if the wind moves it whole. */
     private hang: Hang | null = null;
 
     /**
@@ -438,7 +438,19 @@ export class MeshBatcher {
      * Draws `draw` as a lamp hanging from `pivot` (in the current frame) on a cable `length` metres long, so
      * that it swings whole about its hook in the wind (see `rendering/weather/swing.ts`).
      */
-    hanging({ pivot, length }: Hang, draw: () => void): void {
+    hanging(hang: Hang, draw: () => void): void {
+        this.carried(hang, draw);
+    }
+
+    /**
+     * Draws `draw` as a tree growing from `root` (in the current frame), so that it bends in the wind as one
+     * `height` metres tall does (see `rendering/weather/treeSway.ts`).
+     */
+    rooted(root: Vec3, height: number, draw: () => void): void {
+        this.carried({ pivot: root, length: -height }, draw);
+    }
+
+    private carried({ pivot, length }: Hang, draw: () => void): void {
         const previous = this.hang;
         const hang = { pivot: this.toChunk(pivot), length };
         this.hang = hang;

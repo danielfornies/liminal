@@ -364,6 +364,9 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 - fog and dust storms thicken the haze to a floor of their own, and tint it grey or brown. Mist out in the
   weather is lit by the sky as well as the lamps (`hazeGlow`), so fog in a dark wood is a pale green wall
   rather than a black one;
+- the sun breaks through now and then over a place with `sunBreaks`, as the forest has, in clear weather and for
+  about half a minute (`weather/sunBreaks.ts`): the sky clears a little, the ground lights in patches and the shade
+  lifts. Beams of a `fleeting` material stand only then, and are not drawn at all the rest of the time;
 - fog lies low as well (`groundMist`, `groundMistConfig` in `weather/weatherAir.ts`): a layer thickest at the feet,
   its top rising and sinking in billows that roll on the wind. It veils what is near, turns paler than its place,
   and lamps glow into it. Surfaces and sky fog to one colour (`skyHaze`), so what is far melts into the sky;
@@ -417,6 +420,11 @@ and showers come and go with it:
   `weather/WeatherRig.ts`). It is 0 where no rain falls near, and then surfaces skip all of this.
 - **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
   wind its place is (`sway`).
+- **Trees** bend from their roots (`weather/treeSway.ts`): the trunk leans with the gust and rocks slowly about
+  that lean, and the limbs dip the further they reach. The taller a tree, the further its crown goes and the
+  slower it rocks; a stout trunk hardly gives. A forest tree is drawn inside `mesh.rooted`, which gives its
+  vertices the root and height they bend by, in the channel the lamps' hooks use. Trees throw and take their
+  shadows at rest, since the sun's shadows are drawn only now and then.
 - **Swinging lamps**: a lamp hung on a cable or a rod leans away from the wind and swings to and fro at its
   own pendulum rate, slowly on a long cable and quickly on a short one. Indoors a draught stirs it a little.
   Its point light and its cone of light swing with it, so its pool of light slides over the floor and

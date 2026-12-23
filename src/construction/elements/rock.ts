@@ -44,7 +44,7 @@ export const trailKeepouts = (trails: readonly { points: readonly Vec2[] }[], ra
     );
 
 /** How far a point stands from a keepout's edge at full size; negative inside it. */
-const clearanceFrom = (keepout: Keepout, [x, z]: Vec2): number => {
+export const clearanceFrom = (keepout: Keepout, [x, z]: Vec2): number => {
     if (keepout.kind === 'disc') return Math.hypot(x - keepout.center[0], z - keepout.center[1]) - keepout.radius;
 
     const rect = expandRect(keepout.rect, keepout.margin);

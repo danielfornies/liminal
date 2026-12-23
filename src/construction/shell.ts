@@ -480,7 +480,7 @@ export const buildShell = (context: ChunkContext): void => {
     }
     const corners = planCorners(context);
     const head = wallHeadOf(context);
-    for (const side of sides) buildEdgeWall(context, side);
+    for (const side of sides) if (!context.cragged.has(side)) buildEdgeWall(context, side);
     softenRoom(context, corners, head);
     for (const { material, profile, blocked } of context.wallBands)
         mesh.withoutHolding(() => sweepRound(context, corners, blocked, material, profile));

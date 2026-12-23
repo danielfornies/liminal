@@ -66,9 +66,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 ## Some places at the edges of the map
 
 - **Forest paths** (`forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked
-  trails, fallen logs and ferns, and now and then a lantern still lit on a crook.
+  trails, fallen logs and ferns, and now and then a lantern still lit on a crook. The ground rolls under it, and
+  crags stand where other places have walls (`construction/AGENTS.md` § Crags). `relief` says how much the ground
+  of a room rolls; a room that shapes its ground and raises its rock itself sets `relief: 'own'`.
   - A clearing has a ring of stones, a cairn, a doorframe or a table laid for supper in the middle.
   - A spruce plantation stands in straight rows, with a hunter's high seat looking down a ride.
+  - The wild country (`forestWilds.ts`): a narrow gorge with trees high along both rims, which runs on into the
+    next gorge; a lane sunk between banks hung with roots; a ravine under a rope bridge; a swallow hole whose
+    trails lead down to the mouths of caves; a den, a crag with caves right through it that meet at a court open
+    to the sky; and a tor, stacks of rock round a bare hilltop.
+  - A light in the trees: one lit thing alone in a gap of the wood, a bench under a street lamp, a telephone, a bed,
+    a piano by candlelight. `loneLights.ts` holds the scenes, and clearings and tors take them too. A new one is
+    an entry there, within 1.9 m of its middle.
+  - `sunThrough` leaves a gap in the crowns, where the sun stands in beams whenever the cloud parts
+    (`rendering/AGENTS.md` § Weather).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;

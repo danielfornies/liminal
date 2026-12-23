@@ -45,6 +45,17 @@ export type GroundInfo = {
      * where its ground runs on into this chunk's, or none where it is not land or a wall stands between.
      */
     soils: Soils;
+    /** The edges that end at the chunk's corners from outside it, for what is raised along them to run on past. */
+    corners: readonly CornerEdge[];
+};
+
+/** An edge beyond a chunk that ends at one of its corners: its length in world metres and the chunks either side. */
+export type CornerEdge = {
+    key: string;
+    from: Vec2;
+    to: Vec2;
+    shape: EdgeShape;
+    between: readonly [ChunkRecord, ChunkRecord];
 };
 
 /** Nine grounds round a chunk, its own in the middle: see {@link GroundInfo}. */

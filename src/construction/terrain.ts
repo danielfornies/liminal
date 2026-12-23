@@ -22,7 +22,18 @@ export type TerrainShape = {
     elevation: number;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
     flatAreas: readonly Rect[];
+    /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
+    relief?: Relief;
 };
+
+/**
+ * How far the ground rises or sinks at each point of a square grid over the chunk, `reliefSteps` cells each way
+ * and row by row from its corner, in metres. It is 0 along the border, where the ground meets the next chunk's.
+ */
+export type Relief = readonly number[];
+
+/** Cells of a {@link Relief} along each side of a chunk: as many as the ground is drawn in. */
+export const reliefSteps = 32;
 
 /**
  * How far one ground wanders across the border into the next, in metres: broad tongues and islands
@@ -136,6 +147,20 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
     return settled + amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain'));
 };
 
+/** How far a chunk's own relief lifts the ground at a chunk-local point. */
+const reliefAt = (relief: Relief, [x, z]: Vec2): number => {
+    const scale = reliefSteps / worldConfig.chunkSize;
+    const [u, v] = [clamp(x * scale, 0, reliefSteps), clamp(z * scale, 0, reliefSteps)];
+    const [i, j] = [Math.min(reliefSteps - 1, Math.floor(u)), Math.min(reliefSteps - 1, Math.floor(v))];
+    const [s, t] = [u - i, v - j];
+    const row = reliefSteps + 1;
+    const at = j * row + i;
+    return (
+        (relief[at] * (1 - s) + relief[at + 1] * s) * (1 - t) +
+        (relief[at + row] * (1 - s) + relief[at + row + 1] * s) * t
+    );
+};
+
 /**
  * Ground height at a chunk-local point, from the chunk's floor plane: above or below it as the land
  * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor.
@@ -145,7 +170,8 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
     if (!ground) return 0;
 
     const [x, z] = point;
-    const height = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;
+    const land = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;
+    const height = shape.relief ? land + reliefAt(shape.relief, point) : land;
     if (!shape.flatAreas.length) return height;
 
     const size = worldConfig.chunkSize;

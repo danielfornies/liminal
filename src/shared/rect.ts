@@ -83,3 +83,29 @@ export const subtractRects = (area: Rect, holes: readonly Rect[]): Rect[] => {
     }
     return covered;
 };
+
+/** Runs of solid cells of a square grid, `count` each way and `step` across, row by row, merged with the same run in the rows after it into one rect. */
+export const mergeRuns = (solidAt: (i: number, j: number) => boolean, count: number, step: number): Rect[] => {
+    const runs = new Map<string, Rect>();
+    const rects: Rect[] = [];
+    for (let j = 0; j < count; j++) {
+        const open = new Map<string, Rect>();
+        for (let i = 0; i < count; ) {
+            if (!solidAt(i, j)) {
+                i++;
+                continue;
+            }
+            const first = i;
+            while (solidAt(i, j)) i++;
+            const key = `${first}:${i}`;
+            const rect = runs.get(key);
+            if (rect) rect.z1 = (j + 1) * step;
+            const grown = rect ?? { x0: first * step, z0: j * step, x1: i * step, z1: (j + 1) * step };
+            if (!rect) rects.push(grown);
+            open.set(key, grown);
+        }
+        runs.clear();
+        for (const [key, rect] of open) runs.set(key, rect);
+    }
+    return rects;
+};

@@ -60,7 +60,15 @@ import { clamp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
-import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo, Soils } from '../types/chunk';
+import type {
+    ChunkEdge,
+    ChunkInfo,
+    CornerAmplitudes,
+    CornerEdge,
+    GroundAnchor,
+    GroundInfo,
+    Soils,
+} from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import {
@@ -835,7 +843,28 @@ export class WorldLayout {
                 }
             }
         }
-        return { dunes: this.terrainCorners(coordinates), anchors, soils: this.soilsAround(coordinates) };
+        return {
+            dunes: this.terrainCorners(coordinates),
+            anchors,
+            soils: this.soilsAround(coordinates),
+            corners: this.cornerEdges(coordinates),
+        };
+    }
+
+    /** The edges that end at a chunk's corners from outside it: two at each corner. */
+    private cornerEdges({ x, z }: ChunkCoordinates): CornerEdge[] {
+        const besides: [ChunkCoordinates, Side][] = ([-1, 1] as const).flatMap((step): [ChunkCoordinates, Side][] => [
+            [{ x: x + step, z }, 'n'],
+            [{ x: x + step, z }, 's'],
+            [{ x, z: z + step }, 'w'],
+            [{ x, z: z + step }, 'e'],
+        ]);
+        return besides.map(([chunk, side]) => {
+            const beyond = neighborOf(chunk, side);
+            const [from, to] = edgeSegment(chunk, beyond);
+            const key = edgeKey(chunk, side);
+            return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
+        });
     }
 
     /**

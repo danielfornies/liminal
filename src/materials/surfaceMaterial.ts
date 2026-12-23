@@ -54,6 +54,7 @@ import {
     MeshStandardNodeMaterial,
     type Node,
     type NodeBuilder,
+    type NodeMaterial,
     NodeUpdateType,
     PhysicalLightingModel,
     PointLightNode,
@@ -61,6 +62,7 @@ import {
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { reachIndexOf } from '../rendering/PointReach';
 import { hangingPosition } from '../rendering/weather/swing';
+import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
 import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
 import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField } from './nodes/air';
@@ -408,10 +410,23 @@ class Surface {
             : null;
     }
 
-    /** Where each vertex goes: hanging lamps swing, leaves stir in the wind, toys ride the water. */
+    /** Has what the wind carries throw and take its shadows where `shadowsAtRest` says. */
+    restShadows(material: NodeMaterial): void {
+        if (!this.hanging) return;
+
+        const { cast, received } = shadowsAtRest(this.shared);
+        material.castShadowPositionNode = cast;
+        material.receivedShadowPositionNode = received;
+    }
+
+    /** Where each vertex goes: trees bend, hanging lamps swing, leaves stir in the wind, toys ride the water. */
     position(material: Material): Node<'vec3'> | null {
-        if (this.hanging) return hangingPosition(this.shared);
-        if (this.spec.sway) return swaying(this.shared, setting('sway', 'float', material));
+        const sway = this.spec.sway ? setting('sway', 'float', material) : undefined;
+        if (this.hanging) {
+            const carried = carriedPosition(this.shared);
+            return sway ? swaying(this.shared, sway, carried) : carried;
+        }
+        if (sway) return swaying(this.shared, sway);
         if (this.spec.afloat) return afloat(this.shared);
         return null;
     }
@@ -518,9 +533,9 @@ class Surface {
 /**
  * Leaves and fronds lean and stir with the wind where it reaches them, more the higher they stand above their
  * floor, leaning further as each gust front sweeps through them and as hard as the weather blows (`u_weather.w`).
- * `sway` is how far, in metres, the highest parts go.
+ * `sway` is how far, in metres, the highest parts go. They stir about `rest`, where the bough they grow on is.
  */
-const swaying = (shared: SharedUniforms, sway: Node<'float'>): Node<'vec3'> => {
+const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'> = positionLocal): Node<'vec3'> => {
     const { u_time, u_weather } = shared;
     const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
     const exposure = airChannel(shared, at.xz, channels.wind).toVar();
@@ -543,8 +558,8 @@ const swaying = (shared: SharedUniforms, sway: Node<'float'>): Node<'vec3'> => {
         cos(u_time.mul(3.1).add(stir.mul(4))),
     );
     const leaning = vec3(u_weather.x, 0, u_weather.y).mul(reach.mul(lean));
-    const moved = positionLocal.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
-    return select(exposure.greaterThan(0.01), moved, positionLocal);
+    const moved = rest.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
+    return select(exposure.greaterThan(0.01), moved, rest);
 };
 
 /**
@@ -681,6 +696,7 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
         this.surface = new Surface(spec, shared, hanging);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
+        this.surface.restShadows(this);
     }
 
     /** How rough it is before the grain and the weather. */
@@ -741,6 +757,7 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
         this.surface = new Surface(spec, shared, hanging);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
+        this.surface.restShadows(this);
     }
 
     customProgramCacheKey(): string {

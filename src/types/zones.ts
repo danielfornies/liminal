@@ -90,6 +90,11 @@ export type Atmosphere = {
      * the place (`rendering/SkyDome.ts`). Left out, there is none.
      */
     aurora?: number;
+    /**
+     * How far the sun comes out now and then, from 0 to 1, over a place dimmer than the day: it lights the ground
+     * in patches and stands in beams for half a minute (`rendering/weather/sunBreaks.ts`). Left out, it never does.
+     */
+    sunBreaks?: number;
 };
 
 /**
@@ -183,6 +188,9 @@ export type WallOrder = (typeof wallOrders)[number];
  * columns and piers, as bullnosed plaster, worn stone or eased concrete. `propEdgeRadius` eases the edges
  * of the furniture and fittings in its rooms, more where they are moulded, polished or upholstered rather
  * than cut; left out, they are eased by a centimetre, since nothing made is quite sharp.
+ *
+ * Open land with `crags` has no walls: where an edge is closed, a ridge of living rock stands along it, between
+ * its two heights in metres (see `construction/elements/crags.ts`).
  */
 export type ZoneForm = {
     cornerRadius?: number;
@@ -195,6 +203,7 @@ export type ZoneForm = {
     trim?: WallTrim;
     edgeRadius?: number;
     propEdgeRadius?: number;
+    crags?: { height: [number, number] };
 };
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */

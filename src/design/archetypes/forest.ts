@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addShadowedSunShaft } from '../../construction/elements/lightVolumes';
 import { addLump } from '../../construction/elements/nature';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import {
@@ -33,15 +34,17 @@ import {
 } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
+import { leaveLoneLight } from './loneLights';
 import { plantAt, scatterTrees } from './openLand';
 import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
 
 /** The litter of a forest floor: logs, stumps, boulders, ferns and toadstools, none of it on a trail. */
-const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: number }): void => {
+export const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: number }): void => {
     const { random, size, placement } = context;
     const spot = (): Vec2 => [random.range(1, size - 1), random.range(1, size - 1)];
     for (let log = random.integer(0, amount.deadwood + 1); log > 0; log--) {
@@ -88,7 +91,7 @@ const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: n
 };
 
 /** A post beside the trail, `side` metres off its line, a short way in from where it enters. */
-const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
+export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
     const [a, b] = [trail.points[index], trail.points[Math.min(index + 1, trail.points.length - 1)]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 1e-6) return undefined;
@@ -97,7 +100,7 @@ const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefi
 };
 
 /** Waymarkers along a trail, all painted the same colour, as a path is marked through the woods. */
-const markTrails = (context: ChunkContext, trails: Trail[]): void => {
+export const markTrails = (context: ChunkContext, trails: Trail[]): void => {
     const { random, placement } = context;
     const band = random.pick(['fairRed', 'plasticWhite', 'fairYellow', 'fairBlue'] as const);
     for (const trail of trails) {
@@ -111,7 +114,7 @@ const markTrails = (context: ChunkContext, trails: Trail[]): void => {
 };
 
 /** A crook-topped post with a storm lantern hanging off it, beside the trail. Sometimes it is still lit. */
-const lanternPost = (context: ChunkContext, trails: Trail[]): void => {
+export const lanternPost = (context: ChunkContext, trails: Trail[]): void => {
     const { random, placement, mesh } = context;
     const trail = trails.length ? random.pick(trails) : undefined;
     if (!trail || trail.points.length < 12) return;
@@ -130,6 +133,33 @@ const lanternPost = (context: ChunkContext, trails: Trail[]): void => {
     mesh.tube('deadwood', [x, top, z], [hook[0], top, hook[2]], 0.03, 5);
     context.addCircleCollider(position, 0.08);
     addHangingLantern(context, hook, random.chance(0.6));
+};
+
+/**
+ * With these odds, a gap in the crowns `radius` metres round `center` that the sun stands through in a handful of
+ * beams whenever the cloud parts (`rendering/weather/sunBreaks.ts`). It draws from a stream of its own.
+ */
+export const sunThrough = (context: ChunkContext, center: Vec2, radius: number, odds: number): void => {
+    const { coordinates, record, worldSeed } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'sunThrough'));
+    if (!random.chance(odds)) return;
+
+    const ground = context.groundHeight(center);
+    const start = random.range(0, Math.PI * 2);
+    const beams = random.integer(4, 6);
+    for (let beam = 0; beam < beams; beam++) {
+        const angle = start + ((beam + random.range(-0.2, 0.2)) / beams) * Math.PI * 2;
+        const reach = radius * random.range(0.15, 1);
+        addShadowedSunShaft(
+            context,
+            [center[0] + Math.cos(angle) * reach, ground, center[1] + Math.sin(angle) * reach],
+            { top: ground + random.range(10, 13), bottom: ground - 0.3 },
+            random.weighted({ thread: 3, shaft: 2, flood: 1 }) === 'thread'
+                ? random.range(0.16, 0.3)
+                : random.range(0.35, 0.85),
+            'woodSunShaft',
+        );
+    }
 };
 
 /** Somewhere to stop beside a trail: a park bench facing it, or a picnic table, with a lantern post by it now and then. */
@@ -291,6 +321,7 @@ const centrepieces = {
         context.addCircleCollider([x + 1.3, z], 0.08);
         addHangingLantern(context, [x + 0.88, ground + 2, z], random.chance(0.7));
     },
+    loneLight: leaveLoneLight,
 } as const;
 
 /**
@@ -318,8 +349,10 @@ const clearing: Archetype = {
                 bench: 1.5,
                 picnic: 1,
                 stumps: 1.2,
+                loneLight: 3,
             })
         ](context, center, radius);
+        sunThrough(context, center, radius - 0.8, 0.5);
         scatterTrees(context, {
             attempts: 140,
             kinds: { broadleaf: 3, conifer: 1, dead: 1, birch: 1.4 },
@@ -476,6 +509,7 @@ const streamCrossing: Archetype = {
     zone: 'forest',
     label: 'Stream crossing',
     weight: 1.8,
+    relief: 0.7,
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -521,6 +555,7 @@ const rangerStation: Archetype = {
     zone: 'forest',
     label: 'Ranger station',
     weight: 1.3,
+    relief: 0.6,
     build: (context) => {
         const { random, size } = context;
         const centre: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
@@ -642,6 +677,7 @@ const bog: Archetype = {
     zone: 'forest',
     label: 'Bog',
     weight: 1.5,
+    relief: 0.4,
     build: (context) => {
         const { random, size } = context;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];

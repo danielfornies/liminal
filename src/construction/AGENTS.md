@@ -50,6 +50,8 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
   The figures of a turned hall are in `props/turnedFigures.ts`.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
+- **Root what bends in the wind.** `mesh.rooted(root, height, draw)` draws a tree that leans and rocks as one of that
+  height does (`rendering/weather/treeSway.ts`). `addTree` does this itself.
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
   wind, with the lights and cones it adds. Its parts go into a batch per material of their own, each vertex
   carrying the hook. `addBulb` with a `cableTop` and `addPendant` already hang theirs.
@@ -411,6 +413,24 @@ Grass grows in tufts of crossed cards, each card one clump of blades fanning up 
 (`grassTuft`, a `cutout` material), a sward in short wisps of two cards, and moss in low mounds
 (`props/groundCover.ts`). Canyon walls are lofted through wavering, noise-displaced rings,
 undercut at the foot and overhanging or stepping back as they rise (`addRockMass`, `elements/rock.ts`).
+
+### Crags
+
+Open land of a zone with `form.crags`, as the forest is, has living rock where its edges close
+(`raiseCrags`, `elements/crags.ts`). It replaces the edge wall wherever crags stand on both sides and no door hangs:
+
+- a ridge runs along each closed edge, split by a cleft or pierced by an arch at its gap, and now and then a stack
+  stands at a corner where all four edges are open;
+- a room may fill itself with rock round its ways (`mass`), tunnel through it (`tunnels`) and stand stacks of its own;
+- `plantCrags` roots conifers and ferns on the crowns, out of reach.
+
+**Rock near a border is made from the edges alone**, never from the room, so the chunks either side raise the same
+rock and their meshes meet. `GroundInfo.corners` gives a chunk the edges beyond its corners for this. A room's own
+rock gives way before an open side, so keep its tunnels clear of there: thin rock breaks up into holes.
+`tests/crags.test.ts` checks that no crag shows an open back.
+
+The ground of a room takes a shape of its own from `shapeGround` (`elements/relief.ts`): mounds, hollows, banks
+along ways. It settles back to the land at the border. Shape it before the trails' props, and raise crags after it.
 
 Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 

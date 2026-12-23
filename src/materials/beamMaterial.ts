@@ -51,24 +51,32 @@ type BeamBox = {
     withinMax: Node<'vec2'>;
 };
 
-/** Soft across the beam: full in the middle, fading to nothing at its sides. */
-const across = (value: Node<'float'>, low: Node<'float'>, high: Node<'float'>): Node<'float'> => {
-    const soft = high.sub(low).mul(0.32);
+/** The share of a beam's breadth over which it fades at each side: a beam through leaves has no edge at all. */
+const softness = { window: 0.32, leaves: 0.5 } as const;
+
+/** Soft across the beam: full in the middle, fading to nothing at its sides over `share` of its breadth. */
+const across = (value: Node<'float'>, low: Node<'float'>, high: Node<'float'>, share: number): Node<'float'> => {
+    const soft = high.sub(low).mul(share);
     return smoothstep(low, low.add(soft), value).mul(smoothstep(high, high.sub(soft), value));
 };
 
 /** How thick the beam is at a point of its box: soft across it, fading in and out along it. */
-const thickness = ({ boxMin, boxMax }: BeamBox, point: Node<'vec3'>, shadowed: boolean): Node<'float'> => {
+const thickness = (
+    { boxMin, boxMax }: BeamBox,
+    point: Node<'vec3'>,
+    shadowed: boolean,
+    share: number,
+): Node<'float'> => {
     const height = point.y.sub(boxMin.y).div(boxMax.y.sub(boxMin.y));
     // Falling from the open sky, a shadowed beam fades in below the top, where the air around it is as bright,
     // and runs down to the ground at full strength.
     const along = shadowed
-        ? smoothstep(0, 0.03, height).mul(smoothstep(1, 0.8, height))
+        ? smoothstep(0, 0.03, height).mul(smoothstep(1, share === softness.leaves ? 0.45 : 0.8, height))
         : smoothstep(0, 0.22, height)
               .mul(smoothstep(1, 0.9, height))
               .mul(mix(0.55, 1, height));
-    return across(point.x, boxMin.x, boxMax.x)
-        .mul(across(point.z, boxMin.z, boxMax.z))
+    return across(point.x, boxMin.x, boxMax.x, share)
+        .mul(across(point.z, boxMin.z, boxMax.z, share))
         .mul(along);
 };
 
@@ -139,14 +147,16 @@ const rayThroughBox = ({ boxMin, boxMax, shear, withinMin, withinMax }: BeamBox)
 
 /**
  * Where a shadowed beam's box is drawn: beyond the reach of the sun's shadow map, measured across the ground from
- * the eye to the beam's axis, the whole box is put past the far plane, so none of it is shaded.
+ * the eye to the beam's axis, the whole box is put past the far plane, so none of it is shaded. So is a beam that
+ * is `out` no further than nothing at all.
  */
-const withinShadowReach = ({ boxMin, boxMax, shear }: BeamBox): Node => {
+const withinShadowReach = ({ boxMin, boxMax, shear }: BeamBox, out?: Node<'float'>): Node => {
     const top = boxMin.xz.add(boxMax.xz).mul(0.5);
     const along = shear.mul(boxMax.y.sub(boxMin.y));
     const t = clamp(dot(cameraPosition.xz.sub(top), along).div(max(dot(along, along), 1e-4)), 0, 1);
     const fromAxis = distance(cameraPosition.xz, top.add(along.mul(t)));
-    return select(fromAxis.greaterThan(shadowedReach), vec4(0, 0, 2, 1), modelViewProjection);
+    const tooFar = fromAxis.greaterThan(shadowedReach);
+    return select(out ? tooFar.or(out.lessThan(0.01)) : tooFar, vec4(0, 0, 2, 1), modelViewProjection);
 };
 
 /**
@@ -169,9 +179,11 @@ export const createBeamMaterial = (
         withinMax: uniform(new Vector2(beam.within.x1 + origin[0], beam.within.z1 + origin[1])),
     };
     const glow = uniform(new Color(spec.color).multiplyScalar(spec.intensity));
+    const out = spec.fleeting ? shared.u_sunBreak : undefined;
     const daylightFactor = uniform(spec.daylight ? 1 : 0);
     // The sun's shadows cut a shadowed beam sharply, so it needs finer steps to keep its edges from grain.
     const steps = shadowed ? 12 : 10;
+    const share = spec.fleeting ? softness.leaves : softness.window;
 
     const color = Fn(() => {
         const { ray, start, direction, from, leave, drawn, rayLength } = rayThroughBox(box);
@@ -187,7 +199,7 @@ export const createBeamMaterial = (
             const t = from.add(float(i).add(jitter).mul(stepSize)).toVar();
             const point = cameraPosition.add(ray.mul(t)).toVar();
             const nearFade = smoothstep(0.3, 1.8, t.mul(rayLength));
-            const shape = thickness(box, start.add(direction.mul(t)), shadowed).mul(nearFade);
+            const shape = thickness(box, start.add(direction.mul(t)), shadowed, share).mul(nearFade);
             total.addAssign(shadowed ? shape.mul(sunlit(shared, point)) : shape.mul(dust(shared, point)));
         });
         // A shadowed beam's dust is read once, halfway through it: the sun's shadows already break the light up.
@@ -199,7 +211,8 @@ export const createBeamMaterial = (
         const halfway = from.add(leave).mul(0.5).toVar();
         const hazed = fadeIntoHaze(shared, halfway.mul(rayLength));
         const lit = leftByDark(shared, cameraPosition.add(ray.mul(halfway)).xz);
-        return select(drawn, glow.mul(amount).mul(daylight).mul(hazed).mul(lit), vec3(0));
+        const shining = out ? daylight.mul(out) : daylight;
+        return select(drawn, glow.mul(amount).mul(shining).mul(hazed).mul(lit), vec3(0));
     })();
 
     const material = new MeshBasicNodeMaterial({
@@ -211,6 +224,6 @@ export const createBeamMaterial = (
         fog: false,
     });
     material.colorNode = vec4(color, 1);
-    if (shadowed) material.vertexNode = withinShadowReach(box);
+    if (shadowed) material.vertexNode = withinShadowReach(box, out);
     return material;
 };

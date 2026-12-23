@@ -223,7 +223,7 @@ export const weatherConfig = {
         },
         // Now and then a cold fog lies over the dunes, as it does where a desert meets the sea.
         desert: { clear: 5, fog: 0.4, gale: 2, dustStorm: 2, overcast: 0.5, distantStorm: 0.8, storm: 0.2 },
-        forest: { overcast: 2, fog: 3, drizzle: 2, rain: 1.5, clear: 1, distantStorm: 0.8, storm: 0.5 },
+        forest: { overcast: 2, fog: 3, drizzle: 2, rain: 1.5, clear: 1.6, distantStorm: 0.8, storm: 0.5 },
         cemetery: { fog: 4, overcast: 2, drizzle: 2, rain: 1.2, clear: 0.8, distantStorm: 1, storm: 0.5 },
         fair: { overcast: 3, gale: 2, drizzle: 1.5, rain: 1, fog: 2, clear: 1, distantStorm: 1.5, storm: 0.8 },
         // A spring day over the overgrown park, mostly fair, the clouds high and broken.

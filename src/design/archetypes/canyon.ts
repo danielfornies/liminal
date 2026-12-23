@@ -396,7 +396,7 @@ const slot: Archetype = {
 };
 
 /** The angle round `hub`, of sixteen, furthest from every trail leaving it. */
-const clearestAngle = (
+export const clearestAngle = (
     context: ChunkContext,
     hub: Vec2,
     trails: readonly Trail[],

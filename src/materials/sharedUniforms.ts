@@ -219,6 +219,8 @@ export const createSharedUniforms = () => ({
     u_weatherFlash: sharedVector4(new Vector4(1, 0, 0, 0)),
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: sharedNumber(0),
+    /** How far the sun is out through a break in the cloud where the player is, from 0 to 1 (see `sunBreaks.ts`). */
+    u_sunBreak: sharedNumber(0),
     /** How much mist lies low over the ground of the open air, from 0 to 1 (`groundMist`). */
     u_groundMist: sharedNumber(0),
     /**

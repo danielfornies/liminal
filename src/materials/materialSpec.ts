@@ -134,9 +134,10 @@ export type WaterSpec = { kind: 'water'; color: string; clarity?: number };
 
 /**
  * Glowing air: sunbeams through skylights, cones under lamps. Additive, soft at its silhouette and fading
- * towards the bottom of its texture coordinates. Daylight volumes fade with the sun.
+ * towards the bottom of its texture coordinates. Daylight volumes fade with the sun. A `fleeting` beam stands
+ * only while the sun is out through a break in the cloud (see `rendering/weather/sunBreaks.ts`).
  */
-export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; daylight?: boolean };
+export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; daylight?: boolean; fleeting?: true };
 
 export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec;
 

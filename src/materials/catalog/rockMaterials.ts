@@ -58,6 +58,24 @@ const textures = {
             meters,
         }),
     ),
+    cragRock: laidAt([4.6, 3.4], (meters) =>
+        caveRockTexture({ seed: 771, color: hex('#66675f'), stain: hex('#2f3a26'), wetness: 0.45, pits: 0.1, meters }),
+    ),
+    cragPale: laidAt([4.6, 3.4], (meters) =>
+        caveRockTexture({ seed: 772, color: hex('#8b8371'), stain: hex('#54492f'), wetness: 0.35, pits: 0.2, meters }),
+    ),
+    cragDark: laidAt([4.6, 3.4], (meters) =>
+        caveRockTexture({ seed: 773, color: hex('#454b4d'), stain: hex('#22342c'), wetness: 0.7, pits: 0.1, meters }),
+    ),
+    cragMoss: laidAt([1.8, 1.8], (meters) =>
+        photoGroundTexture({ seed: 774, color: hex('#3c4a24'), meters, ground: 'grass' }),
+    ),
+    cragTurf: laidAt([1.8, 1.8], (meters) =>
+        photoGroundTexture({ seed: 775, color: hex('#6a5a2c'), meters, ground: 'forestFloor' }),
+    ),
+    cragFern: laidAt([1.8, 1.8], (meters) =>
+        photoGroundTexture({ seed: 776, color: hex('#2c4430'), meters, ground: 'grass' }),
+    ),
     plankOld: laidAt([0.25, 1.2], (meters) =>
         plankTexture({
             seed: 167,
@@ -85,6 +103,8 @@ export const rockMaterials = {
     canyonSandFringe: fringe(canyonSand, canyonSandSurface, 8234),
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
+    /** Sun standing in the damp air of a wood, pale green-gold, for as long as the cloud is parted. */
+    woodSunShaft: { kind: 'volume', color: '#e6e2a8', intensity: 0.17, daylight: true, fleeting: true },
     caveRock: {
         kind: 'standard',
         ...textures.caveRock,
@@ -103,6 +123,30 @@ export const rockMaterials = {
         ...textures.caveFloor,
         reflection: { intensity: 0.3 },
     },
+    /** The crags of the woods: grey and streaked with moss, pale among the birches, blue-black under the ferns. */
+    cragRock: {
+        kind: 'standard',
+        ...textures.cragRock,
+        patches: { cover: 0.1, meters: 1.3, amount: 0.6, color: '#3a4a26' },
+        normalScale: 1.6,
+    },
+    cragPale: {
+        kind: 'standard',
+        ...textures.cragPale,
+        patches: { cover: 0.08, meters: 1.3, amount: 0.5, color: '#6a5a2c' },
+        normalScale: 1.6,
+    },
+    cragDark: {
+        kind: 'standard',
+        ...textures.cragDark,
+        patches: { cover: 0.1, meters: 1.3, amount: 0.6, color: '#2c4430' },
+        normalScale: 1.6,
+        condensation: 0.35,
+    },
+    /** What grows on the ledges of each: moss, dry turf and leaf, and a dark mat under the ferns. */
+    cragMoss: { kind: 'standard', ...textures.cragMoss, footstep: 'grass' },
+    cragTurf: { kind: 'standard', ...textures.cragTurf, footstep: 'grass' },
+    cragFern: { kind: 'standard', ...textures.cragFern, footstep: 'grass' },
     canyonRockViolet: {
         kind: 'standard',
         ...textures.canyonRockViolet,

@@ -20,6 +20,7 @@ import {
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { WeatherTraits } from '../../types/weather';
+import { raisedByBreak, sunBreakConfig } from './sunBreaks';
 
 /**
  * The banks the haze lies in when the weather makes it patchy: noise cells this many metres across, repeating
@@ -140,9 +141,14 @@ export const weatheredAir = (
         case 0:
             return vec4(dimmed(u_weatherAir.x).add(flash), air.a);
         case 1:
-            return vec4(dimmed(u_weatherAir.x).add(flash.mul(0.4)), air.a);
+            return vec4(
+                dimmed(u_weatherAir.x)
+                    .mul(shared.u_sunBreak.mul(open).mul(sunBreakConfig.fills).add(1))
+                    .add(flash.mul(0.4)),
+                air.a,
+            );
         case 2:
-            return vec4(dimmed(u_weatherAir.y), air.a);
+            return vec4(dimmed(u_weatherAir.y).mul(mix(1, raisedByBreak(shared, air.rgb), open)), air.a);
         case 3:
             return vec4(
                 mix(
@@ -180,7 +186,10 @@ export const weatheredSky = (
         case 1:
             return vec4(air.rgb.mul(u_weatherAir.x).mul(u_weatherHaze.rgb), air.a.mul(cover.oneMinus()));
         case 2:
-            return vec4(air.rgb.mul(u_weatherAir.y), clamp(air.a.add(u_weatherHaze.a), 0, 1));
+            return vec4(
+                air.rgb.mul(u_weatherAir.y).mul(raisedByBreak(shared, air.rgb)),
+                clamp(air.a.add(u_weatherHaze.a).sub(shared.u_sunBreak.mul(sunBreakConfig.clears)), 0, 1),
+            );
         default:
             return air;
     }

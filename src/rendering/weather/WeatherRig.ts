@@ -10,6 +10,7 @@ import { Lightning, type Strike } from './Lightning';
 import { PoolMist, type SteamingPool } from './PoolMist';
 import { particleLooks } from './particleLooks';
 import { RainSplashes } from './RainSplashes';
+import { sunBreakAt } from './sunBreaks';
 import { hazeBankPeriod, showWeatherAir } from './weatherAir';
 import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
 
@@ -22,6 +23,8 @@ export type WeatherWorld = {
     pixelHeight: number;
     /** How much of the wind reaches the eye, from 0 to 1. */
     windHere: number;
+    /** How far the sun comes out through breaks in the cloud where the player is (`Atmosphere.sunBreaks`). */
+    sunBreaks: number;
     /** The weather over the player now (see `WeatherSpells`). */
     sky: WeatherNow;
     densityNear: (kind: ParticleKind) => number;
@@ -120,6 +123,8 @@ export class WeatherRig {
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
         const strike = this.lightning.update(seconds, deltaSeconds, traits);
         showWeatherAir(this.shared, { traits, drift: this.drift, flash: this.lightning.flashAt(seconds) });
+        const out = sunBreakAt(seconds, traits) * world.sunBreaks;
+        this.shared.u_sunBreak.value = out < 0.004 ? 0 : out;
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
         const weather = { rain, dust: traits.dust, wind: traits.wind };
         const densityNear = (kind: ParticleKind) => {

@@ -749,15 +749,27 @@ const treeDrawers = {
     aspen: (context: ChunkContext, options: TreeOptions) => drawBirch(context, options, true),
 } as const;
 
-/** A tree standing on the ground, its trunk the only thing in the way. */
+/** The girth of a trunk for each metre of its height past which it is too stout to give to the wind freely. */
+const slenderGirth = 0.035;
+
+/**
+ * The height a tree sways as: its own, or that of a taller tree where its trunk is stout, which leans less at the
+ * same height above the ground and rocks more slowly.
+ */
+export const swayHeightOf = ({ height, girth }: Pick<TreeOptions, 'height' | 'girth'>): number =>
+    height * Math.max(1, girth / height / slenderGirth);
+
+/** A tree standing on the ground, its trunk the only thing in the way, giving to the wind. */
 export const addTree = (context: ChunkContext, placement: PropPlacement, options: TreeOptions): void =>
     addNatural(
         context,
         placement,
         'tree',
         () => {
-            treeDrawers[options.kind](context, options);
-            addTrunkDetail(context, options.kind, options);
+            context.mesh.rooted([0, 0, 0], swayHeightOf(options), () => {
+                treeDrawers[options.kind](context, options);
+                addTrunkDetail(context, options.kind, options);
+            });
             context.addCircleCollider([0, 0], options.girth + 0.05);
         },
         options.girth,

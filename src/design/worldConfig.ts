@@ -225,6 +225,7 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'amberHalls|hotel': { door: 0.75, wall: 0.25 },
     'canyon|desert': { wide: 0.55, open: 0.25, wall: 0.2 },
     'canyon|field': { wide: 0.5, open: 0.2, wall: 0.3 },
+    'cave|forest': { wide: 0.75, wall: 0.25 },
     'canyon|forest': { wide: 0.45, open: 0.15, wall: 0.4 },
     'canyon|cave': { wide: 0.55, door: 0.25, wall: 0.2 },
     'cave|nightPools': { wide: 0.45, door: 0.35, wall: 0.2 },

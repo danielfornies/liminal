@@ -996,6 +996,7 @@ export class App {
             camera: this.camera,
             pixelHeight: this.renderer.domElement.height,
             windHere: this.atmosphere.wind,
+            sunBreaks: this.atmosphere.sunBreaks,
             sky,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             pools: () => this.steamingPools(focus),

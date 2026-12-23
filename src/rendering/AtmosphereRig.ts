@@ -109,6 +109,11 @@ export class AtmosphereRig {
         return this.adapted[channels.wind];
     }
 
+    /** How far the sun comes out through breaks in the cloud over the places in view, from 0 to 1. */
+    get sunBreaks(): number {
+        return this.adapted[channels.sunBreaks];
+    }
+
     /** How much of the wind reaches world point `[x, z]`, from 0 to 1, as the shaders read it there. */
     windAt([x, z]: Vec2): number {
         this.probe.fill(0);

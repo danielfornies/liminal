@@ -93,7 +93,14 @@ export const swungPoint = (point: Vec3, pivot: Vec3, [tx, tz]: Vec2): Vec3 => {
 const shaderSpeedOf = (gust: Node<'float'>): Node<'float'> =>
     gust.mul(windConfig.gusting - windConfig.calm).add(windConfig.calm);
 
-/** The name of the vertex attribute that holds the hook each vertex of a hanging lamp swings from. */
+/** TSL: the wind's speed at a world point now, in metres a second, as hard as the weather blows. */
+export const windSpeedAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
+    shaderSpeedOf(windGustAt(shared, position)).mul(shared.u_weather.w).toVar();
+
+/**
+ * The name of the vertex attribute that holds what the wind moves each vertex about: the hook of a hanging lamp and
+ * its cable's length, or the root of a tree and the height it sways as, below 0 (see `treeSway.ts`).
+ */
 export const hangAttribute = 'hang';
 
 /**
@@ -109,7 +116,7 @@ export const hangingPosition = (shared: SharedUniforms): Node<'vec3'> => {
     const rate = sqrt(float(gravity).div(cable)).mul(u_time).toVar();
     const phase = dot(pivot.xz, vec2(1.37, 2.11)).toVar();
     const exposure = airChannel(shared, pivot.xz, channels.wind);
-    const speed = shaderSpeedOf(windGustAt(shared, pivot.xz)).mul(u_weather.w).toVar();
+    const speed = windSpeedAt(shared, pivot.xz);
     const push = speed.mul(speed).mul(exposure).mul(drag).toVar();
     const lean = push.div(push.div(steepest).add(1)).toVar();
     const along = lean.mul(sin(rate.add(phase)).mul(buffet).add(1));

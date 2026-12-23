@@ -12,38 +12,40 @@ export const wildZones = {
         enclosure: 'outdoor',
         ceilingHeight: 7,
         wainscotHeight: 1.4,
-        form: { cornerRadius: 3.2, edgeRadius: 0.08 },
-        materials: { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'forestThicket' },
-        // Birch trunks packed shoulder to shoulder under autumn leaf, sinking into amber and rust, or a bank
-        // of roots under fern, into a deep blue-green. The forest's own shadows are moss.
+        form: { edgeRadius: 0.08, crags: { height: [6, 17] } },
+        materials: { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'cragRock', wallUpper: 'cragRock' },
+        // Pale crags under dry turf, sinking into amber and rust, or blue-black ones under fern, into a deep
+        // blue-green. The forest's own shadows are moss.
         finishes: [
             {
                 floor: 'forestFloor',
                 ceiling: 'plaster',
-                wallLower: 'birchWall',
-                wallUpper: 'thicketAutumn',
+                wallLower: 'cragPale',
+                wallUpper: 'cragPale',
                 grade: { tint: [1.03, 0.99, 0.92], shade: [1.02, 0.88, 0.72] },
             },
             {
                 floor: 'forestFloor',
                 ceiling: 'plaster',
-                wallLower: 'rootBank',
-                wallUpper: 'thicketFern',
+                wallLower: 'cragDark',
+                wallUpper: 'cragDark',
                 grade: { tint: [0.92, 1.02, 0.97], shade: [0.76, 1, 0.9] },
             },
         ],
         terrain: { amplitude: 1.1 },
-        edges: { open: 0.9, wide: 0.1 },
+        edges: { open: 0.74, wide: 0.17, wall: 0.09 },
         footsteps: 'grass',
         soundscape: { beds: { rain: 0.75, wind: 0.55, drone: 0.3 }, reverb: 0.12, eventsPerMinute: 1.6 },
         atmosphere: {
             fog: { color: '#192017', densityPerMeter: 0.065 },
             sky: { zenithColor: '#10150f', stars: 0, clouds: 1 },
-            hemisphere: { skyColor: '#435539', groundColor: '#120e09', intensity: 0.38 },
+            hemisphere: { skyColor: '#50644a', groundColor: '#1d1a12', intensity: 1.1 },
             sun: { intensity: 0.45, color: '#c7d4ad' },
+            sunBreaks: 1,
             environment: { intensity: 0.05 },
             exposure: 1.2,
-            darkness: 0.85,
+            // The shade keeps enough light to show the rock and the trunks in it, no more.
+            darkness: 0.6,
             reflection: { intensity: 0 },
             grade: { tint: [0.93, 1.02, 0.94], shade: [0.82, 1, 0.8], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
             // Leaves let go by the canopy, and a few fireflies in the dark under it.

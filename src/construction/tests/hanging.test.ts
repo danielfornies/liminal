@@ -3,6 +3,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { addBulb, addPendant } from '../elements/lighting';
+import { addTree, swayHeightOf } from '../props/forestProps';
 
 const info = new WorldLayout(7, emptySave(), { zone: 'office', archetype: 'cellular' }).commitInfo({ x: 3, z: -5 });
 
@@ -34,5 +35,30 @@ describe('hanging lamps', () => {
         const entries = context.mesh.entries();
         expect(entries.some((entry) => entry.hangs)).toBe(true);
         expect(entries.some((entry) => !entry.hangs)).toBe(true);
+    });
+});
+
+describe('trees in the wind', () => {
+    const woods = new WorldLayout(7, emptySave(), { zone: 'forest', archetype: 'forestPath' });
+
+    test('a tree bends whole from its root, as tall as it stands', () => {
+        const context = new ChunkContext(woods.commitInfo({ x: 3, z: -5 }));
+        const position: [number, number] = [8, 6];
+        addTree(context, { position, turns: 1 }, { kind: 'conifer', height: 11, girth: 0.2 });
+        const entries = context.mesh.entries();
+        expect(entries.length).toBeGreaterThan(1);
+        for (const { hangs, positions } of entries) {
+            expect(hangs?.length).toBe((positions.length / 3) * 4);
+            const [x, y, z, height] = hangs ?? [];
+            expect(x).toBeCloseTo(8, 4);
+            expect(y).toBeCloseTo(context.groundHeight(position), 4);
+            expect(z).toBeCloseTo(6, 4);
+            expect(height).toBeCloseTo(-11, 4);
+        }
+    });
+
+    test('a stout trunk gives less than a slender one as tall', () => {
+        expect(swayHeightOf({ height: 10, girth: 0.2 })).toBe(10);
+        expect(swayHeightOf({ height: 10, girth: 0.7 })).toBeCloseTo(20, 6);
     });
 });

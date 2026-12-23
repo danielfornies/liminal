@@ -4,10 +4,20 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
+import { mergeRuns } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { capsule, ellipsoid, type Field, roundBox, type Solid, smoothUnion, valueNoise } from '../sculpt/sdf';
+import {
+    capsule,
+    ellipsoid,
+    type Field,
+    roundBox,
+    type Solid,
+    smoothMin,
+    smoothUnion,
+    valueNoise,
+} from '../sculpt/sdf';
 import { meshField } from '../sculpt/surfaceNets';
 import { edgeOpeningHeight } from '../walls';
 import type { Keepout } from './rock';
@@ -224,7 +234,7 @@ const doorwaysOf = ({ info, size }: ChunkContext, seams: Record<Side, Seam>): Re
     });
 
 /** The shortest distance from `[x, z]` to the path through `points`. */
-const distanceToPath = (points: readonly Vec2[], x: number, z: number): number => {
+export const distanceToPath = (points: readonly Vec2[], x: number, z: number): number => {
     let best = Number.POSITIVE_INFINITY;
     for (let i = 0; i < points.length; i++) {
         const [ax, az] = points[i];
@@ -257,12 +267,6 @@ const passageSolid = (points: readonly Vec2[], half: number, roof: number): Soli
             [Math.max(...xs) + across, roof, Math.max(...zs) + across],
         ],
     };
-};
-
-/** Polynomial smooth minimum, the two meeting in a fillet about `k` wide. */
-const smoothMin = (a: number, b: number, k: number): number => {
-    const h = Math.max(k - Math.abs(a - b), 0) / k;
-    return Math.min(a, b) - h * h * k * 0.25;
 };
 
 /** A chamber: an ellipsoid of air sat low on the floor, its crown pressed flat into a roof that curves down at its edges. */
@@ -592,32 +596,6 @@ const meshRock = (context: ChunkContext, air: Field, seams: Record<Side, Seam>, 
 
 /** A step from a column in the open towards a neighbour in the rock, for finding the wall between them. */
 type WallStep = { from: Vec2; toward: Vec2 };
-
-/** Runs of solid columns, row by row, merged with the same run in the rows after it into one rect. */
-const mergeRuns = (solidAt: (i: number, j: number) => boolean, count: number, step: number): Rect[] => {
-    const runs = new Map<string, Rect>();
-    const rects: Rect[] = [];
-    for (let j = 0; j < count; j++) {
-        const open = new Map<string, Rect>();
-        for (let i = 0; i < count; ) {
-            if (!solidAt(i, j)) {
-                i++;
-                continue;
-            }
-            const first = i;
-            while (solidAt(i, j)) i++;
-            const key = `${first}:${i}`;
-            const rect = runs.get(key);
-            if (rect) rect.z1 = (j + 1) * step;
-            const grown = rect ?? { x0: first * step, z0: j * step, x1: i * step, z1: (j + 1) * step };
-            if (!rect) rects.push(grown);
-            open.set(key, grown);
-        }
-        runs.clear();
-        for (const [key, rect] of open) runs.set(key, rect);
-    }
-    return rects;
-};
 
 const neighbours: readonly Vec2[] = [
     [1, 0],

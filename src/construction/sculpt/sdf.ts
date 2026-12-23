@@ -174,7 +174,7 @@ export const cylinder = (a: Vec3, b: Vec3, radius: number): Solid => {
 };
 
 /** Polynomial smooth minimum: the two surfaces meet in a fillet about `k` wide. */
-const smoothMin = (a: number, b: number, k: number): number => {
+export const smoothMin = (a: number, b: number, k: number): number => {
     const h = Math.max(k - Math.abs(a - b), 0) / k;
     return Math.min(a, b) - h * h * k * 0.25;
 };

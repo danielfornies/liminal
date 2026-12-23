@@ -18,7 +18,6 @@ import {
     rootBankTexture,
     saltCrustTexture,
     strawTexture,
-    thicketTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
 import { fringe, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
@@ -86,8 +85,6 @@ const textures = {
     saltCrust: recipe(() => saltCrustTexture({ seed: 8205, color: hex('#e6e1d6') })),
     birchWall: recipe(() => birchBarkTexture({ seed: 8206, color: hex('#cfc8b8') })),
     rootBank: laidAt([2.4, 2.4], (meters) => rootBankTexture({ seed: 8207, color: hex('#2e2318'), meters })),
-    thicketAutumn: recipe(() => thicketTexture({ seed: 8208, color: hex('#6d4a1c'), tint: hex('#a8561e') })),
-    thicketFern: recipe(() => thicketTexture({ seed: 8209, color: hex('#22351b'), tint: hex('#4a6a2a') })),
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: laidAt([2, 2], (meters) => furrowTexture({ seed: 8211, color: hex('#4a3626'), meters })),
     grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#8c9850') })),
@@ -194,11 +191,9 @@ export const outdoorMaterials = {
     adobe: { kind: 'standard', textures: textures.adobe, repeatMeters: [3, 3] },
     adobeWhite: { kind: 'standard', textures: textures.adobeWhite, repeatMeters: [3, 3] },
     saltCrust: { kind: 'standard', textures: textures.saltCrust, repeatMeters: [2.6, 2.6], footstep: 'gravel' },
-    /** A wall of white birch trunks, a bank of earth and roots, and leaves gone to autumn or to fern. */
+    /** The bark of white birches, and a bank of earth and roots. */
     birchWall: { kind: 'standard', textures: textures.birchWall, repeatMeters: [1.4, 2.8] },
     rootBank: { kind: 'standard', ...textures.rootBank },
-    thicketAutumn: { kind: 'standard', textures: textures.thicketAutumn, repeatMeters: [3.5, 3.5] },
-    thicketFern: { kind: 'standard', textures: textures.thicketFern, repeatMeters: [3.5, 3.5] },
     /** Straw, for bales, ricks and scarecrows. */
     hay: { kind: 'standard', textures: textures.hay, repeatMeters: [0.8, 0.8] },
     /** Ploughed ground of an allotment or an orchard's rows. */

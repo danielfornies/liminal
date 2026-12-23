@@ -38,7 +38,7 @@ import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
-import { groundHeight, type TerrainShape, worldGroundHeight } from './terrain';
+import { groundHeight, type Relief, type TerrainShape, worldGroundHeight } from './terrain';
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
 
@@ -295,7 +295,9 @@ export class ChunkContext {
      * Chunk coordinates.
      */
     readonly keptClear: Rect[] = [];
-    readonly terrain: TerrainShape;
+    terrain: TerrainShape;
+    /** The sides whose edge wall is lost in a crag, so that none is built there (see `elements/crags.ts`). */
+    readonly cragged = new Set<Side>();
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
@@ -641,6 +643,11 @@ export class ChunkContext {
     /** Height of the open ground at a chunk-local point, from the floor plane; 0 unless the zone is open land. */
     groundHeight(point: Vec2): number {
         return groundHeight(this.terrain, point);
+    }
+
+    /** Raises and sinks the open ground by `relief`. Call it before anything is set down on it. */
+    shapeGround(relief: Relief): void {
+        this.terrain = { ...this.terrain, relief };
     }
 
     /** Keeps the ground level with the floor plane over `rect`, so pools and ruins sit on it. */

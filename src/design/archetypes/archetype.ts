@@ -57,6 +57,11 @@ export type Archetype = {
     streetPlace?: 'way' | 'crossing' | 'square';
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;
+    /**
+     * How much the ground of its wood rolls under it, among crags: 1 as woods do, less where water or a hut
+     * wants it level, or `'own'` for a room that shapes its ground and raises its crags itself.
+     */
+    relief?: number | 'own';
     /** Built the same in every world: its random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;
