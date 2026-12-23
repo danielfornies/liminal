@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 19:53
+
+- There is a new place to walk through: a barren winter. Snow lies over dead woods, birches and broken rock, and canyons run along frozen rivers from one to the next.
+- You can shelter in log cabins, some with the lamp still lit and the stove going, others left to the snow. Out in the open there are a watchtower, a crashed plane, a mine, a hot spring, and stranger things.
+- The weather there is its own: slow snowfall, blizzards that hide everything past a few steps, and hard clear nights with the northern lights.
+- Crows circle over the snow, wolves howl far off, and what stands at the edge of your sight may be a wolf.
+- Some caves are now melted through blue ice, with a frozen lake for a floor.
+- There is a new kind of dream to choose, Long Winter.
+
 ## 23 December 2026, 18:53
 
 - After the statue has broken, you may come upon a piece of it standing in the light on your way: a hand reaching up from the floor, a hooded head, or a slab of its coat. Stay by it a while, then look away.
