@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 03:19
+
+- Once in a while, a hall in the galleries is not as you would expect to find it. The statues there have made up their minds about you.
+
 ## 23 December 2026, 03:00
 
 - Someone may be standing in your way when the dark comes after you. It is worth noticing what they ask of you.
