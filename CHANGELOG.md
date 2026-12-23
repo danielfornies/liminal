@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 16:16
+
+- The forest is wilder. Rock faces and mountainsides now close it in where there used to be plain walls, and the ground rises, dips and rolls underfoot.
+- New places to walk through: narrow gorges with trees high on both rims, sunken lanes between banks of roots, ravines, rocky hilltops, dens among the boulders, and holes in the ground that lead down into caves.
+- More lonely lights wait in the clearings. The bench under its lamp is still there, and now there are many other scenes, each one different.
+- Once in a while the sun breaks through over the forest. Beams fall between the treetops for a moment, then fade as the clouds close.
+- Trees move in the wind. Trunks and branches lean and rock slowly, and the tallest trees sway the furthest.
+
 ## 23 December 2026, 14:54
 
 - Things that used to be plain boxes and balls now look made. Kitchen units, washstands, display cases, pews, altars and tombs have panels, handles and carving.
