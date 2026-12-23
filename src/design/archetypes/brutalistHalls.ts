@@ -40,7 +40,7 @@ import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides } from '
  * demonstration bench, a bank of sliding blackboards on the front wall under a projection screen, and deep
  * ribs across the ceiling. A windowless room, lit by troffers.
  */
-const lectureTheatre: Archetype = {
+const brutalistLectureTheatre: Archetype = {
     zone: 'brutalist',
     label: 'Lecture theatre',
     weight: 1.6,
@@ -310,7 +310,7 @@ const waffleHall: Archetype = {
  * A light well: a courtyard shaft open to the sky over its middle, troughs of planting round it holding
  * hedges and a tree, benches facing the light, and the walls of the building rising round it without a window.
  */
-const lightWell: Archetype = {
+const brutalistLightWell: Archetype = {
     zone: 'brutalist',
     label: 'Light court',
     weight: 1.4,
@@ -462,12 +462,12 @@ const bridgeShaft: Archetype = {
 };
 
 export const brutalistHallArchetypes = {
-    lectureTheatre,
+    brutalistLectureTheatre,
     councilChamber,
     clerestoryConcourse,
     exhibitionHall,
     waffleHall,
-    lightWell,
+    brutalistLightWell,
     monolithField,
     bridgeShaft,
 } satisfies Record<string, Archetype>;

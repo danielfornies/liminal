@@ -105,7 +105,7 @@ const grandPool: Archetype = {
  * A basilica of baths: a lap pool in a high nave lit from above, a colonnade down each side of it carrying
  * the lowered ceilings of the aisles, with pendants and loungers in the aisles.
  */
-const colonnade: Archetype = {
+const spaColonnade: Archetype = {
     zone: 'spa',
     label: 'Colonnade with lap pool',
     weight: 2.5,
@@ -298,7 +298,7 @@ const domedRotunda: Archetype = {
 
 export const spaArchetypes = {
     grandPool,
-    colonnade,
+    spaColonnade,
     plungeBaths,
     fountainHall,
     domedRotunda,

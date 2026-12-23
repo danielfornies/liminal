@@ -27,8 +27,12 @@ import type { Keepout } from './rock';
 export type CaveSpace =
     /** A chamber on an ellipse of floor `radii` across, turned `turn`, its walls curving over to a roof `roof` high. */
     | { kind: 'chamber'; center: Vec2; radii: Vec2; turn: number; roof: number }
-    /** A passage along `points`, `half` either side of them at the floor, its roof `roof` over the middle. */
-    | { kind: 'passage'; points: readonly Vec2[]; half: number; roof: number }
+    /**
+     * A passage along `points`, `half` either side of them at the floor, its roof `roof` over the middle. One
+     * tight enough for a bulge of the rock to close has a `core`, as wide and high as a body needs, that the
+     * rock never grows into.
+     */
+    | { kind: 'passage'; points: readonly Vec2[]; half: number; roof: number; core?: { half: number; roof: number } }
     /** Room kept clear up to `roof` where a keepout marks it: for stairs, pools, pits and bridges. */
     | { kind: 'clearing'; keepout: Keepout; roof: number }
     /** A shaft `radius` round from `from` to `to`, up through the roof to the day. */
@@ -284,7 +288,7 @@ const stairRoof = (context: ChunkContext): number =>
     );
 
 /** The spaces of a cave gathered into fields: what its chambers and passages open, what is kept clear. */
-type CaveShape = { local: Field; kept: Field; pillars: Field[]; chimneys: Solid[] };
+type CaveShape = { local: Field; kept: Field; pillars: Field[]; chimneys: Solid[]; cores: Solid[] };
 
 const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: readonly Mouth[]): CaveShape => {
     const { size } = context;
@@ -292,11 +296,14 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
     const clearings: Solid[] = [];
     const pillars: Field[] = [];
     const chimneys: Solid[] = [];
+    const cores: Solid[] = [];
     for (const space of spaces) {
         if (space.kind === 'chamber') solids.push(chamberSolid(space.center, space.radii, space.turn, space.roof));
-        else if (space.kind === 'passage')
-            solids.push(passageSolid(fromTheMouths(space.points, mouths, size), space.half, space.roof));
-        else if (space.kind === 'clearing') clearings.push(clearingSolid(space.keepout, space.roof));
+        else if (space.kind === 'passage') {
+            const points = fromTheMouths(space.points, mouths, size);
+            solids.push(passageSolid(points, space.half, space.roof));
+            if (space.core) cores.push(passageSolid(points, space.core.half, space.core.roof));
+        } else if (space.kind === 'clearing') clearings.push(clearingSolid(space.keepout, space.roof));
         else if (space.kind === 'chimney') chimneys.push(capsule(space.from, space.to, space.radius));
         else pillars.push(pillarField(space.center, space.radius, context.ceilingHeight));
     }
@@ -308,6 +315,7 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
         kept: clearings.length ? smoothUnion(0, ...clearings).field : () => 4,
         pillars,
         chimneys,
+        cores,
     };
 };
 
@@ -406,6 +414,7 @@ const airOf = (
     const shift = (info.worldSeed % 997) * 3.17;
     const ceiling = context.ceilingHeight;
     const mouthFields = mouths.map((mouth) => mouthField(mouth, size));
+    const cores = nearestOf(shape.cores);
     // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
     const holes = [...context.floorHoles];
     const hewn = hewnFieldsOf(context);
@@ -438,6 +447,7 @@ const airOf = (
         open = overHole(x, z) ? Math.min(open, y * 3 - 0.8) : Math.max(open, -0.45 - y);
         const world: Vec3 = [x + ox + shift, y + info.elevation, z + oz];
         open = roughen(open, world, y, blend, rugged);
+        open += (Math.min(open, Math.max(cores(x, y, z), -0.45 - y)) - open) * blend;
         if (!hewn.any) return open;
 
         // Blended rather than cut, so the rock rounds off into the air kept over steps instead of meeting it square.

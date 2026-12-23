@@ -18,6 +18,10 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
   chunk (`construction/tests/budget.test.ts`). Draw fine finishing parts in `context.withDetail`, so they
   are left out at the lowest quality.
 
+**Every room's id is its own across all zones**, since two rooms of one id would leave only the later in the
+world. Where another zone has the name, start with the zone: `spaColonnade`, `brutalistLightWell`.
+`src/design/tests/archetypes.test.ts` checks it.
+
 The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
 recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises
 its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
@@ -97,7 +101,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   These lamps were strung on a line of their own, so a wing whose power is failing takes fewer of them.
   Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
   - a cavern of stalagmites, stalactites and a black pool;
-  - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead;
+  - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead. Its passages have a
+    `core` the rock never bulges into (`CaveSpace` in `caveHollow.ts`), so it is never too tight to pass;
   - a chasm crossed by a plank bridge;
   - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
   - a roof pierced by chimneys, each letting down a shaft of day;

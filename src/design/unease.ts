@@ -90,6 +90,7 @@ export const uneaseConfig = {
         crawlDucts: 3,
         culverts: 3,
         crawlway: 2.5,
+        caveCrawlway: 2.5,
         servantsPassages: 2.5,
         wallPassages: 2.5,
         ginnels: 2,

@@ -106,6 +106,7 @@ export const moodConfig = {
     rooms: {
         crawlDucts: 'creepy',
         crawlway: 'creepy',
+        caveCrawlway: 'creepy',
         cableDucts: 'creepy',
         officeCableCrawl: 'creepy',
         ductWarren: 'creepy',
@@ -233,6 +234,7 @@ export const moodConfig = {
             'pipeGallery',
             'exhibitionHall',
             'lightWell',
+            'brutalistLightWell',
         ],
         hopeful: [
             'campusQuad',
@@ -338,6 +340,7 @@ export const moodConfig = {
             'pillarHall',
             'waffleHall',
             'lectureTheatre',
+            'brutalistLectureTheatre',
             'councilChamber',
             'stairForest',
             'linenStore',

@@ -476,12 +476,15 @@ const lampString = (context: ChunkContext, cave: Cave, trail: Trail, spacing: nu
     }
 };
 
+/** What the rock of a crawlway always leaves open along its middle: room for one body, upright. */
+const crawlCore = { half: 0.8, roof: 2.4 };
+
 /**
  * A crawlway: the rock closing in until the passage is a body's width or two and the roof a hand above
  * your head, winding on between walls that lean in, a cable stapled along it with a string of work lamps
  * on it, the ones that still light only making the dark between them longer.
  */
-const crawlway: Archetype = {
+const caveCrawlway: Archetype = {
     zone: 'cave',
     label: 'Crawlway',
     weight: 2.2,
@@ -493,7 +496,7 @@ const crawlway: Archetype = {
         const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
         const trails = layTrails(context, hub, half);
         const cave = hollow(context, [
-            ...passagesAlong(trails, half, roof),
+            ...trails.map(({ points }): CaveSpace => ({ kind: 'passage', points, half, roof, core: crawlCore })),
             { kind: 'chamber', center: hub, radii: [1.7, 1.5], turn: random.range(0, Math.PI), roof: roof + 0.4 },
         ]);
         const long = longestTrail(trails);
@@ -1402,7 +1405,7 @@ const piercedRoof: Archetype = {
 
 export const caveArchetypes = {
     cavern,
-    crawlway,
+    caveCrawlway,
     sinkhole,
     rockfall,
     chasm,

@@ -704,7 +704,7 @@ const buriedCar: Archetype = {
 };
 
 /** A garden of hoodoos: thin spires carrying caps too big for them, balanced boulders, a ribcage half sunk, bones. */
-const hoodooGarden: Archetype = {
+const desertHoodooGarden: Archetype = {
     zone: 'desert',
     label: 'Hoodoo garden',
     weight: 1.5,
@@ -870,7 +870,7 @@ export const desertArchetypes = {
     waterTowerYard,
     motel,
     buriedCar,
-    hoodooGarden,
+    desertHoodooGarden,
     obeliskCourt,
     caravanserai,
 } satisfies Record<string, Archetype>;

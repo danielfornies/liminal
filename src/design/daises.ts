@@ -24,6 +24,7 @@ const daisRooms: Partial<Record<ArchetypeId, number>> = {
     stoppedSun: 0.6,
     councilChamber: 0.85,
     lectureTheatre: 0.8,
+    brutalistLectureTheatre: 0.8,
     exhibitionHall: 0.6,
     barLounge: 0.7,
     lobby: 0.5,
