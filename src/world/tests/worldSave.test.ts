@@ -122,6 +122,18 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), statue: { ...parted, unburdened: 1 } }).statue).not.toHaveProperty(
             'unburdened',
         );
+        const looked = {
+            at: [
+                { kind: 'animal', species: 'horse' },
+                { kind: 'animal', species: 'yeti' },
+            ],
+            found: true,
+        };
+        expect(parseSave({ ...emptySave(), statue: { ...statue, looked } }).statue?.looked).toEqual({
+            at: [{ kind: 'animal', species: 'horse' }],
+            found: true,
+        });
+        expect(parseSave({ ...emptySave(), statue }).statue).not.toHaveProperty('looked');
         expect(parseSave(emptySave()).statue).toBeUndefined();
     });
 

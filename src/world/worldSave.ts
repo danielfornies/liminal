@@ -233,6 +233,12 @@ const parseAnswers = (value: unknown): StatueMemory['answers'] => {
     );
 };
 
+/** What the statue keeps of what was stared at, less a thing this build does not know. */
+const parseLooked = ({ at, found }: Record<string, unknown>): StatueMemory['looked'] => ({
+    at: Array.isArray(at) ? at.filter(isMotif) : [],
+    ...(found === true ? { found } : {}),
+});
+
 /** What the statue remembers, less an answer or a pose this build does not know. */
 const parseStatue = (value: unknown): StatueMemory | undefined => {
     if (!isRecord(value)) return undefined;
@@ -249,6 +255,7 @@ const parseStatue = (value: unknown): StatueMemory | undefined => {
         ...(isRecord(value.answers) ? { answers: parseAnswers(value.answers) } : {}),
         ...(value.warned === true ? { warned: true } : {}),
         ...(value.unburdened === true ? { unburdened: true } : {}),
+        ...(isRecord(value.looked) ? { looked: parseLooked(value.looked) } : {}),
     };
 };
 

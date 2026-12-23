@@ -1547,10 +1547,18 @@ export const paintingTones = {
     biomorphs: 'wondrous',
 } as const satisfies Record<PaintingSubject, Tone>;
 
+/** A picture whose foot hangs higher than this, in metres, is looked up at. */
+const headHeight = 2;
+
 /** What a painting of `subject` stirs. */
 /** Marks a painting of `subject` as worth looking at, `radius` across at `position` in the current frame. */
-export const markPainting = (context: ChunkContext, position: Vec2, radius: number, subject: PaintingSubject): void =>
-    context.addSight(position, radius, paintingTones[subject], { kind: 'painting', subject });
+export const markPainting = (
+    context: ChunkContext,
+    position: Vec2,
+    radius: number,
+    subject: PaintingSubject,
+    raised?: boolean,
+): void => context.addSight(position, radius, paintingTones[subject], { kind: 'painting', subject }, raised);
 
 /** The subjects of paintings that stir `tone`. */
 export const subjectsOfTone = (tone: Tone): PaintingSubject[] =>
@@ -1633,7 +1641,7 @@ export const hangPainting = (
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
-    if (!options.turned) markPainting(context, [x, z], options.width / 2, options.subject);
+    if (!options.turned) markPainting(context, [x, z], options.width / 2, options.subject, bottom > headHeight);
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
         drawPainting(context.mesh, options.subject, options.width, bottom, frame, options.variant);
     });

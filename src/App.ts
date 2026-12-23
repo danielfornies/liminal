@@ -13,6 +13,7 @@ import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, f
 import { freshStatue, type Homecoming, isPartingDue, statueConfig, wearOf } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
+import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
@@ -100,6 +101,7 @@ import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
 import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { KnockingDoors } from './world/Knocking';
+import { LookedAt } from './world/LookedAt';
 import {
     type AimedSeat,
     aimedSeat,
@@ -515,6 +517,15 @@ export class App {
             wayOn: (coordinates: ChunkCoordinates) => this.wayOnFrom(coordinates),
             inSight: (from: Vec2, to: Vec2, feet: number) => this.inSight(from, to, feet, 0.12),
         };
+        const lookedAt = new LookedAt(
+            {
+                ...world,
+                room: (coordinates) => this.streamer.chunk(coordinates),
+                isDiscovered: (coordinates) => this.layout.isDiscovered(coordinates),
+            },
+            this.statueMemory,
+            trial?.where === 'looking',
+        );
         return new DreamerStatue(
             this.statueMemory,
             {
@@ -522,6 +533,7 @@ export class App {
                 isReady: (pose, state) => this.statueFigure.isReady(pose, state),
                 searchAhead: (soonest, where, standing) =>
                     this.searchAhead(world, soonest, standing, where === 'parting'),
+                lookedAt: (deltaSeconds, position) => lookedAt.advance(deltaSeconds, position),
                 find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
                 offCentre: (standing) => this.offCentre(standing),
@@ -1628,10 +1640,13 @@ export class App {
         const held = this.gaze.update(deltaSeconds, look, sights);
         if (!held) return;
 
-        const { tone, motif } = held;
+        const { tone, motif, seconds } = held;
         this.dreamer.looked[tone] = (this.dreamer.looked[tone] ?? 0) + deltaSeconds;
         this.dreamer.beheld[tone] = (this.dreamer.beheld[tone] ?? 0) + deltaSeconds;
-        if (motif) stare(this.dreamer, motif, deltaSeconds);
+        if (!motif) return;
+
+        stare(this.dreamer, motif, deltaSeconds);
+        rememberStared(this.statueMemory, motif, seconds);
     }
 
     /**

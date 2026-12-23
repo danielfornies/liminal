@@ -35,6 +35,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
+| `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
@@ -756,11 +757,34 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
 - **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count,
   and none follows its last meeting (§ The last meeting).
 
-The save keeps the counts, the nearness, the last answer and how often each was given (`statue`,
-`types/statue.ts`), and nothing of it is in a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a
-pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
+The save keeps the counts, the nearness, the last answer, how often each was given and what was stared at
+(`statue`, `types/statue.ts`), and nothing of it is in a chunk. Architect mode shows the counts and answers. `?statue=behind`, `ahead`, `looking`
+or a pose brings it within seconds, again and again, and leaves the save as it was. A `:0` to `:3` after it, as in
 `behind:2`, keeps it that many thirds worn. Pointing ahead needs a
 journey, so try it in a whole world, not with `?zone=`.
+
+### The statue looking at what they looked at
+
+Some way on, they come into a room and someone in stone is standing before a painting, a horse or a piano, looking
+at it: a thing of a kind they stared at earlier (`lookedAt.ts`, found by `world/LookedAt.ts` and placed by
+`world/lookingPlaces.ts`).
+
+- **Once in a world, to someone who has met it.** It takes the place of one coming behind or ahead, and counts
+  as that one once seen. Where nothing fitting is near, the coming is as it would have been.
+- **What it keeps in mind** is each motif held in view `held` seconds at a stretch (`rememberStared`), kept in its
+  own memory. It looks for the very same thing, the latest first, and then any painting for a painting. A small
+  thing left behind, an oddity that is the room itself and a picture hung overhead (`raised` on its sight) are
+  never looked at.
+- **It stands in a room on the way** up to `rooms` on, built and never walked into, so the thing is another one.
+  It is turned to the thing, a few steps off on the same open floor any coming takes. It counts as found once
+  they see it from inside that room.
+- **The thing shows past it.** From where they come in they see its back or a back three-quarter (`turned`), at
+  least `shows.share` of the thing's width beside it, and both in clear view. Where that cannot be had, or the
+  thing's radius is under `distance.narrowest`, it does not come to it.
+- **It comes and goes unseen**, as ever. While its place is in view it holds that coming back for `patience`
+  seconds. Unseen, it waits longer than behind them (`leaves`), and a coming nobody saw does not spend it.
+- **It shares the comings with the empty place.** It goes first where both have somewhere, and after one nobody
+  saw it leaves the next coming to the others.
 
 ### The statue before the dark
 

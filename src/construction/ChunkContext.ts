@@ -952,12 +952,13 @@ export class ChunkContext {
      * Marks something worth looking at, `radius` across, at `position` in the current frame, stirring `tone`,
      * and being `motif`, where the dream can bring it back.
      */
-    addSight(position: Vec2, radius: number, tone?: Tone, motif?: Motif): void {
+    addSight(position: Vec2, radius: number, tone?: Tone, motif?: Motif, raised?: boolean): void {
         this.sights.push({
             position: this.toChunkPoint(position),
             radius: radius * this.mesh.frameScale,
             ...(tone ? { tone } : {}),
             ...(motif ? { motif } : {}),
+            ...(raised ? { raised } : {}),
         });
     }
 

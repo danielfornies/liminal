@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest';
 import type { DreamerPose } from '../../construction/props/dreamer/poses';
 import { type DreamerState, dreamerName } from '../../construction/props/dreamer/statue';
 import { freshStatue, statueConfig } from '../../design/dreamerStatue';
+import { lookedAtConfig } from '../../design/lookedAt';
 import type { DarkAdvance } from '../../types/followingDark';
 import type { Standing, StatueMemory } from '../../types/statue';
 import { DreamerStatue, type StatueState, type StatueWish, statueTrialOf } from '../DreamerStatue';
+import type { Looking } from '../LookedAt';
 
 const spot: Standing = { feet: [0, 0, 10], turn: 0 };
 
@@ -26,6 +28,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         poses: [] as DreamerPose[],
         left: 0,
         changedInView: false,
+        looking: undefined as Looking | undefined,
     };
     const change = () => {
         if (world.view !== 'away') world.changedInView = true;
@@ -42,6 +45,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 world.soughtFor.push(where);
                 return { advance: () => world.ahead };
             },
+            lookedAt: () => world.looking,
             find: (wish) => {
                 if (wish.where === 'beside') return world.bench;
 
@@ -257,6 +261,101 @@ describe('the comings and goings of the statue', () => {
         expect(memory.behind).toBe(statueConfig.times.behind);
         run(2000);
         expect(statue.standing).toBeUndefined();
+    });
+});
+
+describe('the statue looking at what they looked at', () => {
+    const looking: Looking = { standing: { feet: [0, 0, 20], turn: 0 }, room: { x: 0, z: 1 } };
+    const met = (): StatueMemory => ({
+        ...freshStatue(),
+        behind: 1,
+        looked: { at: [{ kind: 'animal', species: 'horse' }] },
+    });
+    const near = (memory: StatueMemory) => {
+        const scene = hall(memory);
+        scene.world.looking = looking;
+        return scene;
+    };
+
+    test('takes the place of a coming, and counts as it, only once in a world', () => {
+        const memory = met();
+        const { statue, world, run, arrive, leave } = near(memory);
+        arrive();
+        expect(statue.standing).toBe(looking.standing);
+        expect(world.poses).toEqual(['waiting']);
+        world.view = 'seen';
+        // Sight of it from outside its room does not count.
+        run(1);
+        expect(memory.behind).toBe(1);
+        run(1, { position: [4, 17] });
+        leave();
+        expect(memory).toMatchObject({ behind: 2, last: 'passed', looked: { found: true } });
+        arrive();
+        expect(statue.standing).toBe(spot);
+    });
+
+    test('does not come to someone who never met it, and leaves the ordinary coming where nothing is near', () => {
+        const stranger = near({ ...met(), behind: 0 });
+        stranger.arrive();
+        expect(stranger.statue.standing).toBe(spot);
+
+        const nothing = hall(met());
+        nothing.arrive();
+        expect(nothing.statue.standing).toBe(spot);
+    });
+
+    test('holds a coming back a while where the place is in view, and then comes as it would have', () => {
+        const { statue, world, run } = near(met());
+        world.view = 'near';
+        run(statueConfig.settleSeconds);
+        expect(statue.standing).toBeUndefined();
+        world.view = 'away';
+        run(1);
+        expect(statue.standing).toBe(looking.standing);
+    });
+
+    test('waits longer unseen for someone to come to it, and is not spent if nobody does', () => {
+        const memory = met();
+        const { statue, run, arrive } = near(memory);
+        arrive();
+        run(statueConfig.leaves.unseen + 5);
+        expect(statue.standing).toBe(looking.standing);
+        run(lookedAtConfig.leaves.unseen);
+        expect(memory.looked?.found).toBeUndefined();
+        expect(memory.behind).toBe(1);
+    });
+
+    test('goes before the empty place, which takes the next coming, and neither shuts the other out', () => {
+        const bench: Standing = { feet: [3, 0, 10], turn: 0 };
+        const { statue, world, run, arrive, leave } = near(met());
+        world.bench = bench;
+        arrive();
+        expect(statue.standing).toBe(looking.standing);
+        // Nobody comes to it, so the next coming is another, though the thing is still near.
+        run(lookedAtConfig.leaves.unseen + 5);
+        arrive();
+        expect(statue.standing).toBe(bench);
+        world.view = 'seen';
+        run(1);
+        leave();
+        arrive();
+        expect(statue.standing).toBe(looking.standing);
+    });
+
+    test('never has more than four carvings made ready at once', () => {
+        const { world, run, arrive } = near(met());
+        let most = 0;
+        const count = () => {
+            most = Math.max(most, new Set([...world.carved, ...world.poses.slice(-1)]).size);
+        };
+        for (let t = 0; t < 400; t++) {
+            run(1);
+            count();
+        }
+        arrive();
+        count();
+        expect(most).toBeGreaterThan(1);
+        expect(most).toBeLessThanOrEqual(4);
     });
 });
 
@@ -477,6 +576,7 @@ describe('the last meeting', () => {
 describe('statueTrialOf', () => {
     test('reads where it comes, or how it stands', () => {
         expect(statueTrialOf('ahead')).toEqual({ where: 'ahead' });
+        expect(statueTrialOf('looking')).toEqual({ where: 'looking' });
         expect(statueTrialOf('warning')).toEqual({ where: 'warning' });
         expect(statueTrialOf('looming')).toEqual({ where: 'behind', pose: 'looming' });
         expect(statueTrialOf('parting')).toEqual({ where: 'parting' });

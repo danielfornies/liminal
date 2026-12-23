@@ -43,9 +43,9 @@ export type Stare = { motif: Motif; seconds: number };
 /**
  * Something in a room worth looking at, such as a statue or a painting, `radius` across at `position` on the
  * floor plane: a seat may face it, and, where it has a `tone`, holding it in view stirs the dream. Its `motif`
- * is what it is, where the dream can bring it back.
+ * is what it is, where the dream can bring it back. `raised` is one that hangs over head height.
  */
-export type Sight = { position: Vec2; radius: number; tone?: Tone; motif?: Motif };
+export type Sight = { position: Vec2; radius: number; tone?: Tone; motif?: Motif; raised?: true };
 
 /**
  * What the dream remembers of how it has been walked, kept in the save. `knocks` are the doors that knocked,

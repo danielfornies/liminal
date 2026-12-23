@@ -23,10 +23,14 @@ export class Gaze {
     constructor(private readonly inSight: (from: Vec2, to: Vec2) => boolean) {}
 
     /**
-     * What is looked at these `deltaSeconds`, its tone and what it is, once the eye has rested on it long
-     * enough; otherwise nothing.
+     * What is looked at these `deltaSeconds`, its tone, what it is and for how many seconds it has counted, once
+     * the eye has rested on it long enough; otherwise nothing.
      */
-    update(deltaSeconds: number, look: Look, sights: Iterable<Sight>): { tone: Tone; motif?: Motif } | undefined {
+    update(
+        deltaSeconds: number,
+        look: Look,
+        sights: Iterable<Sight>,
+    ): { tone: Tone; motif?: Motif; seconds: number } | undefined {
         const sight = this.aimedAt(look, sights);
         if (!sight) {
             this.held = undefined;
@@ -38,7 +42,8 @@ export class Gaze {
         }
         this.held.seconds += deltaSeconds;
         const { tone, motif } = sight;
-        return tone && this.held.seconds >= dreamerConfig.gaze.settleSeconds ? { tone, motif } : undefined;
+        const seconds = this.held.seconds - dreamerConfig.gaze.settleSeconds;
+        return tone && seconds >= 0 ? { tone, motif, seconds } : undefined;
     }
 
     /** The sight with a tone the eye is turned to, the one nearest the middle of the view. */
