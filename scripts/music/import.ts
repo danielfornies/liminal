@@ -41,6 +41,12 @@ const encodeBitRate = 128_000;
  */
 const longestPerRecording = 12 * 60;
 
+/**
+ * Recordings that stay out of the game though they are in the folder, by id. They still count when the others
+ * are measured against one another, so leaving one out never moves where the others are cut.
+ */
+const leftOut: ReadonlySet<string> = new Set(['the-stolen-child']);
+
 type Measured = {
     id: string;
     title: string;
@@ -403,13 +409,17 @@ const main = (): void => {
     // A seam is where the change is among the largest anywhere in the library.
     const threshold = 1.1;
     const entries = tracks.map((track) => ({ track, passages: passagesOf(track, standardise, threshold) }));
-    const clips = clipsOf(entries, process.argv.includes('--all') ? 1 : stillest);
+    const clips = clipsOf(entries, process.argv.includes('--all') ? 1 : stillest).filter(
+        ({ track }) => !leftOut.has(track.id),
+    );
     writeLibrary(clips);
     const total = (seconds: number[]) => Math.round(seconds.reduce((a, b) => a + b, 0) / 60);
     for (const track of tracks) {
         const kept = clips.filter((clip) => clip.track === track);
         const spans = kept.map((clip) => `${clock(clip.start)}–${clock(clip.end)}`).join('  ');
-        console.log(`${track.title.padEnd(32)} ${spans || '(nothing still enough)'}`);
+        console.log(
+            `${track.title.padEnd(32)} ${spans || (leftOut.has(track.id) ? '(left out)' : '(nothing still enough)')}`,
+        );
     }
     console.log(
         `Kept ${total(clips.map((c) => c.end - c.start))} of ${total(tracks.map((t) => t.duration))} minutes in ${clips.length} clips`,

@@ -204,6 +204,9 @@ To add recordings, decode each to 16-bit AIFF in the import's folder (`afconvert
 after the track alone. After the import, give each its `trackHints`, and check its line in the import's
 list: one marked "(nothing still enough)" adds nothing to the game.
 
+To take a recording out of the game, add its id to `leftOut` in the import, remove its `trackHints` and run
+the import again.
+
 `MusicDirector.ts` plays them:
 
 - **A moment.** Music comes only when something asks for it (`musicMoments.ts`), and only by chance:

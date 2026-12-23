@@ -212,12 +212,8 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['melancholy', 'hopeful'],
     },
     'the-void': {
-        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls', 'cathedral', 'catacombs'],
+        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'forest', 'amberHalls', 'cathedral', 'catacombs'],
         moods: ['eerie', 'dreamy', 'menacing'],
-    },
-    'the-stolen-child': {
-        zones: ['poolrooms', 'palace', 'forest', 'ghostPark', 'cemetery', 'fair', 'nightFair'],
-        moods: ['dreamy', 'eerie', 'melancholy'],
     },
     'third-encounter': {
         zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair'],
