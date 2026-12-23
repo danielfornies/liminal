@@ -1,21 +1,5 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
-import { ao } from 'three/addons/tsl/display/GTAONode.js';
-import {
-    all,
-    clamp,
-    convertToTexture,
-    getNormalFromDepth,
-    max,
-    pass,
-    renderOutput,
-    rtt,
-    select,
-    toneMappingExposure,
-    uniform,
-    uv,
-    vec4,
-} from 'three/tsl';
+import { all, clamp, convertToTexture, max, pass, renderOutput, select, toneMappingExposure, vec4 } from 'three/tsl';
 import {
     type DepthTexture,
     HalfFloatType,
@@ -30,6 +14,7 @@ import {
 import { nodeOf } from '../materials/nodes/nodeOf';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
+import { ambientOcclusion } from './AmbientOcclusion';
 import { CloudSea } from './CloudSea';
 import { distanceBlur } from './DistanceBlur';
 import { EyeAdaptation } from './EyeAdaptation';
@@ -121,7 +106,8 @@ export class PostProcessing {
         const drawn = this.scenePass.getTextureNode('output');
         const colour = finite(drawn);
         const depth = this.scenePass.getTextureNode('depth');
-        const lit = this.clouds.over(drawn, this.occlusion ? this.occluded(colour) : colour, depth, this.camera);
+        const shaded = this.occlusion ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera)), colour.a) : colour;
+        const lit = this.clouds.over(drawn, shaded, depth, this.camera);
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
         const glare = bloom(adapted, bloomStrength, 0.6, 1.4);
         glare.smoothWidth.value = 0.6;
@@ -131,32 +117,6 @@ export class PostProcessing {
         );
         const distant = distanceBlur(display, depth, this.camera);
         return filmGrade(display, depth, distant, this.camera, this.grade);
-    }
-
-    /** The view darkened by ambient occlusion, worked out at half resolution and denoised. */
-    private occluded(colour: Node<'vec4'>): Node<'vec4'> {
-        const depth = this.scenePass.getTextureNode('depth');
-        const normals = rtt(getNormalFromDepth(uv(), depth, uniform(this.camera.projectionMatrixInverse)), null, null, {
-            resolutionScale: 0.5,
-            type: HalfFloatType,
-        });
-        const occlusion = ao(depth, normals, this.camera);
-        occlusion.resolutionScale = 0.5;
-        occlusion.radius.value = 0.7;
-        occlusion.thickness.value = 1.2;
-        occlusion.scale.value = 1.1;
-        occlusion.samples.value = 12;
-        const denoised = denoise(occlusion.getTextureNode(), depth, normals, this.camera);
-        denoised.lumaPhi.value = 10;
-        denoised.depthPhi.value = 2;
-        denoised.normalPhi.value = 3;
-        denoised.radius.value = 6;
-        // Denoised at the occlusion's own half resolution, not once for every pixel of the picture.
-        const halved = rtt(nodeOf<'vec4'>(denoised, 'the denoised occlusion'), null, null, {
-            resolutionScale: 0.5,
-            type: HalfFloatType,
-        });
-        return vec4(colour.rgb.mul(halved.r), colour.a);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */

@@ -9,6 +9,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
+| `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
@@ -44,7 +45,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
-2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
+2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
+   distances, which stays in the GPU's cache as its full depth does not, then evened out;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
 4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
