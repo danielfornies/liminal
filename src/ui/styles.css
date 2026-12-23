@@ -1,15 +1,29 @@
+/* The game's typefaces, all under the SIL Open Font License, kept beside this file with their licences. */
+@font-face {
+    font-family: 'Megrim';
+    src: url('./fonts/megrim.woff2') format('woff2');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Jura';
+    font-weight: 300 700;
+    src: url('./fonts/jura.woff2') format('woff2');
+    font-display: swap;
+}
+
 :root {
     --paper: #e8e1d3;
-    --paper-dim: rgba(232, 225, 211, 0.6);
-    --paper-faint: rgba(232, 225, 211, 0.32);
+    --paper-dim: rgba(232, 225, 211, 0.72);
+    --paper-faint: rgba(232, 225, 211, 0.5);
     --stamp: #ff8a3a;
     --record: #ff5a3c;
     --halo:
         0 0 8px rgba(0, 0, 0, 0.85),
         0 0 2px rgba(0, 0, 0, 0.9);
-    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-    font-family: 'Futura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
+    --text: 'Jura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
+    --title: 'Megrim', 'Futura', 'Century Gothic', 'Avenir Next', sans-serif;
+    font-family: var(--text);
     color: var(--paper);
 }
 
@@ -19,6 +33,18 @@ body {
     height: 100%;
     overflow: hidden;
     background: #0b1011;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Typing a seed needs a caret, and Safari gives none to a field whose text cannot be selected. */
+input {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+img {
+    -webkit-user-drag: none;
 }
 
 #app canvas:first-child {
@@ -126,24 +152,20 @@ body {
 .title-screen .card {
     position: absolute;
     left: clamp(28px, 9vw, 150px);
-    top: 46vh;
-    width: min(560px, 84vw);
+    top: 36vh;
+    width: min(620px, 84vw);
 }
 
 /* Lifted while a custom dream's places are shown, so the seed and buttons beneath them stay in view. */
 .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
-    top: max(12vh, calc(46vh - 150px));
+    top: max(7vh, calc(36vh - 170px));
 }
 
 .title-screen h1 {
     position: relative;
     margin: 0 0 0 -0.04em;
-    font:
-        300 clamp(46px, 7.5vw, 100px) / 1 'Futura',
-        'Century Gothic',
-        'Avenir Next',
-        sans-serif;
-    letter-spacing: 0.36em;
+    font: 400 clamp(52px, 9vw, 128px) / 1 var(--title);
+    letter-spacing: 0.16em;
     white-space: nowrap;
     color: rgba(240, 232, 220, 0.84);
     text-shadow:
@@ -170,17 +192,17 @@ body {
 
 /* Which world loads: a new one, or one taken up where it was left. */
 .title-screen .world {
-    margin: 22px 0 0;
-    font: 10.5px var(--mono);
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
-    color: var(--paper-faint);
+    margin: 30px 0 0;
+    font: 18px / 1.6 var(--text);
+    letter-spacing: 0.03em;
+    color: var(--paper-dim);
 }
 
 /* Under a new world's seed, when it would take the place of a world walked: quiet, but there. */
 .title-screen .forgetting {
-    margin: 14px 0 0;
-    font: italic 14px / 1.5 var(--serif);
+    margin: 28px 0 0;
+    font: 16px / 1.6 var(--text);
+    letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
 
@@ -195,8 +217,8 @@ body {
 .title-screen .status {
     min-height: 1.5em;
     margin: 26px 0 0;
-    font: italic 17px / 1.5 var(--serif);
-    letter-spacing: 0.02em;
+    font: 18px / 1.6 var(--text);
+    letter-spacing: 0.03em;
     color: rgba(232, 225, 211, 0.72);
     text-shadow: 0 0 10px rgba(255, 230, 200, 0.18);
 }
@@ -233,16 +255,15 @@ body {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
-    margin-top: 26px;
+    gap: 10px;
+    margin-top: 44px;
 }
 
 .title-screen button {
     position: relative;
-    padding: 5px 0 5px 1.7em;
-    font: 13px / 1.4 var(--mono);
-    letter-spacing: 0.32em;
-    text-transform: uppercase;
+    padding: 5px 0 5px 1.3em;
+    font: 22px / 1.4 var(--text);
+    letter-spacing: 0.05em;
     color: var(--paper-dim);
     background: none;
     border: 0;
@@ -254,15 +275,15 @@ body {
 }
 
 .title-screen button::before {
-    content: '▸';
+    content: '›';
     position: absolute;
-    left: 0;
+    left: 0.2em;
     opacity: 0;
 }
 
 .title-screen button:not(:disabled):is(:hover, :focus-visible) {
     color: var(--paper);
-    letter-spacing: 0.4em;
+    letter-spacing: 0.09em;
     text-shadow: 0 0 10px rgba(255, 235, 205, 0.5);
     outline: none;
 }
@@ -286,27 +307,25 @@ body {
     display: flex;
     align-items: baseline;
     gap: 1.2em;
-    margin-top: 8px;
-    padding-left: 2.2em;
-    font: 10.5px var(--mono);
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
+    margin-top: 18px;
+    font: 17px / 1.6 var(--text);
+    letter-spacing: 0.04em;
     color: var(--paper-faint);
 }
 
 .title-screen .setting > span:first-child {
-    min-width: 5em;
+    min-width: 3.6em;
 }
 
 .title-screen .dream {
-    margin-top: 22px;
+    margin-top: 40px;
 }
 
 /* The kind of dream: one choice, stepped through like a dial rather than picked from a list. */
 .title-screen .dream button {
     padding: 2px 0;
-    font: 12px var(--mono);
-    letter-spacing: 0.2em;
+    font: 17px / 1.6 var(--text);
+    letter-spacing: 0.04em;
     color: var(--paper-dim);
 }
 
@@ -315,7 +334,7 @@ body {
 }
 
 .title-screen .dream button:is(:hover, :focus-visible) {
-    letter-spacing: 0.2em;
+    letter-spacing: 0.04em;
 }
 
 .title-screen .dial {
@@ -351,8 +370,6 @@ body {
 .title-screen .dream .to-custom {
     margin-left: 1.4em;
     padding-left: 1.4em;
-    font-size: 10.5px;
-    letter-spacing: 0.3em;
     color: var(--paper-faint);
     border-left: 1px solid rgba(232, 225, 211, 0.18);
 }
@@ -364,8 +381,8 @@ body {
 .title-screen .seed input {
     width: 16ch;
     padding: 2px 0;
-    font: 12px var(--mono);
-    letter-spacing: 0.14em;
+    font: 16px / 1.6 var(--text);
+    letter-spacing: 0.08em;
     color: var(--paper-dim);
     background: transparent;
     border: 0;
@@ -391,8 +408,7 @@ body {
 
 .title-screen :is(.steps, .gallery) button {
     padding: 0;
-    letter-spacing: 0.1em;
-    text-transform: none;
+    letter-spacing: 0.03em;
 }
 
 .title-screen :is(.steps, .gallery) button::before {
@@ -426,8 +442,7 @@ body {
     flex-direction: column;
     gap: 2px;
     width: 104px;
-    text-transform: none;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
 }
 
 .title-screen .strip .step img {
@@ -442,7 +457,7 @@ body {
 }
 
 .title-screen .strip .name {
-    font-size: 10.5px;
+    font-size: 13px;
     color: var(--paper-dim);
     white-space: nowrap;
     overflow: hidden;
@@ -450,7 +465,7 @@ body {
 }
 
 .title-screen .strip .room {
-    font-size: 9.5px;
+    font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -462,7 +477,7 @@ body {
 }
 
 .title-screen .strip .moves button {
-    font-size: 13px;
+    font-size: 17px;
     color: var(--paper-faint);
 }
 
@@ -471,7 +486,7 @@ body {
 }
 
 .title-screen .steps .add {
-    font-size: 11px;
+    font-size: 17px;
 }
 
 .title-screen :is(.steps, .gallery) button:is(:hover, :focus-visible) {
@@ -507,29 +522,27 @@ body {
 .title-screen .gallery h2 {
     flex: 1;
     margin: 0;
-    font: 400 22px var(--serif);
-    font-style: italic;
+    font: 300 30px / 1.3 var(--text);
     letter-spacing: 0.02em;
 }
 
 .title-screen .gallery :is(.back, .close) {
-    font: 11px var(--mono);
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
+    font: 17px / 1.6 var(--text);
+    letter-spacing: 0.04em;
     color: var(--paper-dim);
 }
 
 .title-screen .gallery .hint {
-    margin: 8px 0 18px;
-    font: 12px var(--mono);
-    letter-spacing: 0.04em;
+    margin: 10px 0 28px;
+    font: 16px / 1.6 var(--text);
+    letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
 
 .title-screen .gallery .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 22px 18px;
+    gap: 32px 22px;
     padding-bottom: 48px;
     overflow-y: auto;
 }
@@ -537,7 +550,7 @@ body {
 .title-screen .gallery .print {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     text-align: left;
     color: var(--paper-dim);
 }
@@ -553,12 +566,12 @@ body {
 }
 
 .title-screen .gallery .print .name {
-    font-size: 13px;
+    font-size: 16px;
 }
 
 .title-screen .gallery .print .note {
-    font: 10px var(--mono);
-    letter-spacing: 0.08em;
+    font: 14px / 1.4 var(--text);
+    letter-spacing: 0.02em;
     color: var(--paper-faint);
 }
 
@@ -568,18 +581,20 @@ body {
     right: clamp(24px, 5vw, 76px);
     display: grid;
     grid-template-columns: auto auto;
-    gap: 4px 18px;
+    align-items: baseline;
+    gap: 9px 20px;
     margin: 0;
-    font: 10.5px / 1.5 var(--mono);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font: 14px / 1.4 var(--text);
+    letter-spacing: 0.03em;
     color: var(--paper-faint);
 }
 
 .title-screen .controls dt {
-    font: inherit;
+    font: 14px / 1.4 var(--text);
+    letter-spacing: 0.06em;
+    font-weight: 600;
     text-align: right;
-    color: rgba(232, 225, 211, 0.55);
+    color: var(--paper-dim);
 }
 
 .title-screen .controls dd {
@@ -592,7 +607,7 @@ body {
     position: absolute;
     right: clamp(24px, 5vw, 76px);
     bottom: clamp(22px, 5vh, 50px);
-    font: 700 22px / 1 'Courier New', var(--mono);
+    font: 700 22px / 1 var(--text);
     letter-spacing: 0.16em;
     color: var(--stamp);
     text-shadow:
@@ -630,23 +645,92 @@ body {
 }
 
 .end-screen .status {
-    margin-top: 18px;
-    font: 11px / 1.5 var(--mono);
-    font-style: normal;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
+    margin-top: 28px;
+    font: 17px / 1.6 var(--text);
+    letter-spacing: 0.04em;
     color: var(--paper-faint);
 }
 
 /* What the dream makes of how it was walked, in the dreamer's voice. */
 .end-screen .answer {
-    margin-top: 16px;
-    font: italic 17px / 1.6 var(--serif);
+    margin-top: 22px;
+    font: 18px / 1.7 var(--text);
     color: var(--paper-dim);
 }
 
 .end-screen .answer:empty {
     display: none;
+}
+
+/* In a shorter window the card starts higher and closes up, so its last button stays in view. */
+@media (max-height: 900px) {
+    .title-screen .card {
+        top: 24vh;
+    }
+
+    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
+        top: 6vh;
+    }
+
+    .title-screen h1 {
+        font-size: clamp(46px, 9vw, 112px);
+    }
+
+    .title-screen .world {
+        margin-top: 28px;
+    }
+
+    .title-screen .setting {
+        margin-top: 16px;
+    }
+
+    .title-screen .dream {
+        margin-top: 38px;
+    }
+
+    .title-screen .forgetting {
+        margin-top: 22px;
+    }
+
+    .title-screen .buttons {
+        gap: 8px;
+        margin-top: 36px;
+    }
+}
+
+@media (max-height: 690px) {
+    .title-screen .card {
+        top: 15vh;
+    }
+
+    .title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
+        top: 4vh;
+    }
+
+    .title-screen h1 {
+        font-size: clamp(46px, 9vw, 80px);
+    }
+
+    .title-screen .world {
+        margin-top: 18px;
+    }
+
+    .title-screen .setting {
+        margin-top: 10px;
+    }
+
+    .title-screen .dream {
+        margin-top: 22px;
+    }
+
+    .title-screen .forgetting {
+        margin-top: 16px;
+    }
+
+    .title-screen .buttons {
+        gap: 2px;
+        margin-top: 22px;
+    }
 }
 
 @media (max-width: 760px), (max-height: 560px) {
@@ -676,10 +760,10 @@ body {
 
 @keyframes breathe {
     from {
-        letter-spacing: 0.33em;
+        letter-spacing: 0.14em;
     }
     to {
-        letter-spacing: 0.43em;
+        letter-spacing: 0.2em;
     }
 }
 
@@ -782,19 +866,17 @@ body {
     left: 24px;
     bottom: 20px;
     white-space: pre;
-    font: 11px / 1.7 var(--mono);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+    font: 13px / 1.7 var(--text);
+    letter-spacing: 0.04em;
     color: rgba(232, 225, 211, 0.62);
     text-shadow: var(--halo);
     pointer-events: none;
 }
 
 .hud .place {
-    margin-bottom: 4px;
-    font: italic 18px / 1.3 var(--serif);
+    margin-bottom: 8px;
+    font: 22px / 1.3 var(--text);
     letter-spacing: 0.02em;
-    text-transform: none;
     color: rgba(232, 225, 211, 0.9);
 }
 
@@ -846,9 +928,8 @@ body {
     top: 22px;
     left: 24px;
     display: none;
-    font: 11px / 1.5 var(--mono);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font: 13px / 1.5 var(--text);
+    letter-spacing: 0.04em;
     text-shadow: var(--halo);
     pointer-events: none;
 }
@@ -864,8 +945,8 @@ body {
     gap: 10px;
     margin: 0;
     font: inherit;
-    font-size: 12px;
-    letter-spacing: 0.34em;
+    font-size: 15px;
+    letter-spacing: 0.08em;
     color: var(--paper);
 }
 
@@ -882,8 +963,8 @@ body {
 .architect dl {
     display: grid;
     grid-template-columns: auto auto;
-    gap: 4px 18px;
-    margin: 14px 0 0;
+    gap: 7px 18px;
+    margin: 18px 0 0;
 }
 
 .architect dt {
@@ -899,9 +980,8 @@ body {
     position: fixed;
     left: 50%;
     bottom: 56px;
-    font: 11px / 1.5 var(--mono);
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
+    font: 18px / 1.6 var(--text);
+    letter-spacing: 0.04em;
     white-space: nowrap;
     color: var(--paper);
     text-shadow:
@@ -931,7 +1011,7 @@ body {
     display: flex;
     align-items: baseline;
     gap: 10px;
-    font: italic 16px / 1 var(--serif);
+    font: 17px / 1 var(--text);
     letter-spacing: 0.04em;
     color: var(--paper);
     text-shadow:
@@ -953,9 +1033,8 @@ body {
 }
 
 .prompt kbd {
-    padding: 2px 5px 1px;
-    font: 10px / 1 var(--mono);
-    font-style: normal;
+    padding: 3px 6px 2px;
+    font: 13px / 1 var(--text);
     letter-spacing: 0;
     border: 1px solid rgba(232, 225, 211, 0.5);
     box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);

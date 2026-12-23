@@ -3,6 +3,7 @@ import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
 import { element } from './ui/dom';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
+import { fetchWorldFiles } from './world/worldFiles';
 import { lastPlayedWorld, loadSave } from './world/worldSave';
 
 /** How every world of this visit is opened, apart from its seed and dream. */
@@ -48,6 +49,7 @@ export class Game {
         const last = lastPlayedWorld();
         const card = last && worldOnCard(last.seed, last.dream);
         this.title.choose(card?.walkedSeconds === undefined ? undefined : card, last?.dream ?? defaultDream);
+        void fetchWorldFiles();
     }
 
     /** Leaves the world being walked, if any, and loads the world of this seed and dream behind the card. */

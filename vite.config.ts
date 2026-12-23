@@ -58,13 +58,33 @@ const textureVersion = (): Plugin => ({
     },
 });
 
+const three = { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 1 };
+
+/** In a worker, three.js ships in a chunk of its own, so a release that changes only the game leaves it in place. */
+const workerOutput = { codeSplitting: { groups: [three] } };
+
 /**
- * three.js ships in a chunk of its own, in the page and in each worker, so a release that changes only the game
- * leaves the browser's copy of it in place. The game itself stays whole: a chunk's file name carries the names of
- * the chunks it imports, and nearly every directory imports `design`, so splitting them would rename them all
- * with each change to a room.
+ * On the page the game ships in a chunk for each part that changes on its own, and they download side by side.
+ * The import map (`chunkImportMap`) lets chunks name each other without their hashes, so a change to one room
+ * renames only the chunk that holds it. Workers cannot read an import map, so theirs stay whole.
+ *
+ * The parts import each other in circles, so `strictExecutionOrder` keeps their modules running in the order
+ * the sources ask for, and not chunk by chunk.
  */
-const output = { codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ }] } };
+const pageOutput = {
+    strictExecutionOrder: true,
+    codeSplitting: {
+        includeDependenciesRecursively: false,
+        groups: [
+            three,
+            { name: 'rooms', test: /[\\/]src[\\/]design[\\/]archetypes[\\/]/ },
+            { name: 'props', test: /[\\/]src[\\/]construction[\\/]props[\\/]/ },
+            { name: 'construction', test: /[\\/]src[\\/]construction[\\/]/ },
+            { name: 'materials', test: /[\\/]src[\\/]materials[\\/]/ },
+            { name: 'design', test: /[\\/]src[\\/](?:design|shared|types)[\\/]/ },
+        ],
+    },
+};
 
 export default defineConfig({
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
@@ -73,12 +93,13 @@ export default defineConfig({
     worker: {
         format: 'es',
         plugins: () => [textureVersion()],
-        rolldownOptions: { output },
+        rolldownOptions: { output: workerOutput },
     },
     build: {
         target: 'es2022',
         chunkSizeWarningLimit: 1500,
-        rolldownOptions: { output },
+        chunkImportMap: true,
+        rolldownOptions: { output: pageOutput },
     },
     test: {
         globals: true,
