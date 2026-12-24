@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:20
+
+- There are round tunnels to walk through now, where a place would really have one. Bores as wide as a metro's run under the neon rain, ringed in pink and cyan, through the megastructure behind hoops of cold light, and through the bare concrete halls.
+- Elsewhere you may find a brick sewer with water down its middle, a tiled subway under the street, a road tunnel with fans under its roof, a railway arch, a vaulted service tunnel, a pointed passage in the cathedral, and a round white one in the poolrooms.
+- More pipes, conduits and sagging cables run under the ceilings of service corridors, car parks, sewers, concrete halls and other bare places, and they bend with the passages that bend.
+
 ## 24 December 2026, 02:10
 
 - You can try far more doors. Many that stood lower than your bedroom took no notice of you at all: now they open, or rattle if they are locked.
