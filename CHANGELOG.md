@@ -4,10 +4,11 @@ What changed in the game with each update of the live site, newest first.
 
 ## 24 December 2026, 21:15
 
-Two new places in hell.
+Two new places in hell, and something new in the ghost rides.
 
 - A corridor runs between banks of lava, more of it trickling down the walls, and there are people in all of it: wading, reaching over the edge, half set into the rock.
 - In one cavern a head twice as tall as you has worked its way out of the wall, screaming at the roof.
+- The ghost rides at the fairs have lost their cartoon skulls. Faces press out through the black boards instead, most of them asleep.
 
 ## 24 December 2026, 21:08
 

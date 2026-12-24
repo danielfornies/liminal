@@ -7,7 +7,7 @@ import type { RockSpot } from '../elements/caveHollow';
 import type { MeshBatcher } from '../MeshBatcher';
 import { inPlanes } from '../sculpt/planes';
 import { scanSolid } from '../sculpt/scans';
-import { ellipsoid, type Solid, smoothUnion, subtract } from '../sculpt/sdf';
+import { clipped, ellipsoid, type Solid, smoothUnion, subtract } from '../sculpt/sdf';
 import { meshSolid, type SculptedMesh } from '../sculpt/surfaceNets';
 import { cross, minus, plus, times, unit } from './figures';
 
@@ -53,6 +53,9 @@ const screamingFace = (): Solid => {
     );
     return subtract(smoothUnion(0.02, dragged, skull, throat), smoothUnion(0.006, mouth, ...sockets), 0.004);
 };
+
+/** The face as it was when it was cast, asleep, or as it is now. */
+export type Expression = 'asleep' | 'screaming';
 
 /** How broad the planes of the face are: great ones over the skull and the jaw, small ones where the pain is. */
 const planeSize = (x: number, y: number, z: number): number =>
@@ -179,6 +182,21 @@ export const drawScreamingHead = (mesh: MeshBatcher): void =>
             addCarving(mesh, 'hellBone', 'screamingHead:horn', hornStones);
         },
         -chin * giant,
+    );
+
+/**
+ * A face pressing through a board from behind, life size in the current frame, looking along +z from the middle of its
+ * brow, with nothing of it on the board's other side.
+ */
+export const drawPressedFace = (mesh: MeshBatcher, material: MaterialKey, expression: Expression): void =>
+    mesh.withFrame(
+        { position: [0, 0], turns: 0 },
+        () =>
+            mesh.faceted(material, `pressedFace:${expression}`, () => {
+                const face = expression === 'asleep' ? scanSolid('goethe') : screamingFace();
+                return inPlanes(meshSolid(clipped(face, -0.012), 0.004), (x, y, z) => planeSize(x, y, z) * 0.9);
+            }),
+        -0.13,
     );
 
 /** The same face `scale` times life size, pressing out of the rock at `spot` with the lava still running off it. */

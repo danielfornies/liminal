@@ -5,7 +5,6 @@
  */
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCanvasRoof, addCanvasWall, addCoasterTrack, canvases } from '../../construction/elements/fairStructures';
-import { addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import {
@@ -17,6 +16,7 @@ import {
     type FairLights,
     type FairStripe,
 } from '../../construction/props/fairProps';
+import { drawPressedFace } from '../../construction/props/screamingHead';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
@@ -564,39 +564,21 @@ export const mirrorMaze = (style: FairStyle): Archetype => ({
     },
 });
 
-/** A painted fright on a flat: a ghost, a devil or a skull, each its own size, with two eyes that brighten and dim. */
-const fright = (context: ChunkContext, [x, z]: Vec2, facing: 1 | -1): void => {
-    const { mesh, random } = context;
-    const kind = random.pick(['ghost', 'ghost', 'devil', 'skull'] as const);
-    const scale = random.range(0.7, 1.4);
-    const y = random.range(1.1, 2);
-    const paint = { ghost: 'fairBone', devil: 'fairRed', skull: 'fairCream' } as const;
-    const corner = (dx: number, dy: number): Vec3 => [x + facing * dx * scale, y + dy * scale, z];
-    const tilt = random.range(-0.3, 0.3);
-    mesh.ellipsoid(
-        paint[kind],
-        corner(0, 0.2),
-        [0.32 * scale, (kind === 'skull' ? 0.34 : 0.46) * scale, 0.04],
-        [0, 1, 0],
-        0,
-        8,
+/**
+ * A face pressing out through a flat of the ghost ride at `[x, z]`, a real one, far larger than life. Most are asleep.
+ */
+const pressedFace = ({ mesh, random }: ChunkContext, [x, z]: Vec2, facing: 1 | -1): void => {
+    const expression = random.chance(0.22) ? 'screaming' : 'asleep';
+    const pose = {
+        yaw: (facing === 1 ? 0 : Math.PI) + random.range(-0.12, 0.12),
+        roll: random.range(-0.35, 0.35),
+        scale: random.range(2.6, 4.6),
+    };
+    mesh.withFrame(
+        { position: [x, z], turns: 0, pose },
+        () => drawPressedFace(mesh, random.pick(['fairBone', 'fairBone', 'fairCream'] as const), expression),
+        random.range(1.2, 2.2),
     );
-    if (kind === 'ghost')
-        mesh.triangle(paint[kind], [corner(-0.32, 0.1), corner(tilt, -0.9), corner(0.32, 0.1)], [0, 0, facing]);
-    if (kind === 'skull')
-        mesh.box(paint[kind], [x - 0.17 * scale, y - 0.28 * scale, z - 0.03], [x + 0.17 * scale, y, z + 0.03]);
-    if (kind === 'devil')
-        for (const side of [-1, 1])
-            mesh.triangle(
-                paint[kind],
-                [corner(side * 0.12 - 0.09, 0.56), corner(side * 0.12 + 0.09, 0.56), corner(side * 0.36, 0.98)],
-                [0, 0, facing],
-            );
-    const eyes = kind === 'devil' ? 'bulbWarm' : 'signalRed';
-    for (const side of [-0.12, 0.12])
-        addGlow(context, eyes, { behavior: { kind: 'pulse', periodSeconds: 3, minimum: 0.2 } }, (slot) =>
-            mesh.sphere(slot, [x + side * scale, y + 0.32 * scale, z + facing * 0.05], 0.045 * scale, 5),
-        );
 };
 
 /** A flat of the dark ride from `from` to `to`, black and painted, stopping whoever walks into it. */
@@ -626,8 +608,8 @@ const darkFlat = (context: ChunkContext, from: Vec2, to: Vec2): void => {
         mesh.triangle('fairSoot', spike, normal);
         mesh.triangle('fairSoot', [spike[0], spike[2], spike[1]], [-normal[0], 0, -normal[2]]);
         if (alongX) {
-            fright(context, [at, rect.z0 - 0.04], -1);
-            if (random.chance(0.5)) fright(context, [at + 0.3, rect.z1 + 0.04], 1);
+            pressedFace(context, [at, rect.z0], -1);
+            if (random.chance(0.5)) pressedFace(context, [at + 0.3, rect.z1], 1);
         }
     }
 };
@@ -686,8 +668,8 @@ const graveyard = (context: ChunkContext, { south, second }: RideWay): void => {
 };
 
 /**
- * A ghost ride walked on foot: black flats leading one way and then the other under drapes, painted things
- * looming out with red eyes, the ride's rails underfoot and its car left where it stopped, and round the last
+ * A ghost ride walked on foot: black flats leading one way and then the other under drapes, sleeping faces
+ * pressing out through them and here and there one that screams, the ride's rails underfoot and its car left where it stopped, and round the last
  * turn a graveyard under a painted moon.
  */
 export const darkRide = (style: FairStyle): Archetype => ({

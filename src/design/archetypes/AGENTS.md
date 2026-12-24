@@ -294,7 +294,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     says `standsTall` and takes none.
   - `fairWonders.ts` adds the sights found round a corner, each with its night and park takes: a great wheel
     walked under, a helter-skelter climbed by its spiral stair to a deck and ridden down, a coaster yard, a
-    big top with its ring and bleachers, a mirror maze that opens on a carousel and a dark ride's black flats.
+    big top with its ring and bleachers, a mirror maze that opens on a carousel and a dark ride's black flats, with real faces pressed through them (`drawPressedFace`).
 
   The open places:
   - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
