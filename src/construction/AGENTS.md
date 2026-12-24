@@ -31,7 +31,7 @@ directory holds the pieces it is made from.
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `elements/paintedDoors.ts` | Hangs a door that is only part of a front as a leaf that shakes when it is tried (`addPaintedDoor`), and a prop's own door as one that opens (`addPropDoor`) |
 | `hungLeaves.ts` | Draws all of a chunk's doors together, glass and handles too, each carried along as its leaf or its handle moves |
-| `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer and the wolf that hunts, on a `shared/WorkerPool.ts` pool |
+| `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer and the beasts that hunt, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
 `public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
@@ -546,7 +546,7 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 - Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
   material and a `surface` just below the floor) whose lip is a rim of rock that no one steps over, broken
   only where a bridge meets it. Its fires little and great, chains, cages, bones, thorns, cracks and rills of
-  lava and statues of the damned are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  lava, statues of the damned and the goat that may wake (`addCutGoat`) are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
   `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
 
 - Every open fire and candle is drawn with `mesh.flame`, one card for each flame, in a `flame` material
@@ -744,8 +744,13 @@ The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carv
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
 Both take a `DreamerState`; give `prepare`, `isReady` and `show` of `StatueFigure` the same one.
 
-The stone wolves that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standWolf`),
-so that one can be taken out of the picture while it hunts (`wolfStatues` of a `BuiltChunk`). The one that walks is no
-chunk's. `drawHuntingWolf` (`props/huntingWolf.ts`) cuts the standing wolf of `cubistBeasts.ts` into rigid pieces at
-its joints, so a change to that wolf changes this one too. A worker carves it (`ChunkStreamer.carveWolf`), and
-`rendering/WolfFigure.ts` walks it.
+The stone beasts that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standBeast`),
+so that one can be taken out of the picture while it hunts (`beastStatues` of a `BuiltChunk`). The one that walks is no
+chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/huntingBeast.ts`), and
+`rendering/BeastFigure.ts` walks it.
+
+- **The wolf** (`props/huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
+  wolf changes this one too.
+- **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
+  claws and hooves are held, and `goatStance` bends the limbs to reach them. The statue's `goatPoses` and the holds of
+  its gait are both such holds, so one shape serves the statue and the hunt.

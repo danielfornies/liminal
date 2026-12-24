@@ -23,19 +23,19 @@ describe('drawing a chunk in a worker', () => {
         expect(new Set(buffers).size).toBe(buffers.length);
     });
 
-    test('draws the wolves that may wake apart, each with the collider where it stands', () => {
+    test('draws the beasts that may wake apart, each with the collider where it stands', () => {
         const layout = new WorldLayout(7, emptySave(), { zone: 'winter' });
         const places = Array.from({ length: 36 }, (_, index) => ({ x: index % 6, z: Math.floor(index / 6) }));
         const drawn = places.map((place) => drawChunk(layout.commitInfo(place)));
-        const wolves = drawn.flatMap(({ contents }) =>
-            contents.wolves.map(({ feet, collider }) => ({ feet, collider: contents.colliders[collider] })),
+        const beasts = drawn.flatMap(({ contents }) =>
+            contents.beasts.map(({ feet, collider }) => ({ feet, collider: contents.colliders[collider] })),
         );
-        expect(wolves.length).toBeGreaterThan(2);
-        for (const { feet, collider } of wolves) {
+        expect(beasts.length).toBeGreaterThan(2);
+        for (const { feet, collider } of beasts) {
             const { x0, x1, z0, z1 } = colliderBounds(collider);
             expect(Math.hypot((x0 + x1) / 2 - feet[0], (z0 + z1) / 2 - feet[2])).toBeLessThan(0.05);
         }
-        for (const { contents, wolves: pieces } of drawn) expect(pieces).toHaveLength(contents.wolves.length);
+        for (const { contents, beasts: pieces } of drawn) expect(pieces).toHaveLength(contents.beasts.length);
     });
 });
 

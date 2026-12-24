@@ -1,9 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { WolfStone } from '../../types/chunk';
+import type { BeastStone } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
-import { MeshBatcher } from '../MeshBatcher';
-import type { DrawnMesh } from '../merge';
-import { welded } from '../weld';
+import { type BeastDraw, drawPiece } from './beastPieces';
 import {
     cutApart,
     cutWolfEyes,
@@ -16,12 +14,12 @@ import {
     wolfHaunches,
     wolfHead,
 } from './cubistBeasts';
-import { meshStones, type Stone } from './dreamer/stone';
+import type { Stone } from './dreamer/stone';
 import { plus } from './figures';
 
 /**
  * The cut wolf that comes after the player: the same stones as those that stand in the forest and the snow
- * (`cubistBeasts.ts`), but in pieces that turn about their joints. `rendering/WolfFigure.ts` stands it in the world,
+ * (`cubistBeasts.ts`), but in pieces that turn about their joints. `rendering/BeastFigure.ts` stands it in the world,
  * and `rendering/wolfGait.ts` says how each piece moves.
  */
 
@@ -33,12 +31,6 @@ type LegBone = 'upper' | 'lower' | 'shank';
 
 /** A piece that moves as one. */
 export type WolfPiece = 'body' | 'head' | 'jaw' | `blade:${0 | 1}` | `${LegBone}:${WolfLeg}`;
-
-/** One draw of the wolf, its corners told from the `piece`'s own joint. */
-export type WolfDraw = { piece: WolfPiece; mesh: DrawnMesh };
-
-/** What its teeth are cut from, whatever its stone. */
-export const wolfTeeth = 'bone' satisfies MaterialKey;
 
 /** How it is cut: creeping up, its legs under it, and its mouth a little open. */
 export const huntingFrame: Frame = {
@@ -80,20 +72,9 @@ export const huntingWolfEyes: readonly Vec3[] = cutWolfEyes(huntingFrame, slip).
 );
 
 /** The wolf in pieces, cut from `stone`, as plain data, so a worker can make it and hand it over. */
-export const drawHuntingWolf = (stone: WolfStone): WolfDraw[] => {
-    const draw = (piece: WolfPiece, joint: Vec3, stones: readonly Stone[], material: MaterialKey): WolfDraw => {
-        const mesh = new MeshBatcher([0, 0], 1);
-        mesh.withFrame(
-            { position: [-joint[0], -joint[2]], turns: 0 },
-            () =>
-                mesh.faceted(material, `huntingWolf:${piece}:${material}`, () =>
-                    meshStones(cutApart(stones, huntingFrame, slip)),
-                ),
-            -joint[1],
-        );
-        const [{ slot, indices, corners }] = mesh.entries().map(welded);
-        return { piece, mesh: { indices, corners, parts: [{ slot, from: 0, to: corners.positions.length / 3 }] } };
-    };
+export const drawHuntingWolf = (stone: BeastStone): BeastDraw[] => {
+    const draw = (piece: WolfPiece, joint: Vec3, all: readonly Stone[], material: MaterialKey): BeastDraw =>
+        drawPiece(piece, cutApart(all, huntingFrame, slip), material, joint);
     const { stones, blades } = wolfBody(huntingFrame);
     const skull = wolfHead(head, gape);
     const ofHead = (all: readonly Stone[]) => all.filter((each) => !skull.jaw.has(each));
@@ -107,9 +88,9 @@ export const drawHuntingWolf = (stone: WolfStone): WolfDraw[] => {
         ),
         ...([0, 1] as const).map((side) => draw(`blade:${side}`, [0, 0, 0], [blades[side]], stone)),
         draw('head', head.at, ofHead(skull.stones), stone),
-        draw('head', head.at, ofHead(skull.teeth), wolfTeeth),
+        draw('head', head.at, ofHead(skull.teeth), 'bone'),
         draw('jaw', hinge, ofJaw(skull.stones), stone),
-        draw('jaw', hinge, ofJaw(skull.teeth), wolfTeeth),
+        draw('jaw', hinge, ofJaw(skull.teeth), 'bone'),
         ...wolfLegs.flatMap((leg) => {
             const { root, upper, lower } = restingLegs[leg];
             const [high, middle, ...low] = legStones(root, huntingFrame.feet[leg], leg > 1);

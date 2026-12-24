@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { overAfter, wolfConfig } from '../../design/huntingWolf';
-import type { ChunkContents } from '../../types/chunk';
+import { huntConfig, overAfter } from '../../design/huntingBeasts';
+import type { BeastStone, ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import type { Collider } from '../../types/world';
-import { WolfHunt } from '../WolfHunt';
+import type { Collider, FloorRegion } from '../../types/world';
+import { BeastHunt } from '../BeastHunt';
 import { WorldPhysics } from '../WorldPhysics';
 
 const frame = 1 / 30;
@@ -13,10 +13,14 @@ const usual = { side: 1 as const, far: 0.5, slow: 1, extra: 0 };
 const home: Vec3 = [0, 0, 13];
 
 /** A level clearing with `colliders` in it, and a player at its middle facing −z, their back to the wolf. */
-const clearing = (colliders: Collider[] = [], mayGo: (at: Vec3) => boolean = () => true) => {
+const clearing = (
+    colliders: Collider[] = [],
+    mayGo: (at: Vec3) => boolean = () => true,
+    { stone = 'basalt' as BeastStone, floorRegions = [] as FloorRegion[] } = {},
+) => {
     const chunk = {
         colliders,
-        floorRegions: [],
+        floorRegions,
         elevation: 0,
         ground: () => 0,
     } as unknown as ChunkContents;
@@ -31,26 +35,33 @@ const clearing = (colliders: Collider[] = [], mayGo: (at: Vec3) => boolean = () 
         at: [] as Vec2[],
         burning: 1,
         place: 'stands',
+        treads: 0,
+        reared: 0,
+        heights: [] as number[],
     };
-    const hunt = new WolfHunt({
+    const hunt = new BeastHunt({
         physics,
         mayGo,
+        mayRear: () => true,
+        tread: () => log.treads++,
         couldBeSeen: () => view.offCentre !== undefined,
         offCentre: () => view.offCentre,
         figure: {
             prepare: () => true,
             show: () => log.shown++,
             hide: () => log.hidden++,
-            pose: ({ feet }, _, burning) => {
+            pose: ({ feet }, { rear }, burning) => {
                 log.at.push([feet[0], feet[2]]);
+                log.heights.push(feet[1]);
+                log.reared = rear;
                 log.burning = burning;
             },
         },
         statues: {
-            stoneNearby: 'basalt',
+            stoneNearby: stone,
             take: () => {
                 log.place = 'empty';
-                return { feet: home, turn: 0, stone: 'basalt' };
+                return { feet: home, turn: 0, stone };
             },
             giveBack: () => {
                 log.place = 'stands';
@@ -101,7 +112,7 @@ describe('the wolf in the world', () => {
         view.offCentre = 0.1;
         run(3);
         const [stopped] = log.at.slice(-1);
-        run(wolfConfig.holds + 1);
+        run(huntConfig.holds + 1);
         expect(state()).toBe('stone');
         expect(log.at.at(-1)).toEqual(stopped);
         expect(log.burning).toBe(0);
@@ -144,6 +155,27 @@ describe('the wolf in the world', () => {
         expect(state()).not.toBe('stone');
         expect(log.mauled).toBe(1);
         for (const [x, z] of log.at) expect(Math.abs(x) < 4 && z < -1 && z > -1.4).toBe(false);
+    });
+
+    test.each(['basalt', 'hellStatue'] as const)('cut from %s, reaches someone with their back to a rock', (stone) => {
+        // As close beside the player as they can stand.
+        const rock: Collider = { shape: 'circle', center: [1.3, 0], radius: 1, bottom: 0, top: 3 };
+        const { log, run, begin } = clearing([rock], undefined, { stone });
+        begin();
+        run(40);
+        expect(log.mauled).toBe(1);
+    });
+
+    test('does not leap through a thin wall they stand against', () => {
+        const wall: Collider = { shape: 'box', x0: -30, x1: 30, z0: 0.35, z1: 0.45, bottom: 0, top: 3 };
+        const { player, log, run, begin } = clearing([wall]);
+        // They pass the wall by a door that shuts behind them.
+        player.feet = [0, 0, 2.5];
+        expect(begin()).toBe(true);
+        run(1);
+        player.feet = [0, 0, 0];
+        run(40);
+        expect(log.mauled).toBe(0);
     });
 
     test('comes no nearer than it may, waits, and gives up', () => {
@@ -224,5 +256,64 @@ describe('the wolf in the world', () => {
         hunt.abandon();
         expect(state()).toBe('stone');
         expect(log.growling).toBe(false);
+    });
+});
+
+/** Steps going up from z = 9 to a floor 1.8 m up, which runs on from z = 6. */
+const flight: FloorRegion[] = [
+    ...Array.from({ length: 10 }, (_, step) => ({
+        x0: -2,
+        x1: 2,
+        z0: 9 - (step + 1) * 0.3,
+        z1: 9 - step * 0.3,
+        height: (step + 1) * 0.18,
+        water: false,
+    })),
+    { x0: -8, x1: 8, z0: -20, z1: 6, height: 1.8, water: false },
+];
+
+describe('the goat in the world', () => {
+    test('goes on all fours with a tread, and rears up near them', () => {
+        const { hunt, log, run, begin, state } = clearing([], undefined, { stone: 'hellStatue' });
+        expect(begin()).toBe(true);
+        run(4);
+        expect(log.reared).toBe(0);
+        expect(log.treads).toBeGreaterThan(2);
+        for (let t = 0; t < 60 && (hunt.now?.distance ?? 0) > 3; t++) run(0.5);
+        expect(log.reared).toBe(1);
+        for (let t = 0; t < 20 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+    });
+
+    test('stops treading, and rears no further, while it is stared at', () => {
+        const { hunt, view, log, run, begin } = clearing([], undefined, { stone: 'hellStatue' });
+        begin();
+        for (let t = 0; t < 60 && !(log.reared > 0.3 && (hunt.now?.distance ?? 0) < 6); t++) run(0.1);
+        view.offCentre = 0.1;
+        run(3);
+        const { treads, reared } = log;
+        run(1);
+        expect(log).toMatchObject({ treads, reared });
+    });
+
+    test('climbs stairs after them', () => {
+        const { player, log, run, begin, state } = clearing([], undefined, {
+            stone: 'hellStatue',
+            floorRegions: flight,
+        });
+        player.feet = [0, 1.8, 0];
+        expect(begin()).toBe(true);
+        for (let t = 0; t < 40 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+        expect(Math.max(...log.heights)).toBeGreaterThan(1.75);
+    });
+
+    test('does not come at someone on a floor over its head as if they stood before it', () => {
+        const over: FloorRegion[] = [{ x0: -8, x1: 8, z0: -8, z1: 8, height: 3.5, water: false }];
+        const { player, log, run, begin } = clearing([], undefined, { stone: 'hellStatue', floorRegions: over });
+        player.feet = [0, 3.5, 0];
+        begin();
+        run(20);
+        expect(log.mauled).toBe(0);
     });
 });

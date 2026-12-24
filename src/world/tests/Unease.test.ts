@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
 import { darkBehind } from '../../design/followingDark';
-import { huntBegun, overAfter, wolfConfig } from '../../design/huntingWolf';
+import { huntBegun, huntConfig, overAfter } from '../../design/huntingBeasts';
 import { moodConfig } from '../../design/moods';
 import type { LearntReactions } from '../../design/reactions';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
@@ -70,7 +70,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     position: [0, 0],
     velocity: [0, -1.5],
     roofed: true,
-    wolvesBehind: [],
+    beastsBehind: [],
     fleeing: 0,
     warned: false,
     darkWaits: false,
@@ -128,9 +128,9 @@ describe('uneaseConfig', () => {
         const uneasy = moods.filter((mood) => moodConfig.traits[mood].unease > 0);
         for (const mood of uneasy)
             expect(Object.values(uneaseConfig.kinds).some((kind) => kind.moods.includes(mood))).toBe(true);
-        // The wolf comes in any mood, to whoever has walked past it.
-        const { wolf, ...drawn } = uneaseConfig.kinds;
-        expect(wolf.weight).toBe(0);
+        // The wolf and the goat come in any mood, to whoever has walked past them.
+        const { wolf, goat, ...drawn } = uneaseConfig.kinds;
+        expect([wolf.weight, goat.weight]).toEqual([0, 0]);
         for (const kind of Object.values(drawn)) expect(kind.moods.some((mood) => uneasy.includes(mood))).toBe(true);
     });
 });
@@ -452,9 +452,9 @@ describe('what the dream learns', () => {
     });
 });
 
-describe('the wolf that hunts', () => {
-    const past = { wolvesBehind: ['0,0:0'] };
-    const { leaps, shuts, dark } = wolfConfig.caught;
+describe('the beasts that hunt', () => {
+    const past = { beastsBehind: [{ key: '0,0:0', beast: 'wolf' as const }] };
+    const { leaps, shuts, dark } = huntConfig.caught;
     const hunting = (distance: number) => ({ hunt: huntBegun(), distance });
 
     test('comes only to someone who has walked past one, and only so often', () => {
@@ -463,7 +463,8 @@ describe('the wolf that hunts', () => {
         const { hooks, log } = recorder({ wolves: true });
         const counts: UneaseCounts = {};
         const unease = new Unease(hooks, { counts });
-        for (let passed = 0; passed < 200; passed++) run(unease, 60, { wolvesBehind: [`0,0:${passed}`] });
+        for (let passed = 0; passed < 200; passed++)
+            run(unease, 60, { beastsBehind: [{ key: `0,0:${passed}`, beast: 'wolf' }] });
         expect(log.hunts).toBe(uneaseConfig.kinds.wolf.times);
         expect(counts.wolf).toBe(uneaseConfig.kinds.wolf.times);
     });
@@ -472,10 +473,23 @@ describe('the wolf that hunts', () => {
         const { hooks, log } = recorder({ wolves: true });
         const unease = new Unease(hooks);
         const serene = { ...past, mood: 'serene' as const };
-        run(unease, wolfConfig.wakes.settles - 1, serene);
+        run(unease, huntConfig.wakes.settles - 1, serene);
         expect(log.hunts).toBe(0);
         run(unease, 2, serene);
         expect(log.hunts).toBe(1);
+    });
+
+    test('a goat wakes for certain the first time too, whatever the wolves have done', () => {
+        const { hooks } = recorder({ wolves: true });
+        const counts: UneaseCounts = { wolf: uneaseConfig.kinds.wolf.times };
+        const played = run(new Unease(hooks, { counts }), huntConfig.wakes.settles + 2, {
+            beastsBehind: [
+                { key: '0,0:0', beast: 'wolf' },
+                { key: '0,0:1', beast: 'goat' },
+            ],
+        });
+        expect(played).toContain('goat');
+        expect(played).not.toContain('wolf');
     });
 
     test('sleeps on beside someone standing still, and keeps trying where it cannot come yet', () => {

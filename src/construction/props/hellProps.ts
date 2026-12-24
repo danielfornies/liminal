@@ -4,6 +4,7 @@ import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor } from '../elements/paintedDoors';
+import { drawCutGoat, type GoatPose } from './cubistGoat';
 import { addFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
@@ -265,6 +266,14 @@ export const addSpikeRack = (context: ChunkContext, placement: PropPlacement, wi
 /** A damned soul cut in black stone, starved and clawed and screaming, in `pose`; a placement's scale makes a colossus of it. */
 export const addDamnedFigure = (context: ChunkContext, placement: PropPlacement, pose: FigurePose): void =>
     addFigure(context, placement, { pose, material: 'hellStatue', style: 'tormented', outfit: {}, build: 'slight' });
+
+/** A goat of hell cut from the same black stone, reared up on its hind legs, its eyes alight. */
+export const addCutGoat = (context: ChunkContext, placement: PropPlacement, pose: GoatPose): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        context.addCircleCollider([0, 0], 0.34);
+        context.standBeast('hellStatue', () => drawCutGoat(context.mesh, pose));
+        context.addLesserSight([0, 0], 1.8, 'dreadful');
+    });
 
 /** The poses the damned are frozen in. */
 export const damnedPoses = [

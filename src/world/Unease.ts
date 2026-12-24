@@ -10,7 +10,7 @@ import {
     isGone,
     noticedIn,
 } from '../design/followingDark';
-import { eyelidsAfter, type Hunt, overAfter, wolfConfig } from '../design/huntingWolf';
+import { beasts, eyelidsAfter, type Hunt, huntConfig, overAfter } from '../design/huntingBeasts';
 import {
     fadeReactions,
     holdsBack,
@@ -23,11 +23,13 @@ import {
 } from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
+import type { Beast } from '../types/chunk';
 import type { DarkAdvance } from '../types/followingDark';
 import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import type { FootstepSurface } from '../types/world';
 import { Bearing, type Sign, turnBetween } from './Bearing';
+import type { PassedBeast } from './StandingBeasts';
 
 /** What the director needs to know each frame. */
 export type UneaseState = {
@@ -53,8 +55,8 @@ export type UneaseState = {
     velocity: Vec2;
     /** Whether the place has a roof, and lamps to go out. */
     roofed: boolean;
-    /** The stone wolves they have walked past that stand behind them, by key, nearest first (`StandingWolves.ts`). */
-    wolvesBehind: readonly string[];
+    /** The stone wolves they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
+    beastsBehind: readonly PassedBeast[];
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
     /** Whether the dark is not to come of itself yet: it is first seen taking the statue (`design/takenByDark.ts`). */
@@ -99,11 +101,11 @@ export type UneaseHooks = {
     glimpse: (variation: Variation) => boolean;
     /** Whether the player looked at the last figure. */
     glimpseLookedAt: () => boolean;
-    /** Wakes the wolf `key` behind the player; false where it cannot come after them. */
+    /** Wakes the beast `key` behind the player; false where it cannot come after them. */
     hunt: (variation: Variation, key: string) => boolean;
-    /** The hunt as it goes, and how far off the wolf is; none once it is over. */
+    /** The hunt as it goes, and how far off the beast is; none once it is over. */
     hunting: () => { hunt: Hunt; distance: number } | undefined;
-    /** Calls the hunt off: the wolf is stone again where it stands. */
+    /** Calls the hunt off: the beast is stone again where it stands. */
     callOff: () => void;
 };
 
@@ -182,10 +184,10 @@ export class Unease {
     /** The kind of the last moment, and how each kind last played. */
     private last?: UneaseKind;
     private readonly variations: Partial<Record<UneaseKind, Variation>> = {};
-    /** Whether each wolf walked past wakes, by key, the one that is waking, and when the next may try. */
-    private readonly wolves = new Map<string, boolean>();
+    /** Whether each beast walked past wakes, by key, the one that is waking, and when the next may try. */
+    private readonly beasts = new Map<string, boolean>();
     private waking?: string;
-    private nextWolf: number;
+    private nextHunt: number;
     /** How much the player seems to expect something, since the last moment. */
     private wary = 0;
 
@@ -217,7 +219,7 @@ export class Unease {
             lookedAt: () => this.answer({ kind: 'turned', began: this.played }),
         };
         this.nextAllowed = this.only ? trial.settle : uneaseConfig.settleSeconds;
-        this.nextWolf = this.only ? trial.settle : wolfConfig.wakes.settles;
+        this.nextHunt = this.only ? trial.settle : huntConfig.wakes.settles;
     }
 
     /** The kind of moment playing, if any. */
@@ -251,8 +253,8 @@ export class Unease {
         const effects = { ...calm };
         if (this.episode) return this.playOn(this.episode, state);
 
-        this.wakeWolf(state);
-        if (this.episode || this.only === 'wolf' || !this.mayBegin(state)) return effects;
+        this.wakeBeast(state);
+        if (this.episode || (this.only && isBeast(this.only)) || !this.mayBegin(state)) return effects;
 
         if (this.only) {
             if (this.played < this.nextAllowed || (setOffWalking.includes(this.only) && !state.moving)) return calm;
@@ -284,7 +286,7 @@ export class Unease {
         // The rest after a moment that lasts begins once it is over.
         if (episode.lasting) this.nextAllowed += episode.seconds;
         if (episode.unnoticed && ++this.unnoticed >= uneaseConfig.dark.unnoticed) this.count(episode.kind);
-        if (episode.kind === 'wolf') this.nextWolf = this.played + (this.only ? trial.settle : wolfConfig.wakes.rests);
+        if (isBeast(episode.kind)) this.nextHunt = this.played + (this.only ? trial.settle : huntConfig.wakes.rests);
         this.episode = undefined;
         return calm;
     }
@@ -302,24 +304,26 @@ export class Unease {
     }
 
     /**
-     * Wakes one of the wolves the player has walked past, now and then, whatever the mood: the first in a world for
-     * certain. Each is asked once whether it wakes, and one that will tries until it can.
+     * Wakes one of the beasts the player has walked past, now and then, whatever the mood: the first of its kind in a
+     * world for certain. Each is asked once whether it wakes, and one that will tries until it can.
      */
-    private wakeWolf(state: UneaseState): void {
-        const { chance } = wolfConfig.wakes;
-        const count = this.counts.wolf ?? 0;
-        const { times = Number.POSITIVE_INFINITY } = uneaseConfig.kinds.wolf;
-        if (!state.moving || !state.active || state.held || this.played < this.nextWolf) return;
-        if (this.only ? this.only !== 'wolf' : count >= times) return;
+    private wakeBeast(state: UneaseState): void {
+        if (!state.moving || !state.active || state.held || this.played < this.nextHunt) return;
+        if (this.only && !isBeast(this.only)) return;
 
-        this.nextWolf = this.played + 0.5;
-        for (const key of state.wolvesBehind) {
-            const wakes = this.wolves.get(key) ?? (!!this.only || count === 0 || Math.random() < chance);
-            this.wolves.set(key, wakes);
+        this.nextHunt = this.played + 0.5;
+        for (const { key, beast } of state.beastsBehind) {
+            const count = this.counts[beast] ?? 0;
+            const { times = Number.POSITIVE_INFINITY } = uneaseConfig.kinds[beast];
+            if (this.only ? this.only !== beast : count >= times) continue;
+
+            const wakes =
+                this.beasts.get(key) ?? (!!this.only || count === 0 || Math.random() < huntConfig.wakes.chance);
+            this.beasts.set(key, wakes);
             if (!wakes) continue;
 
             this.waking = key;
-            if (this.play('wolf', state)) return;
+            if (this.play(beast, state)) return;
         }
     }
 
@@ -464,13 +468,18 @@ export class Unease {
                     unnoticed: true,
                 });
             case 'wolf':
-                return this.waking === undefined ? undefined : hunted(stage, variation, this.waking);
+            case 'goat':
+                return this.waking === undefined
+                    ? undefined
+                    : hunted(stage, variation, { key: this.waking, beast: kind });
             default:
                 stage.sound({ kind, pan: variation.side * between(0.45, 0.85), change: changeOf(variation) });
                 return lingering(kind, 7, 0.35);
         }
     }
 }
+
+const isBeast = (kind: UneaseKind): kind is Beast => kind in beasts;
 
 /** A random kind by weight, or none when every weight is 0. */
 const pick = (weights: Partial<Record<UneaseKind, number>>): UneaseKind | undefined => {
@@ -750,11 +759,11 @@ const creepingDark = (stage: Stage, from: FollowingDark, eagerness: number): Epi
 };
 
 /**
- * A wolf of stone coming after the player (see `design/huntingWolf.ts` and `world/WolfHunt.ts`), the place falling
+ * A beast of stone coming after the player (see `design/huntingBeasts.ts` and `world/BeastHunt.ts`), the place falling
  * quieter as it nears. Stared at for long enough, it is stone again and the moment is over. If it reaches them, their
  * eyes shut on it, with only their own breath to hear, and open on nothing.
  */
-const hunted = (stage: Stage, variation: Variation, key: string): Episode | undefined => {
+const hunted = (stage: Stage, variation: Variation, { key, beast }: PassedBeast): Episode | undefined => {
     if (!stage.hunt(variation, key)) return undefined;
 
     let hushed = 1;
@@ -765,7 +774,7 @@ const hunted = (stage: Stage, variation: Variation, key: string): Episode | unde
         stage.hush(level, seconds);
     };
     const episode: Episode = {
-        kind: 'wolf',
+        kind: beast,
         lasting: true,
         seconds: 0,
         advance: (_, effects) => {
@@ -776,7 +785,7 @@ const hunted = (stage: Stage, variation: Variation, key: string): Episode | unde
             }
             const { hunt, distance } = now;
             if (hunt.state === 'caught') {
-                const { leaps, shuts, dark } = wolfConfig.caught;
+                const { leaps, shuts, dark } = huntConfig.caught;
                 const eyesOpen = eyelidsAfter(hunt.seconds);
                 effects.eyesOpen = eyesOpen;
                 effects.dread = 1 - eyesOpen;
@@ -785,8 +794,8 @@ const hunted = (stage: Stage, variation: Variation, key: string): Episode | unde
                 if (hunt.seconds >= overAfter) episode.done = true;
                 return;
             }
-            if (distance <= wolfConfig.heard) stage.notice();
-            const closeness = smoothstep(wolfConfig.near + 2, wolfConfig.reach, distance);
+            if (distance <= huntConfig.heard) stage.notice();
+            const closeness = smoothstep(huntConfig.near + 2, huntConfig.reach, distance);
             effects.dread = 0.4 * closeness;
             drainTo(1 - 0.6 * closeness, 1.5);
         },

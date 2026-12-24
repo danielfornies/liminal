@@ -7,17 +7,19 @@ import {
     type WolfPiece,
     wolfLegs,
 } from '../../construction/props/huntingWolf';
-import { type PieceStance, type WolfPose, wolfGait, wolfStance } from '../wolfGait';
+import type { BeastPose } from '../beastPose';
+import { type PieceStance, wolfGait, wolfStance } from '../wolfGait';
 
-const pose = (changes: Partial<WolfPose> = {}): WolfPose => ({
+const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
     walked: 0,
     headYaw: 0,
     headPitch: 0,
     gape: 0.1,
     leap: 0,
+    rear: 0,
     ...changes,
 });
-const stand = (changes: Partial<WolfPose> = {}) => wolfStance(pose(changes), pieceJoints.head, pieceJoints.jaw);
+const stand = (changes: Partial<BeastPose> = {}) => wolfStance(pose(changes), pieceJoints.head, pieceJoints.jaw);
 const placed = ({ at, pitch, yaw = 0, roll = 0 }: PieceStance): Matrix4 =>
     new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ')).setPosition(...at);
 const stanceOf = (pieces: Map<WolfPiece, PieceStance>, piece: WolfPiece): PieceStance => {
@@ -78,7 +80,7 @@ describe('the gait of the wolf that hunts', () => {
 
     test('says where every piece that is drawn stands', () => {
         const draws = drawHuntingWolf('honedSlate');
-        const pieces = stand();
+        const pieces = new Set<string>(stand().keys());
         for (const { piece } of draws) expect(pieces.has(piece)).toBe(true);
         expect(structuredClone(draws)).toStrictEqual(draws);
         const triangles = draws.reduce((sum, { mesh }) => sum + mesh.indices.length / 3, 0);

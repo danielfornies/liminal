@@ -1,20 +1,20 @@
 import { describe, expect, test } from 'vitest';
-import type { BuiltWolf } from '../../construction/buildChunk';
-import { wolfConfig } from '../../design/huntingWolf';
+import type { BuiltBeast } from '../../construction/buildChunk';
+import { huntConfig } from '../../design/huntingBeasts';
 import type { Vec3 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
-import { StandingWolves } from '../StandingWolves';
+import { StandingBeasts } from '../StandingBeasts';
 
 const collider: Collider = { shape: 'circle', center: [0, 0], radius: 0.3 };
 const key = '0,0:0';
-const near: Vec3 = [0, 0, wolfConfig.wakes.met - 1];
-const past: Vec3 = [0, 0, wolfConfig.wakes.from + 1];
+const near: Vec3 = [0, 0, huntConfig.wakes.met - 1];
+const past: Vec3 = [0, 0, huntConfig.wakes.from + 1];
 
 /** One wolf at the origin, in a chunk that can be built again, and a player who sees it or not. */
 const one = (gone: string[] = []) => {
     const view = { sees: true, shown: true };
     const built = () => {
-        const wolf: BuiltWolf = {
+        const wolf: BuiltBeast = {
             feet: [0, 0, 0],
             turn: 0,
             stone: 'basalt',
@@ -24,10 +24,10 @@ const one = (gone: string[] = []) => {
             },
         };
         view.shown = true;
-        return { coordinates: { x: 0, z: 0 }, colliders: [collider], wolfStatues: [wolf] };
+        return { coordinates: { x: 0, z: 0 }, colliders: [collider], beastStatues: [wolf] };
     };
     const chunks = [built()];
-    const wolves = new StandingWolves(
+    const wolves = new StandingBeasts(
         { around: () => chunks, couldBeSeen: () => view.sees, sees: () => view.sees },
         gone,
     );
@@ -48,12 +48,12 @@ describe('the wolves that stand in the wild', () => {
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
         pass();
-        expect(wolves.behind).toEqual([key]);
+        expect(wolves.behind).toEqual([{ key, beast: 'wolf' }]);
         view.sees = true;
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
         view.sees = false;
-        wolves.update([0, 0, wolfConfig.wakes.to + 1]);
+        wolves.update([0, 0, huntConfig.wakes.to + 1]);
         expect(wolves.behind).toEqual([]);
     });
 
