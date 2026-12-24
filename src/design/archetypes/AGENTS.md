@@ -644,13 +644,11 @@ in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds wha
 or waffle ribs from a soffit, and `dimLights` hangs the troffers.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
-- **Landmarks**, one in each of twenty-four zones, so that a room met behind an ordinary door opens far beyond it.
+- **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.
   Lights and sheets of glass are what they cost most in, so each keeps to a few:
   - **Well of doors** (`hotelWell.ts`): a lobby under 25 m of galleries with the same numbered doors, a caged lift
     stopped overhead and chandeliers at two heights. Galleries above the second are drawn coarsely.
-    It costs a frame about 2 ms more than the hotel's other halls, so its weight is 0 and only a dream that names it
-    builds it.
   - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
     offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
   - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
@@ -688,8 +686,24 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The street that goes up** (`foldedStreet.ts`): a road that bends off the ground and back over itself. Everything on it
     is placed by `onRoad`. It is a `square` on the street grid.
   - **Carp of light** (`hologramCarp.ts`): the block plaza with carp drawn in thin lines swimming over it, by two drives.
-  - **Bones of the leviathan** (`leviathan.ts`): ribs over the way through a cavern, and a sculpted skull.
+  - **Bones of the leviathan** (`leviathan.ts`): ribs over the way through a cavern, and a skull with its jaws open, all
+    cut in hard planes (`addCarving`).
   - **Late supper** (`lateSupper.ts`): a table laid for fourteen, thirteen of them under sheets.
+  - **The ball that came down** (`fallenMirrorBall.ts`): a mirror ball on the dance floor. It and the dots it throws on
+    floor and ceiling are one drive, and the dots are flat glowing quads, not lights.
+  - **The mountain overhead** (`hangingZiggurat.ts`): tiers of concrete hung point down over a basin of black water.
+  - **The pendulum** (`greatPendulum.ts`): a weight on a 38 m rod rocked by one drive. Its point stays over head height
+    all along its swing, so only the posts round it are solid.
+  - **The machine that came through** (`boringMachine.ts`): a tunnelling machine stood across a hall, its cutting face
+    driven round.
+  - **Among the pipes** (`organWalk.ts`): organ pipes planted wherever the ways are not, taller the further from them.
+  - **The mouth** (`hellMouth.ts`): a face cut in hard planes (`addCarving`) whose jaws are a way through. The cavern is cleared wide enough to go
+    round it too.
+  - **The church under the snow** (`buriedChurch.ts`): a spire and a belfry level with the drift, open on one side.
+  - **The orrery** (`orrery.ts`): worlds on arms, each a drive of its own, their arms leaving the column at different heights.
+  - **The lighthouse above the clouds** (`cloudLighthouse.ts`): a tower on the round terrace of the sky's ways.
+  - **Where the balloons go up** (`balloonField.ts`): one balloon tied down and the rest over it. They carry no lights:
+    by day a lamp shows nothing and costs a frame as much.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

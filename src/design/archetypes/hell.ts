@@ -73,7 +73,7 @@ const lavaLight = 0xff5a14;
 const rugged = { close: 1.35, open: 2 } as const;
 
 /** Hollows a hot room out of the rock round `spaces`, folded `fold` hard. */
-const carve = (context: ChunkContext, spaces: readonly CaveSpace[], fold: keyof typeof rugged = 'open'): Cave =>
+export const carve = (context: ChunkContext, spaces: readonly CaveSpace[], fold: keyof typeof rugged = 'open'): Cave =>
     hollow(context, spaces, rugged[fold]);
 
 /** How far below the floor lava stands in a pool: brim-full, a hand under its rim of basalt. */
@@ -170,7 +170,12 @@ const spires = (context: ChunkContext, cave: Cave, [floor, roof]: Vec2): void =>
 /**
  * A fire bolted to the rock at each mouth, then whatever else `dressing` asks of the walls and the floor.
  */
-const dressRock = (context: ChunkContext, cave: Cave, trails: readonly Trail[], dressing: Dressing = {}): void => {
+export const dressRock = (
+    context: ChunkContext,
+    cave: Cave,
+    trails: readonly Trail[],
+    dressing: Dressing = {},
+): void => {
     const { random, placement, size } = context;
     mouthLamps(context, cave, trails, (spot) => addWallFire(context, spot));
     scree(context, cave, dressing.stones ?? 6);

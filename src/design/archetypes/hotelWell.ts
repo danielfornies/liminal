@@ -128,8 +128,7 @@ const liftCage = (context: ChunkContext, centre: Vec2, floors: readonly number[]
 const wellOfDoors: Archetype = {
     zone: 'hotel',
     label: 'Well of doors',
-    // Costs a frame more than the hotel's other halls, so only a dream that names it builds it.
-    weight: 0,
+    weight: 1.5,
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {

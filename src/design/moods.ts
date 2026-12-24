@@ -193,6 +193,9 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'orrery',
+            'cloudLighthouse',
+            'fallenMirrorBall',
             'tiledWave',
             'colossusFeet',
             'aquarium',
@@ -226,6 +229,7 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'organWalk',
             'hologramCarp',
             'stairInTheWoods',
             'foldedStreet',
@@ -259,6 +263,7 @@ export const moodConfig = {
             'exhibitRoom',
         ],
         hopeful: [
+            'balloonField',
             'campusQuad',
             'orchard',
             'hayField',
@@ -274,6 +279,8 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'hangingZiggurat',
+            'buriedChurch',
             'roundSauna',
             'dunes',
             'saltPan',
@@ -296,6 +303,7 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'wellOfDoors',
             'strandedShip',
             'carTower',
             'lockerCorridor',
@@ -422,6 +430,9 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
+            'greatPendulum',
+            'boringMachine',
+            'hellMouth',
             'archChasm',
             'catwalkGrid',
             'shaftField',

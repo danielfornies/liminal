@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal } from '../../construction/edgeFrame';
+import { addCarving, mirrored, splinter } from '../../construction/elements/carving';
 import { polar } from '../../construction/elements/organic';
 import { type Keepout, rectKeepout } from '../../construction/elements/rock';
-import { ellipsoid, roundBox, roundCone, type Solid, smoothUnion, subtract } from '../../construction/sculpt/sdf';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -36,56 +36,165 @@ const footOf = (context: ChunkContext, x: number, girth: number, side: 1 | -1): 
 const onATrail = ([x, z]: Vec2, trails: readonly Trail[]): boolean =>
     trails.some((trail) => trail.points.some((point) => Math.hypot(point[0] - x, point[1] - z) < 1));
 
-/** One rib: out from the spine, down in one long curve, and in again at its foot, bedded in the sand. */
-const rib = (context: ChunkContext, x: number, girth: number, side: 1 | -1, broken: boolean): void => {
-    const thick = (step: number) => (0.2 - 0.012 * step) * (0.6 + girth * 0.5);
-    const last = broken ? 4 : ribSegments;
-    for (let step = 0; step < last; step++) {
-        const [from, to] = [ribAt(x, girth, side, step), ribAt(x, girth, side, step + 1)];
-        context.mesh.taperedTube('bone', from, to, [thick(step), thick(step + 1)], 8);
-    }
+/** One rib: a blade broad along the spine and thin across it, bent in hard angles, and sharpened to a point in the sand. */
+const rib = (context: ChunkContext, index: number, x: number, girth: number, side: 1 | -1, broken: boolean): void => {
+    const joints = broken ? [0, 2, 4] : [0, 2, 4, 6, ribSegments];
+    const stones = () =>
+        joints.slice(1).map((step, joint): Vec3[] => {
+            const ends = [joints[joint], step].map((at) => ({
+                at: ribAt(x, girth, side, at),
+                broad: (0.3 - 0.026 * at) * (0.6 + girth * 0.5),
+                last: at === joints[joints.length - 1],
+            }));
+            return ends.flatMap(({ at: [ax, ay, az], broad, last }) =>
+                last
+                    ? [[ax, ay, az] satisfies Vec3]
+                    : [
+                          [ax - broad, ay + 0.06, az],
+                          [ax + broad * 0.7, ay - 0.04, az],
+                          [ax, ay + 0.07, az + side * 0.12],
+                          [ax, ay - 0.07, az - side * 0.1],
+                      ],
+            );
+        });
+    addCarving(context.mesh, 'bone', `leviathan:rib:${index}:${side}:${broken}`, stones);
     if (broken) return;
 
     const [footX, , footZ] = ribAt(x, girth, side, ribSegments - 1);
     context.addCircleCollider([footX, footZ], 0.24);
 };
 
-/** The skull in its own frame, its nose toward +x: a low brow, a long flat snout, deep eyes and a hollow at the nose. */
-const skullOf = (): Solid => {
-    const eye = (side: 1 | -1) => ellipsoid([0.72, 1.3, side * 0.82], [0.46, 0.34, 0.5], [0.3, 1, side * 0.35]);
-    const cheek = (side: 1 | -1) => roundCone([-0.2, 0.95, side * 0.82], [1.7, 0.72, side * 0.62], 0.2, 0.13);
-    const bone = smoothUnion(
-        0.3,
-        ellipsoid([-0.1, 1.2, 0], [0.95, 0.62, 0.82]),
-        roundBox([1.7, 0.98, 0], [1.25, 0.12, 0.34], 0.16, [0, 0, -0.16]),
-        roundCone([2.4, 0.86, 0.2], [3.7, 0.55, 0.1], 0.24, 0.12),
-        roundCone([2.4, 0.86, -0.2], [3.7, 0.55, -0.1], 0.24, 0.12),
-        roundCone([0.3, 1.62, 0.5], [1.15, 1.52, 0.66], 0.16, 0.1),
-        roundCone([0.3, 1.62, -0.5], [1.15, 1.52, -0.66], 0.16, 0.1),
-        cheek(1),
-        cheek(-1),
-    );
-    const hollows = smoothUnion(0, eye(1), eye(-1), ellipsoid([2.7, 1.12, 0], [0.5, 0.24, 0.13]));
-    return subtract(bone, hollows, 0.08);
+/** A joint of its back: a wedge of bone, a spine like a sail's spar raked back from it and a spur to each side. */
+const vertebra = (context: ChunkContext, index: number, [x, y]: Vec3, girth: number): void =>
+    addCarving(context.mesh, 'bone', `leviathan:vertebra:${index}`, () => [
+        [
+            [x - 0.42, y + 0.12, -0.16],
+            [x - 0.42, y + 0.12, 0.16],
+            [x + 0.42, y + 0.2, 0],
+            [x - 0.3, y - 0.22, 0],
+            [x + 0.36, y - 0.16, -0.14],
+            [x + 0.36, y - 0.16, 0.14],
+            [x, y + 0.34, 0],
+        ],
+        [
+            [x - 0.24, y + 0.2, 0],
+            [x + 0.3, y + 0.2, 0],
+            [x, y + 0.2, 0.09],
+            [x, y + 0.2, -0.09],
+            [x - 0.75, y + 0.45 + 1.5 * girth, 0],
+        ],
+        ...mirrored([splinter([x, y + 0.05, 0.1], [x - 0.35, y + 0.18, 0.75 * girth], 0.12)], 'z'),
+    ]);
+
+/** Its upper bones tipped back from the hinge of its jaw, so its mouth stands open. */
+const agape = (stones: readonly (readonly Vec3[])[]): Vec3[][] =>
+    stones.map((stone) => stone.map(([x, y, z]): Vec3 => [x, y + Math.max(0, x + 0.4) * 0.27, z]));
+
+/** Half of the skull in its own frame, its nose toward +x: every bone a wedge, the brow a blade over the eye. */
+const halfOfSkull = (): Vec3[][] => [
+    [
+        [-0.25, 1.1, 0.72],
+        [0.15, 0.55, 1.05],
+        [1.75, 0.6, 0.5],
+        [1.6, 0.92, 0.5],
+        [-0.55, 0.5, 1.15],
+    ],
+    [
+        [-0.2, 1.85, 0.35],
+        [0.1, 1.55, 1.12],
+        [1.75, 1.12, 0.5],
+        [1.5, 1.45, 0.25],
+        [-0.95, 1.95, 1.4],
+    ],
+    splinter([-0.6, 1.2, 0.6], [-1.75, 1.75, 1.25], 0.24),
+    splinter([-0.6, 0.8, 0.8], [-1.6, 0.75, 1.5], 0.2),
+];
+
+/** Half of its lower jaw, flat on the sand. */
+const halfOfJaw = (): Vec3[][] => [
+    [
+        [-0.45, 0.55, 1.1],
+        [-0.35, 0.12, 1.12],
+        [0.7, -0.05, 0.92],
+        [0.6, 0.3, 0.84],
+        [3.5, 0, 0.12],
+        [3.75, 0.2, 0.05],
+    ],
+];
+
+/** Down its middle: the wedge of its brain-pan, the long blade of its snout and the spikes of its crest. */
+const middleOfSkull = (): Vec3[][] => [
+    [
+        [-0.95, 0.5, -0.65],
+        [-0.95, 0.5, 0.65],
+        [-1.05, 1.45, 0],
+        [0.1, 2.05, 0],
+        [0.7, 1.55, -0.55],
+        [0.7, 1.55, 0.55],
+        [0.8, 0.75, -0.78],
+        [0.8, 0.75, 0.78],
+    ],
+    [
+        [0.6, 1.9, 0],
+        [0.7, 0.75, -0.7],
+        [0.7, 0.75, 0.7],
+        [2.3, 1.32, 0],
+        [3.35, 1.12, 0],
+        [3.45, 0.62, -0.2],
+        [3.45, 0.62, 0.2],
+        [4, 0.5, 0],
+    ],
+    splinter([0, 1.85, 0], [-1.35, 2.95, 0], 0.24),
+    splinter([-0.6, 1.5, 0], [-1.9, 2.2, 0], 0.2),
+    splinter([3.1, 1.05, 0], [2.75, 1.75, 0], 0.13),
+];
+
+/** Its teeth, long and short by turns, raked back in both jaws. */
+const teethOfSkull = (): Vec3[][] => {
+    const along = Array.from({ length: 10 }, (_, tooth) => ({
+        x: 1.15 + tooth * 0.26,
+        z: 0.6 - tooth * 0.043,
+        long: [0.62, 0.34, 0.52, 0.28, 0.44][tooth % 5],
+    }));
+    return [
+        ...agape(
+            mirrored(
+                along.map(({ x, z, long }) => splinter([x, 0.8, z], [x - 0.16, 0.74 - long, z * 1.12], 0.095)),
+                'z',
+            ),
+        ),
+        ...mirrored(
+            along.map(({ x, z, long }) => splinter([x + 0.13, 0.1, z * 0.95], [x, 0.16 + long * 0.85, z * 1.02], 0.08)),
+            'z',
+        ),
+    ];
 };
 
-/** The skull with its chin on the sand, its teeth long and few, each half of its jaw fallen a little open. */
+/** The skull with its chin on the sand, black where its eyes were. */
 const skull = (context: ChunkContext, x: number): void => {
     const { mesh } = context;
     mesh.withFrame({ position: [x, 0], turns: 0 }, () => {
-        mesh.sculpture('bone', 'leviathan:skull', 0.09, skullOf);
-        mesh.ellipsoid('inkBlack', [0.35, 1.2, 0], [0.62, 0.3, 0.6], [0, 1, 0], 0, 10);
-        for (const side of [-1, 1]) {
-            mesh.taperedTube('bone', [-0.15, 0.55, side * 0.95], [1.5, 0.12, side * 0.72], [0.17, 0.14], 8);
-            mesh.taperedTube('bone', [1.5, 0.12, side * 0.72], [3.5, 0.08, side * 0.14], [0.14, 0.08], 8);
-            for (let tooth = 0; tooth < 9; tooth++) {
-                const along = 1.25 + tooth * 0.27;
-                const out = side * (0.46 - tooth * 0.035);
-                const gum = 0.86 - tooth * 0.045;
-                const long = 0.42 - (tooth % 3) * 0.08;
-                mesh.taperedTube('bone', [along, gum, out], [along - 0.06, gum - long, out * 1.08], [0.06, 0.01], 5);
-            }
-        }
+        addCarving(mesh, 'bone', 'leviathan:skull', () => [
+            ...agape([...mirrored(halfOfSkull(), 'z'), ...middleOfSkull()]),
+            ...mirrored(halfOfJaw(), 'z'),
+        ]);
+        addCarving(mesh, 'bone', 'leviathan:teeth', teethOfSkull);
+        addCarving(mesh, 'inkBlack', 'leviathan:eyes', () =>
+            agape(
+                mirrored(
+                    [
+                        [
+                            [0.2, 1.42, 1.0],
+                            [0.3, 1.02, 0.98],
+                            [1.5, 1.05, 0.6],
+                            [0.3, 1.4, 0.5],
+                            [1.4, 1.0, 0.4],
+                        ],
+                    ],
+                    'z',
+                ),
+            ),
+        );
     });
     context.addPolygonCollider([
         [x - 1, -0.9],
@@ -143,14 +252,13 @@ const leviathan: Archetype = {
                 const x = t * (beast.half - 1.2) - 2;
                 const girth = girthAt(t);
                 const spine: Vec3 = [x, beast.arch * girth - 0.3, 0];
-                mesh.ellipsoid('bone', spine, [0.34, 0.3, 0.3], [0, 1, 0], 0, 10);
-                mesh.taperedTube('bone', spine, [x - 0.25, spine[1] + 0.75 * girth, 0], [0.13, 0.05], 6);
-                if (before) mesh.tube('bone', before, spine, 0.15, 7);
+                vertebra(context, index, spine, girth);
+                if (before) mesh.tube('bone', before, spine, 0.1, 4);
                 before = spine;
                 for (const side of [-1, 1] as const) {
                     // Broken off over the ways through, and at the neck, where the way goes round the skull.
                     const inTheWay = t > 0.6 || onATrail(footOf(context, x, girth, side), trails);
-                    rib(context, x, girth, side, random.chance(0.12) || inTheWay);
+                    rib(context, index, x, girth, side, random.chance(0.12) || inTheWay);
                 }
             }
             skull(context, beast.half - 2.4);

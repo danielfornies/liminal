@@ -80,7 +80,7 @@ export const bloom = (
 };
 
 /** Beds of flowers in drifts over the free ground, `count` of them. */
-const flowerBeds = (context: ChunkContext, count: number, poppies = 0.2): void => {
+export const flowerBeds = (context: ChunkContext, count: number, poppies = 0.2): void => {
     const { random, size } = context;
     for (let bed = 0; bed < count; bed++)
         bloom(
@@ -93,7 +93,7 @@ const flowerBeds = (context: ChunkContext, count: number, poppies = 0.2): void =
 };
 
 /** Trees in blossom, pink or white, standing where there is room, `count` of them at most. */
-const blossomTrees = (context: ChunkContext, count: number): void => {
+export const blossomTrees = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
     for (let tree = 0; tree < count; tree++) {
         const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];

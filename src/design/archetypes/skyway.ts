@@ -77,7 +77,7 @@ const runOn = 1.2;
 const landStep = 2;
 /** The least the land lies under the ways. */
 const landClearance = 0.6;
-const slabThickness = 0.5;
+export const slabThickness = 0.5;
 /**
  * How far the ways swing from side to side of the rooms they run through, and over what length a swing
  * runs, in metres: a way runs on through a line of rooms in curves several rooms long.
@@ -1412,7 +1412,7 @@ const layFloor = (
  * clear, and every other spot of floor is taken but what the room sets on its round terrace. The land lies
  * far below.
  */
-const layWays = (context: ChunkContext, options: WayOptions = {}): LaidWays => {
+export const layWays = (context: ChunkContext, options: WayOptions = {}): LaidWays => {
     const { size } = context;
     context.floorHoles.push({ x0: 0, z0: 0, x1: size, z1: size });
     buildLandBelow(context.mesh, context.info, landStep, landClearance);
@@ -1608,7 +1608,7 @@ const dreamRound = (context: ChunkContext, ways: LaidWays): void => {
  * Lamps of soft light and now and then a bench facing the middle, on the round terrace; or, with none, a
  * lamp or two by the rail along the way.
  */
-const furnishWays = (context: ChunkContext, ways: LaidWays): void => {
+export const furnishWays = (context: ChunkContext, ways: LaidWays): void => {
     dreamRound(context, ways);
     const { random } = context;
     const { hub } = ways;

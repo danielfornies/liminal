@@ -25,10 +25,13 @@ import { aquariumArchetypes } from './aquarium';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
 import { backyardArchetypes } from './backyards';
+import { balloonFieldArchetypes } from './balloonField';
 import { bedroomArchetypes } from './bedroom';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
+import { boringMachineArchetypes } from './boringMachine';
 import { brutalistArchetypes } from './brutalist';
+import { buriedChurchArchetypes } from './buriedChurch';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
 import { carTowerArchetypes } from './carTower';
@@ -38,6 +41,7 @@ import { caveArchetypes } from './cave';
 import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
 import { chessHallArchetypes } from './chessHall';
+import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
 import { cornfieldArchetypes } from './cornfield';
@@ -47,6 +51,7 @@ import { downsArchetypes } from './downs';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fallenBellArchetypes } from './fallenBell';
+import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
 import { foldedStreetArchetypes } from './foldedStreet';
@@ -65,8 +70,11 @@ import { galleryVaultArchetypes } from './galleryVaults';
 import { gasworksArchetypes } from './gasworks';
 import { ghostParkArchetypes } from './ghostPark';
 import { grandStepArchetypes } from './grandSteps';
+import { greatPendulumArchetypes } from './greatPendulum';
+import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
+import { hellMouthArchetypes } from './hellMouth';
 import { hologramCarpArchetypes } from './hologramCarp';
 import { homeHallwayArchetypes } from './homeHallway';
 import { hotelArchetypes } from './hotel';
@@ -87,6 +95,8 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
 import { openCabinArchetypes } from './openCabins';
+import { organWalkArchetypes } from './organWalk';
+import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
@@ -194,6 +204,16 @@ export const archetypes = dressed({
     ...stairInTheWoodsArchetypes,
     ...tiledWaveArchetypes,
     ...umbrellaRoofArchetypes,
+    ...fallenMirrorBallArchetypes,
+    ...hangingZigguratArchetypes,
+    ...greatPendulumArchetypes,
+    ...boringMachineArchetypes,
+    ...organWalkArchetypes,
+    ...hellMouthArchetypes,
+    ...buriedChurchArchetypes,
+    ...orreryArchetypes,
+    ...cloudLighthouseArchetypes,
+    ...balloonFieldArchetypes,
     ...wedgedCarriageArchetypes,
     ...fallenBellArchetypes,
     ...strandedShipArchetypes,

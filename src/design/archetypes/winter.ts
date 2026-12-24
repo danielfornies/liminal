@@ -148,7 +148,7 @@ export const bootPrints = (context: ChunkContext, trail: Trail | undefined): voi
 };
 
 /** Drifts the wind left lying, all running out the same way. */
-const drifts = (context: ChunkContext, count: number): void => {
+export const drifts = (context: ChunkContext, count: number): void => {
     const { random, size, placement } = context;
     for (let drift = 0; drift < count; drift++) {
         const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];

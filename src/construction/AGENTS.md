@@ -201,6 +201,9 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
 - `props/cubistFigures.ts`: people cut with a saw, all planes and sharp edges, a face seen from the front and the
   side at once. They are flat blocks, not sculptures, since surface nets round every edge. Draw them in
   `sawnStone`, whose grain is too faint to blur the planes.
+- `elements/carving.ts`: anything huge and hostile (a demon's head, a skeleton in a cave) is cut in hard planes with
+  `addCarving`: a list of stones, each the block its corners enclose, with `mirrored` halves and `splinter`s for teeth,
+  horns and spines. Smooth forms are for what means no harm.
 - `props/cubistRobots.ts`: robots welded in planes out of scrap, no limb the match of its fellow, one eye still lit.
   They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
