@@ -41,6 +41,7 @@ the save, physics, doors and unease.
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `huntingWolf.ts` | How the wolf that hunts comes on, stops when stared at, turns to stone and catches the player |
+| `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
@@ -820,7 +821,8 @@ drains as it nears (`followingDark.ts`, tuned in `uneaseConfig.dark`). It moves 
 If it catches them, all goes black for a few seconds with only their own breathing to hear. Then the light
 returns to the same room, and they can walk and open doors all the while. It swings round behind them as they
 turn a corner, and leaves by itself after `longest`. It comes only to someone walking under a roof, and draws off
-where they come out under the sky. It leaves nothing in the world.
+where they come out under the sky. It leaves nothing in the world. It never comes of itself before the player has seen
+it take the statue (§ The dark takes the statue).
 
 ### The wolf that hunts
 
@@ -866,7 +868,7 @@ mood of its own: it waits while one plays, but for the dark (§ The statue befor
   ahead, beside the opening the journey leaves the room by, and points through it. **It never lies**: with no
   way on known, it does not point.
 - **Where it breaks says how it was met** (`stateFound`, `construction/AGENTS.md` § The statue of the dreamer). Running
-  from it takes its body apart, a third more each time (`wearOf`). Staring at it opens its head. Walking past it, more
+  from it, or leaving it to the dark, takes its body apart, a third more each time (`wearOf`). Staring at it opens its head. Walking past it, more
   than once, leaves its waist missing. A kindness (`kindAnswers`) mends a step of each, and draws it together once
   nothing is left to mend. So the first answer already shows at its next coming, and nothing explains it.
 - **It is broken before it comes, and never changes while it stands**, as what the save remembers changes only as it
@@ -950,6 +952,33 @@ dark gains on whoever runs from it, with no word or sound.
 
 `App` passes plain facts between the two (`types/followingDark.ts`): `world/Unease.ts` and `world/DreamerStatue.ts`
 do not know each other. `?statue=warning` brings both within seconds, again and again, and works with `?zone=`.
+
+### The dark takes the statue
+
+Down a long lit hall, all goes black for a blink. As the light returns, someone in stone is running up the hall towards
+the player, looking back over a shoulder at lamps that die behind them. Another blink and they are nearer, stumbling.
+Another, and they are down on one knee, a hand held out. Then the dark has them. Two eyes open in it, and it comes on.
+
+This is how the dark that follows is first met, and each long walk should hold it once (`takenByDark.ts`, played out by
+`world/TakenByDark.ts`). It is due after about twenty minutes (`takenConfig.due`), and takes the first hall that fits
+after that, whatever its mood.
+
+- **What the player does decides it** (`answerToTaken`). Walk into the dark, and it draws off, and the statue stands there
+  with open arms, a step of it mended: `rescued`, a kind answer. Stand by until the dark leaves, and it is `left`, a step
+  more broken. Run, or be caught, and it is `fled`. Broken so, it has lost a hand, which may lie further on
+  (§ A piece of the statue).
+- **The dark is the same dark.** Once it has the statue, `Unease.follow` takes it on from where it stands, by the rules
+  above, but it counts among no `times`, teaches the dream nothing, and forgives a moment's more walking on (`grace`).
+- **Its eyes come with it**, nearer whenever the player looks away, or, watched, as they shut and open again. They are
+  larger and brighter than the statue's in a dim room (`takenConfig.eyes`), and the dark leaves their light alone.
+- **Nobody ever sees stone move.** It comes and moves only in the black of a blink, in the dark with its eyes shut, or out
+  of view. The blinks are more than a second apart, so nothing flickers.
+- **The hall** (`world/hallAhead.ts`) runs from the player the way they look, never from the hallway of home, roofed, clear and level for at least
+  `hall.from[0]` metres, with the statue in the light and nothing beside it to hide it. Looks for one are frequent and must
+  stay cheap: the likeliest reasons against it are tried first.
+- **It counts once they have seen it** (`taken`). An attempt nobody saw, or broken off by a pause, comes again further on.
+
+`?statue=taken` plays it within seconds in the first hall looked down, again and again, and works with `?zone=`.
 
 ### The empty place
 

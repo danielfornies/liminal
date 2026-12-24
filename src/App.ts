@@ -40,6 +40,7 @@ import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
+import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -123,6 +124,7 @@ import { placeAtDoor } from './world/doorPlaces';
 import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { HandInHand } from './world/HandInHand';
+import { type HallWorld, hallAhead } from './world/hallAhead';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
@@ -154,6 +156,7 @@ import {
     turnedToWayOn,
     type WayOn,
 } from './world/statuePlaces';
+import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
@@ -340,6 +343,10 @@ export class App {
     private readonly statueFigure: StatueFigure;
     private readonly statueEyes: StatueEyes;
     private readonly glassEyes: StatueEyes;
+    /** The dark taking the statue before the player's eyes, once in a world. */
+    private readonly taken: TakenByDark;
+    private readonly takenFigure: StatueFigure;
+    private readonly takenEyes: StatueEyes;
     /** The lamps that shine on the statue where it stands, among the chunks built then. */
     private litBy?: { standing: Standing; version: number; lamps: ReturnType<typeof lampsOn> };
     /** The one who stands in a looking-glass and nowhere else. */
@@ -529,6 +536,9 @@ export class App {
         this.tiredLamp = new TiredLamp(this.shared);
         this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
         this.statue = this.createStatue(options.statue);
+        this.takenEyes = new StatueEyes(this.shared, 0, takenConfig.eyes);
+        this.takenFigure = this.createStatueFigure(this.takenEyes);
+        this.taken = this.createTaken(options.statue);
         this.pieceFigure = this.createStatueFigure();
         this.lostPiece = this.createLostPiece(options.statue);
         this.inTheGlass = new InTheGlass(
@@ -735,6 +745,57 @@ export class App {
             this.layout.save.playSeconds ?? 0,
             trial,
         );
+    }
+
+    /** The dark taking the statue, down a hall the player looks along. */
+    private createTaken(trial?: StatueTrial): TakenByDark {
+        const world: HallWorld = {
+            ...this.statueWorld(),
+            isLit: (feet, least) => this.isLit(feet, least),
+        };
+        return new TakenByDark(
+            this.statueMemory,
+            {
+                prepare: (poses, stateOf) => this.takenFigure.prepare(poses, stateOf),
+                isReady: (pose, state) => this.takenFigure.isReady(pose, state),
+                findHall: (aside) => hallAhead(world, this.feet, this.player.yaw + aside),
+                floorNear: (at) => this.floorInSight(at),
+                isSeen: (standing) => this.seesTaken(standing),
+                couldBeSeen: (standing) => this.couldBeSeen(standing),
+                isNearView: (standing) =>
+                    this.takenFigure.nearView(this.camera, standing) && !this.isHiddenByWalls(standing.feet),
+                arrive: (pose, standing, state) => this.takenFigure.show(pose, standing, state),
+                leave: () => {
+                    this.takenFigure.hide();
+                    if (this.statueMemory.taken) this.statue.rest();
+                },
+                clunk: ({ feet: [x, , z] }) => this.hearLampDie([x, z]),
+                sigh: ({ feet: [x, , z] }) => this.audio.sigh(this.placeSound([x, z])),
+                hush: (level, seconds) => this.audio.hush(level, seconds),
+                follow: (dark) => this.unease.follow(dark),
+            },
+            this.layout.save.playSeconds ?? 0,
+            trial?.where === 'taken',
+        );
+    }
+
+    /** Whether the player sees the statue the dark is after, however far down the hall. */
+    private seesTaken(standing: Standing): boolean {
+        const { x, z } = this.camera.position;
+        const [sx, sy, sz] = standing.feet;
+        return (
+            this.takenFigure.offCentre(this.camera, standing) !== undefined && this.inSight([x, z], [sx, sz], sy, 0.12)
+        );
+    }
+
+    /** The floor at a point on the player's level, where a body fits and nothing hides it from them. */
+    private floorInSight(at: Vec2): Vec3 | undefined {
+        const [x, y, z] = this.feet;
+        const { height, water } = this.physics.floorAt(at, y);
+        if (water || Math.abs(height - y) > 0.5 || this.physics.isAnyBlocked([at], height, undefined, 0.35))
+            return undefined;
+
+        return this.inSight([x, z], at, y, 0.12) ? [at[0], height, at[1]] : undefined;
     }
 
     /** Somewhere out of view for the statue to stand that means something to the player, if there is any now. */
@@ -1112,8 +1173,9 @@ export class App {
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
         const breathing = this.input.locked && !this.player.isUnderwater;
-        const { blackout = 0, eyesOpen = 1 } = this.uneaseEffects;
-        const caught = blackout > 0.5 || eyesOpen < 0.5 ? uneaseConfig.dark.breathlessness : 0;
+        const { blackout = 0, eyesOpen = 1, dark } = this.uneaseEffects;
+        const isCaught = (dark?.state === 'caught' && blackout > 0.5) || eyesOpen < 0.5;
+        const caught = isCaught ? uneaseConfig.dark.breathlessness : 0;
         this.audio.breathe(breathing ? Math.max(this.player.stamina.breathlessness, caught) : 0);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
@@ -1132,7 +1194,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.wolfFigure.version}:${this.indoorsShown}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.wolfFigure.version}:${this.indoorsShown}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -1238,9 +1300,9 @@ export class App {
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
             // A room's sheen is kept, and the statue, its pieces and the wolf are not.
-            this.statueFigure.without(() =>
-                this.pieceFigure.without(() => this.wolfFigure.without(() => this.tiredLamp.without(draw))),
-            );
+            const others = () => this.wolfFigure.without(() => this.tiredLamp.without(draw));
+            const drawn = () => this.pieceFigure.without(others);
+            this.statueFigure.without(() => this.takenFigure.without(drawn));
         });
         this.lightSpots();
         this.shared.u_contactStrength.value = contact;
@@ -1834,6 +1896,7 @@ export class App {
             speed: Math.hypot(...velocity),
         });
         const { eyesOpen: eyesBefore } = this.uneaseEffects;
+        const roofed = zones[record.zone].enclosure === 'indoor' && this.atmosphere.open < 0.3;
         this.uneaseEffects = this.unease.update({
             deltaSeconds,
             place: chunkKey(here),
@@ -1848,15 +1911,48 @@ export class App {
             yaw: this.player.yaw,
             position,
             velocity,
-            roofed: zones[record.zone].enclosure === 'indoor' && this.atmosphere.open < 0.3,
+            roofed,
+            darkWaits: mayBeTaken(this.statueMemory),
             wolvesBehind: this.standingWolves.behind,
             fleeing: fleeingOf(this.dreamer),
             warned: this.statue.warns,
         });
         const { eyesOpen } = this.uneaseEffects;
         if (eyesOpen !== eyesBefore) this.eyes.opennessAfterBlow = eyesOpen ?? 1;
+        this.takeStatue(deltaSeconds, position, roofed);
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
+    }
+
+    /** Lets the dark take the statue down a hall, and shows what that does to the picture. */
+    private takeStatue(deltaSeconds: number, position: Vec2, roofed: boolean): void {
+        const { statue, unease } = this.options;
+        const { dark, front, blackout = 0 } = this.uneaseEffects;
+        const elsewhere = this.statue.standing !== undefined || this.inTheGlass.standsIn !== undefined;
+        const trying = unease !== undefined || (statue && statue.where !== 'taken');
+        const effects = this.taken.update({
+            deltaSeconds,
+            active: this.outInTheDream,
+            busy:
+                !roofed ||
+                !!trying ||
+                elsewhere ||
+                this.nearExit ||
+                this.unease.playing !== undefined ||
+                this.repose !== undefined ||
+                this.holdsUnease,
+            position,
+            running: this.player.speed > dreamerConfig.rushingSpeed,
+            dark,
+            front,
+        });
+        this.uneaseEffects = {
+            ...this.uneaseEffects,
+            front: effects.front ?? front,
+            blackout: Math.max(blackout, effects.blackout),
+        };
+        const { stands, opensEyes } = this.taken;
+        if (stands) this.takenEyes.update(deltaSeconds, 0, this.camera.position, !opensEyes);
     }
 
     /** How the player has moved over the ground since the last frame, however hard they push at a wall. */
@@ -1975,8 +2071,9 @@ export class App {
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: this.unease.playing !== undefined || inGlass || this.shelter.within,
-            dark: this.uneaseEffects.dark,
+            busy: this.unease.playing !== undefined || inGlass || this.shelter.within || this.taken.plays,
+            // The dark that has it already is none it could warn of.
+            dark: this.taken.plays ? undefined : this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
             nearExit: this.nearExit,
             position,
@@ -1994,7 +2091,7 @@ export class App {
         this.lostPiece.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: standing !== undefined || this.unease.playing !== undefined || inGlass,
+            busy: standing !== undefined || this.unease.playing !== undefined || inGlass || this.taken.plays,
             feet: this.feet,
             moving: this.player.speed > 0.4,
         });
@@ -2011,6 +2108,29 @@ export class App {
         if (this.litBy?.standing !== standing || this.litBy.version !== version)
             this.litBy = { standing, version, lamps: this.lampsShiningOn(face, y) };
         return this.lightAt(face, this.litBy.lamps);
+    }
+
+    /**
+     * Whether lamps, and not the day, light the face of someone standing at `feet` at least so brightly. It asks of the strongest lamps first
+     * whether anything stands before them, and of no more than it must.
+     */
+    private isLit([x, y, z]: Vec3, least: number): boolean {
+        const face: Vec3 = [x, y + 1.6, z];
+        const { exposure } = zones[this.zoneAt([x, z])].atmosphere;
+        const burning = this.lampsAround([x, z]).fixtures.filter(({ fixture }) => !fixture.fill);
+        const lamps = lampsOn(face, burning, () => true)
+            .map((lamp) => ({ lamp, light: lampLight([lamp], this.seconds, (at) => this.powerAt(at)) * exposure }))
+            .sort((a, b) => b.light - a.light);
+        let light = 0;
+        let left = lamps.reduce((sum, each) => sum + each.light, 0);
+        for (const each of lamps) {
+            if (light >= least || light + left < least) break;
+
+            left -= each.light;
+            const [lampX, , lampZ] = each.lamp.fixture.position;
+            if (this.inSight([x, z], [lampX, lampZ], y)) light += each.light;
+        }
+        return light >= least;
     }
 
     /** The lamps whose light falls on a point over a floor at `floor`. */
@@ -2091,9 +2211,9 @@ export class App {
         return this.repose?.rest.kind === 'hold' && !this.repose.rising;
     }
 
-    /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, or they are in a cabin. */
+    /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, the dark is taking it, or they are in a cabin. */
     private get holdsUnease(): boolean {
-        return this.company.holds || this.handInHand.holds || this.shelter.within;
+        return this.company.holds || this.handInHand.holds || this.shelter.within || this.taken.plays;
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */
@@ -2169,7 +2289,7 @@ export class App {
      * and, where the player may come to sit beside it, its knees.
      */
     private statueColliders(): Collider[] {
-        const standing = this.statue?.standing;
+        const standing = this.statue?.standing ?? this.taken?.stands;
         if (!standing || (standing.seat && !standing.seat.free)) return [];
 
         const [x, bottom, z] = standing.feet;

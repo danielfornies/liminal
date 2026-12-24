@@ -1,7 +1,7 @@
 import { worldConfig } from '../design/worldConfig';
-import { closestOnSegment, distanceBetween, pointInPolygon } from '../shared/geometry';
+import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
-import { rectContains } from '../shared/rect';
+import { expandRect, rectContains, rectsOverlap } from '../shared/rect';
 import type { ChunkContents } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
@@ -165,10 +165,13 @@ export class WorldPhysics {
      */
     isAnyBlocked(points: readonly Vec2[], feet: number, height?: number, radius = 0.02): boolean {
         if (!points.length) return false;
+
+        // Most of what stands around is nowhere near the points, which a look down a hall asks of dozens of.
+        const near = expandRect(boundsOf(points), radius);
         const colliders = [
             ...this.chunks.around(points[0]).flatMap((chunk) => chunk.colliders),
             ...(this.chunks.moving?.(points[0]) ?? []),
-        ].filter((collider) => blocksBodyAt(collider, feet, height));
+        ].filter((collider) => blocksBodyAt(collider, feet, height) && rectsOverlap(colliderBounds(collider), near));
         return points.some((point) => colliders.some((collider) => pushOut(point, radius, collider) !== null));
     }
 

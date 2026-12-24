@@ -685,6 +685,7 @@ none of its poses are among those the world's own statues pick from (`figures.ts
 - **Which way to turn it.** It faces +z. `pointing` points to its own right, towards -x, so turn the whole
   statue to aim it. `lookingBack` and `facingWall` are meant to be met from behind, and `facingWall` lays its
   hands on a wall about 0.36 m in front of its origin. `sitting` and `grieving` need a seat about 0.45 m high.
+  `fleeing`, `stumbling` and `reaching` are the only poses caught in flight, for the dark that takes it.
   `atDoorRight` and `atDoorLeft`, one the other mirrored, have a hand on a handle beside them, where `doorHandAt` in
   `world/doorPlaces.ts` says.
 - **Stones** (`stone.ts`) are convex blocks. `stoneOf` takes the points round one and runs its small planes together

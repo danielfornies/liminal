@@ -208,6 +208,13 @@ const postures: Record<StatueAnswer | 'first' | 'hounded', readonly Posture[]> =
     heeded: [{ pose: 'embracing' }],
     joined: [{ pose: 'embracing' }],
     held: [{ pose: 'embracing' }],
+    rescued: [{ pose: 'embracing' }],
+    left: [
+        { pose: 'grieving' },
+        { pose: 'crouching' },
+        { pose: 'holdingItself', within: 8 },
+        { pose: 'bowed', within: 8 },
+    ],
 };
 
 const nearest = statueConfig.distances.length - 1;
@@ -272,9 +279,9 @@ export const mayOffer = ({ behind, ahead, offered, last, answers }: StatueMemory
     behind + ahead >= statueConfig.hand.met && !offered && !answers?.held && last !== 'heeded' && last !== 'joined';
 
 /** The answers it takes as being followed, so that it goes on ahead. */
-const trusting: ReadonlySet<StatueAnswer | undefined> = new Set(['approached', 'heeded', 'joined', 'held']);
+const trusting: ReadonlySet<StatueAnswer | undefined> = new Set(['approached', 'heeded', 'joined', 'held', 'rescued']);
 
-/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked, sat down beside it or took its hand, else behind them, until it has been seen there enough, or for the last time. */
+/** Where it comes next: ahead of someone who last walked up to it, stopped when it asked, sat down beside it, took its hand or fetched it out of the dark, else behind them, until it has been seen there enough, or for the last time. */
 export const comesNext = ({ last, ahead, behind, unburdened }: StatueMemory): 'ahead' | 'behind' | undefined => {
     if (unburdened) return undefined;
     if (trusting.has(last) && ahead < statueConfig.times.ahead) return 'ahead';
@@ -310,7 +317,15 @@ export const homecomings = {
 export type Homecoming = keyof typeof homecomings;
 
 /** The answers that make peace with it. */
-const kindAnswers: readonly StatueAnswer[] = ['approached', 'heeded', 'joined', 'held', 'rested', 'gathered'];
+const kindAnswers: readonly StatueAnswer[] = [
+    'approached',
+    'heeded',
+    'joined',
+    'held',
+    'rescued',
+    'rested',
+    'gathered',
+];
 
 const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((kind) => kind === answer);
 
@@ -325,19 +340,20 @@ const flightsToWear = 3;
 
 /**
  * How worn it is found, which is how far its pieces have slid apart, from 0 to 1 in thirds: a third more for each time
- * they ran from it, a third less for each kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
+ * they ran from it or left it to the dark, a third less for each kindness. Flights past the last third count only until they do anything else, so that the first kindness shows.
  * The last time they find it whole, whatever it had been through, so only running from it even then wears it.
  */
 export const wearOf = ({ last, answers = {}, unburdened }: StatueMemory): number => {
     if (unburdened) return last === 'fled' ? 1 / flightsToWear : 0;
 
-    const { fled = 0 } = answers;
-    const flights = last === 'fled' ? fled : Math.min(fled, flightsToWear);
+    const { fled = 0, left = 0 } = answers;
+    const hurts = fled + left;
+    const flights = last === 'fled' || last === 'left' ? hurts : Math.min(hurts, flightsToWear);
     return clamp(flights - kindnessOf(answers), 0, flightsToWear) / flightsToWear;
 };
 
 /**
- * How it is found, which says how it was met. Running from it takes its body apart (see {@link wearOf}), staring at it
+ * How it is found, which says how it was met. Running from it, or leaving it to the dark, takes its body apart (see {@link wearOf}), staring at it
  * opens its head, and walking past it time after time leaves part of it missing. A kindness mends a step of each, and
  * once nothing is left to mend, draws it together. The last time, its coat put off, it is whole whatever it had been
  * through.
@@ -373,32 +389,42 @@ export const isEstranged = ({ behind, ahead, last, answers = {} }: StatueMemory)
     behind + ahead >= statueConfig.estranged.found && (answers.fled ?? 0) > kindnessOf(answers) && !isKind(last);
 
 /**
- * Whether the dreamer made peace with it: met it more than once, its raised palm counted, and were kind the last
+ * Whether the dreamer made peace with it: met it more than once, its raised palm and the dark taking it counted, and were kind the last
  * time, or more often than they fled. Either alone rules out {@link isEstranged}, so nobody is ever both.
  */
-export const hasMadePeace = ({ behind, ahead, warned, last, answers = {} }: StatueMemory): boolean =>
-    behind + ahead + (warned ? 1 : 0) >= statueConfig.parting.met &&
+export const hasMadePeace = ({ behind, ahead, warned, taken, last, answers = {} }: StatueMemory): boolean =>
+    behind + ahead + (warned ? 1 : 0) + (taken ? 1 : 0) >= statueConfig.parting.met &&
     (isKind(last) || kindnessOf(answers) > (answers.fled ?? 0));
 
 /** Whether it is to be met for the last time, by someone `nearExit`, in place of any other coming. */
 export const isPartingDue = (memory: StatueMemory, nearExit: boolean): boolean =>
     nearExit && !memory.unburdened && hasMadePeace(memory);
 
-/** Remembers how the dreamer answered it: nearer next time if they fled, back at the far end if they trusted it. */
-export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {
+/** What it remembers once the dreamer has answered it: nearer next time if they fled, back at the far end if they trusted it. */
+export const afterAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): StatueMemory => {
     const steps: Record<StatueAnswer, number> = {
         fled: 1,
         approached: -nearest,
         heeded: -nearest,
         joined: -nearest,
         held: -nearest,
+        rescued: -nearest,
         rested: -1,
         gathered: -1,
         stared: 0,
         passed: 0,
+        left: 0,
     };
-    memory.nearness = Math.max(0, Math.min(nearest, memory.nearness + steps[answer]));
-    memory.last = answer;
-    memory.answers = { ...memory.answers, [answer]: (memory.answers?.[answer] ?? 0) + 1 };
-    memory.pose = pose;
+    return {
+        ...memory,
+        nearness: Math.max(0, Math.min(nearest, memory.nearness + steps[answer])),
+        last: answer,
+        answers: { ...memory.answers, [answer]: (memory.answers?.[answer] ?? 0) + 1 },
+        pose,
+    };
+};
+
+/** Has it remember how the dreamer answered it (see {@link afterAnswer}). */
+export const rememberAnswer = (memory: StatueMemory, answer: StatueAnswer, pose: DreamerPose): void => {
+    Object.assign(memory, afterAnswer(memory, answer, pose));
 };

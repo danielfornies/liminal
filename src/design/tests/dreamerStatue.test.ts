@@ -121,7 +121,8 @@ describe('how worn the statue is found', () => {
     });
 
     test('always shows a flight or a kindness that it has room to show, whatever came before', () => {
-        const kind = new Set<StatueAnswer>(['approached', 'heeded', 'rested']);
+        const kind = new Set<StatueAnswer>(['approached', 'heeded', 'rescued', 'rested']);
+        const hurtful = new Set<StatueAnswer>(['fled', 'left']);
         const walks = (length: number): StatueAnswer[][] =>
             length ? walks(length - 1).flatMap((walk) => statueAnswers.map((answer) => [...walk, answer])) : [[]];
         for (const walk of walks(5)) {
@@ -129,8 +130,13 @@ describe('how worn the statue is found', () => {
             const [before, after] = worn.slice(-2);
             const last = walk[walk.length - 1];
             if (kind.has(last)) expect(after).toBeLessThanOrEqual(Math.max(0, before - 1));
-            else if (last !== 'fled') expect(after).toBeLessThanOrEqual(before);
+            else if (!hurtful.has(last)) expect(after).toBeLessThanOrEqual(before);
         }
+    });
+
+    test('is a third more for one left to the dark, and a third less for one fetched out of it', () => {
+        expect(thirds('left', 'fled', 'rescued')).toEqual([1, 2, 1]);
+        expect(comesNext(answered('rescued'))).toBe('ahead');
     });
 
     test('is not at all for a walk begun before the answers were counted', () => {

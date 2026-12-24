@@ -1,7 +1,9 @@
 import { worldConfig } from '../../design/worldConfig';
+import { SeededRandom } from '../../shared/random';
 import type { ChunkContents } from '../../types/chunk';
+import type { Vec2 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
-import { blocksBodyAt, chooseFloorRegion, regionHeight, WorldPhysics } from '../WorldPhysics';
+import { blocksBodyAt, chooseFloorRegion, pushOut, regionHeight, WorldPhysics } from '../WorldPhysics';
 
 const slab = (height: number): FloorRegion => ({ x0: 0, z0: 0, x1: 4, z1: 4, height, water: false });
 
@@ -60,5 +62,34 @@ describe('crouching', () => {
         expect(physics.hasHeadroom([2, 0.6], 0.3, 0)).toBe(false);
         expect(physics.hasHeadroom([2, 1.6], 0.3, 0)).toBe(true);
         expect(physics.resolveCircle([2, 0.6], 0.3, 0, worldConfig.crouch.bodyHeight)).toEqual([2, 0.6]);
+    });
+});
+
+describe('looking along a line', () => {
+    test('finds the same in the way as asking every point of every collider', () => {
+        const random = new SeededRandom(5);
+        const at = (): Vec2 => [random.range(0, 16), random.range(0, 16)];
+        const colliderAt = ([x, z]: Vec2): Collider =>
+            random.pick<Collider>([
+                { shape: 'box', x0: x, z0: z, x1: x + random.range(0.1, 2), z1: z + random.range(0.1, 2) },
+                { shape: 'circle', center: [x, z], radius: random.range(0.1, 0.8) },
+                { shape: 'segment', from: [x, z], to: at(), radius: 0.1 },
+                { shape: 'polygon', points: [[x, z], at(), at()] },
+            ]);
+        const found = Array.from({ length: 600 }, () => {
+            const colliders = Array.from({ length: 3 }, () => colliderAt(at()));
+            const chunk = { colliders } as unknown as ChunkContents;
+            const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
+            const [from, to] = [at(), at()];
+            const points = Array.from({ length: 12 }, (_, index): Vec2 => {
+                const share = index / 11;
+                return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+            });
+            const radius = random.pick([0.02, 0.12, 0.4]);
+            const isBlocked = points.some((point) => colliders.some((each) => pushOut(point, radius, each) !== null));
+            expect(physics.isAnyBlocked(points, 0, undefined, radius)).toBe(isBlocked);
+            return isBlocked;
+        });
+        expect(new Set(found).size).toBe(2);
     });
 });

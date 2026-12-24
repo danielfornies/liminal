@@ -884,6 +884,7 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
     private readonly lava?: LavaFlow;
     private readonly afar: boolean;
     private readonly ontoBedroom: boolean;
+    private readonly shinesInTheDark: boolean;
 
     constructor(
         private readonly shared: SharedUniforms,
@@ -894,12 +895,15 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
             lava,
             afar = false,
             ontoBedroom = false,
+            shinesInTheDark = false,
         }: {
             fan?: boolean;
             motion?: Motion;
             lava?: LavaFlow;
             afar?: boolean;
             ontoBedroom?: boolean;
+            /** Whether the dark that follows leaves its light alone. */
+            shinesInTheDark?: boolean;
         } = {},
     ) {
         super(parameters);
@@ -908,11 +912,12 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
         this.lava = lava;
         this.afar = afar;
         this.ontoBedroom = ontoBedroom;
+        this.shinesInTheDark = shinesInTheDark;
         this.positionNode = movedPosition(shared, motion);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.motion}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}:${this.ontoBedroom ? 'ontoBedroom' : ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.motion}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}:${this.ontoBedroom ? 'ontoBedroom' : ''}:${this.shinesInTheDark ? 'shinesInTheDark' : ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
@@ -944,6 +949,9 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
     setupOutput(builder: NodeBuilder, outputNode: Node): Node {
         const output = nodeOf<'vec4'>(outputNode, 'The glow');
         const glow = output.rgb.mul(leftByTiredLamp(this.shared, positionWorld));
-        return super.setupOutput(builder, vec4(applyAtmosphericFog(this.shared, glow, positionWorld), output.a));
+        return super.setupOutput(
+            builder,
+            vec4(applyAtmosphericFog(this.shared, glow, positionWorld, this.shinesInTheDark), output.a),
+        );
     }
 }

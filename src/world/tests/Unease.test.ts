@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
+import { darkBehind } from '../../design/followingDark';
 import { huntBegun, overAfter, wolfConfig } from '../../design/huntingWolf';
 import { moodConfig } from '../../design/moods';
 import type { LearntReactions } from '../../design/reactions';
@@ -72,6 +73,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     wolvesBehind: [],
     fleeing: 0,
     warned: false,
+    darkWaits: false,
     ...state,
 });
 
@@ -260,6 +262,28 @@ describe('Unease', () => {
         expect(dark.update(frame()).dark).toEqual({ state: 'coming', noticedIn: 0 });
         run(dark, uneaseConfig.dark.patienceWarned + 0.2, { moving: false, velocity: [0, 0], warned: true });
         expect(dark.update(frame({ moving: false, velocity: [0, 0] })).dark?.state).toBe('withdrawing');
+    });
+
+    test('keeps the dark away until it was seen taking the statue', () => {
+        const counts: UneaseCounts = {};
+        run(new Unease(recorder().hooks, { counts }), 6000, { mood: 'menacing', darkWaits: true });
+        expect(counts.dark).toBeUndefined();
+        run(new Unease(recorder().hooks, { counts }), 6000, { mood: 'menacing' });
+        expect(counts.dark).toBeGreaterThan(0);
+    });
+
+    test('has the dark go on from where it stands, there in full at once, and driven off by walking into it', () => {
+        const [counts, reactions]: [UneaseCounts, LearntReactions] = [{}, {}];
+        const unease = new Unease(recorder().hooks, { counts, reactions });
+        const dark = { ...darkBehind([0, 1]), gap: 4 };
+        unease.follow(dark);
+        expect(unease.update(frame({ moving: false, velocity: [0, 0] })).front).toMatchObject({ strength: 1 });
+        const towards = { velocity: [0, -1.5] as [number, number] };
+        run(unease, uneaseConfig.dark.faced + 0.1, towards);
+        expect(unease.update(frame(towards)).dark).toMatchObject({ state: 'withdrawing', faced: true });
+        run(unease, 15);
+        expect(unease.playing).toBeUndefined();
+        expect({ counts, reactions }).toEqual({ counts: {}, reactions: {} });
     });
 
     test('learns nothing of the dark from someone who stops before a raised palm', () => {

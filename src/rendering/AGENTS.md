@@ -321,9 +321,11 @@ The dark that follows the player (`design/AGENTS.md` § The dark that follows) i
   light field, daylight, reflections and glowing lamps all go dark together;
 - **whatever is drawn without that haze calls `leftByDark` itself**, as beams, volumes, particles and the sky do;
 - it is always in the shaders, at strength 0, so none compiles as it comes;
+- **only the statue's eyes shine through it** (`shinesInTheDark` on `HazedMaterial`), dimmed by the haze alone;
 - the rooms' sheens are captured without it, since a capture is kept (`App.lampsFrom`).
 
-Caught, the picture goes black in the grade (`blackout`).
+Caught, the picture goes black in the grade (`blackout`), as it does for each blink in which the statue moves while the dark
+comes for it (`world/TakenByDark.ts`).
 
 One lamp may be dim near the bench where the statue keeps a place (`TiredLamp.ts`, `design/AGENTS.md` § The empty
 place). `u_tiredLamp` says where its light is and how much is left of it, and only glowing things read it
