@@ -83,6 +83,7 @@ import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
+import { tunnelArchetypes } from './tunnels';
 import { winterArchetypes } from './winter';
 import { winterWildArchetypes } from './winterWilds';
 
@@ -127,12 +128,14 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                         standTurnedCrowd(context);
                         return;
                     }
-                    raiseDais(context);
-                    dressRoom(context);
-                    letBeastIn(context);
-                    leaveThingsBehind(context);
-                    coverGround(context);
-                    overgrowRoom(context);
+                    context.underLining(() => {
+                        raiseDais(context);
+                        dressRoom(context);
+                        letBeastIn(context);
+                        leaveThingsBehind(context);
+                        coverGround(context);
+                        overgrowRoom(context);
+                    });
                 },
             },
         ]),
@@ -181,6 +184,7 @@ export const archetypes = dressed({
     ...surrealArchetypes,
     ...burrowArchetypes,
     ...sweepArchetypes,
+    ...tunnelArchetypes,
     ...levelArchetypes,
     ...grandStepArchetypes,
     ...exitArchetypes,

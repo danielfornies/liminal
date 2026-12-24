@@ -296,6 +296,10 @@ export class ChunkContext {
     /** Where each stair cut into the walls to a raised opening, by the opening's side, is stepped onto. */
     readonly stairFeet: Partial<Record<Side, Vec2>> = {};
     readonly ceilingHoles: Rect[] = [];
+    /** The crown of the tunnel bored through the chunk, under which whatever goes into the room later must fit. */
+    liningCrown?: number;
+    /** Set by a room that runs pipes and cables along its own ceiling, so no straight runs are hung across it. */
+    fitsItsCeiling = false;
     /**
      * Floor that must stay walkable whatever is placed later, even what is set down by checking the floor
      * rather than claiming it, such as furniture adrift in a pool: the way through a narrow passage.
@@ -405,12 +409,19 @@ export class ChunkContext {
 
     /** Runs `build` with the ceiling at `height`, so that fixtures made in it hang from a soffit lower than the room's ceiling. */
     underSoffit(height: number, build: () => void): void {
+        const over = this.soffitHeight;
         this.soffitHeight = height;
         try {
             build();
         } finally {
-            this.soffitHeight = undefined;
+            this.soffitHeight = over;
         }
+    }
+
+    /** Runs `build` under the lining of the tunnel bored through the chunk, if one is (see {@link liningCrown}). */
+    underLining(build: () => void): void {
+        if (this.liningCrown === undefined) build();
+        else this.underSoffit(this.liningCrown, build);
     }
 
     /**

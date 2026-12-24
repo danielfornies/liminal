@@ -19,7 +19,7 @@ directory holds the pieces it is made from.
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts`, `perimeter.ts` | The room's shell, its openings, its softened corners, its coves and leaning walls, and the sweep of a profile round the room |
 | `beamWalls.ts` | Where the walls inside a chunk stop its sunbeams |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings, the small fixings props are finished with |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, tunnels, soft furnishings, the small fixings props are finished with |
 | `props/` | Furniture and objects, one file per kind of place |
 | `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
@@ -296,8 +296,8 @@ levels:
 
 - `ramps.ts`: helical ramps whose turns pass over one another, and straight sloping flights and landings
   for a square ramp well.
-- `ceilingPlant.ts`: what hangs under a ceiling on rods: rectangular and round ducts, jet fans, cable trays
-  and sprinkler lines.
+- `ceilingPlant.ts`: what hangs under a ceiling on rods: rectangular and round ducts, jet fans, cable trays,
+  sprinkler lines, bundles of pipes, conduits and loose wiring.
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
   Its walls stop a body in short stretches, so a way may cross over or under a long slide.
@@ -360,6 +360,12 @@ levels:
   line on a 20 cm grid, shaded smooth along curves and broken sharp at corners, so any curve or angle comes
   out clean. Out of doors the mass is roofed and windowed as blocks of buildings (`windowsAlong`), and where
   an edge stands open it shows the neighbour a face of its own.
+- `tunnel.ts`: the same way lined to a cross-section instead of walled square (`buildTunnel`). The section
+  (`tunnelSections.ts`) is points of `[metres in from the way's side, height]`, and how deep a spot lies in the way
+  says where on it the lining is, so it follows any bend or fork without a gap, and domes up over a hall. A tunnel
+  opens in the back of a square porch inside each doorway, which leaves the door room to swing.
+- `tunnelFittings.ts`: pipes, cables, trays and handrails that follow a lining round its bends (`runAlong`), and the
+  ribs and rings of light round a tunnel (`addHoop`). `squareLining` lets the same runs follow a square way.
 - `backlit.ts`: glass the sun shines through from somewhere unseen, on edge walls (`addBacklitWindow`,
   `letDaylightIn`), on any wall line (`addBacklitPanel`) and overhead (`addBacklitCeiling`). Each pane lights
   the room in front of it with daylight fill and marks it daylit.

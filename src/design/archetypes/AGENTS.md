@@ -708,6 +708,28 @@ floor for an oddity (`holdsOddities: false`): the school's bending corridor, the
 sewers' tunnel, the night pools' corridor, the club's black corridor, its crush, circle and queue, and the
 catacombs' burial passage.
 
+Where a place would really have them, pipes, trays and cables run along the way under its ceiling and bend with it
+(`runs`): the service corridors, concrete halls, car park, sewers, megastructure and club. They draw from a stream
+of their own, and the room then hangs no straight runs across itself (`fitsItsCeiling`).
+
+## Tunnels
+
+Some ways are bored rather than walled (`tunnels.ts`): laid out like the ways that bend, but lined to a round,
+vaulted or pointed section by `construction/elements/tunnel.ts`. **Only a place that would really have a tunnel gets
+one.** Most zones have none.
+
+- **Fully round, as wide as a metro's**: the concrete halls' bore, ribbed and lit by failing tubes; the
+  megastructure's, ringed with ribs and hoops of cold light; the neon rain's, under the megablocks, ringed with
+  pink and cyan neon.
+- **Vaulted**: a service tunnel full of pipes, the car park's road tunnel with jet fans under its crown, a brick
+  railway arch off the alleys, and the catacombs' burial passage.
+- **Egg-shaped or round and narrower**: the brick sewer with water down its middle, a tiled subway under the street,
+  and a white tunnel in the poolrooms.
+- **Pointed**: the cathedral's ribbed passage.
+
+A tunnel's `TunnelStyle` names its sections, its lamps, the hoops that ring it and the runs along its lining. Whatever
+goes into the room later fits under its crown (`ChunkContext.liningCrown`).
+
 ## Rooms on more than one level
 
 - **Climbing.** The lower room climbs where the rise is at most `maximumRise`. The opening sits high in its

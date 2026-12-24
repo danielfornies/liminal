@@ -1,7 +1,15 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addBulb, addPendant, ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
-import { buildSweep, type Swept, type WayField, wallNormal, windowsAlong } from '../../construction/elements/sweep';
+import {
+    buildSweep,
+    rememberedField,
+    type Swept,
+    type WayField,
+    wallNormal,
+    windowsAlong,
+} from '../../construction/elements/sweep';
+import { type LiningRun, runAlong, squareLining } from '../../construction/elements/tunnelFittings';
 import { addBoneStack, addCandleLedge, addSkullShelf } from '../../construction/props/catacombProps';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addFlushLight } from '../../construction/props/grandProps';
@@ -11,7 +19,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { abstractPaintingSubjects, classicPaintingSubjects } from '../../materials/textures/paintingTexture';
 import { boundsOf } from '../../shared/geometry';
 import { clamp, smoothstep } from '../../shared/math';
-import { hash, hashUnit } from '../../shared/random';
+import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -30,19 +38,19 @@ import { fixtureState } from './recipes';
  */
 
 /** How the way runs: in curves, straight on the slant with mitred bends, or round a core. */
-type WayForm = 'curve' | 'angled' | 'round';
+export type WayForm = 'curve' | 'angled' | 'round';
 
 /**
  * The lamps along the way: fittings on the ceiling over its middle, street lamps or bulbs fixed on its walls,
  * or none where daylight comes in.
  */
-type Lamp = 'tube' | 'troffer' | 'pendant' | 'flush' | 'bulb' | 'street' | 'wallBulb' | 'none';
+export type Lamp = 'tube' | 'troffer' | 'pendant' | 'flush' | 'bulb' | 'street' | 'wallBulb' | 'none';
 
 /**
  * What lines the way's walls besides its lamps: paintings hung along a gallery, banks of lockers down a school
  * corridor, or bones stacked and shelved in a catacomb between ledges of candles, its only light.
  */
-type WallDressing = 'paintings' | 'lockers' | 'bones';
+export type WallDressing = 'paintings' | 'lockers' | 'bones';
 
 /** How a zone sweeps its ways: their forms and odds, how wide they run, and how they are lit. */
 type SweepStyle = {
@@ -57,6 +65,8 @@ type SweepStyle = {
     /** The bulbs' glow, where the lamp is a bulb. */
     bulb?: MaterialKey;
     dressing?: WallDressing;
+    /** Pipes and cables bending with the way along its walls and ceiling, which stands `height` metres up. */
+    runs?: (random: SeededRandom, height: number) => readonly LiningRun[];
 };
 
 /** An opening the way leads to: where it meets the border, the way in, and how far either side it reaches. */
@@ -107,18 +117,21 @@ export const tubeField = (points: readonly Vec2[], halves: readonly number[]): W
         let best = Number.POSITIVE_INFINITY;
         for (let i = 0; i + 1 < points.length; i++) {
             const [a, b] = [points[i], points[i + 1]];
-            const along: Vec2 = [b[0] - a[0], b[1] - a[1]];
-            const length = dot(along, along) || 1;
-            const t = clamp(dot([point[0] - a[0], point[1] - a[1]], along) / length, 0, 1);
-            const distance = Math.hypot(point[0] - a[0] - along[0] * t, point[1] - a[1] - along[1] * t);
+            const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+            const [x, z] = [point[0] - a[0], point[1] - a[1]];
+            const t = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1), 0, 1);
+            const distance = Math.hypot(x - dx * t, z - dz * t);
             best = Math.min(best, distance - (halves[i] + (halves[i + 1] - halves[i]) * t));
         }
         return best;
     };
 };
 
-/** A way along `points`, `half` either side, straight between them and mitred where it turns. */
-export const mitredField = (points: readonly Vec2[], half: number): WayField => {
+/**
+ * A way along `points`, `half` either side, straight between them and mitred where it turns. With `gauged`,
+ * distances inside it are true to its middle even at the bends, as a tunnel's section needs.
+ */
+export const mitredField = (points: readonly Vec2[], half: number, gauged = false): WayField => {
     const directions = points.slice(1).map((point, i) => unit([point[0] - points[i][0], point[1] - points[i][1]]));
     const runs = directions.map((direction, i) => ({
         from: points[i],
@@ -132,10 +145,9 @@ export const mitredField = (points: readonly Vec2[], half: number): WayField => 
         for (const { from, to, across, start, end } of runs) {
             const fromHere: Vec2 = [point[0] - from[0], point[1] - from[1]];
             const toHere: Vec2 = [point[0] - to[0], point[1] - to[1]];
-            best = Math.min(
-                best,
-                Math.max(Math.abs(dot(fromHere, across)) - half, -dot(fromHere, start), dot(toHere, end)),
-            );
+            const aside = Math.abs(dot(fromHere, across)) - half;
+            const past = Math.max(-dot(fromHere, start), dot(toHere, end));
+            best = Math.min(best, gauged && past <= 0 ? aside : Math.max(aside, past));
         }
         return best;
     };
@@ -259,6 +271,15 @@ export const keptIn = ([x, z]: Vec2, half: number): Vec2 => {
     return [clamp(x, margin, size - margin), clamp(z, margin, size - margin)];
 };
 
+/**
+ * How a way is laid through a chunk: `half` metres either side of its middle. A `bored` way keeps that width from
+ * end to end and well clear of the borders, for a tunnel's lining to go round it; its porches are built apart.
+ */
+type Gauge = { half: number; bored?: boolean };
+
+/** Metres a bored way keeps from the border besides what any way does. */
+const boredClearance = 0.7;
+
 /** Half-widths along a curved way: wide as its mouths at either end, swelling and pinching between. */
 const swellingHalves = (context: ChunkContext, count: number, half: number, ends: [number?, number?]): number[] => {
     const { random } = context;
@@ -277,8 +298,12 @@ const swellingHalves = (context: ChunkContext, count: number, half: number, ends
  * Curved ways: between two openings a single sweep, a bow or an S; to three or four, each curls into a
  * round hall from the same hand, like the arms of a pinwheel; from one, it curls away to a round end.
  */
-const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], half: number): Plan => {
+const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bored }: Gauge): Plan => {
     const { random } = context;
+    const clear = half + (bored ? boredClearance : 0);
+    const halvesOf = (count: number, ends: [number?, number?]) =>
+        bored ? Array<number>(count).fill(half) : swellingHalves(context, count, half, ends);
+    const squared = bored ? [] : bays(mouths);
     const outside = (mouth: Mouth) => add(mouth.entry, mouth.inward, -0.4);
     if (mouths.length === 2) {
         const [a, b] = mouths;
@@ -288,23 +313,23 @@ const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
             const shift = random.range(2.2, 4.5) * (random.chance(0.5) ? 1 : -1);
             [pa, pb] = [add(pa, swing, shift), add(pb, swing, random.chance(0.5) ? shift : -shift)];
         }
-        const points = curve(outside(a), keptIn(pa, half), keptIn(pb, half), outside(b));
-        const halves = swellingHalves(context, points.length, half, [a.half, b.half]);
-        return { field: unionOf([tubeField(points, halves), ...bays(mouths)], 1.2), spines: [points] };
+        const points = curve(outside(a), keptIn(pa, clear), keptIn(pb, clear), outside(b));
+        const halves = halvesOf(points.length, [a.half, b.half]);
+        return { field: unionOf([tubeField(points, halves), ...squared], 1.2), spines: [points] };
     }
     const hubRadius = clamp(half * random.range(1.4, 2.2), 2.2, 4.6);
-    const hub = keptIn([random.range(5, 11), random.range(5, 11)], hubRadius - 0.4);
+    const hub = keptIn([random.range(5, 11), random.range(5, 11)], hubRadius - 0.4 + (bored ? boredClearance : 0));
     const hand = random.chance(0.5) ? 1 : -1;
     const spines = mouths.map((mouth) => {
         const reach = add(mouth.entry, mouth.inward, random.range(3, 5.5));
         const towards = unit([reach[0] - hub[0], reach[1] - hub[1]]);
         const swirl = add(add(hub, towards, hubRadius * 0.6), perpendicular(towards), hubRadius * 1.1 * hand);
-        return curve(outside(mouth), keptIn(reach, half), keptIn(swirl, half), add(hub, towards, hubRadius * 0.4));
+        return curve(outside(mouth), keptIn(reach, clear), keptIn(swirl, clear), add(hub, towards, hubRadius * 0.4));
     });
     const ways = spines.map((points, index) =>
-        tubeField(points, swellingHalves(context, points.length, half, [mouths[index].half, undefined])),
+        tubeField(points, halvesOf(points.length, [mouths[index].half, undefined])),
     );
-    const field = unionOf([discField(hub, hubRadius), ...ways, ...bays(mouths)], 1.2);
+    const field = unionOf([discField(hub, hubRadius), ...ways, ...squared], 1.2);
     // A wide hall keeps a round pier in its middle, which the ways wind round.
     if (hubRadius > 3.2 && random.chance(0.5)) {
         const pier = hubRadius * random.range(0.3, 0.42);
@@ -333,10 +358,12 @@ export const turnsOf = (points: readonly Vec2[]): number[] =>
  * each other zigzag between them, perhaps through a hall set askew; three or four meet in a hall of five,
  * six or eight sides turned off the grid. Undefined where a bend would turn back on itself.
  */
-const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], half: number): Plan | undefined => {
+const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bored }: Gauge): Plan | undefined => {
     const { random } = context;
+    const clear = half + (bored ? boredClearance : 0);
+    const squared = bored ? [] : bays(mouths);
     const outside = (mouth: Mouth) => add(mouth.entry, mouth.inward, -0.6);
-    const knee = (mouth: Mouth) => add(mouth.entry, mouth.inward, Math.max(half + 0.6, random.range(1.2, 3.2)));
+    const knee = (mouth: Mouth) => add(mouth.entry, mouth.inward, Math.max(clear + 0.6, random.range(1.2, 3.2)));
     if (mouths.length === 2) {
         const [a, b] = mouths;
         const [ka, kb] = [knee(a), knee(b)];
@@ -345,12 +372,12 @@ const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
         // Square to the grid, the run between them is given a kink so it slants.
         const square = Math.abs(run[0]) > 0.97 || Math.abs(run[1]) > 0.97;
         const kink = square
-            ? [keptIn(add(middle, perpendicular(run), random.range(2.4, 4.4) * (random.chance(0.5) ? 1 : -1)), half)]
+            ? [keptIn(add(middle, perpendicular(run), random.range(2.4, 4.4) * (random.chance(0.5) ? 1 : -1)), clear)]
             : [];
         const points = [outside(a), ka, ...kink, kb, outside(b)];
         if (turnsOf(points).some((turn) => turn > sharpestTurn)) return undefined;
 
-        const parts = [mitredField(points, half), ...bays(mouths)];
+        const parts = [mitredField(points, half, bored), ...squared];
         const leg = kink.length ? [ka, kink[0]] : [ka, kb];
         const direction = unit([leg[1][0] - leg[0][0], leg[1][1] - leg[0][1]]);
         const hallCentre: Vec2 = [(leg[0][0] + leg[1][0]) / 2, (leg[0][1] + leg[1][1]) / 2];
@@ -363,7 +390,7 @@ const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
                     perpendicular(direction),
                     v * hallHalves[1],
                 );
-                return corner.every((value) => value > 0.8 && value < size - 0.8);
+                return corner.every((value) => value > 0.8 + clear - half && value < size - 0.8 - clear + half);
             }),
         );
         if (random.chance(0.45) && fits) parts.push(hall);
@@ -371,15 +398,15 @@ const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
     }
     const count = random.pick([5, 6, 8] as const);
     const radius = clamp(half * random.range(1.5, 2.3), 2.4, 4.8);
-    const hub = keptIn([random.range(5.5, 10.5), random.range(5.5, 10.5)], radius - 0.6);
+    const hub = keptIn([random.range(5.5, 10.5), random.range(5.5, 10.5)], radius - 0.6 + (bored ? boredClearance : 0));
     const legs = mouths.map((mouth) => [outside(mouth), knee(mouth), hub]);
     if (legs.some((points) => turnsOf(points).some((turn) => turn > sharpestTurn))) return undefined;
 
     const turn = random.range(0, Math.PI * 2);
     const parts = [
         polygonField(hub, radius, count, turn),
-        ...legs.map((points) => mitredField(points, half)),
-        ...bays(mouths),
+        ...legs.map((points) => mitredField(points, half, bored)),
+        ...squared,
     ];
     return { field: unionOf(parts), spines: legs.map((points) => points.slice(1)) };
 };
@@ -388,30 +415,36 @@ const angledPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
  * A round hall with a solid core: a ring of corridor round a great drum, or a rotunda round a pier, the
  * ways coming in to it straight from every opening.
  */
-const roundPlan = (context: ChunkContext, mouths: readonly Mouth[], half: number): Plan => {
+const roundPlan = (context: ChunkContext, mouths: readonly Mouth[], { half, bored }: Gauge): Plan => {
     const { random } = context;
+    const margin = bored ? 0.7 + boredClearance : 0.7;
     const centre: Vec2 = [8 + random.range(-1, 1), 8 + random.range(-1, 1)];
-    const radius = Math.min(random.range(4.6, 6.4), ...centre.map((value) => Math.min(value, size - value) - 0.7));
+    const radius = Math.min(random.range(4.6, 6.4), ...centre.map((value) => Math.min(value, size - value) - margin));
     const core = random.chance(0.5) ? Math.max(1.2, radius - half * 2) : radius * random.range(0.28, 0.42);
-    const ways = mouths.map((mouth) => tubeField([add(mouth.entry, mouth.inward, -0.4), centre], [mouth.half, half]));
-    const field = leaving(unionOf([discField(centre, radius), ...ways, ...bays(mouths)], 1), discField(centre, core));
+    const ways = mouths.map((mouth) =>
+        tubeField([add(mouth.entry, mouth.inward, -0.4), centre], [bored ? half : mouth.half, half]),
+    );
+    const field = leaving(
+        unionOf([discField(centre, radius), ...ways, ...(bored ? [] : bays(mouths))], 1),
+        discField(centre, core),
+    );
     const spines = [circle(centre, (radius + core) / 2), ...mouths.map((mouth) => [mouth.entry, centre])];
     return { field, spines };
 };
 
 /** The way for the chunk, in a form drawn from the zone's odds, curving where an angled way will not fit. */
-const planWay = (context: ChunkContext, style: SweepStyle): Plan => {
-    const { random } = context;
+export const planWay = (context: ChunkContext, forms: SweepStyle['forms'], gauge: Gauge): Plan => {
     const mouths = mouthsOf(context);
-    const half = random.range(...style.width) / 2;
-    const form = random.weighted(style.forms);
-    if (form === 'round') return roundPlan(context, mouths, half);
-
-    return (form === 'angled' && angledPlan(context, mouths, half)) || curvedPlan(context, mouths, half);
+    const form = context.random.weighted(forms);
+    const { field, spines } =
+        form === 'round'
+            ? roundPlan(context, mouths, gauge)
+            : (form === 'angled' && angledPlan(context, mouths, gauge)) || curvedPlan(context, mouths, gauge);
+    return { field: rememberedField(field), spines };
 };
 
 /** Where to stand: points `spacing` apart along each line, starting half that in, where `fits` them. */
-const spotsAlong = (
+export const spotsAlong = (
     lines: readonly (readonly Vec2[])[],
     spacing: number,
     fits: (point: Vec2) => boolean,
@@ -438,10 +471,45 @@ const spotsAlong = (
 };
 
 /** The most lamps a way hangs, leaving the rest of a chunk's lights for what dresses it. */
-const mostLamps = 14;
+export const mostLamps = 14;
 
-/** Lamps along the way in the zone's fitting: over its middle, or fixed on its walls. */
-const lightWay = (context: ChunkContext, style: SweepStyle, plan: Plan, swept: Swept): void => {
+/** One lamp over the way at `at`, turned along its `heading` and hung from the ceiling over it. */
+const hangLamp = (
+    context: ChunkContext,
+    { lamp, bulb }: WayLighting,
+    at: Vec2,
+    heading: Vec2,
+    state: FixtureState,
+): void => {
+    const { ceilingHeight } = context;
+    if (lamp === 'tube' || lamp === 'troffer') {
+        const yaw = Math.atan2(heading[0], heading[1]);
+        context.mesh.withFrame({ position: at, turns: 0, pose: { yaw } }, () =>
+            ceilingFixture(lamp)(context, [0, 0], 'z', state),
+        );
+    } else if (lamp === 'flush') addFlushLight(context, at, state === 'dead' ? 0 : 7);
+    else if (lamp === 'pendant') {
+        if (state !== 'dead') addPendant(context, at, Math.min(ceilingHeight - 1, 3.4));
+    } else {
+        const height = Math.min(ceilingHeight - 0.6, 3.2);
+        addBulb(context, [at[0], height, at[1]], { state, cableTop: ceilingHeight, material: bulb });
+    }
+};
+
+/** How a way is lit: by which lamps, how far apart, and how many of them fail. */
+export type WayLighting = Pick<SweepStyle, 'lamp' | 'spacing' | 'odds' | 'bulb'>;
+
+/**
+ * Lamps along the way in the zone's fitting: over its middle, under the roof as `roofOver` gives it, or fixed on
+ * its walls.
+ */
+export const lightWay = (
+    context: ChunkContext,
+    style: WayLighting,
+    plan: Plan,
+    swept: Swept,
+    roofOver: (point: Vec2) => number = () => context.ceilingHeight,
+): void => {
     const { random, ceilingHeight } = context;
     const { lamp, spacing, odds } = style;
     if (lamp === 'none') return;
@@ -462,21 +530,8 @@ const lightWay = (context: ChunkContext, style: SweepStyle, plan: Plan, swept: S
         return;
     }
     const open = (at: Vec2) => inside(at) && plan.field(at) < -0.5;
-    for (const { at, heading } of spotsAlong(plan.spines, spacing, open).slice(0, mostLamps)) {
-        const state = stateAt(at);
-        if (lamp === 'tube' || lamp === 'troffer') {
-            const yaw = Math.atan2(heading[0], heading[1]);
-            context.mesh.withFrame({ position: at, turns: 0, pose: { yaw } }, () =>
-                ceilingFixture(lamp)(context, [0, 0], 'z', state),
-            );
-        } else if (lamp === 'flush') addFlushLight(context, at, state === 'dead' ? 0 : 7);
-        else if (lamp === 'pendant') {
-            if (state !== 'dead') addPendant(context, at, Math.min(ceilingHeight - 1, 3.4));
-        } else {
-            const height = Math.min(ceilingHeight - 0.6, 3.2);
-            addBulb(context, [at[0], height, at[1]], { state, cableTop: ceilingHeight, material: style.bulb });
-        }
-    }
+    for (const { at, heading } of spotsAlong(plan.spines, spacing, open).slice(0, mostLamps))
+        context.underSoffit(roofOver(at), () => hangLamp(context, style, at, heading, stateAt(at)));
 };
 
 /** Keeps a strip along every line of the way clear of whatever is placed later, so no way in is cut off. */
@@ -564,7 +619,7 @@ export const claimAgainst = (context: ChunkContext, { heading, normal }: WallSpo
     return true;
 };
 
-const dressings: Record<WallDressing, (context: ChunkContext, swept: Swept) => void> = {
+export const wayDressings: Record<WallDressing, (context: ChunkContext, swept: Swept) => void> = {
     paintings: (context, swept) => {
         const { random } = context;
         const subjects = random.chance(0.5) ? classicPaintingSubjects : abstractPaintingSubjects;
@@ -607,19 +662,31 @@ const dressings: Record<WallDressing, (context: ChunkContext, swept: Swept) => v
     },
 };
 
+/** Runs a way's services along it, drawn from a stream of their own. */
+const runServices = (context: ChunkContext, { field }: Plan, runs: NonNullable<SweepStyle['runs']>): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'way services'));
+    const lining = squareLining((point) => -field(point), context.ceilingHeight);
+    context.fitsItsCeiling = true;
+    context.withRandom(random, () => {
+        for (const run of runs(random, context.ceilingHeight)) runAlong(context, lining, run);
+    });
+};
+
 /** Sweeps the way in `style` through a chunk of the zone's mass, keeps it clear and lights it. */
 const sweepRoom =
     (style: SweepStyle) =>
     (context: ChunkContext): void => {
         const { materials, wainscotHeight } = context.info.zone;
-        const plan = planWay(context, style);
+        const plan = planWay(context, style.forms, { half: context.random.range(...style.width) / 2 });
         const finish = { lower: materials.wallLower, upper: materials.wallUpper, wainscot: wainscotHeight };
         const swept = buildSweep(context, plan.field, finish, context.ceilingHeight);
         keepWayClear(context, plan);
         if (style.windows && context.isOutdoor)
             windowsAlong(context, swept.walls, { ...style.windows, top: context.ceilingHeight });
         lightWay(context, style, plan, swept);
-        if (style.dressing) dressings[style.dressing](context, swept);
+        if (style.dressing) wayDressings[style.dressing](context, swept);
+        if (style.runs) runServices(context, plan, style.runs);
     };
 
 const failing = { flickering: 0.12, dead: 0.15 };
@@ -649,6 +716,16 @@ export const sweepArchetypes = {
         lamp: 'tube',
         spacing: 3.6,
         odds: failing,
+        runs: (random, height) => [
+            {
+                kind: 'pipe',
+                material: random.pick(['copper', 'metalPaint', 'paintGreen']),
+                radius: 0.07,
+                at: { inset: 0.18 },
+            },
+            { kind: 'pipe', material: 'metalRust', radius: 0.04, at: { height: height - 0.35 }, sides: 'one' },
+            { kind: 'tray', at: { inset: 0.5 }, sides: 'one' },
+        ],
     }),
     nightPoolSweep: {
         ...sweep('nightPools', 'Curving pool corridor', {
@@ -695,6 +772,10 @@ export const sweepArchetypes = {
         lamp: 'tube',
         spacing: 4.5,
         odds: neglected,
+        runs: (_, height) => [
+            { kind: 'tray', at: { inset: 0.45 }, sides: 'one' },
+            { kind: 'cables', count: 3, at: { height: height - 0.3 }, sides: 'one' },
+        ],
     }),
     parkingSweep: sweep('parking', 'Curving lane', {
         forms: { curve: 2, angled: 1 },
@@ -702,6 +783,10 @@ export const sweepArchetypes = {
         lamp: 'tube',
         spacing: 4.5,
         odds: neglected,
+        runs: () => [
+            { kind: 'pipe', material: 'paintRed', radius: 0.05, at: { inset: 0.9 }, sides: 'one' },
+            { kind: 'tray', at: { inset: 0.5 } },
+        ],
     }),
     arcadeSweep: sweep('arcade', 'Curving mall', {
         forms: { curve: 2, round: 1, angled: 1 },
@@ -717,6 +802,10 @@ export const sweepArchetypes = {
             lamp: 'wallBulb',
             spacing: 7,
             odds: neglected,
+            runs: (_, height) => [
+                { kind: 'pipe', material: 'metalRust', radius: 0.09, at: { inset: 0.2 }, sides: 'one' },
+                { kind: 'cables', count: 3, at: { height: height - 0.3 }, sides: 'one' },
+            ],
             bulb: 'sewerLamp',
         }),
         holdsOddities: false,
@@ -742,6 +831,11 @@ export const sweepArchetypes = {
         lamp: 'bulb',
         spacing: 6,
         odds: neglected,
+        runs: () => [
+            { kind: 'pipe', material: 'metalDark', radius: 0.14, at: { height: 3.4 }, sides: 'one' },
+            { kind: 'pipe', material: 'metalRust', radius: 0.07, at: { height: 3.05 }, sides: 'one' },
+            { kind: 'cables', count: 5, at: { height: 3.8 } },
+        ],
         bulb: 'coldLight',
     }),
     furnitureStoreSweep: sweep('furnitureStore', 'Winding showroom path', {
@@ -841,6 +935,10 @@ export const sweepArchetypes = {
             lamp: 'bulb',
             spacing: 3,
             odds: failing,
+            runs: () => [
+                { kind: 'cables', count: 4, at: { inset: 0.25 } },
+                { kind: 'pipe', material: 'metalDark', radius: 0.06, at: { inset: 0.5 }, sides: 'one' },
+            ],
             bulb: 'neonRed',
         }),
         holdsOddities: false,
