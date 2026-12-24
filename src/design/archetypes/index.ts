@@ -230,6 +230,9 @@ const ownArchetypes = (zone: ZoneId): ArchetypeId[] => {
     return own;
 };
 
+/** The place of an archetype among those of its zone, by which it takes stairs of its own (`design/stairLooks.ts`). */
+export const stairSeatOf = (id: ArchetypeId): number => ownArchetypes(archetypes[id].zone).indexOf(id);
+
 /** Relative odds of each archetype that grows in `zone`. */
 export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> =>
     Object.fromEntries(ownArchetypes(grownAs[zone] ?? zone).map((id) => [id, archetypes[id].weight]));

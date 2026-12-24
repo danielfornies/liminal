@@ -8,7 +8,8 @@ import { addLightColumn, addSkyBridge } from '../../construction/props/sprawlPro
 import { expandRect, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { cornersOf, endlessDepth, type Face, guardRim, rectFaces, windowFace } from './megastructureParts';
+import { type Face, rectFaces } from './megastructureFacades';
+import { cornersOf, endlessDepth, guardRim, windowFace } from './megastructureParts';
 import { axisFrame, preferredAxis } from './recipes';
 
 /** Roofs of lower blocks standing in the gulf at `rect`, far down, each with a lamp or a sign glowing on it. */

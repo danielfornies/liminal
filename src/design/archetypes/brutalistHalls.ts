@@ -31,7 +31,8 @@ import { leftBehind } from './brutalist';
 import { addRibs, dimLights } from './brutalistKit';
 import { lowerCeiling } from './cityRecipes';
 import { addTier, alongSolidWalls, maybeDaylight, scatter } from './grandKit';
-import { addWallFlights, cornersOf, type Face, guardRim, rectFaces } from './megastructureParts';
+import { type Face, rectFaces } from './megastructureFacades';
+import { addWallFlights, cornersOf, guardRim } from './megastructureParts';
 import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides } from './recipes';
 
 /**

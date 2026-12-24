@@ -6,12 +6,14 @@ import {
     hazardStripeTexture,
     rivetedPlateTexture,
     slatFloorTexture,
+    veiledWindowTexture,
     waterStainedConcreteTexture,
 } from '../textures/megaTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
+    veiledWindow: recipe(() => veiledWindowTexture(421)),
     megaFluted: recipe(() => flutedConcreteTexture({ seed: 411, color: hex('#62635f') })),
     megaStained: recipe(() => waterStainedConcreteTexture({ seed: 412, color: hex('#5c5d5a'), stain: hex('#3c4a42') })),
     megaPlate: recipe(() => diamondPlateTexture({ seed: 413, color: hex('#55595b') })),
@@ -123,6 +125,24 @@ export const megastructureMaterials = {
     megaStone: plain('#7f8282', 0.8),
     /** A window cell that someone, somewhere, still lights. */
     paleWindow: glow('#dce8ee', 1.5),
+    /** Translucent glass with a cold lamp somewhere behind it, blinds and curtains half drawn. */
+    veiledPale: {
+        kind: 'emissive',
+        color: '#d3e4ee',
+        luminance: 1.6,
+        textures: textures.veiledWindow,
+        repeatMeters: [5, 5],
+    },
+    /** The same glass where someone lives: lamplight. */
+    veiledWarm: {
+        kind: 'emissive',
+        color: '#ffb871',
+        luminance: 1.6,
+        textures: textures.veiledWindow,
+        repeatMeters: [5, 5],
+    },
+    /** The red lamp at the tip of a mast. */
+    beaconRed: glow('#ff2a1c', 7),
     /** The pale glow at the bottom of a chasm, haze lit from below by something unseen. */
     chasmGlow: glow('#cfe2ea', 3.4),
     /**

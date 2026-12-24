@@ -18,6 +18,7 @@ import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
+import { slungCable } from './megastructureFacades';
 import {
     cellWalls,
     coldBulb,
@@ -30,7 +31,6 @@ import {
     openOntoStructure,
     overOpening,
     railing,
-    slungCable,
 } from './megastructureParts';
 import { addBridge, addChasm } from './megastructureSpaces';
 import {
@@ -89,6 +89,9 @@ const stairLattice: Archetype = {
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([34, 40]));
+        const open = openingRandom(context).chance(0.6);
+        if (open) openOntoStructure(context, rectAround([size / 2, size / 2], 3.4));
+        const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
         const flights = random.integer(3, 5);
         const treads = random.pick(['megaFloor', 'megaPlate', 'concrete'] as const);
         for (let attempt = 0, placed = 0; attempt < 16 && placed < flights; attempt++) {
@@ -152,9 +155,9 @@ const stairLattice: Archetype = {
                     right: railing,
                 });
             }
-            coldBulb(context, [landing[0], rise + 2.8, landing[1]], context.ceilingHeight);
+            coldBulb(context, [landing[0], rise + 2.8, landing[1]], hungFrom);
         }
-        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 8);
+        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 8, hungFrom);
         if (random.chance(0.5)) highSlits(context, 0.8);
         siteLitter(context, random.integer(0, 2));
         leftBehind(context, random.integer(0, 2));

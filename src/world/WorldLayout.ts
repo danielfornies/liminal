@@ -7,6 +7,7 @@ import {
     descenderWeights,
     isArchetypeId,
     plausibleOdds,
+    stairSeatOf,
     wondrousOdds,
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
@@ -679,6 +680,7 @@ export class WorldLayout {
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
+            stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
             ...((record.archetype === 'house' || record.zone === 'realBedroom') && this.save.echo
                 ? { echo: this.save.echo }

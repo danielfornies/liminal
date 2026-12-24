@@ -193,3 +193,24 @@ export const slatFloorTexture = ({
         })
         .toTextureSet(2);
 };
+
+/**
+ * What shows through translucent glass of the rooms behind it, as a glow map: pools of lamplight, curtains hanging in
+ * folds, a blind half down, and rooms further in that are only just lit.
+ */
+export const veiledWindowTexture = (seed: number, size = 512): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return {
+        map: new TexelCanvas(size)
+            .paint((texel, { u, v }) => {
+                const pool = smoothstep(0.3, 0.72, noise.fractal(u, v, 5, 3));
+                const drawn = smoothstep(0.45, 0.6, noise.sample(u, v, 4));
+                const folds = 0.5 + 0.5 * Math.sin((u * 46 + noise.sample(u, v, 6) * 0.6) * Math.PI * 2);
+                const blind = smoothstep(0.55, 0.62, noise.sample(v, u, 5));
+                const slats = 0.5 + 0.5 * Math.sin(v * 60 * Math.PI * 2);
+                const veil = 1 - drawn * (0.2 + folds * 0.3) - blind * slats * 0.35;
+                writeRgb(texel.color, [1, 1, 1], (0.16 + pool * 0.84) * veil);
+            })
+            .colorImage(),
+    };
+};

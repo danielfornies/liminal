@@ -175,10 +175,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
   a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
   honeycombed with dark cells for its first storeys. Above them colossal ribs stand out of the wall, and
-  between the ribs it is laid in bands up into the haze: rows of slit windows a few of them lit, deep ledges
+  between the ribs it is laid in bands up into the haze: rows of slit windows many of them lit, deep ledges
   underlit by seams of cold light, and runs of greebled plant and ducts (`cellWalls`, `highCells` in
   `megastructureParts.ts`). Its parapets, stairs and pylons carry the same seams (`construction/AGENTS.md`
   § Each place builds in its own idiom).
+  - Its faces are dressed as buildings someone might live in (`megastructureFacades.ts`, `dressFace`): bays of
+    translucent glass with a light somewhere behind them, balconies, outer stairs, risers, and ledges of masts,
+    dishes and red beacons. Cables sag from one building to the next (`webOfCables`), towers climb on past
+    a roof cut open (`towersOver`), and lit windows go on down the walls of a pit until the haze takes them
+    (`lightsGoingDown`). All of it is drawn through `context.withDetail`, so it never shifts a room's layout.
   - a void crossed by grated bridges, with a stair winding down its walls;
   - a stair canyon climbing to a door that opens onto nothing;
   - a pipe gallery;
@@ -194,11 +199,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     out of the light; and a slab stair, a hall of shattered blocks round a floating stair to a door under
     a red sign.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
-    street, the catwalk grid and the light well often cut their roofs open (`openOntoStructure`), and the
-    chasm and the catwalk grid often fall away with no bottom (`addChasm` with `endless`), as the sea of
-    rooftops always does. The canyon of lights and the spire well always open their roofs, and the
-    canyon and the shaft platform always fall away. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
-    (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
+    street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
+    their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
+    (`addChasm` with `endless`), as the sea of rooftops always does. The canyon of lights and the spire well
+    always open their roofs, and the canyon and the shaft platform always fall away. Above and below lie
+    storeys of slab and colossal pylons, drawn where the sky would be (`rendering/structureBeyond.ts`). These
+    choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path between staged room sets, with arrows on the floor where it is the way on (`design/AGENTS.md` § The way
   on), where some sets have a lightbox for a window; a

@@ -80,6 +80,8 @@ export type ChunkInfo = {
      * preview, in the exit's own room, or where no way on was found: there, nothing points.
      */
     onward?: Side;
+    /** Its recipe's place among those of its zone, by which it takes stairs of its own (`design/stairLooks.ts`). */
+    stairSeat: number;
     /** Built the same in every world: the room's random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     /**

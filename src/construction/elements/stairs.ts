@@ -1,12 +1,14 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
-import { hash, SeededRandom } from '../../shared/random';
+import { hash, hashUnit, SeededRandom } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from './organic';
 import { addSpiralGuard, addWallHandrail } from './spiralGuards';
+import type { FormFrame, StepPlace } from './stairFormKit';
+import { isSignatureForm, type SignatureForm, signatureForms } from './stairForms';
 
 /** The steepest rise of one step, in metres: every flight splits its climb into steps no taller. */
 const maximumRise = 0.18;
@@ -32,7 +34,8 @@ export const flightLength = (rise: number, tread = 0.3): number => stepCount(ris
  *   the foot of every riser (the megastructure);
  * - `bullnose`: solid steps whose nosings round over like a pool's edge, in `trim` (the baths);
  * - `slatted`: treads of spaced slats like a sauna bench, between stringers of `trim` (the sauna, timber);
- * - `curtail`: nosed steps on a bottom step that sweeps out round both ends (the grand halls).
+ * - `curtail`: nosed steps on a bottom step that sweeps out round both ends (the grand halls);
+ * - and every {@link SignatureForm}, each drawn in `stairFormsBuilt.ts` or `stairFormsOutdoors.ts`.
  */
 export type StairForm =
     | 'block'
@@ -47,7 +50,8 @@ export type StairForm =
     | 'monolith'
     | 'bullnose'
     | 'slatted'
-    | 'curtail';
+    | 'curtail'
+    | SignatureForm;
 
 /**
  * How a stair that doubles back or rounds a corner turns: on a flat `landing`, on a fan of `winders`
@@ -68,17 +72,23 @@ export type StairFinish = {
 
 /** Whether a form's risers are open, so it is drawn as treads in the air rather than as mass. */
 const isSkeletal = (form: StairForm): boolean =>
-    form === 'open' || form === 'sawtooth' || form === 'spine' || form === 'cantilever' || form === 'slatted';
+    isSignatureForm(form)
+        ? signatureForms[form].body === 'skeletal'
+        : form === 'open' || form === 'sawtooth' || form === 'spine' || form === 'cantilever' || form === 'slatted';
 
 /** Whether a form marks each nosing with a strip of its trim. */
-const isNosed = (form: StairForm): boolean => form === 'nosed' || form === 'curtail';
+const isNosed = (form: StairForm): boolean =>
+    form === 'nosed' || form === 'curtail' || (isSignatureForm(form) && signatureForms[form].nosed === true);
 
 /** The thickness of a skeletal form's treads. */
 const slabOf = (form: StairForm): number => (form === 'cantilever' ? 0.09 : form === 'slatted' ? 0.045 : 0.055);
 
+const isCarpeted = (form: StairForm | undefined): boolean =>
+    form === 'runner' || (form !== undefined && isSignatureForm(form) && signatureForms[form].carpeted === true);
+
 /** How a finish turns, given the form it turns in: a runner is not carpeted round winders, so it lands. */
 const turnOf = (finish: StairFinish | undefined): StairTurn =>
-    finish?.turn === 'winders' && finish.form === 'runner' ? 'landing' : (finish?.turn ?? 'landing');
+    finish?.turn === 'winders' && isCarpeted(finish.form) ? 'landing' : (finish?.turn ?? 'landing');
 
 /** Keeps the part of a polygon in the (along, height) plane between heights `low` and `high`. */
 const clipHeights = (polygon: readonly Vec2[], low: number, high: number): Vec2[] => {
@@ -316,6 +326,39 @@ const addSoffitAndStrings = (
     addStringers(context, frame.trim, seam, [half - 0.04, half - 0.03]);
 };
 
+/** What a signature form draws on each step of a flight and along it. */
+const addSignature = (context: ChunkContext, options: FlightOptions, frame: FlightFrame, form: SignatureForm): void => {
+    const { tread, steps, rise, climbs, low, throat } = frame;
+    const { support, start } = options;
+    const thickness = support?.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
+    const floating = support?.kind === 'floating';
+    const drawn: FormFrame = {
+        ...frame,
+        side: options.sideMaterial ?? frame.material,
+        under: (along) => (floating ? throat(along) - thickness : low - 0.02),
+    };
+    const { step: drawStep, flight } = signatureForms[form];
+    flight?.(context, drawn);
+    if (!drawStep) return;
+
+    for (let index = 1; index <= steps; index++) {
+        const top = options.from + index * rise;
+        const near = (index - 1) * tread;
+        const place: StepPlace = {
+            index,
+            top,
+            foot: top - Math.abs(rise),
+            near,
+            edge: climbs ? near : near + tread,
+            out: climbs ? -1 : 1,
+            marked: climbs || index < steps,
+            roll: (salt) =>
+                hashUnit(Math.round(start[0] * 100), Math.round(start[1] * 100), Math.round(top * 100), index, salt),
+        };
+        drawStep(context, drawn, place);
+    }
+};
+
 /**
  * What a flight carries beyond its steps, drawn along it: nosings, a runner, stringers, a spine, a raked
  * soffit.
@@ -335,6 +378,13 @@ const addFlightDetail = (
     const { half, trim, high, nosing, throat, band } = frame;
     const placement = { position: options.start, turns: 0 as const, pose: { yaw: Math.PI / 2 - options.heading } };
     context.mesh.withFrame(placement, () => {
+        if (isSignatureForm(form)) {
+            context.mesh.withoutHolding(() =>
+                context.mesh.withoutRefinement(() => addSignature(context, options, frame, form)),
+            );
+            if (raked) addSoffitAndStrings(context, options, frame, { form, raked });
+            return;
+        }
         addStepDetail(context, options, frame, form);
         if (form === 'open' || form === 'slatted') {
             const outline = band(
@@ -440,7 +490,15 @@ const addStep = (context: ChunkContext, options: FlightOptions, step: number, dr
     const drawnTop = top + (options.to < options.from && step === steps ? 0.002 : 0);
     const drawn = form === 'hewn' ? hewnOutline(options, step, steps, tread) : outline;
     if (skeletal) {
-        addOpenTread(context, options, { form, near: (step - 1) * tread, tread, top: drawnTop, material: treadTop });
+        // A signature form with treads of its own draws them with the rest of it (`addSignature`).
+        if (!isSignatureForm(form) || !signatureForms[form].ownTreads)
+            addOpenTread(context, options, {
+                form,
+                near: (step - 1) * tread,
+                tread,
+                top: drawnTop,
+                material: treadTop,
+            });
     } else if (raked) {
         context.mesh.prism(treadTop, drawn, [top - Math.abs(rise), drawnTop], { sides: body, hidden: ['bottom'] });
     } else {

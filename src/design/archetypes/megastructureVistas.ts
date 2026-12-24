@@ -12,6 +12,7 @@ import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
+import { dressFace, lightsGoingDown, rectFaces, veiledLightAt, wallFaceOf, webOfCables } from './megastructureFacades';
 import {
     addWallFlights,
     coldBulb,
@@ -24,7 +25,6 @@ import {
     openingRandom,
     openOntoStructure,
     overOpening,
-    rectFaces,
     windowFace,
 } from './megastructureParts';
 import { addChasm, chasmRoom } from './megastructureSpaces';
@@ -177,7 +177,10 @@ const shaftPlatform: Archetype = {
         context.placement.reserve(expandRect(hole, 0.3));
         const outline = cornersOf(hole);
         mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-        for (const face of rectFaces(hole, 'in')) windowFace(context, face, [-1.6, -34], random.range(0.08, 0.18));
+        rectFaces(hole, 'in').forEach((face, index) => {
+            windowFace(context, face, [-1.6, -34], random.range(0.2, 0.32));
+            lightsGoingDown(context, face, [-35, 6 - endlessDepth], `shaft${index}`);
+        });
         guardRim(context, hole, 0, { [side]: [gap] });
         addSlab(context, cornersOf(platform), 0, {
             thickness: endlessDepth,
@@ -185,12 +188,15 @@ const shaftPlatform: Archetype = {
             sideMaterial: 'megaPanel',
             guard: false,
         });
-        for (const face of rectFaces(platform, 'out')) windowFace(context, face, [-1.4, -30], 0.12);
+        rectFaces(platform, 'out').forEach((face, index) => {
+            windowFace(context, face, [-1.4, -30], 0.24);
+            lightsGoingDown(context, face, [-31, 6 - endlessDepth], `platform${index}`);
+        });
         const across = { n: 's', s: 'n', w: 'e', e: 'w' } as const satisfies Record<Side, Side>;
         guardRim(context, platform, 0, { [across[side]]: [gap] });
         addHeavyBridge(context, reach, alongX);
         platformPlant(context, platform);
-        addWallFlights(context, random.pick(rectFaces(hole, 'in')), [-2, -40], 'megaConcrete');
+        addWallFlights(context, random.pick(rectFaces(hole, 'in')), [-2, -90], 'megaConcrete');
 
         if (openingRandom(context).chance(0.6)) openOntoStructure(context, expandRect(platform, 2));
 
@@ -225,9 +231,9 @@ const overhangingWall = (context: ChunkContext, side: Side, bottom: number): voi
             if (random.chance(0.78)) {
                 const depth = reach * random.range(0.55, 1);
                 mesh.box('megaConcrete', wallFacePoint(side, along, y, 0), wallFacePoint(side, end, y + height, depth));
-                if (random.chance(0.05))
+                if (random.chance(0.22))
                     mesh.box(
-                        'paleWindow',
+                        veiledLightAt(wallFacePoint(side, along, y, depth)),
                         wallFacePoint(side, along + 0.4, y + 0.5, depth),
                         wallFacePoint(side, along + 1.1, y + 1.6, depth + 0.02),
                     );
@@ -276,7 +282,12 @@ const spireWell: Archetype = {
         context.raiseCeiling(random.pick([58, 64, 72]));
         const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
         openOntoStructure(context, rectAround(centre, random.range(3, 3.6)));
-        for (const side of sides) overhangingWall(context, side, Math.max(5, edgeOpeningTop(context, side) + 0.8));
+        for (const side of sides) {
+            const bottom = Math.max(5, edgeOpeningTop(context, side) + 0.8);
+            overhangingWall(context, side, bottom);
+            // Only low down, before the blocks reach out over it.
+            dressFace(context, wallFaceOf(context, side), [bottom, bottom + 16], { part: `well:${side}` });
+        }
         const hungFrom = context.ceilingHeight + overOpening;
         const spireAt: Vec2 = [centre[0] + random.range(-1.2, 1.2), centre[1] + random.range(-1.2, 1.2)];
         hangSpire(context, spireAt, random.range(2.2, 3), hungFrom, random.range(9, 15));
@@ -381,10 +392,13 @@ const slabStair: Archetype = {
     build: (context) => {
         const { size, random, mesh } = context;
         context.raiseCeiling(random.pick([30, 34, 38]));
+        const open = openingRandom(context).chance(0.7);
+        const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
         const solid = solidSides(context);
         for (const side of sides)
             shatteredWall(context, side, solid.includes(side) ? 4.5 : edgeOpeningTop(context, side) + 3);
         const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        if (open) openOntoStructure(context, rectAround(centre, 3.4));
         floatingStair(context, centre, random.range(8.5, 11));
         for (let slab = random.integer(5, 8); slab > 0; slab--) {
             const [x, z] = [random.range(2, size - 2), random.range(2, size - 2)];
@@ -396,8 +410,9 @@ const slabStair: Archetype = {
                 [random.range(-0.15, 0.15), random.range(0, Math.PI), random.range(-0.15, 0.15)],
             );
         }
-        coldBulb(context, [centre[0] + 3.4, 3.6, centre[1]], context.ceilingHeight);
-        hangingCables(context, rectOf(1, 1, size - 1, size - 1), random.integer(2, 3), 12);
+        coldBulb(context, [centre[0] + 3.4, 3.6, centre[1]], hungFrom);
+        hangingCables(context, rectOf(1, 1, size - 1, size - 1), random.integer(2, 3), 12, hungFrom);
+        webOfCables(context, [9, context.ceilingHeight - 3], 5);
     },
 };
 

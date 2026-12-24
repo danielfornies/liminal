@@ -25,8 +25,19 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
+import { slungCable } from './megastructureFacades';
 import { megastructureHalls } from './megastructureHalls';
-import { cellWalls, coldBulb, cornersOf, guard, hangingCables, railing, slungCable } from './megastructureParts';
+import {
+    cellWalls,
+    coldBulb,
+    cornersOf,
+    guard,
+    hangingCables,
+    openingRandom,
+    openOntoStructure,
+    overOpening,
+    railing,
+} from './megastructureParts';
 import { megastructureSpaces } from './megastructureSpaces';
 import { megastructureVistas } from './megastructureVistas';
 import {
@@ -562,6 +573,10 @@ const colonnade: Archetype = {
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([30, 36]));
+        // Between the pillars, now and then, the roof is gone, and the structure climbs on over them.
+        const open = openingRandom(context).chance(0.5);
+        if (open) openOntoStructure(context, rectAround([size / 2, size / 2], 2.6));
+        const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
         const radius = random.range(1.1, 1.5);
         const standing: Vec2[] = [];
         for (const x of [size / 4, (size * 3) / 4]) {
@@ -585,10 +600,10 @@ const colonnade: Archetype = {
                 0.06,
             );
         }
-        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 5), 3.5);
+        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 5), 3.5, hungFrom);
         for (let bulb = random.integer(1, 3); bulb > 0; bulb--) {
             const [x, z] = [random.range(2, size - 2), random.range(2, size - 2)];
-            coldBulb(context, [x, random.range(3, 5), z], context.ceilingHeight);
+            coldBulb(context, [x, random.range(3, 5), z], hungFrom);
         }
         if (random.chance(0.4)) {
             const position: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];

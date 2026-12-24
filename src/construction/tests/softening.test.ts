@@ -11,6 +11,7 @@ import { edgeArch } from '../walls';
 const chunkInfo = (zone: ZoneId, edges: Partial<Record<Side, EdgeShape>> = {}, beyond: ZoneId = zone): ChunkInfo => ({
     coordinates: { x: 2, z: 3 },
     record: { zone, archetype: 'colonnade', variant: 0 },
+    stairSeat: 0,
     zone: zones[zone],
     edges: Object.fromEntries(
         sides.map((side) => [

@@ -2,6 +2,8 @@ import { archetypes } from '../../design/archetypes';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
+import { formReach } from '../elements/stairFormKit';
+import { isSignatureForm, signatureFormNames } from '../elements/stairForms';
 import {
     addFlight,
     addSpiralStair,
@@ -11,7 +13,18 @@ import {
     type StairTurn,
 } from '../elements/stairs';
 
-const forms: StairForm[] = ['block', 'nosed', 'runner', 'boxed', 'hewn', 'open', 'sawtooth', 'spine', 'cantilever'];
+const plainForms: StairForm[] = [
+    'block',
+    'nosed',
+    'runner',
+    'boxed',
+    'hewn',
+    'open',
+    'sawtooth',
+    'spine',
+    'cantilever',
+];
+const forms: StairForm[] = [...plainForms, ...signatureFormNames];
 const turns: StairTurn[] = ['landing', 'winders', 'rounded'];
 
 const emptyRoom = () => {
@@ -59,15 +72,15 @@ describe('stair forms', () => {
                 4 + Math.sin(heading) * along + Math.cos(heading) * 0.7 * side,
             ]),
         );
-        const margin = 0.1;
+        const margin = isSignatureForm(form as StairForm) ? formReach + 0.05 : 0.1;
         expect(low[0]).toBeGreaterThan(Math.min(...corners.map(([x]) => x)) - margin);
         expect(high[0]).toBeLessThan(Math.max(...corners.map(([x]) => x)) + margin);
         expect(low[2]).toBeGreaterThan(Math.min(...corners.map(([, z]) => z)) - margin);
         expect(high[2]).toBeLessThan(Math.max(...corners.map(([, z]) => z)) + margin);
         // Floating flights hang no further below their lowest step than their slab is thick.
-        expect(low[1]).toBeGreaterThan(-0.6);
-        // Closed strings stand a hand above the nosings, up to the head.
-        expect(high[1]).toBeLessThan(form === 'boxed' ? 3.25 : 3.1);
+        expect(low[1]).toBeGreaterThan(isSignatureForm(form as StairForm) ? -0.75 : -0.6);
+        // Closed strings stand a hand above the nosings, up to the head, and ribs and shards of rock a little higher.
+        expect(high[1]).toBeLessThan(form === 'boxed' ? 3.25 : isSignatureForm(form as StairForm) ? 3.35 : 3.1);
     });
 });
 

@@ -278,6 +278,11 @@ levels:
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
+- `stairForms.ts`: the signature forms, each built by one kind of place only: strata, vertebrae and hovering
+  slabs in the megastructure, drawers in the furniture store, bones in the catacombs. They are drawn in
+  `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
+  what is seen: every flight keeps the plain treads a player walks on, and its trimmings reach no more than
+  `formReach` past its sides.
 - `spiralClimb.ts`: a spiral up to a raised opening, before a balcony along its wall or beside its end,
   landing on a quarter of slab that meets the balcony. It turns enough metres per turn that the landing
   clears the turn below, and so that its foot faces the way in. It counts as a solid stairwell with an open
@@ -374,8 +379,11 @@ forms any builder uses, stairs, guards, columns and lamps have pieces that belon
 | Concrete halls, car park, offices | | | `bare` and `shaft`: square and round cast shafts from floor to slab | `drum`: a cast or fabric drum over a diffuser (halls, offices) |
 | Back-of-house, streets, alleys, sewers, caves | | | | `enamel` shades and `cage` bulbs |
 
-Each zone's stair looks are in `design/stairLooks.ts`, and its pendant and bulb in `design/lampLooks.ts`. A
-room keeps one stair look, and every guard it leaves to the builder, naming neither a style nor a material,
+Besides those stairs, nearly every place has signature forms no other builds (`stairForms.ts`).
+Each zone's stair looks are in `design/stairLooks.ts`, and its pendant and bulb in `design/lampLooks.ts`. **No
+two room recipes of a zone share a stair** (`design/tests/stairLooks.test.ts`): a recipe's seat among its zone's
+recipes picks its form and finish, then its guard, then how it turns (`seatedLook`). A new form for a zone goes
+in the registry and in that zone's looks. A room keeps one stair look, and every guard it leaves to the builder, naming neither a style nor a material,
 takes that look's guard: its balconies, bridges and pool edges are railed as its stairs are (`guardFor`).
 
 Doorways and windows follow the same rule. Each zone hangs its own kind of door (`design/doors.ts`, the

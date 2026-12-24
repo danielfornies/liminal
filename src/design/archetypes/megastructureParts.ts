@@ -8,6 +8,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { dressFace, type Face, towersOver, veiledLightAt, wallFaceOf, webOfCables } from './megastructureFacades';
 import { fixtureState, solidSides } from './recipes';
 
 export const guard = { style: 'seamed', material: 'megaConcrete' } as const;
@@ -17,7 +18,7 @@ export const railing = { style: 'railing', material: 'metalDark', height: 1.05 }
  * How far down the walls of a void with no bottom go: far enough that the haze closes over them and the
  * structure beyond (`Atmosphere.beyond`) carries on below.
  */
-export const endlessDepth = 60;
+export const endlessDepth = 116;
 
 /**
  * How thick the slab over a hall is where an opening is cut through it. Above an opening there is nothing
@@ -48,6 +49,7 @@ export const openOntoStructure = (context: ChunkContext, rect: Rect): void => {
             closed: true,
         },
     );
+    towersOver(context, rect, ceilingHeight + roofSlab);
 };
 
 /** A cold bulb somewhere in the structure, more likely dead or failing than not. */
@@ -66,7 +68,7 @@ export const coldBulb = (
 
 /**
  * The face of a solid wall above head height, honeycombed with dark cells like dwellings cut into a cliff,
- * each with a lip of a ledge, one in a great many still lit.
+ * each with a lip of a ledge, one in eight still lit.
  */
 export const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
     const { random, mesh, size } = context;
@@ -77,9 +79,9 @@ export const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2)
         for (let along = 0.6 + shift; along + width < size - 0.6; along += width + columnGap) {
             if (random.chance(0.18)) continue;
 
-            const lit = random.chance(0.025);
+            const lit = random.chance(0.12);
             mesh.box(
-                lit ? 'litWindow' : 'darkPaint',
+                lit ? veiledLightAt(wallFacePoint(side, along, y)) : 'darkPaint',
                 wallFacePoint(side, along, y, -0.01),
                 wallFacePoint(side, along + width, y + height, 0.02),
             );
@@ -104,13 +106,13 @@ const windowBand = (context: ChunkContext, side: Side, y: number, height: number
     const [from, to] = [0.4, size - 0.4];
     mesh.box('darkPaint', wallFacePoint(side, from, y + 0.25, -0.01), wallFacePoint(side, to, y + height - 0.3, 0.04));
     mesh.box('megaConcrete', wallFacePoint(side, from, y, 0), wallFacePoint(side, to, y + 0.25, 0.45));
-    const lit = random.chance(0.12) ? 0.45 : random.range(0.04, 0.12);
+    const lit = random.chance(0.3) ? 0.6 : random.range(0.12, 0.3);
     const [width, gap] = [random.range(0.35, 0.9), random.range(0.25, 0.7)];
     for (let along = from + random.range(0, gap); along + width < to; along += width + gap) {
         if (!random.chance(lit)) continue;
 
         mesh.box(
-            'paleWindow',
+            veiledLightAt(wallFacePoint(side, along, y)),
             wallFacePoint(side, along, y + 0.4, 0.04),
             wallFacePoint(side, along + width, y + height - 0.45, 0.06),
             ['top', 'bottom'],
@@ -147,7 +149,7 @@ const plantBand = (context: ChunkContext, side: Side, y: number, height: number)
 
 /**
  * The bare structure of a wall above its cells, up into the haze: colossal ribs standing out of it, and
- * between them storey after storey laid in bands, rows of slit windows a few of them lit, deep ledges each
+ * between them storey after storey laid in bands, rows of slit windows many of them lit, deep ledges each
  * with a seam of cold light under its lip (some of them dead), and runs of greebled plant.
  */
 const structureFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
@@ -190,11 +192,19 @@ const towerFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void
     const cellsEnd = Math.min(top, bottom + cellBand);
     cellWall(context, side, [bottom, cellsEnd]);
     if (top - cellsEnd > 4) structureFace(context, side, [cellsEnd, top]);
+    dressFace(context, wallFaceOf(context, side), [bottom + 0.6, top], { part: side });
+};
+
+/** Cables slung from wall to wall over the hall, more of them the taller it is. */
+const webOverhead = (context: ChunkContext, bottom: number): void => {
+    const top = context.ceilingHeight - 2;
+    if (top - bottom > 5) webOfCables(context, [bottom + 1.5, top], Math.min(9, Math.round((top - bottom) / 4.5)));
 };
 
 /** Cells on every solid wall of the chunk, from `bottom` up, and the structure above them to near the ceiling. */
 export const cellWalls = (context: ChunkContext, bottom = 4.4): void => {
     for (const side of solidSides(context)) towerFace(context, side, [bottom, context.ceilingHeight - 1]);
+    webOverhead(context, bottom);
 };
 
 /** Cables hanging from the dark overhead at `top`, down to `lowest` or a little above it, slightly askew. */
@@ -212,18 +222,6 @@ export const hangingCables = (
         const drift: Vec2 = [random.range(-0.6, 0.6), random.range(-0.6, 0.6)];
         mesh.tube('cable', [x, top, z], [x + drift[0], bottom, z + drift[1]], random.range(0.03, 0.11), 5);
     }
-};
-
-/** Cables slung between two points, sagging into a catenary `sag` metres deep. */
-export const slungCable = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, radius: number): void => {
-    const pieces = context.mesh.segments(10, 5);
-    const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
-    for (let piece = 0; piece < pieces; piece++)
-        context.mesh.tube('cable', at(piece / pieces), at((piece + 1) / pieces), radius, 5);
 };
 
 /** A rectangle's corners, in order round it. */
@@ -244,24 +242,7 @@ export const highCells = (context: ChunkContext, minimum = 4.4): void => {
         const bottom = Math.max(minimum, edgeOpeningTop(context, side) + 0.7);
         if (top - bottom > 2) towerFace(context, side, [bottom, top]);
     }
-};
-
-/**
- * A flat face somewhere in the room, for dressing with windows: `at` gives the point `along` it from its
- * start, `height` up and `out` metres off it into the air, `normal` the way it faces, `length` its width.
- */
-export type Face = { at: (along: number, height: number, out: number) => Vec3; normal: Vec3; length: number };
-
-/** The four faces of `rect`, facing out from a solid block or, with `in`, into a hole cut in the floor. */
-export const rectFaces = (rect: Rect, direction: 'out' | 'in'): Face[] => {
-    const sign = direction === 'out' ? 1 : -1;
-    const [width, depth] = [rect.x1 - rect.x0, rect.z1 - rect.z0];
-    return [
-        { at: (a, y, o) => [rect.x0 + a, y, rect.z0 - sign * o], normal: [0, 0, -sign], length: width },
-        { at: (a, y, o) => [rect.x0 + a, y, rect.z1 + sign * o], normal: [0, 0, sign], length: width },
-        { at: (a, y, o) => [rect.x0 - sign * o, y, rect.z0 + a], normal: [-sign, 0, 0], length: depth },
-        { at: (a, y, o) => [rect.x1 + sign * o, y, rect.z0 + a], normal: [sign, 0, 0], length: depth },
-    ];
+    webOverhead(context, minimum);
 };
 
 /**
@@ -278,7 +259,7 @@ export const cellFace = (context: ChunkContext, face: Face, [bottom, top]: Vec2,
             if (random.chance(0.15)) continue;
 
             mesh.box(
-                random.chance(lit) ? 'paleWindow' : 'darkPaint',
+                random.chance(lit) ? veiledLightAt(face.at(along, y, 0)) : 'darkPaint',
                 face.at(along, y, -0.01),
                 face.at(along + width, y + height, 0.02),
             );
@@ -305,7 +286,7 @@ export const windowFace = (context: ChunkContext, face: Face, [from, to]: Vec2, 
             if (random.chance(0.2)) continue;
 
             mesh.quad(
-                random.chance(lit) ? 'paleWindow' : 'darkPaint',
+                random.chance(lit) ? veiledLightAt(face.at(along, y, 0)) : 'darkWindow',
                 [
                     face.at(along, y, 0.03),
                     face.at(along + width, y, 0.03),

@@ -52,9 +52,9 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "1,-4": {
     "archetype": "library",
-    "fingerprint": "c972d16dbd759142",
+    "fingerprint": "3200082462793ab",
     "lights": 8,
-    "triangles": 82812,
+    "triangles": 87604,
     "variant": 0,
     "zone": "palace",
   },

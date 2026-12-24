@@ -93,8 +93,11 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
 - storeys of slab and colossal towers go on overhead, underfoot and past the last stand-in, each storey of
   a tower its own width, so they step in and overhang as they climb;
 - spires hang from its slabs or stand on them, and some columns are wells with no slab at any storey;
-- its towers are laid in bands of slit windows, ledges and louvres, and a few of the windows, coffers and
-  seams under its slabs still burn, many of them in the rare band where someone still seems to be;
+- its towers are laid in bands of slit windows, ledges, louvres and translucent glazing, with risers of light
+  up them, red lamps up the spires and cables hung with lamps from one to the next;
+- its lights carry further through the haze than the walls they are set in, and soften as they go (`haze`),
+  so far towers are lost while their windows still glow; far below they merge into sheets of light, like a
+  city under cloud seen from a plane (`lightsBelow`);
 - it grows paler the higher it climbs, towards a light far overhead that nothing reaches, and a ray that
   meets nothing ends in that light, or in the dark below;
 - it is darker than the haze, so it stands out of it near by and melts into it far off;

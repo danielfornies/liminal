@@ -11,6 +11,7 @@ import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
+import { dressFace, lightsGoingDown, rectFaces, slungCable, wallFaceOf } from './megastructureFacades';
 import {
     cellFace,
     cellWall,
@@ -25,8 +26,6 @@ import {
     outsideOf,
     overOpening,
     railing,
-    rectFaces,
-    slungCable,
     windowFace,
 } from './megastructureParts';
 import { type AxisFrame, axisFrame, preferredAxis } from './recipes';
@@ -121,10 +120,11 @@ export const addChasm = (
         );
     }
     const cellsTo = depth === 'endless' ? -30 : 4 - depth;
-    for (const face of rectFaces(rect, 'in')) {
-        if (windows === undefined) cellFace(context, face, [cellsTo, -1.2], 0.04);
+    rectFaces(rect, 'in').forEach((face, index) => {
+        if (windows === undefined) cellFace(context, face, [cellsTo, -1.2], 0.14);
         else windowFace(context, face, [-1.2, cellsTo], windows, 0.45);
-    }
+        if (depth === 'endless') lightsGoingDown(context, face, [cellsTo, 6 - endlessDepth], `chasm${index}`);
+    });
     guardRim(context, rect, 0, gaps);
 };
 
@@ -344,9 +344,12 @@ const addLowerBlocks = (context: ChunkContext, inset: number, span: number): voi
         const [x, z] = [inset + random.range(0.2, span - width - 0.2), inset + random.range(0.2, span - depth - 0.2)];
         const top = -random.range(3, 25);
         const body = rectOf(x, z, x + width, z + depth);
-        mesh.box('megaPanel', [body.x0, -70, body.z0], [body.x1, top, body.z1], ['top', 'bottom']);
+        mesh.box('megaPanel', [body.x0, -endlessDepth, body.z0], [body.x1, top, body.z1], ['top', 'bottom']);
         mesh.level('megaFloor', body, top);
-        for (const face of rectFaces(body, 'out')) windowFace(context, face, [top - 1.2, top - 17], 0.12);
+        rectFaces(body, 'out').forEach((face, index) => {
+            windowFace(context, face, [top - 1.2, top - 17], 0.26);
+            lightsGoingDown(context, face, [top - 18, 6 - endlessDepth], `block${block}:${index}`);
+        });
     }
 };
 
@@ -384,17 +387,20 @@ const rooftopSea: Archetype = {
         context.placement.reserve(expandRect(hole, 0.3));
         const outline = cornersOf(hole);
         mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-        for (const face of rectFaces(hole, 'in')) windowFace(context, face, [-2.4, -24], 0.06);
+        rectFaces(hole, 'in').forEach((face, index) => {
+            windowFace(context, face, [-2.4, -24], 0.2);
+            lightsGoingDown(context, face, [-25, 6 - endlessDepth], `rim${index}`);
+        });
         guardAround({ u0: 0, v0: 0, u1: span, v1: span }, { u0: [toRim], u1: [fromFar] });
         for (const island of [big, stepping, far]) {
             const rect = rectUv(island);
             addSlab(context, cornersOf(rect), 0, {
-                thickness: 48,
+                thickness: endlessDepth,
                 material: 'megaFloor',
                 sideMaterial: 'megaPanel',
                 guard: false,
             });
-            for (const face of rectFaces(rect, 'out')) windowFace(context, face, [-1.8, -26], 0.1);
+            for (const face of rectFaces(rect, 'out')) windowFace(context, face, [-1.8, -26], 0.24);
         }
         guardAround(big, { u0: [toRim], u1: [toStepping] });
         guardAround(stepping, { u0: [toStepping], v1: [hopGap] });
@@ -428,6 +434,7 @@ const stackedWall = (context: ChunkContext, side: Side, bottom: number): void =>
     const top = ceilingHeight - 2.5;
     if (top - bottom < 4) return;
 
+    dressFace(context, wallFaceOf(context, side), [bottom + 1, top], { part: `stacked:${side}`, share: 0.3 });
     cellWall(context, side, [bottom, top]);
     let y = bottom + random.range(0, 1.2);
     while (y + 3 < top) {
@@ -551,7 +558,7 @@ const divide = (random: SeededRandom, [from, to]: Vec2, alleys: number[], minimu
 
 /**
  * A monolith standing from floor to ceiling, set back in tiers as it climbs, every face of it honeycombed
- * with dark cells.
+ * with cells, bays of lit glass and masts standing out of some.
  */
 const addMonolith = (context: ChunkContext, footprint: Rect, top: number): void => {
     const { random, mesh, ceilingHeight } = context;
@@ -567,8 +574,12 @@ const addMonolith = (context: ChunkContext, footprint: Rect, top: number): void 
         const rect = expandRect(footprint, -tier.inset);
         const roof = tier.to < ceilingHeight - 0.01 ? [] : (['top'] as const);
         mesh.box(tier.material, [rect.x0, from, rect.z0], [rect.x1, tier.to, rect.z1], ['bottom', ...roof]);
-        for (const face of rectFaces(rect, 'out'))
-            cellFace(context, face, [Math.max(3.2, from + 0.4), tier.to - 1.2], 0.045);
+        const heights: Vec2 = [Math.max(3.2, from + 0.4), tier.to - 1.2];
+        rectFaces(rect, 'out').forEach((face, index) => {
+            cellFace(context, face, heights, 0.16);
+            const part = `monolith:${footprint.x0}:${footprint.z0}:${from}:${index}`;
+            dressFace(context, face, heights, { part, share: 0.28 });
+        });
         from = tier.to;
     }
     context.addBoxCollider(footprint);
