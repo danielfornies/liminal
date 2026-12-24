@@ -722,6 +722,12 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The lighthouse above the clouds** (`cloudLighthouse.ts`): a tower on the round terrace of the sky's ways.
   - **Where the balloons go up** (`balloonField.ts`): one balloon tied down and the rest over it. They carry no lights:
     by day a lamp shows nothing and costs a frame as much.
+  - **Smaller than the flowers** (`giantFlowers.ts`): the paths of the flower hills under poppies and daisies as tall as trees.
+  - **Swings from nowhere** (`skySwings.ts`): swings hung from a height you cannot see, over a terrace in the sky.
+  - **The weighing** (`greatScales.ts`): scales as tall as the hall, a lit house in one pan and a feather in the other.
+  - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under a ring of iron ribs in the winter garden.
+  - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. They keep to its
+    corners, where no way leaves it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

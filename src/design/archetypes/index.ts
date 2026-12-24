@@ -53,6 +53,7 @@ import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
 import { fallenBellArchetypes } from './fallenBell';
 import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
+import { fallenWingsArchetypes } from './fallenWings';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
 import { foldedStreetArchetypes } from './foldedStreet';
@@ -70,8 +71,10 @@ import { galleryTurbineArchetypes } from './galleryTurbine';
 import { galleryVaultArchetypes } from './galleryVaults';
 import { gasworksArchetypes } from './gasworks';
 import { ghostParkArchetypes } from './ghostPark';
+import { giantFlowersArchetypes } from './giantFlowers';
 import { grandStepArchetypes } from './grandSteps';
 import { greatPendulumArchetypes } from './greatPendulum';
+import { greatScalesArchetypes } from './greatScales';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
@@ -115,6 +118,7 @@ import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
+import { skySwingsArchetypes } from './skySwings';
 import { skywayArchetypes } from './skyway';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
@@ -214,6 +218,10 @@ export const archetypes = dressed({
     ...boringMachineArchetypes,
     ...organWalkArchetypes,
     ...hellMouthArchetypes,
+    ...fallenWingsArchetypes,
+    ...greatScalesArchetypes,
+    ...skySwingsArchetypes,
+    ...giantFlowersArchetypes,
     ...moltenWayArchetypes,
     ...buriedChurchArchetypes,
     ...orreryArchetypes,

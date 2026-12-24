@@ -15,6 +15,7 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { dodgems, type FairStyle, festoonPole, lightsOf, litter, stringFestoons } from './fair';
+import { lilyHouse } from './lilyHouse';
 import { footprintOf, randomTurns, turnsToward } from './recipes';
 
 /** The fair under glass: its bulbs mostly still warm, its paint kept from the weather. */
@@ -366,6 +367,7 @@ const ballroomDodgems: Archetype = {
 
 export const winterGardenArchetypes = {
     palmHouse: underGlass(palmHouse),
+    lilyHouse: underGlass(lilyHouse),
     domeCarousel: underGlass(domeCarousel),
     pennyArcade: underGlass(pennyArcade),
     ballroomDodgems: underGlass(ballroomDodgems),

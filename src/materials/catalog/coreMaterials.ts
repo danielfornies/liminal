@@ -63,6 +63,8 @@ export const coreMaterials = {
     screen: plain('#0b0f10', 0.12),
     terracotta: plain('#a2563a', 0.8),
     leaf: { ...plain('#3f6b35', 0.6), sway: 0.05 },
+    /** The lit side of a great leaf, and the ribs under its skin. */
+    leafPale: { ...plain('#6d9a48', 0.55), sway: 0.05 },
     cardboard: plain('#a88358', 0.9),
     sky: { kind: 'emissive', color: '#e9f6ff', luminance: 7, daylight: true },
     window: { kind: 'emissive', color: '#f4fbff', luminance: 7, textures: textures.windowPanes, daylight: true },

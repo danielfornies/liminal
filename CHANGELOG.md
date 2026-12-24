@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:10
+
+Five more places to come upon.
+
+- On the flower hills, the path goes on under poppies and daisies as tall as trees.
+- Above the clouds, swings hang from a height you cannot see.
+- In the golden halls, a pair of scales as tall as the room weighs a house with its lamps lit against a feather.
+- In the winter garden, lily pads as broad as tables float under a ring of iron ribs, in a basin with a rim to sit on.
+- In the fallen sky, two wings taller than houses stand either side of a terrace, and you are standing on what they belong to.
+
 ## 24 December 2026, 21:30
 
 - The carousel horses have been carved afresh. They leap with their necks arched and their manes blown to one side, in saddle, cloth and gilt bridle, and some have lost all of it.
