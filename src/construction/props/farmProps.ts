@@ -3,6 +3,8 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addLeafClump, addLimb, addLump, type Foliage, trunkFoot, wanderingPath } from '../elements/nature';
+import { addPaintedDoor, addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
+import type { MeshBatcher } from '../MeshBatcher';
 import type { WireAnchors } from './outdoorProps';
 
 /**
@@ -955,17 +957,21 @@ export const addCropBed = (
         }
     });
 
-/** A shed's door framed, planked, hinged and latched, its window framed, its roof edged and its corners posted. */
-const addShedFittings = (context: ChunkContext, { half, deep }: { half: number; deep: number }): void => {
-    const { mesh } = context;
-    const front = deep + 0.03;
-    for (const x of [-0.4, 0.37]) mesh.box('deadwood', [x, 0, front - 0.01], [x + 0.03, 1.74, front + 0.02]);
-    mesh.box('deadwood', [-0.4, 1.7, front - 0.01], [0.4, 1.74, front + 0.02]);
+/** The planks, brace, hinges and latch on a shed's door, its face at `front`. */
+const drawShedDoorFittings = (mesh: MeshBatcher, front: number): void => {
     for (const x of [-0.17, 0.05, 0.27])
         mesh.box('darkPaint', [x - 0.004, 0.02, front], [x + 0.004, 1.68, front + 0.006]);
     mesh.tube('deadwood', [-0.34, 0.1, front + 0.015], [0.34, 1.62, front + 0.015], 0.012, 4);
     for (const y of [0.3, 1.4]) mesh.box('metalDark', [-0.34, y, front], [-0.1, y + 0.03, front + 0.012]);
     mesh.tube('metalDark', [0.28, 0.9, front + 0.02], [0.28, 1.0, front + 0.02], 0.012, 4, true);
+};
+
+/** A shed's door framed, its window framed, its roof edged and its corners posted. */
+const addShedFittings = (context: ChunkContext, { half, deep }: { half: number; deep: number }): void => {
+    const { mesh } = context;
+    const front = deep + 0.03;
+    for (const x of [-0.4, 0.37]) mesh.box('deadwood', [x, 0, front - 0.01], [x + 0.03, 1.74, front + 0.02]);
+    mesh.box('deadwood', [-0.4, 1.7, front - 0.01], [0.4, 1.74, front + 0.02]);
     for (const z of [-0.3, 0.3]) mesh.box('deadwood', [half - 0.03, 0.88, z - 0.015], [half + 0.03, 1.42, z + 0.015]);
     mesh.box('deadwood', [half - 0.03, 1.13, -0.3], [half + 0.03, 1.16, 0.3]);
     for (const [x, z] of [
@@ -997,7 +1003,10 @@ export const addPlotShed = (context: ChunkContext, placement: PropPlacement): vo
                 [half * 2 + 0.3, 0.04, deep + 0.5],
                 [side * 0.25, 0, 0],
             );
-        mesh.box('darkPaint', [-0.35, 0, deep], [0.35, 1.7, deep + 0.03]);
+        addPaintedDoor(context, doorwayOnFace([-0.35, 0.35], [0, 1.7], deep), { style: 'plank' }, () => {
+            mesh.box('darkPaint', [-0.35, 0, deep], [0.35, 1.7, deep + 0.03]);
+            drawShedDoorFittings(mesh, deep + 0.03);
+        });
         mesh.box('glass', [half - 0.02, 0.9, -0.3], [half + 0.02, 1.4, 0.3]);
         addShedFittings(context, { half, deep });
         if (random.chance(0.6)) {
@@ -1012,7 +1021,7 @@ export const addPlotShed = (context: ChunkContext, placement: PropPlacement): vo
         context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep });
     });
 
-/** A field gate standing on its own between two posts, one hinge gone, leaning open on the grass. */
+/** A field gate standing on its own between two posts, left open on the grass, that still swings. */
 export const addFieldGate = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -1024,7 +1033,14 @@ export const addFieldGate = (context: ChunkContext, placement: PropPlacement): v
             context.addCircleCollider([x, 0], 0.1);
         }
         const open = random.range(-0.5, 0.9);
-        mesh.withFrame({ position: [0.09, 0], turns: 0, pose: { yaw: open } }, () => {
+        const reach = width - 0.11;
+        const doorway: PaintedDoorway = {
+            from: [0.09, 0.3, 0],
+            to: [reach, 0.3, 0],
+            height: 1.05,
+            out: [0, 0, open > 0 ? -1 : 1],
+        };
+        const drawGate = () => {
             for (const y of [0.3, 0.55, 0.8, 1.05, 1.3])
                 mesh.box('metalRust', [0, y, -0.02], [width - 0.2, y + 0.05, 0.02]);
             mesh.tube('metalRust', [0, 0.3, 0], [width - 0.2, 1.3, 0], 0.015, 4);
@@ -1039,7 +1055,10 @@ export const addFieldGate = (context: ChunkContext, placement: PropPlacement): v
                     [(slat / 4) * (width - 0.2) - 0.02, 0.3, -0.02],
                     [(slat / 4) * (width - 0.2) + 0.02, 1.3, 0.02],
                 );
-        });
+        };
+        addPropDoor(context, doorway, { style: 'gate', stands: Math.abs(open) }, () =>
+            mesh.withFrame({ position: [0.09, 0], turns: 0 }, drawGate),
+        );
     });
 
 /** A row of white hives on legs, lids askew, a few with a frame pulled out and left leaning. */

@@ -3,6 +3,7 @@ import { addBacklitCeiling, addBacklitPanel, letDaylightIn } from '../../constru
 import { wallFrame } from '../../construction/elements/levels';
 import { addCableAnchor, addPortalGantry, addRakingPier, pierSize } from '../../construction/elements/megaPieces';
 import { addSlab } from '../../construction/elements/organic';
+import { addPaintedDoor, doorwayOnWall } from '../../construction/elements/paintedDoors';
 import { addFlight } from '../../construction/elements/stairs';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addArmchair, addBed, addLampTable } from '../../construction/props/grandProps';
@@ -476,10 +477,13 @@ const shaftField: Archetype = {
                     const x = side === 'w' ? 0.06 : side === 'e' ? size - 0.06 : along;
                     const z = side === 'n' ? 0.06 : side === 's' ? size - 0.06 : along;
                     const horizontal = side === 'n' || side === 's';
-                    mesh.box(
-                        'metalPaint',
-                        [x - (horizontal ? 0.8 : 0.04), 0.1, z - (horizontal ? 0.04 : 0.8)],
-                        [x + (horizontal ? 0.8 : 0.04), 2.5, z + (horizontal ? 0.04 : 0.8)],
+                    const doorway = doorwayOnWall(side, [along - 0.8, along + 0.8], [0.1, 2.5]);
+                    addPaintedDoor(context, doorway, { style: 'metal', motion: 'slide' }, () =>
+                        mesh.box(
+                            'metalPaint',
+                            [x - (horizontal ? 0.8 : 0.04), 0.1, z - (horizontal ? 0.04 : 0.8)],
+                            [x + (horizontal ? 0.8 : 0.04), 2.5, z + (horizontal ? 0.04 : 0.8)],
+                        ),
                     );
                 }
         }

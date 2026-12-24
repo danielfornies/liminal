@@ -27,6 +27,7 @@ import {
     writing,
 } from './hangingParts';
 import { fixtureLights } from './lighting';
+import { addPaintedDoor, doorwayOnWall, type PaintedDoorLook } from './paintedDoors';
 import { moreHangings } from './wallHangings';
 
 /**
@@ -34,6 +35,7 @@ import { moreHangings } from './wallHangings';
  * none where something already hangs on that stretch of wall. Returns whether it went up.
  * @param span Metres along the wall.
  * @param heights Bottom and top, in metres above the floor.
+ * @param door Makes it a door that shakes in its frame when tried, as a lift's does.
  */
 export const addWallPanel = (
     context: ChunkContext,
@@ -42,23 +44,27 @@ export const addWallPanel = (
     heights: Vec2,
     material: MaterialKey,
     frameMaterial: MaterialKey,
+    door?: PaintedDoorLook,
 ): boolean => {
     const [start, end] = span;
     const [bottom, top] = heights;
     const frame = 0.09;
     if (!context.mountOnWall(side, [start - frame * 2, end + frame * 2], [bottom - frame, top + frame])) return false;
     const point = (along: number, height: number) => wallFacePoint(side, along, height, 0.006);
-    context.mesh.quad(
-        material,
-        [point(start, bottom), point(end, bottom), point(end, top), point(start, top)],
-        wallFaceNormal(side),
-        [
-            [0, 0],
-            [1, 0],
-            [1, 1],
-            [0, 1],
-        ],
-    );
+    const drawFace = () =>
+        context.mesh.quad(
+            material,
+            [point(start, bottom), point(end, bottom), point(end, top), point(start, top)],
+            wallFaceNormal(side),
+            [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+            ],
+        );
+    if (door) addPaintedDoor(context, doorwayOnWall(side, span, heights), door, drawFace);
+    else drawFace();
     // Each piece's back lies on the wall, where nothing sees it.
     const piece = (along: Vec2, vertical: Vec2, depth: number) =>
         context.mesh.box(

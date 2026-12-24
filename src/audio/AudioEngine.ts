@@ -8,7 +8,7 @@ import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
 import { type DoorPlacement, doorSound } from './doorSounds';
-import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
+import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
 import { MusicDirector } from './MusicDirector';
@@ -16,12 +16,13 @@ import { PlayerSounds } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
-    aroundTheHead,
     bearingOf,
     crackle,
     distantEvents,
+    type Heard,
     nextInterval,
     type Output,
+    PassingSounds,
     type Placement,
     rainTick,
     Somewhere,
@@ -95,6 +96,9 @@ const uneasyBearings = {
     runner: { behind: 0.5, elevation: 0 },
     slam: { behind: 0.5, elevation: 0.05 },
 } as const satisfies Record<Extract<UneasySound, { pan: number }>['kind'], { behind: number; elevation: number }>;
+
+/** The longest any of the sounds placed round the player lasts, in seconds, its delays included. */
+const passingSeconds = 25;
 
 /** The sounds of uneasy moments that are a voice, held back while a piece of music plays. */
 const voicedUneasy: readonly UneasySound['kind'][] = ['breath', 'whisper'];
@@ -201,6 +205,8 @@ export class AudioEngine {
     /** The beds heard from somewhere in the world, and when they were last turned to the player's heading. */
     private readonly somewheres: Somewhere[] = [];
     private lastTurn?: number;
+    /** What sounds once from somewhere in the world, turned as the player turns while it lasts. */
+    private passing?: PassingSounds;
 
     /** Lets the quiet passage under the title card play on until `start`, following the music toggle. */
     playTitleMusic(music: TitleMusic): void {
@@ -240,6 +246,7 @@ export class AudioEngine {
         earlyReflections(context, this.reverbSend, this.master);
         const noise = { white: noiseBuffer(context, 2, 'white'), brown: noiseBuffer(context, 6, 'brown') };
         this.noise = noise;
+        this.passing = new PassingSounds(context);
         this.beds = new Map(
             soundBeds.map((bed) => [
                 bed,
@@ -262,7 +269,7 @@ export class AudioEngine {
         this.hushes.push(musicHush);
         this.music = new MusicDirector(context, musicHush, this.musicOn);
         this.homecoming = new HomecomingMusic(context, this.output);
-        this.recorded = new RecordedSounds(context, noise, this.output);
+        this.recorded = new RecordedSounds(context, noise, this.output, this.passing);
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -328,6 +335,7 @@ export class AudioEngine {
         const seconds = now - (this.lastTurn ?? now);
         this.lastTurn = now;
         for (const somewhere of this.somewheres) somewhere.turn(yaw, seconds);
+        this.passing?.face(yaw);
         this.recorded?.face(yaw, seconds);
     }
 
@@ -468,20 +476,28 @@ export class AudioEngine {
         if (context && noise) lampDying(context, this.around(behind, 0.3), noise, at);
     }
 
+    /** The statue's sigh, heard from where it stands, `at`: a hint that someone is there. */
+    sigh({ bearing, level }: Heard): void {
+        const { context, noise } = this;
+        if (context && noise) sigh(context, this.around(false, 0.05, bearing), noise, level);
+    }
+
     /** Someone knocking at a door, heard from where it stands, `at`. */
-    knockAtDoor(at: Placement): void {
+    knockAtDoor(at: Heard): void {
         this.recorded?.knock(at);
     }
 
     /**
      * Like `output`, but heard around the head (`aroundTheHead`): each sound's pan turns it through the front
-     * or, `behind`, through the back, `elevation` radians above the ears. The hall's echo stays all around.
+     * or, `behind`, through the back, `elevation` radians above the ears, unless `bearing` says where it is. It keeps
+     * its place as the player turns (`PassingSounds`). The hall's echo stays all around.
      */
-    private around(behind: boolean, elevation: number): Output {
+    private around(behind: boolean, elevation: number, bearing?: number): Output {
         return (node, reverbFactor, pan = 0) => {
-            if (!this.master || !this.reverbSend || !this.context) return;
+            if (!this.master || !this.reverbSend || !this.context || !this.passing) return;
 
-            node.connect(aroundTheHead(this.context, bearingOf(pan, behind), elevation)).connect(this.master);
+            const from = bearing ?? bearingOf(pan, behind);
+            node.connect(this.passing.place(from, elevation, passingSeconds)).connect(this.master);
             node.connect(gain(this.context, reverbFactor)).connect(this.reverbSend);
         };
     }
@@ -527,7 +543,9 @@ export class AudioEngine {
             } else if (next === undefined) {
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             } else if (now >= next) {
-                voice(context, this.output, noise, this.places);
+                // A noise far off comes from somewhere, in front or behind.
+                const output = key === 'event' ? this.around(Math.random() < 0.5, 0) : this.output;
+                voice(context, output, noise, this.places);
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             }
         }

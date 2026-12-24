@@ -769,6 +769,7 @@ export class ChunkContext {
             seats: this.seats.length,
         };
         const forced = placement.decay !== undefined;
+        this.comingApart = true;
         this.mesh.withFrame(
             placement,
             () =>
@@ -790,7 +791,11 @@ export class ChunkContext {
                 }),
             elevation,
         );
+        this.comingApart = false;
     }
+
+    /** Whether what is drawn now belongs to a prop the dream has got at, none of whose doors work any more. */
+    comingApart = false;
 
     /**
      * How the dream has got at a prop set down at `placement`: as the placement says, or, where the world

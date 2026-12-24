@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { swingToward } from '../../shared/doorMath';
+import { inverseSmoothFraction } from '../../shared/math';
 import type { Door, DoorHandle, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -48,17 +49,74 @@ export type PaintedDoorLook = {
 
 /**
  * A door on a front with nothing behind it: whatever `draw` draws is its leaf, which shakes and rattles when it is
- * tried and never opens. It changes neither what is seen until then nor what the room holds. Not for a prop that may
- * come apart with age, since hanging a door keeps a prop whole (see `ChunkContext.withFrame`).
+ * tried and never opens. It changes neither what is seen until then nor what the room holds. On a prop that comes
+ * apart with age it is only drawn, since hanging a door keeps a prop whole (see `ChunkContext.withFrame`).
  */
 export const addPaintedDoor = (
     context: ChunkContext,
-    { from, to, height, out }: PaintedDoorway,
+    doorway: PaintedDoorway,
     { style, motion = 'swing', handle }: PaintedDoorLook,
     draw: () => void,
 ): void => {
     const { mesh } = context;
+    if (context.comingApart) {
+        draw();
+        handle?.draw();
+        return;
+    }
     const parts = mesh.lift(draw);
+    const { toLeaf, door: hung } = doorIn(context, doorway, 'painted');
+    const door: Door = { ...hung, style, motion, sealed: true, painted: true };
+    if (!handle) {
+        context.addPaintedDoor(door, { parts, toLeaf });
+        return;
+    }
+    const pivot = new Vector3(...handle.at).applyMatrix4(toLeaf);
+    context.addPaintedDoor(door, {
+        parts,
+        toLeaf,
+        handle: { pivot: [pivot.x, pivot.y], turn: handle.turn, press: 0, parts: mesh.lift(handle.draw) },
+    });
+};
+
+/** How a prop's own door hangs: how far open it was left, in radians, and how far it goes, if further than that. */
+export type PropDoorLook = { style: DoorStyle; stands: number; widest?: number };
+
+/**
+ * A door that is part of a prop, as a stall's, a hut's or a gate's is, which opens and shuts like any other: `draw` draws
+ * its leaf shut in `doorway`, whose `out` is the way it swings. On a prop that comes apart with age it stands as it was left.
+ */
+export const addPropDoor = (
+    context: ChunkContext,
+    doorway: PaintedDoorway,
+    { style, stands, widest = Math.max(stands, 1.45) }: PropDoorLook,
+    draw: () => void,
+): void => {
+    const { mesh } = context;
+    const { from, to, out } = doorway;
+    if (context.comingApart) {
+        const yaw = swingToward([to[0] - from[0], to[2] - from[2]], [out[0], out[2]]) * stands;
+        mesh.withFrame({ position: [from[0], from[2]], turns: 0, pose: { yaw } }, () =>
+            mesh.withFrame({ position: [-from[0], -from[2]], turns: 0 }, draw),
+        );
+        return;
+    }
+    const parts = mesh.lift(draw);
+    const { toLeaf, door } = doorIn(context, doorway, 'prop');
+    door.leaves[0].maxAngle = widest;
+    context.addPaintedDoor(
+        { ...door, style, motion: 'swing', initial: inverseSmoothFraction(stands / widest), ofProp: true },
+        { parts, toLeaf },
+    );
+};
+
+/** A door of one leaf in `doorway` of the current frame, in chunk coordinates, and what moves its drawing into the leaf's own frame. */
+const doorIn = (
+    context: ChunkContext,
+    { from, to, height, out }: PaintedDoorway,
+    kind: 'painted' | 'prop',
+): { toLeaf: Matrix4; door: Omit<Door, 'style' | 'motion'> } => {
+    const { mesh } = context;
     const along = new Vector3(to[0] - from[0], 0, to[2] - from[2]).normalize();
     const up = new Vector3(0, 1, 0);
     const toLeaf = new Matrix4()
@@ -73,13 +131,11 @@ export const addPaintedDoor = (
     const normal: Vec2 = [ahead[0] - hinge[0], ahead[2] - hinge[2]];
     const center: Vec2 = [(hinge[0] + latch[0]) / 2, (hinge[2] + latch[2]) / 2];
     const { x, z } = context.info.coordinates;
-    const door: Door = {
-        key: `${x},${z}:painted:${[center[0], hinge[1], center[1]].map((metres) => metres.toFixed(2)).join(':')}`,
-        style,
-        motion,
+    const door = {
+        key: `${x},${z}:${kind}:${[center[0], hinge[1], center[1]].map((metres) => metres.toFixed(2)).join(':')}`,
         leaves: [
             {
-                hinge: [hinge[0], hinge[2]],
+                hinge: [hinge[0], hinge[2]] as Vec2,
                 closed,
                 width,
                 swing: swingToward(closed, normal),
@@ -94,19 +150,8 @@ export const addPaintedDoor = (
         normal,
         halfWidth: width / 2,
         initial: 0,
-        sealed: true,
-        painted: true,
     };
-    if (!handle) {
-        context.addPaintedDoor(door, { parts, toLeaf });
-        return;
-    }
-    const pivot = new Vector3(...handle.at).applyMatrix4(toLeaf);
-    context.addPaintedDoor(door, {
-        parts,
-        toLeaf,
-        handle: { pivot: [pivot.x, pivot.y], turn: handle.turn, press: 0, parts: mesh.lift(handle.draw) },
-    });
+    return { toLeaf, door };
 };
 
 /** Draws a painted door's leaf into `mesh` in its own frame, and its handle about its spindle. */

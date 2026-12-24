@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
+import type { Heard } from './audio/soundEvents';
 import type { TitleMusic } from './audio/TitleMusic';
 import {
     airLayer,
@@ -343,7 +344,7 @@ export class App {
     /** The bench whose lamp was last chosen. */
     private dimmedFor?: Standing;
     private soundLeft = 1;
-    /** The dead ends' doors that knock as the player walks by. */
+    /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
     private readonly dreamer: Dreamer;
@@ -649,6 +650,7 @@ export class App {
                 towardsWayOn: (standing) =>
                     this.statueEyes.areOpen ? turnedToWayOn(world, standing, this.feet) : undefined,
                 arrive: (pose, standing, state) => this.statueFigure.show(pose, standing, state),
+                sigh: ({ feet: [x, , z] }) => this.audio.sigh(this.placeSound([x, z])),
                 leave: ({ door }, found) => {
                     this.statueFigure.hide();
                     if (door && found) this.goThrough(door);
@@ -687,18 +689,24 @@ export class App {
         return preset ? dreamerPresets[preset]() : (this.layout.save.dreamer ?? freshDreamer());
     }
 
-    /** The knocking at the dead ends' doors, heard where each door stands. */
+    /** The knocking at doors, heard and seen where each door stands. */
     private createKnocking(): KnockingDoors {
         return new KnockingDoors(this.layout.seed, this.dreamer, {
-            knock: (at, level) => {
-                const heard = this.placeSound(at);
+            knock: (door, level) => {
+                const heard = this.placeSound(door.center);
                 this.audio.knockAtDoor({ ...heard, level: heard.level * level });
+                this.doors.knockOn(door);
             },
-            behind: (key) => {
-                const deadEnd = this.layout.isDeadEndDoor(key);
+            behind: (door) => {
+                if (door.ofProp || door.key === bedroomDoorKey || this.doors.isLocked(door)) return undefined;
+
+                const deadEnd = this.layout.isDeadEndDoor(door.key);
                 // To try the statue at a door that knocks, every one that may does.
-                if (this.layout.isFearDoor(key) || (deadEnd && this.options.statue?.where === 'door')) return 'fear';
-                return deadEnd ? 'deadEnd' : undefined;
+                if (this.layout.isFearDoor(door.key) || (deadEnd && this.options.statue?.where === 'door'))
+                    return 'fear';
+                if (deadEnd) return 'deadEnd';
+                // Nobody knocks from a floor above or below.
+                return Math.abs(door.bottom - this.player.position.y) < 2 ? 'way' : undefined;
             },
             openness: (door) => this.doors.openness(door),
         });
@@ -1634,13 +1642,15 @@ export class App {
         return nearest.slice(0, sampleConfig.voices);
     }
 
-    /** How a sound at `at` reaches the player: panned to the side it is on, quieter the further it is. */
-    private placeSound(at: Vec2): { pan: number; level: number } {
+    /** How a sound at `at` reaches the player: from the side it is on, in front or behind, quieter the further it is. */
+    private placeSound(at: Vec2): Heard {
         const [dx, dz] = [at[0] - this.player.position.x, at[1] - this.player.position.z];
         const distance = Math.hypot(dx, dz);
         const right = [Math.cos(this.player.yaw), -Math.sin(this.player.yaw)];
         const pan = distance > 0.01 ? ((dx * right[0] + dz * right[1]) / distance) * 0.8 : 0;
-        return { pan, level: 1 / (1 + distance * 0.3) };
+        const forward = [-Math.sin(this.player.yaw), -Math.cos(this.player.yaw)];
+        const bearing = Math.atan2(dx * right[0] + dz * right[1], dx * forward[0] + dz * forward[1]);
+        return { pan, bearing, level: 1 / (1 + distance * 0.3) };
     }
 
     /**

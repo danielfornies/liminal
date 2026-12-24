@@ -76,6 +76,8 @@ export type Door = {
      * and tried only from the front.
      */
     painted?: true;
+    /** Part of a prop, as a stall's, a hut's or a gate's is: it opens like any other, but nobody waits behind it. */
+    ofProp?: true;
     /** What its body is painted, on a style that is painted, in place of the style's own. */
     paint?: MaterialKey;
     /** The front door of the player's real home: opening it is going out, and the end of the game. */

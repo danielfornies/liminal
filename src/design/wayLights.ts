@@ -111,8 +111,8 @@ const rangeTo = ([x, z]: Vec2, [hx, hz]: Vec2, { from, to }: Cut): number | unde
 const wallNear = (context: ChunkContext, [x, y, z]: Vec3): Mount | undefined => {
     const cuts = cutAt(context, y);
     const { wallLower, wallUpper } = context.info.zone.materials;
-    const doorways = context.hungDoors.flatMap(({ painted, leaves }) =>
-        painted ? [] : leaves.map(({ hinge }) => hinge),
+    const doorways = context.hungDoors.flatMap(({ painted, ofProp, leaves }) =>
+        painted || ofProp ? [] : leaves.map(({ hinge }) => hinge),
     );
     let best: { mount: Mount; score: number } | undefined;
     for (let way = 0; way < 16; way++) {

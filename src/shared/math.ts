@@ -5,6 +5,9 @@ export const lerp = (from: number, to: number, t: number) => from + (to - from) 
 /** The smoothstep curve over a fraction `t` in `[0, 1]`: flat at both ends. Unclamped. */
 export const smoothFraction = (t: number) => t * t * (3 - 2 * t);
 
+/** The `t` whose {@link smoothFraction} is `value`, both from 0 to 1. */
+export const inverseSmoothFraction = (value: number) => 0.5 - Math.sin(Math.asin(1 - 2 * value) / 3);
+
 export const smoothstep = (edge0: number, edge1: number, value: number) =>
     smoothFraction(clamp((value - edge0) / (edge1 - edge0), 0, 1));
 

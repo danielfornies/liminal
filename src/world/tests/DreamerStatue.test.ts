@@ -28,6 +28,7 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
         wishes: [] as StatueWish[],
         poses: [] as DreamerPose[],
         left: 0,
+        sighs: 0,
         changedInView: false,
         looking: undefined as Looking | undefined,
         occasions: {} as Partial<Record<OccasionKind, Occasion>>,
@@ -65,6 +66,9 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
                 world.poses.push(pose);
                 expect(world.carvedAs).toContain(dreamerName(pose, state));
                 world.worn.push(Math.round((state.wear ?? 0) * 3));
+            },
+            sigh: () => {
+                world.sighs++;
             },
             leave: (_, found) => {
                 world.leftFound.push(found);
@@ -109,6 +113,31 @@ const hall = (memory: StatueMemory = freshStatue(), playedSeconds = 1e6) => {
     };
     return { world, statue, memory, run, arrive, leave };
 };
+
+describe('its sigh', () => {
+    const { after, again, times } = statueConfig.sigh;
+
+    test('comes from behind someone who has not found it, and at most twice', () => {
+        const { world, run, arrive } = hall();
+        arrive();
+        run(after[1]);
+        expect(world.sighs).toBe(1);
+        run(again[0] - after[1] - 1);
+        expect(world.sighs).toBe(1);
+        run(again[1]);
+        expect(world.sighs).toBe(times);
+    });
+
+    test('is never heard once they have found it', () => {
+        const { world, run, arrive } = hall();
+        arrive();
+        world.view = 'seen';
+        run(1);
+        world.view = 'near';
+        run(again[1]);
+        expect(world.sighs).toBe(0);
+    });
+});
 
 describe('looking at the way on', () => {
     const turned: Standing = { ...spot, turn: 0.8 };

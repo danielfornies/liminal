@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
+import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 
 /** What a guest's rooms hold besides beds and chairs: bathroom fittings, a minibar, furniture under dust sheets. */
 
@@ -209,7 +210,13 @@ export const addToiletStall = (context: ChunkContext, placement: PropPlacement):
             context.addBoxCollider({ x0: x - 0.02, z0: 0, x1: x + 0.02, z1: 1.5 });
         }
         const swing = random.range(-1.3, -0.4);
-        mesh.orientedBox(panel, [-0.08, 1.05, 1.5], [0.8, 1.6, 0.025], [0, swing, 0]);
+        // Its door, on the left post, opens out into the room.
+        const doorway = doorwayOnFace([-0.42, 0.4], [0.25, 1.85], 1.5);
+        addPropDoor(context, doorway, { style: 'metal', stands: -swing }, () => {
+            mesh.box(panel, [-0.42, 0.25, 1.4875], [0.4, 1.85, 1.5125]);
+            for (const z of [1.478, 1.5125]) mesh.box('chrome', [0.3, 1.0, z], [0.37, 1.07, z + 0.01]);
+            mesh.box('signalRed', [0.32, 1.02, 1.5225], [0.35, 1.03, 1.5235], ['n']);
+        });
         context.withDetail('stall', () => {
             for (const x of [-0.45, 0.45]) {
                 mesh.box('chrome', [x - 0.02, 1.9, 0], [x + 0.02, 1.925, 1.52]);
@@ -222,12 +229,7 @@ export const addToiletStall = (context: ChunkContext, placement: PropPlacement):
             mesh.box('chrome', [-0.47, 1.95, 1.47], [0.47, 1.985, 1.51]);
             mesh.box('chrome', [0.37, 0.72, 0.42], [0.435, 0.84, 0.54]);
             mesh.tube('plasticWhite', [0.36, 0.69, 0.43], [0.36, 0.69, 0.53], 0.05, 10, true);
-            mesh.withFrame({ position: [-0.08, 1.5], turns: 0, pose: { yaw: swing } }, () => {
-                for (const z of [-0.022, 0.0125]) mesh.box('chrome', [0.3, 1.0, z], [0.37, 1.07, z + 0.01]);
-                mesh.box('signalRed', [0.32, 1.02, 0.0225], [0.35, 1.03, 0.0235], ['n']);
-                for (const y of [0.4, 1.65]) mesh.box('chrome', [-0.41, y, -0.02], [-0.36, y + 0.08, 0.02]);
-                mesh.tube('chrome', [0, 1.7, -0.012], [0, 1.72, -0.06], 0.006, 4);
-            });
+            for (const y of [0.4, 1.65]) mesh.box('chrome', [-0.44, y, 1.48], [-0.39, y + 0.08, 1.52]);
         });
         addToilet(context, { position: [0, 0], turns: 0 });
     });

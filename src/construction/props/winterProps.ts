@@ -5,6 +5,7 @@ import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addIcicles } from '../elements/ice';
 import { addGlow } from '../elements/lighting';
+import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addSnowBlanket, addSnowdrift } from '../elements/snowpack';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type AnimalPose, animalHead, drawAnimal } from './animals';
@@ -472,8 +473,11 @@ export const addFishingHut = (context: ChunkContext, placement: PropPlacement, i
         mesh.box(paint, [-0.36, 1.85, deep - 0.05], [0.36, 2.15, deep]);
         mesh.box('plankOld', [-half, 0.1, -deep], [half, 0.145, deep]);
         mesh.orientedBox('corrugatedRust', [0, 2, 0], [half * 2 + 0.3, 0.04, deep * 2 + 0.35], [-0.165, 0, 0]);
-        mesh.withFrame({ position: [-0.36, deep], turns: 0, pose: { yaw: -random.range(1.2, 2.3) } }, () =>
-            mesh.box(paint, [0, 0.16, -0.02], [0.7, 1.83, 0.02]),
+        addPropDoor(
+            context,
+            doorwayOnFace([-0.36, 0.34], [0.16, 1.83], deep + 0.02),
+            { style: 'plank', stands: random.range(1.2, 2.3) },
+            () => mesh.box(paint, [-0.36, 0.16, deep], [0.34, 1.83, deep + 0.04]),
         );
         mesh.box('deadwood', [-half + 0.05, 0.55, -deep + 0.05], [half - 0.05, 0.6, -deep + 0.4]);
         addSnowBlanket(

@@ -9,6 +9,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { Quad } from '../quads';
+import { addPaintedDoor, addPropDoor, doorwayOnWall, type PaintedDoorway } from './paintedDoors';
 
 /** What fills a door to nowhere, seen from its front: blinding light, a painted day sky, or nothing at all. */
 export type DoorwayFill = 'light' | 'sky' | 'empty';
@@ -68,20 +69,24 @@ const addDoorwayFill = (context: ChunkContext, fill: Exclude<DoorwayFill, 'empty
     });
 };
 
-/** The leaf, swung open away from the front on its hinge at the -x jamb, with its knobs. */
+/** The leaf, left open away from the front on its hinge at the -x jamb, with its knobs. */
 const addOpenLeaf = (context: ChunkContext, material: MaterialKey, [half, height, depth]: Vec3): void => {
     const { mesh, random } = context;
     const swing = random.range(0.5, 1.4);
     const width = half * 2 - 0.02;
     const hinge: Vec2 = [-half + 0.01, -depth];
-    const [dx, dz] = [Math.cos(swing), -Math.sin(swing)];
-    const center: Vec3 = [hinge[0] + (dx * width) / 2, height / 2, hinge[1] + (dz * width) / 2];
-    mesh.orientedBox(material, center, [width, height - 0.02, 0.045], [0, swing, 0], 0.008);
-    const knob: Vec3 = [hinge[0] + dx * (width - 0.08), height * 0.48, hinge[1] + dz * (width - 0.08)];
-    mesh.sphere('brass', [knob[0] - dz * 0.04, knob[1], knob[2] + dx * 0.04], 0.03, 8);
-    mesh.sphere('brass', [knob[0] + dz * 0.04, knob[1], knob[2] - dx * 0.04], 0.03, 8);
-    for (const t of [0.3, 0.6, 0.9])
-        context.addCircleCollider([hinge[0] + dx * width * t, hinge[1] + dz * width * t], 0.05);
+    const doorway: PaintedDoorway = {
+        from: [hinge[0], 0.01, hinge[1]],
+        to: [hinge[0] + width, 0.01, hinge[1]],
+        height: height - 0.02,
+        out: [0, 0, -1],
+    };
+    addPropDoor(context, doorway, { style: 'panel', stands: swing }, () => {
+        const center: Vec3 = [hinge[0] + width / 2, height / 2, hinge[1]];
+        mesh.orientedBox(material, center, [width, height - 0.02, 0.045], [0, 0, 0], 0.008);
+        for (const out of [-0.04, 0.04])
+            mesh.sphere('brass', [hinge[0] + width - 0.08, height * 0.48, hinge[1] + out], 0.03, 8);
+    });
 };
 
 const doorCasing = 0.1;
@@ -133,12 +138,15 @@ export const addTinyDoor = (
     mesh.box('doorFrame', point(a1, 0, 0), point(a1 + casing, height + casing, 0.05));
     mesh.box('doorFrame', point(a0, height, 0), point(a1, height + casing, 0.05));
     const gap = 0.022;
-    mesh.box('woodPanel', point(a0 + gap, 0.018, 0), point(a1 - 0.004, height - 0.004, 0.035));
-    for (const [y0, y1] of [
-        [0.08, height * 0.45],
-        [height * 0.52, height - 0.08],
-    ])
-        mesh.box('woodPanel', point(a0 + gap + 0.06, y0, 0.035), point(a1 - 0.06, y1, 0.042));
+    addPaintedDoor(context, doorwayOnWall(side, [a1, a0 + gap], [0.018, height]), { style: 'panel' }, () => {
+        mesh.box('woodPanel', point(a0 + gap, 0.018, 0), point(a1 - 0.004, height - 0.004, 0.035));
+        for (const [y0, y1] of [
+            [0.08, height * 0.45],
+            [height * 0.52, height - 0.08],
+        ])
+            mesh.box('woodPanel', point(a0 + gap + 0.06, y0, 0.035), point(a1 - 0.06, y1, 0.042));
+        mesh.sphere('brass', point(a0 + gap + 0.07, height * 0.48, 0.06), 0.022, 8);
+    });
     const normal = wallFaceNormal(side);
     const glowStrip = (alongRange: Vec2, heights: Vec2) =>
         mesh.quad(
@@ -153,7 +161,6 @@ export const addTinyDoor = (
         );
     glowStrip([a0, a0 + gap], [0, height]);
     glowStrip([a0, a1], [0, 0.018]);
-    mesh.sphere('brass', point(a0 + gap + 0.07, height * 0.48, 0.06), 0.022, 8);
     // A step in front of it, or a letterbox, or a row of tiny hooks.
     const extra = random.weighted({ none: 3, step: 1, hooks: 1, plate: 1 });
     if (extra === 'step') mesh.box('doorFrame', point(a0 - 0.05, 0, 0), point(a1 + 0.05, 0.04, 0.18));

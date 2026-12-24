@@ -4,6 +4,7 @@ import { addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addRakingPier, pierSize } from '../../construction/elements/megaPieces';
 import { addSlab, polar } from '../../construction/elements/organic';
+import { addPaintedDoor } from '../../construction/elements/paintedDoors';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { signedArea } from '../../construction/MeshBatcher';
 import { addSteamVent } from '../../construction/props/sprawlProps';
@@ -339,7 +340,14 @@ const redDoor = (context: ChunkContext, [x, z]: Vec2, facing: number, floor: num
     const point = (out: number, y: number): Vec3 => [x - fx * out, floor + y, z - fz * out];
     const turned: Vec3 = [0, -facing, 0];
     mesh.orientedBox('megaConcrete', point(0, 1.35), [0.5, 2.7, 1.8], turned);
-    mesh.orientedBox('darkPaint', point(0.26, 1.15), [0.04, 2.3, 1.1], turned);
+    const jamb = (aside: number): Vec3 => {
+        const [px, py, pz] = point(0.26, 0);
+        return [px - fz * aside, py, pz + fx * aside];
+    };
+    const doorway = { from: jamb(-0.55), to: jamb(0.55), height: 2.3, out: [-fx, 0, -fz] as Vec3 };
+    addPaintedDoor(context, doorway, { style: 'metal' }, () =>
+        mesh.orientedBox('darkPaint', point(0.26, 1.15), [0.04, 2.3, 1.1], turned),
+    );
     addGlow(context, 'warningRed', { lightPosition: point(1, 2.9), candela: 9 }, (slot) =>
         mesh.orientedBox(slot, point(0.27, 2.85), [0.06, 0.55, 0.9], turned),
     );

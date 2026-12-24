@@ -28,6 +28,11 @@ export const statueConfig = {
         [4, 6],
         [3.2, 4.5],
     ] as [number, number][],
+    /**
+     * Come in behind them and not yet found, it lets out a sigh, heard from where it stands: `after` it came, in seconds,
+     * and once more after `again`, while they are within `within` metres of it.
+     */
+    sigh: { after: [1.5, 3.5] as [number, number], again: [20, 32] as [number, number], times: 2, within: 16 },
     /** Ahead, how far it stands from the opening it points to, and at least how far from the dreamer. */
     ahead: { fromOpening: [2.6, 7] as [number, number], fromDreamer: 4.5 },
     /**

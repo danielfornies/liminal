@@ -32,6 +32,8 @@ evenly in both ears (`heard` in `bedVoices`):
 
 - the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the
   world (`Somewhere` in `soundEvents.ts`), which holds still as the player turns and wanders slowly round;
+- what sounds once from somewhere (a telephone far off, a thud, a whisper, a breath, a knock) keeps its place in the
+  world while it lasts, so turning the head towards it brings it in front (`PassingSounds`);
 - only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
   spread around the head.
 
@@ -71,7 +73,7 @@ only a steady draught (`draught`), whatever blows outside. Outdoors the wind and
 The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears themselves hear it
 (`aroundTheHead` in `soundEvents.ts`, an HRTF panner), so on headphones a breath or a whisper seems to come
 from just beside or behind you. How often each comes from behind is `uneasyBearings` in `AudioEngine.ts`.
-A lamp the dark takes is heard to die from where it hangs (`lampDies`).
+A lamp the dark takes is heard to die from where it hangs (`lampDies`), and the statue sighs from where it stands (`sigh`).
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
@@ -128,7 +130,7 @@ Where the mood lets them, places hold sounds that were recorded rather than made
 - **Swayed by the mood.** A carousel's organ plays a tune and pauses, and a telephone rings three times and
   falls quiet, as often as a set would play.
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
-  anywhere around the head, behind as often as in front (`aroundTheHead`).
+  anywhere around the head, behind as often as in front (`PassingSounds`).
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
   through the megastructure, the office beyond the partitions, the fair beyond the dark rides, birds in the
   open and never indoors. Each comes from somewhere, as a zone's hum does. Now and then a call comes from

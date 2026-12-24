@@ -5,7 +5,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump, addLimb, addLump } from '../elements/nature';
-import { addPaintedDoor } from '../elements/paintedDoors';
+import { addPaintedDoor, addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawCandle } from './catacombProps';
 import { addStatue } from './sculptureProps';
@@ -749,24 +749,27 @@ export const addMausoleum = (
                 z1: halfD,
             });
         }
-        const grilleX = options.enterable ? door / 2 - 0.02 : 0;
-        const bars = options.enterable ? 0 : 9;
-        for (let bar = 0; bar < bars; bar++) {
-            const x = -door / 2 + 0.08 + (bar / (bars - 1)) * (door - 0.16);
-            mesh.tube('metalDark', [x, 0, halfD - 0.12], [x, 2.35, halfD - 0.12], 0.012, 4);
-        }
+        const drawGrille = (z: number, foot: number) => {
+            for (let bar = 0; bar < 9; bar++) {
+                const x = -door / 2 + 0.08 + (bar / 8) * (door - 0.16);
+                mesh.tube('metalDark', [x, foot, z], [x, 2.3, z], 0.012, 4);
+            }
+            for (const y of options.enterable ? [0.2, 1.2, 2.26] : [1.2])
+                mesh.tube('metalDark', [-door / 2 + 0.02, y, z], [door / 2 - 0.02, y, z], 0.014, 4);
+        };
         if (options.enterable) {
-            // The grille swung back against the jamb.
-            for (let bar = 0; bar < 6; bar++)
-                mesh.tube(
-                    'metalDark',
-                    [grilleX + bar * 0.03, 0, halfD - wall - 0.04 - bar * 0.12],
-                    [grilleX + bar * 0.03, 2.3, halfD - wall - 0.04 - bar * 0.12],
-                    0.012,
-                    4,
-                );
+            // The grille swung back into the tomb against the jamb.
+            const z = halfD - wall + 0.03;
+            const doorway: PaintedDoorway = {
+                from: [door / 2 - 0.03, 0.06, z],
+                to: [-door / 2 + 0.03, 0.06, z],
+                height: 2.24,
+                out: [0, 0, -1],
+            };
+            addPropDoor(context, doorway, { style: 'gate', stands: 1.6 }, () => drawGrille(z, 0.06));
         } else {
-            mesh.tube('metalDark', [-door / 2, 1.2, halfD - 0.12], [door / 2, 1.2, halfD - 0.12], 0.014, 4);
+            const doorway = doorwayOnFace([-door / 2, door / 2], [0, 2.3], halfD - 0.12);
+            addPaintedDoor(context, doorway, { style: 'gate' }, () => drawGrille(halfD - 0.12, 0));
             context.addBoxCollider({ x0: -door / 2, z0: halfD - wall, x1: door / 2, z1: halfD });
         }
         mesh.box('cryptFlags', [-door / 2 - 0.2, 0, halfD], [door / 2 + 0.2, 0.12, halfD + 0.7]);

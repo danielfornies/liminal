@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
+import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addPuddle } from '../elements/puddles';
 import type { MeshBatcher } from '../MeshBatcher';
 import { axisQuad } from '../quads';
@@ -422,17 +423,14 @@ export const addChangingCabin = (context: ChunkContext, placement: PropPlacement
                 }
             });
         } else if (front === 'door') {
-            // A louvred half door, hinged on one side and standing a little ajar.
+            // A louvred half door, hinged on one side, shut or standing a little ajar.
             const swing = random.range(0, 0.7);
             const hinge = random.pick([-1, 1] as const);
-            mesh.withFrame({ position: [hinge * (half - 0.04), depth - 0.04], turns: 0 }, () => {
-                mesh.orientedBox(
-                    partition,
-                    [-hinge * Math.cos(swing) * (width / 2 - 0.05), 1.0, Math.sin(swing) * hinge * (width / 2 - 0.05)],
-                    [width - 0.1, 1.5, 0.025],
-                    [0, hinge * swing, 0],
-                );
-            });
+            const reach = half - 0.05;
+            const doorway = doorwayOnFace([-reach, reach], [0.25, 1.75], depth - 0.04, hinge > 0);
+            addPropDoor(context, doorway, { style: 'plank', stands: swing }, () =>
+                mesh.orientedBox(partition, [0, 1, depth - 0.04], [reach * 2, 1.5, 0.025], [0, 0, 0]),
+            );
         }
         const bench = random.pick(['teak', 'teak', 'laminate', 'woodPanel', 'plasticBeige'] as const);
         const seat = random.range(0.42, 0.48);

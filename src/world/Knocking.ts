@@ -1,26 +1,30 @@
 import { statueConfig } from '../design/dreamerStatue';
-import { insistenceOf, knockConfig, knocksAt } from '../design/knocking';
+import { insistenceOf, knockConfig, knocksAt, mayKnockOnTheWay } from '../design/knocking';
 import { distanceBetween } from '../shared/geometry';
 import type { Door } from '../types/doors';
 import type { Dreamer, KnockAnswer } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 
+/** What may lie behind a door that knocks. */
+export type Behind = 'deadEnd' | 'fear' | 'way';
+
 /** What the knocking acts through and asks of the world. */
 export type KnockingHooks = {
-    /** A knock on the door at `at`, `level` times as loud as the bedroom's before its distance. */
-    knock: (at: Vec2, level: number) => void;
+    /** A knock on `door`, `level` times as loud as the bedroom's before its distance. */
+    knock: (door: Door, level: number) => void;
     /**
-     * What lies behind the door on this edge: a dead end, whose door may knock, or a fear returned, whose
-     * doors always knock; or neither.
+     * What lies behind a door: a dead end, whose door may knock, a fear returned, whose doors always knock, or only
+     * more of the way; undefined where nobody ever knocks.
      */
-    behind: (key: string) => 'deadEnd' | 'fear' | undefined;
+    behind: (door: Door) => Behind | undefined;
     /** How open a door stands, from 0 (shut) to 1. */
     openness: (door: Door) => number;
 };
 
-/** A dead end's door that knocks: how insistently, when it knocks next, whether it has been heard, and how near they came. */
+/** A door that knocks: how insistently, when it knocks next, whether it has been heard, and how near they came. */
 type Knocking = {
     door: Door;
+    behind: Behind;
     insistence: number;
     untilNext: number;
     heard: boolean;
@@ -35,8 +39,10 @@ const between = ([low, high]: readonly [number, number]) => low + Math.random() 
  * in earshot, until it is opened or walked away from, and the answer goes into `dreamer`.
  */
 export class KnockingDoors {
-    /** Every dead end's door met so far, by key: knocking, or quiet for good. */
+    /** Every door met so far, by key: knocking, or quiet for good. */
     private readonly met = new Map<string, Knocking | 'quiet'>();
+    /** Seconds of walking until a door on the way may knock. */
+    private untilOnTheWay = between(knockConfig.onTheWay.first);
 
     constructor(
         private readonly seed: number,
@@ -54,12 +60,14 @@ export class KnockingDoors {
         if (!active) return;
 
         const insistence = insistenceOf(this.dreamer);
+        if (!this.isAnyKnocking) this.untilOnTheWay -= deltaSeconds;
         for (const door of doors) {
             const near = Math.hypot(door.center[0] - position[0], door.center[1] - position[1]);
             if (near > knockConfig.reach[insistence] || this.met.has(door.key)) continue;
 
-            const behind = this.hooks.behind(door.key);
-            if (behind) this.meet(door, insistence, behind === 'fear');
+            const behind = this.hooks.behind(door);
+            if (behind === 'way') this.meetOnTheWay(door, near, insistence);
+            else if (behind) this.meet(door, insistence, behind);
         }
         for (const [key, knocking] of this.met) {
             if (knocking === 'quiet') continue;
@@ -77,7 +85,7 @@ export class KnockingDoors {
             knocking.untilNext -= deltaSeconds;
             if (knocking.untilNext > 0) continue;
 
-            this.hooks.knock(knocking.door.center, knockConfig.level[knocking.insistence]);
+            this.hooks.knock(knocking.door, knockConfig.level[knocking.insistence]);
             knocking.heard = true;
             knocking.untilNext = between(knockConfig.between[knocking.insistence]);
         }
@@ -97,6 +105,13 @@ export class KnockingDoors {
         });
     }
 
+    /** Whether a door knocks within earshot. */
+    private get isAnyKnocking(): boolean {
+        return [...this.met.values()].some(
+            (knocking) => knocking !== 'quiet' && knocking.distance <= knockConfig.reach[knocking.insistence],
+        );
+    }
+
     /** Has a door knock no more, with no answer from the dreamer. Returns whether it was knocking until then. */
     quieten({ key }: Door): boolean {
         const knocking = this.met.get(key);
@@ -104,7 +119,10 @@ export class KnockingDoors {
         return knocking !== undefined && knocking !== 'quiet';
     }
 
-    /** Hears a door being opened. Returns whether that answered a door heard knocking, whose knocking then stops. */
+    /**
+     * Hears a door being opened, whose knocking then stops. Returns whether that answered a door heard knocking that
+     * the dream remembers.
+     */
     opened(door: Door): boolean {
         const knocking = this.met.get(door.key);
         if (knocking === undefined || knocking === 'quiet') return false;
@@ -114,32 +132,48 @@ export class KnockingDoors {
             return false;
         }
         this.answer(door.key, 'opened');
-        return true;
+        return knocking.behind !== 'way';
     }
 
     /**
      * Decides, once, as the dreamer first comes in earshot, whether a door knocks: a dead end's now and then,
      * a fear's returned always, but never one already standing open.
      */
-    private meet(door: Door, insistence: number, fear: boolean): void {
-        const knocks = this.hooks.openness(door) === 0 && (fear || knocksAt(this.seed, door.key, insistence));
-        this.met.set(
-            door.key,
-            knocks
-                ? {
-                      door,
-                      insistence,
-                      untilNext: between([0.5, 2]),
-                      heard: false,
-                      distance: Number.POSITIVE_INFINITY,
-                      nearest: Number.POSITIVE_INFINITY,
-                  }
-                : 'quiet',
-        );
+    private meet(door: Door, insistence: number, behind: 'deadEnd' | 'fear'): void {
+        const knocks =
+            this.hooks.openness(door) === 0 && (behind === 'fear' || knocksAt(this.seed, door.key, insistence));
+        if (knocks) this.begin(door, insistence, behind);
+        else this.met.set(door.key, 'quiet');
+    }
+
+    /** Has a shut door on the way knock, if it is one that may, once it is time for one and none other knocks. */
+    private meetOnTheWay(door: Door, distance: number, insistence: number): void {
+        const { near, rest } = knockConfig.onTheWay;
+        if (this.untilOnTheWay > 0 || distance > near || this.hooks.openness(door) > 0) return;
+        if (!mayKnockOnTheWay(this.seed, door.key)) {
+            this.met.set(door.key, 'quiet');
+            return;
+        }
+        this.untilOnTheWay = between(rest);
+        this.begin(door, insistence, 'way');
+    }
+
+    private begin(door: Door, insistence: number, behind: Behind): void {
+        this.met.set(door.key, {
+            door,
+            behind,
+            insistence,
+            untilNext: between([0.5, 2]),
+            heard: false,
+            distance: Number.POSITIVE_INFINITY,
+            nearest: Number.POSITIVE_INFINITY,
+        });
     }
 
     private answer(key: string, answer: KnockAnswer): void {
-        this.dreamer.knocks.push({ door: key, answer });
+        const knocking = this.met.get(key);
+        if (knocking !== undefined && knocking !== 'quiet' && knocking.behind !== 'way')
+            this.dreamer.knocks.push({ door: key, answer });
         this.met.set(key, 'quiet');
     }
 }

@@ -6,6 +6,9 @@ export type Output = (node: AudioNode, reverb: number, pan?: number) => void;
 /** Where a sound comes from, heard by the player: `pan` from -1 (left) to 1 (right), `level` falling off with distance. */
 export type Placement = { pan: number; level: number };
 
+/** The same, with its `bearing` round the head too, as {@link aroundTheHead} has it, so that behind is not in front. */
+export type Heard = Placement & { bearing: number };
+
 /** Particular places in a room that sounds come from: the window onto the outdoors, the ticking clock. */
 export const soundPlaces = ['outdoors', 'clock'] as const;
 export type SoundPlace = (typeof soundPlaces)[number];
@@ -38,6 +41,13 @@ export const aroundTheHead = (context: BaseAudioContext, bearing: number, elevat
 /** Radians a second a sound heard from somewhere wanders round the player, at its slowest and its fastest. */
 const wander = [0.012, 0.04] as const;
 
+/** Turns a sound placed by {@link aroundTheHead} to `bearing`, smoothly. */
+export const turnAround = (panner: PannerNode, bearing: number, elevation = 0): void => {
+    const now = panner.context.currentTime;
+    panner.positionX.setTargetAtTime(Math.sin(bearing) * Math.cos(elevation), now, 0.03);
+    panner.positionZ.setTargetAtTime(-Math.cos(bearing) * Math.cos(elevation), now, 0.03);
+};
+
 /**
  * A looping sound heard from somewhere in the world rather than inside the head: from a bearing that holds
  * still as the player turns, and wanders slowly round, so a hum or a far crowd is over there, never everywhere.
@@ -48,17 +58,41 @@ export class Somewhere {
     private heading = Math.random() * 2 * Math.PI;
     private readonly drift = (Math.random() < 0.5 ? -1 : 1) * (wander[0] + Math.random() * (wander[1] - wander[0]));
 
-    constructor(private readonly context: BaseAudioContext) {
+    constructor(context: BaseAudioContext) {
         this.panner = aroundTheHead(context, 0);
     }
 
     /** Turns it to where a player facing `yaw` hears it, `seconds` after the last turn. */
     turn(yaw: number, seconds: number): void {
         this.heading += this.drift * seconds;
-        const bearing = yaw - this.heading;
-        const now = this.context.currentTime;
-        this.panner.positionX.setTargetAtTime(Math.sin(bearing), now, 0.03);
-        this.panner.positionZ.setTargetAtTime(-Math.cos(bearing), now, 0.03);
+        turnAround(this.panner, yaw - this.heading);
+    }
+}
+
+/**
+ * The sounds that come once from somewhere round the player: a telephone far off, a breath, a knock. Each keeps its
+ * place in the world while it lasts, so turning the head towards it brings it in front.
+ */
+export class PassingSounds {
+    private yaw = 0;
+    private readonly placed = new Set<{ panner: PannerNode; heading: number; elevation: number; until: number }>();
+
+    constructor(private readonly context: BaseAudioContext) {}
+
+    /** Where to play a sound for up to `seconds`, heard at `bearing` as the player faces now, `elevation` above the ears. */
+    place(bearing: number, elevation: number, seconds: number): PannerNode {
+        const panner = aroundTheHead(this.context, bearing, elevation);
+        this.placed.add({ panner, heading: this.yaw - bearing, elevation, until: this.context.currentTime + seconds });
+        return panner;
+    }
+
+    /** Turns them all to where a player facing `yaw` hears them. */
+    face(yaw: number): void {
+        this.yaw = yaw;
+        for (const sound of this.placed) {
+            if (this.context.currentTime > sound.until) this.placed.delete(sound);
+            else turnAround(sound.panner, yaw - sound.heading, sound.elevation);
+        }
     }
 }
 

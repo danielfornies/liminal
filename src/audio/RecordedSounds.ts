@@ -13,20 +13,28 @@ import {
 } from '../types/samples';
 import type { ZoneId } from '../types/world';
 import { filter, gain, type NoiseBank } from './soundBeds';
-import { aroundTheHead, nextInterval, type Output, type Placement, Somewhere } from './soundEvents';
+import {
+    aroundTheHead,
+    type Heard,
+    nextInterval,
+    type Output,
+    type PassingSounds,
+    Somewhere,
+    turnAround,
+} from './soundEvents';
 
 /**
  * Something sounding within earshot: what it plays, where it is as the player hears it, and how far off in
  * metres. `key` tells it from the others from one frame to the next.
  */
-export type HeardEmitter = { key: string; kind: EmitterKind; programme: Programme; at: Placement; distance: number };
+export type HeardEmitter = { key: string; kind: EmitterKind; programme: Programme; at: Heard; distance: number };
 
 /** One thing playing: its sound, how loud and where it is heard, and how to stop it. */
 type EmitterVoice = {
     level: GainNode;
     near: GainNode;
     dull: BiquadFilterNode;
-    panner: StereoPannerNode;
+    panner: PannerNode;
     stop: () => void;
 };
 
@@ -105,6 +113,7 @@ export class RecordedSounds {
         private readonly context: AudioContext,
         private readonly noise: NoiseBank,
         output: Output,
+        private readonly passing: PassingSounds,
     ) {
         this.room = gain(context, 1);
         this.far = gain(context, 1);
@@ -170,7 +179,7 @@ export class RecordedSounds {
             if (!held) this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
             const { level, reach, band } = sampleConfig.emitters[each.kind];
             voice.near.gain.setTargetAtTime(held ? 0 : level * each.at.level, now, held ? 0.6 : 0.08);
-            voice.panner.pan.setTargetAtTime(each.at.pan, now, 0.08);
+            turnAround(voice.panner, each.at.bearing);
             voice.dull.frequency.setTargetAtTime(band[1] * clamp(1.2 - each.distance / reach, 0.3, 1), now, 0.2);
         }
     }
@@ -184,7 +193,7 @@ export class RecordedSounds {
      * Someone knocking at a door, heard from `at`. It sounds as soon as the recording has loaded, and not at
      * all if that takes more than `knockPatience` seconds.
      */
-    knock(at: Placement): void {
+    knock(at: Heard): void {
         const { context } = this;
         const deadline = context.currentTime + knockPatience;
         const sound = (): void => {
@@ -192,11 +201,9 @@ export class RecordedSounds {
             if (buffer) {
                 const source = context.createBufferSource();
                 source.buffer = buffer;
-                const panner = context.createStereoPanner();
-                panner.pan.value = at.pan;
                 source
                     .connect(gain(context, knockLevel * at.level))
-                    .connect(panner)
+                    .connect(this.passing.place(at.bearing, 0, buffer.duration))
                     .connect(this.knocks);
                 source.start();
             } else if (context.currentTime < deadline) {
@@ -247,7 +254,7 @@ export class RecordedSounds {
     }
 
     /** Starts something playing, silent at first; nothing yet if its recording has still to load. */
-    private startEmitter({ key, kind, programme }: HeardEmitter): EmitterVoice | undefined {
+    private startEmitter({ key, kind, programme, at }: HeardEmitter): EmitterVoice | undefined {
         const buffer = this.buffer(programme.sample);
         if (!buffer) return undefined;
 
@@ -257,7 +264,7 @@ export class RecordedSounds {
         const level = gain(context, 0);
         const near = gain(context, 0);
         const dull = filter(context, 'lowpass', band[1]);
-        const panner = context.createStereoPanner();
+        const panner = aroundTheHead(context, at.bearing);
         source.connect(filter(context, 'highpass', band[0])).connect(level);
         level.connect(near).connect(dull).connect(panner).connect(this.room);
         let surface: AudioBufferSourceNode | undefined;
@@ -308,7 +315,7 @@ export class RecordedSounds {
         source
             .connect(filter(context, 'lowpass', 7000 / (1 + away * 0.25)))
             .connect(envelope)
-            .connect(aroundTheHead(context, between(-Math.PI, Math.PI), between(-0.1, 0.25)))
+            .connect(this.passing.place(between(-Math.PI, Math.PI), between(-0.1, 0.25), length + 0.5))
             .connect(this.room);
         source.start(now, between(loopPadding, buffer.duration - length - loopPadding), length + 0.5);
         this.whisperEnds = Math.max(this.whisperEnds, now + length);
@@ -407,11 +414,12 @@ export class RecordedSounds {
         const away = Math.random();
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = between(0.95, 1.04);
+        const speed = between(0.95, 1.04);
+        source.playbackRate.value = speed;
         source
             .connect(filter(context, 'lowpass', lerp(hertz[0], hertz[1], away)))
             .connect(gain(context, level * lerp(1, faintest, away)))
-            .connect(aroundTheHead(context, between(-Math.PI, Math.PI), between(0, 0.2)))
+            .connect(this.passing.place(between(-Math.PI, Math.PI), between(0, 0.2), buffer.duration / speed))
             .connect(this.calls);
         source.start();
     }

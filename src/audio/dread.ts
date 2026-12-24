@@ -56,6 +56,32 @@ export const breath = (
     }
 };
 
+/** One long sigh let out behind someone: a short breath in, and a slow one out, falling as it goes. */
+export const sigh = (context: AudioContext, output: Output, noise: NoiseBank, level: number): void => {
+    const inhale = randomBetween(0.6, 0.8);
+    noiseBurst(context, output, noise, {
+        frequency: randomBetween(1300, 1600),
+        q: 0.9,
+        seconds: inhale,
+        attack: inhale * 0.7,
+        level: 0.12 * level,
+        reverb: 0.4,
+    });
+    for (const [frequency, share, after] of [
+        [900, 1, 0],
+        [560, 0.8, 0.35],
+    ])
+        noiseBurst(context, output, noise, {
+            frequency: frequency * randomBetween(0.93, 1.07),
+            q: 0.8,
+            seconds: randomBetween(1.5, 1.8),
+            attack: 0.35,
+            level: 0.34 * share * level,
+            reverb: 0.5,
+            delay: inhale + 0.12 + after,
+        });
+};
+
 /** A whisper too low to make out: hissed consonants and murmured vowels, close at one side. */
 export const whisper = (
     context: AudioContext,

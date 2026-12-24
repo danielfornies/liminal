@@ -9,6 +9,7 @@ import { addMapSheet, addSnowshoes } from '../props/winterProps';
 import { addGabledRoof } from './farmBuildings';
 import { addIcicles } from './ice';
 import { addGlow } from './lighting';
+import { addPropDoor, doorwayOnFace } from './paintedDoors';
 import { addSnowBlanket, addSnowdrift } from './snowpack';
 
 /**
@@ -321,12 +322,15 @@ const addDoorLeaf = (context: ChunkContext, hung: boolean): void => {
         mesh.orientedBox('deadwood', [0.48, 1, 0.04], [1.35, 0.1, 0.03], [0, 0, 0.88]);
         mesh.box('stoveIron', [0.82, 0.98, 0.05], [0.86, 1.14, 0.09]);
     };
-    if (hung)
-        mesh.withFrame(
-            { position: [doorway.from, deep + 0.17], turns: 0, pose: { yaw: -random.range(1.9, 2.7) } },
-            leaf,
+    if (hung) {
+        const front = deep + 0.17;
+        addPropDoor(
+            context,
+            doorwayOnFace([doorway.from, doorway.from + 0.95], [0.03, 1.96], front),
+            { style: 'plank', stands: random.range(1.9, 2.7) },
+            () => mesh.withFrame({ position: [doorway.from, front], turns: 0 }, leaf),
         );
-    else
+    } else
         mesh.withFrame(
             {
                 position: [doorway.from - 1.4, deep + 1.2],

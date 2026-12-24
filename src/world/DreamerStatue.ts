@@ -71,6 +71,8 @@ export type StatueHooks = {
     /** How it would stand there to look at the way on, where it is dark and the player goes another way. */
     towardsWayOn: (standing: Standing) => Standing | undefined;
     arrive: (pose: DreamerPose, standing: Standing, state: DreamerState) => void;
+    /** Lets out a sigh where it stands. */
+    sigh: (standing: Standing) => void;
     /** Takes it from where it stood, `found` there or not. */
     leave: (standing: Standing, found: boolean) => void;
 };
@@ -174,6 +176,9 @@ type Visit = {
     staredFor: number;
     restedFor: number;
     distance: number;
+    /** How often it has sighed, and the seconds until it would again. */
+    sighs: number;
+    untilSigh: number;
     /** Whether it has turned to look at the way on. */
     looksOn?: true;
     answer?: StatueAnswer;
@@ -371,6 +376,8 @@ export class DreamerStatue {
             hiddenFor: 0,
             staredFor: 0,
             restedFor: 0,
+            sighs: 0,
+            untilSigh: between(statueConfig.sigh.after),
             distance: Number.POSITIVE_INFINITY,
         };
         this.searches = 0;
@@ -482,11 +489,26 @@ export class DreamerStatue {
         }
 
         visit.hiddenFor = this.hooks.couldBeSeen(visit.standing) ? 0 : visit.hiddenFor + deltaSeconds;
+        this.sigh(visit, state);
         if (visit.hiddenFor === 0 || state.beside || state.holding) return;
 
         if (this.isOver(visit, resting, meeting)) this.go(visit);
         else if (meeting && !this.isFound(visit)) this.comeAhead(state, meeting, visit.standing);
         else this.lookOn(visit);
+    }
+
+    /** Where it came in behind them, sighs once or twice until they turn and find it. */
+    private sigh(visit: Visit, { deltaSeconds, busy }: StatueState): void {
+        const { again, times, within } = statueConfig.sigh;
+        const behind = visit.where === 'behind' || visit.where === 'stood';
+        if (!behind || busy || visit.seenFor > 0 || visit.sighs >= times || visit.distance > within) return;
+
+        visit.untilSigh -= deltaSeconds;
+        if (visit.untilSigh > 0) return;
+
+        this.hooks.sigh(visit.standing);
+        visit.sighs++;
+        visit.untilSigh = between(again);
     }
 
     /** Whether it may yet turn to the way on: once a visit, on its feet, its hands asking nothing of them. */

@@ -6,6 +6,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
 import { addGlow } from '../elements/lighting';
+import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { drawCushion } from '../elements/soft';
 import { addDancer, clubColors, clubCycle, dancingPoses } from './clubProps';
 import { addChain } from './hellProps';
@@ -148,11 +149,14 @@ export const addPen = (
             mesh.tube('clubTruss', [-half, height, z], [half, height, z], 0.018, 5);
         }
         // The gate, in the middle of the front: two stiles, a chain through them and a padlock.
-        for (const x of [-0.45, 0.45]) mesh.tube('clubTruss', [x, 0, front + 0.02], [x, 2.1, front + 0.02], 0.028, 6);
-        mesh.tube('clubTruss', [-0.45, 2.1, front + 0.02], [0.45, 2.1, front + 0.02], 0.028, 6);
-        for (const drop of [0, 0.07, 0.14])
-            mesh.torus('chrome', [0.45, 1.12 - drop, front + 0.05], 0.05, 0.009, { axis: 'z' });
-        mesh.box('brass', [0.41, 0.84, front + 0.03], [0.49, 0.93, front + 0.07]);
+        addPaintedDoor(context, doorwayOnFace([-0.45, 0.45], [0, 2.1], front + 0.02), { style: 'gate' }, () => {
+            for (const x of [-0.45, 0.45])
+                mesh.tube('clubTruss', [x, 0, front + 0.02], [x, 2.1, front + 0.02], 0.028, 6);
+            mesh.tube('clubTruss', [-0.45, 2.1, front + 0.02], [0.45, 2.1, front + 0.02], 0.028, 6);
+            for (const drop of [0, 0.07, 0.14])
+                mesh.torus('chrome', [0.45, 1.12 - drop, front + 0.05], 0.05, 0.009, { axis: 'z' });
+            mesh.box('brass', [0.41, 0.84, front + 0.03], [0.49, 0.93, front + 0.07]);
+        });
         mesh.box('metalDark', [-0.5, height - 0.12, -0.08], [0.5, height - 0.06, 0.08]);
         // Tubes up the back wall, so whoever stands at the wire stands black against them.
         const tubes = Math.round(width / 0.5);

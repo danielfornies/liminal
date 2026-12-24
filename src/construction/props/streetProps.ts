@@ -6,7 +6,7 @@ import { wallFacePoint } from '../edgeFrame';
 import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump } from '../elements/nature';
-import { addPaintedDoor, doorwayOnWall } from '../elements/paintedDoors';
+import { addPaintedDoor, doorwayOnFace, doorwayOnWall } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Quad } from '../quads';
 
@@ -72,8 +72,11 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
                 mesh.box(body, [x - 0.04, 0, z - 0.04], [x + 0.04, 2.3, z + 0.04]);
             mesh.box(body, [-0.5, 2.3, -0.5], [0.5, 2.45, 0.5]);
             mesh.box(body, [-0.5, 0, -0.5], [0.5, 0.08, 0.5]);
-            for (const y of [0.4, 1.2, 2.0]) mesh.box(body, [-0.45, y - 0.02, 0.43], [0.45, y + 0.02, 0.47]);
-            mesh.box('glass', [-0.44, 0.1, 0.449], [0.44, 2.3, 0.451]);
+            addPaintedDoor(context, doorwayOnFace([-0.44, 0.44], [0.1, 2.3], 0.45), { style: 'glass' }, () => {
+                for (const y of [0.4, 1.2, 2.0]) mesh.box(body, [-0.45, y - 0.02, 0.43], [0.45, y + 0.02, 0.47]);
+                mesh.box('glass', [-0.44, 0.1, 0.449], [0.44, 2.3, 0.451]);
+                mesh.box('chrome', [0.34, 1.05, 0.47], [0.37, 1.35, 0.5]);
+            });
             mesh.box('glass', [-0.449, 0.1, -0.44], [-0.451, 2.3, 0.44]);
             mesh.box('glass', [0.449, 0.1, -0.44], [0.451, 2.3, 0.44]);
             mesh.box('metalDark', [-0.2, 1.1, -0.44], [0.2, 1.5, -0.38]);
@@ -93,7 +96,6 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
                 drawTelephone(mesh, [0, -0.38]);
                 mesh.box('metalDark', [-0.3, 0.98, -0.45], [0.3, 1.0, -0.2]);
                 mesh.box('paintYellow', [0.06, 1.0, -0.4], [0.26, 1.05, -0.24]);
-                mesh.box('chrome', [0.34, 1.05, 0.47], [0.37, 1.35, 0.5]);
                 mesh.box('metalDark', [-0.41, 0.08, 0.452], [0.41, 0.34, 0.462]);
                 for (const y of [0.5, 1.1, 1.8]) mesh.box('chrome', [-0.455, y, 0.485], [-0.425, y + 0.09, 0.5]);
                 for (const x of [-0.449, 0.449])

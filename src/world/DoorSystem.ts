@@ -71,13 +71,15 @@ export const doorMotion = {
         after: 0.12,
         seconds: 1.6,
     },
+    /** Someone knocking on the far side: when each knuckle falls in the recording, in seconds, and how far it jolts the leaf. */
+    knuckles: { at: [0.08, 0.27, 0.47], jolt: 0.02 },
     /** How far the free edge springs back off the frame as a leaf falls shut, in metres. */
     rebound: 0.004,
     /** How far from the eyes a door can be reached, in metres. */
     reach: 2.4,
 } as const;
 
-const { handle: grasp, rattle, rebound, weight } = doorMotion;
+const { handle: grasp, knuckles, rattle, rebound, weight } = doorMotion;
 
 /** Seconds a door takes to open fully, or to shut, once its latch has let go. */
 export const doorSeconds = (door: Door): number => doorMotion.swingSeconds[door.style] * doorMotion.pace[door.motion];
@@ -141,13 +143,14 @@ export type DoorBody = { position: Vec2; radius: number; feet: number };
 
 /**
  * How a door stands and what a hand is doing to it. `grip` is how far its handle is worked, from 0 to 1. `knocked`
- * is how long ago, in seconds, its leaf was last jolted, by someone who `tried` it locked or by falling shut.
+ * is how long ago, in seconds, its leaf was last jolted: by someone who `tried` it locked, by `knuckles` on its far
+ * side, or by falling shut.
  */
 type DoorState = {
     openness: number;
     target: number;
     grip: number;
-    knocked?: { by: 'tried' | 'shut'; seconds: number };
+    knocked?: { by: 'tried' | 'knuckles' | 'shut'; seconds: number };
     /** The leaves last posed at rest as this door stands: nothing to do for them until it moves. */
     settled?: readonly LeafParts[];
 };
@@ -173,9 +176,13 @@ const joltOf = ({ knocked }: DoorState): number => {
 
     if (knocked.by === 'shut') return knock(rebound, knocked.seconds);
 
-    // Each tug takes over from the one before, where it stilled.
-    const since = rattle.tugs.map(([from]) => knocked.seconds - from - rattle.after).filter((seconds) => seconds > 0);
-    return since.length ? knock(rattle.jolt, Math.min(...since)) : 0;
+    const [blows, reach] =
+        knocked.by === 'tried'
+            ? [rattle.tugs.map(([from]) => from + rattle.after), rattle.jolt]
+            : [knuckles.at, knuckles.jolt];
+    // Each blow takes over from the one before, where it stilled.
+    const since = blows.map((at) => knocked.seconds - at).filter((seconds) => seconds > 0);
+    return since.length ? knock(reach, Math.min(...since)) : 0;
 };
 
 const cross = (a: Vec2, b: Vec2) => a[0] * b[1] - a[1] * b[0];
@@ -291,6 +298,12 @@ export class DoorSystem {
         this.onEvent?.({ door, kind: state.target > 0 ? 'open' : 'close' });
     }
 
+    /** Has someone knock on the far side of a shut door: its leaf jumps in its frame at each knuckle. */
+    knockOn(door: Door): void {
+        const state = this.stateOf(door);
+        if (state.openness === 0 && state.target === 0) state.knocked = { by: 'knuckles', seconds: 0 };
+    }
+
     /**
      * The door the eyes are aimed at within reach: a swinging leaf, or the doorway it closes, so an open
      * door can be shut by looking through it. A leaf that slides or sinks stays in its doorway, or hidden
@@ -317,7 +330,7 @@ export class DoorSystem {
                 ...(door.motion === 'swing' ? door.leaves.map((leaf) => leafPose(door, leaf, openness).segment) : []),
             ];
             for (const target of targets) {
-                const distance = rayToUpright(eye, direction, target, door.painted ? door.bottom : 0, top);
+                const distance = rayToUpright(eye, direction, target, door.bottom, top);
                 if (distance !== undefined && distance < nearestDistance) {
                     nearest = door;
                     nearestDistance = distance;

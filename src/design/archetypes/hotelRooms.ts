@@ -205,7 +205,10 @@ const linenStore: Archetype = {
 
 /** A tall panel of lift doors, a pair in brushed steel and brass, with the indicator above it, in the wall at `side`. */
 const liftDoors = (context: ChunkContext, side: 'n' | 'e' | 's' | 'w', centre: number): boolean => {
-    const door = addWallPanel(context, side, [centre - 0.55, centre + 0.55], [0, 2.3], 'chrome', 'brass');
+    const door = addWallPanel(context, side, [centre - 0.55, centre + 0.55], [0, 2.3], 'chrome', 'brass', {
+        style: 'metal',
+        motion: 'slide',
+    });
     if (door) addWallPanel(context, side, [centre - 0.15, centre + 0.15], [2.5, 2.65], 'brass', 'brass');
     return door;
 };
@@ -285,6 +288,7 @@ const liftLobby: Archetype = {
                 [0, 2.1],
                 'woodPanel',
                 'doorFrame',
+                { style: 'panel' },
             );
             const facing = oppositeSide[bankSide];
             const middle = start + length / 2;

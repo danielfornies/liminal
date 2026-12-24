@@ -345,7 +345,9 @@ door reads as a way on: the odds of a locked room are at most 0.12 (`locked` in 
 
 **Whatever looks like a door can be tried.** A door that is only part of a front (a house's or a shop's, a
 rolled-down shutter, a motel room's, a lift's) is drawn inside `addPaintedDoor`
-(`construction/elements/paintedDoors.ts`), which hangs what is drawn as a `sealed` leaf that shakes.
+(`construction/elements/paintedDoors.ts`), which hangs what is drawn as a `sealed` leaf that shakes. A prop's own door
+left open (a toilet stall's, a cabin's, a field gate, a frame standing alone) is drawn inside `addPropDoor`, which hangs
+it as it was left (`Door.ofProp`), to be shut and opened like any other. On a prop that comes apart with age, either is only drawn.
 
 Doors start shut, ajar
 or open. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you
@@ -783,8 +785,10 @@ where they come out under the sky. It leaves nothing in the world.
 
 Turn round, and someone cut from slate stands where nobody stood (`dreamerStatue.ts`, played out by
 `world/DreamerStatue.ts`; the figure itself is in `construction/AGENTS.md`). It is no uneasy moment and has no
-mood of its own: it waits while one plays, but for the dark (§ The statue before the dark), and makes no sound.
+mood of its own: it waits while one plays, but for the dark (§ The statue before the dark). Its only sound is a sigh.
 
+- **It sighs when it has come in behind them**, a few seconds after and once more if they have not found it
+  (`statueConfig.sigh`), heard from where it stands. Anywhere else, and once found, it is silent.
 - **It never changes while it could be seen.** It comes and goes only outside the view and a margin round it, its
   shadow too, or behind a wall. Where the player's room or its own holds a looking-glass, it does neither.
 - **It stands on open, level, dry floor** (`world/statuePlaces.ts`), clear of doors, openings, stairs and low lamps, with
@@ -924,8 +928,8 @@ A door knocks, and they walk past. They look back, and the statue has its hand o
 again: nobody is there, the door stands open, and the knocking has stopped.
 
 - **The door is one still knocking** that they heard, came within `near` metres of and are leaving (`statueConfig.door`,
-  `KnockingDoors.left`). For someone who has left a door knocking before, any they hear will do. The curated
-  world has no dead ends, so it does not happen there.
+  `KnockingDoors.left`). For someone who has left a door knocking before, any they hear will do. A door
+  knocking on the way counts as well as a dead end's.
 - **It stands beside the doorway, never in it** (`world/doorPlaces.ts`), past the free edge of the leaf, so they can still
   open the door themselves. That answers the knock as ever. Only a single swinging leaf has a handle for it.
 - **It goes in only once found.** The door it leaves open is no answer of theirs: it is neither opened nor passed, and
@@ -1137,8 +1141,8 @@ who has walked that way a while (`dreamerPresets`), in place of what the save re
 
 ### Knocking doors
 
-Now and then someone knocks on the door of a dead end, as someone knocked on the bedroom door (`knocking.ts`,
-played out by `world/Knocking.ts`):
+Now and then someone knocks on a door, as someone knocked on the bedroom door (`knocking.ts`, played out by
+`world/Knocking.ts`), and the leaf jumps in its frame at each knuckle (`DoorSystem.knockOn`). At a dead end's door:
 
 - **Whether a door knocks** is decided as the player first comes within earshot of it, seeded by the door,
   and only for a dead end's door still shut. The odds rise with `insistence`: how many knocking doors in a
@@ -1150,8 +1154,11 @@ played out by `world/Knocking.ts`):
   and that door never knocks again.
 
 So a fear avoided lingers: walk past one knocking door, and the next is likelier to knock, and harder. Open
-one, and the dream lets go. What waits behind is the dead end as it was always going to be. The curated
-world has no dead ends, so nothing knocks there yet.
+one, and the dream lets go. What waits behind is the dead end as it was always going to be.
+
+**On the way**, any other shut door that opens may knock too, in the curated world as well (`knockConfig.onTheWay`): one
+at a time, minutes apart, and near enough to be seen. Those are only company. Neither opening one nor walking past
+is remembered, so they never make the dream press harder. No door of a prop knocks, nor a locked one.
 
 ### The fear avoided returns
 

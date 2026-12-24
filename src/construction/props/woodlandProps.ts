@@ -5,6 +5,8 @@ import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addGlow } from '../elements/lighting';
 import { addLimb, addLump, wanderingPath } from '../elements/nature';
+import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /**
  * What stands and lies in the woods beyond the trees: a ranger's hut, boardwalks and stepping stones, rings of
@@ -18,8 +20,15 @@ const onSlope = (centre: Vec3, slope: number, along: number, lift = 0): Vec3 => 
     centre[2] + Math.cos(slope) * along + Math.sin(slope) * lift,
 ];
 
+/** The strap hinges, latch and boards of a hut's door, its face at `front`. */
+const drawHutDoorFittings = (mesh: MeshBatcher, front: number): void => {
+    for (const y of [0.35, 1.45]) mesh.box('metalDark', [-0.4, y, front], [0.2, y + 0.03, front + 0.015]);
+    mesh.tube('metalDark', [0.3, 0.9, front + 0.02], [0.3, 1.05, front + 0.02], 0.012, 4, true);
+    for (const x of [-0.2, 0, 0.2]) mesh.box('darkPaint', [x - 0.003, 0.02, front], [x + 0.003, 1.82, front + 0.002]);
+};
+
 /**
- * What a ranger's hut has at its door and roof: a frame and strap hinges on the door, a latch, a sill and
+ * What a ranger's hut has at its door and roof: a frame round the door, a sill and
  * muntins to its window, battens down both slopes, a cap and a collar on the stovepipe.
  */
 const addHutFittings = (
@@ -31,9 +40,6 @@ const addHutFittings = (
     mesh.box('deadwood', [-0.46, 0, front - 0.02], [-0.4, 1.92, front + 0.03]);
     mesh.box('deadwood', [0.4, 0, front - 0.02], [0.46, 1.92, front + 0.03]);
     mesh.box('deadwood', [-0.46, 1.85, front - 0.02], [0.46, 1.92, front + 0.03]);
-    for (const y of [0.35, 1.45]) mesh.box('metalDark', [-0.4, y, front], [0.2, y + 0.03, front + 0.015]);
-    mesh.tube('metalDark', [0.3, 0.9, front + 0.02], [0.3, 1.05, front + 0.02], 0.012, 4, true);
-    for (const x of [-0.2, 0, 0.2]) mesh.box('darkPaint', [x - 0.003, 0.02, front], [x + 0.003, 1.82, front + 0.002]);
     mesh.box('deadwood', [pane[0] - 0.47, pane[1] - 0.42, deep + 0.1], [pane[0] + 0.47, pane[1] - 0.36, deep + 0.28]);
     mesh.box(
         'deadwood',
@@ -92,8 +98,11 @@ export const addRangerHut = (
                 [side * Math.atan2(0.6, deep + 0.4), 0, 0],
             );
         mesh.tube('deadwood', [-half - 0.35, ridge - 0.35, 0], [half + 0.35, ridge - 0.35, 0], 0.07, 6);
-        mesh.box('darkPaint', [-0.4, 0, deep + 0.1], [0.4, 1.85, deep + 0.14]);
-        mesh.box('metalRust', [0.3, 0.9, deep + 0.15], [0.36, 1, deep + 0.18]);
+        addPaintedDoor(context, doorwayOnFace([-0.4, 0.4], [0, 1.85], deep + 0.1), { style: 'plank' }, () => {
+            mesh.box('darkPaint', [-0.4, 0, deep + 0.1], [0.4, 1.85, deep + 0.14]);
+            mesh.box('metalRust', [0.3, 0.9, deep + 0.15], [0.36, 1, deep + 0.18]);
+            drawHutDoorFittings(mesh, deep + 0.14);
+        });
         const pane: Vec3 = [half * 0.55, 1.3, deep + 0.14];
         mesh.box('deadwood', [pane[0] - 0.4, pane[1] - 0.35, deep + 0.1], [pane[0] + 0.4, pane[1] + 0.35, deep + 0.13]);
         if (typeof window === 'string')

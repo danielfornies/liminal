@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { freshDreamer } from '../../design/dreamer';
-import { insistenceOf, knockConfig, knocksAt } from '../../design/knocking';
+import { insistenceOf, knockConfig, knocksAt, mayKnockOnTheWay } from '../../design/knocking';
 import type { Door } from '../../types/doors';
 import type { Dreamer, KnockAnswer } from '../../types/dreamer';
 import type { Vec2 } from '../../types/geometry';
-import { KnockingDoors } from '../Knocking';
+import { type Behind, KnockingDoors } from '../Knocking';
 
 const seed = 7;
 
@@ -37,10 +37,10 @@ const dreamerOf = (...answers: KnockAnswer[]): Dreamer => ({
 });
 
 /** Knocking doors that write down each knock, with every door shut and leading to what lies `behind` it. */
-const listen = (dreamer: Dreamer, behind: 'deadEnd' | 'fear' = 'deadEnd') => {
+const listen = (dreamer: Dreamer, behind: Behind = 'deadEnd') => {
     const knocks: Vec2[] = [];
     const doors = new KnockingDoors(seed, dreamer, {
-        knock: (at) => knocks.push(at),
+        knock: ({ center }) => knocks.push(center),
         behind: () => behind,
         openness: () => 0,
     });
@@ -115,6 +115,31 @@ describe('knocking doors', () => {
         expect(knocks.length).toBeGreaterThan(0);
         expect(doors.opened(door)).toBe(true);
         expect(insistenceOf(dreamer)).toBe(0);
+    });
+
+    test('on the way, one door at a time knocks, minutes apart, and the dream remembers neither answer', () => {
+        const dreamer = dreamerOf();
+        const { doors, knocks } = listen(dreamer, 'way');
+        const keys = Array.from({ length: 60 }, (_, index) => `v:${index}:9`).filter((key) =>
+            mayKnockOnTheWay(seed, key),
+        );
+        const [first, second] = keys.map((key, index) => doorAt(key, [index, 0]));
+        const { first: before, rest } = knockConfig.onTheWay;
+        stand(doors, [0, 5], [first, second], before[0] - 1);
+        expect(knocks).toHaveLength(0);
+
+        stand(doors, [0, 5], [first, second], before[1] + 30);
+        expect(new Set(knocks.map(String)).size).toBe(1);
+        expect(knocks[0]).toEqual(first.center);
+
+        expect(doors.opened(first)).toBe(false);
+        const heard = knocks.length;
+        stand(doors, [0, 5], [first, second], rest[0] - 1);
+        expect(knocks).toHaveLength(heard);
+        stand(doors, [0, 5], [first, second], rest[1] - rest[0] + 5);
+        expect(knocks.at(-1)).toEqual(second.center);
+        stand(doors, [0, 90], [], 1);
+        expect(dreamer.knocks).toHaveLength(0);
     });
 
     test('nothing knocks while the dreamer is not free to move, and a door already answered never knocks again', () => {

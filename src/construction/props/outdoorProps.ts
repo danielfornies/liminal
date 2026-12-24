@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { stud, thinRing } from '../elements/fixings';
+import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 
 /** Where a pole's wires hang from, in chunk space, so the next pole can string them on. */
@@ -589,33 +590,29 @@ const addArchitraves = (mesh: MeshBatcher, material: MaterialKey, half: number, 
     }
 };
 
-/** A door hanging open by `swing` radians from its hinge at the frame's -x jamb, with colliders along it. */
+/** A door left hanging open from its hinges at the frame's -x jamb, out of true, that still swings. */
 const addHangingDoor = (context: ChunkContext, material: MaterialKey, half: number, height: number): void => {
     const { mesh, random } = context;
     const swing = random.range(0.6, 1.8);
     const lean = random.range(-0.06, 0.06);
     const hinge: Vec2 = [-half, 0.04];
     const width = half * 2 - 0.04;
-    const center: Vec3 = [
-        hinge[0] + Math.cos(swing) * (width / 2),
-        height / 2 - 0.08,
-        hinge[1] + Math.sin(swing) * (width / 2),
-    ];
-    mesh.orientedBox(material, center, [width, height - 0.2, 0.04], [lean, -swing, 0], 0.01);
+    const doorway = doorwayOnFace([hinge[0], hinge[0] + width], [0.02, height - 0.18], hinge[1]);
     // Panels pressed into a wooden door, or a glazed light in a painted one.
-    if (material === 'teak' || random.chance(0.4)) {
-        const inset: Vec3 = [
-            hinge[0] + Math.cos(swing) * (width / 2) - Math.sin(swing) * 0.025,
-            height * 0.68,
-            hinge[1] + Math.sin(swing) * (width / 2) + Math.cos(swing) * 0.025,
-        ];
-        mesh.orientedBox('glass', inset, [width * 0.55, height * 0.28, 0.01], [lean, -swing, 0]);
-    }
+    const glazed = material === 'teak' || random.chance(0.4);
+    addPropDoor(context, doorway, { style: 'plank', stands: swing }, () => {
+        const middle = hinge[0] + width / 2;
+        const size: Vec3 = [width, height - 0.2, 0.04];
+        mesh.orientedBox(material, [middle, height / 2 - 0.08, hinge[1]], size, [lean, 0, 0], 0.01);
+        if (glazed)
+            mesh.orientedBox(
+                'glass',
+                [middle, height * 0.68, hinge[1] + 0.025],
+                [width * 0.55, height * 0.28, 0.01],
+                [lean, 0, 0],
+            );
+    });
     for (const y of [0.3, height - 0.4]) mesh.box('metalDark', [-half - 0.01, y, 0], [-half + 0.02, y + 0.1, 0.06]);
-    for (const t of [0.35, 0.65, 0.95]) {
-        const reach = t * width;
-        context.addCircleCollider([hinge[0] + Math.cos(swing) * reach, hinge[1] + Math.sin(swing) * reach], 0.06);
-    }
 };
 
 /** A door frame's hinge knuckles on one jamb, a strike plate and latch on the other, and screws through the head. */

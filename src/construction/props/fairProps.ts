@@ -6,6 +6,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { stud, thinRing } from '../elements/fixings';
 import { addGlow, glowColorOf } from '../elements/lighting';
+import { addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
 /** The paint of a fairground, in a pair it is striped in. */
@@ -1724,14 +1725,18 @@ export const addGhostTrain = (
         ])
             mesh.box('fairLacquer', [a, 0, -1.4], [b, height, 0.08], ['bottom']);
         mesh.box('fairLacquer', [-door, 2.5, -1.4], [door, height, 0.08], ['bottom']);
-        // The doors, two black leaves stood open at the wrong angles.
-        for (const side of [-1, 1])
-            mesh.orientedBox(
-                'fairPlum',
-                [side * (door - 0.35), 1.2, -0.1],
-                [0.08, 2.3, 1.1],
-                [0, side * random.range(0.6, 1.1), 0],
+        // The doors, two black leaves left open into the dark at the wrong angles.
+        for (const side of [-1, 1]) {
+            const doorway: PaintedDoorway = {
+                from: [side * (door - 0.03), 0.05, 0],
+                to: [side * 0.02, 0.05, 0],
+                height: 2.3,
+                out: [0, 0, -1],
+            };
+            addPropDoor(context, doorway, { style: 'plank', stands: random.range(0.6, 1.1), widest: 1.3 }, () =>
+                mesh.box('fairPlum', [side * 0.02, 0.05, -0.04], [side * (door - 0.03), 2.35, 0.04]),
             );
+        }
         mesh.box(options.stripe[1], [-half - 0.1, height, -1.5], [half + 0.1, height + 0.2, 0.2]);
         for (let fang = -2; fang <= 2; fang++)
             mesh.quad(
@@ -1896,14 +1901,12 @@ const detailMirrorScreen = (context: ChunkContext, width: number, height: number
     mesh.box('metalDark', [-width / 2, 0.2, -0.12], [width / 2, 0.24, -0.08]);
 };
 
-/** A haunted house's door frame and knocker, gutter, chimney, eave brackets, window sills, gable finial and weathervane. */
+/** A haunted house's door frame, gutter, chimney, eave brackets, window sills, gable finial and weathervane. */
 const detailHauntedHouse = (context: ChunkContext, half: number, depth: number, wall: number, ridge: number): void => {
     const { mesh } = context;
     mesh.box('fairSoot', [-0.65, 0, 0.0], [-0.55, 2.4, 0.12]);
     mesh.box('fairSoot', [0.55, 0, 0.0], [0.65, 2.4, 0.12]);
     mesh.box('fairSoot', [-0.65, 2.3, 0.0], [0.65, 2.42, 0.14]);
-    thinRing(mesh, 'brass', [-0.35, 1.2, 0.12], 0.05, 'z');
-    stud(mesh, 'brass', [-0.3, 1.1, 0.12], 0.032);
     mesh.box('fairSoot', [-half - 0.2, wall - 0.02, 0.0], [half + 0.2, wall + 0.08, 0.2]);
     mesh.tube('metalRust', [-half + 0.05, wall, 0.15], [-half + 0.05, 0.1, 0.15], 0.03, 5);
     mesh.box('fairSoot', [half - 1.4, ridge - 0.5, -depth / 2 - 0.3], [half - 0.9, ridge + 0.7, -depth / 2 + 0.2]);
@@ -1951,7 +1954,13 @@ export const addHauntedHouse = (
             segments: 10,
         });
         mesh.box('fairLacquer', [-0.55, 0, 0.01], [0.55, 2.3, 0.1]);
-        mesh.orientedBox('fairPlum', [0.45, 1.15, 0.5], [0.05, 2.2, 0.9], [0, 1.1, 0]);
+        // It hangs over the steps, on the right, and shuts on nothing but black.
+        addPropDoor(
+            context,
+            doorwayOnFace([-0.52, 0.52], [0.33, 2.27], 0.15, true),
+            { style: 'plank', stands: 1.1, widest: 1.9 },
+            () => mesh.box('fairPlum', [-0.52, 0.33, 0.125], [0.52, 2.27, 0.175]),
+        );
         for (let step = 0; step < 2; step++)
             mesh.box('concrete', [-0.9, 0, 0.05 + step * 0.35], [0.9, 0.16 + (1 - step) * 0.15, 0.4 + step * 0.35]);
         const windows = [random.range(-half + 2.2, -1.3), random.range(1.3, half - 0.8)];

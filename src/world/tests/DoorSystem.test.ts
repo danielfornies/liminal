@@ -205,6 +205,30 @@ describe('DoorSystem', () => {
         expect(new DoorSystem({}).aimed([0.5, 1.6, 6.5], [0, 0, -1], [upstairs])).toBeUndefined();
     });
 
+    test('a door below the level of the bedroom is reached as any other, and not from a floor above it', () => {
+        const cellar: Door = { ...door(), bottom: -3.2 };
+        expect(new DoorSystem({}).aimed([0.5, -1.6, 6.5], [0, 0, -1], [cellar])).toBe(cellar);
+        expect(new DoorSystem({}).aimed([0.5, 1.6, 6.5], [0, 0, -1], [cellar])).toBeUndefined();
+    });
+
+    test('knuckles on the far side jolt a shut leaf, which stills, and leave an open one alone', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        const { parts, step } = hung(system, shut);
+        const still = parts.turn.rotation.y;
+        system.knockOn(shut);
+        let furthest = 0;
+        for (let frame = 0; frame < 60; frame++) {
+            step(1 / 60);
+            furthest = Math.max(furthest, Math.abs(parts.turn.rotation.y - still));
+        }
+        expect(furthest).toBeGreaterThan(0.005);
+        step(2);
+        expect(parts.turn.rotation.y).toBeCloseTo(still, 6);
+        expect(system.openness(shut)).toBe(0);
+        expect(system.isKnownLocked(shut)).toBe(false);
+    });
+
     test('a shutter is heaved up when tried, and falls back', () => {
         const system = new DoorSystem({});
         const { parts, step } = hung(system, { ...door(0, 'sink'), sealed: true, painted: true });
