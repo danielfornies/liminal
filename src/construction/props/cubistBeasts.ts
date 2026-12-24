@@ -24,10 +24,10 @@ export type CutWolfSlip = 0 | 1 | 2;
 /** How many metres each draws them. */
 const slipReach: Record<CutWolfSlip, number> = { 0: 0, 1: 0.065, 2: 0.15 };
 
-type HeadTurn = { at: Vec3; pitch: number; yaw: number };
+export type HeadTurn = { at: Vec3; pitch: number; yaw: number };
 
 /** Where the bones of a beast lie, at life size: +z ahead, its feet on the ground. */
-type Frame = {
+export type Frame = {
     hips: Vec3;
     withers: Vec3;
     head: HeadTurn;
@@ -38,7 +38,7 @@ type Frame = {
     tail: readonly [Vec3, Vec3];
 };
 
-const wolfFrames: Record<CutWolfPose, Frame> = {
+export const wolfFrames: Record<CutWolfPose, Frame> = {
     stalking: {
         hips: [0, 0.7, -0.5],
         withers: [0, 0.74, 0.3],
@@ -148,14 +148,25 @@ const blade = (part: Part, base: readonly [Vec3, Vec3, Vec3], tip: Vec3): Stone 
 
 const sides = [-1, 1] as const;
 
+/** Where the lower jaw hangs from, in the head's own frame: under the ears. */
+export const jawHinge: Vec3 = [0, -0.035, -0.02];
+
+/** A wolf's head: its stones and teeth, those of them in its lower `jaw`, and where its eyes are. */
+type WolfHead = { stones: Stone[]; teeth: Stone[]; jaw: ReadonlySet<Stone>; eyes: [Vec3, Vec3] };
+
 /** A wolf's head: a long wedge under two brows that meet in a scowl, ears like blades, jaws of splinters. */
-const wolfHead = (head: HeadTurn, gape: number): { stones: Stone[]; teeth: Stone[]; eyes: [Vec3, Vec3] } => {
+export const wolfHead = (head: HeadTurn, gape: number): WolfHead => {
     const at = headOf(head);
     const [sine, cosine] = [Math.sin(gape), Math.cos(gape)];
-    /** The lower jaw, hung from its hinge under the ears. */
+    const [, hingeY, hingeZ] = jawHinge;
     const jaw: AtHead = (x, y, z) => {
-        const [down, ahead] = [y + 0.035, z + 0.02];
-        return at(x, -0.035 + down * cosine - ahead * sine, -0.02 + ahead * cosine + down * sine);
+        const [down, ahead] = [y - hingeY, z - hingeZ];
+        return at(x, hingeY + down * cosine - ahead * sine, hingeZ + ahead * cosine + down * sine);
+    };
+    const inJaw = new Set<Stone>();
+    const ofJaw = (stone: Stone): Stone => {
+        inJaw.add(stone);
+        return stone;
     };
     const stones = [
         wedge('head', at, [
@@ -168,10 +179,12 @@ const wolfHead = (head: HeadTurn, gape: number): { stones: Stone[]; teeth: Stone
             [-0.03, 0.03, 0.03, 0.017, 0.2],
             [-0.026, 0.018, 0.02, 0.013, 0.265],
         ]),
-        wedge('head', jaw, [
-            [-0.07, -0.036, 0.03, 0.045, 0],
-            [-0.062, -0.04, 0.012, 0.024, 0.22],
-        ]),
+        ofJaw(
+            wedge('head', jaw, [
+                [-0.07, -0.036, 0.03, 0.045, 0],
+                [-0.062, -0.04, 0.012, 0.024, 0.22],
+            ]),
+        ),
         // The nose, a block set on the end.
         wedge('head', at, [
             [-0.004, 0.028, 0.012, 0.018, 0.255],
@@ -217,22 +230,28 @@ const wolfHead = (head: HeadTurn, gape: number): { stones: Stone[]; teeth: Stone
             ? []
             : sides.flatMap((side) => [
                   spike(at, side, 0.236, 0.018, -0.022, -0.062, 0.011),
-                  spike(jaw, side, 0.205, 0.015, -0.046, 0.05, 0.009),
+                  ofJaw(spike(jaw, side, 0.205, 0.015, -0.046, 0.05, 0.009)),
                   ...[0.19, 0.15, 0.11].flatMap((z, index) => [
                       spike(at, side, z, 0.026 + index * 0.006, -0.024, -0.026, 0.012),
-                      spike(jaw, side, z - 0.02, 0.022 + index * 0.006, -0.044, 0.022, 0.011),
+                      ofJaw(spike(jaw, side, z - 0.02, 0.022 + index * 0.006, -0.044, 0.022, 0.011)),
                   ]),
               ]);
-    return { stones, teeth, eyes: [at(-0.05, 0.04, 0.088), at(0.05, 0.04, 0.088)] };
+    return { stones, teeth, jaw: inJaw, eyes: [at(-0.05, 0.04, 0.088), at(0.05, 0.04, 0.088)] };
 };
 
-/** One leg from `root` down to `foot`, in three bars bent as a dog's is, and a paw of claws or a hoof. */
-const legStones = (root: Vec3, foot: Vec3, isHind: boolean, thick = 1, hoofed = false): Stone[] => {
+/** The two joints a dog's leg bends at between `root` and `foot`, and where it meets the paw. */
+export const legJoints = (root: Vec3, foot: Vec3, isHind: boolean): { upper: Vec3; lower: Vec3; lift: Vec3 } => {
     const lift = plus(foot, [0, 0.055, 0]);
     const reach = root[1] - foot[1];
     const [upper, lower] = isHind
         ? [plus(lerp3(root, lift, 0.4), [0, 0, reach * 0.2]), plus(lerp3(root, lift, 0.68), [0, 0, -reach * 0.17])]
         : [plus(lerp3(root, lift, 0.36), [0, 0, -reach * 0.1]), plus(lerp3(root, lift, 0.76), [0, 0, reach * 0.035])];
+    return { upper, lower, lift };
+};
+
+/** One leg from `root` down to `foot`: the bar of each of its three bones in turn, then a paw of claws or a hoof. */
+export const legStones = (root: Vec3, foot: Vec3, isHind: boolean, thick = 1, hoofed = false): Stone[] => {
+    const { upper, lower, lift } = legJoints(root, foot, isHind);
     const [x, y, z] = foot;
     const hoof = (): Stone[] =>
         [-1, 1].map((toe) =>
@@ -291,8 +310,11 @@ const legStones = (root: Vec3, foot: Vec3, isHind: boolean, thick = 1, hoofed = 
     ];
 };
 
-/** The body of a wolf: a chest like a ship's bow, a waist drawn in, shoulder blades over the spine and hackles in shards. */
-const wolfTrunk = ({ hips, withers, head, feet, tail }: Frame): Stone[] => {
+/**
+ * The body of a wolf without its legs: a chest like a ship's bow, a waist drawn in, shoulder `blades` over the spine
+ * and hackles in shards.
+ */
+export const wolfBody = ({ hips, withers, head, tail }: Frame): { stones: Stone[]; blades: Stone[] } => {
     const along = (t: number, x: number, y: number, z = 0): Vec3 => plus(lerp3(hips, withers, t), [x, y, z]);
     const ring = (t: number, top: number, wide: number, bottom: number, z = 0): Vec3[] => [
         along(t, -0.035, top, z),
@@ -304,7 +326,17 @@ const wolfTrunk = ({ hips, withers, head, feet, tail }: Frame): Stone[] => {
     ];
     const throat = plus(headOf(head)(0, -0.02, -0.08), [0, 0, 0]);
     const shaft = (t: number): Vec3 => lerp3(plus(withers, [0, -0.02, 0.04]), throat, t);
-    return [
+    const blades = sides.map((side) =>
+        stoneOf('trunk', [
+            plus(withers, [side * 0.05, 0.17, -0.06]),
+            plus(withers, [side * 0.09, 0.12, 0.04]),
+            plus(withers, [side * 0.165, -0.12, 0.13]),
+            plus(withers, [side * 0.15, -0.16, -0.06]),
+            plus(withers, [side * 0.09, 0.06, -0.15]),
+            plus(withers, [side * 0.06, -0.1, 0]),
+        ]),
+    );
+    const stones = [
         stoneOf('trunk', [
             ...ring(1.14, 0.03, 0.12, 0.2),
             ...ring(0.96, 0.1, 0.165, 0.32),
@@ -322,16 +354,7 @@ const wolfTrunk = ({ hips, withers, head, feet, tail }: Frame): Stone[] => {
                 [0, 1, 0],
             ),
         ),
-        ...sides.map((side) =>
-            stoneOf('trunk', [
-                plus(withers, [side * 0.05, 0.17, -0.06]),
-                plus(withers, [side * 0.09, 0.12, 0.04]),
-                plus(withers, [side * 0.165, -0.12, 0.13]),
-                plus(withers, [side * 0.15, -0.16, -0.06]),
-                plus(withers, [side * 0.09, 0.06, -0.15]),
-                plus(withers, [side * 0.06, -0.1, 0]),
-            ]),
-        ),
+        ...blades,
         // Hackles, tallest over the shoulders.
         ...Array.from({ length: 9 }, (_, index) => {
             const t = 1.16 - index * 0.145;
@@ -360,15 +383,26 @@ const wolfTrunk = ({ hips, withers, head, feet, tail }: Frame): Stone[] => {
             ]),
             tail[1],
         ]),
-        ...legStones(plus(withers, [0.11, -0.1, 0.02]), feet[0], false),
-        ...legStones(plus(withers, [-0.11, -0.1, 0.02]), feet[1], false),
-        ...legStones(plus(hips, [0.1, -0.04, 0]), feet[2], true),
-        ...legStones(plus(hips, [-0.1, -0.04, 0]), feet[3], true),
     ];
+    return { stones, blades };
 };
 
+/** Where the legs of a wolf hang from its body, in the order of its `feet`. */
+export const wolfHaunches = ({ hips, withers }: Pick<Frame, 'hips' | 'withers'>): readonly [Vec3, Vec3, Vec3, Vec3] => [
+    plus(withers, [0.11, -0.1, 0.02]),
+    plus(withers, [-0.11, -0.1, 0.02]),
+    plus(hips, [0.1, -0.04, 0]),
+    plus(hips, [-0.1, -0.04, 0]),
+];
+
+/** A wolf from the neck back, legs and all. */
+const wolfTrunk = (frame: Frame): Stone[] => [
+    ...wolfBody(frame).stones,
+    ...wolfHaunches(frame).flatMap((root, leg) => legStones(root, frame.feet[leg], leg > 1)),
+];
+
 /** The cuts through a wolf that has come `slip` apart: slabs of its body drawn out sideways, its head split down the face. */
-const cutApart = (stones: readonly Stone[], { hips, withers, head }: Frame, slip: CutWolfSlip): Stone[] => {
+export const cutApart = (stones: readonly Stone[], { hips, withers, head }: Frame, slip: CutWolfSlip): Stone[] => {
     const far = slipReach[slip];
     if (!far) return [...stones];
 
@@ -389,10 +423,11 @@ const cutApart = (stones: readonly Stone[], { hips, withers, head }: Frame, slip
 /** What a wolf is cut from, and whether its eyes burn. */
 export type CutWolf = { pose: CutWolfPose; slip?: CutWolfSlip; eyes?: 'red'; material?: MaterialKey };
 
-/** Both eyes of a cut wolf in `pose`, at life size. */
-export const cutWolfEyes = (pose: CutWolfPose): [Vec3, Vec3] => {
-    const { head, gape } = wolfFrames[pose];
-    return wolfHead(head, gape).eyes;
+/** Both eyes of a cut wolf in `frame`, come `slip` apart: the half of the face that has slid takes its eye with it. */
+export const cutWolfEyes = ({ head, gape }: Frame, slip: CutWolfSlip): [Vec3, Vec3] => {
+    const [still, slid] = wolfHead(head, gape).eyes;
+    const far = slipReach[slip];
+    return [still, plus(slid, [0, far * 0.42, far * -0.5])];
 };
 
 /** A cut wolf at life size, its feet at the origin, facing +z. */
@@ -409,11 +444,7 @@ export const drawCutWolf = (mesh: MeshBatcher, { pose, slip = 0, eyes, material 
         );
     if (!eyes) return;
 
-    cutWolfEyes(pose).forEach(([x, y, z], index) => {
-        // The half of the face that has slid takes its eye with it.
-        const slid = index === 1 ? slipReach[slip] : 0;
-        mesh.sphere('emberEye', [x, y + slid * 0.42, z - slid * 0.5], 0.0095, 6);
-    });
+    for (const eye of cutWolfEyes(frame, slip)) mesh.sphere('emberEye', eye, 0.0095, 6);
 };
 
 /** How a cut stag lies or stands: brought down on its side, or stopped with its head up, having heard something. */

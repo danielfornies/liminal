@@ -17,6 +17,7 @@ recorded too (§ The player's body).
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
+| `wolfVoice.ts` | The wolf that hunts: its growl, the grind of it stopping, its tread and its snarl |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `TitleMusic.ts` | The quiet passage under the title card |
@@ -74,6 +75,10 @@ The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears 
 (`aroundTheHead` in `soundEvents.ts`, an HRTF panner), so on headphones a breath or a whisper seems to come
 from just beside or behind you. How often each comes from behind is `uneasyBearings` in `AudioEngine.ts`.
 A lamp the dark takes is heard to die from where it hangs (`lampDies`), and the statue sighs from where it stands (`sigh`).
+
+The wolf that hunts (`wolfVoice.ts`) is heard from where it stands all the while it comes. Its growl is a dog's, slowed,
+and it sinks as the wolf slows, into stone grinding to a stop. So a player can tell without looking how near it is, and
+that staring works.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
@@ -156,7 +161,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 82 files and about 10 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 85 files and about 10 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

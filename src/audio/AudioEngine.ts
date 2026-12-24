@@ -33,6 +33,7 @@ import {
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
+import { type HeardGrowl, WolfVoice } from './wolfVoice';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
@@ -179,6 +180,7 @@ export class AudioEngine {
     private titleMusic?: TitleMusic;
     private homecoming?: HomecomingMusic;
     private recorded?: RecordedSounds;
+    private wolf?: WolfVoice;
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
@@ -279,7 +281,9 @@ export class AudioEngine {
         this.hushes.push(musicHush);
         this.music = new MusicDirector(context, musicHush, this.musicOn);
         this.homecoming = new HomecomingMusic(context, this.output);
-        this.recorded = new RecordedSounds(context, noise, this.output, this.passing);
+        const recorded = new RecordedSounds(context, noise, this.output, this.passing);
+        this.recorded = recorded;
+        this.wolf = new WolfVoice(context, noise, this.output, (id) => recorded.buffer(id));
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -495,6 +499,21 @@ export class AudioEngine {
     sigh({ bearing, level }: Heard): void {
         const { context, noise } = this;
         if (context && noise) sigh(context, this.around(false, 0.05, bearing), noise, level);
+    }
+
+    /** The wolf that hunts, growling as `heard` has it, or silent. Called every frame while it does. */
+    growl(heard: HeardGrowl | undefined): void {
+        this.wolf?.growl(heard);
+    }
+
+    /** A paw of the wolf coming down, heard from where it stands, `at`. */
+    wolfTread(at: Heard): void {
+        this.wolf?.tread(at);
+    }
+
+    /** The wolf leaping at the player from `at`, its snarl cut off dead after `seconds`. */
+    maul(at: Heard, seconds: number): void {
+        this.wolf?.maul(at, seconds);
     }
 
     /** Someone knocking at a door, heard from where it stands, `at`. */

@@ -111,6 +111,9 @@ const cuts = {
     'car-wet-road': { uploader: '9159316', rate: clear, from: 0, to: 5.8, shape: 'once', fades: [0.3, 0.5] },
     'rats-squeak': { uploader: '2580450', rate: clear, from: 3, to: 10.5, shape: 'once', fades: [0.3, 0.5] },
     'crack-branches': { uploader: '6544544', rate: clear, from: 0.5, to: 2.5, shape: 'once' },
+    'growl-wolf': { uploader: '71257', rate: clear, from: 8, to: 16.4, shape: 'loop' },
+    'snarl-wolf': { uploader: '71257', rate: clear, from: 23.9, to: 25.9, shape: 'once', fades: [0.03, 0.4] },
+    'attack-wolf': { uploader: '2524442', rate: bright, from: 14.3, to: 17, shape: 'once', fades: [0.01, 0.2] },
     // Three knuckle knocks 0.2 s apart, then the wood's ring dying away.
     'knock-bedroom-door': { uploader: '4772965', rate: clear, from: 0, to: 1.1, shape: 'once', fades: [0.01, 0.2] },
 } satisfies Partial<Record<SampleId, Cut>>;

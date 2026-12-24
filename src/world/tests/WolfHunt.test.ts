@@ -1,0 +1,231 @@
+import { describe, expect, test } from 'vitest';
+import { overAfter, wolfConfig } from '../../design/huntingWolf';
+import type { ChunkContents } from '../../types/chunk';
+import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Collider } from '../../types/world';
+import { WolfHunt } from '../WolfHunt';
+import { WorldPhysics } from '../WorldPhysics';
+
+const frame = 1 / 30;
+const usual = { side: 1 as const, far: 0.5, slow: 1, extra: 0 };
+
+/** Where the wolf stands, behind the player. */
+const home: Vec3 = [0, 0, 13];
+
+/** A level clearing with `colliders` in it, and a player at its middle facing −z, their back to the wolf. */
+const clearing = (colliders: Collider[] = [], mayGo: (at: Vec3) => boolean = () => true) => {
+    const chunk = {
+        colliders,
+        floorRegions: [],
+        elevation: 0,
+        ground: () => 0,
+    } as unknown as ChunkContents;
+    const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
+    const player = { feet: [0, 0, 0] as Vec3, speed: 0 };
+    const view = { offCentre: undefined as number | undefined };
+    const log = {
+        shown: 0,
+        hidden: 0,
+        treads: 0,
+        mauled: 0,
+        growling: false,
+        at: [] as Vec2[],
+        burning: 1,
+        place: 'stands',
+    };
+    const hunt = new WolfHunt({
+        physics,
+        mayGo,
+        couldBeSeen: () => view.offCentre !== undefined,
+        offCentre: () => view.offCentre,
+        figure: {
+            prepare: () => true,
+            show: () => log.shown++,
+            hide: () => log.hidden++,
+            pose: ({ feet }, _, burning) => {
+                log.at.push([feet[0], feet[2]]);
+                log.burning = burning;
+            },
+        },
+        statues: {
+            stoneNearby: 'basalt',
+            take: () => {
+                log.place = 'empty';
+                return { feet: home, turn: 0, stone: 'basalt' };
+            },
+            giveBack: () => {
+                log.place = 'stands';
+            },
+            lose: () => {
+                log.place = 'lost';
+            },
+        },
+        growl: (from) => {
+            log.growling = from !== undefined;
+        },
+        tread: () => log.treads++,
+        maul: () => log.mauled++,
+    });
+    const run = (seconds: number, each: (t: number) => void = () => undefined) => {
+        for (let t = 0; t < seconds; t += frame) {
+            each(t);
+            hunt.update({ deltaSeconds: frame, feet: player.feet, eyeHeight: 1.6, speed: player.speed });
+        }
+    };
+    const begin = () => hunt.begin(usual, 'wolf', player.feet);
+    const state = () => hunt.now?.hunt.state;
+    return { hunt, player, view, log, run, begin, state };
+};
+
+describe('the wolf in the world', () => {
+    test('wakes behind them, reaches someone who never looks, and never stands in its place again', () => {
+        const { hunt, log, run, begin, state } = clearing();
+        expect(begin()).toBe(true);
+        expect(hunt.now?.distance).toBe(13);
+        expect(log.place).toBe('empty');
+        run(1);
+        expect(log.at[0][1]).toBeGreaterThan(5);
+        expect(log.growling).toBe(true);
+        for (let t = 0; t < 40 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+        expect(log.treads).toBeGreaterThan(8);
+        run(overAfter + 0.2);
+        expect(hunt.now).toBeUndefined();
+        expect(log.hidden).toBeGreaterThan(0);
+        expect(log.place).toBe('lost');
+        expect(log.growling).toBe(false);
+    });
+
+    test('is turned to stone by a stare, stands there, and is gone once left behind', () => {
+        const { hunt, player, view, log, run, begin, state } = clearing();
+        begin();
+        run(9);
+        expect(hunt.colliders()).toHaveLength(0);
+        view.offCentre = 0.1;
+        run(3);
+        const [stopped] = log.at.slice(-1);
+        run(wolfConfig.holds + 1);
+        expect(state()).toBe('stone');
+        expect(log.at.at(-1)).toEqual(stopped);
+        expect(log.burning).toBe(0);
+        expect(hunt.colliders().length).toBeGreaterThan(0);
+        view.offCentre = undefined;
+        run(5);
+        expect(state()).toBe('stone');
+        expect(log.place).toBe('empty');
+        player.feet = [0, 0, -30];
+        run(0.1);
+        expect(hunt.now).toBeUndefined();
+        expect(log.place).toBe('stands');
+    });
+
+    test('goes round what the player went round', () => {
+        const wall: Collider = { shape: 'box', x0: -4, x1: 4, z0: -1.4, z1: -1, bottom: 0, top: 4 };
+        const { player, log, run, begin, state } = clearing([wall]);
+        begin();
+        const way: Vec2[] = [
+            [0, 0],
+            [5.5, 0],
+            [5.5, -3],
+            [0, -3],
+        ];
+        let leg = 0;
+        player.speed = 1.45;
+        run(16, () => {
+            const [tx, tz] = way[Math.min(leg + 1, way.length - 1)];
+            const [dx, dz] = [tx - player.feet[0], tz - player.feet[2]];
+            const left = Math.hypot(dx, dz);
+            if (left < 0.1) {
+                if (leg + 1 < way.length - 1) leg++;
+                return;
+            }
+            const step = Math.min(left, 1.45 * frame);
+            player.feet = [player.feet[0] + (dx / left) * step, 0, player.feet[2] + (dz / left) * step];
+        });
+        player.speed = 0;
+        for (let t = 0; t < 40 && state() === 'hunting'; t++) run(1);
+        expect(state()).not.toBe('stone');
+        expect(log.mauled).toBe(1);
+        for (const [x, z] of log.at) expect(Math.abs(x) < 4 && z < -1 && z > -1.4).toBe(false);
+    });
+
+    test('comes no nearer than it may, waits, and gives up', () => {
+        const { player, log, run, begin, state } = clearing([], ([, , z]) => z > 4);
+        player.feet = [0, 0, 5];
+        begin();
+        run(2);
+        player.feet = [0, 0, 0];
+        run(30);
+        expect(state()).toBe('stone');
+        expect(log.mauled).toBe(0);
+        for (const [, z] of log.at) expect(z).toBeGreaterThan(3.9);
+    });
+
+    test('held up by a wall it cannot get round, stops and turns to stone', () => {
+        const ring = (x0: number, x1: number, z0: number, z1: number): Collider => ({
+            shape: 'box',
+            x0,
+            x1,
+            z0,
+            z1,
+            bottom: 0,
+            top: 4,
+        });
+        const walls = [ring(-3, 3, -13, -12), ring(-3, 3, -7, -6), ring(-3, -2, -13, -6), ring(2, 3, -13, -6)];
+        const { player, view, log, run, begin, state } = clearing(walls);
+        begin();
+        player.feet = [0, 0, -9.5];
+        run(1);
+        // Seen at the edge of the view, so that it stays once it is stone.
+        view.offCentre = 1;
+        run(60);
+        expect(state()).toBe('stone');
+        expect(log.mauled).toBe(0);
+        const [last, before] = [log.at.at(-1), log.at.at(-200)];
+        expect(last).toEqual(before);
+    });
+
+    test('stays in its place where no way leads from it to them', () => {
+        const wall = (x0: number, x1: number, z0: number, z1: number): Collider => ({
+            shape: 'box',
+            x0,
+            x1,
+            z0,
+            z1,
+            bottom: 0,
+            top: 4,
+        });
+        const round = [wall(-9, 9, 4, 5), wall(-9, 9, 16, 17), wall(-9, -8, 4, 17), wall(8, 9, 4, 17)];
+        const { log, begin } = clearing(round);
+        expect(begin()).toBe(false);
+        expect(log.place).toBe('stands');
+    });
+
+    test('comes by the way they walked past it, where it cannot come straight', () => {
+        const wall: Collider = { shape: 'box', x0: -9, x1: 9, z0: 4, z1: 5, bottom: 0, top: 4 };
+        const { player, log, run, begin, state } = clearing([wall]);
+        const way: Vec2[] = [
+            [0, 10],
+            [11, 10],
+            [11, 0],
+            [0, 0],
+        ];
+        for (const [from, to] of [0, 1, 2].map((leg) => [way[leg], way[leg + 1]]))
+            for (let share = 0; share <= 1; share += 0.1) {
+                player.feet = [from[0] + (to[0] - from[0]) * share, 0, from[1] + (to[1] - from[1]) * share];
+                run(frame);
+            }
+        expect(begin()).toBe(true);
+        for (let t = 0; t < 60 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+    });
+
+    test('called off, is stone where it stands', () => {
+        const { hunt, log, run, begin, state } = clearing();
+        begin();
+        run(3);
+        hunt.abandon();
+        expect(state()).toBe('stone');
+        expect(log.growling).toBe(false);
+    });
+});

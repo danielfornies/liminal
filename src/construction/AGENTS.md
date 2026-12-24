@@ -31,7 +31,7 @@ directory holds the pieces it is made from.
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `elements/paintedDoors.ts` | Hangs a door that is only part of a front as a leaf that shakes when it is tried (`addPaintedDoor`), and a prop's own door as one that opens (`addPropDoor`) |
 | `hungLeaves.ts` | Draws all of a chunk's doors together, glass and handles too, each carried along as its leaf or its handle moves |
-| `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer, on a `shared/WorkerPool.ts` pool |
+| `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer and the wolf that hunts, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
 `public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
@@ -733,3 +733,9 @@ it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes a
 The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carveStatue` asks a chunk worker for it
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
 Both take a `DreamerState`; give `prepare`, `isReady` and `show` of `StatueFigure` the same one.
+
+The stone wolves that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standWolf`),
+so that one can be taken out of the picture while it hunts (`wolfStatues` of a `BuiltChunk`). The one that walks is no
+chunk's. `drawHuntingWolf` (`props/huntingWolf.ts`) cuts the standing wolf of `cubistBeasts.ts` into rigid pieces at
+its joints, so a change to that wolf changes this one too. A worker carves it (`ChunkStreamer.carveWolf`), and
+`rendering/WolfFigure.ts` walks it.

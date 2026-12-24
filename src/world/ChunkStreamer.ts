@@ -12,11 +12,13 @@ import type { Drawing, DrawRequest } from '../construction/chunkWorker';
 import type { DrawnMesh } from '../construction/merge';
 import type { DreamerPose } from '../construction/props/dreamer/poses';
 import type { DreamerState } from '../construction/props/dreamer/slips';
+import { drawHuntingWolf, type WolfDraw } from '../construction/props/huntingWolf';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, WorkerPool } from '../shared/WorkerPool';
+import type { WolfStone } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
@@ -84,6 +86,15 @@ export class ChunkStreamer {
         const drawing = await this.drawers.run({ kind: 'statue', pose, state, detail: this.detail });
         if (drawing.kind !== 'statue') throw new Error('A worker drew a chunk where the statue was asked for');
         return drawing.statue;
+    }
+
+    /** Has a worker carve the wolf that hunts from `stone`, in pieces, between two chunks. */
+    async carveWolf(stone: WolfStone): Promise<WolfDraw[]> {
+        if (!this.drawers.size) return drawHuntingWolf(stone);
+
+        const drawing = await this.drawers.run({ kind: 'wolf', stone });
+        if (drawing.kind !== 'wolf') throw new Error('A worker drew something else where the wolf was asked for');
+        return drawing.wolf;
     }
 
     get pendingCount(): number {

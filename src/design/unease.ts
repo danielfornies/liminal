@@ -9,7 +9,8 @@ import { tintedTraits } from './moods';
  * Now and then, something is wrong. Steps keep pace a beat behind yours; the lights stutter and die; the
  * hum drains out of the air and leaves a ringing; breath, close, at one shoulder; a door you passed swings
  * shut; something dark stands at the edge of sight and is gone when you look; the lamps go out one by one behind
- * you, and the dark comes on. Nothing ever happens. These
+ * you, and the dark comes on; and in the forest and the snow a wolf of stone comes after you (`huntingWolf.ts`), the
+ * only one of them that ever reaches you. These
  * moments come only where the mood is uneasy (see `design/moods.ts`), some of them only once.
  *
  * `pressure` scales how often they come: a place's zone sets it, its room may raise it, dead ends and the
@@ -29,6 +30,7 @@ export const uneaseKinds = [
     'swell',
     'glimpse',
     'dark',
+    'wolf',
 ] as const;
 export type UneaseKind = (typeof uneaseKinds)[number];
 
@@ -121,6 +123,8 @@ export const uneaseConfig = {
         swell: { weight: 1.8, moods: ['menacing', 'creepy'], times: 1 },
         glimpse: { weight: 1.1, moods: ['creepy', 'eerie'], times: 3 },
         dark: { weight: 1.4, moods: ['menacing', 'creepy', 'eerie'], times: 2 },
+        // Never drawn among the others: a wolf wakes as the player walks past it (`wolfConfig.wakes`).
+        wolf: { weight: 0, moods: [], times: 6 },
     } satisfies Record<UneaseKind, { weight: number; moods: readonly Mood[]; times?: number }> as Record<
         UneaseKind,
         { weight: number; moods: readonly Mood[]; times?: number }
