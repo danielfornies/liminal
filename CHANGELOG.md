@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:54
+
+- The rain-soaked city under the neon is built anew. Streets are stacked three storeys deep, with shops along walkways over shops, stairs between them, and bridges crossing at every height, some of them slantwise.
+- Between them run lanes only a few steps wide, crooked through solid blocks from court to court, with rooms, wires and washing hung out over your head.
+- Then a lane lets you out into a great plaza with a whole tower hanging over it on four pylons. Look up through the well in its middle.
+- Abstract neon signs hang over most of the shops, spelling nothing. Some blink, some swap one shape for another, and some are failing.
+
 ## 24 December 2026, 02:45
 
 - There are round tunnels to walk through now, where a place would really have one. Bores as wide as a metro's run under the neon rain, ringed in pink and cyan, through the megastructure behind hoops of cold light, and through the bare concrete halls.
