@@ -182,8 +182,8 @@ find one on Freesound without an API key:
 ## Music
 
 Over the procedural ambience, now and then, comes a stretch of recorded music chosen for the place. Only the
-drones and atmosphere of the recordings play, never their busier stretches. The recordings are not in the
-repository: `scripts/music/import.ts` cuts them into `public/music/`, and the deploy fetches them from a
+drones and atmosphere of the recordings play, never their busier stretches, save for a recording cut by hand
+(`partedByHand` below). The recordings are not in the repository: `scripts/music/import.ts` cuts them into `public/music/`, and the deploy fetches them from a
 private store (`infra/AGENTS.md`).
 
 The import measures every second of every track: level, brightness, low end, noisiness, pulse and change. It
@@ -206,6 +206,18 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 To add recordings, decode each to 16-bit AIFF in the import's folder (`afconvert -f AIFF -d BEI16`), named
 after the track alone. After the import, give each its `trackHints`, and check its line in the import's
 list: one marked "(nothing still enough)" adds nothing to the game.
+
+To play a recording's grander stretches too, name its parts and their seams in `partedByHand` in the import.
+Each part is a recording of its own to the game, `<id>-<part>`, and needs its own `trackHints`. "She Saw" is cut
+this way from its tenth minute, from the most intense to the lowest drone:
+
+| Part | What it is | Where it belongs |
+| --- | --- | --- |
+| `crest` | Loud, full and open | Heaven, the cathedral, the palace, the canyon, the megastructure |
+| `swell` | Deep and warm, rising once more | The amber halls, the night pools, the megablocks, the winter |
+| `ebb` | The crest falling away | Streets, the cemetery, the abandoned park, the hotel |
+| `afterglow` | Sparse, with no low end | The poolrooms, the gallery, the school, the desert |
+| `deep` | A drone almost all bass | Caves, catacombs, sewers, hell, the works |
 
 To take a recording out of the game, add its id to `leftOut` in the import, remove its `trackHints` and run
 the import again.

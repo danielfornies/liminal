@@ -233,6 +233,38 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock'],
         moods: ['curious', 'lonely', 'melancholy'],
     },
+    'she-saw-crest': {
+        zones: ['celestial', 'skyway', 'cathedral', 'palace', 'canyon', 'amberHalls', 'megastructure'],
+        moods: ['hopeful', 'curious', 'solitary'],
+    },
+    'she-saw-swell': {
+        zones: ['amberHalls', 'cathedral', 'skyway', 'nightPools', 'megablock', 'megastructure', 'winter'],
+        moods: ['dreamy', 'solitary', 'melancholy'],
+    },
+    'she-saw-ebb': {
+        zones: ['street', 'megablock', 'cemetery', 'ghostPark', 'hotel', 'winter', 'gasworks'],
+        moods: ['melancholy', 'lonely'],
+    },
+    'she-saw-afterglow': {
+        zones: ['poolrooms', 'gallery', 'school', 'furnitureStore', 'desert', 'ghostPark'],
+        moods: ['solitary', 'lonely', 'dreamy'],
+    },
+    'she-saw-deep': {
+        zones: [
+            'cave',
+            'catacombs',
+            'nightPools',
+            'sewer',
+            'brutalist',
+            'megastructure',
+            'forest',
+            'fallenSky',
+            'hell',
+            'works',
+            'gasworks',
+        ],
+        moods: ['eerie', 'menacing', 'creepy'],
+    },
     'the-breeze-above-the-horizon': {
         zones: ['field', 'desert', 'canyon', 'winter'],
         moods: ['hopeful', 'serene', 'solitary'],

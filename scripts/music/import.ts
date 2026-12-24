@@ -8,6 +8,7 @@
  * each recording: each unbroken run of them is
  * cut out of its recording as a clip, given moods relative to the rest of the library, written to
  * `src/design/musicLibrary.ts` and encoded to AAC in `public/music/` with macOS's `afconvert`.
+ * A recording in `partedByHand` gives the parts named there instead, however busy they are.
  * Encodings the library no longer plays are removed. Measurements are cached, so re-running after
  * adding a track only analyses the new one.
  */
@@ -46,6 +47,22 @@ const longestPerRecording = 12 * 60;
  * are measured against one another, so leaving one out never moves where the others are cut.
  */
 const leftOut: ReadonlySet<string> = new Set(['artemis-i', 'artemis-ii', 'the-stolen-child']);
+
+/**
+ * Recordings cut by hand into parts of one intensity each, by id. Each part joins the library as a recording of
+ * its own, `<id>-<part>`, with its own `trackHints`, so its loudest stretch plays in other places than its
+ * drone. The numbers are the seams between a part's passages, in seconds into the recording, its start and end
+ * included. These recordings do not count when the others are measured, so they never move where those are cut.
+ */
+const partedByHand: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> = {
+    'she-saw': {
+        crest: [600, 765, 924],
+        swell: [1460, 1566, 1684],
+        ebb: [924, 1037],
+        afterglow: [1684, 1797, 1874],
+        deep: [1037, 1212, 1380, 1460],
+    },
+};
 
 type Measured = {
     id: string;
@@ -322,6 +339,20 @@ const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: num
     return clips;
 };
 
+/** The clips of a recording in `partedByHand`, one for each part. */
+const partsOf = (track: Measured): Clip[] =>
+    Object.entries(partedByHand[track.id] ?? {}).map(([part, seams]) => {
+        const [start, end] = [seams[0], seams[seams.length - 1]];
+        const id = `${track.id}-${part}`;
+        return {
+            id: `${id}-${start}-${end}`,
+            track: { ...track, id, title: `${track.title}, ${part}` },
+            start,
+            end,
+            passages: seams.slice(1).map((seam, index) => passageOf(track, seams[index], seam)),
+        };
+    });
+
 /** The bit rate an encoding was made at, as `afinfo` reports it. */
 const bitRateOf = (path: string): number =>
     Number(/bit rate: (\d+)/.exec(execFileSync('afinfo', [path], { encoding: 'utf8' }))?.[1] ?? 0);
@@ -405,17 +436,21 @@ const main = (): void => {
     if (sources.length === 0) throw new Error(`No AIFF files in ${folder}`);
     console.log(`Measuring ${sources.length} tracks from ${folder}`);
     const tracks = withoutDuplicates(sources.map(measure));
-    const standardise = standardiser(tracks);
+    const judged = tracks.filter((track) => !(track.id in partedByHand));
+    const standardise = standardiser(judged);
     // A seam is where the change is among the largest anywhere in the library.
     const threshold = 1.1;
-    const entries = tracks.map((track) => ({ track, passages: passagesOf(track, standardise, threshold) }));
-    const clips = clipsOf(entries, process.argv.includes('--all') ? 1 : stillest).filter(
-        ({ track }) => !leftOut.has(track.id),
-    );
+    const entries = judged.map((track) => ({ track, passages: passagesOf(track, standardise, threshold) }));
+    const clips = [
+        ...clipsOf(entries, process.argv.includes('--all') ? 1 : stillest).filter(
+            ({ track }) => !leftOut.has(track.id),
+        ),
+        ...tracks.flatMap(partsOf),
+    ];
     writeLibrary(clips);
     const total = (seconds: number[]) => Math.round(seconds.reduce((a, b) => a + b, 0) / 60);
     for (const track of tracks) {
-        const kept = clips.filter((clip) => clip.track === track);
+        const kept = clips.filter((clip) => clip.track.source === track.source);
         const spans = kept.map((clip) => `${clock(clip.start)}–${clock(clip.end)}`).join('  ');
         console.log(
             `${track.title.padEnd(32)} ${spans || (leftOut.has(track.id) ? '(left out)' : '(nothing still enough)')}`,
