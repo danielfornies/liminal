@@ -644,7 +644,7 @@ in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds wha
 or waffle ribs from a soffit, and `dimLights` hangs the troffers.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
-- **Landmarks**, one in each of eighteen zones, so that a room met behind an ordinary door opens far beyond it.
+- **Landmarks**, one in each of twenty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.
   Lights and sheets of glass are what they cost most in, so each keeps to a few:
   - **Well of doors** (`hotelWell.ts`): a lobby under 25 m of galleries with the same numbered doors, a caged lift
@@ -682,6 +682,14 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The fallen bell** (`fallenBell.ts`): two skins of bronze open at a crack (`crackAt`), wide enough to walk in by.
   - **The late train** (`wedgedCarriage.ts`): a lit carriage jammed between the cliffs over an open court.
   - **Roof of umbrellas** (`umbrellaRoof.ts`): a hundred open umbrellas on wires over a yard, a few with a lamp in them.
+  - **The wave that stopped** (`tiledWave.ts`): one `section` of a breaking wave swept along the floor, swelling and sinking
+    as `swellAt` says. Its tiles are laid along its surface, and its lip only blocks the way where it hangs below a head.
+  - **Stair in the woods** (`stairInTheWoods.ts`): a carpeted flight up to a landing with an armchair on it.
+  - **The street that goes up** (`foldedStreet.ts`): a road that bends off the ground and back over itself. Everything on it
+    is placed by `onRoad`. It is a `square` on the street grid.
+  - **Carp of light** (`hologramCarp.ts`): the block plaza with carp drawn in thin lines swimming over it, by two drives.
+  - **Bones of the leviathan** (`leviathan.ts`): ribs over the way through a cavern, and a sculpted skull.
+  - **Late supper** (`lateSupper.ts`): a table laid for fourteen, thirteen of them under sheets.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

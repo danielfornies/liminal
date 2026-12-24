@@ -49,6 +49,7 @@ import { fairArchetypes } from './fair';
 import { fallenBellArchetypes } from './fallenBell';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
+import { foldedStreetArchetypes } from './foldedStreet';
 import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
 import { furnitureStoreArchetypes } from './furnitureStore';
@@ -66,12 +67,15 @@ import { ghostParkArchetypes } from './ghostPark';
 import { grandStepArchetypes } from './grandSteps';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
+import { hologramCarpArchetypes } from './hologramCarp';
 import { homeHallwayArchetypes } from './homeHallway';
 import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
 import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
+import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
+import { leviathanArchetypes } from './leviathan';
 import { megablockArchetypes } from './megablock';
 import { megablockHeights } from './megablockHeights';
 import { megablockLanes } from './megablockLanes';
@@ -103,11 +107,13 @@ import { skywayArchetypes } from './skyway';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
+import { stairInTheWoodsArchetypes } from './stairInTheWoods';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
+import { tiledWaveArchetypes } from './tiledWave';
 import { tunnelArchetypes } from './tunnels';
 import { umbrellaRoofArchetypes } from './umbrellaRoof';
 import { wedgedCarriageArchetypes } from './wedgedCarriage';
@@ -181,6 +187,12 @@ export const archetypes = dressed({
     ...fanShaftArchetypes,
     ...nightPoolArchetypes,
     ...aquariumArchetypes,
+    ...lateSupperArchetypes,
+    ...leviathanArchetypes,
+    ...hologramCarpArchetypes,
+    ...foldedStreetArchetypes,
+    ...stairInTheWoodsArchetypes,
+    ...tiledWaveArchetypes,
     ...umbrellaRoofArchetypes,
     ...wedgedCarriageArchetypes,
     ...fallenBellArchetypes,
