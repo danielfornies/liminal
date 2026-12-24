@@ -14,7 +14,7 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast } from '../design/coast';
 import { hasWave } from '../design/coastBays';
-import { coastConfig, coastLand, coastSpan, waterlineOf } from '../design/coastLand';
+import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -50,6 +50,7 @@ import {
     laysSkyLines,
     nextStretch,
     placeOf,
+    seaProfileOf,
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
@@ -1203,12 +1204,17 @@ export class WorldLayout {
             const { archetype, zone } = this.overrides;
             const { journey } = this;
             if (archetype && archetypes[archetype].zone === 'sea') {
-                const [from, to] = archetypes[archetype].offshore ?? [0, 0];
+                const [from, to] = archetypes[archetype].offshore?.[this.seaProfile] ?? [0, 0];
                 this.laidCoast = previewCoast((from + to) / 2);
             } else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
             else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
         }
         return this.laidCoast ?? undefined;
+    }
+
+    /** Which sea this world has, by how its bed goes down. */
+    get seaProfile(): SeaProfile {
+        return seaProfileOf(this.journeyEdition);
     }
 
     /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
@@ -1258,7 +1264,13 @@ export class WorldLayout {
         const chunk = chunkAt(point[0], point[1], worldConfig.chunkSize);
         return coastLand(
             natural,
-            { offshore, wild, level: this.seaLevelBy(chunk), shores: this.shoresAt(point) },
+            {
+                offshore,
+                wild,
+                level: this.seaLevelBy(chunk),
+                shores: this.shoresAt(point),
+                profile: this.seaProfile,
+            },
             point,
         );
     }
@@ -1332,6 +1344,7 @@ export class WorldLayout {
             Array.from({ length: count * count }, (_, index): Vec2 => [index % count, Math.floor(index / count)]);
         return {
             coast: {
+                profile: this.seaProfile,
                 level: this.seaLevelBy({ x, z }),
                 offshore: grid(coastSpan).map(([i, j]) =>
                     coast.offshoreAt([
@@ -1457,7 +1470,8 @@ export class WorldLayout {
         const odds = Object.fromEntries(
             typedEntries(archetypeWeights('sea')).flatMap(([id, weight]) => {
                 const { offshore, shores }: Archetype = archetypes[id];
-                if (!offshore || out < offshore[0] || out >= offshore[1]) return [];
+                const within = offshore?.[this.seaProfile];
+                if (!within || out < within[0] || out >= within[1]) return [];
                 if (!shores) return [[id, weight ?? 0]];
                 return shores.includes(style) ? [[id, (weight ?? 0) * shoreConfig.ownRooms]] : [];
             }),

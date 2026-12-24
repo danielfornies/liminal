@@ -15,8 +15,11 @@ type BedPoint = { x: number; z: number; out: number; deep: number };
 /** What the bed is there: how far it rises over or sinks under its even slope, in metres, and what it is of, if asked. */
 type Bed = { lift: number; soil: () => MaterialKey };
 
-/** Where the shapes of the bed grow out of the even slope of the surf, and where they die away before the lip. */
-const shaped = { from: 3, full: 15, until: 88, gone: 95 } as const;
+/** Where the shapes of the bed grow out of the even slope of the surf, and how far short of the lip they start to die away. */
+const shaped = { from: 3, full: 15, beforeLip: 7 } as const;
+
+/** Metres out from the waterline over which what the place ashore was gives way to the bed of the deep. */
+const deepens = { from: 88, full: 136 } as const;
 
 /** The most of its depth a shape of the bed may rise through, so none comes near the surface. */
 const mostOfDepth = 0.55;
@@ -302,19 +305,55 @@ const beds = { strand, dunes, wood, ice, city, seawall, resort, pier, graves, bl
 /** How much each shore has to say about a point of the bed; the shares come to 1. */
 export type ShoreShares = readonly (readonly [ShoreStyle, number])[];
 
-/** How far the bed off some shores rises over its even slope, or sinks under it, in metres. */
-export const bedLift = (shares: ShoreShares, at: BedPoint): number => {
-    const { from, full, until, gone } = shaped;
-    const held = smoothstep(from, full, at.out) * (1 - smoothstep(until, gone, at.out));
+/**
+ * The bed where no daylight comes, alike off every shore: mud that has settled for ever, spines of black rock standing
+ * out of it that run down the slope, and gullies between them that the mud slides away by.
+ */
+const deepBed = (at: BedPoint): Bed => {
+    const spine = crests({ ...at, z: at.z * 0.55 }, 41, 100) ** 11 * 5.6;
+    const knuckles = crests(at, 7.5, 101) ** 3 * 1.1 * smoothstep(0.5, 2, spine);
+    const gully = smoothstep(0.13, 0.02, Math.abs(noise(at, 47, 102))) * (1 - smoothstep(0.4, 1.4, spine));
+    const heave = noise(at, 21, 103) * 0.7 + noise(at, 6, 104) * 0.16;
+    return {
+        lift: spine + knuckles + heave - gully * 1.5,
+        soil: () =>
+            spine + knuckles + noise(at, 3.3, 107) * 0.35 > 1.7
+                ? 'abyssRock'
+                : gully > 0.55 || noise(at, 5.5, 105) > 0.5
+                  ? 'blackSand'
+                  : 'abyssSilt',
+    };
+};
+
+/** How far what the place ashore was has been lost to the deep at a point of the bed, from 0 to 1. */
+const lostToTheDeep = (at: BedPoint): number =>
+    smoothstep(deepens.from, deepens.full, at.out + noise(at, 23, 106) * 14);
+
+/** How far the bed off some shores rises over its even slope, or sinks under it, in metres, where the abyss is `lip` out. */
+export const bedLift = (shares: ShoreShares, at: BedPoint, lip: number): number => {
+    const { from, full, beforeLip } = shaped;
+    const held = smoothstep(from, full, at.out) * (1 - smoothstep(lip - beforeLip, lip, at.out));
     if (held <= 0) return 0;
 
-    const lift = shares.reduce((sum, [style, share]) => sum + beds[style](at).lift * share, 0);
+    const lost = lostToTheDeep(at);
+    const shore = lost < 1 ? shares.reduce((sum, [style, share]) => sum + beds[style](at).lift * share, 0) : 0;
+    const lift = shore * (1 - lost) + (lost > 0 ? deepBed(at).lift * lost : 0);
     return Math.min(lift * held, at.deep * mostOfDepth);
 };
 
 /** What the bed off a shore is of, where it is no longer the beach: its edge wanders, a few metres under the water. */
-export const bedSoil = (style: ShoreStyle, at: BedPoint): MaterialKey | undefined =>
-    at.out < 7 + noise(at, 8, 5) * 4 ? undefined : beds[style](at).soil();
+export const bedSoil = (style: ShoreStyle, at: BedPoint): MaterialKey | undefined => {
+    if (at.out < 7 + noise(at, 8, 5) * 4) return undefined;
+    // Rock runs through the last of it first, and the lava off a black shore burns on all the way down.
+    const lost = lostToTheDeep(at);
+    if (lost < 0.5) return beds[style](at).soil();
+
+    const deep = deepBed(at).soil();
+    if (style !== 'black' || deep === 'abyssRock') return deep;
+
+    const flow = beds.black(at).soil();
+    return flow === 'lava' || flow === 'hellBasaltHot' ? flow : deep;
+};
 
 /** Blends the shores at the four corners round a point, `u` and `v` of the way between them from 0 to 1. */
 export const sharesOf = (corners: readonly ShoreStyle[], u: number, v: number): ShoreShares => {

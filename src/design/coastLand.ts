@@ -21,31 +21,57 @@ export const coastConfig = {
     beach: 10,
     /** Over how many metres the land comes down to the beach, by how high it stands, and never more than `most`. */
     descent: { least: 8, perMeter: 1.3, most: 34 },
-    /** The sea bed: metres out from the waterline, and how deep it lies there. */
-    bed: [
-        [0, 0],
-        [6, 0.55],
-        [14, 1.45],
-        [30, 3.4],
-        [50, 6.4],
-        [74, 11],
-        [90, 14.6],
-        [98, 17],
-        [108, 30],
-        [126, 68],
-        [160, 80],
-    ],
-    /** Metres out from the waterline where the abyss begins. */
-    lip: 95,
     /** Banks and troughs on the sea bed, as deep as they may be at most. */
     ripple: { amplitude: 0.5, wavelength: 13 },
     /** Metres between the points the coast is worked out at; between them it is even. */
     lattice: 4,
 } as const;
 
-/** How deep the bed lies `out` metres from the waterline, before its shapes. */
-export const bedDepth = (out: number): number => {
-    const { bed } = coastConfig;
+/** The bed under the shallows of every sea: metres out from the waterline, and how deep it lies there. */
+const shallows = [
+    [0, 0],
+    [6, 0.55],
+    [14, 1.45],
+    [30, 3.4],
+    [50, 6.4],
+    [74, 11],
+] as const;
+
+/**
+ * The seas there are, by how their bed goes down: metres out from the waterline, and how deep it lies there. The abyss
+ * begins `lip` metres out.
+ *
+ * - `shelf`, in walks laid before there was a deep, ends in the abyss 17 m down.
+ * - `deep` goes on past the end of the daylight, down two long slopes with a terrace between them, to a floor 80 m down.
+ */
+export const seaProfiles = {
+    shelf: {
+        bed: [...shallows, [90, 14.6], [98, 17], [108, 30], [126, 68], [160, 80]],
+        lip: 95,
+    },
+    deep: {
+        bed: [
+            ...shallows,
+            [94, 17.5],
+            [118, 29],
+            [150, 45],
+            [186, 50],
+            [226, 71],
+            [262, 78],
+            [274, 80.5],
+            [284, 112],
+            [306, 210],
+            [350, 400],
+        ],
+        lip: 271,
+    },
+} as const satisfies Record<string, { bed: readonly (readonly [number, number])[]; lip: number }>;
+
+export type SeaProfile = keyof typeof seaProfiles;
+
+/** How deep the bed of a sea lies `out` metres from the waterline, before its shapes. */
+export const bedDepth = (out: number, profile: SeaProfile): number => {
+    const { bed } = seaProfiles[profile];
     for (let index = 1; index < bed.length; index++) {
         const [to, deep] = bed[index];
         if (out > to) continue;
@@ -56,8 +82,8 @@ export const bedDepth = (out: number): number => {
     return bed[bed.length - 1][1];
 };
 
-/** The coast at a point of the world: how far offshore it lies, how wild its land is, the sea's level, and its shores. */
-export type CoastPoint = { offshore: number; wild: number; level: number; shores: ShoreShares };
+/** The coast at a point of the world: how far offshore it lies, how wild its land is, the sea, its level, and its shores. */
+export type CoastPoint = { offshore: number; wild: number; level: number; shores: ShoreShares; profile: SeaProfile };
 
 /** Where the water begins, in metres offshore, below land standing at `land` over a sea at `level`. */
 export const waterlineOf = (land: number, level: number): number => {
@@ -71,20 +97,24 @@ export const waterlineOf = (land: number, level: number): number => {
  * the back of a beach where buildings stand by it, coming down into the sea at `level` the further `offshore` it lies,
  * over a bed shaped as the shores that have a share in it are (`seaFloors.ts`).
  */
-export const coastLand = (natural: number, { offshore, wild, level, shores }: CoastPoint, [x, z]: Vec2): number => {
+export const coastLand = (
+    natural: number,
+    { offshore, wild, level, shores, profile }: CoastPoint,
+    [x, z]: Vec2,
+): number => {
     const { bends, backshore, crest, beach, ripple } = coastConfig;
     const land = lerp(level + backshore, natural, wild);
     if (offshore <= bends) return land;
 
     const waterline = waterlineOf(land, level);
     const out = offshore - waterline;
-    const deep = bedDepth(out);
+    const deep = bedDepth(out, profile);
     const rolling =
         valueNoise(x / ripple.wavelength, z / ripple.wavelength, 7) * Math.min(ripple.amplitude, deep * 0.12);
     const shore =
         out < 0
             ? level + crest * smoothstep(0, beach, -out)
-            : level - deep + rolling + bedLift(shores, { x, z, out, deep });
+            : level - deep + rolling + bedLift(shores, { x, z, out, deep }, seaProfiles[profile].lip);
     const ground = lerp(land, shore, smoothstep(bends, waterline - beach, offshore));
     return out < 0 ? roadCut(ground, level, shores, { x, z, out }) : ground;
 };
@@ -111,11 +141,15 @@ export const readCoast = (coast: CoastGround, origin: Vec2, [x, z]: Vec2): Coast
         wild: bilinear(coast.wild, 4, u / size, v / size),
         level: coast.level,
         shores: sharesOf(corners, u / size - column, v / size - row),
+        profile: coast.profile,
     };
 };
 
 /** How far out from the waterline a world point lies, and how deep the even bed is there, over `natural` land. */
-export const outAt = (natural: number, { offshore, wild, level }: CoastPoint): { out: number; deep: number } => {
+export const outAt = (
+    natural: number,
+    { offshore, wild, level, profile }: CoastPoint,
+): { out: number; deep: number } => {
     const out = offshore - waterlineOf(lerp(level + coastConfig.backshore, natural, wild), level);
-    return { out, deep: bedDepth(out) };
+    return { out, deep: bedDepth(out, profile) };
 };

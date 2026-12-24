@@ -57,6 +57,16 @@ const seaSilt = {
     footstep: 'sand',
 } satisfies StandardSpec;
 
+/** The ooze at the bottom: all that ever sank, ground to something as fine and pale as ash. */
+const ooze = shoreGround(12221, '#8b887d', 'soil', [4.1, 4.1], 0.35);
+const abyssSilt = {
+    kind: 'standard',
+    textures: ooze.textures,
+    repeatMeters: ooze.meters,
+    patches: { cover: 0.24, meters: 2.7, amount: 0.4, color: '#4c4a44' },
+    footstep: 'sand',
+} satisfies StandardSpec;
+
 const frond = { kind: 'standard', roughness: 0.7, sway: 0.9, thin: true, castShadow: false } satisfies StandardSpec;
 
 /** The coast: its beaches, what the sea has eaten at, and what lies under it. */
@@ -187,6 +197,32 @@ export const seaMaterials = {
     kelpDark: { ...frond, color: '#241f12' },
     /** Bone, long scoured. */
     seaBone: plain('#b8b4a2', 0.85),
+    abyssSilt,
+    abyssSiltFringe: fringe(abyssSilt, ooze.surface, 12222),
+    /** The rock the mud slides off down there, black and sharp. */
+    abyssRock: {
+        kind: 'standard',
+        ...laidAt([4.6, 4.6], (meters) =>
+            cragRockTexture({ seed: 12223, color: hex('#54565a'), stain: hex('#17191c'), wetness: 0.4, meters }),
+        ),
+        patches: { cover: 0.24, meters: 1.7, amount: 0.5, color: '#8b887d' },
+        footstep: 'concrete',
+    },
+    /** The crust of a chimney hot water comes up through: soot black, with sulphur and rust bled down it. */
+    smokerCrust: {
+        kind: 'standard',
+        ...laidAt([1.7, 1.7], (meters) =>
+            cragRockTexture({ seed: 12224, color: hex('#4a3f38'), stain: hex('#8a5a22'), wetness: 0.2, meters }),
+        ),
+        patches: { cover: 0.3, meters: 0.6, amount: 0.7, color: '#a08a4a' },
+        footstep: 'concrete',
+    },
+    /** The flesh of what lives without light, as pale as a root. */
+    paleFlesh: { ...plain('#a99a92', 0.45), sway: 0.25 },
     /** The lure of something that lives without light. */
-    abyssGlow: glow('#7fe0ff', 5),
+    abyssGlow: glow('#1f9dff', 0.85),
+    /** The tips of what grows on the bed there, each kind in a colour of its own. */
+    abyssGlowGreen: glow('#14e07a', 0.6),
+    abyssGlowViolet: glow('#6a35ff', 1),
+    abyssGlowRed: glow('#ff2a10', 0.75),
 } as const satisfies Record<string, MaterialSpec>;

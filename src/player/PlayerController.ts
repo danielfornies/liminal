@@ -271,7 +271,7 @@ export class PlayerController {
             depth > 0
                 ? wadingPace(depth, onSteps) *
                   wadingSurge(depth, this.stridePhase) *
-                  abyssPace(depth, this.depthAhead(wish))
+                  abyssPace(depth, this.depthAhead(wish), this.physics.brink)
                 : 1;
         const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);

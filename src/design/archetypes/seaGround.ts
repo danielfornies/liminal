@@ -21,6 +21,14 @@ import { askew, randomTurns } from './recipes';
 export const depthAt = (context: ChunkContext, point: Vec2): number =>
     (context.info.seaLevel ?? 0) - (context.info.record.elevation ?? 0) - context.groundHeight(point);
 
+/** The way down into the deep from the middle of a room, as a heading about the vertical that faces it. */
+export const headingDown = (context: ChunkContext): number => {
+    const { size } = context;
+    const at = (x: number, z: number) => depthAt(context, [x * size, z * size]);
+    const [x, z] = [at(1, 0.5) - at(0, 0.5), at(0.5, 1) - at(0.5, 0)];
+    return Math.atan2(x, z);
+};
+
 /** The shore a room of the sea belongs to. */
 export const shoreOfRoom = (context: ChunkContext): ShoreStyle => shoreOfFinish(context.info.record.finish);
 

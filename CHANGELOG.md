@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 23:30
+
+The sea is much deeper.
+
+- Where the bed used to end, it now goes on, down two long slopes, five times as deep, until there is no daylight left at all.
+- Someone set lamps down the slope, far apart. One or two still burn.
+- In the dark there are chimneys pouring black water, meadows of things that glow, a ship with her lamps lit, an empty diving bell on a cable, jaws you can walk into, and a crowd of stone people on their way down. One of them has turned round.
+- Stand at the edge of the abyss and look down. Something is shining, a long way below.
+- Before the great wave shows on the horizon, the tide draws far out. You can walk where the sea was, among the wrecks.
+- Walks already begun keep the sea they have. Start a new one to go all the way down.
+
 ## 24 December 2026, 22:33
 
 - The goat in hell no longer waits to be walked past. Some time after you come into the caves it sets out from a room far away, and it always knows where you are. You hear it long before you see it: hooves, now and then a scream through the halls, and close by only its breath. It walks a little slower than you do and it never stops, however hard you stare. A shut door holds it for a few seconds. Leaving hell is the only way to be rid of it.

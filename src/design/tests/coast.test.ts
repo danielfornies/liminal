@@ -5,14 +5,16 @@ import { edgeKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { bayConfig, hasWave, layBays, standoffAt } from '../coastBays';
-import { coastConfig, coastLand, waterlineOf } from '../coastLand';
+import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
+import { useJourneyEdition } from '../journey';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
 import { worldConfig } from '../worldConfig';
 
 const seeds = [7, 11, 23];
 const size = 16;
+const profiles = Object.keys(seaProfiles) as SeaProfile[];
 
 /** The chunks of the sea within `reach` of the band, sampled along a world's walk. */
 const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
@@ -52,29 +54,38 @@ describe('the coast', () => {
         expect(standoffAt(7, bays, to + 3)).toBe(bayConfig.headland.reach);
     });
 
-    test('the land goes down to the water, under it, and off the lip of the abyss', () => {
+    test.each(profiles)('the land goes down to the water, under it, and off the lip of the %s’s abyss', (profile) => {
+        const { lip } = seaProfiles[profile];
         const at = (out: number) => {
             const offshore = waterlineOf(coastConfig.backshore, 0) + out;
-            return coastLand(3, { offshore, wild: 0, level: 0, shores: [['strand', 1]] }, [40, 40]);
+            return coastLand(3, { offshore, wild: 0, level: 0, shores: [['strand', 1]], profile }, [40, 40]);
         };
         expect(at(-8)).toBeGreaterThan(0.5);
         expect(at(4)).toBeLessThan(0);
-        for (let out = 4; out < 150; out += 6) expect(at(out + 6)).toBeLessThan(at(out) + 0.5);
-        expect(at(coastConfig.lip - 6)).toBeGreaterThan(-17);
-        expect(at(coastConfig.lip + 40)).toBeLessThan(-60);
+        for (let out = 4; out < lip + 55; out += 6) expect(at(out + 6)).toBeLessThan(at(out) + 2.5);
+        expect(at(lip - 6)).toBeGreaterThan(-bedDepth(lip, profile) - 1);
+        expect(at(lip + 40)).toBeLessThan(-bedDepth(lip, profile) - 40);
     });
 
-    test.each(shoreStyles)(
-        'the bed off the %s shore can be walked down, stays under water, and is of several grounds',
-        (style) => {
+    test('a walk begun before there was a deep keeps the bed it had', () => {
+        const saved = new WorldLayout(7, { ...emptySave(), journey: 10 });
+        expect(saved.seaProfile).toBe('shelf');
+        useJourneyEdition(7, 11);
+        expect(new WorldLayout(7, emptySave()).seaProfile).toBe('deep');
+        for (let out = 0; out <= 74; out += 2) expect(bedDepth(out, 'deep')).toBe(bedDepth(out, 'shelf'));
+    });
+
+    test.each(profiles.flatMap((profile) => shoreStyles.map((style) => [profile, style] as const)))(
+        'the bed of the %s off the %s shore can be walked down, stays under water, and is of several grounds',
+        (profile, style) => {
             const waterline = waterlineOf(coastConfig.backshore, 0);
             const heightAt = (x: number, out: number) =>
-                coastLand(3, { offshore: waterline + out, wild: 0, level: 0, shores: [[style, 1]] }, [x, out]);
+                coastLand(3, { offshore: waterline + out, wild: 0, level: 0, shores: [[style, 1]], profile }, [x, out]);
             const stride = 0.2;
             const across = 300;
             // Everywhere on the way down that can be stepped to from the beach, a stride at a time.
             let reached = Array.from({ length: across }, () => true);
-            for (let step = 0; step * stride < coastConfig.lip - 8; step++) {
+            for (let step = 0; step * stride < seaProfiles[profile].lip - 8; step++) {
                 const out = 2 + step * stride;
                 const [here, next] = [out, out + stride].map((at) => reached.map((_, i) => heightAt(i * stride, at)));
                 if (out > 6) expect(Math.max(...here)).toBeLessThan(-0.1);
@@ -110,7 +121,10 @@ describe('the coast', () => {
             expect(share).toBeLessThan(1);
             const whole = paved.filter((x) => valueNoise(x / 37, 40 / 37, 5211) < 0.6);
             for (const x of whole) {
-                const height = coastLand(3, { offshore, wild: 0, level: 0, shores: [[style, 1]] }, [x, 40]);
+                const height = coastLand(3, { offshore, wild: 0, level: 0, shores: [[style, 1]], profile: 'deep' }, [
+                    x,
+                    40,
+                ]);
                 expect(Math.abs(height - over)).toBeLessThanOrEqual(dips + 0.01);
             }
         }

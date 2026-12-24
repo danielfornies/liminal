@@ -281,7 +281,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
 - **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
-  waterline, shallows, a bed that falls to 17 m, and at `lip` the abyss. The band's own ground is never touched.
+  waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched.
+- **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
+  later, goes on past the end of the daylight, down two long slopes with a terrace between them, to a floor 80 m down.
+  The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
 - **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
   saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
 - **A great wave** stands off a bay or two of every walk, right across the horizon, always breaking and never here
@@ -291,7 +294,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
-  how far the bed rises or sinks there (`lift`) and its ground (`soil`):
+  how far the bed rises or sinks there (`lift`) and its ground (`soil`). Below about 20 m the bed of the deep takes over
+  from them all (`deepBed`): pale mud, spines of black rock down the slope, and gullies between. The shores':
   - bars and rip channels off a strand; drowned dunes with ledges of bared rock between them; a forest floor with the
     stream that ran through it; ridges of rubble and the furrows ice ploughed;
   - the streets of a city, with kerbs, cellars and heaps; the broken apron of a sea wall; a resort's terraces and

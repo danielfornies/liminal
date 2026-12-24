@@ -613,10 +613,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
-- **The sea** (`seaBed.ts`): each room lies as far out from the waterline as its `offshore` says, in metres, so the
-  coast is always walked in order:
+- **The sea** (`seaBed.ts`, `seaDeep.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
+  for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
   - a beach with what the tide left on it; the shallows, their posts and rocks standing out of the water;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
+  - in the deep, the slope, with a lamp still lit on it here and there, and the floor below. Among their mud and rock are
+    black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a
+    ship with lamps lit behind her portholes, jaws to walk in by with a lure hung in them (`addGreatJaws`), and an empty
+    diving bell on its cable (`addDivingBell`). **No daylight reaches there, so whatever is to be seen needs a light by
+    it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - By the streets and the snow the beach has the coast road over it (`coastRoad.ts`): its worn lines, a car left on it now

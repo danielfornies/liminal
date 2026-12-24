@@ -165,6 +165,7 @@ const fringes = {
     seaShingle: 'seaShingleFringe',
     seaRipples: 'seaRipplesFringe',
     seaSilt: 'seaSiltFringe',
+    abyssSilt: 'abyssSiltFringe',
 } as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
 
 type FringedSoil = keyof typeof fringes;
@@ -173,7 +174,15 @@ type Fringe = (typeof fringes)[FringedSoil];
 const isFringed = (soil: MaterialKey | undefined): soil is FringedSoil => soil !== undefined && soil in fringes;
 
 /** The grounds of the coast that the water carries, the coarsest first: each settles over those before it. */
-const carried: readonly MaterialKey[] = ['seaShingle', 'blackSand', 'beachSand', 'sand', 'seaRipples', 'seaSilt'];
+const carried: readonly MaterialKey[] = [
+    'seaShingle',
+    'blackSand',
+    'beachSand',
+    'sand',
+    'seaRipples',
+    'seaSilt',
+    'abyssSilt',
+];
 
 /** Whether the water lays `soil` over `under`, and not the other way about: what it never carries is always under. */
 const settlesOver = (soil: MaterialKey, under: MaterialKey | undefined): boolean =>

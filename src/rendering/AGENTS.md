@@ -388,6 +388,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   light goes. The water also lights the bed itself, mostly from above (`litByWater`), so its shapes show under any sky,
   and it is never darker than `dimmest` in `sea/Ocean.ts`. The `sea` channel of the
   atmosphere map keeps rooms beside the sea dry below its level.
+- **Down in the deep** the light goes more slowly than it would (`deep` in `seaLight`), so the bed can still be told from
+  the water 80 m down. The surface is not drawn from where it can no longer be made out. A glowing thing there wants a
+  luminance under 1: the eyes are wide open, and anything brighter burns out to white.
+- **The water ahead is looked through in stretches that grow with distance**, so an eye that looks at open water meets the
+  glow of a lamp near it as closely as one that looks at the bed.
+- **Lights down in the abyss** (`Lures.ts`) come up out of the dark by whoever stands at the lip, drift and go out.
 - **It is no aquarium.** Silt hangs in the water, thick by the shore and clearer further out (`murk` in `seaLight`), and
   rolls by in drifts. The water's light is greyed by it (`siltGrey`). Keep the bed mostly empty and the far shapes few.
 - **What the water hides is not drawn.** Chunks past `seenWithin` are left out while the eye is well under, and no room is

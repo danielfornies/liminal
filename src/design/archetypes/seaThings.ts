@@ -291,6 +291,11 @@ const everywhere: readonly Thing[] = [
     wrack,
 ];
 
+/** The great things again, for the dark past the end of the daylight, where they are all there is. */
+const inTheDeep: readonly Thing[] = [stoneSwimmer, stoneWhale, giantHead, giantHand, whaleBones([5, 17], 2)].map(
+    (thing) => ({ ...thing, depth: [19, 78] }),
+);
+
 const byShore: Record<ShoreStyle, readonly Thing[]> = {
     strand: [
         driftwood,
@@ -504,7 +509,7 @@ const byShore: Record<ShoreStyle, readonly Thing[]> = {
 /** Scatters `count` of the things of a room's shore over it, each where the water is as deep as it belongs in. */
 export const strewSeaThings = (context: ChunkContext, count: number, most = Number.POSITIVE_INFINITY): void => {
     const { random, size } = context;
-    const pool = [...everywhere, ...byShore[shoreOfRoom(context)]].filter(({ radius }) => radius <= most);
+    const pool = [...everywhere, ...inTheDeep, ...byShore[shoreOfRoom(context)]].filter(({ radius }) => radius <= most);
     const taken = new Set<Thing>();
     for (let index = 0; index < count; index++) {
         // The depth hereabouts first, then something that belongs in it.

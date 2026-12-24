@@ -1,10 +1,12 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
+import { bedDepth, seaProfiles } from '../../design/coastLand';
 import { seenWithin, surge } from '../../materials/nodes/sea';
 import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { DeepShapes } from './DeepShapes';
+import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
 import { SeaPattern } from './seaPattern';
@@ -83,6 +85,7 @@ export class Ocean {
     /** Drawn far out off the shore the great wave stands before. */
     readonly tide: Tide;
     private readonly snow: MarineSnow;
+    private readonly lures: Lures;
     private readonly pattern = new SeaPattern();
     private patterned = false;
     private readonly eye = new Vector3();
@@ -99,8 +102,10 @@ export class Ocean {
         this.shapes = new DeepShapes(scene, shared, layer);
         this.tsunami = new Tsunami(scene, shared, layer);
         this.tide = new Tide(shared);
+        shared.u_seaTide.value.z = seaProfiles[world.profile].lip;
         this.snow = new MarineSnow(shared, layer);
-        scene.add(this.snow.mesh);
+        this.lures = new Lures(shared, layer);
+        scene.add(this.snow.mesh, this.lures.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
@@ -112,12 +117,18 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, this.tsunami.mesh, ...this.shapes.meshes];
+        return [this.mesh, this.snow.mesh, this.lures.mesh, this.tsunami.mesh, ...this.shapes.meshes];
     }
 
     /** Whether the eye is under the sea. */
     get isOverhead(): boolean {
         return this.shared.u_sea.value.z > 0;
+    }
+
+    /** How many metres under it at rest the brink of its abyss lies. */
+    get brink(): number {
+        const { profile } = this.world;
+        return bedDepth(seaProfiles[profile].lip, profile);
     }
 
     /** How far off the eye can make anything out, in metres: without end, unless it is well under the sea. */
@@ -128,7 +139,7 @@ export class Ocean {
 
     /** The world height of the sea at rest, while it is in view. */
     get level(): number | undefined {
-        return this.mesh.visible ? this.shared.u_sea.value.x : undefined;
+        return this.chart.level !== undefined && this.shared.u_sea.value.y > 0 ? this.shared.u_sea.value.x : undefined;
     }
 
     /** Rocks an eye under the sea as the swell goes over it: it is carried in and out with the rest, and leans. */
@@ -167,6 +178,7 @@ export class Ocean {
             this.mesh.visible = sea.y > 0;
             this.shapes.hide();
             this.tsunami.hide();
+            this.lures.hide();
             this.snow.mesh.visible = false;
             return;
         }
@@ -175,7 +187,8 @@ export class Ocean {
         sea.x = level;
         if (this.patterned) sea.y = whole ? 1 : Math.min(1, sea.y + deltaSeconds / comesInSeconds);
         sea.w += (0.55 + 0.45 * air.wind - sea.w) * dampFactor(0.3, deltaSeconds);
-        this.mesh.visible = sea.y > 0;
+        // From far enough down there is no surface to be seen, only the dark.
+        this.mesh.visible = sea.y > 0 && (sea.z === 0 || level - y < this.sight);
         this.mesh.position.set(x, level, z);
         this.mesh.updateMatrixWorld();
         const here = this.at([x, z]);
@@ -189,6 +202,8 @@ export class Ocean {
             outward.y += (here.outward[1] - outward.y) * turn;
             outward.z = here.out + this.tide.out;
         }
+        if (here && sea.z > 0) this.lures.update(deltaSeconds, this.eye, here, seaProfiles[this.world.profile].lip);
+        else this.lures.hide();
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
         this.tsunami.update(deltaSeconds, camera, level, isDue);
         const { color, daylight } = air;

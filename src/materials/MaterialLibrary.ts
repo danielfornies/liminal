@@ -153,7 +153,7 @@ export class MaterialLibrary {
      */
     get(key: MaterialKey, motion: Motion = 'still', bySea = false): Material {
         const { kind } = materialCatalog[key];
-        const drawnBySea = bySea && (kind === 'standard' || kind === 'glass');
+        const drawnBySea = bySea && (kind === 'standard' || kind === 'glass' || kind === 'plume');
         const name = `${key}:${motion}:${drawnBySea}`;
         let material = this.materials.get(name);
         if (!material) {
@@ -314,7 +314,7 @@ export class MaterialLibrary {
                 return createWaterMaterial(spec, this.shared);
             case 'plume':
                 return spec.substance === 'smoke'
-                    ? createSmokeMaterial(spec, this.shared, motion)
+                    ? createSmokeMaterial(spec, this.shared, motion, bySea)
                     : createFireMaterial(spec, this.shared, motion).material;
             case 'volume':
             case 'flame':

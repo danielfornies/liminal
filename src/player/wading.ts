@@ -19,8 +19,8 @@ const wading = {
     submerged: 0.7,
     /** Right under the water the stride lengthens again, to this speed factor, between these depths. */
     under: { pace: 0.62, from: 1.6, to: 2.8 },
-    /** Down where the sea drops away the water grows heavy: between these depths, a step further down stops coming. */
-    abyss: { from: 14.6, to: 16.8 },
+    /** Where the sea drops away the water grows heavy: this far above the brink and below it, a step down stops coming. */
+    abyss: { above: 1.5, below: 0.7 },
 } as const;
 
 /** How much hold water `depth` metres deep has over the stride, from 0 (dry) to 1 (waist-deep). */
@@ -34,9 +34,14 @@ export const wadingPace = (depth: number, onSteps: boolean): number => {
     return onSteps ? Math.max(pace, wading.stepsPace) : pace;
 };
 
-/** What is left of a step that leads from water `depth` metres deep to where it is `ahead`: all of it, short of the abyss. */
-export const abyssPace = (depth: number, ahead: number): number =>
-    ahead <= depth ? 1 : 1 - smoothstep(wading.abyss.from, wading.abyss.to, ahead);
+/**
+ * What is left of a step that leads from water `depth` metres deep to where it is `ahead`: all of it, short of the
+ * abyss, whose brink lies under `brink` metres of water.
+ */
+export const abyssPace = (depth: number, ahead: number, brink: number): number => {
+    const { above, below } = wading.abyss;
+    return ahead <= depth || ahead <= brink - above ? 1 : 1 - smoothstep(brink - above, brink + below, ahead);
+};
 
 /** How the speed swells and ebbs over a `stride` (its phase, a footfall at each multiple of pi): 1 on average. */
 export const wadingSurge = (depth: number, stride: number): number =>

@@ -158,11 +158,12 @@ describe('wading', () => {
 
 describe('the lip of the abyss', () => {
     test('a step further down stops coming, and the way back stays free', () => {
-        expect(abyssPace(9, 10)).toBe(1);
-        expect(abyssPace(15, 15.8)).toBeGreaterThan(0);
-        expect(abyssPace(15, 15.8)).toBeLessThan(0.6);
-        expect(abyssPace(16, 17.4)).toBe(0);
-        expect(abyssPace(16.5, 16.2)).toBe(1);
+        expect(abyssPace(9, 10, 16.1)).toBe(1);
+        expect(abyssPace(1, 1.4, Number.POSITIVE_INFINITY)).toBe(1);
+        expect(abyssPace(15, 15.8, 16.1)).toBeGreaterThan(0);
+        expect(abyssPace(15, 15.8, 16.1)).toBeLessThan(0.6);
+        expect(abyssPace(16, 17.4, 16.1)).toBe(0);
+        expect(abyssPace(16.5, 16.2, 16.1)).toBe(1);
     });
 
     test('a body right under water strides faster than one up to its chest', () => {

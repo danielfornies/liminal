@@ -6,6 +6,7 @@ import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/w
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { type Bays, layBays } from './coastBays';
+import type { SeaProfile } from './coastLand';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
@@ -74,8 +75,8 @@ type JourneyShape = {
     kindredBands?: true;
     /** Whether the hallway of the player's home runs from the bedroom to the first room, and from the last to the exit (`hallways.ts`). */
     hallways?: true;
-    /** Whether the sea runs along one side of the band, in bays (`coastBays.ts`). */
-    coast?: true;
+    /** The sea that runs along one side of the band, in bays (`coastBays.ts`), by how its bed goes down. */
+    coast?: SeaProfile;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -249,7 +250,22 @@ export const journeyEditions = {
         kindredBands: true,
         hallways: true,
         fairHalls: true,
-        coast: true,
+        coast: 'shelf',
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the tenth, the sea going down into the deep (`seaProfiles` in `coastLand.ts`). */
+    11: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        kindredBands: true,
+        hallways: true,
+        fairHalls: true,
+        coast: 'deep',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -287,8 +303,14 @@ export const laysFairHalls = (edition: JourneyEdition): boolean => {
     return shape.fairHalls === true;
 };
 
+/** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
+export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.coast ?? 'deep';
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 10;
+export const latestJourney: JourneyEdition = 11;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

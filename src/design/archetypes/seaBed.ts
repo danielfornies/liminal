@@ -1,20 +1,12 @@
-import type { ChunkContext } from '../../construction/ChunkContext';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { bedDepth, seaProfiles } from '../coastLand';
 import type { Archetype } from './archetype';
 import { layCoastRoad } from './coastRoad';
-import { depthAt } from './seaGround';
+import { depthAt, headingDown } from './seaGround';
 import { addLastThing, layWildBed, strewSeaThings } from './seaThings';
 
 const [never, forever] = [-1e6, 1e6];
-
-/** The way down into the deep from the middle of a room, as a heading about the vertical that faces it. */
-const headingDown = (context: ChunkContext): number => {
-    const { size } = context;
-    const at = (x: number, z: number) => depthAt(context, [x * size, z * size]);
-    const [x, z] = [at(1, 0.5) - at(0, 0.5), at(0.5, 1) - at(0.5, 0)];
-    return Math.atan2(x, z);
-};
 
 /** The back of a beach and the strip the tide washes, with what it left there. */
 const seaBeach: Archetype = {
@@ -22,7 +14,7 @@ const seaBeach: Archetype = {
     label: 'Beach',
     weight: 1,
     relief: 0.3,
-    offshore: [never, 2],
+    offshore: { shelf: [never, 2], deep: [never, 2] },
     build: (context) => {
         const left = context.random.integer(3, 7);
         strewSeaThings(context, layCoastRoad(context) ? left - 2 : left);
@@ -35,7 +27,7 @@ const seaShallows: Archetype = {
     label: 'Shallows',
     weight: 1,
     relief: 0.25,
-    offshore: [2, 28],
+    offshore: { shelf: [2, 28], deep: [2, 28] },
     build: (context) => {
         layWildBed(context);
         strewSeaThings(context, context.random.integer(1, 4));
@@ -48,7 +40,7 @@ const seaBed: Archetype = {
     label: 'Sea bed',
     weight: 1,
     relief: 0.8,
-    offshore: [28, 62],
+    offshore: { shelf: [28, 62], deep: [28, 62] },
     build: (context) => {
         layWildBed(context);
         // Most of the bed is empty: what lies there is come upon.
@@ -62,7 +54,7 @@ const seaDim: Archetype = {
     label: 'The dim',
     weight: 1,
     relief: 0.9,
-    offshore: [62, 86],
+    offshore: { shelf: [62, 86], deep: [62, 100] },
     build: (context) => {
         layWildBed(context);
         strewSeaThings(context, Number(context.random.weighted({ 0: 5, 1: 4, 2: 1 })));
@@ -75,15 +67,17 @@ const seaLip: Archetype = {
     label: 'The lip',
     weight: 1,
     relief: 'own',
-    offshore: [86, 112],
+    offshore: { shelf: [86, 112], deep: [262, 288] },
     build: (context) => {
         const { random, size } = context;
+        const profile = context.info.ground?.coast?.profile ?? 'deep';
+        const brink = bedDepth(seaProfiles[profile].lip, profile);
         if (!random.chance(0.45)) return;
 
         for (let attempt = 0; attempt < 12; attempt++) {
             const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-            const depth = depthAt(context, at);
-            if (depth < 12 || depth > 15.4 || !context.placement.claim(rectAround(at, 1))) continue;
+            const short = brink - depthAt(context, at);
+            if (short < 0.7 || short > 4.1 || !context.placement.claim(rectAround(at, 1))) continue;
 
             addLastThing(context, at, headingDown(context));
             return;
@@ -97,7 +91,7 @@ const seaAbyss: Archetype = {
     label: 'The abyss',
     weight: 1,
     relief: 'own',
-    offshore: [112, forever],
+    offshore: { shelf: [112, forever], deep: [288, forever] },
     build: () => {},
 };
 

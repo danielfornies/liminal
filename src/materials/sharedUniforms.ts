@@ -115,8 +115,11 @@ const seaUniforms = () => ({
      * far out from the waterline it is; and which way is out, along `x` and `z`. See `SeaChart`.
      */
     u_seaChart: texture(placeholder([0, 0, 0, 0])),
-    /** How far the tide has sunk under the sea's level at rest, and how far out it has drawn its edge, in metres: see `Tide`. */
-    u_seaTide: uniform(new Vector2()).setGroup(renderGroup),
+    /**
+     * How far the tide has sunk under the sea's level at rest, and how far out it has drawn its edge (see `Tide`); and
+     * how far out the abyss begins. All in metres.
+     */
+    u_seaTide: sharedVector3(new Vector3(0, 0, 95)),
     /** Where that chart lies: its least world x and z, and one over its size. */
     u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */

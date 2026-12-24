@@ -118,6 +118,7 @@ import { schoolPlanetariumArchetypes } from './schoolPlanetarium';
 import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
+import { seaDeepArchetypes } from './seaDeep';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
 import { skySwingsArchetypes } from './skySwings';
@@ -326,6 +327,7 @@ export const archetypes = dressed({
     ...betweenRoomArchetypes,
     ...betweenLandArchetypes,
     ...seaBedArchetypes,
+    ...seaDeepArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

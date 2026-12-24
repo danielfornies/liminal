@@ -1061,6 +1061,7 @@ export class App {
             {
                 levelAt: ([x, z]) => this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize)),
                 seaAt: (point, level) => this.layout.seaAt(point, level),
+                profile: this.layout.seaProfile,
                 hasWaveAt: ([x, z]) => this.layout.hasWaveBy(chunkAt(x, z, worldConfig.chunkSize)),
             },
             airLayer,
@@ -1073,6 +1074,7 @@ export class App {
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
         this.physics.tide = this.ocean.tide.low;
+        this.physics.brink = this.ocean.brink - this.ocean.tide.low;
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
             this.camera.layers.disable(weatherLayer);

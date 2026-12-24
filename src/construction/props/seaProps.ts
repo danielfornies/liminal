@@ -1,7 +1,9 @@
 import { CylinderGeometry, Matrix4 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { glowColorOf } from '../elements/lighting';
 
 /**
  * What the sea leaves on its shores and keeps on its bed: weed, the bones of whales, the ribs of ships, the blocks
@@ -251,7 +253,7 @@ export const addShipRibs = (context: ChunkContext, placement: PropPlacement, len
             [0.17, 0.14],
             8,
         );
-        context.addBoxCollider({ x0: -0.25, z0: -length / 2, x1: 0.25, z1: length / 2 });
+        context.addBoxCollider({ x0: -0.25, z0: -length * 0.4, x1: 0.25, z1: length * 0.4 });
     });
 
 /** One of the four-legged blocks of concrete a sea wall is guarded with, `size` metres from the middle to a foot. */
@@ -393,12 +395,18 @@ export const addSeaPost = (context: ChunkContext, position: Vec2, height: number
 
 /**
  * The bow of an iron ship, `length` metres from her stem to where she broke, heeled over in the sand: plates gone
- * here and there, her ribs showing through, a rail along what is left of her deck.
+ * here and there, her ribs showing through, a rail along what is left of her deck. One that is `lit` went down whole,
+ * and there are lamps on yet behind some of her portholes.
  */
-export const addIronWreck = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+export const addIronWreck = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    { high = length * 0.52, lit = false }: { high?: number; lit?: boolean } = {},
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const [beam, high] = [length * 0.24, length * 0.52];
+        const beam = length * 0.24;
         const heel = random.range(0.14, 0.34) * random.pick([-1, 1]);
         /** A point of her side, `t` from the stem aft and `up` from the keel to the deck. */
         const hull = (t: number, up: number, side: number): Vec3 => {
@@ -414,7 +422,8 @@ export const addIronWreck = (context: ChunkContext, placement: PropPlacement, le
             for (let station = 0; station < stations; station++)
                 for (let strake = 0; strake < strakes; strake++) {
                     // The further aft and the higher up, the more of her is gone.
-                    if (random.chance(0.05 + (station / stations) ** 3 * 0.75)) continue;
+                    const gone = lit ? 0.45 * (station / stations) ** 7 : 0.05 + (station / stations) ** 3 * 0.75;
+                    if (random.chance(gone)) continue;
 
                     const [t0, t1] = [station / stations, (station + 1) / stations];
                     const [u0, u1] = [strake / strakes, (strake + 1) / strakes];
@@ -455,6 +464,26 @@ export const addIronWreck = (context: ChunkContext, placement: PropPlacement, le
             for (let station = 0; station < 6; station++) {
                 const [x, , z] = hull(station / 6, 0.2, side);
                 context.addCircleCollider([x * 0.8, z], 0.55);
+            }
+        }
+        if (lit) {
+            for (const side of [-1, 1])
+                for (const row of [0.52, 0.72])
+                    for (let port = 2; port < 11; port++) {
+                        const t = port / 13;
+                        const [x, y, z] = hull(t, row, side);
+                        const rim = (reach: number): Vec3 => [x + side * reach, y, z];
+                        const isLit = random.chance(0.45);
+                        mesh.tube('seaRust', rim(-0.1), rim(0.05), 0.2, 12, true);
+                        mesh.tube(isLit ? 'lanternGlow' : 'metalDark', rim(0.04), rim(0.065), 0.145, 12, true);
+                    }
+            for (const side of [-1, 1]) {
+                const [x, y, z] = hull(0.45, 0.55, side);
+                context.addLight([x + side * 0.7, y, z], {
+                    color: glowColorOf('lanternGlow'),
+                    candela: 7,
+                    behavior: steadyLight,
+                });
             }
         }
         // The deck forward, and an anchor chain down to the sand.

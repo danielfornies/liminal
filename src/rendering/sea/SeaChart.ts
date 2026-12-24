@@ -1,10 +1,13 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
+import type { SeaProfile } from '../../design/coastLand';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 
 /** What the chart asks of the world. */
 export type SeaWorld = {
+    /** Which sea it is, by how its bed goes down. */
+    profile: SeaProfile;
     /** The world height of the sea by a point; none where the world has none. */
     levelAt: (point: Vec2) => number | undefined;
     /** How deep a sea at `level` is at a point, below 0 where it is dry, and how far out from the waterline that lies. */
@@ -17,7 +20,7 @@ export type SeaWorld = {
  * How the sea round the player is charted: `texels` a side, `meters` apart, drawn afresh once they are `moves` metres
  * from its middle, `rows` a frame. Depths past `deepest` all read the same.
  */
-const chartConfig = { texels: 144, meters: 2, moves: 24, rows: 6, deepest: 60 } as const;
+const chartConfig = { texels: 144, meters: 2, moves: 24, rows: 6, deepest: 500 } as const;
 
 const span = chartConfig.texels * chartConfig.meters;
 
@@ -118,7 +121,7 @@ export class SeaChart {
             const { depth, out } = this.world.seaAt(point, sheet.level);
             const at = row * texels + column;
             sheet.depths[at] = Math.min(deepest, depth);
-            sheet.outs[at] = clamp(out, -200, 400);
+            sheet.outs[at] = clamp(out, -200, 600);
             if (depth > 0) sheet.wet = true;
         }
     }

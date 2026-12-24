@@ -40,8 +40,13 @@ export const seaLight = {
      * how far that swings between a drift of silt and a clear lane in it.
      */
     murk: { ashore: 0.85, out: 0.5, from: 18, to: 92, clouds: 0.6 },
-    /** Metres out from the waterline over which the bed's own light is lost, and what is left past them. */
-    gloom: { from: 62, to: 128, left: 0.1 },
+    /** Over how many metres either side of the lip the bed's own light is lost, and what is left past them. */
+    gloom: { either: 33, left: 0.1 },
+    /**
+     * Below `under` metres the light goes only `share` as fast. No day reaches so far down, but an eye that has been
+     * long in the dark still tells the bed from the water.
+     */
+    deep: { under: 17, share: 0.1 },
 } as const;
 
 /** How much of a thing's look the water may leave when it is no longer drawn: too little to tell from the water itself. */
@@ -61,7 +66,11 @@ const swallows = vec3(...seaLight.swallows);
 const veils = vec3(...seaLight.veils);
 
 /** What the sea leaves of the daylight `depth` metres down in it. */
-export const daylightLeft = (depth: Node<'float'>): Node<'vec3'> => exp(swallows.mul(max(depth, 0)).negate());
+export const daylightLeft = (depth: Node<'float'>): Node<'vec3'> => {
+    const { under, share } = seaLight.deep;
+    const down = clamp(depth, 0, under).add(max(depth.sub(under), 0).mul(share));
+    return exp(swallows.mul(down).negate());
+};
 
 /**
  * How many metres of sea lie over a point, where the place is the sea's (`sea` from 0 to 1, as the atmosphere map has
@@ -125,10 +134,10 @@ const towardsSun = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'floa
 
 /** How far the light in the water at a point is filled in by the bed's, from 1 over the shallows to little over the abyss. */
 const bedLight = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
-    const { from, to, left } = seaLight.gloom;
-    const { u_seaOutward } = shared;
+    const { either, left } = seaLight.gloom;
+    const { u_seaOutward, u_seaTide } = shared;
     const out = u_seaOutward.z.add(dot(point.xz.sub(cameraPosition.xz), u_seaOutward.xy));
-    return mix(1, left, smoothstep(from, to, out));
+    return mix(1, left, smoothstep(either * -1, either, out.sub(u_seaTide.z)));
 };
 
 /**
@@ -145,13 +154,27 @@ const waterAhead = (
     const light = vec3(0).toVar();
     const seen = min(reach, seaLight.sight).toVar();
     const left = vec3(1).toVar();
-    const stride = seen.div(seaLight.steps).toVar();
     const { ashore, out, from, to } = seaLight.murk;
     const murk = mix(ashore, out, smoothstep(from, to, shared.u_seaOutward.z)).toVar();
     // Rough down in the dark, where the swell's gathering no longer reaches.
     const gathering = exp(eyeDepth.mul(-0.17)).toVar();
     namedLoop('seaStep', { start: 0, end: seaLight.steps }, (i) => {
-        const point = cameraPosition.add(direction.mul(stride.mul(float(i).add(0.5)))).toVar();
+        // Each stretch is longer than the last: near the eye is most of what is seen of the water, and of a lamp in it.
+        const stride = seen
+            .mul(
+                float(i)
+                    .mul(2)
+                    .add(1)
+                    .div(seaLight.steps ** 2),
+            )
+            .toVar();
+        const along = seen.mul(
+            float(i)
+                .mul(float(i).add(1))
+                .add(0.5)
+                .div(seaLight.steps ** 2),
+        );
+        const point = cameraPosition.add(direction.mul(along)).toVar();
         const down = max(shared.u_sea.x.sub(point.y), 0).toVar();
         const lit = shared.u_seaLight
             .mul(daylightLeft(down))

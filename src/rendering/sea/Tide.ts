@@ -1,4 +1,4 @@
-import { bedDepth, coastConfig } from '../../design/coastLand';
+import { bedDepth } from '../../design/coastLand';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 
 /**
@@ -8,10 +8,10 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
  */
 export const tideConfig = { after: 7, lowest: 3.3, ebbs: 0.085, floods: 0.3 } as const;
 
-/** Metres out from the waterline where the bed lies `deep` under the sea at rest. */
+/** Metres out from the waterline where the bed lies `deep` under the sea at rest: in the shallows, alike in every sea. */
 const baredTo = (deep: number): number => {
     let out = 0;
-    while (out < coastConfig.lip && bedDepth(out) < deep) out += 0.25;
+    while (bedDepth(out, 'deep') < deep) out += 0.25;
     return out;
 };
 
@@ -33,6 +33,7 @@ export class Tide {
         if (this.waited > after) this.low += Math.min(ebbs, (lowest - this.low) * 0.12) * deltaSeconds;
         else if (!isDue) this.low = Math.max(0, this.low - floods * deltaSeconds);
         if (this.low !== before) this.out = baredTo(this.low);
-        this.shared.u_seaTide.value.set(this.low, this.out);
+        const tide = this.shared.u_seaTide.value;
+        [tide.x, tide.y] = [this.low, this.out];
     }
 }

@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { ZoneId } from '../../types/world';
 import type { BlockPlace } from '../blockPlan';
+import type { SeaProfile } from '../coastLand';
 import type { ShoreStyle } from '../shores';
 
 /**
@@ -63,9 +64,9 @@ export type Archetype = {
     standsTall?: true;
     /**
      * For a room of the sea, how far out past the waterline its middle may lie, from and up to, in metres (inland is
-     * below 0), and the `shores` it belongs to, any where left out.
+     * below 0), in each sea it is found in, and the `shores` it belongs to, any where left out.
      */
-    offshore?: readonly [number, number];
+    offshore?: Partial<Record<SeaProfile, readonly [number, number]>>;
     shores?: readonly ShoreStyle[];
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;

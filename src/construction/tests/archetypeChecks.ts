@@ -116,7 +116,7 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
             }
             for (const { position } of fixtures) {
                 expect(inside(position[0], position[2])).toBe(true);
-                expect(position[1]).toBeGreaterThan(-40);
+                expect(position[1]).toBeGreaterThan((context.info.record.elevation ?? 0) - 40);
             }
         }
     });

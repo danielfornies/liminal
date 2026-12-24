@@ -140,6 +140,8 @@ export const chooseFloorRegion = (
 export class WorldPhysics {
     /** Metres the tide has sunk the sea under its level at rest (`rendering/sea/Tide.ts`). */
     tide = 0;
+    /** How many metres under the sea the brink of its abyss lies. */
+    brink = Number.POSITIVE_INFINITY;
 
     constructor(private readonly chunks: ChunkSource) {}
 

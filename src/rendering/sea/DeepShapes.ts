@@ -68,6 +68,8 @@ export const deepConfig = {
         past: [30, 42],
         /** How far either side it comes out of the dark, and goes back into it. */
         span: 78,
+        /** How far over the bed it keeps its middle. */
+        clears: 8,
         /** Seconds between one passing and the next. */
         waits: [35, 110],
     },
@@ -271,6 +273,8 @@ export class DeepShapes {
     private readonly leviathan: Mesh;
     private passing?: Passing;
     private waits = 14;
+    /** The world height the great thing swims at. */
+    private height = 0;
     /** Called as the great thing comes near, about when it can first be made out. */
     onPassing?: () => void;
 
@@ -321,7 +325,7 @@ export class DeepShapes {
 
     /** Lets the great thing go by, out past the lip, for whoever stands far enough down to see it. */
     private pass(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
-        const { from, past, span, speed, waits } = deepConfig.leviathan;
+        const { from, past, span, speed, waits, clears } = deepConfig.leviathan;
         const here = below([eye.x, eye.z]);
         this.leviathan.visible = this.passing !== undefined;
         if (!this.passing) {
@@ -354,11 +358,15 @@ export class DeepShapes {
         }
         // It comes in out of the dark, bends a little nearer, and goes back into it.
         const reach = this.passing.past + (along / span) ** 2 * 16;
-        this.leviathan.position.set(
+        const [x, z] = [
             middle.x + across[0] * along * side + out[0] * reach,
-            Math.min(sea - 7, middle.y + down + Math.sin(along * 0.03) * 2.5),
             middle.z + across[1] * along * side + out[1] * reach,
-        );
+        ];
+        // It clears the bed, however near that comes to the surface of the sea.
+        const bed = sea - (below([x, z])?.depth ?? Number.POSITIVE_INFINITY);
+        const wanted = Math.max(bed + clears, middle.y + down + Math.sin(along * 0.03) * 2.5);
+        this.height = before === -span ? wanted : lerp(this.height, wanted, dampFactor(0.4, deltaSeconds));
+        this.leviathan.position.set(x, Math.min(sea - 7, this.height), z);
         const bend = ((2 * along) / span ** 2) * 16;
         this.leviathan.rotation.set(
             0,

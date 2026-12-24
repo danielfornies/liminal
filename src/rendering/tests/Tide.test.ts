@@ -23,7 +23,7 @@ describe('the tide before the great wave', () => {
         expect(tide.low).toBeGreaterThan(tideConfig.lowest * 0.95);
         expect(tide.low).toBeLessThanOrEqual(tideConfig.lowest);
         expect(tide.out).toBeGreaterThan(20);
-        expect(bedDepth(tide.out)).toBeCloseTo(tide.low, 0);
+        expect(bedDepth(tide.out, 'shelf')).toBeCloseTo(tide.low, 0);
     });
 
     test('comes back once the shore is left', () => {

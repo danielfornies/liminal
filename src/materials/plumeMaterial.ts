@@ -24,8 +24,9 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { Motion } from '../types/machinery';
 import type { PlumeSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
-import { atmosphereLayer, fadeIntoHaze, sampleLightField } from './nodes/air';
+import { atmosphereLayer, fadeIntoHaze, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
+import { daylightLeft, throughSea, underSeaOr } from './nodes/sea';
 import type { SharedUniforms } from './sharedUniforms';
 import { dustNoise } from './volumeMaterial';
 
@@ -77,11 +78,15 @@ const plumeMaterial = (shared: SharedUniforms, motion: Motion, climb: number): M
     return material;
 };
 
-/** Smoke, thick at the mouth and torn to rags at the top, lit by the sky of its place and the lamps it passes. */
+/**
+ * Smoke, thick at the mouth and torn to rags at the top, lit by the sky of its place and the lamps it passes. `bySea` it
+ * may pour out under the water, lit by what light the water has, and is seen through it.
+ */
 export const createSmokeMaterial = (
     spec: Extract<PlumeSpec, { substance: 'smoke' }>,
     shared: SharedUniforms,
     motion: Motion,
+    bySea: boolean,
 ): MeshBasicNodeMaterial => {
     const climb = plumeConfig.climb.smoke;
     const material = plumeMaterial(shared, motion, climb);
@@ -95,11 +100,17 @@ export const createSmokeMaterial = (
     const haze = atmosphereLayer(shared, positionWorld.xz, 3).toVar();
     const lamps = sampleLightField(shared, positionWorld).rgb;
     const top = normalWorld.y.mul(0.35).add(0.65);
-    const lit = uniform(new Color(spec.color)).rgb.mul(
-        sky.rgb.mul(top).add(lamps.mul(0.35)).mul(billows.mul(0.9).add(0.35)),
-    );
-    const optical = haze.a.mul(positionView.z.negate());
-    material.colorNode = vec4(mix(haze.rgb, lit, exp(optical.mul(optical).negate())), alpha);
+    const litBy = (light: Node<'vec3'>): Node<'vec3'> =>
+        uniform(new Color(spec.color)).rgb.mul(light.mul(top).add(lamps.mul(0.35)).mul(billows.mul(0.9).add(0.35)));
+    const dry = () => {
+        const optical = haze.a.mul(positionView.z.negate());
+        return mix(haze.rgb, litBy(sky.rgb), exp(optical.mul(optical).negate()));
+    };
+    const drowned = () => {
+        const day = shared.u_seaLight.mul(daylightLeft(shared.u_sea.x.sub(positionWorld.y)));
+        return throughSea(shared, litBy(day), positionWorld, lampsInSea(shared));
+    };
+    material.colorNode = vec4(bySea ? underSeaOr(shared, drowned, dry) : dry(), alpha);
     return material;
 };
 
