@@ -105,6 +105,9 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
             const key = chunkKey(chunk);
             if (!inland.has(key)) {
                 const { sample, distance } = nearest(middleOf(chunk));
+                // Infinitely far where no stretch of the walk is within `nearestWithin`, as far behind its start.
+                if (!Number.isFinite(distance)) return undefined;
+
                 let found: ChunkCoordinates | undefined;
                 for (let from = 0; from <= distance && !found; from += 0.5) {
                     const t = from / Math.max(distance, 0.5);

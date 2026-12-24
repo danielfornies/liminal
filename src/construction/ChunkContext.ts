@@ -201,6 +201,11 @@ const offsetDoor = (door: Door, origin: Vec2): Door => ({
     leaves: door.leaves.map((leaf) => ({ ...leaf, hinge: offsetPoint(leaf.hinge, origin) })),
 });
 
+const offsetPortal = (portal: ExitPortal, origin: Vec2): ExitPortal => ({
+    ...portal,
+    position: offsetPoint(portal.position, origin),
+});
+
 const offsetRegion = (region: FloorRegion, origin: Vec2): FloorRegion => {
     const [ox, oz] = origin;
     const moved: FloorRegion = { ...region, ...offsetRect(region, origin) };
@@ -367,6 +372,7 @@ export class ChunkContext {
     readonly wallBands: WallBand[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
+    private toShore?: ExitPortal;
     private inGlass?: GlassPlace;
     private raisedCeiling?: number;
     private soffitHeight?: number;
@@ -1549,6 +1555,12 @@ export class ChunkContext {
         this.exit = { position, radius, through };
     }
 
+    /** Marks a doorway at `position` in the current frame, facing its z, that comes out on another shore. */
+    setWayToShore(position: Vec2, radius: number): void {
+        const [at, ahead] = [this.toChunkPoint(position), this.toChunkPoint([position[0], position[1] + 1])];
+        this.toShore = { position: at, radius, through: [ahead[0] - at[0], ahead[1] - at[1]] };
+    }
+
     /**
      * Marks the looking-glass at `glass` on a wall, its middle `height` up, as one where someone may be seen who
      * stands at `stands`, facing it, and is not in the room.
@@ -1624,11 +1636,8 @@ export class ChunkContext {
                     yaw: this.spawn.homecoming.yaw,
                 },
             },
-            exit: this.exit && {
-                position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
-                radius: this.exit.radius,
-                through: this.exit.through,
-            },
+            exit: this.exit && offsetPortal(this.exit, origin),
+            ...(this.toShore ? { toShore: offsetPortal(this.toShore, origin) } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats

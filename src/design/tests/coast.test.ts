@@ -173,4 +173,23 @@ describe('the coast', () => {
         const [first] = layout.journey?.spine ?? [];
         expect(layout.seaAt([first.x * size, first.z * size], 0).depth).toBeLessThan(0);
     });
+
+    test('a door in the deep comes out on dry sand well along the coast, facing the sea', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, emptySave());
+            const [from] = seaAlong(layout);
+            const shore = layout.otherShore(from);
+            if (!shore) throw new Error(`no other shore in ${seed}`);
+
+            const [x, z] = shore.position;
+            const { depth, out } = layout.seaAt(
+                [x, z],
+                layout.seaLevelNear({ x: Math.floor(x / size), z: Math.floor(z / size) }) ?? 0,
+            );
+            expect(depth).toBeLessThan(-0.3);
+            expect(out).toBeLessThan(-2);
+            expect(Math.hypot(x / size - from.x, z / size - from.z)).toBeGreaterThan(7);
+            expect(Math.hypot(...shore.outward)).toBeGreaterThan(0.5);
+        }
+    });
 });

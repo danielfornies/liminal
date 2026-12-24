@@ -11,6 +11,7 @@ Every shore keeps something of its own in the water.
 - Off the city, a tenement stands with its door open and a light on upstairs. An outfall as wide as a road lies in two halves, and you can walk through it.
 - Off the hotel, two people of stone are still dancing in the bandstand, under a chandelier. Off the fair, the big wheel stands half out of the water with its bulbs lit.
 - Off the black rock there is a cave with fire at the bottom of a crack.
+- Far down in the deep, a door stands on the bed with the light on behind it. Go through.
 - Walk out on a jetty to the chair at the end of it, or shut the door of a cabin behind you and listen to the surf.
 
 ## 24 December 2026, 23:41

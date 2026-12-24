@@ -211,6 +211,9 @@ const shoreConfig = {
 /** The chunks a built chunk decides with it: itself, then every chunk within two rooms of it. */
 const decidedAround = offsetsWithin(0, 2);
 
+/** The chunks another shore is looked for in, nearest first: too far off to be seen from the door that leads there. */
+const otherShoreOffsets = offsetsWithin(11, 44);
+
 /** The chunks past its neighbours whose open ground a built floor on the band steps towards. */
 const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
@@ -1254,6 +1257,50 @@ export class WorldLayout {
     /** The world height of the sea nearest a chunk; none where the world has none. */
     seaLevelNear(chunk: ChunkCoordinates): number | undefined {
         return this.coast && this.seaLevelBy(chunk);
+    }
+
+    /**
+     * Where a doorway in the deep at `from` comes out: the nearest beach of another kind of place, or failing that any
+     * beach well along the coast. A point halfway between its crest and the water, and the way out to sea from there.
+     */
+    otherShore(from: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+        if (!this.coast) return undefined;
+
+        const here = this.shoreBy(from);
+        let another: { position: Vec2; outward: Vec2 } | undefined;
+        for (const [dx, dz] of otherShoreOffsets) {
+            const chunk = { x: from.x + dx, z: from.z + dz };
+            if (!this.isSea(chunk) || (another && this.shoreBy(chunk) === here)) continue;
+
+            const beach = this.beachIn(chunk);
+            if (!beach) continue;
+            if (this.shoreBy(chunk) !== here) return beach;
+
+            another = beach;
+        }
+        return another;
+    }
+
+    /** The dry middle of the beach nearest the middle of a chunk, and the way out to sea there; none without a beach. */
+    private beachIn(chunk: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+        const { coast } = this;
+        const [x, z] = middleOf(chunk);
+        const wanted = -coastConfig.beach / 2;
+        const { bends, descent, beach } = coastConfig;
+        const offshore = coast?.offshoreAt([x, z]) ?? 0;
+        if (!coast?.isSea(chunk) || offshore < bends || offshore > bends + descent.most + beach * 2) return undefined;
+
+        const level = this.seaLevelBy(chunk);
+        const slope = (dx: number, dz: number) =>
+            coast.offshoreAt([x + dx, z + dz]) - coast.offshoreAt([x - dx, z - dz]);
+        const [wayX, wayZ] = [slope(2, 0), slope(0, 2)];
+        const length = Math.hypot(wayX, wayZ);
+        const along = wanted - this.seaAt([x, z], level).out;
+        if (length < 1 || Math.abs(along) > worldConfig.chunkSize * 0.7) return undefined;
+
+        const outward: Vec2 = [wayX / length, wayZ / length];
+        const position: Vec2 = [x + outward[0] * along, z + outward[1] * along];
+        return Math.abs(this.seaAt(position, level).out - wanted) < 2.5 ? { position, outward } : undefined;
     }
 
     /** The world height of the open ground at a world point, going down into the sea on the coast. */

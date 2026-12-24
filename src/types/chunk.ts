@@ -143,6 +143,8 @@ export type ChunkContents = {
     spawn?: Spawn & { height: number };
     /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */
     exit?: ExitPortal;
+    /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
+    toShore?: ExitPortal;
     /** The looking-glass someone may be seen in who is not in the room, if this chunk holds it. */
     inGlass?: GlassPlace;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
@@ -187,7 +189,7 @@ export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue';
  */
 export type StandingBeast = { feet: Vec3; turn: number; stone: BeastStone; collider: number };
 
-/** `through` is square to the doorway, one of the two ways one can walk into it. */
+/** A doorway out of where it stands. `through` is square to the doorway, one of the two ways one can walk into it. */
 export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };
 
 /**

@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDoorToNowhere } from '../../construction/elements/surreal';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import {
     type AbyssGlow,
@@ -276,5 +277,35 @@ const seaBell: Archetype = {
     },
 };
 
+/** A door standing on the bed with the light on behind it, and a mat laid before it. It comes out on another shore. */
+const seaDoor: Archetype = {
+    zone: 'sea',
+    label: 'The door in the deep',
+    weight: 0.35,
+    relief: 0.8,
+    holdsOddities: false,
+    offshore: { deep: [140, 262] },
+    build: (context) => {
+        const { random } = context;
+        const position = nearMiddle(context, 1.6);
+        context.flatten(rectAround(position, 1.4));
+        // It faces up the slope, so whoever comes down out of the light sees it shine.
+        const yaw = headingDown(context) + Math.PI + random.range(-0.25, 0.25);
+        context.withFrame(
+            { position, turns: 0, elevation: context.groundHeight(position) + 0.02, pose: { yaw }, decay: 'whole' },
+            () => {
+                addDoorToNowhere(
+                    context,
+                    { position: [0, 0], turns: 0 },
+                    { fill: 'light', width: 1, height: 2.2, stands: 1.3 },
+                );
+                context.setWayToShore([0, 0], 0.42);
+                context.addSight([0, 0], 1.6, 'wondrous');
+            },
+        );
+        layDeepBed(context);
+    },
+};
+
 /** The deep, from the end of the daylight to the lip: each room lies as far out as its `offshore` says. */
-export const seaDeepArchetypes = { seaSlope, seaDeep, seaVents, seaProcession, seaLiner, seaJaws, seaBell };
+export const seaDeepArchetypes = { seaSlope, seaDeep, seaVents, seaProcession, seaLiner, seaJaws, seaBell, seaDoor };

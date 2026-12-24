@@ -293,6 +293,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
+- **A way along the bottom.** A lit door on the bed of the deep comes out on another shore, a dozen rooms off or more, for
+  whoever has walked down that far (`WorldLayout.otherShore`). It goes one way.
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
   how far the bed rises or sinks there (`lift`) and its ground (`soil`). Below about 20 m the bed of the deep takes over
   from them all (`deepBed`): pale mud, spines of black rock down the slope, and gullies between. The shores':

@@ -1390,6 +1390,7 @@ export class App {
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
+        this.checkWayToShore(focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
     }
@@ -2050,6 +2051,28 @@ export class App {
         this.save();
         this.ending.show(save.escaped, 'awake', save.echo);
         document.exitPointerLock();
+    }
+
+    /** Through a doorway that stands in the deep: out of the light on another shore, dripping, with the sea before them. */
+    private checkWayToShore(focus: Vec2): void {
+        const way = this.streamer.chunkAt(focus)?.toShore;
+        const isIn = !!way && Math.hypot(focus[0] - way.position[0], focus[1] - way.position[1]) < way.radius;
+        if (!isIn || this.options.debugView || this.bedScene) return;
+
+        const { chunkSize } = worldConfig;
+        const shore = this.layout.otherShore(chunkAt(...focus, chunkSize));
+        if (!shore) return;
+
+        const [x, z] = shore.position;
+        this.streamer.ensure(chunkAt(x, z, chunkSize));
+        const { height } = this.physics.floorAt(shore.position);
+        this.lastFooting = undefined;
+        this.player.teleport([x, height, z], yawToward(shore.outward), 0);
+        this.eyes.dazzle();
+        this.audio.waterCrossing(false, 1, 1.4);
+        this.atmosphere.invalidate();
+        this.ocean.invalidate();
+        this.save();
     }
 
     /** Footfalls and splashes: heard, and rippling the water where the feet break it. */
