@@ -245,7 +245,8 @@ const lost = (
 
 /** Upright as it was built, lit more often than not, however deep it stands. */
 const streetLamp: Thing = {
-    radius: 0.6,
+    // Its arm reaches out over the street, and it leans.
+    radius: 1.6,
     depth: [-1.5, 15],
     odds: 5,
     lay: (context, position) =>

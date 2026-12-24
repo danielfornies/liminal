@@ -615,7 +615,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
-- **The sea** (`seaBed.ts`, `seaDeep.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
+- **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
   - a beach with what the tide left on it; the shallows, their posts and rocks standing out of the water;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
@@ -626,6 +626,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
+  - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water
+    that still has the day in it, on ground levelled for it, and comes up a few times in a bay:
+    - off the graves, a flooded nave with a window alight; off the dunes, a temple and its god's head;
+    - off the sea walls, a fort on legs with a lamp on, high over the water; an outfall as wide as a road, to walk through,
+      which the city has too;
+    - off the city, a tenement to walk into, a window lit on a floor nobody can reach; off the hotel, the bandstand,
+      its chandelier lit over two dancers of stone; off the fair, the big wheel, half out of the water;
+    - off black rock, a cave bored through a stack, fire in a crack down its floor;
+    - from most beaches, a jetty to walk out on; above the snow, the wood and the strand, a cabin with its door on the latch.
   - By the streets and the snow the beach has the coast road over it (`coastRoad.ts`): its worn lines, a car left on it now
     and then, a rusted railing and mostly dead lamps by the city, leaning poles by the snow. It draws from a stream of its
     own, and the tide leaves less on a beach under it.

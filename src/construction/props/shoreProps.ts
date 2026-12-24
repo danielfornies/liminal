@@ -1,0 +1,546 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { type LightBehavior, steadyLight } from '../../types/lights';
+import type { ChunkContext } from '../ChunkContext';
+import { addGlow } from '../elements/lighting';
+import type { MeshBatcher } from '../MeshBatcher';
+import { capsule, displace, ellipsoid, type Solid, smoothUnion, subtract, valueNoise } from '../sculpt/sdf';
+import { addChandelier } from './grandProps';
+
+/**
+ * What people built out in the water, and what the water came up over: a fort on legs, an outfall, a tenement, a
+ * bandstand, and a cave the sea made for itself.
+ */
+
+/** Half the width of a fort's house, how high it stands from its floor to its roof, and how far its legs are splayed. */
+const fort = { half: 3.1, high: 4.2, splay: 4.9, leg: 0.5 } as const;
+
+/** The house of a fort: plates of rusting iron, a band of windows round it with one lamp lit, and a railing round its roof. */
+const drawFortHouse = (context: ChunkContext, floor: number): void => {
+    const { mesh, random } = context;
+    const { half, high } = fort;
+    const outline = (reach: number): Vec2[] => {
+        const cut = reach * 0.42;
+        return [
+            [cut, -reach],
+            [reach, -cut],
+            [reach, cut],
+            [cut, reach],
+            [-cut, reach],
+            [-reach, cut],
+            [-reach, -cut],
+            [-cut, -reach],
+        ];
+    };
+    const [walls, deck] = [outline(half), outline(half + 0.75)];
+    const lit = random.integer(0, 7);
+    const band = (from: Vec2, to: Vec2, low: number, top: number, material: MaterialKey): void => {
+        const normal: Vec3 = [from[0] + to[0], 0, from[1] + to[1]];
+        mesh.quad(
+            material,
+            [
+                [from[0], low, from[1]],
+                [to[0], low, to[1]],
+                [to[0], top, to[1]],
+                [from[0], top, from[1]],
+            ],
+            normal,
+        );
+    };
+    mesh.polygon('seaConcrete', deck, floor, 'up');
+    mesh.polygon('seaConcrete', deck, floor - 0.45, 'down');
+    mesh.polygon('wreckIron', walls, floor + high, 'up');
+    walls.forEach((from, side) => {
+        const to = walls[(side + 1) % walls.length];
+        const [near, far] = [deck[side], deck[(side + 1) % deck.length]];
+        band(near, far, floor - 0.45, floor, 'seaConcrete');
+        band(from, to, floor, floor + 1.5, 'wreckIron');
+        band(from, to, floor + 2.5, floor + high, 'wreckIron');
+        if (side === lit)
+            addGlow(
+                context,
+                'lampWindow',
+                {
+                    lightPosition: [(from[0] + to[0]) * 0.72, floor + 2, (from[1] + to[1]) * 0.72],
+                    candela: 14,
+                },
+                (slot) =>
+                    mesh.quad(
+                        slot,
+                        [
+                            [from[0] * 0.98, floor + 1.5, from[1] * 0.98],
+                            [to[0] * 0.98, floor + 1.5, to[1] * 0.98],
+                            [to[0] * 0.98, floor + 2.5, to[1] * 0.98],
+                            [from[0] * 0.98, floor + 2.5, from[1] * 0.98],
+                        ],
+                        [from[0] + to[0], 0, from[1] + to[1]],
+                    ),
+            );
+        else band(from, to, floor + 1.5, floor + 2.5, 'darkWindow');
+        for (const t of [0, 1 / 3, 2 / 3]) {
+            const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+            mesh.tube('seaRust', [x, floor, z], [x, floor + high + 0.95, z], t ? 0.045 : 0.08, 5);
+        }
+        for (const [height, a, b] of [
+            [floor + high + 0.92, from, to],
+            [floor + high + 0.5, from, to],
+            [floor + 0.95, near, far],
+            [floor + 0.5, near, far],
+        ] as const)
+            if (!random.chance(0.16)) mesh.tube('seaRust', [a[0], height, a[1]], [b[0], height, b[1]], 0.028, 5);
+        mesh.tube('seaRust', [near[0], floor, near[1]], [near[0], floor + 0.97, near[1]], 0.03, 5);
+    });
+};
+
+/**
+ * A fort in the sea: a house of iron on four splayed legs of concrete that stand on the bed, its floor `clear` metres
+ * over the water, which lies `depth` over the bed. A mast leans on its roof, and a ladder hangs down as far as the
+ * waves have left it. Somebody has a lamp on.
+ */
+export const addSeaFort = (context: ChunkContext, placement: PropPlacement, depth: number, clear: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const floor = depth + clear;
+        const at = (corner: number, y: number): Vec3 => {
+            const t = y / floor;
+            const reach = fort.splay + (fort.half * 0.78 - fort.splay) * t;
+            const turn = Math.PI / 4 + (corner * Math.PI) / 2;
+            return [Math.cos(turn) * reach * Math.SQRT1_2 * 1.4, y, Math.sin(turn) * reach * Math.SQRT1_2 * 1.4];
+        };
+        for (let corner = 0; corner < 4; corner++) {
+            const foot = at(corner, 0);
+            mesh.taperedTube(
+                'seaConcrete',
+                [foot[0], -0.8, foot[2]],
+                at(corner, floor),
+                [fort.leg, fort.leg * 0.8],
+                14,
+            );
+            mesh.cylinder('seaConcrete', [foot[0], foot[2]], 1.1, [-0.8, 0.35], { segments: 14, topRadius: 0.8 });
+            // A collar of weed and shell where the tide goes up and down it.
+            const [low, high] = [depth - random.range(1.1, 1.6), depth + random.range(0.35, 0.6)];
+            const furred = (y: number): number => fort.leg * (1 - (0.2 * y) / floor) * 1.03;
+            mesh.taperedTube('tideFur', at(corner, low), at(corner, high), [furred(low), furred(high)], 14);
+            context.addCircleCollider([foot[0], foot[2]], 0.95);
+            for (const share of [0.3, 0.72]) {
+                const y = floor * share;
+                mesh.tube('seaRust', at(corner, y), at((corner + 1) % 4, y), 0.09, 6);
+                if (random.chance(0.8))
+                    mesh.tube('seaRust', at(corner, y), at((corner + 1) % 4, floor * (share + 0.26)), 0.05, 5);
+            }
+        }
+        drawFortHouse(context, floor);
+        const roof = floor + fort.high;
+        const lean = random.range(-0.9, 0.9);
+        mesh.taperedTube('seaRust', [0.6, roof, 0.4], [0.6 + lean, roof + 5, 0.4], [0.09, 0.03], 6);
+        for (const share of [0.55, 0.8])
+            mesh.tube(
+                'seaRust',
+                [0.6 + lean * share - 0.7, roof + 5 * share, 0.4],
+                [0.6 + lean * share + 0.7, roof + 5 * share, 0.4],
+                0.025,
+                4,
+            );
+        const reaches = depth - random.range(0.5, 2.5);
+        const side = fort.half + 0.85;
+        for (const x of [-0.25, 0.25]) mesh.tube('seaRust', [x, reaches, side], [x, floor + 0.9, side], 0.03, 5);
+        for (let rung = reaches + 0.2; rung < floor; rung += 0.36)
+            if (!random.chance(0.12)) mesh.tube('seaRust', [-0.25, rung, side], [0.25, rung, side], 0.02, 4);
+    });
+
+/** A length of concrete pipe along z, `long` metres, its bore `radius` wide with its middle `up` over the frame's floor. */
+const drawPipe = (mesh: MeshBatcher, { radius, up, long }: { radius: number; up: number; long: number }): void => {
+    const [segments, wall] = [mesh.segments(28, 14), 0.32];
+    const point = (index: number, reach: number, z: number): Vec3 => {
+        const angle = (index / segments) * Math.PI * 2;
+        return [Math.cos(angle) * reach, up + Math.sin(angle) * reach, z];
+    };
+    const facing = (index: number, way: 1 | -1): Vec3 => {
+        const angle = (index / segments) * Math.PI * 2;
+        return [Math.cos(angle) * way, Math.sin(angle) * way, 0];
+    };
+    const [near, far] = [-long / 2, long / 2];
+    for (let index = 0; index < segments; index++) {
+        for (const [reach, way] of [
+            [radius, -1],
+            [radius + wall, 1],
+        ] as const)
+            mesh.smoothQuad(
+                'seaConcrete',
+                [
+                    point(index, reach, near),
+                    point(index + 1, reach, near),
+                    point(index + 1, reach, far),
+                    point(index, reach, far),
+                ],
+                [facing(index, way), facing(index + 1, way), facing(index + 1, way), facing(index, way)],
+            );
+        for (const [z, way] of [
+            [near, -1],
+            [far, 1],
+        ] as const)
+            mesh.quad(
+                'seaConcrete',
+                [
+                    point(index, radius, z),
+                    point(index + 1, radius, z),
+                    point(index + 1, radius + wall, z),
+                    point(index, radius + wall, z),
+                ],
+                [0, 0, way],
+            );
+    }
+    mesh.torus('seaConcrete', [0, up, far - 0.3], radius + wall, 0.16, { axis: 'z' });
+};
+
+/**
+ * A great outfall lying along z, in two lengths that have come apart where the bed gave under them, its mouth to +z
+ * and half its grating torn away. It is wide enough to walk through standing up, and one lamp in it still works.
+ */
+export const addOutfall = (context: ChunkContext, placement: PropPlacement, radius: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        // Sunk so its silted floor, a third of the way up the bore, lies level with the bed.
+        const up = radius * 0.62;
+        const half = Math.sqrt(radius ** 2 - up ** 2);
+        const long = 5.6;
+        const kick = random.range(0.05, 0.12) * random.pick([-1, 1]);
+        for (const [z, yaw] of [
+            [-long / 2 - 0.45, kick],
+            [long / 2 + 0.45, 0],
+        ] as const)
+            mesh.withFrame({ position: [0, z], turns: 0, pose: { yaw } }, () => {
+                drawPipe(mesh, { radius, up, long });
+                mesh.level('seaSilt', { x0: -half, z0: -long / 2, x1: half, z1: long / 2 }, 0.03);
+                for (const side of [-1, 1]) {
+                    const [a, b] = [side * (half - 0.05), side * (radius + 0.3)];
+                    context.addBoxCollider({ x0: Math.min(a, b), z0: -long / 2, x1: Math.max(a, b), z1: long / 2 });
+                }
+            });
+        const mouth = long + 0.4;
+        for (let bar = -4; bar <= 4; bar++) {
+            const x = (bar / 4.5) * radius;
+            const reach = Math.sqrt(radius ** 2 - x ** 2);
+            // Whatever came out of it bent the middle bars, and took those that would have stopped it.
+            if (Math.abs(x) < 1) {
+                mesh.tube('seaRust', [x, up + reach, mouth], [x * 1.4, up + reach - 0.6, mouth + 0.5], 0.045, 5);
+                continue;
+            }
+            mesh.tube('seaRust', [x, up - reach, mouth], [x, up + reach, mouth], 0.045, 5);
+            context.addCircleCollider([x, mouth], 0.08);
+        }
+        const behavior: LightBehavior = { kind: 'flicker' };
+        const lamp: Vec3 = [0, up + radius - 0.22, -long * 0.55];
+        addGlow(context, 'bulbWarm', { behavior, lightPosition: [0, lamp[1] - 0.25, lamp[2]], candela: 12 }, (slot) =>
+            mesh.ellipsoid(slot, lamp, [0.1, 0.08, 0.16]),
+        );
+        for (const z of [-0.14, 0, 0.14]) mesh.torus('seaRust', [0, lamp[1], lamp[2] + z], 0.13, 0.012, { axis: 'z' });
+        context.addSight([0, 0], 3, 'dreadful');
+    });
+
+/** How a drowned tenement stands: its bays across the front and down the side, and the height of a floor. */
+export type Tenement = { across: number; deep: number; floors: number; storey: number };
+
+const bay = 1.9;
+
+/** One wall of a tenement along x at `z`, `bays` wide, facing +z: a window to every bay of every floor but the `door`'s. */
+const drawTenementWall = (
+    context: ChunkContext,
+    { bays, floors, storey, door }: { bays: number; floors: number; storey: number; door?: number },
+): void => {
+    const { mesh, random } = context;
+    const [half, thick] = [(bays * bay) / 2, 0.3];
+    const [sill, head] = [0.85, 2.3];
+    for (let floor = 0; floor < floors; floor++) {
+        const base = floor * storey;
+        for (let index = 0; index < bays; index++) {
+            const [x0, x1] = [-half + index * bay, -half + (index + 1) * bay];
+            const [left, right] = [x0 + 0.45, x1 - 0.45];
+            const isDoor = floor === 0 && index === door;
+            // The top of it has begun to come down.
+            if (floor === floors - 1 && random.chance(0.3)) {
+                mesh.box('brickDark', [x0, base, -thick], [x1, base + random.range(0.3, 1.2), 0]);
+                continue;
+            }
+            mesh.box('brickDark', [x0, base, -thick], [left, base + head, 0]);
+            mesh.box('brickDark', [right, base, -thick], [x1, base + head, 0]);
+            mesh.box('brickDark', [x0, base + head, -thick], [x1, base + storey, 0]);
+            mesh.box('seaConcrete', [left - 0.1, base + head, -0.02], [right + 0.1, base + head + 0.2, 0.05]);
+            if (isDoor) continue;
+
+            mesh.box('brickDark', [left, base, -thick], [right, base + sill, 0]);
+            mesh.box('seaConcrete', [left - 0.08, base + sill - 0.08, -thick], [right + 0.08, base + sill, 0.09]);
+            mesh.box(
+                'bleachedWood',
+                [(left + right) / 2 - 0.02, base + sill, -0.2],
+                [(left + right) / 2 + 0.02, base + head, -0.15],
+            );
+            mesh.box('bleachedWood', [left, base + 1.6, -0.2], [right, base + 1.64, -0.15]);
+        }
+        mesh.box('seaConcrete', [-half, base + storey - 0.12, -0.02], [half, base + storey, 0.07]);
+    }
+};
+
+/**
+ * The corner of a tenement the sea came up over, its front to +z: its walls stand with their windows empty, its lowest
+ * floor can be walked into, and on some floor above, where nobody can get to, there is still a light in a window.
+ */
+export const addTenement = (context: ChunkContext, placement: PropPlacement, shape: Tenement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { across, deep, floors, storey } = shape;
+        const [half, back] = [(across * bay) / 2, (deep * bay) / 2];
+        const door = random.integer(0, across - 1);
+        const walls = [
+            { position: [0, back], turns: 0, bays: across, door },
+            { position: [half, 0], turns: 1, bays: deep, door: undefined },
+            { position: [0, -back], turns: 2, bays: across, door: random.integer(0, across - 1) },
+            { position: [-half, 0], turns: 3, bays: deep, door: undefined },
+        ] as const;
+        for (const wall of walls)
+            context.withFrame({ position: [...wall.position], turns: wall.turns }, () => {
+                drawTenementWall(context, { bays: wall.bays, floors, storey, door: wall.door });
+                const reach = (wall.bays * bay) / 2;
+                const gap = wall.door === undefined ? undefined : -reach + (wall.door + 0.5) * bay;
+                const runs: Vec2[] =
+                    gap === undefined
+                        ? [[-reach, reach]]
+                        : [
+                              [-reach, gap - 0.5],
+                              [gap + 0.5, reach],
+                          ];
+                for (const [x0, x1] of runs) if (x1 > x0) context.addBoxCollider({ x0, z0: -0.3, x1, z1: 0.02 });
+            });
+        const [x, z] = [half - 0.3, back - 0.3];
+        mesh.box('drownedPaving', [-x, -0.5, -z], [x, 0.04, z], ['bottom']);
+        for (let floor = 1; floor < floors; floor++) {
+            // Each floor has a hole in it, over the one below: the day comes down through the house.
+            const y = floor * storey;
+            const hole = -x + (0.3 + floor * 0.12) * 2 * x;
+            mesh.box('seaConcrete', [-x, y - 0.22, -z], [hole, y, z]);
+            mesh.box('seaConcrete', [hole + 1.8, y - 0.22, -z], [x, y, z]);
+            mesh.box('seaConcrete', [hole, y - 0.22, -z], [hole + 1.8, y, -z * 0.2]);
+        }
+        const lit = random.integer(1, Math.max(1, floors - 2));
+        const window = (random.integer(0, across - 1) + 0.5) * bay - half;
+        const y = lit * storey;
+        addGlow(context, 'lampWindow', { lightPosition: [window, y + 1.6, back + 0.9], candela: 18 }, (slot) =>
+            mesh.box(slot, [window - 0.52, y + 0.86, back - 0.27], [window + 0.52, y + 2.29, back - 0.24]),
+        );
+    });
+
+/** The bandstand's posts, how far out they stand and how high, and how much higher its crown is. */
+const bandstand = { posts: 8, radius: 4.1, high: 3.9, crown: 2.3 } as const;
+
+/**
+ * The bandstand of a grand hotel, on a round floor of tiles: iron posts with brackets, and the bare ribs of a dome that
+ * has lost its glass, a chandelier hanging from its crown, `lit` whatever the water thinks.
+ */
+export const addDrownedBandstand = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { posts, radius, high, crown } = bandstand;
+        const on = (turn: number, reach: number, y: number): Vec3 => [
+            Math.cos(turn) * reach,
+            y,
+            Math.sin(turn) * reach,
+        ];
+        mesh.cylinder('drownedStone', [0, 0], radius + 0.75, [-0.7, 0.14], { segments: 32, capped: false });
+        mesh.ring('drownedStone', [0, 0], radius + 0.75, [-0.7, 0.14], 'outward');
+        mesh.disc('drownedTile', [0, 0], [0, radius + 0.75], 0.14);
+        context.addFloorPolygon(
+            Array.from({ length: 16 }, (_, index) => on((index / 16) * Math.PI * 2, radius + 0.7, 0.14)),
+        );
+        const dome = (t: number): Vec2 => [
+            radius * Math.cos((t * Math.PI) / 2),
+            high + crown * Math.sin((t * Math.PI) / 2),
+        ];
+        for (let post = 0; post < posts; post++) {
+            const turn = (post / posts) * Math.PI * 2;
+            const next = ((post + 1) / posts) * Math.PI * 2;
+            const foot = on(turn, radius, 0);
+            mesh.cylinder('seaRust', [foot[0], foot[2]], 0.17, [0.1, 0.5], { segments: 10, topRadius: 0.1 });
+            mesh.tube('seaRust', on(turn, radius, 0.4), on(turn, radius, high), 0.075, 8);
+            context.addCircleCollider([foot[0], foot[2]], 0.16);
+            mesh.tube('seaRust', on(turn, radius, high), on(next, radius, high), 0.09, 6);
+            mesh.tube('seaRust', on(turn, radius, high - 0.45), on(next, radius, high - 0.45), 0.03, 5);
+            for (const way of [turn + 0.14, turn - 0.14])
+                mesh.tube('seaRust', on(turn, radius, high - 0.95), on(way, radius, high - 0.45), 0.028, 5);
+            for (let step = 0; step < 7; step++) {
+                const [[r0, y0], [r1, y1]] = [dome(step / 7), dome((step + 1) / 7)];
+                mesh.tube('seaRust', on(turn, r0, y0), on(turn, r1, y1), 0.05, 5);
+            }
+            for (const share of [0.33, 0.66])
+                if (!random.chance(0.15)) {
+                    const [reach, y] = dome(share);
+                    mesh.tube('seaRust', on(turn, reach, y), on(next, reach, y), 0.03, 4);
+                }
+            if (post % 4 !== 0 && !random.chance(0.2)) {
+                for (const y of [0.45, 0.95]) mesh.tube('seaRust', on(turn, radius, y), on(next, radius, y), 0.028, 5);
+                context.addSegmentCollider([foot[0], foot[2]], [on(next, radius, 0)[0], on(next, radius, 0)[2]], 0.06, {
+                    top: 1,
+                });
+            }
+        }
+        mesh.sphere('seaRust', [0, high + crown + 0.1, 0], 0.26, 10);
+        addChandelier(context, [0, 0], 2.75, 0.95, high + crown);
+        context.addSight([0, 0], 3.4, 'wondrous');
+    });
+
+/** The rock of a sea cave: a great lump with a way through it from -z to +z that bends, a side mouth and a hole in its roof. */
+const caveSolid = (radius: number, seed: number, bend: number): Solid => {
+    const rock = smoothUnion(
+        1.1,
+        ellipsoid([0, 0.9, 0], [radius, 4.3, radius * 0.95]),
+        ellipsoid([radius * 0.35, 2.2, -radius * 0.3], [radius * 0.5, 4.2, radius * 0.45]),
+        ellipsoid([-radius * 0.45, 1.2, radius * 0.35], [radius * 0.5, 3.1, radius * 0.5]),
+    );
+    const rough = (x: number, y: number, z: number): number =>
+        0.75 * valueNoise(x * 0.5 + seed, y * 0.7, z * 0.5) + 0.22 * valueNoise(x * 1.7, y * 1.3 + seed, z * 1.7);
+    const reach = radius + 2;
+    const way = smoothUnion(
+        0.8,
+        capsule([-bend, 1.15, -reach], [bend, 1.4, 0], 1.55),
+        capsule([bend, 1.4, 0], [-bend * 0.4, 1.15, reach], 1.6),
+        ellipsoid([bend * 0.6, 1.5, 0], [2.4, 2.1, 2.5]),
+        capsule([bend * 0.6, 2, 0], [bend * 1.6, 8, -1], 0.75),
+    );
+    return subtract(displace(rock, rough, 1), way, 0.35);
+};
+
+/** The points along the middle of a sea cave's way through, for whatever lies down it. */
+const caveWay = (radius: number, bend: number): Vec2[] => [
+    [-bend, -radius],
+    [0, -radius / 2],
+    [bend, 0],
+    [bend * 0.3, radius / 2],
+    [-bend * 0.4, radius],
+];
+
+/**
+ * A cave the sea has bored through a stack of `material`, `radius` metres from its middle to its foot, with a way
+ * through it along z to walk and a hole in its roof. Down its floor runs a crack with fire at the bottom of it.
+ */
+export const addSeaCave = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    material: MaterialKey,
+    radius: number,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const seed = random.integer(0, 40);
+        const bend = random.pick([-1, 1]) * 0.9;
+        mesh.sculpture(material, `sea cave:${radius}:${seed}:${bend}`, 0.34, () => caveSolid(radius, seed, bend));
+        const way = caveWay(radius, bend);
+        // Stood on by nobody: a wall of stones either side of the way, as thick as the rock is there.
+        for (const side of [-1, 1])
+            for (let index = 0; index + 1 < way.length; index++)
+                for (const t of [0, 0.5]) {
+                    const z = way[index][1] + (way[index + 1][1] - way[index][1]) * t;
+                    const middle = way[index][0] + (way[index + 1][0] - way[index][0]) * t;
+                    const out = Math.sqrt(Math.max(0, 1 - (z / radius) ** 2)) * radius;
+                    const [near, far] = [
+                        Math.abs(z) < 1.6 ? 2.2 : 1.45,
+                        out - Math.abs(middle) * side * Math.sign(middle),
+                    ];
+                    if (far - near < 0.3) continue;
+
+                    const thick = Math.min(1.1, (far - near) / 2);
+                    context.addSegmentCollider(
+                        [middle + side * (near + thick), z],
+                        [middle + side * Math.max(near + thick, far - thick), z],
+                        thick,
+                    );
+                }
+        for (let index = 0; index + 1 < way.length; index++) {
+            const [a, b] = [way[index], way[index + 1]];
+            const wide = random.range(0.08, 0.16);
+            const jog = random.range(-0.25, 0.25);
+            const middle: Vec2 = [(a[0] + b[0]) / 2 + jog, (a[1] + b[1]) / 2];
+            for (const [from, to] of [
+                [a, middle],
+                [middle, b],
+            ])
+                mesh.quad(
+                    'lavaBank',
+                    [
+                        [from[0] - wide, 0.05, from[1]],
+                        [from[0] + wide, 0.05, from[1]],
+                        [to[0] + wide, 0.05, to[1]],
+                        [to[0] - wide, 0.05, to[1]],
+                    ],
+                    [0, 1, 0],
+                );
+        }
+        for (const [x, z] of [way[1], way[3]])
+            context.addLight([x, 0.5, z], { color: 0xff5a1e, candela: 16, behavior: steadyLight });
+        context.addSight([0, 0], 4, 'dreadful');
+    });
+
+/**
+ * A jetty `long` metres out to sea along +z, its deck at `height` over the frame's floor: boards on posts, a ramp up to
+ * it from the shore, a rail down one side, and its far end gone, all but the posts and one lamp.
+ */
+export const addJetty = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { long, height, foot }: { long: number; height: number; foot: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [half, ramp, lost] = [1.15, 3.6, 2.2];
+        const [near, far] = [-long / 2, long / 2];
+        const deck = near + ramp;
+        const at = (z: number): number => (z < deck ? foot + ((height - foot) * (z - near)) / ramp : height);
+        const railed = random.pick([-1, 1]);
+        for (let z = near + 0.1; z < far; z += 0.235) {
+            const past = z - (far - lost);
+            // Towards the end more of the boards have gone, and those that are left have worked loose.
+            if (random.chance(past > 0 ? 0.35 + past * 0.28 : 0.025)) continue;
+
+            const loose = past > 0 ? 0.12 : 0.015;
+            mesh.orientedBox(
+                random.chance(0.3) ? 'deadwood' : 'bleachedWood',
+                [random.range(-0.05, 0.05), at(z) - 0.03, z],
+                [half * 2 + random.range(-0.06, 0.14), 0.05, 0.205],
+                [
+                    z < deck ? -Math.atan2(height - foot, ramp) : 0,
+                    random.range(-loose, loose),
+                    random.range(-loose, loose) * 0.4,
+                ],
+            );
+        }
+        for (const x of [-half + 0.15, half - 0.15]) {
+            mesh.tube('deadwood', [x, foot - 0.15, near], [x, height - 0.15, deck], 0.08, 6);
+            mesh.tube('deadwood', [x, height - 0.15, deck], [x, height - 0.15, far - lost], 0.08, 6);
+        }
+        for (let z = deck; z <= far; z += 2.1)
+            for (const side of [-1, 1]) {
+                const x = side * (half + 0.12);
+                const tall = side === railed || z > far - lost ? 1.05 : random.range(0.15, 0.5);
+                mesh.taperedTube('tideFur', [x, height - 6, z], [x, height - 1, z], [0.15, 0.13], 8);
+                mesh.taperedTube('bleachedWood', [x, height - 1, z], [x, height + tall, z], [0.13, 0.11], 8);
+                context.addCircleCollider([x, z], 0.15);
+                if (side === railed && z + 2.1 <= far - lost) {
+                    mesh.tube('rope', [x, height + 0.95, z], [x, height + 0.78, z + 1.05], 0.018, 5);
+                    mesh.tube('rope', [x, height + 0.78, z + 1.05], [x, height + 0.95, z + 2.1], 0.018, 5);
+                }
+            }
+        context.addFloorPolygon([
+            [-half, foot, near],
+            [half, foot, near],
+            [half, height, deck],
+            [-half, height, deck],
+        ]);
+        context.addFloorRegion({ x0: -half, z0: deck, x1: half, z1: far - lost * 0.7 }, height);
+        const lamp: Vec3 = [-railed * (half + 0.12), height + 1.75, deck + Math.floor((far - deck) / 2.1) * 2.1];
+        mesh.tube('seaRust', [lamp[0], height + 0.9, lamp[2]], [lamp[0], lamp[1] + 0.2, lamp[2]], 0.03, 6);
+        addGlow(context, 'lanternGlow', { lightPosition: lamp, candela: 9 }, (slot) =>
+            mesh.sphere(slot, lamp, 0.09, 10),
+        );
+        mesh.cylinder('seaRust', [lamp[0], lamp[2]], 0.17, [lamp[1] + 0.11, lamp[1] + 0.2], {
+            segments: 10,
+            topRadius: 0.03,
+        });
+    });

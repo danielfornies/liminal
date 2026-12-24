@@ -388,7 +388,7 @@ export const addSeaPost = (context: ChunkContext, position: Vec2, height: number
     const ground = context.groundHeight(position);
     const [dx, dz] = [random.range(-0.08, 0.08) * height, random.range(-0.08, 0.08) * height];
     const middle: Vec3 = [position[0] + dx * 0.6, ground + height * 0.6, position[1] + dz * 0.6];
-    mesh.taperedTube('kelpDark', [position[0], ground - 0.3, position[1]], middle, [0.17, 0.15], 8);
+    mesh.taperedTube('tideFur', [position[0], ground - 0.3, position[1]], middle, [0.17, 0.15], 8);
     mesh.taperedTube('bleachedWood', middle, [position[0] + dx, ground + height, position[1] + dz], [0.145, 0.12], 8);
     context.addCircleCollider(position, 0.2);
 };

@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 00:30
+
+Every shore keeps something of its own in the water.
+
+- Off the graves, the nave of a church stands on the sea bed with one window still alight. Off the desert there is a temple, and its god's head.
+- Off the great sea walls, forts of rusting iron stand on legs high over the waves. Somebody has a lamp on.
+- Off the city, a tenement stands with its door open and a light on upstairs. An outfall as wide as a road lies in two halves, and you can walk through it.
+- Off the hotel, two people of stone are still dancing in the bandstand, under a chandelier. Off the fair, the big wheel stands half out of the water with its bulbs lit.
+- Off the black rock there is a cave with fire at the bottom of a crack.
+- Walk out on a jetty to the chair at the end of it, or shut the door of a cabin behind you and listen to the surf.
+
 ## 24 December 2026, 23:41
 
 Three more places, most of them where the same rooms came round too often.

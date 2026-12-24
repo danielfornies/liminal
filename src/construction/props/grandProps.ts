@@ -171,11 +171,17 @@ const drawChandelierDetails = (
 
 /**
  * A gilded chandelier hanging from the ceiling at `center`: a turned stem, S-curved arms ending in candle
- * cups and bulbs, crystal drops and swags, its lowest point at `bottom`. A `radius` over 0.7 adds an upper ring.
+ * cups and bulbs, crystal drops and swags, its lowest point at `bottom`. A `radius` over 0.7 adds an upper ring, and
+ * one out of doors hangs from whatever is at `top`.
  */
-export const addChandelier = (context: ChunkContext, [x, z]: Vec2, bottom: number, radius = 0.8): void => {
+export const addChandelier = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    bottom: number,
+    radius = 0.8,
+    top = context.headroom,
+): void => {
     const { mesh } = context;
-    const top = context.headroom;
     const hub = bottom + 0.35;
     mesh.lathe('gold', [x, top - 0.12, z], chandelierProfiles.canopy, 14);
     mesh.tube('gold', [x, hub + 0.5, z], [x, top - 0.1, z], 0.015, 6);
