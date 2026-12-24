@@ -38,6 +38,7 @@ export const distantBedKinds = [
     'torrent',
     'amusements',
     'funfair',
+    'pounding',
 ] as const;
 export type DistantBedKind = (typeof distantBedKinds)[number];
 
@@ -73,6 +74,9 @@ export const distantCallKinds = [
     'knock',
     'wolf',
     'iceQuake',
+    'groan',
+    'crane',
+    'fallingIron',
 ] as const;
 export type DistantCallKind = (typeof distantCallKinds)[number];
 

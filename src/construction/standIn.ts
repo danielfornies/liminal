@@ -1,11 +1,13 @@
 import { worldConfig } from '../design/worldConfig';
+import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import type { ChunkInfo } from '../types/chunk';
-import type { Rect, Vec3 } from '../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
+import { plantOutline, plantSteps } from './elements/plantFacades';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -99,6 +101,36 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     }
 };
 
+/** The heap of plant over a yard's closed edge, as a stepped outline with chimneys out of it. */
+const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
+    const { info, size } = owner;
+    const wall = edgeWallHeight(owner, side);
+    const world = (along: number): Vec2 => {
+        const [x, , z] = wallFacePoint(side, along, 0, 0);
+        return [info.coordinates.x * size + x, info.coordinates.z * size + z];
+    };
+    const face = (material: MaterialKey, [from, to]: Vec2, [low, high]: Vec2): void =>
+        mesh.quad(
+            material,
+            [
+                wallFacePoint(side, from, low, 0.6),
+                wallFacePoint(side, to, low, 0.6),
+                wallFacePoint(side, to, high, 0.6),
+                wallFacePoint(side, from, high, 0.6),
+            ],
+            wallFaceNormal(side),
+        );
+    const width = size / plantOutline.steps;
+    const { chimney: tall } = plantOutline;
+    for (const [step, { height, chimney }] of plantSteps(info.worldSeed, world(0), world(size)).entries()) {
+        const from = step * width;
+        face(step % 2 ? 'worksPlate' : 'worksConcrete', [from, from + width], [wall - 1, Math.max(wall, height)]);
+        const middle = from + width / 2;
+        if (chimney)
+            face('worksBrick', [middle - tall.width / 2, middle + tall.width / 2], [height, height + tall.height]);
+    }
+};
+
 /**
  * A rough likeness of a chunk too far off to build, from its plan alone: its floor or rolling ground, its
  * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room,
@@ -137,5 +169,6 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         if (standsInCrags(info.record) && standsInCrags(neighbor)) {
             if (shape.kind !== 'open') drawRidge(owner, mesh, side);
         } else drawEdgeWall(owner, mesh, side);
+        if (zone.form?.facade === 'plant' && shape.kind !== 'open') drawPlantOutline(owner, mesh, side);
     }
 };

@@ -132,10 +132,10 @@ Where the mood lets them, places hold sounds that were recorded rather than made
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
   anywhere around the head, behind as often as in front (`PassingSounds`).
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
-  through the megastructure, the office beyond the partitions, the fair beyond the dark rides, birds in the
+  through the megastructure, a slow pounding under the works and its yards, the office beyond the partitions, the fair beyond the dark rides, birds in the
   open and never indoors. Each comes from somewhere, as a zone's hum does. Now and then a call comes from
   somewhere around: a siren, a dog, a train's horn, a lift arriving, a telephone ringing on another floor,
-  a clock striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock
+  iron groaning, falling or craned about over the works, a clock striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock
   falling in the catacombs and hell. Crows take over from the songbirds where the mood darkens.
 
 The darker the mood, the more of a set, a statue group or a carousel is worn: it plays slowed and
@@ -156,7 +156,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 74 files and about 9 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 82 files and about 10 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

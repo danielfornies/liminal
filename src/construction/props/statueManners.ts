@@ -20,6 +20,7 @@ import {
 } from '../sculpt/sdf';
 import type { SculptedMesh } from '../sculpt/surfaceNets';
 import { type CubistPose, cubistPoses, drawCubistFigure } from './cubistFigures';
+import { drawCubistRobot } from './cubistRobots';
 import {
     addFigure,
     cross,
@@ -59,6 +60,7 @@ import {
  * - `stacked`: built of blocks of concrete, no two alike;
  * - `pixelled`: built of equal cubes, as on an old screen;
  * - `cubist`: cut in planes with a saw;
+ * - `welded`: a robot of plates and pistons, as deformed as a cubist would have it;
  * - `faceless`: smooth, an egg where the head should be;
  * - `tormented`: starved and clawed, as the damned are.
  */
@@ -78,6 +80,7 @@ export const statueManners = [
     'stacked',
     'pixelled',
     'cubist',
+    'welded',
     'faceless',
     'tormented',
 ] as const;
@@ -757,6 +760,8 @@ const onKnees: ReadonlySet<FigurePose> = new Set(['kneeling', 'praying', 'crouch
 /** How many times as tall as a plain figure in the same pose a manner stands, before it is fitted to it. */
 const heightOf = (manner: StatueManner, pose: FigurePose): number => {
     if (manner === 'cubist') return 1.24;
+    // The rods on its head stand over it.
+    if (manner === 'welded') return 1.22;
     if (manner === 'archaic')
         return archaicStance(pose) === 'enthroned' ? 1.34 / figureHeight[pose] : 1.79 / figureHeight[pose];
     if (manner === 'faceless' || manner === 'tormented')
@@ -843,6 +848,9 @@ export const drawMannered = (
                 return;
             case 'cubist':
                 drawCubistFigure(mesh, material, cubistPoseOf(pose) ?? 'standing', { face: 'twofold' });
+                return;
+            case 'welded':
+                drawCubistRobot(mesh, { plate: material, iron: 'greasyIron', eye: 'warningRed' }, pose);
                 return;
             case 'faceless':
             case 'tormented':

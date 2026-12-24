@@ -204,6 +204,8 @@ export const sampleConfig = {
             torrent: 3000,
             amusements: 2400,
             funfair: 3000,
+            // Felt through the ground more than heard.
+            pounding: 900,
         } satisfies Record<DistantBedKind, number>,
         call: { level: 0.2, faintest: 0.3, hertz: [6500, 1400] as const },
         zones: {
@@ -269,13 +271,21 @@ export const sampleConfig = {
             cave: { beds: { cavern: 0.6 }, calls: { rockfall: 1 }, callsPerMinute: 0.3 },
             catacombs: { beds: { cavern: 0.5 }, calls: { rats: 2, rockfall: 1, crack: 1 }, callsPerMinute: 0.4 },
             hell: { beds: { cavern: 0.8 }, calls: { rockfall: 2, crack: 2 }, callsPerMinute: 0.5 },
-            megastructure: { beds: { industry: 0.7 }, calls: { foghorn: 1, train: 1 }, callsPerMinute: 0.5 },
+            megastructure: {
+                beds: { industry: 0.7 },
+                calls: { foghorn: 1, train: 1, groan: 1 },
+                callsPerMinute: 0.5,
+            },
             // Shutters, hammers and a shift bell for a shift that never comes.
-            works: { beds: { industry: 1 }, calls: { slam: 3, foghorn: 1, alarm: 1, train: 1 }, callsPerMinute: 1.4 },
+            works: {
+                beds: { industry: 0.8, pounding: 0.7 },
+                calls: { slam: 2, groan: 2, crane: 1.5, foghorn: 1, alarm: 1, fallingIron: 1 },
+                callsPerMinute: 1.4,
+            },
             gasworks: {
-                beds: { industry: 0.6 },
-                calls: { foghorn: 2, slam: 1.5, siren: 1.5, crow: 1, dog: 1 },
-                callsPerMinute: 1.1,
+                beds: { industry: 0.35, pounding: 1 },
+                calls: { groan: 3, fallingIron: 2, crane: 2, foghorn: 2, slam: 1, siren: 0.7 },
+                callsPerMinute: 1.3,
             },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
             fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },

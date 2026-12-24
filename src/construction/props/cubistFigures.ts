@@ -45,7 +45,7 @@ const middleOf = (points: readonly Vec3[]): Vec3 =>
     );
 
 /** A block with flat faces between `sections`, outlines of as many corners each, closed at both ends. */
-const drawBlock = (mesh: MeshBatcher, material: MaterialKey, sections: readonly (readonly Vec3[])[]): void => {
+export const drawBlock = (mesh: MeshBatcher, material: MaterialKey, sections: readonly (readonly Vec3[])[]): void => {
     for (let section = 0; section + 1 < sections.length; section++) {
         const [low, high] = [sections[section], sections[section + 1]];
         const inside = middleOf([...low, ...high]);
@@ -71,7 +71,7 @@ const keeled: readonly Vec2[] = [
 ];
 
 /** A tapering bar of stone from `from` to `to`, its keel turned to the front. */
-const drawBar = (
+export const drawBar = (
     mesh: MeshBatcher,
     material: MaterialKey,
     from: Vec3,
@@ -149,9 +149,9 @@ const drawChest = (mesh: MeshBatcher, material: MaterialKey, pelvis: Vec3, neck:
 };
 
 /** Turns points given to the right, up and ahead of a head into the figure's own frame. */
-type HeadFrame = (right: number, up: number, ahead: number) => Vec3;
+export type HeadFrame = (right: number, up: number, ahead: number) => Vec3;
 
-const headFrame = (center: Vec3, crown: Vec3, hand: number): HeadFrame => {
+export const headFrame = (center: Vec3, crown: Vec3, hand: number): HeadFrame => {
     const up = unit(crown);
     const ahead = unit(minus([0, 0, 1], times(up, up[2])));
     const right = times(cross(up, ahead), hand);

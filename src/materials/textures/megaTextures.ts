@@ -117,6 +117,46 @@ export const rivetedPlateTexture = ({
         .toTextureSet(2.2);
 };
 
+/**
+ * Old paint on steel left out for years: it has lifted in flakes with sharp, curled edges, a rim of pale primer round
+ * each, and under it the rust stands in scales from orange to nearly black, and has run down over what is left.
+ */
+export const peelingPaintTexture = ({
+    seed,
+    paint,
+    size = 512,
+}: {
+    seed: number;
+    paint: Rgb;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    const [fresh, old, primer]: Rgb[] = [
+        [0.36, 0.16, 0.06],
+        [0.16, 0.078, 0.042],
+        [0.42, 0.35, 0.28],
+    ];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const flakes = noise.fractal(u, v, 4, 7);
+            const left = smoothstep(0.44, 0.5, flakes);
+            const rim = smoothstep(0.4, 0.46, flakes) * (1 - left);
+            const scale = noise.fractal(u, v, 26, 4);
+            const pits = smoothstep(0.62, 0.8, noise.sample(u, v, 90));
+            const runs = smoothstep(0.52, 0.76, noise.fractal(u, v, 40, 3)) * 0.65;
+            const rust = mixRgb(old, fresh, smoothstep(0.3, 0.68, scale));
+            const coat = mixRgb(paint, mixRgb(old, fresh, 0.6), Math.max(runs, smoothstep(0.62, 0.45, flakes) * 0.55));
+            writeRgb(
+                texel.color,
+                mixRgb(mixRgb(rust, primer, rim * 0.3), coat, left),
+                0.9 + noise.sample(u, v, 120) * 0.16 - pits * (left ? 0.05 : 0.3),
+            );
+            texel.relief = 0.42 + left * 0.3 + rim * 0.34 + (1 - left) * (scale - 0.5) * 0.5 - pits * 0.12;
+            texel.roughness = 0.93 - left * 0.4 + runs * left * 0.3;
+        })
+        .toTextureSet(2.6);
+};
+
 /** Black and yellow bars slanting across a floor, scuffed by years of boots. */
 export const hazardStripeTexture = ({
     seed,

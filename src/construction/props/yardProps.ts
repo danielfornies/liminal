@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addFire, addSmoke } from '../elements/plumes';
@@ -7,6 +8,9 @@ import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
 
 const turnRound = Math.PI * 2;
+
+/** How every red lamp over a yard blinks: all on one beat, so a chunk's are drawn at once. */
+export const yardBeacon = { kind: 'blink', periodSeconds: 2.6, duty: 0.4 } as const satisfies LightBehavior;
 
 /** The way the smoke of every chimney leans, along x and z: one wind blows over all of them. */
 const windLean: Vec2 = [0.85, 0.5];
@@ -20,7 +24,7 @@ const drawLadder = (mesh: MeshBatcher, out: number, [from, to]: Vec2): void => {
 
 /** A gallery round something round: a grating ring with a rail, `radius` out from `at` at `height`. Out of reach. */
 const drawGallery = (mesh: MeshBatcher, [x, z]: Vec2, [inner, outer]: Vec2, height: number): void => {
-    const sides = mesh.segments(16, 8);
+    const sides = 10;
     mesh.disc('grating', [x, z], [inner, outer], height, 'up');
     mesh.disc('grating', [x, z], [inner, outer], height - 0.05, 'down');
     for (let side = 0; side < sides; side++) {
@@ -70,16 +74,18 @@ export const addChimney = (
             }
         else
             for (let y = 2.4; y < height - 1.5; y += body === 'brick' ? 3.2 : 4.4)
-                mesh.cylinder('rustDeep', [0, 0], radiusAt(y) + 0.045, [y, y + 0.16], { segments: 20 });
+                mesh.cylinder('rustDeep', [0, 0], radiusAt(y) + 0.045, [y, y + 0.16], {
+                    segments: 16,
+                    capped: false,
+                });
         drawLadder(mesh, radius + 0.16, [2.2, height * 0.35]);
         drawGallery(mesh, [0, 0], [top * 0.9, top + 0.95], height * 0.9);
-        const blinks = { kind: 'blink', periodSeconds: 2.6, duty: 0.4, phase: random.next() } as const;
         for (const side of [-1, 1])
             mesh.sphere(
-                { material: 'warningRed', animation: blinks },
+                { material: 'warningRed', animation: yardBeacon },
                 [side * (top + 0.95), height * 0.9 + 1.1, 0],
                 0.12,
-                6,
+                4,
             );
         if (smoke) {
             const tall = height * random.range(0.8, 1.15);
@@ -352,41 +358,6 @@ export const addProcessColumn = (
     });
     return anchors;
 };
-
-/** A heap of scrap: plates, girders, pipes and wheels thrown up in a mound `radius` across, sharp all over. */
-export const addScrapHeap = (context: ChunkContext, placement: PropPlacement, radius: number): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh, random } = context;
-        const height = radius * 0.85;
-        const metals = ['rustDeep', 'rustBright', 'sootyIron', 'machineGreen', 'rustDeep', 'wornSteel'] as const;
-        mesh.lathe(
-            'rustDeep',
-            [0, -0.1, 0],
-            [
-                [radius * 0.96, 0],
-                [radius * 0.66, height * 0.42],
-                [radius * 0.25, height * 0.78],
-                [0, height * 0.82],
-            ],
-            9,
-        );
-        for (let piece = Math.round(radius * 34); piece > 0; piece--) {
-            const out = Math.sqrt(random.next()) * 0.95;
-            const angle = random.range(0, turnRound);
-            const at: Vec3 = [
-                Math.cos(angle) * out * radius,
-                height * (0.92 - out * 0.88),
-                Math.sin(angle) * out * radius,
-            ];
-            const tilt: Vec3 = [random.range(-0.9, 0.9), random.range(0, turnRound), random.range(-0.9, 0.9)];
-            const metal = random.pick(metals);
-            const kind = random.next();
-            if (kind < 0.55) mesh.orientedBox(metal, at, [random.range(0.4, 1.3), 0.03, random.range(0.3, 0.9)], tilt);
-            else if (kind < 0.85) mesh.orientedBox(metal, at, [random.range(0.8, 2), 0.1, 0.1], tilt);
-            else mesh.torus('greasyIron', at, 0.3, 0.1, { axis: random.pick(['x', 'y', 'z'] as const) });
-        }
-        context.addCircleCollider([0, 0], radius * 0.9, { top: height });
-    });
 
 /** A pole of scrap with a skull of welded plate on it, and rags: someone's border. */
 export const addWarTotem = (context: ChunkContext, placement: PropPlacement, height = 3.4): void =>

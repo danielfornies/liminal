@@ -115,7 +115,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground.
   Fields of chimneys, a gate of welded wrecks under bursting flares, pipe racks, a substation, a cooling tower
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
-  glow green and wells nodding at nothing.
+  glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
+  between two furnaces, and a robot as tall as a house kneels in its own scrap.
+  - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
+    (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
     biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, litter
     and the web of cables between whatever anchors the machines returned.

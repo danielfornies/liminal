@@ -336,18 +336,18 @@ export const statueLooks = {
         metal: ['greasyIron', 'rustDeep', 'wornSteel'],
         plinth: ['worksPlate', 'worksConcrete'],
         cast: 'sootyIron',
-        manners: { stacked: 2, jointed: 1 },
+        manners: { welded: 3, stacked: 1 },
         poses: ['standing', 'bowing', 'bowing', 'coveringEyes', 'crouching', 'reaching', 'walking'],
         plinths: { plain: 1 },
     },
-    // Whoever stood nearest when it went up, eaten by the rain since.
+    // Robots welded out of the scrap by whoever was left, from memory of what a person was.
     gasworks: {
-        stone: ['worksConcrete', 'rustDeep', 'basalt'],
-        metal: ['rustBright', 'rustDeep'],
+        stone: ['rustBright', 'rustDeep', 'sootyIron', 'machineGreen'],
+        metal: ['rustBright', 'rustDeep', 'machineGreen'],
         plinth: ['worksConcrete', 'basalt'],
-        cast: 'worksConcrete',
-        manners: { worn: 3, dripping: 1 },
-        poses: ['coveringEyes', 'coveringEyes', 'crouching', 'mourning', 'walking', 'standing'],
+        cast: 'rustDeep',
+        manners: { welded: 1 },
+        poses: ['standing', 'walking', 'reaching', 'armsOpen', 'coveringEyes', 'mourning', 'bowing'],
         plinths: { plain: 1 },
     },
     // Lay figures from the window displays.

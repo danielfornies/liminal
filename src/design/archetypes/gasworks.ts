@@ -2,15 +2,17 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addCar } from '../../construction/props/car';
+import { drawCubistRobot } from '../../construction/props/cubistRobots';
 import { addPylon } from '../../construction/props/farmProps';
+import { addScrapHeap, wreckPaintOf } from '../../construction/props/junkProps';
 import { addGantryCrane } from '../../construction/props/machineProps';
 import { addTyres, addWires } from '../../construction/props/outdoorProps';
+import { drawPlantMountain, plantMountain } from '../../construction/props/plantMountain';
 import {
     addChimney,
     addFlareStack,
     addProcessColumn,
     addPumpjack,
-    addScrapHeap,
     addStorageTank,
     addTransformer,
     addWarTotem,
@@ -64,7 +66,7 @@ const stackField: Archetype = {
                 }),
             ),
         );
-        finishYard(context, anchors, { cables: 22 });
+        finishYard(context, anchors, { cables: 12 });
     },
 };
 
@@ -109,16 +111,18 @@ const flareYard: Archetype = {
             addCar(
                 context,
                 { ...spot, pose: askew(random, 0.12, 0.05) },
-                random.pick(['rustDeep', 'rustBright', 'sootyIron'] as const),
+                random.chance(0.75) ? wreckPaintOf(context) : 'sootyIron',
                 {
                     model: random.pick(['saloon', 'estate'] as const),
-                    state: 'cast',
+                    state: 'wrecked',
                 },
             ),
         );
         standMachines(context, 2, [1.3, 1.3], (spot) => addWarTotem(context, spot, random.range(3, 4.6)));
-        standMachines(context, 3, [1, 1], (spot) => addTyres(context, anyWay(random, spot.position)));
-        finishYard(context, anchors, { cables: 14, totems: 0 });
+        standMachines(context, 3, [1, 1], (spot) =>
+            context.mesh.withoutRefinement(() => addTyres(context, anyWay(random, spot.position))),
+        );
+        finishYard(context, anchors, { cables: 8, totems: 0 });
     },
 };
 
@@ -160,7 +164,7 @@ const pipeRacks: Archetype = {
                 addStorageTank(context, spot, { radius: 1.9, height: 4.6 }),
             ),
         );
-        finishYard(context, anchors, { cables: 20 });
+        finishYard(context, anchors, { cables: 11 });
     },
 };
 
@@ -186,7 +190,7 @@ const substation: Archetype = {
         }
         anchors.push(...wires.flat());
         addPuddle(context, [random.range(3, size - 3), random.range(3, size - 3)], [1.2, 0.8]);
-        finishYard(context, anchors, { cables: 26, heaps: 1, totems: 0.1 });
+        finishYard(context, anchors, { cables: 14, heaps: 1, totems: 0.1 });
     },
 };
 
@@ -215,7 +219,7 @@ const coolingShell: Archetype = {
                 [random.range(4.5, 11.5), random.range(4.5, 11.5)],
                 [random.range(0.7, 1.5), random.range(0.5, 1.1)],
             );
-        finishYard(context, anchors, { cables: 12, heaps: 1, totems: 0.4 });
+        finishYard(context, anchors, { cables: 7, heaps: 1, totems: 0.4 });
     },
 };
 
@@ -230,8 +234,8 @@ const scrapyard: Archetype = {
         standMachines(context, 3, [4.6, 4.6], (spot) => addScrapHeap(context, spot, random.range(1.9, 2.3)));
         const anchors: Vec3[] = [];
         standMachines(context, 3, [2.2, 4.9], (spot) => {
-            const wreck = random.pick(['rustDeep', 'rustBright', 'machineGreen', 'sootyIron'] as const);
-            addCar(context, { ...spot, pose: askew(random, 0.1, 0.03) }, wreck, { model: 'saloon', state: 'cast' });
+            const wreck = random.chance(0.75) ? wreckPaintOf(context) : 'sootyIron';
+            addCar(context, { ...spot, pose: askew(random, 0.1, 0.03) }, wreck, { model: 'saloon', state: 'wrecked' });
             if (!random.chance(0.6)) return;
 
             const above = {
@@ -239,9 +243,9 @@ const scrapyard: Archetype = {
                 elevation: context.groundHeight(spot.position) + 1.22,
                 pose: askew(random, 0.25, 0.08),
             };
-            addCar(context, above, random.pick(['rustDeep', 'rustBright'] as const), {
+            addCar(context, above, random.chance(0.6) ? wreckPaintOf(context) : 'rustDeep', {
                 model: 'estate',
-                state: 'cast',
+                state: 'wrecked',
             });
         });
         const height = 7.5;
@@ -267,8 +271,10 @@ const scrapyard: Archetype = {
             { position: [size / 2, size / 2], turns: 0 },
             { span: size - 1.6, height, travel: 4.5, tempo: { rate: 0.03, phase: random.next() } },
         );
-        standMachines(context, 5, [1, 1], (spot) => addTyres(context, anyWay(random, spot.position)));
-        finishYard(context, anchors, { cables: 12, totems: 0.6 });
+        standMachines(context, 5, [1, 1], (spot) =>
+            context.mesh.withoutRefinement(() => addTyres(context, anyWay(random, spot.position))),
+        );
+        finishYard(context, anchors, { cables: 7, totems: 0.6 });
     },
 };
 
@@ -296,7 +302,7 @@ const reactorRuin: Archetype = {
                 [random.range(0.5, 0.9), 0.5],
                 { material: 'puddle' },
             );
-        finishYard(context, anchors, { cables: 16, heaps: 0, totems: 0 });
+        finishYard(context, anchors, { cables: 9, heaps: 0, totems: 0 });
     },
 };
 
@@ -323,7 +329,7 @@ const tankFarm: Archetype = {
                 addFlareStack(context, spot, { height: 13, candela: 240, period: 7, phase: random.next() }),
             ),
         ];
-        finishYard(context, anchors, { cables: 18 });
+        finishYard(context, anchors, { cables: 10 });
     },
 };
 
@@ -369,7 +375,7 @@ const wastePools: Archetype = {
                 addProcessColumn(context, spot, { radius: 0.8, height: 12 }),
             ),
         );
-        finishYard(context, anchors, { cables: 14, heaps: 2 });
+        finishYard(context, anchors, { cables: 8, heaps: 2 });
     },
 };
 
@@ -396,7 +402,81 @@ const wellField: Archetype = {
                 [random.range(0.6, 1.5), random.range(0.5, 1)],
                 { material: 'oilSlick' },
             );
-        finishYard(context, anchors, { cables: 10, heaps: 2 });
+        finishYard(context, anchors, { cables: 6, heaps: 2 });
+    },
+};
+
+/**
+ * A mountain of plant standing in the open, works heaped on works, its chimneys going up out of sight. A way goes
+ * round it, and another straight through its foot between two furnaces.
+ */
+const plantPeak: Archetype = {
+    zone: 'gasworks',
+    label: 'Mountain of plant',
+    weight: 1.5,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size, placement } = context;
+        const axis = preferredAxis(context);
+        const middle: Vec2 = [size / 2, size / 2];
+        const half = plantMountain.across / 2;
+        layRingWay(context, 1.9);
+        context.flatten(rectAround(middle, half + 0.2));
+        const anchors: Vec3[] = [];
+        context.withFrame({ position: middle, turns: axis === 'x' ? 1 : 0, decay: 'whole' }, () => {
+            anchors.push(...drawPlantMountain(context).map((point) => context.mesh.toChunk(point)));
+            for (const side of [-1, 1]) {
+                const [near, far] = [side * plantMountain.way.half, side * half];
+                context.addBoxCollider({
+                    x0: Math.min(near, far),
+                    z0: -half,
+                    x1: Math.max(near, far),
+                    z1: half,
+                });
+            }
+        });
+        placement.reserve(rectAround(middle, half + 0.2));
+        finishYard(context, [...anchors, [1, 4.4, random.range(4, 12)], [size - 1, 4.4, random.range(4, 12)]], {
+            cables: 6,
+            heaps: 0,
+            totems: 0,
+        });
+    },
+};
+
+/** A robot as tall as a house, on its knees in the scrap it was welded from, one eye still lit, cables run into its back. */
+const weldedTitan: Archetype = {
+    zone: 'gasworks',
+    label: 'Welded titan',
+    weight: 1.1,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size, placement, mesh } = context;
+        const middle: Vec2 = [size / 2, size / 2];
+        layRingWay(context, 2);
+        const knees = rectAround(middle, 3.9);
+        context.flatten(knees);
+        placement.reserve(knees);
+        const frame = axisFrame(preferredAxis(context));
+        const anchors: Vec3[] = [];
+        const pose = random.pick(['kneeling', 'praying', 'crouching'] as const);
+        const facing: PropPlacement = { position: middle, turns: frame.facingAlong(random.pick([-1, 1] as const)) };
+        const plate = random.pick([wreckPaintOf(context), 'rustDeep', 'machineGreen'] as const);
+        context.withFrame({ ...facing, decay: 'whole' }, () => {
+            mesh.withFrame({ position: [0, 0.6], turns: 0, pose: { scale: 6 } }, () =>
+                drawCubistRobot(mesh, { plate, iron: 'sootyIron', eye: 'sodiumLamp' }, pose, random.pick([-1, 1])),
+            );
+            for (const x of [-1.5, 0, 1.4]) anchors.push(mesh.toChunk([x, 5.4, -1.2]));
+            context.addBoxCollider({ x0: -2.6, z0: -3.4, x1: 2.6, z1: 3.4 });
+        });
+        for (const [x, z] of [
+            [2.9, 2.9],
+            [size - 2.9, 2.9],
+            [2.9, size - 2.9],
+            [size - 2.9, size - 2.9],
+        ])
+            anchors.push([x, random.range(4, 6), z]);
+        finishYard(context, anchors, { cables: 12, heaps: 3, totems: 0 });
     },
 };
 
@@ -411,4 +491,6 @@ export const gasworksArchetypes = {
     tankFarm,
     wastePools,
     wellField,
+    plantPeak,
+    weldedTitan,
 } satisfies Record<string, Archetype>;

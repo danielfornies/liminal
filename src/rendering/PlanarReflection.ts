@@ -16,6 +16,7 @@ import {
     WebGLCoordinateSystem,
 } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
+import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { ScenePass } from './ShaderWarmer';
 import { withoutSunShadows } from './sunShadows';
@@ -25,11 +26,17 @@ const clipBias = 0.003;
 
 /**
  * What the floor's mirror leaves out, so it costs a fraction of the view. It drops whatever lies past the
- * next room or two (`reachMeters` to its nearest point), and lit things too small for their distance to show
+ * next room or two (`reachMeters` to its nearest point, along the ground), and lit things too small for their distance to show
  * in a floor that blurs them (a radius under `smallestShare` of it). The hazed sky shows in their place,
  * much as they would have, and lamps keep their reflections however small.
  */
 const reflectionCut = { reachMeters: 32, smallestShare: 0.025 } as const;
+
+/** How far a mirror of full strength would reach: a faint one, as in a yard's puddles, shows only what is near. */
+const reachAtFullStrength = 36;
+
+/** How far a chunk's corners lie from its middle, in metres: no batch of it stands out farther. */
+const chunkReach = worldConfig.chunkSize * Math.SQRT1_2;
 
 /** Whether a mesh too small for its distance may go: an opaque lit surface, rather than a lamp or glass. */
 const mayGoWhenSmall = ({ material }: Mesh): boolean =>
@@ -161,6 +168,8 @@ export class PlanarReflection {
      */
     private leaveOutDistant(scene: Scene): void {
         const eye = this.mirrorCamera.position;
+        const { reachMeters, smallestShare } = reflectionCut;
+        const farthest = Math.min(reachMeters, reachAtFullStrength * this.shared.u_reflectionIntensity.value);
         scene.traverseVisible((object) => {
             if (!(object instanceof Mesh) || !object.frustumCulled || object instanceof InstancedMesh) return;
 
@@ -168,9 +177,12 @@ export class PlanarReflection {
             if (!sphere) return;
 
             this.bounds.copy(sphere).applyMatrix4(object.matrixWorld);
-            const distance = Math.max(0, this.bounds.center.distanceTo(eye) - this.bounds.radius);
-            const tooSmall = this.bounds.radius < distance * reflectionCut.smallestShare && mayGoWhenSmall(object);
-            if (distance <= reflectionCut.reachMeters && !tooSmall) return;
+            const { center, radius } = this.bounds;
+            // Along the ground: the sphere round a batch as tall as a chimney reaches far past the chunk it stands on.
+            const reach = Math.min(radius, chunkReach);
+            const distance = Math.max(0, Math.hypot(center.x - eye.x, center.z - eye.z) - reach);
+            const tooSmall = radius < distance * smallestShare && mayGoWhenSmall(object);
+            if (distance <= farthest && !tooSmall) return;
 
             object.visible = false;
             this.leftOut.push(object);

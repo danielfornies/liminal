@@ -296,6 +296,9 @@ const loftOf = (model: CarModel, drape: Drape, warp: Warp = straight): Loft => {
     return loft;
 };
 
+/** Where a point of the skin lies on a textured paint, which runs along the car and over it, in metres a repeat. */
+const skinUv = ([x, y, z]: Vec3): Vec2 => [z / 1.7, (y + Math.abs(x)) / 1.7];
+
 /** Draws a lofted skin, paint and glass, closing its two ends. */
 const drawLoft = (mesh: MeshBatcher, body: Body, loft: Loft, paint: MaterialKey, glass: MaterialKey) => {
     const { stations, sections, normals } = loft;
@@ -307,10 +310,12 @@ const drawLoft = (mesh: MeshBatcher, body: Body, loft: Loft, paint: MaterialKey,
             // The left half mirrors the right: its band starts at the mirrored point.
             const point = j < count / 2 ? j : count - 1 - j;
             const material = bandOf(body, middle, point) === 'glass' ? glass : paint;
+            const corners = [sections[s][j], sections[s][k], sections[s + 1][k], sections[s + 1][j]] as const;
             mesh.smoothQuad(
                 material,
-                [sections[s][j], sections[s][k], sections[s + 1][k], sections[s + 1][j]],
+                [...corners],
                 [normals[s][j], normals[s][k], normals[s + 1][k], normals[s + 1][j]],
+                [skinUv(corners[0]), skinUv(corners[1]), skinUv(corners[2]), skinUv(corners[3])],
             );
         }
     }
@@ -606,10 +611,10 @@ const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: 
 };
 
 /**
- * How a car is found: `parked` as its owner left it, `covered` under a dust sheet, or `cast` whole in one
- * material, glass and tyres and all, like a statue of a car.
+ * How a car is found: `parked` as its owner left it, `covered` under a dust sheet, `cast` whole in one
+ * material, glass and tyres and all, like a statue of a car, or `wrecked`, its glass gone and its trim rusted.
  */
-export type CarState = 'parked' | 'covered' | 'cast';
+export type CarState = 'parked' | 'covered' | 'cast' | 'wrecked';
 
 /**
  * What a dream makes of a car: the car itself, `stretched` into a limousine that goes on too long,
@@ -635,8 +640,9 @@ const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpe
                 drawWheel(mesh, [side * 0.83, wheelRadius, stretchedZ(z, stretch)], side, 'rubber', 'rubber');
         return;
     }
-    const plain = state === 'cast';
-    drawLoft(mesh, body, loftOf(model, null, warp), paint, plain ? paint : 'carGlass');
+    const plain = state === 'cast' || state === 'wrecked';
+    const glass = { parked: 'carGlass', cast: paint, wrecked: 'greasyIron' } as const;
+    drawLoft(mesh, body, loftOf(model, null, warp), paint, glass[state]);
     if (warp.melt) {
         // The trim has run with the paint; only the wheels at the end still standing keep their shape.
         for (const side of [-1, 1])
@@ -655,8 +661,9 @@ const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpe
         [0.8, 0.31, stretchedZ(1.95, stretch)],
         ['top'],
     );
-    for (const side of [-1, 1]) drawFlank(mesh, paint, side, body, plain, stretch, model === 'twin');
-    drawEnds(mesh, paint, plain, model, stretch);
+    const trim = state === 'wrecked' ? 'sootyIron' : paint;
+    for (const side of [-1, 1]) drawFlank(mesh, trim, side, body, plain, stretch, model === 'twin');
+    drawEnds(mesh, trim, plain, model, stretch);
 };
 
 /** Which of a car's doors: the long front door, or the one behind it. */

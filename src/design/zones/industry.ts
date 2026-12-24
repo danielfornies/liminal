@@ -66,7 +66,7 @@ export const industryZones = {
         enclosure: 'outdoor',
         ceilingHeight: 10,
         wainscotHeight: 2.4,
-        form: { edgeRadius: 0.03 },
+        form: { edgeRadius: 0.03, facade: 'plant' },
         materials: {
             floor: 'slagGround',
             ceiling: 'worksSheeting',
@@ -87,7 +87,7 @@ export const industryZones = {
         edges: { open: 0.62, wide: 0.22, wall: 0.16 },
         footsteps: 'gravel',
         soundscape: {
-            beds: { machines: 0.4, fire: 0.35, wind: 0.5, drone: 0.4, rain: 0.6 },
+            beds: { machines: 0.12, fire: 0.3, wind: 0.55, drone: 0.6, rain: 0.6 },
             reverb: 0.25,
             eventsPerMinute: 2,
         },
@@ -99,7 +99,7 @@ export const industryZones = {
             environment: { intensity: 0.07 },
             exposure: 1.05,
             darkness: 0.35,
-            reflection: { intensity: 0.4 },
+            reflection: { intensity: 0 },
             grade: {
                 tint: [1.04, 1, 0.88],
                 shade: [1, 0.92, 0.76],

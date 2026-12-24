@@ -2,13 +2,16 @@ import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { corrugatedTexture } from '../textures/cityTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
-import { rivetedPlateTexture, waterStainedConcreteTexture } from '../textures/megaTextures';
+import { peelingPaintTexture, rivetedPlateTexture, waterStainedConcreteTexture } from '../textures/megaTextures';
 import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** Cinders and spilt oil trodden into dead earth, painted again for the fringe it lays over the ground beside it. */
 const slagGroundMeters: Vec2 = [4, 4];
 const slagGroundSurface = () =>
     photoGroundTexture({ seed: 9401, color: hex('#2f2c28'), meters: slagGroundMeters, ground: 'gravel', patch: 2.2 });
+
+/** How much old paint one repeat covers. */
+const wreckMeters: Vec2 = [1.7, 1.7];
 
 const textures = {
     slagGround: recipe(slagGroundSurface),
@@ -34,6 +37,10 @@ const textures = {
         roughnessRange: [0.7, 0.95],
         grime: 0.95,
     }),
+    wreckTeal: recipe(() => peelingPaintTexture({ seed: 9411, paint: hex('#3f5b56') })),
+    wreckOchre: recipe(() => peelingPaintTexture({ seed: 9412, paint: hex('#7d5f2c') })),
+    wreckBone: recipe(() => peelingPaintTexture({ seed: 9413, paint: hex('#837b69') })),
+    wreckOxblood: recipe(() => peelingPaintTexture({ seed: 9414, paint: hex('#61291f') })),
     worksSheeting: recipe(() => corrugatedTexture({ seed: 9407, color: hex('#544b41'), rust: 0.8, ridges: 12 })),
 };
 
@@ -71,6 +78,11 @@ export const industryMaterials = {
     /** Brick black with a century of soot. */
     worksBrick: { kind: 'standard', textures: textures.worksBrick, repeatMeters: [1, 1.2] },
     worksSheeting: { kind: 'standard', textures: textures.worksSheeting, repeatMeters: [1.8, 1.8], metalness: 0.25 },
+    /** What cars, drums and torn plates still wear of their paint, the rust come through most of it. */
+    wreckTeal: { kind: 'standard', textures: textures.wreckTeal, repeatMeters: wreckMeters, metalness: 0.15 },
+    wreckOchre: { kind: 'standard', textures: textures.wreckOchre, repeatMeters: wreckMeters, metalness: 0.15 },
+    wreckBone: { kind: 'standard', textures: textures.wreckBone, repeatMeters: wreckMeters, metalness: 0.15 },
+    wreckOxblood: { kind: 'standard', textures: textures.wreckOxblood, repeatMeters: wreckMeters, metalness: 0.15 },
     /** Cast iron black with grease, and the same worn bright where it runs. */
     greasyIron: plain('#1f1d1b', 0.38, 0.6),
     oilSlick: plain('#0a0908', 0.06),

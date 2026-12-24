@@ -535,7 +535,8 @@ its plinth, and its manner, the trade of whoever carved it (`StatueManner`):
   and with a wing broken off in hell on earth, rigid and kingly in the amber halls, blown smooth in the desert and
   the abandoned park, bound in the catacombs and the alleys, dripping in the caves and sewers, gouged out of a log
   in the saunas and fields, barked and rooted in the forest, half freed from its block in the canyons, cut in planes
-  in the concrete halls, stacked of blocks in the megastructure and the works, built of cubes in the arcade, jointed in the
+  in the concrete halls, stacked of blocks in the megastructure, welded into deformed cubist robots in the works and
+  its yards, built of cubes in the arcade, jointed in the
   furniture store, the car park, the megablocks and the fair under the roof, and faceless in the Tiled Dream and
   the clubs.
 - **Plain, in character**: divers by the night pools, porters in the hotel, clowns at the night fair, workers in the

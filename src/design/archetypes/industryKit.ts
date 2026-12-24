@@ -3,12 +3,14 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/ed
 import { addCableWeb } from '../../construction/elements/cables';
 import { addGlow } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
+import { addScrapHeap, drawJunk, strewn, wreckPaintOf } from '../../construction/props/junkProps';
 import { addRam, drawGreatFan } from '../../construction/props/machineProps';
 import { addDrum } from '../../construction/props/outdoorProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addSwitchgear, addVessel } from '../../construction/props/worksProps';
-import { addScrapHeap, addWarTotem } from '../../construction/props/yardProps';
+import { addWarTotem } from '../../construction/props/yardProps';
 import { edgeOpeningTop } from '../../construction/walls';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -250,21 +252,25 @@ const strewYard = (context: ChunkContext): void => {
         const material = random.pick(['oilSlick', 'puddle', 'puddle', 'toxicSludge'] as const);
         if (onGround(at, 2.6)) addPuddle(context, at, radii, { material, height: 0.006 + spill * 0.001 });
     }
-    for (let scrap = 0; scrap < 46; scrap++) {
+    const paint = wreckPaintOf(context);
+    for (let scrap = 0; scrap < 36; scrap++) {
         const at = somewhere();
         if (!onGround(at, 0.8)) continue;
 
         const [x, z] = at;
         const y = context.groundHeight(at);
-        const metal = random.pick(['rustDeep', 'sootyIron', 'worksConcrete', 'greasyIron', 'rustBright'] as const);
+        const metal = random.pick<MaterialKey>(['rustDeep', 'sootyIron', paint, paint, 'greasyIron', 'rustBright']);
         const lying: Vec3 = [random.range(-0.12, 0.12), random.range(0, Math.PI), random.range(-0.12, 0.12)];
         const kind = random.next();
         if (kind < 0.35)
             mesh.orientedBox(metal, [x, y + 0.02, z], [random.range(0.3, 1.1), 0.03, random.range(0.2, 0.8)], lying);
-        else if (kind < 0.6) mesh.orientedBox(metal, [x, y + 0.04, z], [random.range(0.6, 2.2), 0.08, 0.08], lying);
-        else {
+        else if (kind < 0.5) mesh.orientedBox(metal, [x, y + 0.04, z], [random.range(0.6, 2.2), 0.08, 0.08], lying);
+        else if (kind < 0.72) {
+            const pose = { yaw: lying[1], pitch: lying[0], roll: lying[2] };
+            drawJunk(context, { position: at, turns: 0, pose }, random.weighted(strewn), y - 0.03);
+        } else {
             const lump: Vec3 = [random.range(0.1, 0.4), 0.14, random.range(0.1, 0.35)];
-            mesh.orientedBox('worksConcrete', [x, y + 0.03, z], lump, lying);
+            mesh.orientedBox('sootyIron', [x, y + 0.03, z], lump, lying);
         }
     }
 };
@@ -308,7 +314,7 @@ export const finishYard = (
     if (random.chance(totems))
         standMachines(context, 1, [1.4, 1.4], (placement) => addWarTotem(context, placement, random.range(2.8, 4.2)));
     standMachines(context, random.integer(1, 4), [0.8, 0.8], (placement) =>
-        addDrum(context, anyWay(random, placement.position)),
+        context.mesh.withoutRefinement(() => addDrum(context, anyWay(random, placement.position))),
     );
     strewYard(context);
     addCableWeb(context, anchors, cables, { lowest: 3.6 });

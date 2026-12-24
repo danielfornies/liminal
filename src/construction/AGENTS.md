@@ -201,6 +201,10 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
 - `props/cubistFigures.ts`: people cut with a saw, all planes and sharp edges, a face seen from the front and the
   side at once. They are flat blocks, not sculptures, since surface nets round every edge. Draw them in
   `sawnStone`, whose grain is too faint to blur the planes.
+- `props/cubistRobots.ts`: robots welded in planes out of scrap, no limb the match of its fellow, one eye still lit.
+  They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
+- `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
+  cars, gears, springs. All of a chunk's junk and wrecks wear one old paint (`wreckPaintOf`), so they are one draw.
 - `props/statueManners.ts`: the manners each place carves its people in, from hooded to stacked of blocks
   (`design/AGENTS.md` § Each place's own statues). `drawMannered` draws one, and `addLocalFigure` stands a person of the
   place in a room.
@@ -265,6 +269,13 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   built from Berlin to Pripyat. Every bay is one width: a room's window, a kitchen's pair, a stack of balconies or a
   stair with its door at the foot. The wall itself is the panel, tarred joints drawn on it, or floor slabs showing
   between brick, so a front costs few triangles.
+
+- `plant` (the burning yards): never a wall, but the face of a mountain of plant (`plantFacades.ts`). Furnace doors,
+  manifolds and shutters stand at a body's height. Over them decks carry vessels, ducts, hoppers and tanks, tier on
+  tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Afar, a
+  stand-in draws the same heap's outline (`plantSteps`). Over `nearHeight` it is drawn coarser and without rails.
+  `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
+  (`props/plantMountain.ts`).
 
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
