@@ -1700,8 +1700,9 @@ const oddities = {
     doorToNowhere: { weight: (context) => (context.waterFloors.length ? 4 : 2.6), place: doorToNowhere },
     stairToNowhere: { weight: (context) => (headroom(context) > 4.5 ? 1.6 : 0), place: stairToNowhere },
     floatingThing: {
-        // Heaven and the hell over it are airy enough: what floats there is their own, and rare.
-        weight: ({ info }) => (['meadow', 'skyway', 'fallenSky'].includes(info.record.zone) ? 0 : 1.8),
+        // Heaven and the hell over it are airy enough: what floats there is their own, but at the end of a dead end.
+        weight: ({ info: { record } }) =>
+            !record.deadEnd && ['meadow', 'skyway', 'fallenSky'].includes(record.zone) ? 0 : 1.8,
         place: floatingThing,
     },
     impossibleSky: { weight: (context) => (isIndoor(context) ? 2.2 : 0), place: impossibleSky },
