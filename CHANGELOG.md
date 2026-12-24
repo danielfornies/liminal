@@ -2,6 +2,21 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 16:57
+
+Ten places that used to be mostly plain rooms now each hide one that is not. You may open an ordinary door and find:
+
+- in the hotel, a well of numbered doors going up floor after floor, with a caged lift that stopped on the way;
+- in the offices, rings of desks round a glass box on a stem, where an empty chair looks down over every shoulder;
+- in the school, a planetarium with its projector still running;
+- in the saunas, seats climbing in the round from one great stove;
+- in the furniture store, furnished rooms stacked like a doll's house, every lamp on and no stairs;
+- in the service corridors, an air shaft with a fan as wide as the room turning in it;
+- in the gallery, a line of giant empty frames to walk through, each tilted further than the last;
+- in the arcade, a pinball table you walk about on;
+- in the palace, a chess game left unfinished, its pieces taller than you;
+- in the car park, a tower of cars parked in rings up into the dark.
+
 ## 24 December 2026, 16:15
 
 - The burning yards are no longer ringed by plain walls. Whole mountains of plant heap up round you: tanks, furnaces, stairs and pipes on every side, with chimneys that climb until you lose sight of them.
