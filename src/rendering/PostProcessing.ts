@@ -16,7 +16,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion } from './AmbientOcclusion';
 import { CloudSea } from './CloudSea';
-import { distanceBlur } from './DistanceBlur';
+import { distanceBlur, softeningReach } from './DistanceBlur';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
 import type { QualityPreset } from './quality';
@@ -115,8 +115,9 @@ export class PostProcessing {
         const display = convertToTexture(
             renderOutput(vec4(adapted.rgb.add(glare.rgb), 1), this.renderer.toneMapping, SRGBColorSpace),
         );
-        const distant = distanceBlur(display, depth, this.camera);
-        return filmGrade(display, depth, distant, this.camera, this.grade);
+        const reach = softeningReach(this.eye.nearness);
+        const distant = distanceBlur(display, depth, this.camera, reach);
+        return filmGrade(display, depth, distant, reach, this.camera, this.grade);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
@@ -142,7 +143,7 @@ export class PostProcessing {
     render(settings: GradeSettings): void {
         const deltaTime = this.lastSeconds === null ? 0 : settings.seconds - this.lastSeconds;
         this.lastSeconds = settings.seconds;
-        this.eye.update(this.renderer, this.scenePass.getTexture('output'), deltaTime);
+        this.eye.update(this.renderer, this.scenePass.getTexture('output'), this.depth, this.camera, deltaTime);
         this.clouds.update();
         const { grade } = this;
         grade.seconds.value = settings.seconds;

@@ -2,6 +2,8 @@ import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import {
     Fn,
     float,
+    max,
+    min,
     perspectiveDepthToViewZ,
     reference,
     rtt,
@@ -29,6 +31,12 @@ export const distanceBlurConfig = {
     end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize,
     strength: 0.92,
     spreadTexels: 2.1,
+    /**
+     * Eyes on something near see what lies past it blurred: the softening then starts this many times further
+     * off than what they rest on, and is full sooner after. Eyes on anything further than `start` over this
+     * leave the distance as it is.
+     */
+    behindFocus: 2,
 } as const;
 
 /** The blurred copy is drawn at this fraction of the screen's width and height. */
@@ -39,20 +47,37 @@ export const viewDistanceOf = (depth: Node<'float'>, camera: PerspectiveCamera):
     perspectiveDepthToViewZ(depth, reference('near', 'float', camera), reference('far', 'float', camera)).negate();
 
 /**
+ * How far the softening of the distance is drawn in, from 1, at rest, down towards 0 for eyes on something at
+ * the end of the nose.
+ * @param nearness One over the metres to what the eyes rest on (see `EyeAdaptation`).
+ */
+export const softeningReach = (nearness: Node<'float'>): Node<'float'> =>
+    min(1, float(distanceBlurConfig.behindFocus / distanceBlurConfig.start).div(max(nearness, 1e-3)));
+
+/**
+ * How soft a thing `metres` off is, from 0 to 1, with the softening drawn in to `reach`. The stretch it grows
+ * over shortens by the square, as an eye loses the room behind a thing the faster the nearer the thing is.
+ */
+export const softnessAt = (metres: Node<'float'>, reach: Node<'float'>): Node<'float'> => {
+    const { start, end } = distanceBlurConfig;
+    return smoothstep(0, reach.mul(reach).mul(end - start), metres.sub(reach.mul(start)));
+};
+
+/**
  * Blurs what is far from the eye into a soft, dreamlike haze, cheaply: a quarter-size copy of the far
  * part of the view, each pixel weighted by how far off it is and the weights in alpha, so near things
  * never smear into the far ones round them, then blurred. The film grade mixes it in by each pixel's
  * distance (see {@link distanceBlurConfig}).
  */
-export const distanceBlur = (view: TextureNode, depth: TextureNode, camera: PerspectiveCamera): TextureNode => {
+export const distanceBlur = (
+    view: TextureNode,
+    depth: TextureNode,
+    camera: PerspectiveCamera,
+    reach: Node<'float'>,
+): TextureNode => {
     const farness = (at: Node<'vec2'>) => {
         const sampled = depth.sample(at).level(float(0)).r;
-        const metres = viewDistanceOf(sampled, camera);
-        return select(
-            sampled.greaterThanEqual(1),
-            float(1),
-            smoothstep(distanceBlurConfig.start, distanceBlurConfig.end, metres),
-        );
+        return select(sampled.greaterThanEqual(1), float(1), softnessAt(viewDistanceOf(sampled, camera), reach));
     };
     const reduced = Fn(() => {
         const sum = vec4(0).toVar();

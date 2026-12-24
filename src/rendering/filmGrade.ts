@@ -24,7 +24,7 @@ import {
 } from 'three/tsl';
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
-import { distanceBlurConfig, viewDistanceOf } from './DistanceBlur';
+import { distanceBlurConfig, softnessAt, viewDistanceOf } from './DistanceBlur';
 
 /**
  * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
@@ -167,13 +167,14 @@ const printed = (colour: Node<'vec3'>, seconds: Node<'float'>, texel: Node<'floa
 
 /**
  * The film grade over the tone-mapped `view`: soft focus, fringes, heat shimmer, the distance melting
- * into `distant` (see `distanceBlur`), glow, the place's tint and shade, dread, a faded print, grain and
- * a dithered posterise.
+ * into `distant` (see `distanceBlur`) from as near as `reach` draws it in, glow, the place's tint and shade,
+ * dread, a faded print, grain and a dithered posterise.
  */
 export const filmGrade = (
     view: TextureNode,
     depth: TextureNode,
     distant: TextureNode,
+    reach: Node<'float'>,
     camera: PerspectiveCamera,
     settings: GradeUniforms,
 ): Node<'vec4'> =>
@@ -199,12 +200,14 @@ export const filmGrade = (
         colour.addAssign(softChroma.sub(sharpChroma).mul(dream.chromaBleed));
 
         // The distance melts into a soft haze: far things blur, the further the more, into the far things
-        // round them. The sky stays sharp.
+        // round them. The sky stays sharp, but for eyes on something near.
         const far = distant.sample(at).level(float(0));
         const sceneDepth = depth.sample(at).level(float(0)).r;
-        const melt = smoothstep(distanceBlurConfig.start, distanceBlurConfig.end, viewDistanceOf(sceneDepth, camera))
+        const melt = sceneDepth
+            .lessThan(1)
+            .select(softnessAt(viewDistanceOf(sceneDepth, camera), reach), reach.oneMinus())
             .mul(distanceBlurConfig.strength)
-            .mul(sceneDepth.lessThan(1).and(far.a.greaterThan(1e-3)).select(1, 0));
+            .mul(far.a.greaterThan(1e-3).select(1, 0));
         colour.assign(mix(colour, far.rgb.div(max(far.a, 1e-3)), melt));
 
         // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air

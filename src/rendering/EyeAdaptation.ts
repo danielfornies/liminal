@@ -1,4 +1,5 @@
 import {
+    cos,
     exp,
     Fn,
     float,
@@ -10,8 +11,11 @@ import {
     min,
     mix,
     pow,
+    reference,
     select,
+    sin,
     smoothstep,
+    sqrt,
     texture,
     textureLoad,
     uniform,
@@ -20,16 +24,19 @@ import {
     vec4,
 } from 'three/tsl';
 import {
+    type DepthTexture,
     HalfFloatType,
     MeshBasicNodeMaterial,
     NearestFilter,
     type Node,
+    type PerspectiveCamera,
     QuadMesh,
     RenderTarget,
     type Texture,
     type WebGPURenderer,
 } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import { viewDistanceOf } from './DistanceBlur';
 
 /**
  * How the eye copes with glare and with the dark. Each place sets its own exposure; where the view is
@@ -56,6 +63,23 @@ export const eyeConfig = {
     opening: 0.7,
 } as const;
 
+/**
+ * How the eye focuses. It rests on the nearest thing in a small disc in the middle of the view, `radius` of the
+ * picture's height across each way, and what lies well past that blurs (`behindFocus` in `DistanceBlur.ts`). It
+ * looks past what fills little of the disc, such as a railing or a leaf, to the view behind.
+ * It settles on something near less quickly than it lets go, so a pillar passed at a turn of the head hardly
+ * stirs the view, and looking up from a thing clears the room at once.
+ */
+export const focusConfig = {
+    radius: 0.08,
+    samples: 32,
+    /** The share of the disc a thing fills when the eye begins to rest on it, and when it does so wholly. */
+    filling: [0.25, 0.5],
+    /** How fast the eye settles on something nearer, and on something further off, per second. */
+    settling: 2.5,
+    releasing: 5,
+} as const;
+
 /** The meter's grid: the view is metered in this many cells a side, each from a 4×4 grid of samples. */
 const cells = 16;
 
@@ -72,7 +96,8 @@ const luminanceOf = (colour: Node<'vec4'>) => colour.r.mul(0.2126).add(colour.g.
 /**
  * Meters the HDR view and stops it down where it is glaring (see {@link eyeConfig}), all on the GPU: the
  * view is metered into a small grid, the grid averaged into one texel that eases towards it frame by
- * frame, and that texel scales the view. It meters the frame before, which the eye's easing hides.
+ * frame, and that texel scales the view. The same texel holds how near the thing the eye rests on is (see
+ * {@link focusConfig}). Both are read from the frame before, which the eye's easing hides.
  */
 export class EyeAdaptation {
     private readonly meter = smallTarget(cells);
@@ -102,6 +127,11 @@ export class EyeAdaptation {
         return select(seen.greaterThan(eyeConfig.comfort), closed, opened);
     }
 
+    /** One over the metres to what the eye is focused on, near 0 for the sky. */
+    get nearness(): Node<'float'> {
+        return textureLoad(this.adaptedTexel, ivec2(0, 0)).g;
+    }
+
     /**
      * Each cell's mean luminance, weighted towards the middle of the view as a camera's meter is, with the
      * weights' sum alongside so the cells can be averaged in turn. A plain mean, not a mean of logarithms:
@@ -126,8 +156,46 @@ export class EyeAdaptation {
         })();
     }
 
-    /** The logarithm of the view's mean luminance, eased from the last frame's at the eye's pace. */
-    private adapting(): Node<'vec4'> {
+    /**
+     * One over the metres to what the eye rests on: the nearest thing in the disc where it fills enough of it,
+     * and whatever lies round that where it does not.
+     */
+    private nearnessOf(depth: DepthTexture, camera: PerspectiveCamera): Node<'float'> {
+        const source = texture(depth);
+        const { radius, samples, filling } = focusConfig;
+        const nearnessAt = (i: Node<'int'>) => {
+            const angle = float(i).mul(2.3999);
+            const distance = sqrt(float(i).add(0.5).div(samples)).mul(radius);
+            const offset = vec2(cos(angle).div(reference('aspect', 'float', camera)), sin(angle)).mul(distance);
+            const seen = source.sample(offset.add(0.5)).level(float(0)).r;
+            return select(seen.greaterThanEqual(1), float(0), float(1).div(viewDistanceOf(seen, camera)));
+        };
+        const nearest = float(1e-3).toVar();
+        namedLoop('look', { start: 0, end: samples }, (i) => {
+            nearest.assign(max(nearest, nearnessAt(i)));
+        });
+        // The sum of the nearnesses, and their count, for the nearest thing and for the rest.
+        const thing = vec2(0).toVar();
+        const rest = vec2(0).toVar();
+        namedLoop('part', { start: 0, end: samples }, (i) => {
+            const nearness = nearnessAt(i).toVar();
+            const belongs = smoothstep(0.4, 0.7, nearness.div(nearest)).toVar();
+            thing.addAssign(vec2(nearness, 1).mul(belongs));
+            rest.addAssign(vec2(nearness, 1).mul(belongs.oneMinus()));
+        });
+        const share = smoothstep(filling[0], filling[1], thing.y.div(samples));
+        return mix(rest.x.div(max(rest.y, 1e-3)), thing.x.div(max(thing.y, 1e-3)), share);
+    }
+
+    /** `measured` eased from what the last frame held, at `rising` or `falling` per second. */
+    private eased(previous: Node<'float'>, measured: Node<'float'>, rising: number, falling: number): Node<'float'> {
+        const rate = select(measured.greaterThan(previous), rising, falling);
+        const blend = mix(float(1).sub(exp(rate.negate().mul(this.deltaTime))), float(1), this.first);
+        return mix(previous, measured, blend);
+    }
+
+    /** The logarithm of the view's mean luminance, and the eye's nearness, eased from the last frame's at its pace. */
+    private adapting(depth: DepthTexture, camera: PerspectiveCamera): Node<'vec4'> {
         return Fn(() => {
             const total = float(0).toVar();
             const weights = float(0).toVar();
@@ -139,18 +207,24 @@ export class EyeAdaptation {
                 });
             });
             const measured = log(total.div(max(weights, 1e-3)).add(1e-4));
-            const previous = textureLoad(this.previousTexel, ivec2(int(0), int(0))).r;
-            const rate = select(measured.greaterThan(previous), eyeConfig.closing, eyeConfig.opening);
-            const blend = mix(float(1).sub(exp(rate.negate().mul(this.deltaTime))), float(1), this.first);
-            return vec4(mix(previous, measured, blend), 0, 0, 1);
+            const previous = textureLoad(this.previousTexel, ivec2(int(0), int(0)));
+            const light = this.eased(previous.r, measured, eyeConfig.closing, eyeConfig.opening);
+            const nearness = this.nearnessOf(depth, camera);
+            return vec4(light, this.eased(previous.g, nearness, focusConfig.settling, focusConfig.releasing), 0, 1);
         })();
     }
 
-    /** Meters `scene` and eases the eye towards it over `deltaTime` seconds. */
-    update(renderer: WebGPURenderer, scene: Texture, deltaTime: number): void {
+    /** Eases the eye over `deltaTime` seconds towards how bright `scene` is and how far off `depth` shows it. */
+    update(
+        renderer: WebGPURenderer,
+        scene: Texture,
+        depth: DepthTexture,
+        camera: PerspectiveCamera,
+        deltaTime: number,
+    ): void {
         if (this.meterMaterial.fragmentNode === null) {
             this.meterMaterial.fragmentNode = this.meterOf(scene);
-            this.adaptMaterial.fragmentNode = this.adapting();
+            this.adaptMaterial.fragmentNode = this.adapting(depth, camera);
         }
 
         const target = renderer.getRenderTarget();

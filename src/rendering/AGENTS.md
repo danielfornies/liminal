@@ -8,9 +8,9 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
-| `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
+| `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
-| `DistanceBlur.ts` | The far distance melting into a soft blur |
+| `DistanceBlur.ts` | The far distance melting into a soft blur, which draws in behind whatever near thing the eyes rest on |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
@@ -201,6 +201,13 @@ The distance melts into a soft blur, the further the more (`distanceBlurConfig` 
 quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing
 near ever smears into the far. The film grade then mixes it in by depth. The sky stays sharp, so stars keep
 their points.
+
+Eyes resting on something near see what lies well past it blurred, the sky as well. The eye's one texel also
+eases towards how near the thing in the middle of the view is (`focusConfig` in `EyeAdaptation.ts`), and the same
+blur draws in towards the player by that much (`behindFocus` in `DistanceBlur.ts`):
+
+- it adds no pass of its own, and leaves the view as it is for eyes on anything more than about 5 m off;
+- the eye looks past what fills little of the middle, such as a railing or a leaf, so a vista stays clear.
 
 The blur is nearly full by the rim of the built chunks, so a room built there, and the stand-in giving way
 to it, come in already soft rather than all at once. Past the built chunks, rough stand-ins carry the world
