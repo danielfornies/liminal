@@ -46,7 +46,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
-| `huntingBeasts.ts` | The wolf and the goat that hunt: how they come on, stop when stared at, turn to stone and catch the player |
+| `huntingBeasts.ts` | The wolf and the goat that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, and what it costs to be caught |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
@@ -844,17 +844,17 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
   more often a wolf with red eyes;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
-- in the forest and the snow a stone wolf you walked past comes growling after you, and in hell a stone goat, chanting
-  (§ The beasts that hunt).
+- in the forest and the snow a stone wolf you walked past comes growling after you, and in hell a goat comes
+  from rooms away and never stops (§ The beasts that hunt).
 
-Nothing ever happens, save that those two can reach you, and even that leaves no mark.
+Nothing ever happens, save that the last three can reach you. The dark leaves no mark. The beasts drag you off.
 
 None of it begins while the player is in a refuge, a cabin that still keeps the weather out (`world/Shelter.ts`).
 Nothing knocks there and no statue moves.
 
 Save for the wolf and the goat, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
-the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf and the goat six each. The save counts them (`unease`).
+the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf six. The goat has no limit. The save counts them (`unease`).
 The dark counts once it has come `near`. One turned back before that was hardly noticed, and counts only after
 `uneaseConfig.dark.unnoticed` of them.
 
@@ -888,16 +888,16 @@ it take the statue (§ The dark takes the statue).
 
 ### The beasts that hunt
 
-A stone wolf or goat the player has walked past wakes behind their back and comes slowly after them (`huntingBeasts.ts`,
-tuned in `huntConfig`; played out by `world/BeastHunt.ts`). No other stone comes after the player. One
-hunts at a time. What sets one apart from the other is in `beasts`, and the stone a statue is cut from says which it is
-(`beastOf`).
+Two beasts come after the player: a stone wolf in the forest and the snow, and a goat in hell (`huntingBeasts.ts`,
+played out by `world/BeastHunt.ts`). One hunts at a time. What sets one apart from the other is in `beasts`.
+
+**The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
 - **It sleeps** until they have seen it from near and left it out of view (`wakes`), so no stare harms or wakes one that
-  stands in its place. The first of each kind they pass in a world always wakes, and some of those after it. Any mood will do.
+  stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
 - **Its place stands empty** while it hunts (`world/StandingBeasts.ts`). Those that may wake are the wolves `addCutWolf`
-  stands in the forest and the winter, a kill's among them, never one stopped in a leap, and the goats `addCutGoat`
-  stands in hell (`ChunkContext.standBeast`).
+  stands in the forest and the winter, a kill's among them, never one stopped in a leap
+  (`ChunkContext.standBeast`).
 - **Look away**, and it stalks nearer, faster than they walk and slower than they run. Far off and unseen it keeps up
   with a run too (`arriving`), so running wins room, not safety.
 - **Stare at it**, and it slows until it stops in the middle of a step. It still covers ground as it slows, so a late
@@ -905,17 +905,30 @@ hunts at a time. What sets one apart from the other is in `beasts`, and the ston
 - **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
   stone for good. Left well behind, it is back in its place once nobody sees either. From further off a stare only
   stops it.
-- **Let it come within two metres**, and it leaps with a cry. The dark cuts the cry off, and there is only their own breath.
-  Their eyes open on the same place, and the beast is gone, from where it once stood too. The save keeps which
-  (`wolvesGone`, of either kind), and how many have hunted (`unease`).
+- **Let it come within two metres**, and it leaps with a cry. The dark cuts the cry off, and it drags them away. It
+  is gone from where it once stood too. The save keeps which (`wolvesGone`), and how many have hunted (`unease`).
 
 It sets out straight for them or for the way they walked past it, and follows that, cutting corners. It never leaves
 the kinds of place it hunts in, enters water or comes within `fromRefuge` metres of a cabin. Held up by any of these, or by something it
 cannot get round, for `patience` seconds, it turns to stone where it stands.
 
-**The goat** hunts as the wolf does, but there is no refuge in hell, and it climbs stairs (`climbs`). It comes on all fours,
-its elbows higher than its back. Within a few metres it rears up onto its hind legs and walks (`rears`), save under a roof
-too low for it.
+**The goat** wakes from no statue. The goats that stand in hell are only stone, and warn of what walks there. It sets out from
+a room far off some time after the player comes into hell, and always knows where they are (`stalkConfig`):
+
+- **Far off it is only heard**, its hooves and now and then a scream. `world/Stalker.ts` walks it from room to room over the
+  plan of the world, by the shortest way on foot, so it comes through places not yet built. It hurries while it is very far.
+- **It steps out into the world unseen**, a few rooms off, where those stand built, and finds its way over their floors, up
+  and down their stairs and round what stands in them (`world/WayFinder.ts`). Both searches are spread over frames.
+- **Nothing stops it**, no stare and no distance. It keeps one `pace`, a little slower than a walk, so it reaches only someone
+  who stops, turns back or loses their way. A shut door holds it for a few seconds, and it is heard striking it.
+- **It comes on all fours**, its elbows higher than its back. Within a few metres it rears up onto its hind legs and walks
+  (`rears`), save under a roof too low for it.
+- **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
+
+**Caught by either**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
+They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
+the wolf, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
+The map, the discoveries and everything else in the save stay as they were.
 
 ### The statue behind you
 

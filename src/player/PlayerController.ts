@@ -39,6 +39,10 @@ const movement = {
     /** How far the head rolls from side to side with each stride, upright and crouched, in radians. */
     strideRoll: 0.004,
     crouchedStrideRoll: 0.009,
+    /** Hurt, how far the head sinks and rolls each time the bad leg takes the weight, and how much softer it treads. */
+    limpDip: 0.055,
+    limpRoll: 0.016,
+    limpSoftening: 0.45,
     /** How far ahead a ceiling too low to walk under upright is noticed. */
     lowAhead: 0.55,
     /** How much a slide's polish holds back whoever slides down it, and the fastest they go. */
@@ -467,21 +471,24 @@ export class PlayerController {
             (1 - 0.4 * this.duck);
         const swing = Math.cos(this.stridePhase);
         const sway = swing * movement.bobSway * bob * (1 + 1.4 * wading) * (1 + 0.5 * this.duck);
+        // Hurt, every other step gives way a little.
+        const limp = this.stamina.hurting * bob * Math.max(0, Math.sin(this.stridePhase));
         const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duckEye;
         const lean = movement.crouchLean * this.duckEye;
         const roll =
             -swing *
-            bob *
-            (movement.strideRoll +
-                (movement.crouchedStrideRoll - movement.strideRoll) * this.duck +
-                movement.wadingRoll * wading);
+                bob *
+                (movement.strideRoll +
+                    (movement.crouchedStrideRoll - movement.strideRoll) * this.duck +
+                    movement.wadingRoll * wading) +
+            movement.limpRoll * limp;
         // Wading, the head dips as each leg shoves through.
         const shove = movement.wadingLean * wading * bob * (1 + 0.5 * Math.cos(this.stridePhase * 2));
         const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06) + shove;
         const climbing = this.climb?.pose;
         this.camera.position.set(
             this.position.x + Math.cos(this.yaw) * sway - Math.sin(this.yaw) * lean,
-            this.position.y + eye + vertical - (climbing?.lower ?? 0),
+            this.position.y + eye + vertical - movement.limpDip * limp - (climbing?.lower ?? 0),
             this.position.z - Math.sin(this.yaw) * sway - Math.cos(this.yaw) * lean,
         );
         this.camera.rotation.set(
@@ -507,7 +514,10 @@ export class PlayerController {
         const effort = inWater ? speed * Math.max(1, 0.55 / wadingPace(this.waterDepth, false)) : speed;
         this.onFootstep?.({
             surface,
-            intensity: clamp(effort / movement.runSpeed, 0.3, 1) * (1 - movement.crouchSoftening * this.duck),
+            intensity:
+                clamp(effort / movement.runSpeed, 0.3, 1) *
+                (1 - movement.crouchSoftening * this.duck) *
+                (1 - (side > 0 ? movement.limpSoftening * this.stamina.hurting : 0)),
             position,
             waterDepth: this.waterDepth,
             wetness: inWater ? this.wetFeet.wetness : this.wetFeet.step(surface === 'water'),

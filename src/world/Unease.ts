@@ -57,6 +57,8 @@ export type UneaseState = {
     roofed: boolean;
     /** The stone wolves they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
     beastsBehind: readonly PassedBeast[];
+    /** The goat, where it has come near them of itself, or has them (`Stalker.ts`). */
+    stalked?: 'near' | 'caught';
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
     /** Whether the dark is not to come of itself yet: it is first seen taking the statue (`design/takenByDark.ts`). */
@@ -105,7 +107,7 @@ export type UneaseHooks = {
     hunt: (variation: Variation, key: string) => boolean;
     /** The hunt as it goes, and how far off the beast is; none once it is over. */
     hunting: () => { hunt: Hunt; distance: number } | undefined;
-    /** Calls the hunt off: the beast is stone again where it stands. */
+    /** Calls the hunt off: a wolf is stone again where it stands. */
     callOff: () => void;
 };
 
@@ -245,11 +247,24 @@ export class Unease {
         this.nextAllowed = this.played + between(...uneaseConfig.cooldown);
     }
 
+    /** Has the goat be the moment: `near` once whatever plays is over, and at once where it has `caught` them. */
+    private beStalked(stalked: 'near' | 'caught'): void {
+        if (this.playing === 'goat' || (this.episode && stalked === 'near')) return;
+
+        this.episode?.finish();
+        this.reading = undefined;
+        this.episode = hunted(this.stage, 'goat');
+        this.last = 'goat';
+        this.wary = 0;
+        this.nextAllowed = this.played + between(...uneaseConfig.cooldown);
+    }
+
     update(state: UneaseState): UneaseEffects {
         this.played += state.deltaSeconds;
         const entered = state.place !== this.place;
         this.place = state.place;
         this.watch(state);
+        if (state.stalked) this.beStalked(state.stalked);
         const effects = { ...calm };
         if (this.episode) return this.playOn(this.episode, state);
 
@@ -468,10 +483,11 @@ export class Unease {
                     unnoticed: true,
                 });
             case 'wolf':
+                return this.waking !== undefined && stage.hunt(variation, this.waking)
+                    ? hunted(stage, kind)
+                    : undefined;
             case 'goat':
-                return this.waking === undefined
-                    ? undefined
-                    : hunted(stage, variation, { key: this.waking, beast: kind });
+                return undefined;
             default:
                 stage.sound({ kind, pan: variation.side * between(0.45, 0.85), change: changeOf(variation) });
                 return lingering(kind, 7, 0.35);
@@ -760,12 +776,10 @@ const creepingDark = (stage: Stage, from: FollowingDark, eagerness: number): Epi
 
 /**
  * A beast of stone coming after the player (see `design/huntingBeasts.ts` and `world/BeastHunt.ts`), the place falling
- * quieter as it nears. Stared at for long enough, it is stone again and the moment is over. If it reaches them, their
- * eyes shut on it, with only their own breath to hear, and open on nothing.
+ * quieter as it nears. The moment is over once it is stone again, or has lost them. If it reaches them, their eyes shut
+ * on it, with only their own breath to hear, until it has dragged them off or they open on nothing.
  */
-const hunted = (stage: Stage, variation: Variation, { key, beast }: PassedBeast): Episode | undefined => {
-    if (!stage.hunt(variation, key)) return undefined;
-
+const hunted = (stage: Stage, beast: Beast): Episode => {
     let hushed = 1;
     const drainTo = (level: number, seconds: number) => {
         if (Math.abs(level - hushed) < 0.1) return;

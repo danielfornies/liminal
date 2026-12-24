@@ -11,6 +11,7 @@ import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
 import { type DoorPlacement, doorSound } from './doorSounds';
+import { dragging } from './dragging';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
@@ -522,9 +523,20 @@ export class AudioEngine {
             voice?.follow(heard?.kind === kind ? heard : undefined);
     }
 
-    /** A hoof of the goat that hunts coming down at `at`. */
-    hoof(at: Heard, weight: number): void {
-        this.beasts?.goat.tread(at, weight);
+    /** A hoof of the goat that hunts coming down at `at`, `far` off from 0 near by to 1 rooms away. */
+    hoof(at: Heard, weight: number, far: number): void {
+        this.beasts?.goat.tread(at, weight, far);
+    }
+
+    /** The goat screaming, `far` off. */
+    scream(at: Heard, far: number): void {
+        this.beasts?.goat.scream(at, far);
+    }
+
+    /** The player dragged off over the floor for `seconds`, by a beast of `kind`. */
+    drag(kind: Beast, seconds: number): void {
+        const { context, noise } = this;
+        if (context && noise) dragging(context, this.output, noise, { seconds, hooves: kind === 'goat' });
     }
 
     /** The beast leaping at the player from `at`, its cry cut off dead after `seconds`. */

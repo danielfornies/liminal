@@ -4,8 +4,9 @@ import { distanceBetween } from '../shared/geometry';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { ChunkCoordinates, Collider, LightFixture } from '../types/world';
-import { chunkAt, chunkKey } from './chunkKeys';
-import { blocksBodyAt, pushOut, type WorldPhysics } from './WorldPhysics';
+import { chunkAt } from './chunkKeys';
+import { Obstacles } from './Obstacles';
+import type { WorldPhysics } from './WorldPhysics';
 
 /** What looking for a place ahead asks of the world. */
 export type AheadWorld = {
@@ -42,8 +43,6 @@ const pitch = 0.4;
 const bodyRadius = 0.22;
 /** How far a lamp lights it, and how high the middle of what it lights is, in metres. */
 const [lampReach, chest] = [10, 1.4];
-/** Metres either way of a bucket of colliders. */
-const bucketSize = 2;
 /** How far behind them the player may step on the way, in metres. */
 const backwards = 1.5;
 /** How many steps on, the statue must still be in view: a glimpse past a doorpost warns nobody. */
@@ -84,21 +83,6 @@ const shuffled = <Item>(items: readonly Item[]): Item[] =>
         .sort((a, b) => a.order - b.order)
         .map(({ item }) => item);
 
-/** The box round a collider on the floor plane, as `[x0, z0, x1, z1]`. */
-const boundsOf = (collider: Collider): [number, number, number, number] => {
-    if (collider.shape === 'box') return [collider.x0, collider.z0, collider.x1, collider.z1];
-
-    const points =
-        collider.shape === 'circle'
-            ? [collider.center]
-            : collider.shape === 'segment'
-              ? [collider.from, collider.to]
-              : collider.points;
-    const radius = collider.shape === 'polygon' ? 0 : collider.radius;
-    const [xs, zs] = [points.map(([x]) => x), points.map(([, z]) => z)];
-    return [Math.min(...xs) - radius, Math.min(...zs) - radius, Math.max(...xs) + radius, Math.max(...zs) + radius];
-};
-
 /**
  * Looks for somewhere the statue would be met by someone hurrying on: hidden from them now, and come upon round a
  * corner or through a door, facing them, in the light of a lamp. It spreads over the floor they could walk, a door
@@ -106,7 +90,7 @@ const boundsOf = (collider: Collider): [number, number, number, number] => {
  * little each frame.
  */
 export class WayAhead {
-    private readonly buckets = new Map<string, Map<string, Collider[]>>();
+    private readonly obstacles: Obstacles;
     private readonly reached = new Set<string>();
     private readonly steps: Step[];
     private spread = 0;
@@ -125,6 +109,7 @@ export class WayAhead {
         private readonly world: AheadWorld,
         private readonly settingOut: SettingOut,
     ) {
+        this.obstacles = new Obstacles(world.colliders);
         this.steps = [{ at: settingOut.from, length: 0 }];
         if (settingOut.standing) this.meetings.push(settingOut.standing);
         this.reached.add('0,0');
@@ -161,7 +146,7 @@ export class WayAhead {
 
             const floor = this.world.floorAt([x, z], y);
             if (floor.water || Math.abs(floor.height - y) > worldConfig.maximumStep) continue;
-            if (this.isBlocked([x, z], floor.height, worldConfig.bodyHeight, bodyRadius)) continue;
+            if (this.obstacles.isBlocked([x, z], floor.height, worldConfig.bodyHeight, bodyRadius)) continue;
 
             this.reached.add(key);
             this.steps.push({ at: [x, floor.height, z], length, before: step });
@@ -270,54 +255,8 @@ export class WayAhead {
             const share = index / count;
             const point: Vec2 = [from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share];
             const feet = from[1] + (to[1] - from[1]) * share;
-            if (this.isBlocked(point, feet + 0.6, 0.95, 0.15)) return false;
+            if (this.obstacles.isBlocked(point, feet + 0.6, 0.95, 0.15)) return false;
         }
         return true;
-    }
-
-    private isBlocked(point: Vec2, feet: number, height: number, radius: number): boolean {
-        const [x, z] = point;
-        // A wall on the border between two chunks may belong to either.
-        const chunks = new Map(
-            [-radius, radius].flatMap((dx) =>
-                [-radius, radius].map((dz) => {
-                    const coordinates = chunkAt(x + dx, z + dz, chunkSize);
-                    return [chunkKey(coordinates), coordinates] as const;
-                }),
-            ),
-        );
-        const bucket = `${Math.floor(x / bucketSize)},${Math.floor(z / bucketSize)}`;
-        for (const [key, coordinates] of chunks) {
-            const buckets = this.bucketsOf(key, coordinates);
-            if (!buckets) return true;
-
-            const near = buckets.get(bucket) ?? [];
-            if (near.some((each) => blocksBodyAt(each, feet, height) && pushOut(point, radius, each) !== null))
-                return true;
-        }
-        return false;
-    }
-
-    /** What stands in a chunk, by the buckets it reaches into, or none where nothing is built. */
-    private bucketsOf(key: string, coordinates: ChunkCoordinates): Map<string, Collider[]> | undefined {
-        const known = this.buckets.get(key);
-        if (known) return known;
-
-        const colliders = this.world.colliders(coordinates);
-        if (!colliders) return undefined;
-
-        const buckets = new Map<string, Collider[]>();
-        const around = bodyRadius;
-        for (const collider of colliders) {
-            const [x0, z0, x1, z1] = boundsOf(collider);
-            for (let i = Math.floor((x0 - around) / bucketSize); i <= Math.floor((x1 + around) / bucketSize); i++)
-                for (let j = Math.floor((z0 - around) / bucketSize); j <= Math.floor((z1 + around) / bucketSize); j++) {
-                    const bucket = buckets.get(`${i},${j}`);
-                    if (bucket) bucket.push(collider);
-                    else buckets.set(`${i},${j}`, [collider]);
-                }
-        }
-        this.buckets.set(key, buckets);
-        return buckets;
     }
 }

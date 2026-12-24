@@ -17,7 +17,8 @@ recorded too (§ The player's body).
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
-| `beastVoice.ts` | The beasts that hunt: the wolf's growl, the goat's chant, bleat and hooves, the grind of them stopping and what they leap with |
+| `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, and what they leap with |
+| `dragging.ts` | The player dragged off in the dark by a beast that caught them |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `TitleMusic.ts` | The quiet passage under the title card |
@@ -79,13 +80,16 @@ The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears 
 from just beside or behind you. How often each comes from behind is `uneasyBearings` in `AudioEngine.ts`.
 A lamp the dark takes is heard to die from where it hangs (`lampDies`), and the statue sighs from where it stands (`sigh`).
 
-A beast that hunts (`beastVoice.ts`, its `voices`) is heard from where it stands all the while it comes. What it keeps up
-sinks as it slows, into stone grinding to a stop. So a player can tell without looking how near it is, and that staring
-works. The dark that follows its leap cuts all of it off.
+A beast that hunts (`beastVoice.ts`, its `voices`) is heard from where it stands all the while it comes, so a player
+can tell without looking how near it is. The dark that follows its leap cuts all of it off, and then there is only the
+dragging (`dragging.ts`).
 
-- **The wolf** growls, a dog slowed, and its paws make no sound.
-- **The goat** chants in two voices, one far under the other, and now and then bleats, slowed to a groan. Each hoof lands
-  with a low thump, told by the gait (`hoovesFallen` in `rendering/goatGait.ts`), so they slow and stop as it does.
+- **The wolf** growls, a dog slowed, and its paws make no sound. The growl sinks as it slows, into stone grinding to a
+  stop, which tells that staring works.
+- **The goat** screams only from rooms away, a scream slowed until it is nobody's, with the halls round it. Close by it never
+  does: there is its breath, a muttering under it and a pressure in the ears. Each hoof lands with a low thump, told by the
+  gait (`hoovesFallen` in `rendering/goatGait.ts`), or by the metres walked while it is still far off (`world/Stalker.ts`).
+  With distance its sounds grow quieter, duller and more echoing (`away` in `beastVoice.ts`), the scream least dull of all.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it

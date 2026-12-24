@@ -16,8 +16,12 @@ type Voice = {
      * `nearing` how many times as loud right before the player.
      */
     keeps: { id: SampleId; rates: readonly Vec2[]; level: Vec2; nearing: number };
-    /** What it cries now and then as it comes, every so many seconds, all `layers` at once. */
-    cries?: { id: SampleId; every: Vec2; layers: readonly Layer[] };
+    /** What it mutters now and then, from this near on (0 far off, 1 right before them), every so many seconds, all `layers` at once. */
+    mutters?: { id: SampleId; from: number; every: Vec2; layers: readonly Layer[] };
+    /** A pressure on the ears that swells as it nears: two low tones beating against each other. */
+    pressure?: { hertz: Vec2; level: number };
+    /** What it cries from far off, all at once, sinking as it dies away. */
+    screams?: { id: SampleId; layers: readonly Layer[] };
     /** What it leaps with, all at once. */
     leaps: readonly (Layer & { id: SampleId })[];
 };
@@ -31,29 +35,41 @@ const voices: Record<Beast, Voice> = {
             { id: 'snarl-wolf', rate: 0.68, level: 1.1 },
         ],
     },
-    /** A chant in two voices, one far under the other, and the bleat of a goat brought down to a groan. */
+    /**
+     * Two huge breaths at once, not quite together, with a voice under the other in what it mutters. Far off it
+     * screams, close to how a person does.
+     */
     goat: {
         keeps: {
-            id: 'chant-goat',
+            id: 'breath-goat',
             rates: [
-                [0.5, 0.74],
-                [0.33, 0.47],
+                [0.5, 0.57],
+                [0.44, 0.51],
             ],
-            level: [0.09, 0.75],
-            nearing: 1.4,
+            level: [1.1, 1.5],
+            nearing: 1.5,
         },
-        cries: {
-            id: 'bleat-goat',
-            every: [2.4, 4.6],
+        mutters: {
+            id: 'mutter-goat',
+            from: 0.15,
+            every: [6, 10],
             layers: [
-                { rate: 0.46, level: 0.65 },
-                { rate: 0.31, level: 0.55 },
+                { rate: 0.55, level: 0.8 },
+                { rate: 0.41, level: 0.75 },
+            ],
+        },
+        pressure: { hertz: [36, 38.2], level: 0.2 },
+        screams: {
+            id: 'scream-goat',
+            layers: [
+                { rate: 0.5, level: 1.7 },
+                { rate: 0.25, level: 1.4 },
             ],
         },
         leaps: [
-            { id: 'bleat-goat', rate: 0.78, level: 1.1 },
-            { id: 'bleat-goat', rate: 0.5, level: 0.9 },
-            { id: 'roar-goat', rate: 0.85, level: 1.1 },
+            { id: 'scream-goat', rate: 0.85, level: 1.35 },
+            { id: 'scream-goat', rate: 0.43, level: 1.35 },
+            { id: 'gasp-goat', rate: 1, level: 0.9 },
         ],
     },
 };
@@ -67,10 +83,12 @@ const shared = {
     /** The dullness of what is far off, against close by, as a lowpass in hertz. */
     brightness: [700, 5200],
     reverb: 0.25,
-    /** It cries only while it goes at least this hard, from 0 to 1. */
-    criesFrom: 0.2,
     /** A hoof of stone set down: a low thump, with a little of the ground in it. */
-    hoof: { level: 0.95, hertz: 41, seconds: 0.36, ground: { level: 0.2, hertz: 150 } },
+    hoof: { level: 0.95, hertz: 41, seconds: 0.38, ground: { level: 0.24, hertz: 150 } },
+    /** Heard from rooms away: how dull, as a lowpass in hertz, and how much of the halls' echo, next to it and furthest off. */
+    away: { brightness: [5200, 420], reverb: [0.25, 1.3] },
+    /** How far a scream sinks as it goes on, as a share of its rate, and how dull it is at the furthest: it carries. */
+    scream: { sinks: 0.87, dullest: 1300 },
 } as const;
 
 /** What of a beast is sounding while it hunts. */
@@ -79,10 +97,12 @@ type Sounding = {
     grind: AudioBufferSourceNode;
     level: GainNode;
     grinding: GainNode;
-    crying: GainNode;
+    muttering: GainNode;
+    pressing?: GainNode;
+    humming: readonly OscillatorNode[];
     dull: BiquadFilterNode;
     panner: PannerNode;
-    nextCry: number;
+    nextMutter: number;
 };
 
 /** How it is heard now: where from, how hard it goes, how hard it is stopping and how near it is, each from 0 to 1. */
@@ -90,9 +110,19 @@ export type HeardBeast = { at: Heard; effort: number; slowing: number; nearness:
 
 const between = ([from, to]: Vec2): number => lerp(from, to, Math.random());
 
+/** A steady tone into `into`. */
+const hum = (context: AudioContext, hertz: number, into: AudioNode): OscillatorNode => {
+    const tone = context.createOscillator();
+    tone.frequency.value = hertz;
+    tone.connect(into);
+    tone.start();
+    return tone;
+};
+
 /**
  * A beast that hunts, as it is heard: a voice from where it stands that sinks as it slows, into stone grinding to a
- * stop, and what it leaps with. The wolf's paws make no sound, and the goat's hooves a low thump each.
+ * stop, and what it leaps with. The wolf's paws make no sound, and the goat's hooves a low thump each,
+ * heard from rooms away, as its screams are.
  */
 export class BeastVoice {
     private readonly voice: Voice;
@@ -123,7 +153,7 @@ export class BeastVoice {
         if (!sounding) return;
 
         const now = context.currentTime;
-        const { grind, brightness, follow, criesFrom } = shared;
+        const { grind, brightness, follow } = shared;
         const { rates, level, nearing } = voice.keeps;
         const loud = at.level * lerp(...level, effort) * lerp(1, nearing, nearness);
         sounding.level.gain.setTargetAtTime(loud, now, follow);
@@ -133,27 +163,40 @@ export class BeastVoice {
         sounding.grinding.gain.setTargetAtTime(at.level * grind.level * slowing * clamp(effort * 3, 0, 1), now, 0.06);
         sounding.dull.frequency.setTargetAtTime(lerp(...brightness, clamp(at.level * 1.6, 0, 1)), now, follow);
         turnAround(sounding.panner, at.bearing);
-        const { cries } = voice;
-        if (!cries || now < sounding.nextCry || effort < criesFrom) return;
+        const { mutters, pressure } = voice;
+        sounding.pressing?.gain.setTargetAtTime((pressure?.level ?? 0) * nearness, now, follow);
+        if (!mutters || nearness < mutters.from || now < sounding.nextMutter) return;
 
-        sounding.nextCry = now + between(cries.every);
-        for (const layer of cries.layers) this.cry(cries.id, layer, sounding.crying, at.level);
+        sounding.nextMutter = now + between(mutters.every);
+        for (const layer of mutters.layers) this.utter(mutters.id, layer, sounding.muttering, at.level);
     }
 
-    /** A hoof set down where it stands, `weight` of it from 0 to 1 and over. */
-    tread({ bearing, level }: Heard, weight: number): void {
+    /** A hoof set down where it stands, `weight` of it from 0 to 1 and over, and `far` off, from 0 near by to 1 rooms away. */
+    tread({ bearing, level }: Heard, weight: number, far = 0): void {
         const { context, noise } = this;
-        const out = this.from(bearing);
+        const out = this.from(bearing, far);
         const { hertz, seconds, ground, level: hardest } = shared.hoof;
         const loud = hardest * level * weight;
-        thump(context, out, { frequency: hertz, seconds, level: loud, reverb: 0.2 });
+        thump(context, out, { frequency: hertz, seconds, level: loud });
         noiseBurst(context, out, noise, {
             frequency: ground.hertz,
             q: 0.7,
             seconds: 0.1,
             level: loud * ground.level,
-            reverb: 0.2,
         });
+    }
+
+    /** It screams, `far` off. */
+    scream({ bearing, level }: Heard, far: number): void {
+        const { screams } = this.voice;
+        if (!screams) return;
+
+        const { context } = this;
+        const { sinks, dullest } = shared.scream;
+        const out = this.from(bearing, far, dullest);
+        const all = gain(context, 1);
+        out(all, 1);
+        for (const layer of screams.layers) this.utter(screams.id, layer, all, level, sinks);
     }
 
     /** It leaps: its cry in the player's face, cut off dead after `seconds`. */
@@ -179,24 +222,28 @@ export class BeastVoice {
         thump(context, out, { frequency: 46, seconds: 0.5, level: 1, reverb: 0.1, delay: 0.24 });
     }
 
-    /** Heard from `bearing`, however the player turns meanwhile: each is over in a moment. */
-    private from(bearing: number): Output {
-        return (node, reverb) => {
+    /** Heard from `bearing`, however the player turns meanwhile, as each is soon over, and `far` off through the halls. */
+    private from(bearing: number, far = 0, dullest: number = shared.away.brightness[1]): Output {
+        const { brightness, reverb } = shared.away;
+        return (node, share) => {
+            const dull = filter(this.context, 'lowpass', lerp(brightness[0], dullest, Math.sqrt(far)));
             const panner = aroundTheHead(this.context, bearing);
-            node.connect(panner);
-            this.output(panner, reverb);
+            node.connect(dull).connect(panner);
+            this.output(panner, share * lerp(...reverb, far));
         };
     }
 
-    /** One cry into `into`, which places it, never quite at the same pitch twice. */
-    private cry(id: SampleId, { rate, level }: Layer, into: AudioNode, loud: number): void {
+    /** One playing into `into`, never quite at the same pitch twice, its rate `sinking` to a share of itself. */
+    private utter(id: SampleId, { rate, level }: Layer, into: AudioNode, loud: number, sinking = 1): void {
         const { context } = this;
         const buffer = this.recording(id);
         if (!buffer) return;
 
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = rate * between([0.94, 1.05]);
+        const pitch = rate * between([0.95, 1.05]);
+        source.playbackRate.setValueAtTime(pitch, context.currentTime);
+        source.playbackRate.linearRampToValueAtTime(pitch * sinking, context.currentTime + buffer.duration / pitch);
         source.connect(gain(context, level * loud)).connect(into);
         source.start();
     }
@@ -205,12 +252,12 @@ export class BeastVoice {
         const { context, noise, voice } = this;
         const { id, rates } = voice.keeps;
         const buffer = this.recording(id);
-        if (voice.cries) this.recording(voice.cries.id);
+        if (voice.mutters) this.recording(voice.mutters.id);
         if (!buffer) return undefined;
 
         const level = gain(context, 0);
         const grinding = gain(context, 0);
-        const crying = gain(context, 1);
+        const muttering = gain(context, 1);
         const dull = filter(context, 'lowpass', shared.brightness[0]);
         const panner = aroundTheHead(context, at.bearing);
         const from = loopPadding + Math.random() * (buffer.duration - 2 * loopPadding);
@@ -229,7 +276,7 @@ export class BeastVoice {
         grind.buffer = noise.brown;
         grind.loop = true;
         level.connect(dull);
-        crying.connect(dull);
+        muttering.connect(dull);
         grind
             .connect(filter(context, 'bandpass', shared.grind.hertz, 1.4))
             .connect(grinding)
@@ -237,7 +284,11 @@ export class BeastVoice {
         dull.connect(panner);
         this.output(panner, shared.reverb);
         grind.start();
-        return { keeping, grind, level, grinding, crying, dull, panner, nextCry: context.currentTime + 1 };
+        const pressing = voice.pressure && gain(context, 0);
+        if (pressing) this.output(pressing, 0);
+        const humming = pressing ? (voice.pressure?.hertz ?? []).map((hertz) => hum(context, hertz, pressing)) : [];
+        const nextMutter = context.currentTime + 1;
+        return { keeping, grind, level, grinding, muttering, pressing, humming, dull, panner, nextMutter };
     }
 
     private fallSilent(): void {
@@ -246,8 +297,9 @@ export class BeastVoice {
 
         this.sounding = undefined;
         const now = context.currentTime;
-        for (const { gain } of [sounding.level, sounding.grinding, sounding.crying])
-            gain.setTargetAtTime(0, now, shared.dies / 4);
-        for (const source of [...sounding.keeping, sounding.grind]) source.stop(now + shared.dies * 2);
+        const { level, grinding, muttering, pressing } = sounding;
+        for (const each of [level, grinding, muttering, pressing]) each?.gain.setTargetAtTime(0, now, shared.dies / 4);
+        for (const source of [...sounding.keeping, sounding.grind, ...sounding.humming])
+            source.stop(now + shared.dies * 2);
     }
 }

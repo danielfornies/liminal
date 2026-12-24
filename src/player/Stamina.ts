@@ -7,6 +7,9 @@ export const staminaLimits = { runSeconds: 10, recoverSeconds: 5 } as const;
  */
 const breathing = { caught: 0.6, settleSeconds: 8 } as const;
 
+/** Hurt, the body runs for a shorter while, takes longer to get its breath back, and never breathes quite calmly. */
+export const hurtLimits = { runSeconds: 3, recoverSeconds: 8, breath: 0.35, healsOver: 15 } as const;
+
 /**
  * Breath for running: after running too long without a break the body is winded, and walks however the
  * player asks to run until it has caught its breath.
@@ -15,6 +18,18 @@ export class Stamina {
     private runningFor = 0;
     private recovering = 0;
     private breath = 0;
+    /** Seconds until the body is whole again. */
+    private hurtFor = 0;
+
+    /** Hurts the body for `seconds`. */
+    hurt(seconds: number): void {
+        this.hurtFor = Math.max(this.hurtFor, seconds);
+    }
+
+    /** How hurt the body is, from 0 to 1: it heals at the last. */
+    get hurting(): number {
+        return Math.min(1, this.hurtFor / hurtLimits.healsOver);
+    }
 
     /** Whether the body is out of breath and cannot run. */
     get winded(): boolean {
@@ -36,7 +51,9 @@ export class Stamina {
 
     /** Counts `deltaSeconds` of running, or of not running, which breaks the run. */
     update(running: boolean, deltaSeconds: number): void {
-        const { runSeconds, recoverSeconds } = staminaLimits;
+        const { runSeconds, recoverSeconds } = this.hurtFor > 0 ? hurtLimits : staminaLimits;
+        this.hurtFor = Math.max(0, this.hurtFor - deltaSeconds);
+        const calm = hurtLimits.breath * this.hurting;
         if (this.recovering > 0) {
             this.recovering = Math.max(0, this.recovering - deltaSeconds);
             this.breath = breathing.caught + (1 - breathing.caught) * (this.recovering / recoverSeconds);
@@ -45,7 +62,7 @@ export class Stamina {
         this.runningFor = running ? this.runningFor + deltaSeconds : 0;
         this.breath = running
             ? Math.max(this.breath, this.runningFor / runSeconds)
-            : Math.max(0, this.breath - deltaSeconds / breathing.settleSeconds);
+            : Math.max(calm, this.breath - deltaSeconds / breathing.settleSeconds);
         if (this.runningFor > runSeconds) {
             this.runningFor = 0;
             this.recovering = recoverSeconds;
