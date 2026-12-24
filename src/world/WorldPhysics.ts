@@ -138,6 +138,9 @@ export const chooseFloorRegion = (
  * colliders, so levels can pass over one another.
  */
 export class WorldPhysics {
+    /** Metres the tide has sunk the sea under its level at rest (`rendering/sea/Tide.ts`). */
+    tide = 0;
+
     constructor(private readonly chunks: ChunkSource) {}
 
     /**
@@ -186,6 +189,11 @@ export class WorldPhysics {
         return !this.isAnyBlocked([position], feet, worldConfig.bodyHeight, radius - 0.02);
     }
 
+    /** The world height of the sea in a chunk as the tide has it; none in a chunk that is not the sea's. */
+    private seaOver(chunk?: ChunkContents): number | undefined {
+        return chunk?.seaLevel === undefined ? undefined : chunk.seaLevel - this.tide;
+    }
+
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */
     floorAt(position: Vec2, feet?: number): FloorSample {
         const chunk = this.chunks.chunkAt(position);
@@ -194,7 +202,7 @@ export class WorldPhysics {
         const region = chunk && chooseFloorRegion(chunk.floorRegions, position, feet, ground);
         if (region) {
             const height = regionHeight(region, position);
-            const sea = chunk.seaLevel;
+            const sea = this.seaOver(chunk);
             const floor =
                 sea !== undefined && !region.water
                     ? { height, water: height < sea - seaConfig.splash, surface: sea }
@@ -203,7 +211,7 @@ export class WorldPhysics {
             return { ...floor, downhill: [-region.plane[1], -region.plane[2]] };
         }
 
-        const sea = chunk?.seaLevel;
+        const sea = this.seaOver(chunk);
         if (sea !== undefined && ground < sea - seaConfig.splash) return { height: ground, water: true, surface: sea };
 
         return { height: ground, water: false, surface };

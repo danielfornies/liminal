@@ -50,11 +50,11 @@ const oceanLook = {
     foam: { meters: 5.2, coarse: 17 },
 } as const;
 
-/** What the chart says of the sea at a world point. */
+/** What the chart says of the sea at a world point, as the tide has it. */
 const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
-    const { u_seaWindow, u_seaChart } = shared;
+    const { u_seaWindow, u_seaChart, u_seaTide } = shared;
     const texel = u_seaChart.sample(at.sub(u_seaWindow.xy).mul(u_seaWindow.z)).level(float(0)).toVar();
-    return { depth: texel.x, out: texel.y, outward: texel.zw };
+    return { depth: texel.x.sub(u_seaTide.x), out: texel.y.sub(u_seaTide.y), outward: texel.zw };
 };
 
 /** The sky one way from the sea, plainly: its haze low down, its zenith overhead, its cloud over both, and its sun. */

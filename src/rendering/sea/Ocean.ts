@@ -3,12 +3,13 @@ import { seenWithin, surge } from '../../materials/nodes/sea';
 import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
-import type { Vec3 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { DeepShapes } from './DeepShapes';
 import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
 import { SeaPattern } from './seaPattern';
 import { seaHeight } from './swell';
+import { Tide } from './Tide';
 import { Tsunami } from './Tsunami';
 
 /** The rings the sea's mesh is made of, from under the eye to past any horizon, in metres, and how many points in each. */
@@ -79,6 +80,8 @@ export class Ocean {
     private readonly chart: SeaChart;
     readonly shapes: DeepShapes;
     readonly tsunami: Tsunami;
+    /** Drawn far out off the shore the great wave stands before. */
+    readonly tide: Tide;
     private readonly snow: MarineSnow;
     private readonly pattern = new SeaPattern();
     private patterned = false;
@@ -95,6 +98,7 @@ export class Ocean {
         this.chart = new SeaChart(shared, world);
         this.shapes = new DeepShapes(scene, shared, layer);
         this.tsunami = new Tsunami(scene, shared, layer);
+        this.tide = new Tide(shared);
         this.snow = new MarineSnow(shared, layer);
         scene.add(this.snow.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
@@ -154,9 +158,10 @@ export class Ocean {
         const { x, y, z } = this.eye;
         this.chart.update([x, z], whole);
         if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
-        const { level } = this.chart;
+        const isDue = this.world.hasWaveAt([x, z]);
+        this.tide.update(deltaSeconds, isDue && this.chart.level !== undefined);
         const sea = this.shared.u_sea.value;
-        if (level === undefined) {
+        if (this.chart.level === undefined) {
             sea.y = Math.max(0, sea.y - deltaSeconds / comesInSeconds);
             sea.z = 0;
             this.mesh.visible = sea.y > 0;
@@ -166,13 +171,14 @@ export class Ocean {
             return;
         }
 
+        const level = this.chart.level - this.tide.low;
         sea.x = level;
         if (this.patterned) sea.y = whole ? 1 : Math.min(1, sea.y + deltaSeconds / comesInSeconds);
         sea.w += (0.55 + 0.45 * air.wind - sea.w) * dampFactor(0.3, deltaSeconds);
         this.mesh.visible = sea.y > 0;
         this.mesh.position.set(x, level, z);
         this.mesh.updateMatrixWorld();
-        const here = this.chart.at([x, z]);
+        const here = this.at([x, z]);
         const covered = here !== undefined && here.depth > 0 && y < level + seaHeight([x, z], here, seconds, sea.w);
         sea.z = covered && sea.y > 0 ? 1 : 0;
         this.snow.mesh.visible = sea.z > 0;
@@ -181,10 +187,10 @@ export class Ocean {
             const turn = whole ? 1 : dampFactor(1.2, deltaSeconds);
             outward.x += (here.outward[0] - outward.x) * turn;
             outward.y += (here.outward[1] - outward.y) * turn;
-            outward.z = here.out;
+            outward.z = here.out + this.tide.out;
         }
-        this.shapes.update(deltaSeconds, this.eye, level, (point) => this.chart.at(point));
-        this.tsunami.update(deltaSeconds, camera, level, this.world.hasWaveAt([x, z]));
+        this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
+        this.tsunami.update(deltaSeconds, camera, level, isDue);
         const { color, daylight } = air;
         if (color) {
             const lit = new Vector3(...color).multiply(new Vector3(...daylight));
@@ -195,6 +201,12 @@ export class Ocean {
                 .multiplyScalar(Math.hypot(grey, dimmest) / Math.max(grey, 1e-4));
         }
         this.shared.u_seaLight.value.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
+    }
+
+    /** The sea at a point as the tide has it; undefined off the chart. */
+    private at(point: Vec2): ReturnType<SeaChart['at']> {
+        const at = this.chart.at(point);
+        return at && { ...at, depth: at.depth - this.tide.low, out: at.out - this.tide.out };
     }
 
     private finishPattern(whole: boolean): void {

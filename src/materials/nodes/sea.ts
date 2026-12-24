@@ -225,6 +225,9 @@ export const underSeaOr = (
         return seen;
     })();
 
+/** The world height over which the sea leaves everything dry. */
+export const dryOver = (shared: SharedUniforms): Node<'float'> => shared.u_sea.x.add(shared.u_seaTide.x).add(0.6);
+
 /**
  * How wet the sea leaves a point just out of it, from 0 to 1: soaked where the last wave ran, and drying over the
  * half metre above in an uneven line. `sea` as for {@link seaOver}.
@@ -233,7 +236,8 @@ export const seaSoaked = (shared: SharedUniforms, position: Node<'vec3'>, sea: N
     const line = sin(position.x.mul(0.9).add(sin(position.z.mul(0.7)).mul(1.4)))
         .mul(0.06)
         .add(sin(position.z.mul(2.3).add(position.x.mul(1.7))).mul(0.025));
-    const over = position.y.sub(shared.u_sea.x).add(line);
+    // What the tide has bared stays wet.
+    const over = position.y.sub(shared.u_sea.x).sub(shared.u_seaTide.x).add(line);
     return smoothstep(0.1, 0.42, over)
         .oneMinus()
         .mul(smoothstep(0.05, 0.3, sea))

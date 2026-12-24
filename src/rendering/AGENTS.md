@@ -400,6 +400,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
 - **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
+- **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks a few metres over about a minute and bares the
+  bed. The chart holds the sea at rest, so anything that asks how deep it is, or how far out, takes `u_seaTide` off.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 - **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
   are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never

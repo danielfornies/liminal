@@ -102,7 +102,7 @@ const mirrorUniforms = () => ({
 /** The sea, where a bay of it lies near (see `rendering/sea/`). */
 const seaUniforms = () => ({
     /**
-     * The world height of the sea at rest, how far it has come into view, from 0 to 1, whether the eye is under it, 0
+     * The world height of the sea between its waves, how far it has come into view, from 0 to 1, whether the eye is under it, 0
      * or 1, and how hard it swells, 1 in an ordinary wind.
      */
     u_sea: sharedVector4(new Vector4(0, 0, 0, 1)),
@@ -115,6 +115,8 @@ const seaUniforms = () => ({
      * far out from the waterline it is; and which way is out, along `x` and `z`. See `SeaChart`.
      */
     u_seaChart: texture(placeholder([0, 0, 0, 0])),
+    /** How far the tide has sunk under the sea's level at rest, and how far out it has drawn its edge, in metres: see `Tide`. */
+    u_seaTide: uniform(new Vector2()).setGroup(renderGroup),
     /** Where that chart lies: its least world x and z, and one over its size. */
     u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */

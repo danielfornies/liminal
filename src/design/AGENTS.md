@@ -286,6 +286,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
 - **A great wave** stands off a bay or two of every walk, right across the horizon, always breaking and never here
   (`hasWave` in `coastBays.ts`, `rendering/sea/Tsunami.ts`). It is a little taller each time the player turns back.
+  Before it shows, the tide draws far out and leaves the bed bare to walk on (`rendering/sea/Tide.ts`).
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**

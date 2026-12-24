@@ -19,7 +19,7 @@ import { channels } from '../../rendering/atmosphere/atmosphereBlend';
 import { openSkyAt } from '../../rendering/weather/CoverMap';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
-import { seaSoaked } from './sea';
+import { dryOver, seaSoaked } from './sea';
 import { viewToWorld, worldToView } from './wetness';
 
 /**
@@ -105,7 +105,7 @@ export const snowOn = (
             .toVar();
         // None lies under the sea, nor where it has just run.
         if (bySea)
-            If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+            If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(dryOver(shared))), () => {
                 lying.mulAssign(seaSoaked(shared, position, airChannel(shared, position.xz, channels.sea)).oneMinus());
             });
         amount.assign(lying);

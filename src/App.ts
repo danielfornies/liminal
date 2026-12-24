@@ -1072,6 +1072,7 @@ export class App {
         this.ocean.rock(this.camera, this.seconds);
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
+        this.physics.tide = this.ocean.tide.low;
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
             this.camera.layers.disable(weatherLayer);

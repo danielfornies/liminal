@@ -43,7 +43,8 @@ export const coastConfig = {
     lattice: 4,
 } as const;
 
-const bedDepth = (out: number): number => {
+/** How deep the bed lies `out` metres from the waterline, before its shapes. */
+export const bedDepth = (out: number): number => {
     const { bed } = coastConfig;
     for (let index = 1; index < bed.length; index++) {
         const [to, deep] = bed[index];

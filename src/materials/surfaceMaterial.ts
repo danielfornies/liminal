@@ -83,7 +83,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
-import { daylightLeft, seaSoaked, surgeUnder } from './nodes/sea';
+import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
 import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
@@ -280,7 +280,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 const soakedBySea = (shared: SharedUniforms): Node<'float'> =>
     Fn(() => {
         const amount = float(0).toVar();
-        If(shared.u_sea.y.greaterThan(0).and(positionWorld.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+        If(shared.u_sea.y.greaterThan(0).and(positionWorld.y.lessThan(dryOver(shared))), () => {
             amount.assign(seaSoaked(shared, positionWorld, airChannel(shared, positionWorld.xz, channels.sea)));
         });
         return amount;
