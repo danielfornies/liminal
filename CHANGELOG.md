@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:18
+
+- Fire burns now. The braziers, wall fires and little fires of hell lick, lean and tear as they climb, and the bigger ones throw sparks over coals that glow and fade as if a draught crossed them.
+- Candles in the catacombs, the cathedral and along the rails in the sky have a real flame: smooth, almost still, and blue at the wick.
+- The stoves of the saunas and the embers of the burnt chapel glow like coals, dark lumps with the heat showing between them.
+
 ## 24 December 2026, 02:10
 
 - You can try far more doors. Many that stood lower than your bedroom took no notice of you at all: now they open, or rattle if they are locked.
