@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 23:45
+
+Your footsteps are new, and running tires you.
+
+- Every floor has new footsteps, even and alike from one to the next, as if you kept the same shoes on. Walking rolls from heel to toe, running thumps, and creeping is soft.
+- What you walk on sounds like what it is: cobbles and the rock of hell are stone, and a shingle beach crunches.
+- Your feet stop when you do. The last one comes down beside the other, and walking into a wall makes no more steps.
+- Sprint for long enough and you slow down. Keep going and you have to stand still for a few seconds to catch your breath.
+- Running in bursts does not help. Your strength comes back only as you walk or crawl, and sooner if you stop or sit down. Nothing on the screen shows it: listen to your breath.
+
 ## 24 December 2026, 23:30
 
 The sea is much deeper.
