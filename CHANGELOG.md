@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 00:54
+
+There is new music in the dark.
+
+- A new piece, "A New Day", drifts through the night pools, the caves and the cathedral: one low note, held, and a few others that slide away from it.
+- In the car parks, the streets and by the sea, listen for the moment a deep bass drops in under it.
+- Down in the catacombs, the sewers and hell, its notes fall suddenly and hang there. In the great megastructures even the bass gives way.
+
 ## 25 December 2026, 01:30
 
 The coast has been cleared, and each stretch of it now holds one thing or nothing.

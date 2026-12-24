@@ -252,6 +252,17 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | `afterglow` | Sparse, with no low end | The poolrooms, the gallery, the school, the desert |
 | `deep` | A drone almost all bass | Caves, catacombs, sewers, hell, the works |
 
+"A New Day" is cut the same way from its first nine and a half minutes, from its stillest drone to its suspense:
+
+| Part | What it is | Where it belongs |
+| --- | --- | --- |
+| `drone` | One low note held, then a few sparse ones, the last sliding down | The night pools, caves, the sauna, the cathedral |
+| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest |
+| `falling` | A sudden step up, then notes that slide down and hang there | Catacombs, sewers, alleys, hell, the works |
+| `turning` | The bass itself drops away and moves from chord to chord | The megastructure, the megablocks, the canyon |
+
+A sudden moment needs room on both sides, or it is lost under a fade: the note on `partedByHand` says how much.
+
 To take a recording out of the game, add its id to `leftOut` in the import, remove its `trackHints` and run
 the import again.
 

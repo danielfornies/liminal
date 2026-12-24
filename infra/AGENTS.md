@@ -68,7 +68,9 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Its region is limited to five.** Static Web Apps runs only in `westeurope`, `eastasia`, `centralus`,
   `eastus2` and `westus2`. `westeurope` has refused new apps with `RequestDisallowedByAzure`, so the default
   is `eastus2`. The region places only the unused functions backend, since files are served from the edge.
-- **The Free plan holds 250 MB.** The build is mostly music, about 176 MB of clips as AAC at 128 kbps.
+- **The Free plan holds 250 MB, and the build nearly fills it**: 248.6 MiB with "A New Day" in. It is mostly
+  music, 177.5 MiB of clips as AAC at 128 kbps, about 1 MiB a minute. Measure `dist/` after an import, before
+  uploading the music: more of it needs other clips shortened or left out, or a lower bit rate.
 
 ## The music store
 

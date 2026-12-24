@@ -53,6 +53,10 @@ const leftOut: ReadonlySet<string> = new Set(['artemis-i', 'artemis-ii', 'the-st
  * its own, `<id>-<part>`, with its own `trackHints`, so its loudest stretch plays in other places than its
  * drone. The numbers are the seams between a part's passages, in seconds into the recording, its start and end
  * included. These recordings do not count when the others are measured, so they never move where those are cut.
+ *
+ * A sudden moment, such as a note that falls or a bass that drops in, belongs well inside a passage of less than
+ * 90 seconds: more than `fadeIn` after its start and `fadeOut` before its end (`musicConfig`). Such a passage always
+ * plays from its start, so the moment is never lost under a fade.
  */
 const partedByHand: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> = {
     'she-saw': {
@@ -61,6 +65,12 @@ const partedByHand: Readonly<Record<string, Readonly<Record<string, readonly num
         ebb: [924, 1037],
         afterglow: [1684, 1797, 1874],
         deep: [1037, 1212, 1380, 1460],
+    },
+    'a-new-day': {
+        drone: [2, 64, 132],
+        undertow: [132, 200, 262],
+        falling: [262, 350, 418],
+        turning: [418, 501, 575],
     },
 };
 

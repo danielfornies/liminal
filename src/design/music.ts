@@ -158,6 +158,22 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
  * are unused until the import keeps some.
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
+    'a-new-day-drone': {
+        zones: ['nightPools', 'cave', 'sauna', 'cathedral', 'megastructure', 'sea', 'winter'],
+        moods: ['solitary', 'dreamy', 'eerie'],
+    },
+    'a-new-day-undertow': {
+        zones: ['sea', 'nightPools', 'street', 'parking', 'service', 'cemetery', 'forest', 'winter'],
+        moods: ['melancholy', 'lonely', 'eerie'],
+    },
+    'a-new-day-falling': {
+        zones: ['catacombs', 'sewer', 'alley', 'forest', 'brutalist', 'fairHall', 'hell', 'fallenSky', 'works'],
+        moods: ['menacing', 'creepy', 'eerie'],
+    },
+    'a-new-day-turning': {
+        zones: ['megastructure', 'megablock', 'brutalist', 'cathedral', 'canyon', 'cemetery', 'club', 'gasworks'],
+        moods: ['solitary', 'eerie', 'menacing'],
+    },
     alienscape: {
         zones: [
             'megastructure',
