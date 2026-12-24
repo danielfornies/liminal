@@ -2,6 +2,23 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 00:50
+
+Nine more places, and less lying about in all of them.
+
+- In one of the school halls the chairs have got up. All of them. The desks are still waiting.
+- One of the back gardens has a house with no back to it, and rows of white chairs set out on the grass to watch.
+- The old park has a boating lake, and the swans are still on it. Walk out to the end of the landing and see which way they look.
+- The big wheel there has come off its frame in one place. You can walk underneath it.
+- Look down into the lake in the caves. There are lights on.
+- In the sewers there is a hall where every pipe in the city seems to end.
+- A tree grows in the catacombs. It is not wood.
+- One of the saunas has a stove the size of a hill. Somebody has to pour the water on.
+- A plane has landed in the corn, very gently. The lights are on and the steps are down.
+- Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
+
+## 25 December 2026, 00:48
+
 ## 25 December 2026, 01:45
 
 The great wave stands still, which is worse.

@@ -30,6 +30,7 @@ import { bedroomArchetypes } from './bedroom';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
 import { birchBathArchetypes } from './birchBath';
+import { boneTreeArchetypes } from './boneTree';
 import { boringMachineArchetypes } from './boringMachine';
 import { brokenHaloArchetypes } from './brokenHalo';
 import { brutalistArchetypes } from './brutalist';
@@ -42,15 +43,19 @@ import { cathedralArchetypes } from './cathedral';
 import { caveArchetypes } from './cave';
 import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
+import { chairWhirlArchetypes } from './chairWhirl';
 import { chessHallArchetypes } from './chessHall';
 import { clawPitArchetypes } from './clawPit';
 import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
+import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
+import { drownedVillageArchetypes } from './drownedVillage';
+import { emberMoundArchetypes } from './emberMound';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
@@ -107,6 +112,7 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
 import { openCabinArchetypes } from './openCabins';
+import { openHouseArchetypes } from './openHouse';
 import { organWalkArchetypes } from './organWalk';
 import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
@@ -142,6 +148,7 @@ import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
+import { thousandMouthsArchetypes } from './thousandMouths';
 import { tiledWaveArchetypes } from './tiledWave';
 import { tunnelArchetypes } from './tunnels';
 import { umbrellaRoofArchetypes } from './umbrellaRoof';
@@ -242,6 +249,13 @@ export const archetypes = dressed({
     ...greatHarpArchetypes,
     ...sleepingGiantArchetypes,
     ...clawPitArchetypes,
+    ...emberMoundArchetypes,
+    ...cornAirlinerArchetypes,
+    ...boneTreeArchetypes,
+    ...thousandMouthsArchetypes,
+    ...openHouseArchetypes,
+    ...drownedVillageArchetypes,
+    ...chairWhirlArchetypes,
     ...skyAnchorArchetypes,
     ...kiteMeadowArchetypes,
     ...veiledProcessionArchetypes,

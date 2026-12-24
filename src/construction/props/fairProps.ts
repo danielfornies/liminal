@@ -869,6 +869,58 @@ export const addFerrisWheel = (
             fallenGondola(context, colours(gone), [random.range(-radius * 0.5, radius * 0.5), -random.range(2.9, 3.6)]);
     });
 
+/** How far a toppled wheel leans up from the ground, in radians. */
+const toppledLean = 0.74;
+
+/**
+ * A big wheel `radius` metres across that has come off its axle and gone over: its rim on the ground at the foot of the
+ * frame it hung in, which still stands, and the rest of it reaching away along local -z, high enough at its far
+ * side to walk about under. The gondolas over head height hang on; the rest lie where they were dropped.
+ */
+export const addToppledWheel = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius: number,
+    [paint, trim]: FairStripe,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const wheel: WheelShape = { radius, hub: radius, spokes: 12, turn: random.range(0, Math.PI * 2) };
+        const [rise, reach] = [Math.sin(toppledLean), Math.cos(toppledLean)];
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { pitch: toppledLean - Math.PI / 2 } }, () =>
+            drawWheel(context, wheel, 'metalRust', trim),
+        );
+        drawWheelFrame(context, radius, radius + 1.6, 1.7, 'metalRust');
+        const colours = (index: number): readonly [MaterialKey, MaterialKey] =>
+            index % 2 ? [paint, trim] : [trim, paint];
+        for (let index = 0; index < wheel.spokes; index++) {
+            const [x, along] = wheelPoint(wheel, spokeAngle(wheel, index), radius, 0);
+            const up = along * rise;
+            if (up < 4.1) continue;
+
+            const pose = { yaw: random.range(-0.5, 0.5), roll: random.range(-0.12, 0.12) };
+            mesh.withFrame(
+                { position: [x, -along * reach], turns: 0, pose },
+                () => drawGondola(context, colours(index), 'hanging'),
+                up,
+            );
+        }
+        // Where it is lower than a person it is a tangle of iron nobody gets through.
+        for (const [from, to] of [
+            [0, 1.3],
+            [1.3, 2.7],
+            [2.7, 4.2],
+        ]) {
+            const across = Math.sqrt(radius ** 2 - (radius - to) ** 2);
+            context.addBoxCollider(
+                { x0: -across, z0: -to * reach, x1: across, z1: from ? -from * reach : 0.6 },
+                { top: to * rise + 0.6 },
+            );
+        }
+        for (const side of [-1, 1])
+            fallenGondola(context, colours(side + 1), [side * (radius * 0.8), random.range(1.4, 2.6)]);
+    });
+
 /** What a stall still holds: soft toys for prizes, balloons for darts, a food counter, a pyramid of cans, or a fortune-teller's curtain. */
 export type StallKind = 'prizes' | 'darts' | 'food' | 'cans' | 'fortune' | 'coconuts' | 'hoopla' | 'shooting';
 

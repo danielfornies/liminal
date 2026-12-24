@@ -799,6 +799,23 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **A glasshouse in a glasshouse** (`nestedHouses.ts`): four, one in another, their doors never on the same side, and a model of
     them all on a table in the last. The model is the same drawing, scaled.
   - **Kites with nobody** (`kiteMeadow.ts`): kites on one wind, their strings ending in loops at the height of a hand.
+  - **The whirl of chairs** (`chairWhirl.ts`): every chair of a school hall going round in the air, a waterspout up to the skylight,
+    each storey `driven` slower than the one below. The desks stand round it without their chairs.
+  - **The house with no back** (`openHouse.ts`): a back garden's house with its whole wall gone, both floors furnished and lit and
+    walked through, and garden chairs in rows on the grass to face it.
+  - **The boating lake** (`ghostParkLake.ts`): swan boats on green water, all turned to face the end of the landing.
+  - **The wheel that went over** (`ghostParkLake.ts`): the park's great wheel on its side, held up by the birches through its spokes.
+    What is lower than a person is solid; past that you walk about under it.
+  - **The village under the lake** (`drownedVillage.ts`): model houses (`props/modelHouse.ts`) on the bed of a cave's lake, their
+    windows lit and the point of the steeple out of the water.
+  - **The thousand mouths** (`thousandMouths.ts`): a sewer hall whose walls are all pipe ends, fitted the widest first. Only pipes
+    over head height reach out into the room.
+  - **The tree of bones** (`boneTree.ts`): a tree in a hall of the catacombs, its trunk and boughs all long bones, skulls hung in
+    it for fruit.
+  - **The mound of embers** (`emberMound.ts`): the stove of a sauna grown into a hill of glowing stones, benches in rings round
+    it and a ladle as big as a boat hung over it.
+  - **The flight that landed** (`cornAirliner.ts`): a small airliner (`props/airliner.ts`) on its wheels in the corn, lit, its stair
+    down and the luggage set out in a line. You can walk aboard.
   - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.

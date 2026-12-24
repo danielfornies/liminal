@@ -638,7 +638,10 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 - **Animals in place of modelled ones.** A plain animal from `addAnimal` gives way to a scan of its species in
   its pose about seven times in ten (`carves` in `scans.ts`), where the scan fits the room it would have taken.
   One in the air or carrying another stays as modelled (`modelled`).
-- **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground in many rooms of the
+- **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
+  nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
+  What stands in a room belongs to that room's idea, however strange the idea is.
+- **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground now and then in rooms of the
   forest, the meadow, the waste ground, the desert, the canyons, the caves, the cemetery and the abandoned park.
   Each zone has its odds in `beastOdds`. They are carved in moss, weathered stone and old bronze, and in white
   stone in the meadow. Where trees or rock stand close, a smaller one stands among them.

@@ -1913,7 +1913,9 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
         (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor * stranger;
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
-    if (!options.always && !deadEnd && (keptEmpty.has(record.zone) || !random.chance(chance))) return [];
+    // Under the sky a room that has something of its own keeps to it: a second strange thing beside it is only clutter.
+    const isSpokenFor = keptEmpty.has(record.zone) || (context.isOutdoor && context.sights.length > 0);
+    if (!options.always && !deadEnd && (isSpokenFor || !random.chance(chance))) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};
     const held = (id: OddityId) => (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1);

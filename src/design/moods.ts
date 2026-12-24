@@ -174,6 +174,7 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'emberMound',
             'greatHarp',
             'birchBath',
             'greatScales',
@@ -245,6 +246,7 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'drownedVillage',
             'nestedHouses',
             'doorRing',
             'poisedStones',
@@ -353,6 +355,9 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'openHouse',
+            'swanLake',
+            'toppledWheel',
             'cornPicture',
             'clawPit',
             'openCage',
@@ -386,6 +391,8 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'cornAirliner',
+            'chairWhirl',
             'kiteMeadow',
             'nestedHouses',
             'openCage',
@@ -429,6 +436,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'boneTree',
             'lateSupper',
             'greatFanShaft',
             'infantsClassroom',
@@ -460,6 +468,7 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
+            'thousandMouths',
             'fallenWings',
             'brokenHalo',
             'waxHill',
