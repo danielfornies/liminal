@@ -12,6 +12,8 @@ const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
     gape: 0.1,
     leap: 0,
     rear: 0,
+    low: 0,
+    bend: 0,
     ...changes,
 });
 const sides = [0, 1] as const;
@@ -27,15 +29,15 @@ const shareAt = (walked: number, start: number) => (walked / goatGait.stride - s
 describe('the gait of the goat that hunts', () => {
     test('a hoof or a claw on the ground stays where it came down', () => {
         for (const side of sides)
-            for (const [piece, long, start, rears] of [
-                [`cannon:${side}`, 0.36, goatGait.hooves[side], [0, 1]],
-                [`claw:${side}`, 0.28, goatGait.hooves[side] + goatGait.clawAfter, [0]],
+            for (const [piece, long, start, holds] of [
+                [`cannon:${side}`, 0.36, goatGait.hooves[side], [{ rear: 0 }, { rear: 1 }, { low: 1 }]],
+                [`claw:${side}`, 0.28, goatGait.hooves[side] + goatGait.clawAfter, [{ rear: 0 }, { low: 1 }]],
             ] as const)
-                for (const rear of rears) {
+                for (const hold of holds) {
                     const down = strides
                         .filter((walked) => shareAt(walked, start) < goatGait.planted - 0.01)
                         .map((walked) => {
-                            const [, y, z] = endOf(goatStanceIn(pose({ walked, rear })), piece, long);
+                            const [, y, z] = endOf(goatStanceIn(pose({ walked, ...hold })), piece, long);
                             return { y, place: z + shareAt(walked, start) * goatGait.stride };
                         });
                     for (const { y, place } of down) {
@@ -59,6 +61,31 @@ describe('the gait of the goat that hunts', () => {
         const headOf = (rear: number) => goatStanceIn(pose({ rear })).get('head')?.at[1] ?? 0;
         expect(headOf(1)).toBeGreaterThan(1.85);
         expect(headOf(0)).toBeLessThan(1.2);
+    });
+
+    test('down on its belly, passes the lowest tunnel of hell without touching it, even as it lunges', () => {
+        // A metre wide, its vault springing 0.75 m up.
+        const [half, spring] = [0.5, 0.75];
+        const draws = drawHuntingGoat();
+        for (const leap of [0, 1])
+            for (const headYaw of [-0.55, 0, 0.55])
+                for (const walked of strides.filter((_, index) => index % 10 === 0)) {
+                    const stance = goatStanceIn(pose({ low: 1, rear: 1, gape: 0.45, walked, headYaw, leap }));
+                    const furthest = draws.flatMap(({ piece, mesh: { corners } }) => {
+                        const at = stance.get(piece as GoatPiece);
+                        return at
+                            ? Array.from({ length: corners.positions.length / 3 }, (_, index) => {
+                                  const [x, y] = fromPiece(at, [
+                                      corners.positions[index * 3],
+                                      corners.positions[index * 3 + 1],
+                                      corners.positions[index * 3 + 2],
+                                  ]);
+                                  return Math.hypot(x, Math.max(0, y - spring));
+                              })
+                            : [];
+                    });
+                    expect(Math.max(...furthest)).toBeLessThan(half);
+                }
     });
 
     test('its hooves fall two and two on all fours, and one by one reared up', () => {

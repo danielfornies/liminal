@@ -46,6 +46,8 @@ export type GoatHold = {
     hooves: readonly [Vec3, Vec3];
     /** How far each hind hoof is folded back under it. */
     folded: readonly [number, number];
+    /** How far its elbows and knees stand out to its sides, 1 where it has the room. */
+    splay: number;
 };
 
 /** How long its bones are, in metres. */
@@ -726,7 +728,7 @@ export const goatStance = (hold: GoatHold): Map<GoatPiece, PieceStance> => {
         const elbow = plus(shoulder, times(upper, bones.upper));
         const pointing = unit(hold.pointing[side]);
         const wrist = plus(hold.claws[side], times(pointing, -bones.claw));
-        const { joint, end } = bent(elbow, wrist, bones.fore, bones.wrist, [out * 0.5, 0.1, 0.8]);
+        const { joint, end } = bent(elbow, wrist, bones.fore, bones.wrist, [out * 0.5 * hold.splay, 0.1, 0.8]);
         return [
             [`upper:${side}`, { at: shoulder, turn: hanging(upper, [0, 0, 1]) }],
             [`fore:${side}`, { at: elbow, turn: hanging(minus(joint, elbow), [0, 0, 1]) }],
@@ -739,7 +741,7 @@ export const goatStance = (hold: GoatHold): Map<GoatPiece, PieceStance> => {
         const tip = cannonLean - hold.folded[side];
         const down: Vec3 = [0, -Math.cos(tip), Math.sin(tip)];
         const hock = plus(hold.hooves[side], times(down, -bones.cannon));
-        const { joint, end } = bent(root, hock, bones.thigh, bones.shin, [outOf(side) * 0.3, 0, 1]);
+        const { joint, end } = bent(root, hock, bones.thigh, bones.shin, [outOf(side) * 0.3 * hold.splay, 0, 1]);
         return [
             [`thigh:${side}`, { at: root, turn: hanging(minus(joint, root), [0, 0, 1]) }],
             [`shin:${side}`, { at: joint, turn: hanging(minus(end, joint), [0, 0, 1]) }],
@@ -777,6 +779,7 @@ export const goatHolds: Record<GoatPose, GoatHold> = {
             [0.16, 0, -0.12],
         ],
         folded: [0, 0],
+        splay: 1,
     },
     clawing: {
         hips: [0, 1.04, -0.1],
@@ -801,6 +804,7 @@ export const goatHolds: Record<GoatPose, GoatHold> = {
             [0.17, 0, -0.16],
         ],
         folded: [0, 0],
+        splay: 1,
     },
     stalking: {
         hips: [0, 0.925, -0.52],
@@ -825,6 +829,7 @@ export const goatHolds: Record<GoatPose, GoatHold> = {
             [0.18, 0, -0.3],
         ],
         folded: [0, 0],
+        splay: 1,
     },
 };
 

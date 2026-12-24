@@ -930,6 +930,10 @@ a room far off some time after the player comes into hell, and always knows wher
   who stops, turns back or loses their way. A shut door holds it for a few seconds, and it is heard striking it.
 - **It comes on all fours**, its elbows higher than its back. Within a few metres it rears up onto its hind legs and walks
   (`rears`), save under a roof too low for it.
+- **It crawls through tunnels** on its belly, its head along the ground (`crawls`), and slower than someone crouched, so
+  they get away down one too. It goes down before the mouth and rises only once all of it is out. It squares up to the
+  mouth, folds round the corner at its waist and keeps to the middle (`world/crawling.ts`). There it lunges low instead of
+  leaping.
 - **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
 
 **Caught by either**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).

@@ -48,6 +48,7 @@ const clearing = (
         place: 'stands',
         treads: 0,
         reared: 0,
+        poses: [] as { x: number; z: number; low: number; reared: number; turn: number; bend: number }[],
         heights: [] as number[],
         dragged: 0,
         over: [] as string[],
@@ -72,7 +73,8 @@ const clearing = (
             prepare: () => true,
             show: () => log.shown++,
             hide: () => log.hidden++,
-            pose: ({ feet }, { rear }, burning) => {
+            pose: ({ feet, turn }, { rear, low, bend }, burning) => {
+                log.poses.push({ x: feet[0], z: feet[2], low, reared: rear * (1 - low), turn, bend });
                 log.at.push([feet[0], feet[2]]);
                 log.heights.push(feet[1]);
                 log.reared = rear;
@@ -309,6 +311,13 @@ const flight: FloorRegion[] = [
     { x0: -8, x1: 8, z0: -20, z1: 6, height: 1.8, water: false },
 ];
 
+/** A tunnel a metre wide from z = 9 to z = 5, as low as the lowest in hell, through a wall across everything. */
+const tunnel: (Collider & { shape: 'box' })[] = [
+    { shape: 'box', x0: -40, x1: -0.5, z0: 5, z1: 9 },
+    { shape: 'box', x0: 0.5, x1: 40, z0: 5, z1: 9 },
+    { shape: 'box', x0: -0.5, x1: 0.5, z0: 5, z1: 9, bottom: 1.15 },
+];
+
 describe('the goat in the world', () => {
     const goat = { stone: 'hellStatue' as const };
 
@@ -332,6 +341,73 @@ describe('the goat in the world', () => {
         view.offCentre = 0.5;
         expect(come()).toBe(false);
         expect(hunt.now).toBeUndefined();
+    });
+
+    test('crawls through a tunnel on its belly, down before its mouth and along its middle, and rises after it', () => {
+        const { log, run, come, state } = clearing(tunnel, undefined, goat);
+        come([home, [0.18, 0, 9.5], [0.18, 0, 4.5], [0, 0, 0]]);
+        for (let t = 0; t < 40 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+        // Its head and its hind legs are out of the tunnel too before it is up.
+        const inside = log.poses.filter(({ z }) => z > 5 - 0.7 && z < 9 + 1);
+        expect(inside.length).toBeGreaterThan(100);
+        for (const { low, reared } of inside) {
+            expect(low).toBeGreaterThan(0.8);
+            expect(reared).toBeLessThan(0.05);
+        }
+        for (const { x } of log.poses.filter(({ z }) => z > 5.5 && z < 8)) expect(Math.abs(x)).toBeLessThan(0.08);
+        expect(log.poses[0].low).toBe(0);
+        expect(log.poses.at(-1)).toMatchObject({ low: 0 });
+        expect(log.poses.at(-1)?.reared).toBeGreaterThan(0.5);
+    });
+
+    test('squares up before a tunnel it comes at from the side, and folds round the corner', () => {
+        const { log, run, come, state } = clearing(tunnel, undefined, goat);
+        come([
+            [6, 0, 9.6],
+            [0.4, 0, 9.6],
+            [0.2, 0, 8.6],
+            [0.2, 0, 4.5],
+            [0, 0, 0],
+        ]);
+        for (let t = 0; t < 60 && state() === 'hunting'; t++) run(1);
+        expect(log.mauled).toBe(1);
+        const entering = log.poses.filter(({ z }) => z > 8.6 && z < 9.4);
+        expect(entering.length).toBeGreaterThan(20);
+        for (const { x, turn } of entering) {
+            expect(Math.abs(x)).toBeLessThan(0.25);
+            expect(-Math.cos(turn)).toBeGreaterThan(0.9);
+        }
+        expect(Math.max(...log.poses.map(({ bend }) => Math.abs(bend)))).toBeGreaterThan(0.5);
+    });
+
+    test('never catches up with someone who crouches on through a tunnel', () => {
+        const long = tunnel.map((collider) => ({ ...collider, z0: -40 }));
+        const { hunt, player, log, run, come } = clearing(long, undefined, goat);
+        player.feet = [0, 0, 6];
+        come([home, player.feet]);
+        run(8, () => {
+            player.feet = [0, 0, player.feet[2] - 0.7 * frame];
+        });
+        expect(log.poses.at(-1)?.low).toBe(1);
+        const { distance = 0 } = hunt.now ?? {};
+        run(30, () => {
+            player.feet = [0, 0, player.feet[2] - 0.7 * frame];
+        });
+        expect(hunt.now?.distance).toBeGreaterThan(distance);
+        expect(log.mauled).toBe(0);
+    });
+
+    test('goes on all fours, and does not rear up, under something hung too low for its horn', () => {
+        const { log, run, come } = clearing(
+            [{ shape: 'box', x0: -9, x1: 9, z0: -9, z1: 20, bottom: 2 }],
+            undefined,
+            goat,
+        );
+        come();
+        run(30);
+        expect(log.mauled).toBe(1);
+        for (const { low, reared } of log.poses) expect([low, reared]).toEqual([0, 0]);
     });
 
     test('is stopped by no stare', () => {

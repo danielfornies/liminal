@@ -117,6 +117,8 @@ describe('the goat that hunts', () => {
 
     test('keeps a pace a little slower than a walk, whatever they do and however they stare', () => {
         expect(pace).toBeLessThan(1.45);
+        // Through a tunnel, a little slower than someone crouched.
+        expect(beasts.goat.crawls?.pace).toBeLessThan(1.45 * 0.48);
         for (const changes of [{}, staring, { playerSpeed: 2 }, { distance: 30 }])
             expect(comes(huntBegun(), 20, changes)).toMatchObject({ state: 'hunting', speed: pace });
     });

@@ -2,7 +2,8 @@ import { lerp, smoothFraction } from '../shared/math';
 
 /**
  * How a beast that hunts holds itself now: metres `walked`, where it looks, how open its jaws are, how far into its
- * leap it is, and how far it has reared up on its hind legs, if its kind does.
+ * leap it is, how far it has reared up on its hind legs, and how far it is down on its belly under a low roof, if its
+ * kind does either. Down there it folds round corners: its hindquarters lie `bend` radians from the way it faces.
  */
 export type BeastPose = {
     walked: number;
@@ -11,7 +12,12 @@ export type BeastPose = {
     gape: number;
     leap: number;
     rear: number;
+    low: number;
+    bend: number;
 };
+
+/** How far a beast stands on its hind legs, which it cannot down on its belly. */
+export const rearedUp = ({ rear, low }: BeastPose): number => rear * (1 - low);
 
 /** A gait: metres from one fall of a foot to its next, the share of that it stays down, and how it is lifted and folded. */
 export type Gait = { stride: number; planted: number; lift: number; fold: number };

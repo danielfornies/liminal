@@ -23,9 +23,16 @@ type BeastKind = {
     glow: number;
     /**
      * It goes on all fours until it is `within` metres of the player, and from there on its hind legs, its head at
-     * `head`. It takes `seconds` to rear up, and never does in the rooms `under` a roof too low for it.
+     * `head` and its horn at `height`. It takes `seconds` to rear up, and never does where something hangs lower than
+     * that, nor in the rooms `under` a roof of rock too low for it.
      */
-    rears?: { within: number; seconds: number; head: number; under: readonly ArchetypeId[] };
+    rears?: { within: number; seconds: number; head: number; height: number; under: readonly ArchetypeId[] };
+    /**
+     * Where a roof hangs lower than `under` over its way, it goes down on its belly, in `seconds` and from `ahead`
+     * metres off, and crawls through at `pace` with its head at `head`. It keeps `aside` metres of room to either side
+     * of it where there is that much, so that it stays off the walls.
+     */
+    crawls?: { under: number; seconds: number; ahead: number; pace: number; head: number; aside: number };
     /**
      * It wakes from no statue but sets out from far off (`stalkConfig`), and comes on at this many metres a second
      * whatever the player does: no stare stops it, and it never turns to stone.
@@ -51,9 +58,11 @@ export const beasts: Record<Beast, BeastKind> = {
         head: 1,
         leap: { stops: 1.4, height: 1.66 },
         glow: 3,
-        rears: { within: 5.5, seconds: 1.5, head: 1.95, under: ['hotSqueeze', 'hellWarren'] },
+        rears: { within: 5.5, seconds: 1.5, head: 1.95, height: 2.5, under: ['hotSqueeze', 'hellWarren'] },
+        // Someone crouched goes at 0.7 m/s, and is no more caught up with in a tunnel than someone who walks elsewhere.
+        crawls: { under: 1.5, seconds: 0.9, ahead: 2.4, pace: 0.55, head: 0.6, aside: 0.45 },
         // A walk is 1.45 m/s: only someone who stops, or has to turn back, is caught.
-        pace: 1.25,
+        pace: 1.15,
     },
 };
 

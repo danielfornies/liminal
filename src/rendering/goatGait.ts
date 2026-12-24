@@ -1,13 +1,20 @@
-import { type GoatHold, type GoatPiece, goatStance, type PieceStance } from '../construction/props/cubistGoat';
-import { lerp3 } from '../construction/props/figures';
+import { Quaternion, Vector3 } from 'three';
+import {
+    fromPiece,
+    type GoatHold,
+    type GoatPiece,
+    goatStance,
+    type PieceStance,
+} from '../construction/props/cubistGoat';
+import { lerp3, minus } from '../construction/props/figures';
 import { clamp, lerp, smoothFraction } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
-import { type BeastPose, footAt, type Gait, shareOf } from './beastPose';
+import { type BeastPose, footAt, type Gait, rearedUp, shareOf } from './beastPose';
 
 /**
  * How the goat of hell comes on: far off on all fours, lurching, its elbows over its back, each foreleg set down right
  * after the hind one of its side, so that its hooves fall two and two. Near the player it rears up and walks the last
- * metres on its hind legs, its claws rising towards them. It goes by the metres it has walked and not by the clock, so
+ * metres on its hind legs, its claws rising towards them. Under a low roof it crawls on its belly. It goes by the metres it has walked and not by the clock, so
  * it slows and freezes in the middle of whatever it was doing.
  */
 export const goatGait = {
@@ -52,6 +59,7 @@ const crawl = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
             [0.18, hind[1].up, -0.48 + hind[1].ahead],
         ],
         folded: [hind[0].fold, hind[1].fold],
+        splay: 1,
     };
 };
 
@@ -83,6 +91,42 @@ const upright = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
             [0.17, hind[1].up, -0.25 + hind[1].ahead],
         ],
         folded: [hind[0].fold, hind[1].fold],
+        splay: 1,
+    };
+};
+
+/**
+ * Down on its belly under a roof too low for it: its back flat, its elbows drawn in beside its spine and its head
+ * pushed out along the ground, so that all of it passes the lowest tunnel of hell.
+ */
+const squeezing = ({ walked, headPitch, headYaw, gape }: BeastPose): GoatHold => {
+    const turn = (walked / stride) * Math.PI * 2;
+    const hind = hooves.map((start) => fall(shareOf(walked, stride, start)));
+    const fore = hooves.map((start) => fall(shareOf(walked, stride, start + clawAfter)));
+    const claw = (side: 0 | 1): Vec3 => [side ? 0.24 : -0.24, fore[side].up * 0.5, 0.3 + fore[side].ahead];
+    const reaching = (side: 0 | 1): Vec3 => [
+        side ? 0.24 : -0.24,
+        0.55 - 0.5 * Math.abs(fore[side].ahead),
+        fore[side].ahead * 0.9 - 0.2,
+    ];
+    return {
+        hips: [0.03 * Math.sin(turn), 0.55 + 0.012 * Math.sin(turn * 2), -0.5],
+        lean: { hips: 1.55 + 0.03 * Math.sin(turn), chest: 1.6, neck: 1.5 - 0.05 * Math.sin(turn * 2) },
+        roll: 0.09 * Math.sin(turn),
+        head: { pitch: headPitch * 0.5 + 0.1, yaw: headYaw * 0.35, roll: 0.06 * Math.sin(turn + 0.6) },
+        gape,
+        claws: [claw(0), claw(1)],
+        upper: [reaching(0), reaching(1)],
+        pointing: [
+            [0, -1, 0.35 - fore[0].fold * 0.6],
+            [0, -1, 0.35 - fore[1].fold * 0.6],
+        ],
+        hooves: [
+            [-0.2, hind[0].up * 0.5, -0.48 + hind[0].ahead],
+            [0.2, hind[1].up * 0.5, -0.48 + hind[1].ahead],
+        ],
+        folded: [hind[0].fold * 0.6, hind[1].fold * 0.6],
+        splay: 0.15,
     };
 };
 
@@ -110,6 +154,34 @@ const leaping = ({ headPitch, headYaw, gape }: BeastPose): GoatHold => ({
         [0.18, 0.02, -0.5],
     ],
     folded: [0.7, 0.4],
+    splay: 1,
+});
+
+/** Thrown forward along the ground, under a roof that leaves it no room to leap. */
+const lunging = ({ headPitch, headYaw, gape }: BeastPose): GoatHold => ({
+    hips: [0, 0.5, -0.3],
+    lean: { hips: 1.45, chest: 1.38, neck: 1.42 },
+    roll: -0.06,
+    head: { pitch: headPitch * 0.5, yaw: headYaw * 0.35, roll: 0.08 },
+    gape,
+    claws: [
+        [-0.24, 0.72, 1.1],
+        [0.24, 0.5, 1.15],
+    ],
+    upper: [
+        [-0.18, 0.2, 0.7],
+        [0.18, 0.05, 0.7],
+    ],
+    pointing: [
+        [0.05, 0.05, 1],
+        [-0.05, 0.1, 1],
+    ],
+    hooves: [
+        [-0.2, 0.05, -0.95],
+        [0.2, 0.03, -0.75],
+    ],
+    folded: [0.6, 0.3],
+    splay: 0,
 });
 
 const between = (from: GoatHold, to: GoatHold, share: number): GoatHold => {
@@ -140,18 +212,45 @@ const between = (from: GoatHold, to: GoatHold, share: number): GoatHold => {
         pointing: both((hold) => hold.pointing),
         hooves: both((hold) => hold.hooves),
         folded: [mix(from.folded[0], to.folded[0]), mix(from.folded[1], to.folded[1])],
+        splay: mix(from.splay, to.splay),
     };
+};
+
+/** What of it lies behind its waist. */
+const hindquarters = [
+    'hips',
+    ...([0, 1] as const).flatMap((side) => [`thigh:${side}`, `shin:${side}`, `cannon:${side}`] as const),
+] as const;
+
+/** Turns its hindquarters `bend` radians about its waist, which its chest hangs from. */
+const folded = (stance: Map<GoatPiece, PieceStance>, bend: number): Map<GoatPiece, PieceStance> => {
+    const waist = stance.get('chest')?.at;
+    if (!waist || bend === 0) return stance;
+
+    const fold: PieceStance = { at: waist, turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), bend) };
+    for (const piece of hindquarters) {
+        const straight = stance.get(piece);
+        if (straight)
+            stance.set(piece, {
+                at: fromPiece(fold, minus(straight.at, waist)),
+                turn: fold.turn.clone().multiply(straight.turn),
+            });
+    }
+    return stance;
 };
 
 /** How every piece of the goat stands in `pose`, from the ground under it, facing +z. */
 export const goatStanceIn = (pose: BeastPose): Map<GoatPiece, PieceStance> => {
     const standing = between(crawl(pose), upright(pose), smoothFraction(clamp(pose.rear, 0, 1)));
-    return goatStance(between(standing, leaping(pose), pose.leap));
+    const low = smoothFraction(clamp(pose.low, 0, 1));
+    const walking = between(standing, squeezing(pose), low);
+    return folded(goatStance(between(walking, between(leaping(pose), lunging(pose), low), pose.leap)), pose.bend);
 };
 
 /** How many of its hooves came down as it walked from `before` to `after`, a claw put to the ground counting as one. */
 export const hoovesFallen = (before: BeastPose, after: BeastPose): number => {
-    const starts = after.rear > goatGait.offGround ? hooves : hooves.flatMap((start) => [start, start + clawAfter]);
+    const starts =
+        rearedUp(after) > goatGait.offGround ? hooves : hooves.flatMap((start) => [start, start + clawAfter]);
     const falls = ({ walked }: BeastPose, start: number) => Math.floor(walked / stride - start);
     return starts.filter((start) => falls(after, start) > falls(before, start)).length;
 };

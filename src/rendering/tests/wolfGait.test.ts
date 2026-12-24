@@ -17,6 +17,8 @@ const pose = (changes: Partial<BeastPose> = {}): BeastPose => ({
     gape: 0.1,
     leap: 0,
     rear: 0,
+    low: 0,
+    bend: 0,
     ...changes,
 });
 const stand = (changes: Partial<BeastPose> = {}) => wolfStance(pose(changes), pieceJoints.head, pieceJoints.jaw);

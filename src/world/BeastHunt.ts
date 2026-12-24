@@ -12,13 +12,14 @@ import {
 } from '../design/huntingBeasts';
 import type { Variation } from '../design/reactions';
 import type { BeastStanding } from '../rendering/BeastFigure';
-import type { BeastPose } from '../rendering/beastPose';
+import { type BeastPose, rearedUp } from '../rendering/beastPose';
 import { hoovesFallen } from '../rendering/goatGait';
 import { distanceBetween } from '../shared/geometry';
-import { clamp, dampFactor, lerp } from '../shared/math';
+import { clamp, dampFactor, lerp, smoothFraction } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
+import { drawnAlong, facingAlong, type Roof, roofOver, squaredUp } from './crawling';
 import { hasRoomRound } from './footholds';
 import type { StandingBeasts } from './StandingBeasts';
 import type { WayFinder } from './WayFinder';
@@ -101,8 +102,8 @@ const leapt = { within: 1, radius: 0.2 };
  * barred, how many milliseconds a frame that takes, and how much shorter a way must be to be worth turning for.
  */
 const seeks = { every: 3, barred: 0.6, milliseconds: 0.7, shorter: 1.5 };
-/** How fast it turns, in radians a second, and how fast its head does. */
-const turning = 1.6;
+/** How fast it turns, in radians a second, upright and as it crawls. */
+const turning = { walking: 1.6, crawling: 2.6 };
 
 /** Metres between two places over the ground, whatever their heights. */
 const apart = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
@@ -132,6 +133,10 @@ type Hunter = BeastStanding & {
     /** Of one that finds its own way: the seconds since it last looked, and the look under way, with where the player has walked since. */
     soughtFor: number;
     seeking?: { finder: Pick<WayFinder, 'advance'>; since: Vec3[] };
+    /** What hangs over it and its way just ahead. */
+    roof: Roof;
+    /** Where its hindquarters end over the ground, trailing after the rest of it. */
+    trailing?: Vec2;
     /** The door it strikes at, for how long, and how many times it has. */
     door?: { key: string; seconds: number; blows: number };
 };
@@ -143,7 +148,7 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     turn: 0,
     tilt: 0,
     hunt: huntBegun(),
-    pose: { walked: Math.random(), headYaw: 0, headPitch: 0, gape: 0, leap: 0, rear: 0 },
+    pose: { walked: Math.random(), headYaw: 0, headPitch: 0, gape: 0, leap: 0, rear: 0, low: 0, bend: 0 },
     towards: 0,
     direct: false,
     lookedFor: 0,
@@ -152,11 +157,18 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     eagerness: 1,
     blocks: false,
     soughtFor: 0,
+    roof: 'high',
 });
 
 /** How long a way is over the ground. */
 const lengthOf = (places: readonly Vec3[]): number =>
     places.slice(1).reduce((sum, place, index) => sum + apart(places[index], place), 0);
+
+/** How far down on its belly it is after `seconds` more on the move. */
+const loweredBy = ({ kind, pose: { low }, roof }: Hunter, seconds: number): number => {
+    const { crawls } = beasts[kind];
+    return crawls ? clamp(low + ((roof === 'tooLow' ? 1 : -1) * seconds) / crawls.seconds, 0, 1) : 0;
+};
 
 /**
  * The beast that hunts (`design/huntingBeasts.ts`), out in the world. A wolf is one of those that stand in it, awake: it
@@ -228,6 +240,8 @@ export class BeastHunt {
         if (couldBeSeen(beast)) return false;
 
         trail.splice(0, trail.length, ...way, ...trail.slice(passed + 1));
+        beast.roof = roofOver(this.hooks.physics, beast, way);
+        beast.pose.low = beast.roof === 'tooLow' ? 1 : 0;
         this.beast = beast;
         figure.show(stone);
         return true;
@@ -265,7 +279,7 @@ export class BeastHunt {
 
         const [x, bottom, z] = beast.feet;
         const { body, rears } = beasts[beast.kind];
-        const { rear } = beast.pose;
+        const rear = rearedUp(beast.pose);
         const reach = body.long * (1 - rear);
         const [ahead, across] = [Math.sin(beast.turn) * reach, Math.cos(beast.turn) * reach];
         return [-1, 1].map((end) => ({
@@ -284,7 +298,7 @@ export class BeastHunt {
         const { beast } = this;
         if (!beast) return;
 
-        const { pace } = beasts[beast.kind];
+        const { pace, crawls } = beasts[beast.kind];
         if (pace && deltaSeconds <= 0) {
             this.hooks.growl(undefined);
             return;
@@ -308,7 +322,7 @@ export class BeastHunt {
             barred: beast.barred,
             reaches: beast.direct && Math.abs(beast.feet[1] - feet[1]) < sameFloor,
             eagerness: beast.eagerness,
-            pace,
+            pace: pace && lerp(pace, crawls?.pace ?? pace, beast.pose.low),
         });
         this.enact(beast, before, player, offCentre !== undefined);
         this.isFinding = false;
@@ -460,8 +474,14 @@ export class BeastHunt {
 
         beast.lookedFor = 0;
         beast.direct = this.runsTo(beast.feet, player, beast.kind, true);
+        beast.roof = roofOver(this.hooks.physics, beast, this.wayBefore(beast, player));
         if (beast.direct) {
             beast.towards = trail.length - 1;
+            return;
+        }
+        if (beast.roof === 'tooLow') {
+            const led = squaredUp(this.hooks.physics, beast.kind, this.wayBefore(beast, player));
+            trail.splice(beast.towards, trail.length, ...led);
             return;
         }
         // Cutting a corner of the way they went, where it can.
@@ -469,11 +489,39 @@ export class BeastHunt {
         if (further > beast.towards && this.runsTo(beast.feet, trail[further], beast.kind)) beast.towards = further;
     }
 
+    /** The way that lies before it, from where it is. */
+    private wayBefore({ feet, direct, towards }: Hunter, player: Vec3): Vec3[] {
+        return [feet, ...(direct ? [player] : this.trail.slice(towards))];
+    }
+
+    /** Draws the hindquarters of one that crawls after it, and says how far they then lie from the way it faces. */
+    private drawAlong(beast: Hunter): number {
+        if (!beasts[beast.kind].crawls) return 0;
+
+        const { trailing, bend } = drawnAlong(this.hooks.physics, beast);
+        beast.trailing = trailing;
+        return bend;
+    }
+
+    /** Where a step to `wished` takes it: down on its belly, along the middle of a tunnel rather than along its wall. */
+    private stepTo(wished: Vec2, { kind, feet: [x, y, z], pose: { low } }: Hunter): Vec2 {
+        const { physics } = this.hooks;
+        const { body, crawls } = beasts[kind];
+        if (crawls && low > 0) {
+            const [toX, toZ] = physics.resolveCircle(wished, lerp(body.radius, crawls.aside, low), y, body.height);
+            const [wishedX, wishedZ] = [wished[0] - x, wished[1] - z];
+            const onward = (toX - x) * wishedX + (toZ - z) * wishedZ;
+            // Too narrow for that, it squeezes through as it can.
+            if (onward > 0.3 * (wishedX ** 2 + wishedZ ** 2)) return [toX, toZ];
+        }
+        return physics.resolveCircle(wished, body.radius, y, body.height);
+    }
+
     /** Takes it as far as its speed does, over the floor, and has it look at the player. */
     private walk(beast: Hunter, { deltaSeconds, feet, eyeHeight }: Hunted): void {
         const { physics, mayGo } = this.hooks;
         const target = beast.direct ? feet : this.trail[beast.towards];
-        const { body, climbs, head, rears } = beasts[beast.kind];
+        const { climbs, head, rears, crawls } = beasts[beast.kind];
         const [x, y, z] = beast.feet;
         const [dx, dz] = [target[0] - x, target[2] - z];
         const length = Math.max(Math.hypot(dx, dz), 1e-6);
@@ -481,7 +529,7 @@ export class BeastHunt {
         // Even stopped short it looks a step ahead, to know when the way is open again.
         const look = Math.max(step, 0.05);
         const wished: Vec2 = [x + (dx / length) * look, z + (dz / length) * look];
-        const [toX, toZ] = physics.resolveCircle(wished, body.radius, y, body.height);
+        const [toX, toZ] = this.stepTo(wished, beast);
         const floor = physics.floorAt([toX, toZ], y);
         const isStuck = distanceBetween([x, z], [toX, toZ]) < 0.1 * look;
         // At the end of a way that leads no nearer, it stands and waits.
@@ -493,7 +541,9 @@ export class BeastHunt {
             Math.abs(floor.height - y) > climbs ||
             !mayGo([toX, floor.height, toZ], beast.kind);
         this.strikeDoor(beast, target, deltaSeconds);
-        const heading = isEnd ? Math.atan2(feet[0] - x, feet[2] - z) : Math.atan2(dx, dz);
+        const { low } = beast.pose;
+        const onward = low > 0 ? facingAlong(physics, beast, this.wayBefore(beast, feet)) : Math.atan2(dx, dz);
+        const heading = isEnd ? Math.atan2(feet[0] - x, feet[2] - z) : onward;
         const share = beast.barred || beast.hunt.speed === 0 ? 0 : step / look;
         const moved: Vec2 = [x + (toX - x) * share, z + (toZ - z) * share];
         const under = physics.floorAt(moved, y).height;
@@ -502,21 +552,17 @@ export class BeastHunt {
         const { pose, hunt } = beast;
         // Held up, it treads shorter as it slows to a stop.
         const walked = hunt.speed * deltaSeconds * (beast.barred ? 0.4 : 1);
-        const alive = hunt.speed / huntConfig.slowest;
-        const turned = clamp(turnTo(beast.turn, heading), -turning * deltaSeconds, turning * deltaSeconds);
+        const alive = hunt.speed / lerp(huntConfig.slowest, crawls?.pace ?? huntConfig.slowest, low);
+        const turns = lerp(turning.walking, turning.crawling, low) * deltaSeconds;
+        const turned = clamp(turnTo(beast.turn, heading), -turns, turns);
         beast.turn += turned * clamp(alive, 0, 1);
-        const ahead: Vec2 = [Math.sin(beast.turn) * 0.45, Math.cos(beast.turn) * 0.45];
-        const fore = physics.floorAt([moved[0] + ahead[0], moved[1] + ahead[1]], under).height;
-        const hind = physics.floorAt([moved[0] - ahead[0], moved[1] - ahead[1]], under).height;
         // Its head slows with the rest of it, so that stopped it is stone, and only its eyes are left.
         const ease = dampFactor(3 * clamp(alive, 0, 1), deltaSeconds);
-        const { rear } = pose;
-        beast.tilt = lerp(beast.tilt, Math.atan2(clamp(hind - fore, -0.6, 0.6), 0.9) * (1 - rear), ease);
+        const rear = rearedUp(pose);
+        beast.tilt = lerp(beast.tilt, this.slopeUnder(moved, under, beast.turn) * (1 - rear), ease);
         const toPlayer = turnTo(beast.turn, Math.atan2(feet[0] - x, feet[2] - z));
-        const up = Math.atan2(
-            feet[1] + eyeHeight - (beast.feet[1] + lerp(head, rears?.head ?? head, rear)),
-            Math.max(beast.distance, 0.8),
-        );
+        const eyes = lerp(lerp(head, rears?.head ?? head, rear), crawls?.head ?? head, low);
+        const up = Math.atan2(feet[1] + eyeHeight - (beast.feet[1] + eyes), Math.max(beast.distance, 0.8));
         beast.pose = {
             walked: pose.walked + walked,
             headYaw: lerp(pose.headYaw, clamp(toPlayer, -0.55, 0.55), ease),
@@ -524,18 +570,29 @@ export class BeastHunt {
             gape: lerp(pose.gape, 0.05 + 0.4 * nearnessOf(beast.distance), ease),
             leap: 0,
             rear: this.rearedBy(beast, deltaSeconds * clamp(alive, 0, 1)),
+            low: loweredBy(beast, deltaSeconds * clamp(alive, 0, 1)),
+            bend: this.drawAlong(beast) * smoothFraction(low),
         };
         const fallen = beast.kind === 'goat' ? hoovesFallen(pose, beast.pose) : 0;
         if (fallen) this.hooks.tread(beast.feet, fallen * lerp(0.75, 1, rear));
     }
 
+    /** How far the floor at `at` falls the way it faces, in radians, from its forefeet to its hind ones. */
+    private slopeUnder([x, z]: Vec2, height: number, turn: number): number {
+        const { physics } = this.hooks;
+        const [ahead, across] = [Math.sin(turn) * 0.45, Math.cos(turn) * 0.45];
+        const fore = physics.floorAt([x + ahead, z + across], height).height;
+        const hind = physics.floorAt([x - ahead, z - across], height).height;
+        return Math.atan2(clamp(hind - fore, -0.6, 0.6), 0.9);
+    }
+
     /** How far it is reared up after `seconds` more on the move: up near the player with the way open, else down. */
-    private rearedBy({ kind, pose: { rear }, distance, direct, feet }: Hunter, seconds: number): number {
+    private rearedBy({ kind, pose: { rear }, distance, direct, feet, roof }: Hunter, seconds: number): number {
         const { rears } = beasts[kind];
         if (!rears) return 0;
 
         const within = rears.within + (rear > 0.5 ? staysUp : 0);
-        const wants = direct && distance < within && this.hooks.mayRear(feet);
+        const wants = direct && roof === 'high' && distance < within && this.hooks.mayRear(feet);
         return clamp(rear + ((wants ? 1 : -1) * seconds) / rears.seconds, 0, 1);
     }
 
@@ -548,7 +605,8 @@ export class BeastHunt {
         const step = clamp(length - stops, -5 * deltaSeconds, 5 * deltaSeconds);
         beast.feet = [
             beast.feet[0] + (dx / length) * step,
-            Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap),
+            // Under a low roof it lunges along the ground.
+            Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap * (1 - beast.pose.low)),
             beast.feet[2] + (dz / length) * step,
         ];
         beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
