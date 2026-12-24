@@ -195,10 +195,10 @@ export const seaMaterials = {
     /** Ribbons of weed, leaning with the swell. */
     kelp: { ...frond, color: '#3d3a1c' },
     kelpDark: { ...frond, color: '#241f12' },
-    /** What stands in the tide, wood or concrete, black with it and furred with weed and shell. */
+    /** What stands in the tide, wood or concrete, stained by it and furred with weed and shell. */
     tideFur: {
-        ...plain('#2a281d', 0.75),
-        patches: { cover: 0.35, meters: 0.45, amount: 0.7, color: '#66704f', roughness: 0.2 },
+        ...plain('#857d66', 0.8),
+        patches: { cover: 0.35, meters: 0.45, amount: 0.8, color: '#4f5a38', roughness: -0.2 },
     },
     /** Bone, long scoured. */
     seaBone: plain('#b8b4a2', 0.85),

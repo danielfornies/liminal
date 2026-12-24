@@ -52,7 +52,7 @@ const quarterDown = (context: ChunkContext): QuarterTurns =>
 const seaNave: Archetype = {
     zone: 'sea',
     label: 'The flooded nave',
-    weight: 0.09,
+    weight: 0.12,
     relief: 0.2,
     shores: ['graves'],
     offshore: under,
@@ -137,11 +137,11 @@ const furnishNave = (context: ChunkContext): void => {
 const seaFort: Archetype = {
     zone: 'sea',
     label: 'The sea fort',
-    weight: 0.1,
+    weight: 0.14,
     relief: 0.5,
     standsTall: true,
     shores: ['seawall', 'ice'],
-    offshore: { shelf: [40, 92], deep: [40, 100] },
+    offshore: { shelf: [34, 68], deep: [34, 68] },
     build: (context) => {
         const { random } = context;
         const middle = levelMiddle(context, [4.6, 4.6]);
@@ -180,7 +180,7 @@ const seaOutfall: Archetype = {
 const seaCave: Archetype = {
     zone: 'sea',
     label: 'The sea cave',
-    weight: 0.13,
+    weight: 0.07,
     relief: 0.4,
     shores: ['black', 'dunes', 'strand'],
     offshore: under,
@@ -201,7 +201,7 @@ const seaCave: Archetype = {
 const seaWheel: Archetype = {
     zone: 'sea',
     label: 'The drowned wheel',
-    weight: 0.12,
+    weight: 0.06,
     relief: 0.4,
     standsTall: true,
     shores: ['pier'],

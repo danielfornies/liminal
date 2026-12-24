@@ -519,8 +519,8 @@ export const addJetty = (
             for (const side of [-1, 1]) {
                 const x = side * (half + 0.12);
                 const tall = side === railed || z > far - lost ? 1.05 : random.range(0.15, 0.5);
-                mesh.taperedTube('tideFur', [x, height - 6, z], [x, height - 1, z], [0.15, 0.13], 8);
-                mesh.taperedTube('bleachedWood', [x, height - 1, z], [x, height + tall, z], [0.13, 0.11], 8);
+                mesh.taperedTube('tideFur', [x, height - 6, z], [x, height - 0.55, z], [0.15, 0.13], 8);
+                mesh.taperedTube('bleachedWood', [x, height - 0.55, z], [x, height + tall, z], [0.13, 0.11], 8);
                 context.addCircleCollider([x, z], 0.15);
                 if (side === railed && z + 2.1 <= far - lost) {
                     mesh.tube('rope', [x, height + 0.95, z], [x, height + 0.78, z + 1.05], 0.018, 5);

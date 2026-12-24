@@ -382,12 +382,15 @@ export const addBasaltColumns = (context: ChunkContext, position: Vec2, radius: 
     context.addCircleCollider(position, radius * 0.8);
 };
 
-/** A post of an old jetty, `height` metres tall, black with weed below and bleached above, leaning a little. */
+/** A post of an old jetty, `height` metres tall, furred with weed as far up as the tide comes and bleached above, leaning a little. */
 export const addSeaPost = (context: ChunkContext, position: Vec2, height: number): void => {
     const { mesh, random } = context;
     const ground = context.groundHeight(position);
     const [dx, dz] = [random.range(-0.08, 0.08) * height, random.range(-0.08, 0.08) * height];
-    const middle: Vec3 = [position[0] + dx * 0.6, ground + height * 0.6, position[1] + dz * 0.6];
+    // Furred as far up as the tide comes, bleached above it.
+    const depth = (context.info.seaLevel ?? 0) - (context.info.record.elevation ?? 0) - ground;
+    const wet = Math.min(0.9, Math.max(0.12, (depth + 0.3) / height));
+    const middle: Vec3 = [position[0] + dx * wet, ground + height * wet, position[1] + dz * wet];
     mesh.taperedTube('tideFur', [position[0], ground - 0.3, position[1]], middle, [0.17, 0.15], 8);
     mesh.taperedTube('bleachedWood', middle, [position[0] + dx, ground + height, position[1] + dz], [0.145, 0.12], 8);
     context.addCircleCollider(position, 0.2);
