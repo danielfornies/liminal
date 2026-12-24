@@ -12,12 +12,15 @@ import { addGrandPiano } from '../../construction/props/salonProps';
 import { addColossalHead } from '../../construction/props/sculptureProps';
 import {
     addDrownedBandstand,
+    addHotelCorridor,
     addJetty,
     addOutfall,
     addSeaCave,
     addSeaFort,
+    addSeaStair,
     addTenement,
 } from '../../construction/props/shoreProps';
+import { clamp, lerp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -409,6 +412,96 @@ const shoreCabin: Archetype = {
     },
 };
 
+/** The way back to a room on some floor of the grand hotel. The lamps are on, and someone has stopped at the end of it. */
+const seaCorridor: Archetype = {
+    zone: 'sea',
+    label: 'The hotel corridor',
+    weight: 0.1,
+    relief: 0.3,
+    shores: ['resort'],
+    offshore: { shelf: [42, 90], deep: [42, 120] },
+    build: (context) => {
+        const { random } = context;
+        const middle = levelMiddle(context, [3.2, 6.3]);
+        const turns = quarterDown(context);
+        addHotelCorridor(context, { ...middle, turns }, 4);
+        context.withFrame({ ...middle, turns }, () =>
+            addArmchair(context, {
+                position: [random.pick([-2.5, 2.5]), random.range(-4, 4)],
+                turns: 0,
+                pose: askew(random, Math.PI, 0.35),
+            }),
+        );
+        if (random.chance(0.7))
+            context.withFrame({ ...middle, turns, elevation: 0.045 }, () =>
+                addFigure(
+                    context,
+                    { position: [random.pick([-0.75, 0.75]), 5.2], turns: 0, pose: { yaw: random.range(-0.2, 0.2) } },
+                    { pose: 'standing', material: 'drownedStone' },
+                ),
+            );
+        layWildBed(context);
+        strewSeaThings(context, 1, 1.4);
+    },
+};
+
+/** The least line over `heights` that never turns upwards again as it goes: what a stair laid over that ground follows. */
+const lineOver = (heights: readonly Vec2[]): ((along: number) => number) => {
+    const line: Vec2[] = [];
+    for (const point of heights) {
+        for (let last = line.length - 1; last > 0; last--) {
+            const [[x0, y0], [x1, y1]] = [line[last - 1], line[last]];
+            if ((y1 - y0) * (point[0] - x1) > (point[1] - y1) * (x1 - x0)) break;
+
+            line.pop();
+        }
+        line.push(point);
+    }
+    return (along) => {
+        const next = Math.max(
+            1,
+            line.findIndex(([at]) => at >= along),
+        );
+        const [[x0, y0], [x1, y1]] = [line[next - 1], line[next]];
+        return lerp(y0, y1, clamp((along - x0) / (x1 - x0), 0, 1));
+    };
+};
+
+/** A stair as wide as a street, down the sea wall and on down under the water, as if the sea were a floor of the place. */
+const seaStairs: Archetype = {
+    zone: 'sea',
+    label: 'The stair into the sea',
+    weight: 0.3,
+    relief: 0.2,
+    shores: ['seawall'],
+    offshore: { shelf: [-3, 10], deep: [-3, 10] },
+    build: (context) => {
+        const { size, info } = context;
+        const middle = size / 2;
+        const yaw = headingDown(context);
+        const long = 12.6;
+        const point = (along: number, aside: number): Vec2 => [
+            middle + Math.sin(yaw) * along + Math.cos(yaw) * aside,
+            middle + Math.cos(yaw) * along - Math.sin(yaw) * aside,
+        ];
+        const samples = Array.from({ length: 31 }, (_, index): Vec2 => {
+            const along = -long / 2 + (index / 30) * long;
+            return [
+                along,
+                Math.max(...[-2.3, -1.1, 0, 1.1, 2.3].map((aside) => context.groundHeight(point(along, aside)))),
+            ];
+        });
+        for (let along = -long / 2; along <= long / 2; along++)
+            context.placement.reserve(rectAround(point(along, 0), 3.4));
+        addSeaStair(
+            context,
+            { position: [middle, middle], turns: 0, elevation: 0, pose: { yaw } },
+            { long, heightAt: lineOver(samples), surface: (info.seaLevel ?? 0) - (info.record.elevation ?? 0) },
+        );
+        strewSeaThings(context, 1, 1.2);
+    },
+};
+
 /** What each shore alone has, from the cabin behind its beach to the shapes standing in its last daylight. */
 export const seaRoomArchetypes = {
     seaNave,
@@ -419,6 +512,8 @@ export const seaRoomArchetypes = {
     seaBandstand,
     seaTenement,
     seaTemple,
+    seaCorridor,
+    seaStairs,
     seaJetty,
     shoreCabin,
 };

@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 01:30
+
+The sea has two more ways in.
+
+- At the foot of the great sea walls, a stair as wide as a street goes down into the water and does not stop. People have left their shoes on it.
+- Off the hotel, a length of its corridor stands on the sea bed. The lamps are on and every door is locked. There is a light under one of them, and somebody is standing in it.
+- The places of the sea have their photographs in the gallery of places.
+
 ## 25 December 2026, 00:45
 
 What walks in hell has learnt to crawl.

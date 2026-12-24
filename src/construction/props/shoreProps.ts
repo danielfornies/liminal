@@ -3,13 +3,15 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
+import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 import { capsule, displace, ellipsoid, type Solid, smoothUnion, subtract, valueNoise } from '../sculpt/sdf';
+import { drawCurio } from './curios';
 import { addChandelier } from './grandProps';
 
 /**
  * What people built out in the water, and what the water came up over: a fort on legs, an outfall, a tenement, a
- * bandstand, and a cave the sea made for itself.
+ * bandstand, a hotel's corridor, a stair down into it all, and a cave the sea made for itself.
  */
 
 /** Half the width of a fort's house, how high it stands from its floor to its roof, and how far its legs are splayed. */
@@ -543,4 +545,204 @@ export const addJetty = (
             segments: 10,
             topRadius: 0.03,
         });
+    });
+
+/** Half the width of a hotel's corridor, how high it is, how far apart its doors are, and how high its dado comes. */
+const corridor = { half: 1.3, high: 2.7, bay: 3, dado: 0.95, door: [0.92, 2.08] } as const;
+
+/** A door of the corridor at `x` on the wall this frame faces, locked, with its number; `lit` where somebody is in, standing at it. */
+const addRoomDoor = (context: ChunkContext, x: number, lit: boolean): void => {
+    const { mesh, random } = context;
+    const [wide, high] = corridor.door;
+    const [from, to] = [x - wide / 2, x + wide / 2];
+    for (const jamb of [from - 0.1, to]) mesh.box('woodPanel', [jamb, 0.04, -0.02], [jamb + 0.1, high + 0.1, 0.05]);
+    mesh.box('woodPanel', [from - 0.13, high, -0.02], [to + 0.13, high + 0.13, 0.065]);
+    mesh.box('darkPaint', [from, 0.04, -0.03], [to, high, -0.015]);
+    const foot = lit ? 0.085 : 0.05;
+    const knob: Vec3 = [to - 0.09, 1.02, 0.055];
+    addPaintedDoor(
+        context,
+        doorwayOnFace([from + 0.01, to - 0.01], [foot, high - 0.01], 0.005),
+        {
+            style: 'panel',
+            handle: { at: knob, turn: 0.5, draw: () => mesh.sphere('brass', knob, 0.034, 10) },
+        },
+        () => {
+            mesh.box('teak', [from + 0.01, foot, -0.014], [to - 0.01, high - 0.01, 0.018]);
+            for (const [low, top] of [
+                [0.24, 0.9],
+                [1.12, 1.92],
+            ])
+                mesh.roundedBox('teak', [from + 0.14, low, 0.012], [to - 0.14, top, 0.032], 0.01);
+            mesh.box('brass', [x - 0.07, 1.6, 0.03], [x + 0.07, 1.68, 0.038]);
+        },
+    );
+    if (!lit) return;
+
+    // The light under the door, but for where two feet are.
+    const feet = x + random.range(-0.12, 0.12);
+    const gaps = [from + 0.01, feet - 0.17, feet - 0.07, feet + 0.05, feet + 0.15, to - 0.01];
+    addGlow(context, 'lampWindow', { lightPosition: [x, 0.3, 0.4], candela: 1.6 }, (slot) => {
+        for (let gap = 0; gap < gaps.length; gap += 2)
+            mesh.box(slot, [gaps[gap], 0.042, -0.012], [gaps[gap + 1], foot, -0.004]);
+    });
+};
+
+/** A lamp on the corridor's wall in a shade of linen, still burning or not. */
+const addCorridorLamp = (context: ChunkContext, x: number, lit: boolean): void => {
+    const { mesh } = context;
+    const y = 1.72;
+    mesh.box('brass', [x - 0.05, y - 0.16, 0], [x + 0.05, y + 0.1, 0.02]);
+    mesh.tube('brass', [x, y - 0.08, 0.02], [x, y - 0.08, 0.15], 0.012, 6);
+    mesh.cylinder(lit ? 'lampShadeLinen' : 'linen', [x, 0.15], 0.11, [y - 0.03, y + 0.17], {
+        segments: 14,
+        topRadius: 0.075,
+        capped: false,
+    });
+    if (lit)
+        addGlow(context, 'lampWindow', { lightPosition: [x, y + 0.1, 0.42], candela: 7 }, (slot) =>
+            mesh.sphere(slot, [x, y + 0.05, 0.15], 0.045, 10),
+        );
+};
+
+/** The back of a corridor's wall, which was never meant to be seen: plaster, the studs, and the pipes to rooms that are gone. */
+const drawTornBack = (context: ChunkContext, reach: number): void => {
+    const { mesh, random } = context;
+    const { high } = corridor;
+    mesh.box('drownedStone', [-reach, -0.6, -0.1], [reach, high, -0.03]);
+    for (let x = -reach + 0.05; x < reach; x += 0.75) {
+        const top = high + (random.chance(0.3) ? random.range(0.1, 0.8) : 0);
+        mesh.box('deadwood', [x - 0.05, -0.5, -0.22], [x + 0.05, top, -0.1]);
+    }
+    for (const y of [0.3, 1.45]) {
+        const [from, to] = [-reach + random.range(-0.5, 1), reach + random.range(-1, 0.5)];
+        mesh.tube('seaRust', [from, y, -0.28], [to, y + random.range(-0.12, 0.05), -0.28], 0.045, 7);
+        const branch = random.range(-reach + 1, reach - 1);
+        mesh.tube('seaRust', [branch, y, -0.28], [branch, y + 0.15, -0.28 - random.range(0.3, 0.9)], 0.04, 7);
+    }
+};
+
+/**
+ * A length of a hotel's corridor `bays` doors long, stood on the bed with both its ends torn open, its carpet down and
+ * some of its lamps on. Every door has its number and is locked. Under one of them there is a light, and two feet.
+ */
+export const addHotelCorridor = (context: ChunkContext, placement: PropPlacement, bays: number): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const { half, high, bay, dado, door } = corridor;
+        const reach = (bays * bay) / 2;
+        const inside = random.integer(0, bays * 2 - 1);
+        const dark = random.integer(0, bays - 2);
+        mesh.box('seaConcrete', [-half - 0.2, -0.6, -reach], [half + 0.2, 0.02, reach]);
+        mesh.box('hotelCarpet', [-half, 0.02, -reach + 0.1], [half, 0.045, reach - 0.1]);
+        for (const side of [0, 1])
+            context.withFrame({ position: [side ? half : -half, 0], turns: side ? 3 : 1 }, () => {
+                drawTornBack(context, reach);
+                context.addBoxCollider({ x0: -reach, z0: -0.3, x1: reach, z1: 0.03 });
+                for (let index = 0; index < bays; index++) {
+                    const x = (index + 0.5) * bay - reach;
+                    const [from, to] = [x - door[0] / 2 - 0.1, x + door[0] / 2 + 0.1];
+                    for (const [x0, x1] of [
+                        [x - bay / 2, from],
+                        [to, x + bay / 2],
+                    ]) {
+                        mesh.box('woodPanel', [x0, 0.04, -0.03], [x1, dado, 0.012]);
+                        mesh.box('woodPanel', [x0, dado, -0.03], [x1, dado + 0.06, 0.04]);
+                        mesh.box('damask', [x0, dado + 0.06, -0.03], [x1, high, 0]);
+                    }
+                    mesh.box('damask', [from, door[1] + 0.1, -0.03], [to, high, 0]);
+                    addRoomDoor(context, x, inside === index + side * bays);
+                    const lamp = index + 1;
+                    if (lamp < bays && lamp % 2 === side) addCorridorLamp(context, lamp * bay - reach, index !== dark);
+                }
+            });
+        for (let z = -reach; z < reach - 0.01; z += 1.5) {
+            const [left, right] = [random.range(0.1, 0.9), random.range(0.1, 0.9)];
+            mesh.box('deadwood', [-half - left, high, z], [half + right, high + 0.16, z + 0.09]);
+            if (random.chance(0.28)) continue;
+
+            mesh.box('hotelCeiling', [-half, high - 0.03, z + 0.02], [half, high, z + 1.48]);
+            if (random.chance(0.7))
+                mesh.box('bleachedWood', [-half - 0.15, high + 0.16, z], [half + 0.15, high + 0.2, z + 1.5]);
+        }
+    });
+
+/** Where a great stair runs: `long` metres down +z, its treads never under `heightAt`, and the water it goes into. */
+export type SeaStairShape = { long: number; heightAt: (z: number) => number; surface: number };
+
+/** Half the width of the stair between its walls, how thick they are, and how deep a tread is. */
+const seaStair = { half: 2.3, wall: 0.85, tread: 0.42, block: 2.1 } as const;
+
+/**
+ * A stair as wide as a street down from the land into the sea between two walls of concrete, slots of light in them, the
+ * last of those under the water. On the last dry step people have left their shoes.
+ */
+export const addSeaStair = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { long, heightAt, surface }: SeaStairShape,
+): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const { half, wall, tread, block } = seaStair;
+        const near = -long / 2;
+        const count = Math.round(long / tread);
+        // The last tread over where the waves run up to.
+        let dry: Vec2 | undefined;
+        for (let step = 0; step < count; step++) {
+            const [from, to] = [near + step * tread, near + (step + 1) * tread];
+            const y = heightAt((from + to) / 2) + 0.03;
+            mesh.box(y > surface - 0.3 ? 'seaConcrete' : 'drownedPaving', [-half, y - 1, from], [half, y, to]);
+            context.addFloorRegion({ x0: -half, z0: from, x1: half, z1: to }, y);
+            if (y > surface + 0.6) dry = [(from + to) / 2, y];
+        }
+        const blocks = Math.floor(long / block);
+        const lamps = new Set([1, 3, blocks - 1]);
+        for (const side of [-1, 1]) {
+            const [inner, outer] = [side * half, side * (half + wall)];
+            const [x0, x1] = [Math.min(inner, outer), Math.max(inner, outer)];
+            for (let index = 0; index < blocks; index++) {
+                const [from, to] = [near + index * block, near + (index + 1) * block];
+                const top = heightAt(from) + 0.8;
+                mesh.roundedBox('seaConcrete', [x0, heightAt(to) - 1.4, from], [x1, top, to], 0.03);
+                if (!lamps.has(index) || (index % 2 === 0) === side > 0) continue;
+
+                const middle = (from + to) / 2;
+                const y = heightAt(middle) + 0.38;
+                const face = inner - side * 0.006;
+                addGlow(
+                    context,
+                    'lampWindow',
+                    { lightPosition: [inner - side * 0.5, y + 0.1, middle], candela: 7 },
+                    (slot) =>
+                        mesh.box(
+                            slot,
+                            [Math.min(face, inner), y - 0.05, middle - 0.5],
+                            [Math.max(face, inner), y + 0.05, middle + 0.5],
+                        ),
+                );
+            }
+            context.addBoxCollider({ x0, z0: near, x1, z1: near + blocks * block });
+        }
+        for (let index = 0; index < blocks; index++) {
+            const [from, to] = [near + (index + 0.5) * block, near + (index + 1.5) * block];
+            const [high, low] = [heightAt(from), heightAt(Math.min(to, -near))];
+            mesh.tube('seaRust', [0, high - 0.1, from], [0, high + 0.95, from], 0.035, 7);
+            context.addCircleCollider([0, from], 0.08);
+            if (index < blocks - 1) mesh.tube('seaRust', [0, high + 0.95, from], [0, low + 0.95, to], 0.03, 7);
+        }
+        if (!dry) return;
+
+        const [z, y] = dry;
+        const spots = [-1.9, -1.4, -0.9, -0.45, 0.5, 1, 1.45, 1.95].filter(() => random.chance(0.55));
+        for (const x of spots)
+            mesh.withFrame(
+                {
+                    position: [x + random.range(-0.08, 0.08), z + random.range(-0.03, 0.03)],
+                    turns: 0,
+                    pose: { yaw: random.range(-0.08, 0.08) },
+                },
+                () => drawCurio(mesh, 'shoes', random),
+                y,
+            );
     });

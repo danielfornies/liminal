@@ -632,9 +632,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     that still has the day in it, on ground levelled for it, and comes up a few times in a bay:
     - off the graves, a flooded nave with a window alight; off the dunes, a temple and its god's head;
     - off the sea walls, a fort on legs with a lamp on, high over the water; an outfall as wide as a road, to walk through,
-      which the city has too;
+      which the city has too; and at their foot a stair as wide as a street, straight down into the water (`addSeaStair`),
+      laid along the least line over the bed so that it never sinks into it;
     - off the city, a tenement to walk into, a window lit on a floor nobody can reach; off the hotel, the bandstand,
-      its chandelier lit over two dancers of stone; off the fair, the big wheel, half out of the water;
+      its chandelier lit over two dancers of stone, and a length of its corridor, lamps on, its doors locked and rattling
+      (`addHotelCorridor`); off the fair, the big wheel, half out of the water;
     - off black rock, a cave bored through a stack, fire in a crack down its floor;
     - from most beaches, a jetty to walk out on; above the snow, the wood and the strand, a cabin with its door on the latch.
   - By the streets and the snow the beach has the coast road over it (`coastRoad.ts`): its worn lines, a car left on it now
