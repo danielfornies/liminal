@@ -51,10 +51,6 @@ const shareOf = (walked: number, leg: number): number => {
     return share < 0 ? share + 1 : share;
 };
 
-/** The legs whose paws came down on the way from one point of its walk to a later one. */
-export const pawsFallen = (from: number, to: number): number[] =>
-    wolfLegs.filter((leg) => to > from && shareOf(to, leg) < shareOf(from, leg));
-
 /** The bones of each leg as cut: how long they are, how they point, and which way the first two bend. */
 const bones = restingLegs.map(({ root, upper, lower, lift }) => {
     const [r, u, l, p] = [root, upper, lower, lift].map(inPlane);

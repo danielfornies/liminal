@@ -7,7 +7,7 @@ import {
     type WolfPiece,
     wolfLegs,
 } from '../../construction/props/huntingWolf';
-import { type PieceStance, pawsFallen, type WolfPose, wolfGait, wolfStance } from '../wolfGait';
+import { type PieceStance, type WolfPose, wolfGait, wolfStance } from '../wolfGait';
 
 const pose = (changes: Partial<WolfPose> = {}): WolfPose => ({
     walked: 0,
@@ -68,17 +68,12 @@ describe('the gait of the wolf that hunts', () => {
             }
     });
 
-    test('always has two paws down at least, and each falls once a stride', () => {
+    test('always has two paws down at least', () => {
         for (const walked of strides) {
             const pieces = stand({ walked });
             const down = wolfLegs.filter((leg) => ankle(pieces, leg).y < restingLegs[leg].lift[1] + 1e-3);
             expect(down.length).toBeGreaterThanOrEqual(2);
         }
-        const fallen = strides.flatMap((walked) =>
-            pawsFallen(walked + 0.001, walked + 0.001 + wolfGait.stride / strides.length),
-        );
-        expect(fallen.sort()).toEqual([...wolfLegs]);
-        expect(pawsFallen(0.3, 0.3)).toEqual([]);
     });
 
     test('says where every piece that is drawn stands', () => {

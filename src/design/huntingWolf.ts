@@ -47,10 +47,10 @@ export const wolfConfig = {
     holds: 5,
     holdsWithin: 7,
     forgets: 0.5,
-    /** It catches the player from this near, in metres, while it moves. */
-    reach: 1.35,
+    /** It leaps at the player from this near, in metres, while it moves. */
+    reach: 2,
     /** How near a cabin it comes, in metres, and how long it waits where it can come no further before it gives up. */
-    fromRefuge: 2,
+    fromRefuge: 2.6,
     patience: 9,
     /** It gives up after `longest` seconds, or once they are `lost` metres off. */
     longest: 120,
@@ -61,7 +61,7 @@ export const wolfConfig = {
      * It has caught them: seconds for its leap, for their eyes to shut, for the dark, and for their eyes to open
      * again. Its snarl breaks off `silenced` seconds after it leapt.
      */
-    caught: { leaps: 0.3, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.95 },
+    caught: { leaps: 0.38, shuts: 0.12, dark: 1.5, opens: 1.8, silenced: 0.95 },
     /** Its eyes: how big they are, the least they look from afar as a share of the distance, their colour and glow. */
     eyes: { radius: 0.0105, least: 0.0011, color: 0xff1c10, glow: 7 },
 } as const;

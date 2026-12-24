@@ -612,7 +612,6 @@ export class App {
             },
             statues: this.standingWolves,
             growl: (from) => this.audio.growl(from && { ...from, at: sound(from.feet) }),
-            tread: (at) => this.audio.wolfTread(sound(at)),
             maul: (at, seconds) => this.audio.maul(sound(at), seconds),
         });
     }

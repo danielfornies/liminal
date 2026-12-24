@@ -1,7 +1,7 @@
 import { advanceHunt, eyesOf, goneAfter, type Hunt, huntBegun, overAfter, wolfConfig } from '../design/huntingWolf';
 import type { Variation } from '../design/reactions';
 import type { WolfStanding } from '../rendering/WolfFigure';
-import { pawsFallen, type WolfPose } from '../rendering/wolfGait';
+import type { WolfPose } from '../rendering/wolfGait';
 import { distanceBetween } from '../shared/geometry';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { WolfStone } from '../types/chunk';
@@ -38,8 +38,6 @@ export type WolfHooks = {
     statues: Pick<StandingWolves, 'take' | 'giveBack' | 'lose' | 'stoneNearby'>;
     /** Growls from where it stands, `effort` from 0 stopped to 1 at its fastest; without it, it is silent. */
     growl: (from: { feet: Vec3; effort: number; slowing: number } | undefined) => void;
-    /** A paw of stone comes down. */
-    tread: (at: Vec3) => void;
     /** It has the player: its snarl, broken off after `seconds`. */
     maul: (at: Vec3, seconds: number) => void;
 };
@@ -219,7 +217,6 @@ export class WolfHunt {
     private enact(wolf: Wolf, before: Hunt, player: Hunted, isSeen: boolean): void {
         const { hunt } = wolf;
         const { figure, maul } = this.hooks;
-        const walkedBefore = wolf.pose.walked;
         if (hunt.state === 'lost' || (hunt.state === 'caught' && hunt.seconds >= overAfter)) {
             this.leave();
             return;
@@ -243,7 +240,6 @@ export class WolfHunt {
                     slowing: clamp(slowing / wolfConfig.slows, 0, 1),
                 });
             }
-            for (const _ of pawsFallen(walkedBefore, wolf.pose.walked)) this.hooks.tread(wolf.feet);
         }
         figure.pose(wolf, wolf.pose, eyesOf(hunt), isSeen);
     }

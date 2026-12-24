@@ -1,7 +1,7 @@
 import { loopPadding, type SampleId } from '../design/sampleLibrary';
 import { clamp, lerp } from '../shared/math';
 import { filter, gain, type NoiseBank } from './soundBeds';
-import { aroundTheHead, type Heard, noiseBurst, type Output, thump, turnAround } from './soundEvents';
+import { aroundTheHead, type Heard, type Output, thump, turnAround } from './soundEvents';
 
 /** The recordings the wolf is heard by: dogs, slowed until they are something bigger. */
 const recordings = { growl: 'growl-wolf', snarl: 'snarl-wolf', attack: 'attack-wolf' } as const satisfies Record<
@@ -20,7 +20,6 @@ const voice = {
     /** The dullness of what is far off, against close by, as a lowpass in hertz. */
     brightness: [700, 5200],
     reverb: 0.25,
-    tread: 0.55,
     attack: { level: 1.25, rate: 0.82 },
     snarl: { level: 1.1, rate: 0.68 },
 } as const;
@@ -40,7 +39,7 @@ export type HeardGrowl = { at: Heard; effort: number; slowing: number };
 
 /**
  * The wolf that hunts, as it is heard: a growl from where it stands that sinks as it slows, into stone grinding to a
- * stop; its heavy tread; and the snarl as it leaps.
+ * stop, and the snarl as it leaps. Its paws make no sound.
  */
 export class WolfVoice {
     private growling?: Growling;
@@ -74,15 +73,6 @@ export class WolfVoice {
         sounding.grinding.gain.setTargetAtTime(at.level * grind.level * slowing * clamp(effort * 3, 0, 1), now, 0.06);
         sounding.dull.frequency.setTargetAtTime(lerp(...brightness, clamp(at.level * 1.6, 0, 1)), now, follow);
         turnAround(sounding.panner, at.bearing);
-    }
-
-    /** A paw of stone coming down, heard from `at`. */
-    tread({ bearing, level }: Heard): void {
-        const { context, noise } = this;
-        const out = this.from(bearing);
-        const loud = voice.tread * level;
-        thump(context, out, { frequency: 62, seconds: 0.22, level: loud, reverb: 0.2 });
-        noiseBurst(context, out, noise, { frequency: 420, q: 0.8, seconds: 0.12, level: loud * 0.5, reverb: 0.2 });
     }
 
     /** It leaps: a snarl in the player's face, cut off dead after `seconds`. */

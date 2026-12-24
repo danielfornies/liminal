@@ -26,7 +26,6 @@ const clearing = (colliders: Collider[] = [], mayGo: (at: Vec3) => boolean = () 
     const log = {
         shown: 0,
         hidden: 0,
-        treads: 0,
         mauled: 0,
         growling: false,
         at: [] as Vec2[],
@@ -63,7 +62,6 @@ const clearing = (colliders: Collider[] = [], mayGo: (at: Vec3) => boolean = () 
         growl: (from) => {
             log.growling = from !== undefined;
         },
-        tread: () => log.treads++,
         maul: () => log.mauled++,
     });
     const run = (seconds: number, each: (t: number) => void = () => undefined) => {
@@ -88,7 +86,6 @@ describe('the wolf in the world', () => {
         expect(log.growling).toBe(true);
         for (let t = 0; t < 40 && state() === 'hunting'; t++) run(1);
         expect(log.mauled).toBe(1);
-        expect(log.treads).toBeGreaterThan(8);
         run(overAfter + 0.2);
         expect(hunt.now).toBeUndefined();
         expect(log.hidden).toBeGreaterThan(0);
