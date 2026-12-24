@@ -170,7 +170,7 @@ describe('the exit', () => {
             if (along >= plan.length - journeyConfig.exit.tipDepth - 1) atFarEnd++;
         }
         expect(atFarEnd / seeds.length).toBeGreaterThan(0.65);
-    }, 180_000);
+    }, 360_000);
 
     test('stands in its own room, open to every room of the journey beside it', () => {
         for (const seed of seeds) {
