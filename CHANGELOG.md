@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:22
+
+- The dream no longer opens with everything blurred for a moment, near things too, on slower computers.
+
 ## 24 December 2026, 22:03
 
 Four more places to come upon.

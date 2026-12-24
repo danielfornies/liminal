@@ -168,7 +168,9 @@ export class EyeAdaptation {
             const distance = sqrt(float(i).add(0.5).div(samples)).mul(radius);
             const offset = vec2(cos(angle).div(reference('aspect', 'float', camera)), sin(angle)).mul(distance);
             const seen = source.sample(offset.add(0.5)).level(float(0)).r;
-            return select(seen.greaterThanEqual(1), float(0), float(1).div(viewDistanceOf(seen, camera)));
+            // A depth no frame has been drawn into yet reads 0, which would be a thing against the eye.
+            const drawn = seen.greaterThan(0).and(seen.lessThan(1));
+            return select(drawn, float(1).div(viewDistanceOf(seen, camera)), float(0));
         };
         const nearest = float(1e-3).toVar();
         namedLoop('look', { start: 0, end: samples }, (i) => {
