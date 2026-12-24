@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:20
+
+The sea.
+
+- The sea has come into the dream. In a new walk it lies along one whole side of the world, and in its bays it comes right up to nearly every kind of place: dunes by the desert, a dark wood by the forest, snow by black water in the north, a seafront of tall houses by the hotel, concrete by the megastructure, graves down to the tide line.
+- You can walk down into it, without swimming and without drowning. The light goes, and the bed falls away, until you stand at the edge of something with no bottom. You can only look.
+- The bed remembers the shore above it. Off the city you walk down drowned streets, with kerbs, open cellars and a lamp or two still lit. Off the hotel there are terraces and empty pools, off the hills of hell black rock with lava in its cracks, off the forest stumps and old stream beds, and in the north furrows left by the ice.
+- Down there lie wrecks, whale bones, kelp and great statues gone to rust and weed. Far out, large shapes pass slowly and turn away.
+- By the streets and in the snow a road runs along the coast, past dead lamps, leaning poles and the odd car left where it stopped, until it breaks off where the sea has had it.
+- Off one shore or another of every walk, a wave as high as a tower stands across the whole horizon. It never comes. Look away, and look back.
+- Above the water there are waves, a path of light under the sun, and evenings: in some places the day now wears on into dusk and night as you walk.
+- Walks already begun stay as they are. Start a new one to find the sea.
+
 ## 24 December 2026, 21:47
 
 - Your eyes focus now. Look closely at something near, a statue or a pillar, and the room behind it melts into a soft blur. Look up and it clears again.
