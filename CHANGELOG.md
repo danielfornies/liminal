@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:10
+
+- You can try far more doors. Many that stood lower than your bedroom took no notice of you at all: now they open, or rattle if they are locked.
+- Doors left half open now swing when you try them: a door in a frame standing alone, toilet stalls, changing cabins, the trapper's cabin, the field gate, a mausoleum's grille. Doors that lead nowhere, such as a phone booth's or a lift's, rattle.
+- Now and then someone knocks at a shut door you are walking towards or past, and you can see it shake. Before, it happened only at dead ends.
+- A phone ringing far off, a whisper or a distant noise now stays where it is as you turn your head, so you can turn to face it.
+- When the statue has come in behind you, you may hear it sigh.
+
 ## 24 December 2026, 01:50
 
 - The megastructure is alive with buildings now: far more lit windows, some of them behind cloudy glass, balconies, outer stairs, and ledges crowded with masts, dishes and red lamps. Cables sag from one building to the next.
