@@ -118,10 +118,10 @@ const poseOf = { warning: warding, parting } as const satisfies Record<Meeting, 
 /**
  * For trying it out: where it always comes, soon and as often as it can, and how it stands and what has become of it, if
  * always one way. `looking` is before anything worth a look on the way, `hand` is holding out its hand, and `piece` only a
- * piece of it on the floor (`world/LostPiece.ts`).
+ * piece of it on the floor (`world/LostPiece.ts`), and `taken` only the dark taking it (`world/TakenByDark.ts`).
  */
 export type StatueTrial = {
-    where: Whereabouts | 'looking' | 'hand' | 'piece';
+    where: Whereabouts | 'looking' | 'hand' | 'piece' | 'taken';
     pose?: DreamerPose;
     state?: DreamerState;
 };
@@ -136,6 +136,7 @@ const trialPlaces = [
     'looking',
     'hand',
     'piece',
+    'taken',
     ...occasionKinds,
 ] as const;
 
@@ -275,6 +276,12 @@ export class DreamerStatue {
             !parts && this.keepsPlace && keepingPlace,
         ];
         this.hooks.prepare([...new Set(poses.filter((pose) => !!pose))], this.stateOf);
+    }
+
+    /** Stays away a while, and thinks again how it comes next, once it was met another way (`world/TakenByDark.ts`). */
+    rest(): void {
+        this.next = undefined;
+        this.untilNext = between(statueConfig.rest.seen);
     }
 
     /** Settles how the player took it where it still stands, as the dream ends: walking up to it counts even then. */
@@ -449,7 +456,7 @@ export class DreamerStatue {
     private plan(firstChoice: boolean): { pose: DreamerPose; wish: StatueWish } | undefined {
         const { memory, trial } = this;
         const where = trial?.where ?? comesNext(memory);
-        if (!where || where === 'piece' || isMeeting(where)) return undefined;
+        if (!where || where === 'piece' || where === 'taken' || isMeeting(where)) return undefined;
         if (where === 'hand' || (!trial && firstChoice && mayOffer(memory)))
             return {
                 pose: offering,

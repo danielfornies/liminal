@@ -141,6 +141,7 @@ export const applyAtmosphericFog = (
     shared: SharedUniforms,
     color: Node<'vec3'>,
     position: Node<'vec3'>,
+    shinesInTheDark = false,
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
     const rayLength = length(ray).toVar();
@@ -176,5 +177,6 @@ export const applyAtmosphericFog = (
         );
         transmittance.assign(remaining);
     });
-    return color.mul(transmittance).mul(leftByDark(shared, position.xz)).add(scattered);
+    const left = shinesInTheDark ? 1 : leftByDark(shared, position.xz);
+    return color.mul(transmittance).mul(left).add(scattered);
 };

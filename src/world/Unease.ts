@@ -4,6 +4,7 @@ import {
     advanceDark,
     type DarkFront,
     darkBehind,
+    type FollowingDark,
     frontOf,
     hasCaught,
     isGone,
@@ -56,6 +57,8 @@ export type UneaseState = {
     wolvesBehind: readonly string[];
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
+    /** Whether the dark is not to come of itself yet: it is first seen taking the statue (`design/takenByDark.ts`). */
+    darkWaits: boolean;
     /** Whether someone in sight holds up a palm to the player, so stopping answers them and not the moment. */
     warned: boolean;
 };
@@ -228,6 +231,18 @@ export class Unease {
         return this.playing === 'dark' || this.only === 'dark' || (!this.only && (this.counts.dark ?? 0) < times);
     }
 
+    /**
+     * Has the dark that stands in the world already go on after the player from here, in place of any other moment. It
+     * counts among no `times`, and teaches the dream nothing.
+     */
+    follow(dark: FollowingDark): void {
+        this.episode?.finish();
+        this.reading = undefined;
+        this.episode = creepingDark(this.stage, dark, 1);
+        this.last = 'dark';
+        this.nextAllowed = this.played + between(...uneaseConfig.cooldown);
+    }
+
     update(state: UneaseState): UneaseEffects {
         this.played += state.deltaSeconds;
         const entered = state.place !== this.place;
@@ -314,7 +329,7 @@ export class Unease {
             ? { [this.only]: 1 }
             : this.fitting(state.mood, state.fleeing);
         if (!state.moving) weights.follower = 0;
-        if (!state.moving || !state.roofed) weights.dark = 0;
+        if (!state.moving || !state.roofed || (state.darkWaits && !this.only)) weights.dark = 0;
         // The same kind comes twice running only where no other will play.
         const again = this.last && weights[this.last] ? this.last : undefined;
         if (again) weights[again] = 0;
@@ -445,7 +460,9 @@ export class Unease {
             case 'runner':
                 return running(stage);
             case 'dark':
-                return creepingDark(stage, state, variation);
+                return Object.assign(creepingDark(stage, darkBehind(wayOf(state)), 1 / variation.slow), {
+                    unnoticed: true,
+                });
             case 'wolf':
                 return this.waking === undefined ? undefined : hunted(stage, variation, this.waking);
             default:
@@ -673,9 +690,12 @@ const swelling = (stage: Stage): Episode => {
  * coming back. If it catches them all goes black, with only their own breath to hear; then the light returns, and
  * nothing has happened.
  */
-const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: Variation): Episode => {
-    const { near, closes, holds, returns } = uneaseConfig.dark;
-    let dark = darkBehind(Math.hypot(...velocity) > 0.1 ? unit(velocity) : [-Math.sin(yaw), -Math.cos(yaw)]);
+const creepingDark = (stage: Stage, from: FollowingDark, eagerness: number): Episode => {
+    const { near, faced, closes, holds, returns } = uneaseConfig.dark;
+    let dark = from;
+    let isFaced = false;
+    // One the player already sees stands there whole; any other gathers unseen.
+    const seen = from.gap <= near;
     let caughtAt: number | undefined;
     // The sound is drained in steps, as each asks the sound engine for a new fade.
     let hushed = 1;
@@ -695,23 +715,23 @@ const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: V
     const episode: Episode = {
         kind: 'dark',
         lasting: true,
-        unnoticed: true,
         seconds: 0,
         advance: (state, effects) => {
             if (caughtAt === undefined) {
-                dark = advanceDark(dark, state, 1 / variation.slow);
+                dark = advanceDark(dark, state, eagerness);
+                isFaced ||= dark.facedFor >= faced;
                 if (!state.roofed) dark = { ...dark, withdrawing: true };
                 if (dark.gap <= near && !dark.withdrawing) {
                     stage.notice();
                     episode.unnoticed = false;
                 }
-                effects.dark = { state: dark.withdrawing ? 'withdrawing' : 'coming', noticedIn: noticedIn(dark) };
+                effects.dark = takingOf(dark, isFaced);
                 const closeness = smoothstep(near + 4, 1, dark.gap);
                 effects.dread = 0.45 * closeness;
                 drainTo(1 - 0.85 * closeness, 1);
                 if (isGone(dark)) episode.done = true;
                 if (!hasCaught(dark)) {
-                    effects.front = frontOf(dark, state.position, smoothstep(0, 1.5, episode.seconds));
+                    effects.front = frontOf(dark, state.position, seen ? 1 : smoothstep(0, 1.5, episode.seconds));
                     return;
                 }
                 caughtAt = episode.seconds;
@@ -778,6 +798,17 @@ const hunted = (stage: Stage, variation: Variation, key: string): Episode | unde
     };
     return episode;
 };
+
+/** How `dark` takes the player, `isFaced` being whether they have walked into it. */
+const takingOf = (dark: FollowingDark, isFaced: boolean): DarkAdvance => ({
+    state: dark.withdrawing ? 'withdrawing' : 'coming',
+    noticedIn: noticedIn(dark),
+    ...(dark.withdrawing && isFaced ? { faced: true } : {}),
+});
+
+/** The way the player is going, or, standing still, the way they look. */
+const wayOf = ({ velocity, yaw }: UneaseState): Vec2 =>
+    Math.hypot(...velocity) > 0.1 ? unit(velocity) : [-Math.sin(yaw), -Math.cos(yaw)];
 
 /** `vector` at a length of 1. */
 const unit = ([x, z]: Vec2): Vec2 => {

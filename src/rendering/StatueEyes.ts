@@ -58,9 +58,16 @@ export class StatueEyes {
     private open = 0;
     private readonly material: HazedMaterial;
 
-    /** @param layer The mesh layer they are drawn on. */
-    constructor(shared: SharedUniforms, layer: number) {
-        const material = new HazedMaterial(shared, { color: statueConfig.eyes.color });
+    /**
+     * @param layer The mesh layer they are drawn on.
+     * @param looks Seconds they take to open, and how much larger and brighter they are than usual.
+     */
+    constructor(
+        shared: SharedUniforms,
+        layer: number,
+        private readonly looks = { opens: statueConfig.eyes.opens as number, larger: 1, brighter: 1 },
+    ) {
+        const material = new HazedMaterial(shared, { color: statueConfig.eyes.color }, { shinesInTheDark: true });
         this.material = material;
         const sphere = new SphereGeometry(1, 10, 8);
         this.points = [0, 1].map(() => new Mesh(sphere, material));
@@ -82,16 +89,19 @@ export class StatueEyes {
         this.group.visible = false;
     }
 
-    /** Opens or shuts them by how brightly it is `lit`, for someone looking from `eye`. */
-    update(deltaSeconds: number, lit: number, eye: Vector3): void {
-        const { dark, lit: gone, opens, closes, radius, least, color, glow } = statueConfig.eyes;
-        const wanted = 1 - smoothstep(dark, gone, lit);
-        const most = deltaSeconds / (wanted > this.open ? opens : closes);
+    /** Opens or shuts them by how brightly it is `lit`, for someone looking from `eye`; `shut`, they close however dark it is. */
+    update(deltaSeconds: number, lit: number, eye: Vector3, shut = false): void {
+        const { dark, lit: gone, closes, radius, least, color, glow } = statueConfig.eyes;
+        const { larger, brighter } = this.looks;
+        const wanted = shut ? 0 : 1 - smoothstep(dark, gone, lit);
+        const most = deltaSeconds / (wanted > this.open ? this.looks.opens : closes);
         this.open += clamp(wanted - this.open, -most, most);
         this.group.visible = this.open > 0.02;
         if (!this.group.visible) return;
 
-        this.material.color.setHex(color).multiplyScalar(lerp(glow.black, glow.dim, clamp(lit / dark, 0, 1)));
+        this.material.color
+            .setHex(color)
+            .multiplyScalar(lerp(glow.black, glow.dim, clamp(lit / dark, 0, 1)) * brighter);
         for (const point of this.points) {
             const { x, y, z } = point.position;
             const at = this.group.matrixWorld.elements;
@@ -100,7 +110,7 @@ export class StatueEyes {
                 at[1] * x + at[5] * y + at[9] * z + at[13] - eye.y,
                 at[2] * x + at[6] * y + at[10] * z + at[14] - eye.z,
             );
-            point.scale.setScalar(Math.max(radius, distance * least) * this.open);
+            point.scale.setScalar(Math.max(radius, distance * least) * larger * this.open);
             point.updateMatrix();
         }
         this.group.updateMatrixWorld(true);

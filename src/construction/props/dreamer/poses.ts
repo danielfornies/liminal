@@ -29,6 +29,9 @@ export const dreamerPoses = [
     'unburdened',
     'atDoorRight',
     'atDoorLeft',
+    'fleeing',
+    'stumbling',
+    'reaching',
 ] as const;
 export type DreamerPose = (typeof dreamerPoses)[number];
 
@@ -432,6 +435,76 @@ const poses: Record<DreamerPose, Pose> = {
             },
         ],
         coat: straightCoat,
+    },
+    fleeing: {
+        hips: [0, 0.955, 0.04],
+        neck: [0, 1.415, 0.24],
+        twist: 0.4,
+        head: [0.05, 1.55, 0],
+        arms: [
+            {
+                wrist: [-0.16, 1.2, 0.46],
+                elbow: [-0.4, -1, -0.3],
+                hand: { gesture: 'grasping', fingers: [0.2, 0.5, 1], palm: [1, 0, -0.2] },
+            },
+            {
+                wrist: [0.34, 1.02, -0.3],
+                elbow: [0.6, 0.2, -1],
+                hand: { gesture: 'grasping', fingers: [0.1, -0.8, 0.4], palm: [-1, 0, -0.2] },
+            },
+        ],
+        legs: [
+            { ankle: [-0.1, 0.32, -0.56], knee: forward, toes: [-0.05, -0.9, 0.6] },
+            { ankle: [0.09, 0.1, 0.44], knee: forward, toes: [0.05, 0.12, 1] },
+        ],
+        coat: { hem: 0.42, sweep: [0, -0.07] },
+    },
+    stumbling: {
+        hips: [0, 0.78, -0.05],
+        neck: [0, 1.1, 0.33],
+        hunch: 0.04,
+        head: [-0.25, 0, 0.1],
+        arms: [
+            {
+                wrist: [-0.24, 0.57, 0.52],
+                elbow: [-1, 0.2, -0.4],
+                hand: { gesture: 'laid', fingers: [-0.1, -0.35, 1], palm: down },
+            },
+            {
+                wrist: [0.44, 1.18, 0.58],
+                elbow: [0.6, -1, 0],
+                hand: { gesture: 'stopping', fingers: [0.2, 0.8, 0.5], palm: [0, -0.5, 1] },
+            },
+        ],
+        legs: [
+            { ankle: [-0.11, 0.17, -0.6], knee: [0, -0.4, 1], toes: [-0.05, -0.7, 1] },
+            { ankle: [0.11, 0.085, 0.3], knee: [0.1, 0.4, 1], toes: [0.1, 0, 1] },
+        ],
+        coat: { hem: 0.3, sweep: [0, -0.05] },
+    },
+    reaching: {
+        hips: [0, 0.6, -0.12],
+        neck: [0, 1.05, 0.14],
+        hunch: 0.03,
+        twist: -0.25,
+        head: [-0.18, 0, 0.08],
+        arms: [
+            {
+                wrist: [-0.36, 1.36, 0.5],
+                elbow: [-0.7, -1, 0],
+                hand: { gesture: 'stopping', fingers: [-0.1, 0.75, 0.65], palm: [0, -0.65, 0.75] },
+            },
+            {
+                wrist: [0.26, 0.62, 0.32],
+                elbow: [1, 0, -0.5],
+                hand: { gesture: 'laid', fingers: [-0.2, -0.2, 1], palm: down },
+            },
+        ],
+        legs: [
+            { ankle: [-0.12, 0.13, -0.58], knee: [-0.1, -1, 0.5], toes: [0, -0.8, 0.5] },
+            { ankle: [0.13, 0.085, 0.26], knee: [0.12, 1, 0.6], toes: [0.15, 0, 1] },
+        ],
+        coat: { hem: 0.12, sweep: [0, -0.04] },
     },
 };
 
