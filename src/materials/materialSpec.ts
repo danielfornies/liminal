@@ -116,7 +116,10 @@ export type EmissiveSpec = Common & {
     ontoBedroom?: true;
     /** The face of a ventilation fan: its blades turn over the glow (see `materials/nodes/fan.ts`). */
     fan?: boolean;
-    /** Molten rock: veins of fire wander through a dark crust, creeping across the ground or pouring down a wall. */
+    /**
+     * Molten rock: veins of fire wander through a dark crust, creeping across the ground or pouring down a wall.
+     * As `coals`, lumps burning low, the heat breathing over them.
+     */
     lava?: LavaFlow;
 };
 
@@ -146,7 +149,13 @@ export type WaterSpec = { kind: 'water'; color: string; clarity?: number };
  */
 export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; daylight?: boolean; fleeting?: true };
 
-export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec;
+/**
+ * Fire, drawn only by `MeshBatcher.flame`: tongues that lick and tear as they climb, on a card that turns to the
+ * eye (see `flameMaterial.ts`). `color` and `luminance` are those of the light it gives.
+ */
+export type FlameSpec = { kind: 'flame'; color: string; luminance: number };
+
+export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec | FlameSpec;
 
 /** Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at. */
 export const recipe = (create: TextureRecipe): TextureRecipe => {

@@ -487,6 +487,9 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   lava and statues of the damned are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
   `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
 
+- Every open fire and candle is drawn with `mesh.flame`, one card for each flame, in a `flame` material
+  (`src/materials/AGENTS.md` § Fire). A great fire is three flames set round one another over a bed of `ember`.
+
 ## Ruins and graves
 
 - `elements/ruins.ts` builds broken Gothic masonry: `addRuinWall` lays a wall as bays (window, solid, door,

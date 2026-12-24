@@ -1,3 +1,4 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { addArchRib, addClusteredPier, addPointedArcade } from '../../construction/elements/sacred';
 import { addSkylight } from '../../construction/elements/structure';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
@@ -106,6 +107,24 @@ const ruinedNave: Archetype = {
     },
 };
 
+/** What is left of a fallen beam at `spot`: a low heap of embers, thick in the middle and strewn at its edge. */
+const addEmbers = (context: ChunkContext, [x, z]: Vec2): void =>
+    context.mesh.withoutHolding(() => {
+        for (let lump = 0; lump < 14; lump++) {
+            const angle = lump * 2.4;
+            const out = Math.sqrt(lump / 14);
+            const size = 0.15 - out * 0.09;
+            context.mesh.ellipsoid(
+                { material: 'ember', animation: { kind: 'fire' } },
+                [x + Math.cos(angle) * out * 0.46, 0.01, z + Math.sin(angle) * out * 0.33],
+                [size * 1.3, size * 0.55, size],
+                [0, 1, 0],
+                angle * 1.7,
+                6,
+            );
+        }
+    });
+
 /**
  * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the floor
  * with its fellows still smouldering, a rent in the burnt roof where the day comes in, and embers glowing
@@ -165,7 +184,7 @@ const burntChapel: Archetype = {
             const spot = claimFreeSpot(context, random, [0.6, 0.6], { clearance: 0.6 });
             if (!spot) continue;
 
-            mesh.level({ material: 'ember', animation: { kind: 'fire' } }, rectAround(spot, 0.5, 0.35), 0.03);
+            addEmbers(context, spot);
             context.addLight([spot[0], 0.5, spot[1]], { color: 0xff7a30, candela: 5, behavior: { kind: 'fire' } });
         }
     },

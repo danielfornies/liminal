@@ -15,12 +15,12 @@ import { drawDrape } from '../elements/soft';
  */
 
 const candleLight = 0xffb35c;
-const flame = { material: 'candleFlame', animation: { kind: 'fire' } } as const;
+const flame = { material: 'nakedFlame', animation: { kind: 'fire' } } as const;
 
 /** A candle `height` tall with its flame, standing at `at` (the foot of the wax). */
 const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, height: number): void => {
     context.mesh.cylinder('candleWax', [x, z], 0.022, [y, y + height], { segments: 6 });
-    context.mesh.box(flame, [x - 0.012, y + height, z - 0.012], [x + 0.012, y + height + 0.05, z + 0.012]);
+    context.mesh.flame(flame, [x, y + height, z], 0.07, 12);
 };
 
 /** A pew's carving, `half` its length: a panelled back, tracery on its ends, a ledge behind it and hymn books left there. */

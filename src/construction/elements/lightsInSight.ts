@@ -32,7 +32,7 @@ const sightMargin = 0.4;
 
 const isGlowing = (material: MaterialKey): boolean => {
     const spec: MaterialSpec = materialCatalog[material];
-    return spec.kind === 'emissive' && spec.luminance >= faintestLuminance;
+    return (spec.kind === 'emissive' || spec.kind === 'flame') && spec.luminance >= faintestLuminance;
 };
 
 /** Where a shape of light is seen to come from; none for one that is out. */

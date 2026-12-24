@@ -528,7 +528,7 @@ export const bathMaterials = {
     saltGlow: glow('#ffb68a', 2.2),
     lanternGlow: glow('#ffc47a', 3),
     stoveStone: { kind: 'standard', color: '#3b3735', roughness: 0.95 },
-    ember: glow('#ff5a1f', 5),
+    ember: { kind: 'emissive', color: '#ff5a1f', luminance: 5, lava: 'coals' },
     poolLight: glow('#d8fbff', 6),
     poolLightDim: glow('#7fe8ff', 3.5),
     moonShaft: { kind: 'volume', color: '#9fc7ff', intensity: 0.05 },

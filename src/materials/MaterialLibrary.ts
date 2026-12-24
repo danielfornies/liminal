@@ -7,8 +7,9 @@ import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import { createBeamMaterial } from './beamMaterial';
 import { showBedroom } from './bedroomPhotograph';
+import { createFlameMaterial } from './flameMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
-import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
+import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
 import type { SharedUniforms } from './sharedUniforms';
@@ -34,13 +35,17 @@ export type AnimatedGlow = {
     apply: (level: number, color: number) => void;
 };
 
-/** How a material's meshes take part in rendering. `air` is glowing air, not a surface. */
+/** How a material's meshes take part in rendering. `air` is glowing air or fire, not a surface. */
 export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean; mirror: boolean };
 
 /** Something that dims with the day: its full glow, and how to show it another. */
 type DaylightGlow = { base: Color; show: (color: Color) => void };
 
 const dimmed = new Color();
+
+/** Whether a material gives light, and so may blink or flicker. */
+const isLight = (spec: MaterialSpec): spec is EmissiveSpec | VolumeSpec | FlameSpec =>
+    spec.kind === 'emissive' || spec.kind === 'volume' || spec.kind === 'flame';
 
 /** What a paint's row says of a material (see `paintKindOf`). */
 const paintOf = (spec: MaterialSpec): Paint => {
@@ -49,6 +54,7 @@ const paintOf = (spec: MaterialSpec): Paint => {
         case 'standard':
             return { color, extra: spec.metalness ?? 0, roughness: spec.roughness ?? 1 };
         case 'emissive':
+        case 'flame':
             return { color: color.multiplyScalar(spec.luminance), extra: 0, roughness: 1 };
         case 'volume':
             return { color: color.multiplyScalar(spec.intensity), extra: spec.daylight ? 1 : 0, roughness: 1 };
@@ -182,7 +188,12 @@ export class MaterialLibrary {
             case 'glass':
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             default:
-                return { castShadow: false, reflective: false, air: spec.kind === 'volume', mirror: false };
+                return {
+                    castShadow: false,
+                    reflective: false,
+                    air: spec.kind === 'volume' || spec.kind === 'flame',
+                    mirror: false,
+                };
         }
     }
 
@@ -226,9 +237,9 @@ export class MaterialLibrary {
     paintFor(slot: BatchSlot, seed: number): { row: number; animated?: AnimatedGlow } {
         const spec: MaterialSpec = materialCatalog[slot.material];
         const behavior = slot.animation;
-        if (behavior && isAnimated(behavior) && (spec.kind === 'emissive' || spec.kind === 'volume')) {
+        if (behavior && isAnimated(behavior) && isLight(spec)) {
             const row = this.paints.take(paintOf(spec));
-            const brightness = spec.kind === 'emissive' ? spec.luminance : spec.intensity;
+            const brightness = spec.kind === 'volume' ? spec.intensity : spec.luminance;
             const shown = new Color();
             const apply = (level: number, color: number) =>
                 this.paints.recolor(row, shown.setHex(color).multiplyScalar(brightness * level));
@@ -257,6 +268,8 @@ export class MaterialLibrary {
             }
             case 'air':
                 return createVolumeMaterial(this.paints, this.shared, hanging);
+            case 'flame':
+                return createFlameMaterial(this.paints, this.shared, hanging);
         }
     }
 
@@ -281,7 +294,8 @@ export class MaterialLibrary {
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
-                throw new Error(`Glowing air such as ${key} is drawn as a paint`);
+            case 'flame':
+                throw new Error(`Glowing air or fire such as ${key} is drawn as a paint`);
         }
     }
 

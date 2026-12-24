@@ -88,6 +88,8 @@ export const infernalMaterials = {
     lavaFall: { kind: 'emissive', color: '#ff6a1a', luminance: 5, lava: 'fall' },
     /** A seam of glowing rock in a wall or the floor's edge: only the heat shows through. */
     lavaSeam: glow('#ff3a0a', 3),
-    /** A fire's flames, drawn as a flickering lump of light. */
+    /** What burns inside hell's lamps, seen as a flickering lump of light. */
     fireGlow: glow('#ff8a2a', 4.5),
+    /** The flames of an open fire. */
+    fireFlame: { kind: 'flame', color: '#ff8a2a', luminance: 4.5 },
 } as const satisfies Record<string, MaterialSpec>;

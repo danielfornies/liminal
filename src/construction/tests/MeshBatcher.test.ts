@@ -1,3 +1,4 @@
+import { flameCard } from '../../shared/flameCard';
 import { MeshBatcher } from '../MeshBatcher';
 
 /** Fraction of triangles whose winding faces the same way as their stored normal. */
@@ -147,5 +148,26 @@ describe('MeshBatcher shapes', () => {
             return batcher.entries().reduce((sum, entry) => sum + entry.positions.length / 9, 0);
         };
         expect(count(0.5)).toBeLessThan(count(1));
+    });
+});
+
+describe('MeshBatcher flames', () => {
+    test('every corner of a flame leads back to its foot, whichever way its prop is turned and scaled', () => {
+        const batcher = new MeshBatcher([0, 0]);
+        batcher.withFrame({ position: [3, 5], turns: 1, pose: { yaw: 0.4, scale: 2 } }, () =>
+            batcher.flame('fireFlame', [0, 1, 0], 0.5, 20),
+        );
+        const [{ positions, normals, uvs }] = batcher.entries();
+        for (let corner = 0; corner < positions.length / 3; corner++) {
+            const [across, up] = uvs.slice(corner * 2, corner * 2 + 2);
+            const height = Math.abs(across) / flameCard.halfWidth;
+            expect(height).toBeCloseTo(1);
+            const foot = [0, 1, 2].map((axis) => positions[corner * 3 + axis] - normals[corner * 3 + axis] * across);
+            foot[1] -= up * height;
+            expect(foot[0]).toBeCloseTo(3);
+            expect(foot[1]).toBeCloseTo(2);
+            expect(foot[2]).toBeCloseTo(5);
+        }
+        expect(batcher.layoutTriangles).toBe(20);
     });
 });

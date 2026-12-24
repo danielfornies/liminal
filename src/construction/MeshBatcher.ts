@@ -19,6 +19,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { ScanId } from '../design/scans';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { flameCard } from '../shared/flameCard';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
@@ -896,6 +897,38 @@ export class MeshBatcher {
         const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
         this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
         this.hold(scanTriangles(id));
+    }
+
+    /**
+     * A flame burning upwards from `foot`, `height` metres tall, in a `flame` material: one card, which the
+     * shader turns to the eye (`materials/flameMaterial.ts`). Its normals run across it and its texture
+     * coordinates are the metres across from its middle and the flame's heights up, so the shader finds its foot.
+     * It counts as `weight` triangles in {@link layoutTriangles}.
+     */
+    flame(input: SlotInput, foot: Vec3, height: number, weight: number): void {
+        const { halfWidth, top } = flameCard;
+        const tall = height * this.frameScale;
+        const half = tall * halfWidth;
+        const [x, y, z] = this.toChunk(foot);
+        const corner = (side: -1 | 1, up: number): Vec3 => [x + side * half, y + up * tall, z];
+        const corners = [corner(-1, 0), corner(1, 0), corner(1, top), corner(-1, 0), corner(1, top), corner(-1, top)];
+        const uvs: Vec2[] = [
+            [-half, 0],
+            [half, 0],
+            [half, top],
+            [-half, 0],
+            [half, top],
+            [-half, top],
+        ];
+        this.withoutHolding(() =>
+            this.appendChunkSpace(
+                slotOf(input),
+                corners,
+                corners.map((): Vec3 => [1, 0, 0]),
+                uvs,
+            ),
+        );
+        this.hold(weight);
     }
 
     /** The side of a vertical cylinder, facing out of or into it, without caps. */

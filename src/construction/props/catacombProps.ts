@@ -25,9 +25,9 @@ export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean,
     }
     addGlow(
         context,
-        'candleFlame',
+        'nakedFlame',
         { behavior: flame, lightPosition: [x, y + height + 0.12, z], candela: candleCandela },
-        (slot) => mesh.ellipsoid(slot, [x, y + height + 0.025, z], [0.008, 0.024, 0.008], [0, 1, 0], 0, 4),
+        (slot) => mesh.flame(slot, [x, y + height, z], 0.055, 30),
     );
 };
 

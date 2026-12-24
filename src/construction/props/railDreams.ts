@@ -170,7 +170,7 @@ const addRailEye = (context: ChunkContext, spot: RailSpot, iris: MaterialKey): v
     });
 
 /** A candle burnt down on the rail, its wax run over the edge, its flame still lit. */
-const addRailCandle = (context: ChunkContext, spot: RailSpot, glow: MaterialKey): void =>
+const addRailCandle = (context: ChunkContext, spot: RailSpot, flame: MaterialKey): void =>
     onRail(context, spot, () => {
         const { mesh, random } = context;
         const height = random.range(0.05, 0.24);
@@ -186,7 +186,7 @@ const addRailCandle = (context: ChunkContext, spot: RailSpot, glow: MaterialKey)
                 5,
             );
         }
-        mesh.ellipsoid(glow, [0, height + 0.035, 0], [0.011, 0.03, 0.011], [0, 1, 0], 0, 7);
+        mesh.flame({ material: flame, animation: { kind: 'fire' } }, [0, height, 0], 0.07, 56);
     });
 
 /** Small things set along a rail as if on a shelf, by whoever has not come back for them. */
@@ -250,7 +250,7 @@ export const addRailDream = (
                 addRailEye(context, spot, fallen ? 'bloodGlow' : 'dreamIris');
                 break;
             case 'candles':
-                addRailCandle(context, spot, fallen ? 'bloodGlow' : 'heavenGlow');
+                addRailCandle(context, spot, fallen ? 'bloodFlame' : 'heavenFlame');
                 break;
             case 'keepsakes':
                 addRailKeepsake(context, spot, keepsake);

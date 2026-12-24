@@ -3,8 +3,8 @@ import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../sharedUniforms';
 import { solidFbm } from './solidPattern';
 
-/** How lava moves: `pool` creeps across the ground, `fall` pours down a wall. */
-export type LavaFlow = 'pool' | 'fall';
+/** How lava moves: `pool` creeps across the ground, `fall` pours down a wall, and `coals` lie still and breathe. */
+export type LavaFlow = 'pool' | 'fall' | 'coals';
 
 /**
  * How molten lava is at a point, from 0 (cooled to a dark crust) to 1 (white hot). Veins of fire wander
@@ -22,6 +22,21 @@ const lavaHeat = Fn(
     { point: 'vec3', time: 'float', falling: 'float', return: 'float' },
 );
 
+/** How hot a bed of coals is at a point, from 0 to 1: lumps gone to ash, their gaps glowing as draughts cross them. */
+const coalHeat = Fn(
+    ([point, time]: [Node<'vec3'>, Node<'float'>]) => {
+        const lumps = solidFbm(point.mul(15));
+        const gaps = smoothstep(0.01, 0.09, lumps.sub(0.47).abs()).oneMinus();
+        const draught = solidFbm(point.mul(3.2).add(vec3(time.mul(0.22), time.mul(-0.3), time.mul(0.16))));
+        return gaps
+            .mul(0.6)
+            .add(0.04)
+            .mul(smoothstep(0.3, 0.62, draught).mul(0.8).add(0.2))
+            .min(1);
+    },
+    { point: 'vec3', time: 'float', return: 'float' },
+);
+
 /** The glow of lava at `point` in the world: `base` where it is molten, a dull red crust where it is not. */
 export const lavaColor = (
     shared: SharedUniforms,
@@ -29,6 +44,10 @@ export const lavaColor = (
     point: Node<'vec3'>,
     flow: LavaFlow,
 ): Node<'vec3'> => {
+    if (flow === 'coals') {
+        const heat = coalHeat(point, shared.u_time);
+        return base.mul(mix(vec3(0.02, 0.012, 0.01), vec3(1, 1.3, 1), heat.pow(1.5)));
+    }
     const heat = lavaHeat(point, shared.u_time, float(flow === 'fall' ? 1 : 0));
     const crust = base.mul(vec3(0.24, 0.05, 0.014));
     const hottest = vec3(1.5, 0.8, 0.2).mul(heat.pow(4));

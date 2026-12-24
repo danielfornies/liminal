@@ -14,28 +14,26 @@ import { addFigure, drawSunkFigure, type FigurePose } from './figures';
 
 const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
-/** A lick of flame at `base`, `height` tall, with a flickering light a little above it if `candela` gives one. */
+/**
+ * A fire at `base`, about `height` tall: three flames set round one another, with a flickering light a little
+ * above them if `candela` gives one.
+ */
 const addFlame = (context: ChunkContext, base: Vec3, height: number, candela: number): void => {
     const [x, y, z] = base;
-    addGlow(context, 'fireGlow', { behavior: fire, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
+    addGlow(context, 'fireFlame', { behavior: fire, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
         const { mesh, random } = context;
         for (let tongue = 0; tongue < 3; tongue++) {
-            const lean = (tongue - 1) * height * 0.18;
-            const reach = height * (tongue === 1 ? 1 : random.range(0.6, 0.8));
-            mesh.taperedTube(
-                slot,
-                [x + lean * 0.5, y, z + random.range(-0.03, 0.03)],
-                [x + lean, y + reach, z],
-                [height * 0.16, 0.012],
-                5,
-            );
+            const beside = (tongue - 1) * height * 0.13;
+            const reach = height * (tongue === 1 ? 1.2 : random.range(0.6, 0.8));
+            const behind = (random.range(-0.03, 0.03) / 0.03) * height * 0.1;
+            mesh.flame(slot, [x + beside, y, z + behind], reach, 20);
         }
     });
 };
 
-/** A dull heap of coals: a flat glow with the heat of the fire above it. */
+/** A bed of coals under a fire, glowing in the gaps between them. */
 const addCoals = (context: ChunkContext, [x, z]: Vec2, radius: number, height: number): void =>
-    addGlow(context, 'lavaSeam', { behavior: fire }, (slot) => context.mesh.disc(slot, [x, z], [0, radius], height));
+    addGlow(context, 'ember', { behavior: fire }, (slot) => context.mesh.disc(slot, [x, z], [0, radius], height));
 
 /** Stones set in a ring `radius` out from `[x, z]`, for a fire to burn in. */
 const addStoneRing = (context: ChunkContext, [x, z]: Vec2, radius: number): void => {

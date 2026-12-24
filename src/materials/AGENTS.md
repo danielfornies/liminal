@@ -37,12 +37,13 @@ generator or helper they use empties it on the next load, in development too.
 | Path | What it holds |
 | --- | --- |
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
-| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
+| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `volume` and `flame`, with their options |
 | `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `paints.ts`, `PaintTable.ts` | Which materials are a few numbers alone, and the table those numbers lie in (see Paints) |
+| `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, light volumes, beams, and the air lit by a stained window |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
@@ -106,11 +107,25 @@ shifts behind the doorway as a real one would. It costs only the pixels of the d
   (`keepFromTheDream` in `archetypes/bedroom.ts`).
 - It loads when the exit's room is built (`bedroomPhotograph.ts`). Until then the doorway is full of light.
 
+## Fire
+
+Flames lick, tear and throw sparks, and a candle's stands smooth and barely stirs. All of it is
+`flameMaterial.ts`: a `flame` material is drawn only by `MeshBatcher.flame`, which lays one card a flame, and
+the shader turns the card to the eye and tears it with rising noise.
+
+- **A flame's height sets how it burns.** Below about 5 cm it is a still teardrop, blue at the wick; from 20 cm it
+  is ragged, and from 35 cm it throws sparks. A smaller flame flickers faster.
+- Each flame moves to a phase of its own, taken from where its foot stands. Its brightness keeps
+  step with the light it throws. Flames are paints (see Paints), so all those of a chunk are one draw.
+- Flames are glowing air (`airLayer`), added over the scene, so three that overlap are three times as bright.
+- `fireGlow` and `candleFlame` are solid lumps of light for the inside of a lamp, not for a naked flame.
+- Coals are `ember`, an emissive with a `lava` of `coals`: dark lumps with the heat breathing in their gaps.
+
 ## Paints
 
 Each draw costs the processor time, so a chunk draws alike materials together. A flat colour with no texture or
-option (`plain`), a flat glow (`glow`) and glowing air are **paints**: `paintKindOf` says which, and `merge.ts` in
-`construction/` lays all of one kind in a single mesh. Each corner names its row in the `PaintTable`, which holds
+option (`plain`), a flat glow (`glow`), glowing air and flames are **paints**: `paintKindOf` says which, and
+`merge.ts` in `construction/` lays all of one kind in a single mesh. Each corner names its row in the `PaintTable`, which holds
 its colour, metalness and roughness.
 
 - A lamp that blinks, flickers or cycles has a row of its own in each chunk, and changes that row alone. So a wall

@@ -3,9 +3,9 @@ import type { MaterialSpec, StandardSpec } from './materialSpec';
 
 /**
  * Materials that differ only in a few numbers, which a chunk therefore draws together, each corner naming its
- * colours in the {@link PaintTable}: flat lit `surface`s, flat unlit `glow`s, and the glowing `air` of beams.
+ * colours in the {@link PaintTable}: flat lit `surface`s, flat unlit `glow`s, the glowing `air` of beams, and `flame`s.
  */
-export type PaintKind = 'surface' | 'glow' | 'air';
+export type PaintKind = 'surface' | 'glow' | 'air' | 'flame';
 
 /** What a flat surface may say and still be told by its row of the table alone. */
 const flatFields: ReadonlySet<string> = new Set<keyof StandardSpec>([
@@ -26,6 +26,8 @@ export const paintKindOf = (key: MaterialKey): PaintKind | undefined => {
             return spec.textures || spec.fan || spec.lava || spec.ontoBedroom ? undefined : 'glow';
         case 'volume':
             return 'air';
+        case 'flame':
+            return 'flame';
         default:
             return undefined;
     }

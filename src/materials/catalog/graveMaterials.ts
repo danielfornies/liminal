@@ -104,7 +104,10 @@ export const graveMaterials = {
     /** A bone, an old one, the colour of the stairs' dust. */
     bone: plain('#cfc3a0', 0.62),
     candleWax: plain('#d8cdb0', 0.5),
+    /** What burns inside a lantern, seen as a flickering lump of light. */
     candleFlame: glow('#ffbd66', 6),
+    /** The bare flame of a candle. */
+    nakedFlame: { kind: 'flame', color: '#ffbd66', luminance: 6 },
     /** Headstones: grey stone gone green and black with weather. */
     graveStone: {
         kind: 'standard',
