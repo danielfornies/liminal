@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 01:45
+
+- Trees on steep ground are rooted in it. Their trunks go down into the slope and their roots follow it, where some used to hang in the air.
+- The boardwalks over the bogs rise and fall with the land, on posts that reach the ground.
+- Fallen logs lie along the hillside, and the ground no longer drops away from trees beside a statue or a pool.
+
 ## 24 December 2026, 01:23
 
 - When you reach the exit, you see your own bedroom through its doorway before you step in. From across the room there is only light; as you come near, it clears. You arrive facing the way you walked in.
