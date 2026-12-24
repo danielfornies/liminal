@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 21:47
+
+- Your eyes focus now. Look closely at something near, a statue or a pillar, and the room behind it melts into a soft blur. Look up and it clears again.
+
 ## 24 December 2026, 22:10
 
 Five more places to come upon.
