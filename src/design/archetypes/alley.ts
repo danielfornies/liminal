@@ -589,7 +589,7 @@ const tenementDecks: Archetype = {
 };
 
 /** What the back of a block has up its walls where it is solid: a drainpipe, a unit or two, a sign. */
-const backFacades = (context: ChunkContext, sides: readonly Side[]): void => {
+export const backFacades = (context: ChunkContext, sides: readonly Side[]): void => {
     const { random, size } = context;
     for (const side of sides) {
         if (context.info.edges[side].shape.kind !== 'wall') continue;

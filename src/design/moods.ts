@@ -193,6 +193,7 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'colossusFeet',
             'aquarium',
             'chessHall',
             'frameTunnel',
@@ -224,6 +225,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'umbrellaRoof',
+            'wedgedCarriage',
             'planetarium',
             'pinballTable',
             'stackedShowrooms',
@@ -289,6 +292,7 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'strandedShip',
             'carTower',
             'lockerCorridor',
             'dinnerHall',
@@ -316,6 +320,7 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'fallenBell',
             'passionHall',
             'infantsClassroom',
             'assemblyHall',
@@ -345,6 +350,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'underTheBath',
             'watchedOffice',
             'passionHall',
             'lockerCorridor',

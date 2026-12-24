@@ -200,7 +200,7 @@ const relicRoom: Record<Relic, number> = {
 };
 
 /** Leaves up to `count` relics of `kinds` in free sand. */
-const scatterRelics = (context: ChunkContext, count: number, kinds: readonly Relic[]): void => {
+export const scatterRelics = (context: ChunkContext, count: number, kinds: readonly Relic[]): void => {
     for (let relic = 0; relic < count; relic++) {
         const kind = context.random.pick(kinds);
         const position = freeSpot(context, relicRoom[kind]);
@@ -479,7 +479,7 @@ const stepwell: Archetype = {
 };
 
 /** Plants at the edge of a spring, or things the wind brought: tumbleweed and the odd cactus in free sand. */
-const dryScrub = (context: ChunkContext, count: number): void => {
+export const dryScrub = (context: ChunkContext, count: number): void => {
     const { random } = context;
     for (let each = 0; each < count; each++) {
         const at = freeSpot(context, 0.8, 2);

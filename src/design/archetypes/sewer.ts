@@ -123,7 +123,7 @@ const addStreetLeak = (
 };
 
 /** A thread of water falling from a pipe mouth at `mouth` to the surface below. */
-const addFall = (context: ChunkContext, mouth: Vec3, width: number, bottom = -0.1): void => {
+export const addFall = (context: ChunkContext, mouth: Vec3, width: number, bottom = -0.1): void => {
     const [x, y, z] = mouth;
     const uvs: [Vec2, Vec2, Vec2, Vec2] = [
         [0.5, 0],
