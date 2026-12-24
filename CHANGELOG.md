@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 18:40
+
+- The empty lots are no longer flat fields with things dropped on them. Three new kinds of place have grown out of them.
+- The green downs: long hills of bright grass running in waves before the wind, under a sky too blue. You may find a window standing on a crest, a computer showing the hill it stands on, a great tree with a swing, a sunken lane, or a ring of doors with no walls.
+- The corn fields: stalks taller than you in an evening that does not end, with ways cut through them. Scarecrows stand round an empty chair, a combine has stopped halfway down its row, and a farmhouse has left its porch lamp on.
+- The abandoned back gardens: fences with gaps, washing still on the lines, a trampoline, a tree house with its window lit, and two pools, one gone green and one dry.
+- What is left of the empty lots is a proper waste ground now, with a house pulled down to its floor plan and a playground sunk in the mud.
+- Barns and cottages stand in the open country where there used to be blank walls.
+
 ## 24 December 2026, 17:20
 
 - There is new music: "She Saw", heard in five parts. At its grandest it opens out over heaven, the palace and the canyon. A deep, warm swell rises in the amber halls and the winter, and its long fall drifts through streets and the abandoned park. What is left at the end, thin and far away, plays in the poolrooms. Its lowest drone, almost all bass, waits in caves, sewers and hell.
