@@ -298,6 +298,15 @@ export class DoorSystem {
         this.onEvent?.({ door, kind: state.target > 0 ? 'open' : 'close' });
     }
 
+    /** Something breaks a shut door open, locked or not. One with nothing behind it holds. */
+    breakOpen(door: Door): void {
+        if (door.sealed || this.isOpening(door)) return;
+
+        const index = this.locked.indexOf(door.key);
+        if (index >= 0) this.locked.splice(index, 1);
+        this.toggle(door);
+    }
+
     /** Has someone knock on the far side of a shut door: its leaf jumps in its frame at each knuckle. */
     knockOn(door: Door): void {
         const state = this.stateOf(door);

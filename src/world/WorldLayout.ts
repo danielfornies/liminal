@@ -754,6 +754,11 @@ export class WorldLayout {
         });
     }
 
+    /** The sides a room can be left by on foot. */
+    openSides(coordinates: ChunkCoordinates): Side[] {
+        return this.memoised(() => sides.filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall'));
+    }
+
     /** The side the shortest way on foot leaves `from` by to a chunk that is a goal, if one lies within reach through rooms it `mayGo` between. */
     private wayTo(
         from: ChunkCoordinates,

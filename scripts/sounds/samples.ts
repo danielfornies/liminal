@@ -119,10 +119,11 @@ const cuts = {
     'growl-wolf': { uploader: '71257', rate: clear, from: 8, to: 16.4, shape: 'loop' },
     'snarl-wolf': { uploader: '71257', rate: clear, from: 23.9, to: 25.9, shape: 'once', fades: [0.03, 0.4] },
     'attack-wolf': { uploader: '2524442', rate: bright, from: 14.3, to: 17, shape: 'once', fades: [0.01, 0.2] },
-    // Pseudo-Latin spoken and whispered at once, from one breath to the next.
-    'chant-goat': { uploader: '1158235', rate: clear, from: 10.9, to: 25.6, shape: 'loop' },
-    'bleat-goat': { uploader: '2247456', rate: bright, from: 0.05, to: 1.45, shape: 'once', fades: [0.01, 0.12] },
-    'roar-goat': { uploader: '255863', rate: clear, from: 0.35, to: 3, shape: 'once', fades: [0.02, 0.5] },
+    // Breaths in and out, from the end of one to the end of another.
+    'breath-goat': { uploader: '1492767', rate: clear, from: 5.6, to: 16.4, shape: 'loop' },
+    'mutter-goat': { uploader: '9616576', rate: clear, from: 8.2, to: 12.1, shape: 'once', fades: [0.4, 0.6] },
+    'scream-goat': { uploader: '13999124', rate: bright, from: 0, to: 2.15, shape: 'once', fades: [0.02, 0.15] },
+    'gasp-goat': { uploader: '3411936', rate: clear, from: 1.4, to: 4.8, shape: 'once', fades: [0.02, 0.4] },
     // Three knuckle knocks 0.2 s apart, then the wood's ring dying away.
     'knock-bedroom-door': { uploader: '4772965', rate: clear, from: 0, to: 1.1, shape: 'once', fades: [0.01, 0.2] },
 } satisfies Partial<Record<SampleId, Cut>>;

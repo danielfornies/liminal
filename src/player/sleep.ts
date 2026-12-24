@@ -263,3 +263,53 @@ export const fallingAsleep = (bed: Bed, standing: Spawn, from: EyePose): EyeSequ
         ],
     );
 };
+
+/** Seconds in the dark while someone is dragged off, before their eyes open. */
+export const draggedSeconds = 4.6;
+
+/**
+ * Coming round on the floor at `feet` after being dragged there in the dark: on one side, the eyes parting on a tilted
+ * floor and falling shut again, then up on the hands, onto the knees, and standing, facing `yaw`.
+ */
+export const comingRound = (feet: Vec3, yaw: number): EyeSequence => {
+    const [x, y, z] = feet;
+    const forward: Vec2 = [-Math.sin(yaw), -Math.cos(yaw)];
+    const pose = (height: number, ahead: number, pitch: number, roll: number, turned = 0): EyePose => ({
+        position: [x + forward[0] * ahead, y + height, z + forward[1] * ahead],
+        yaw: yaw + turned,
+        pitch,
+        roll,
+    });
+    const lying = pose(0.17, -0.12, 0.05, 1.25, 0.35);
+    const lead = draggedSeconds;
+    return new EyeSequence(
+        [
+            { at: 0, pose: lying },
+            { at: lead + 2.7, pose: lying },
+            { at: lead + 3.6, pose: pose(0.3, -0.1, -0.15, 0.9, 0.25) },
+            { at: lead + 4.6, pose: pose(0.52, 0.05, -0.75, 0.22, 0.08) },
+            { at: lead + 5.6, pose: pose(0.55, 0.06, -0.9, 0.1) },
+            { at: lead + 6.5, pose: pose(0.95, -0.02, -0.25, -0.08, -0.12) },
+            { at: lead + 7.2, pose: pose(1, 0, -0.3, -0.04) },
+            { at: lead + 8.3, pose: pose(worldConfig.eyeHeight - 0.05, 0.05, -0.22, 0.05) },
+            { at: lead + 9.1, pose: pose(worldConfig.eyeHeight, 0, -0.05, 0) },
+        ],
+        [
+            [0, 0],
+            [lead, 0],
+            [lead + 0.9, 0.3],
+            [lead + 1.2, 0.26],
+            [lead + 1.4, 0],
+            [lead + 1.7, 0],
+            [lead + 2.3, 0.7],
+            [lead + 2.9, 0.75],
+            [lead + 3.05, 0],
+            [lead + 3.15, 0],
+            [lead + 3.6, 1],
+            [lead + 5, 1],
+            [lead + 5.12, 0],
+            [lead + 5.25, 0],
+            [lead + 5.6, 1],
+        ],
+    );
+};

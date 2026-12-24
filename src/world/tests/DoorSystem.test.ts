@@ -125,6 +125,22 @@ describe('DoorSystem', () => {
         expect(system.openness(shut)).toBe(1);
     });
 
+    test('a door broken open swings open though it was locked, but not one with nothing behind it', () => {
+        const locked: string[] = [];
+        const system = new DoorSystem({}, locked);
+        const shut = door();
+        system.lock(shut.key);
+        system.breakOpen(shut);
+        system.breakOpen(shut);
+        run(system, [shut], 2);
+        expect(system.openness(shut)).toBe(1);
+        expect(locked).toEqual([]);
+        const sealed: Door = { ...door(), key: 'sealed', sealed: true };
+        system.breakOpen(sealed);
+        run(system, [sealed], 2);
+        expect(system.openness(sealed)).toBe(0);
+    });
+
     test('opens a shut door over its swing, remembers it, and closes it again', () => {
         const saved: Record<string, number> = {};
         const system = new DoorSystem(saved);

@@ -479,17 +479,21 @@ describe('the beasts that hunt', () => {
         expect(log.hunts).toBe(1);
     });
 
-    test('a goat wakes for certain the first time too, whatever the wolves have done', () => {
-        const { hooks } = recorder({ wolves: true });
-        const counts: UneaseCounts = { wolf: uneaseConfig.kinds.wolf.times };
-        const played = run(new Unease(hooks, { counts }), huntConfig.wakes.settles + 2, {
-            beastsBehind: [
-                { key: '0,0:0', beast: 'wolf' },
-                { key: '0,0:1', beast: 'goat' },
-            ],
-        });
-        expect(played).toContain('goat');
-        expect(played).not.toContain('wolf');
+    test('is the goat once it has come near of itself, after what plays, or at once where it has caught them', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        const unease = new Unease(hooks, { only: 'hush' });
+        run(unease, 8);
+        expect(unease.playing).toBe('hush');
+        log.wolf = hunting(6);
+        unease.update(frame({ stalked: 'near' }));
+        expect(unease.playing).toBe('hush');
+        log.wolf = { hunt: { ...huntBegun(), state: 'caught', seconds: leaps + shuts }, distance: 1 };
+        unease.update(frame({ stalked: 'caught' }));
+        expect(unease.update(frame({ stalked: 'caught' })).eyesOpen).toBe(0);
+        expect(unease.playing).toBe('goat');
+        log.wolf = undefined;
+        unease.update(frame());
+        expect(unease.playing).toBeUndefined();
     });
 
     test('sleeps on beside someone standing still, and keeps trying where it cannot come yet', () => {

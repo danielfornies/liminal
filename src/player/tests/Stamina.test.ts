@@ -1,4 +1,4 @@
-import { Stamina, staminaLimits } from '../Stamina';
+import { hurtLimits, Stamina, staminaLimits } from '../Stamina';
 
 const run = (stamina: Stamina, running: boolean, seconds: number) => {
     for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 1 / 60) stamina.update(running, 1 / 60);
@@ -65,5 +65,20 @@ describe('stamina', () => {
         run(stamina, true, 0.2);
         expect(stamina.winded).toBe(false);
         expect(stamina.runningSeconds).toBeLessThan(1);
+    });
+
+    test('hurt, runs a shorter while, never breathes quite calmly, and heals', () => {
+        const stamina = new Stamina();
+        stamina.hurt(60);
+        expect(stamina.hurting).toBe(1);
+        run(stamina, true, hurtLimits.runSeconds + 0.1);
+        expect(stamina.winded).toBe(true);
+        run(stamina, false, 30);
+        expect(stamina.winded).toBe(false);
+        expect(stamina.breathlessness).toBeCloseTo(hurtLimits.breath, 1);
+        run(stamina, false, 30);
+        expect(stamina.hurting).toBe(0);
+        run(stamina, true, staminaLimits.runSeconds - 0.5);
+        expect(stamina.winded).toBe(false);
     });
 });

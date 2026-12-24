@@ -34,21 +34,30 @@ export const walkOut = (ground: Ground, [x, y, z]: Vec3, direction: Vec2, furthe
 /** How much floor lies open round something that stands in the way, so that a body passes it on every side. */
 export const roomRound = 1.15;
 
+/** How uneven a wood's floor or a drift of snow is where someone can still lie on it (`hasRoomRound`). */
+export const roughGround = [0.17, 0.4] as const;
+
 /**
  * Whether there is `roomRound` metres of open, dry and even floor all round `feet`, and height for `height`
- * metres, so whatever stands there never narrows the way past it.
+ * metres, so whatever stands there never narrows the way past it. `uneven` is how far the floor may rise or fall
+ * close by and at the edge: as little as under a roof, or as much as `roughGround`.
  */
-export const hasRoomRound = (ground: Ground, [x, y, z]: Vec3, height: number): boolean => {
+export const hasRoomRound = (
+    ground: Ground,
+    [x, y, z]: Vec3,
+    height: number,
+    uneven: readonly [close: number, edge: number] = [0.05, 0.2],
+): boolean => {
     if (ground.isAnyBlocked([[x, z]], y, height, roomRound)) return false;
 
-    for (const [radius, uneven] of [
-        [0.3, 0.05],
-        [roomRound, 0.2],
+    for (const [radius, most] of [
+        [0.3, uneven[0]],
+        [roomRound, uneven[1]],
     ])
         for (let index = 0; index < 8; index++) {
             const angle = (index / 8) * Math.PI * 2;
             const under = ground.floorAt([x + Math.cos(angle) * radius, z + Math.sin(angle) * radius], y);
-            if (under.water || under.downhill || Math.abs(under.height - y) > uneven) return false;
+            if (under.water || under.downhill || Math.abs(under.height - y) > most) return false;
         }
     return true;
 };

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
-import { hasRoomRound, hiddenByWalls, roomRound, walkOut } from '../footholds';
+import { hasRoomRound, hiddenByWalls, roomRound, roughGround, walkOut } from '../footholds';
 import { chooseFloorRegion, pushOut, regionHeight } from '../WorldPhysics';
 
 /** A floor at 0 with `colliders` on it, and `regions` laid in it. */
@@ -44,6 +44,15 @@ describe('hasRoomRound', () => {
         const pool: FloorRegion = { x0: -5, x1: 5, z0: 1, z1: 6, height: -1, water: true };
         const drop: FloorRegion = { ...pool, water: false };
         for (const region of [pool, drop]) expect(hasRoomRound(ground([], [region]), origin, 2)).toBe(false);
+    });
+
+    test('takes a slope in the snow only where rough ground will do', () => {
+        const slope = {
+            ...ground([]),
+            floorAt: ([x]: [number, number]) => ({ height: x * 0.3, water: false, surface: 0 }),
+        };
+        expect(hasRoomRound(slope, origin, 2)).toBe(false);
+        expect(hasRoomRound(slope, origin, 2, roughGround)).toBe(true);
     });
 });
 

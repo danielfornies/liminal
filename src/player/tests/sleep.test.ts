@@ -1,5 +1,14 @@
 import { worldConfig } from '../../design/worldConfig';
-import { type EyePose, type EyeSequence, fallingAsleep, type SceneSound, wakingUp } from '../sleep';
+import type { Vec3 } from '../../types/geometry';
+import {
+    comingRound,
+    draggedSeconds,
+    type EyePose,
+    type EyeSequence,
+    fallingAsleep,
+    type SceneSound,
+    wakingUp,
+} from '../sleep';
 
 const bed = { pillow: [3, 0.78, 4.25] as [number, number, number], facing: 0 };
 const spawn = { position: [4, 3] as [number, number], yaw: -0.2 };
@@ -78,5 +87,21 @@ describe('falling asleep', () => {
 
     test('lies down where waking up gets up', () => {
         expect(fallingAsleep(bed, spawn, somewhere).last).toEqual(wakingUp(bed, spawn).pose);
+    });
+});
+
+describe('comingRound', () => {
+    const feet: Vec3 = [4, -13.5, 7];
+
+    test('lies on the floor in the dark while they are dragged, then stands where it lay', () => {
+        const scene = comingRound(feet, 1);
+        expect(scene.pose.position[1]).toBeCloseTo(feet[1] + 0.17);
+        scene.advance(draggedSeconds - 0.1);
+        expect(scene.eyesOpen).toBe(0);
+        while (!scene.done) scene.advance(1 / 30);
+        expect(scene.eyesOpen).toBe(1);
+        const { position, yaw } = scene.last;
+        expect(position).toEqual([4, feet[1] + worldConfig.eyeHeight, 7]);
+        expect(yaw).toBe(1);
     });
 });

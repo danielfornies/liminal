@@ -29,7 +29,7 @@ import {
 } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
-import { beasts, huntConfig } from './design/huntingBeasts';
+import { beasts, dragConfig, huntConfig } from './design/huntingBeasts';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -50,7 +50,7 @@ import { createSharedUniforms } from './materials/sharedUniforms';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
 import { Repose } from './player/Repose';
-import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
+import { comingRound, draggedSeconds, type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
@@ -117,14 +117,14 @@ import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
-import { BeastHunt } from './world/BeastHunt';
+import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
-import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
+import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { HandInHand } from './world/HandInHand';
 import { type HallWorld, hallAhead } from './world/hallAhead';
@@ -132,6 +132,7 @@ import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
+import { Obstacles } from './world/Obstacles';
 import {
     type AimedSeat,
     aimedSeat,
@@ -145,6 +146,7 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { Shelter, showIndoors } from './world/Shelter';
+import { Stalker } from './world/Stalker';
 import { StandInRing } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
 import { type Staying, StoodPlaces } from './world/StoodPlaces';
@@ -162,6 +164,8 @@ import {
 import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
+import { WayCome } from './world/WayCome';
+import { WayFinder } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -244,6 +248,9 @@ const houseWindowsInWorld: Vec2[] = houseWindows.map(([x, z]) => [
 ]);
 /** Seconds from opening the front door until the morning fills the view and the game ends. */
 const goingOutSeconds = 2;
+/** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
+const levelOff = (metres: number): number => 1 / (1 + 0.05 * metres);
+const farness = (metres: number): number => smoothstep(8, 44, metres);
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
@@ -346,6 +353,11 @@ export class App {
     private readonly standingBeasts: StandingBeasts;
     private readonly beastFigure: BeastFigure;
     private readonly beastHunt: BeastHunt;
+    /** The goat of hell, coming from far off, and the rooms a beast may drag the player back to. */
+    private readonly stalker: Stalker;
+    private readonly wayCome = new WayCome((feet) =>
+        hasRoomRound(this.physics, feet, worldConfig.bodyHeight, roughGround),
+    );
     /** The statue of the dreamer: what it remembers, its comings and goings, and how it is drawn. */
     private readonly statueMemory: StatueMemory;
     private readonly statue: DreamerStatue;
@@ -537,6 +549,7 @@ export class App {
             passing ? [] : (save.wolvesGone ??= []),
         );
         this.beastHunt = this.createBeastHunt();
+        this.stalker = this.createStalker(options.unease === 'goat');
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
@@ -635,9 +648,131 @@ export class App {
             },
             statues: this.standingBeasts,
             growl: (from) => this.audio.growl(from && { ...from, at: sound(from.feet) }),
-            tread: (at, weight) => this.audio.hoof(sound(at), weight),
+            tread: ([x, , z], weight) => this.hearHoof([x, z], this.metresTo([x, z]), weight),
             maul: (kind, at, seconds) => this.audio.maul(kind, sound(at), seconds),
+            findWay: (from, to) =>
+                this.findWay(
+                    from,
+                    to,
+                    ([x, y, z]) => Math.hypot(x - to[0], z - to[2]) < 0.5 && Math.abs(y - to[1]) < 1,
+                ),
+            doorBefore: (at, towards) => this.doorBefore(at, towards),
+            dragOff: (kind) => this.dragOff(kind),
+            over: (how, at) => this.stalker.over(how, at),
         });
+    }
+
+    /** The goat that sets out from far off in hell, over the plan of the world until it is near. */
+    private createStalker(isTrial: boolean): Stalker {
+        const [stone] = beasts.goat.stones;
+        return new Stalker(
+            {
+                sidesOf: (chunk) =>
+                    this.layout
+                        .openSides(chunk)
+                        .filter((side) => beasts.goat.zones.includes(this.layout.zoneOf(neighborOf(chunk, side)))),
+                wayOn: (from) => this.wayOnFrom(from)?.side,
+                isBuilt: (chunk) => !!this.streamer.chunk(chunk),
+                prepare: () => this.beastFigure.prepare(stone),
+                findUnseen: (from, chunk) => {
+                    const { chunkSize } = worldConfig;
+                    const { elevation = from[1] } = this.streamer.chunk(chunk) ?? {};
+                    const aim: Vec3 = [(chunk.x + 0.5) * chunkSize, elevation, (chunk.z + 0.5) * chunkSize];
+                    const key = chunkKey(chunk);
+                    return this.findWay(
+                        from,
+                        aim,
+                        (at) =>
+                            chunkKey(chunkAt(at[0], at[2], chunkSize)) === key &&
+                            !this.couldBeSeen({ feet: at, turn: 0 }),
+                    );
+                },
+                comeAlong: (way) => this.beastHunt.comeAlong(stone, way),
+                out: () => this.beastHunt.now,
+                tread: (at, distance, weight) => this.hearHoof(at, distance, weight),
+                scream: (at, distance) => {
+                    const { bearing, pan } = this.placeSound(at);
+                    this.audio.scream({ bearing, pan, level: levelOff(distance) }, farness(distance));
+                },
+            },
+            isTrial,
+        );
+    }
+
+    /** A way for the goat over the floors of the built chunks, through every door that is one. */
+    private findWay(from: Vec3, aim: Vec3, isThere: (at: Vec3) => boolean): WayFinder {
+        const obstacles = new Obstacles((coordinates) => {
+            const chunk = this.streamer.chunk(coordinates);
+            return chunk && [...chunk.colliders, ...this.doors.colliders(chunk.doors.filter(({ sealed }) => sealed))];
+        });
+        return new WayFinder(
+            {
+                floorAt: (position, feet) => this.physics.floorAt(position, feet),
+                obstacles,
+                mayGo: ([x, , z]) => this.huntsAt([x, z], 'goat'),
+            },
+            { ...beasts.goat.body, climbs: beasts.goat.climbs },
+            { from, aim, isThere },
+        );
+    }
+
+    private metresTo([x, z]: Vec2): number {
+        return Math.hypot(x - this.player.position.x, z - this.player.position.z);
+    }
+
+    /** A hoof of the goat at `at`, `distance` metres off by the way it comes. */
+    private hearHoof(at: Vec2, distance: number, weight: number): void {
+        const { bearing, pan } = this.placeSound(at);
+        this.audio.hoof({ bearing, pan, level: levelOff(distance) }, weight, farness(distance));
+    }
+
+    /** The shut door right before someone at `at` going `towards` somewhere, for the goat to break down. */
+    private doorBefore([x, , z]: Vec3, towards: Vec3): HeldDoor | undefined {
+        const [dx, dz] = [towards[0] - x, towards[2] - z];
+        const door = this.streamer
+            .around([x, z])
+            .flatMap(({ doors }) => doors)
+            .find((each) => {
+                const [ox, oz] = [each.center[0] - x, each.center[1] - z];
+                const isNear = Math.hypot(ox, oz) < each.halfWidth + 0.9;
+                return isNear && ox * dx + oz * dz > 0 && !each.sealed && !this.doors.isOpening(each);
+            });
+        return (
+            door && {
+                key: door.key,
+                strike: () => {
+                    this.doors.knockOn(door);
+                    this.hearDoor({ door, kind: 'rattle' });
+                    this.hearHoof(door.center, this.metresTo(door.center), 1.4);
+                },
+                breakOpen: () => this.doors.breakOpen(door),
+            }
+        );
+    }
+
+    /** In the dark, drags the player back to a room they had come through, hurt, to come round on its floor. */
+    private dragOff(kind: Beast): boolean {
+        const { rooms, hurts } = dragConfig[kind];
+        const { x, z } = this.player.position;
+        const here = chunkKey(chunkAt(x, z, worldConfig.chunkSize));
+        const feet = this.wayCome.back(rooms, here, beasts[kind].zones);
+        if (!feet) return false;
+
+        // Facing into the room rather than its wall.
+        const { chunkSize } = worldConfig;
+        const middle = (at: number) => (Math.floor(at / chunkSize) + 0.5) * chunkSize;
+        const yaw = Math.atan2(feet[0] - middle(feet[0]), feet[2] - middle(feet[2]));
+        this.repose = undefined;
+        this.lastFooting = undefined;
+        this.player.teleport(feet, yaw);
+        this.player.stamina.hurt(hurts);
+        this.audio.drag(kind, draggedSeconds);
+        this.playScene(comingRound(feet, yaw), ({ yaw: looks, pitch }) => {
+            this.player.teleport(feet, looks, pitch);
+            this.eyes.opennessAfterBlow = 1;
+            this.save();
+        });
+        return true;
     }
 
     /** Whether a beast of `kind` hunts at `position`, in a chunk that stands built. */
@@ -1952,6 +2087,13 @@ export class App {
             mood,
             record.tint,
         );
+        const isAbout = this.outInTheDream && !this.holdsUnease;
+        if (isAbout) this.wayCome.update(deltaSeconds, chunkKey(here), record.zone, this.feet);
+        this.stalker.update({
+            deltaSeconds: isAbout ? deltaSeconds : 0,
+            feet: this.feet,
+            isHunting: beasts.goat.zones.includes(record.zone),
+        });
         this.standingBeasts.update(this.feet);
         this.beastHunt.prepare();
         const velocity = this.velocityTo(position, deltaSeconds);
@@ -1980,14 +2122,23 @@ export class App {
             roofed,
             darkWaits: mayBeTaken(this.statueMemory),
             beastsBehind: this.standingBeasts.behind,
+            stalked: this.stalkedNow(),
             fleeing: fleeingOf(this.dreamer),
             warned: this.statue.warns,
         });
         const { eyesOpen } = this.uneaseEffects;
-        if (eyesOpen !== eyesBefore) this.eyes.opennessAfterBlow = eyesOpen ?? 1;
+        if (eyesOpen !== eyesBefore && !this.bedScene) this.eyes.opennessAfterBlow = eyesOpen ?? 1;
         this.takeStatue(deltaSeconds, position, roofed);
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
+    }
+
+    /** Whether the goat is near enough to be all that is going on, or has them. */
+    private stalkedNow(): 'near' | 'caught' | undefined {
+        const { now } = this.beastHunt;
+        if (!now || !beasts[now.kind].pace) return undefined;
+        if (now.hunt.state === 'caught') return 'caught';
+        return now.distance <= huntConfig.heard ? 'near' : undefined;
     }
 
     /** Lets the dark take the statue down a hall, and shows what that does to the picture. */

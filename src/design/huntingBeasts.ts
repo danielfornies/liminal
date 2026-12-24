@@ -1,13 +1,15 @@
 import { clamp, smoothstep } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
+import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { worldConfig } from './worldConfig';
 
 /** What sets one beast that hunts apart from another. */
 type BeastKind = {
     /** Where it hunts, and never past the edge of. */
     zones: readonly ZoneId[];
-    /** What those that may wake are cut from. */
+    /** What it is cut from. */
     stones: readonly BeastStone[];
     /** Its body as it finds its way: how wide, how tall, and how far its legs stand ahead of and behind its middle. */
     body: { radius: number; height: number; long: number };
@@ -24,6 +26,11 @@ type BeastKind = {
      * `head`. It takes `seconds` to rear up, and never does in the rooms `under` a roof too low for it.
      */
     rears?: { within: number; seconds: number; head: number; under: readonly ArchetypeId[] };
+    /**
+     * It wakes from no statue but sets out from far off (`stalkConfig`), and comes on at this many metres a second
+     * whatever the player does: no stare stops it, and it never turns to stone.
+     */
+    pace?: number;
 };
 
 export const beasts: Record<Beast, BeastKind> = {
@@ -39,12 +46,14 @@ export const beasts: Record<Beast, BeastKind> = {
     goat: {
         zones: ['hell'],
         stones: ['hellStatue'],
-        body: { radius: 0.36, height: 1.4, long: 0.36 },
+        body: { radius: 0.3, height: worldConfig.crouch.bodyHeight, long: 0.36 },
         climbs: 0.45,
         head: 1,
         leap: { stops: 1.4, height: 1.66 },
         glow: 3,
         rears: { within: 5.5, seconds: 1.5, head: 1.95, under: ['hotSqueeze', 'hellWarren'] },
+        // A walk is 1.45 m/s: only someone who stops, or has to turn back, is caught.
+        pace: 1.25,
     },
 };
 
@@ -54,22 +63,23 @@ const kinds = Object.keys(beasts) as Beast[];
 export const beastOf = (stone: BeastStone): Beast =>
     kinds.find((beast) => beasts[beast].stones.includes(stone)) ?? 'wolf';
 
-/** `material` as the stone of a beast that hunts in `zone`, if it is one. */
+/** `material` as the stone of a beast that wakes from its place in `zone`, if it is one. */
 export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefined =>
     kinds
-        .filter((beast) => beasts[beast].zones.includes(zone))
+        .filter((beast) => !beasts[beast].pace && beasts[beast].zones.includes(zone))
         .flatMap((beast) => beasts[beast].stones)
         .find((stone) => stone === material);
 
 /**
- * The beasts that hunt: a wolf of stone in the wild, and a goat in hell. One the player has walked past wakes behind
+ * The beasts that hunt: a wolf of stone in the wild, and a goat in hell. A wolf the player has walked past wakes behind
  * their back and comes slowly after them while they look elsewhere. Stared at, it slows, and stops in the middle of a
- * step. Stared at for long enough, it turns back to stone for good. If it reaches them, all goes dark, and when their
- * eyes open it is gone. Played out by `world/BeastHunt.ts`, as one of the uneasy moments of `world/Unease.ts`.
+ * step. Stared at for long enough, it turns back to stone for good. The goat comes from far off, and nothing stops it
+ * (`stalkConfig`). Whichever reaches them, all goes dark, and it drags them off (`dragConfig`). Played out by
+ * `world/BeastHunt.ts`, as one of the uneasy moments of `world/Unease.ts`.
  */
 export const huntConfig = {
     /**
-     * A beast sleeps until the player has seen it from within `met` metres and left it out of view, `from` to `to`
+     * A wolf sleeps until the player has seen it from within `met` metres and left it out of view, `from` to `to`
      * metres behind. Then it wakes: always the first of its kind in a world, and by `chance` those after it, each asked once.
      * None does in the first `settles` seconds of play, nor for `rests` seconds after a hunt.
      */
@@ -120,6 +130,39 @@ export const huntConfig = {
     eyes: { radius: 0.0105, least: 0.0011, color: 0xff1c10 },
 } as const;
 
+/**
+ * The goat, far off. Some time after the player comes into hell it sets out from a room several away, always knowing
+ * where they are, and walks to them by the shortest way on foot. It is heard long before it is seen. It gives up only
+ * where they leave hell. Played out by `world/Stalker.ts` until it is near enough to be seen.
+ */
+export const stalkConfig = {
+    /** Seconds in hell before it sets out, and after it has caught them before it sets out again: ranges to pick from. */
+    setsOut: [30, 60] as Vec2,
+    rests: [70, 120] as Vec2,
+    /** How many rooms off it sets out from, on foot. */
+    rooms: [4, 7] as Vec2,
+    /** Metres of way within which it keeps its own pace. Further off it `hurries`, in metres a second, so that it is never far behind. */
+    near: 48,
+    hurries: 2.6,
+    /** Metres of way within which its hooves are heard. */
+    heard: 70,
+    /** How many rooms off it can be out in the world, where they stand built. */
+    appears: 3,
+    /** Seconds from one scream to the next, and how far off it must be, in metres: close by it only breathes. */
+    screams: { every: [20, 42] as Vec2, beyond: 15 },
+    /** How long a shut door holds it, and how often it is heard striking it, in seconds. */
+    door: { holds: 4, every: 0.95 },
+} as const;
+
+/**
+ * What it costs to be caught. The player comes round on the floor of a room they had come through, `rooms` back or as
+ * many as there are, hurt for `hurts` seconds, in which they soon run out of breath.
+ */
+export const dragConfig: Record<Beast, { rooms: number; hurts: number }> = {
+    wolf: { rooms: 2, hurts: 60 },
+    goat: { rooms: 5, hurts: 110 },
+};
+
 /** Comes on or stands watched, has turned to stone, has caught the player, or has lost them. */
 export type HuntState = 'hunting' | 'stone' | 'caught' | 'lost';
 
@@ -151,6 +194,8 @@ export type HuntMeeting = {
     reaches: boolean;
     /** How fast this one is, 1 as usual. */
     eagerness: number;
+    /** The pace it keeps whatever they do, for one nothing stops (`BeastKind.pace`). */
+    pace?: number;
 };
 
 export const huntBegun = (): Hunt => ({
@@ -170,10 +215,22 @@ const wantedSpeed = ({ distance, seen, playerSpeed, eagerness }: HuntMeeting): n
     return clamp((playerSpeed + closing) * eagerness, slowest, fastest);
 };
 
+/** Moves the hunt of one that nothing stops on by a frame. It slips away only where nobody sees it go. */
+const comeOn = (before: Hunt, { deltaSeconds, distance, seen, barred, reaches }: HuntMeeting, pace: number): Hunt => {
+    const { slows, gathers, reach, patience, lost } = huntConfig;
+    const speed = barred ? 0 : clamp(pace, before.speed - slows * deltaSeconds, before.speed + gathers * deltaSeconds);
+    const waitedFor = barred ? before.waitedFor + deltaSeconds : 0;
+    const hunt = { ...before, speed, waitedFor, seconds: before.seconds + deltaSeconds };
+    if (speed > 0 && reaches && distance <= reach) return { ...hunt, state: 'caught', seconds: 0 };
+    return !seen && (distance > lost || waitedFor >= patience) ? { ...hunt, state: 'lost' } : hunt;
+};
+
 /** Moves the hunt on by a frame. */
 export const advanceHunt = (before: Hunt, meeting: HuntMeeting): Hunt => {
     const seconds = before.seconds + meeting.deltaSeconds;
     if (before.state !== 'hunting') return { ...before, seconds };
+
+    if (meeting.pace) return comeOn(before, meeting, meeting.pace);
 
     const { deltaSeconds, distance, seen, stared, barred, reaches } = meeting;
     const { fastest, slows, gathers, hesitates, holds, holdsWithin, forgets, reach, patience, longest, lost } =

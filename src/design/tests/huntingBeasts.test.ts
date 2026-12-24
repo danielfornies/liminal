@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import {
     advanceHunt,
+    beasts,
     eyelidsAfter,
     eyesOf,
     type Hunt,
     type HuntMeeting,
     huntBegun,
     huntConfig,
+    wakingStone,
 } from '../huntingBeasts';
 
 const frame = 1 / 60;
@@ -105,5 +107,34 @@ describe('the wolf that hunts', () => {
         expect(shut.length / 100).toBeCloseTo(huntConfig.caught.dark, 1);
         expect(eyelidsAfter(0)).toBe(1);
         expect(eyelidsAfter(10)).toBe(1);
+    });
+});
+
+describe('the goat that hunts', () => {
+    const { pace = 0 } = beasts.goat;
+    const comes = (hunt: Hunt, seconds: number, changes: Partial<HuntMeeting> = {}) =>
+        goOn(hunt, seconds, { pace, ...changes }).hunt;
+
+    test('keeps a pace a little slower than a walk, whatever they do and however they stare', () => {
+        expect(pace).toBeLessThan(1.45);
+        for (const changes of [{}, staring, { playerSpeed: 2 }, { distance: 30 }])
+            expect(comes(huntBegun(), 20, changes)).toMatchObject({ state: 'hunting', speed: pace });
+    });
+
+    test('never tires, and is lost only where nobody sees it', () => {
+        expect(comes(huntBegun(), huntConfig.longest * 2).state).toBe('hunting');
+        const barred = { barred: true, seen: true };
+        expect(comes(huntBegun(), huntConfig.patience * 2, barred)).toMatchObject({ state: 'hunting', speed: 0 });
+        expect(comes(huntBegun(), huntConfig.patience * 2, { barred: true }).state).toBe('lost');
+        expect(comes(huntBegun(), 1, { distance: huntConfig.lost + 1 }).state).toBe('lost');
+    });
+
+    test('has whoever it reaches', () => {
+        expect(comes(huntBegun(), 2, { distance: huntConfig.reach }).state).toBe('caught');
+    });
+
+    test('wakes from no statue', () => {
+        expect(wakingStone('hellStatue', 'hell')).toBeUndefined();
+        expect(wakingStone('basalt', 'winter')).toBe('basalt');
     });
 });
