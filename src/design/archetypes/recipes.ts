@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
@@ -83,6 +83,58 @@ export const frameTowards = (context: ChunkContext, zones: readonly ZoneId[]): A
 export const alongIn = (frame: AxisFrame, [x, z]: Vec2): number => {
     const [from, to] = [frame.point(0, 0), frame.point(1, 0)];
     return (x - from[0]) * (to[0] - from[0]) + (z - from[1]) * (to[1] - from[1]);
+};
+
+/** The floor kept dry off the ends of a pool where a stair stands, along its sides there, and beside a wall. */
+const poolWalk = { ends: 0.9, sides: 0.3, wall: 1.7 };
+
+/** Where a long pool lies: `along` its frame, its middle at `across`. */
+type PoolSite = { frame: AxisFrame; along: Vec2; across: number; rect: Rect };
+
+/** The longest stretch of `along`, across `banks`, clear of every stair and the floor at its foot. */
+const alongClearOfStairs = (context: ChunkContext, frame: AxisFrame, along: Vec2, banks: Vec2): Vec2 => {
+    const reach = frame.rect([0, context.size], [banks[0] - poolWalk.sides, banks[1] + poolWalk.sides]);
+    let clear = [along];
+    for (const stair of context.stairwells.filter((each) => rectsOverlap(each, reach))) {
+        const ends = [alongIn(frame, [stair.x0, stair.z0]), alongIn(frame, [stair.x1, stair.z1])];
+        const [from, to] = [Math.min(...ends) - poolWalk.ends, Math.max(...ends) + poolWalk.ends];
+        clear = clear
+            .flatMap(([start, end]): Vec2[] => [
+                [start, Math.min(end, from)],
+                [Math.max(start, to), end],
+            ])
+            .filter(([start, end]) => end > start);
+    }
+    return clear.sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0] ?? [along[0], along[0]];
+};
+
+/**
+ * Where a pool `length` by `width` goes so nobody steps off a stair into the water: down the middle of the room
+ * along `preferred`, or `shift` metres off it, unless a stair stands there. Then it turns along the other axis,
+ * moves over towards a wall where it `slides`, or stops short of the stair, whichever leaves it longest.
+ */
+export const poolSite = (
+    context: ChunkContext,
+    preferred: Axis,
+    [length, width]: Vec2,
+    { slides = true, shift: asked = 0 }: { slides?: boolean; shift?: number } = {},
+): PoolSite => {
+    const middle = context.size / 2;
+    const furthest = slides ? Math.max(0, middle - width / 2 - poolWalk.wall) : 0;
+    const shifts = [asked];
+    for (let shift = 0.5; shift <= furthest; shift += 0.5) shifts.push(shift, -shift);
+    const sites = [preferred, otherAxis(preferred)].flatMap((axis) =>
+        shifts.map((shift) => {
+            const frame = axisFrame(axis);
+            const across = middle + shift;
+            const banks: Vec2 = [across - width / 2, across + width / 2];
+            const along = alongClearOfStairs(context, frame, [middle - length / 2, middle + length / 2], banks);
+            // Out of the middle, or turned from the way the room runs, only for a pool that much longer.
+            const worth = along[1] - along[0] - Math.abs(shift - asked) * 0.4 - (axis === preferred ? 0 : 1);
+            return { frame, along, across, rect: frame.rect(along, banks), worth };
+        }),
+    );
+    return sites.reduce((best, site) => (site.worth > best.worth ? site : best));
 };
 
 /** The way `along` grows in a frame, as an angle on the floor plane. */

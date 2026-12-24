@@ -501,33 +501,38 @@ export const addCubicleRow = (
 };
 
 /**
- * What a racing pool is ruled with, its length along the frame and its `lanes` across `width`, centred in the chunk: a
+ * What a racing pool is ruled with, lying `along` the frame with its `lanes` over `width` either side of `across`: a
  * rope down each line between lanes, a starting block on the coping at the start end of each, and with `flags`
- * the backstroke flags across the pool near each end.
+ * the backstroke flags across the pool near each end, where no stair stands under their posts.
  */
 export const addRaceFittings = (
     context: ChunkContext,
     frame: AxisFrame,
-    { length, width, lanes, flags = false }: { length: number; width: number; lanes: number; flags?: boolean },
+    {
+        along: [start, end],
+        across,
+        width,
+        lanes,
+        flags = false,
+    }: { along: Vec2; across: number; width: number; lanes: number; flags?: boolean },
 ): void => {
-    const { random, size } = context;
-    const middle = size / 2;
+    const { random } = context;
     for (let rope = 1; rope < lanes; rope++)
         addLaneRope(
             context,
             {
-                position: frame.point(middle, middle - width / 2 + (rope * width) / lanes),
+                position: frame.point((start + end) / 2, across - width / 2 + (rope * width) / lanes),
                 turns: frame.axis === 'x' ? 0 : 1,
                 elevation: worldConfig.waterLevel,
             },
-            length - 1.4,
+            end - start - 1.4,
         );
     for (let lane = 0; lane < lanes; lane++) {
         if (!random.chance(0.85)) continue;
 
-        const across = middle - width / 2 + ((lane + 0.5) * width) / lanes;
+        const laneMiddle = across - width / 2 + ((lane + 0.5) * width) / lanes;
         addStartingBlock(context, {
-            position: frame.point(middle - length / 2 - 0.3, across),
+            position: frame.point(start - 0.3, laneMiddle),
             turns: frame.facingAlong(1),
             elevation: 0.03,
         });
@@ -535,11 +540,12 @@ export const addRaceFittings = (
     if (!flags) return;
 
     const span = width + 2;
-    for (const along of [middle - length / 2 + 2.5, middle + length / 2 - 2.5]) {
-        const [x, z] = frame.point(along, middle);
-        context.placement.reserve(
-            frame.rect([along - 0.2, along + 0.2], [middle - span / 2 - 0.2, middle + span / 2 + 0.2]),
-        );
+    for (const along of [start + 2.5, end - 2.5]) {
+        const line = frame.rect([along - 0.2, along + 0.2], [across - span / 2 - 0.2, across + span / 2 + 0.2]);
+        if (!context.clearOfStairs(line)) continue;
+
+        context.placement.reserve(line);
+        const [x, z] = frame.point(along, across);
         addBackstrokeFlags(context, { position: [x, z], turns: frame.axis === 'x' ? 1 : 0 }, span);
     }
 };

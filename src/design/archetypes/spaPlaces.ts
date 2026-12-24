@@ -31,7 +31,7 @@ import {
     addWallSpout,
 } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectOf, rectSize, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
@@ -49,7 +49,16 @@ import {
     poolsideSeat,
 } from './bathRecipes';
 import { sideStrip } from './cityRecipes';
-import { axisFrame, gridCenters, nudged, preferredAxis, randomTurns, solidSides, turnsToward } from './recipes';
+import {
+    axisFrame,
+    gridCenters,
+    nudged,
+    poolSite,
+    preferredAxis,
+    randomTurns,
+    solidSides,
+    turnsToward,
+} from './recipes';
 
 /** Whether `rect` is free floor that nothing already stands on or needs kept open. */
 const isFree = (context: ChunkContext, rect: Rect): boolean =>
@@ -257,6 +266,15 @@ const footBathCorridor: Archetype = {
     },
 };
 
+/** Where a round pool up to `widest` in radius goes: as wide as the stairs leave it room for, in the middle if it can be. */
+const roundPoolSite = (context: ChunkContext, widest: number): { center: Vec2; radius: number } =>
+    [1, 0.85, 0.7, 0.55]
+        .map((share) => {
+            const { rect } = poolSite(context, 'x', [widest * share * 2, widest * share * 2]);
+            return { center: rectCenter(rect), radius: Math.min(...rectSize(rect)) / 2 };
+        })
+        .reduce((best, site) => (site.radius > best.radius + 0.01 ? site : best));
+
 /**
  * A round bath whose walls step down in four tiers, each one a bench under the water, a mosaic laid in
  * every corner of the floor round it and a ring of columns with the light through the roof.
@@ -267,8 +285,7 @@ const mosaicBath: Archetype = {
     weight: 1.8,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
-        const center: Vec2 = [size / 2, size / 2];
-        const radius = random.range(3.6, 4.2);
+        const { center, radius } = roundPoolSite(context, random.range(3.6, 4.2));
         const finish = random.pick([bathPoolFinishes.hammam, bathPoolFinishes.roman, {}]);
         addRoundPool(context, center, radius, { depth: random.range(1.5, 1.9), steps: 4, finish });
         if (random.chance(0.5))
@@ -396,16 +413,13 @@ const rockPool: Archetype = {
             walls: 2,
             frame: 'teak',
         });
-        const frame = axisFrame(preferredAxis(context));
+        const preferred = preferredAxis(context);
         const middle = size / 2;
         washRowAlongWall(context);
         const length = random.range(7.5, 9);
         const width = random.range(4.5, 5.5);
         const shift = random.range(-1, 1);
-        const pool = frame.rect(
-            [middle - length / 2, middle + length / 2],
-            [middle + shift - width / 2, middle + shift + width / 2],
-        );
+        const { frame, rect: pool } = poolSite(context, preferred, [length, width], { shift });
         addPool(context, pool, {
             depth: random.range(0.85, 1.1),
             copingWidth: 0.3,
@@ -496,11 +510,10 @@ const swimHall: Archetype = {
     windingStairs: false,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
         const lanes = 4;
         const [length, width] = [random.range(11, 12.4), lanes * 1.35];
-        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        const { frame, along, across: center, rect: pool } = poolSite(context, preferredAxis(context), [length, width]);
+        const [start, end] = along;
         if (random.chance(0.7))
             addBacklitCeiling(context, expandRect(pool, 0.6), ceilingHeight, { glass: 'backlitLaylight' });
         else maybeDaylight(context, 1, { layout: 'clerestory', walls: 2 });
@@ -508,31 +521,31 @@ const swimHall: Archetype = {
             depth: random.range(1.4, 2),
             copingWidth: 0.5,
             laneCount: lanes,
-            ladders: [{ side: frame.endSide, along: middle - width / 2 + 0.7 }],
+            ladders: [{ side: frame.endSide, along: center - width / 2 + 0.7 }],
             stepsFrom: frame.startSide,
         });
         for (let rope = 1; rope < lanes; rope++) {
-            const across = middle - width / 2 + (rope * width) / lanes;
+            const across = center - width / 2 + (rope * width) / lanes;
             addLaneRope(
                 context,
                 {
-                    position: frame.point(middle, across),
+                    position: frame.point((start + end) / 2, across),
                     turns: frame.axis === 'x' ? 0 : 1,
                     elevation: worldConfig.waterLevel,
                 },
-                length - 1.4,
+                end - start - 1.4,
             );
         }
         for (let lane = 0; lane < lanes; lane++) {
-            const across = middle - width / 2 + ((lane + 0.5) * width) / lanes;
-            const position = frame.point(middle - length / 2 - 1.1, across);
+            const across = center - width / 2 + ((lane + 0.5) * width) / lanes;
+            const position = frame.point(start - 1.1, across);
             if (random.chance(0.8) && context.placement.claim(rectAround(position, 0.45)))
                 addStartingBlock(context, { position, turns: frame.facingAlong(1) });
         }
-        const board = frame.point(middle + length / 2 + 1.2, middle);
+        const board = frame.point(end + 1.2, center);
         if (random.chance(0.6) && context.placement.claim(rectAround(board, 0.5, 0.5)))
             addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) }, 1.4);
-        const chair = frame.point(middle, middle + width / 2 + 1.4);
+        const chair = frame.point((start + end) / 2, center + width / 2 + 1.4);
         if (context.placement.claim(rectAround(chair, 0.8)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rack = frame.point(size - 2.6, 0.4);
@@ -573,9 +586,8 @@ const lionCourt: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
-        const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
-        const trough = frame.rect([2.8, size - 2.8], [middle - 1, middle + 1]);
+        const { frame, across, rect: trough } = poolSite(context, preferredAxis(context), [size - 5.6, 2]);
         addBacklitCeiling(context, expandRect(trough, 1.2), ceilingHeight, {
             glass: random.pick(['backlitLaylight', 'backlitMilk'] as const),
         });
@@ -587,7 +599,7 @@ const lionCourt: Archetype = {
         });
         spoutsAlongWalls(context);
         for (const along of [size / 2 - 3.4, size / 2 + 3.4])
-            columnAt(context, frame.point(along, middle - 2.4), 0.3, 'marbleWhite');
+            columnAt(context, frame.point(along, across - 2.4), 0.3, 'marbleWhite');
         if (random.chance(0.7)) addPendant(context, frame.point(middle, middle + 3.2), ceilingHeight - 2.4);
         if (random.chance(0.5)) addPoolsideTable(context, { position: frame.point(middle, middle + 3.4), turns: 0 });
         placeAnimal(

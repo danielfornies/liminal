@@ -34,6 +34,7 @@ import {
     columnGrid,
     gridCenters,
     nudged,
+    poolSite,
     preferredAxis,
     solidSides,
     turnsToward,
@@ -63,23 +64,23 @@ const grandPool: Archetype = {
     weight: 2.5,
     build: (context) => {
         const { size, random } = context;
-        const middle = size / 2;
         const preferred = preferredAxis(context);
         const vaulted = [axisFrame(preferred), axisFrame(otherAxis(preferred))].find((candidate) =>
             addVaultOnArcades(context, candidate),
         );
-        const frame = vaulted ?? axisFrame(preferred);
         maybeDaylight(context, 0.45, { layout: vaulted ? 'ribbon' : 'tall' });
         const length = vaulted ? size - 5.2 : random.range(9, 11);
         const width = vaulted ? 4.4 : random.range(5, 6.4);
-        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        // Under its vault the pool lies between the arcades; elsewhere, wherever the stairs leave it room.
+        const site = poolSite(context, vaulted?.axis ?? preferred, [length, width], { slides: !vaulted });
+        const { frame, across, rect: pool } = site;
         addPool(context, pool, {
             depth: random.range(1.3, 1.7),
             stepsFrom: frame.startSide,
             laneCount: Math.floor(width / 1.6),
             ladders: [
-                { side: frame.endSide, along: middle - width / 4 },
-                { side: frame.endSide, along: middle + width / 4 },
+                { side: frame.endSide, along: across - width / 4 },
+                { side: frame.endSide, along: across + width / 4 },
             ],
         });
         if (vaulted) lowerAisles(context, frame, 3.4, 4.4);
@@ -89,15 +90,15 @@ const grandPool: Archetype = {
         }
         // A metre of walk along the edge, then the loungers, their feet to it.
         const lounging = vaulted ? 5.4 : width / 2 + 2.1;
-        loungerRow(context, frame, middle - lounging, 1, [2.4, size - 2.4]);
-        if (random.chance(0.85)) loungerRow(context, frame, middle + lounging, -1, [2.4, size - 2.4]);
+        loungerRow(context, frame, across - lounging, 1, [2.4, size - 2.4]);
+        if (random.chance(0.85)) loungerRow(context, frame, across + lounging, -1, [2.4, size - 2.4]);
         // By the steps: a towel stand, and a stool for whoever sat to dry their feet.
-        const steps = frame.point(middle - length / 2 - 0.9, middle + random.pick([-1, 1]) * (width / 2 + 0.1));
+        const steps = frame.point(site.along[0] - 0.9, across + random.pick([-1, 1]) * (width / 2 + 0.1));
         if (random.chance(0.6) && context.placement.claim(rectAround(steps, 0.5)))
             addTowelStand(context, { position: steps, turns: frame.facingAcross(1) });
         decorateWalls(context);
         furnishWalls(context);
-        context.setSpawn(frame.point(middle - length / 2 - 1.6, middle), yawToward(frame.point(1, 0)));
+        context.setSpawn(frame.point(site.along[0] - 1.6, across), yawToward(frame.point(1, 0)));
     },
 };
 
@@ -112,19 +113,23 @@ const spaColonnade: Archetype = {
     build: (context) => {
         const { size, random } = context;
         maybeDaylight(context, 0.35, { layout: 'clerestory' });
-        const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
-        const pool = frame.rect([2.6, size - 2.6], [middle - 2, middle + 2]);
+        const preferred = preferredAxis(context);
+        const lap: Vec2 = [size - 5.2, 4];
+        const nave = poolSite(context, preferred, lap, { slides: false });
+        // Where the stairs leave the nave too short to swim in, the pool lies wherever it is longest, under an open hall.
+        const colonnaded = nave.along[1] - nave.along[0] > 6;
+        const { frame, across: center, rect: pool } = colonnaded ? nave : poolSite(context, preferred, lap);
         addPool(context, pool, {
             depth: random.range(1.2, 1.5),
             stepsFrom: frame.startSide,
             laneCount: 2,
-            ladders: [{ side: frame.endSide, along: middle }],
+            ladders: [{ side: frame.endSide, along: center }],
         });
-        lowerAisles(context, frame, 3.4, 4.6);
+        if (colonnaded) lowerAisles(context, frame, 3.4, 4.6);
         for (const along of gridCenters(size, 4)) {
-            addSkylight(context, frame.rect([along - 1.3, along + 1.3], [middle - 1.6, middle + 1.6]));
-            for (const across of [middle - 3.4, middle + 3.4])
+            addSkylight(context, frame.rect([along - 1.3, along + 1.3], [center - 1.6, center + 1.6]));
+            for (const across of colonnaded ? [middle - 3.4, middle + 3.4] : [])
                 addColumn(context, frame.point(along, across), { style: 'round', radius: 0.42 });
         }
         for (const along of gridCenters(size, 4)) {

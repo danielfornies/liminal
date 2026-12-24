@@ -20,7 +20,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { addPaceClockOn, addRaceFittings, placeAnimal } from './bathRecipes';
 import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
-import { axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
+import { gridCenters, nudged, poolSite, preferredAxis, randomTurns } from './recipes';
 
 /** A hall flooded to the shin from wall to wall, piers standing in it in rows, moonlight in long slants. */
 const pierHall: Archetype = {
@@ -93,10 +93,8 @@ const lanternBath: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
         const [length, width] = [random.range(8, 9.6), random.range(5, 6.4)];
-        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        const { frame, along: ends, across, rect: pool } = poolSite(context, preferredAxis(context), [length, width]);
         addPool(context, pool, {
             depth: random.range(1, 1.4),
             copingWidth: 0.4,
@@ -106,8 +104,8 @@ const lanternBath: Archetype = {
         });
         for (let lantern = 0; lantern < 6; lantern++) {
             const at = frame.point(
-                middle + random.range(-length / 2 + 0.6, length / 2 - 0.6),
-                middle + random.range(-width / 2 + 0.6, width / 2 - 0.6),
+                random.range(ends[0] + 0.6, ends[1] - 0.6),
+                across + random.range(-width / 2 + 0.6, width / 2 - 0.6),
             );
             context.mesh.cylinder('lanternGlow', at, 0.12, [worldConfig.waterLevel, worldConfig.waterLevel + 0.18], {
                 segments: 8,
@@ -118,7 +116,7 @@ const lanternBath: Archetype = {
         }
         for (const sign of [-1, 1] as const)
             for (const along of gridCenters(size, 5.3)) {
-                const at = frame.point(along, middle + sign * (width / 2 + 1.1));
+                const at = frame.point(along, across + sign * (width / 2 + 1.1));
                 if (
                     random.chance(0.7) &&
                     context.isClear(rectAround(at, 0.5)) &&
@@ -126,7 +124,7 @@ const lanternBath: Archetype = {
                 )
                     addStoneLantern(context, { position: at, turns: 0 });
             }
-        loungersAlong(context, frame, middle - width / 2 - 2.3, 1);
+        loungersAlong(context, frame, across - width / 2 - 2.3, 1);
         cornerLitter(context);
     },
 };
@@ -195,29 +193,27 @@ const nightLanes: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
         const lanes = 4;
         const [length, width] = [random.range(11, 12.4), lanes * 1.8];
-        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        const { frame, along, across, rect: pool } = poolSite(context, preferredAxis(context), [length, width]);
         addPool(context, pool, {
             depth: random.range(1.5, 2),
             copingWidth: 0.5,
             laneCount: lanes,
             stepsFrom: frame.endSide,
-            ladders: [{ side: frame.endSide, along: middle - width / 2 + 0.6 }],
+            ladders: [{ side: frame.endSide, along: across - width / 2 + 0.6 }],
             finish: darkFinish,
         });
         glowFromBelow(context, pool, 3);
-        addRaceFittings(context, frame, { length, width, lanes, flags: true });
-        addPaceClockOn(context, frame.endSide, middle);
-        const chair = frame.point(middle, middle + width / 2 + 1.5);
+        addRaceFittings(context, frame, { along, across, width, lanes, flags: true });
+        addPaceClockOn(context, frame.endSide, across);
+        const chair = frame.point((along[0] + along[1]) / 2, across + width / 2 + 1.5);
         if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rack = frame.point(size - 2.2, 0.5);
         if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
             addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
-        loungersAlong(context, frame, middle - width / 2 - 1.8, 1);
+        loungersAlong(context, frame, across - width / 2 - 1.8, 1);
         cornerLitter(context);
     },
 };

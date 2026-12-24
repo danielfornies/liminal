@@ -242,7 +242,7 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
  * zones, the rest in their own, with one or two of their openings raised a storey or more, the rest at
  * the floor.
  */
-const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
+export const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
     const outdoor = zones[archetypes[id].zone].enclosure === 'outdoor';
     const zoneChoices: ZoneId[] = outdoor
         ? ['street', 'alley']

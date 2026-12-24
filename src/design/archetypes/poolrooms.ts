@@ -284,7 +284,13 @@ const competitionHall: Archetype = {
             ladders: [-1, 1].map((sign) => ({ side: frame.endSide, along: middle + sign * (width / 2 - 0.6) })),
             finish: dreamFinishOf(context),
         });
-        addRaceFittings(context, frame, { length, width, lanes, flags: true });
+        addRaceFittings(context, frame, {
+            along: [middle - length / 2, middle + length / 2],
+            across: middle,
+            width,
+            lanes,
+            flags: true,
+        });
         addPaceClockOn(context, frame.endSide, middle);
         municipalSides(context, frame, { top: 'dreamFloor', side: 'dreamWall' });
         for (const [sign, toward] of [

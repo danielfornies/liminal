@@ -1,3 +1,4 @@
+import { otherAxis } from '../../construction/edgeFrame';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
@@ -17,7 +18,7 @@ import type { Archetype } from './archetype';
 import { addCubicleRow } from './bathRecipes';
 import { nightPlaceArchetypes } from './nightPlaces';
 import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
-import { axisFrame, gridCenters, nudged, preferredAxis } from './recipes';
+import { axisFrame, gridCenters, nudged, poolSite, preferredAxis } from './recipes';
 
 /**
  * A leisure lagoon at night: a pool of free shape, shallow where bathers wade in and deep at the far end, a
@@ -29,33 +30,31 @@ const nightLagoon: Archetype = {
     weight: 3,
     build: (context) => {
         const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
         const [length, width] = [random.range(9, 10.6), random.range(6, 7.4)];
-        const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
+        const { frame, along, across, rect: pool } = poolSite(context, preferredAxis(context), [length, width]);
         addPool(context, pool, {
             depth: random.range(1.6, 2.2),
             copingWidth: 0.5,
             stepsFrom: frame.startSide,
-            ladders: [{ side: frame.endSide, along: middle }],
+            ladders: [{ side: frame.endSide, along: across }],
             finish: darkFinish,
             shape: 'varied',
         });
         glowFromBelow(context, pool, 2);
-        const chair = frame.point(middle + length / 4, middle + width / 2 + 1.6);
+        const chair = frame.point(along[1] - length / 4, across + width / 2 + 1.6);
         if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
-        const rinse = frame.point(1.5, middle);
-        if (context.placement.claim(frame.rect([0.7, 2.3], [middle - 1.9, middle + 1.9]))) {
+        const rinse = frame.point(1.5, across);
+        if (context.placement.claim(frame.rect([0.7, 2.3], [across - 1.9, across + 1.9]))) {
             addFootBath(context, { position: rinse, turns: frame.facingAlong(1) }, 2);
-            addShowerColumn(context, { position: frame.point(1.3, middle - 1.6), turns: frame.facingAlong(1) });
+            addShowerColumn(context, { position: frame.point(1.3, across - 1.6), turns: frame.facingAlong(1) });
         }
-        for (const along of [middle - length / 4, middle + length / 4]) {
-            const opening = rectAround(frame.point(along, middle), 1.1);
+        for (const share of [0.25, 0.75]) {
+            const opening = rectAround(frame.point(along[0] + (along[1] - along[0]) * share, across), 1.1);
             addSkylight(context, opening, { mullionSpacing: 0.75, beam: 'moonShaft' });
         }
-        loungersAlong(context, frame, middle - width / 2 - 1.7, 1);
-        loungersAlong(context, frame, middle + width / 2 + 1.7, -1);
+        loungersAlong(context, frame, across - width / 2 - 1.7, 1);
+        loungersAlong(context, frame, across + width / 2 + 1.7, -1);
         if (random.chance(0.5)) addPendant(context, frame.point(1.6, 1.6), 2.6);
         cornerLitter(context);
     },
@@ -71,33 +70,39 @@ const vaultedBaths: Archetype = {
     weight: 2,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
-        const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         const half = 3;
-        addBarrelVault(context, frame.rect([0, size], [middle - half, middle + half]), frame.axis, {
-            springHeight: ceilingHeight - half,
-            material: 'nightTile',
-        });
-        for (const across of [middle - half, middle + half]) {
-            addArcade(context, frame.point(0, across), frame.point(size, across), {
-                bays: 4,
-                springHeight: 2.4,
-                top: ceilingHeight,
-                material: 'darkPlaster',
+        const preferred = preferredAxis(context);
+        // The vault stands on its arcades only where no stair runs through them; else the hall is left open.
+        const vaulted = [preferred, otherAxis(preferred)].find((axis) =>
+            context.clearOfStairs(axisFrame(axis).rect([0, size], [middle - half - 0.3, middle + half + 0.3])),
+        );
+        const { frame, rect: pool } = poolSite(context, vaulted ?? preferred, [size - 4.8, 3], { slides: !vaulted });
+        if (vaulted) {
+            addBarrelVault(context, frame.rect([0, size], [middle - half, middle + half]), frame.axis, {
+                springHeight: ceilingHeight - half,
+                material: 'nightTile',
             });
+            for (const across of [middle - half, middle + half]) {
+                addArcade(context, frame.point(0, across), frame.point(size, across), {
+                    bays: 4,
+                    springHeight: 2.4,
+                    top: ceilingHeight,
+                    material: 'darkPlaster',
+                });
+            }
         }
         const aisles: Vec2[] = [
             [0, middle - half - 0.25],
             [middle + half + 0.25, size],
         ];
         for (const aisle of aisles) {
-            addDropCeiling(context, frame.rect([0, size], aisle), 4.2, 'darkPlaster');
+            if (vaulted) addDropCeiling(context, frame.rect([0, size], aisle), 4.2, 'darkPlaster');
             const across = (aisle[0] + aisle[1]) / 2;
             for (const along of gridCenters(size, 4)) {
                 if (random.chance(0.7)) addPendant(context, frame.point(along, across), 2.9);
             }
         }
-        const pool = frame.rect([2.4, size - 2.4], [middle - 1.5, middle + 1.5]);
         addPool(context, pool, {
             depth: random.range(1.3, 1.6),
             copingWidth: 0.3,
@@ -142,19 +147,18 @@ const drownedStair: Archetype = {
     label: 'Drowned stair',
     weight: 1.5,
     build: (context) => {
-        const { size, random } = context;
+        const { random } = context;
         context.raiseCeiling(random.pick([10.5, 12]));
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
         const depth = random.pick([3.24, 3.6]);
-        const [along0, along1] = [3, 13];
         const half = 3.6;
-        const pool = frame.rect([along0, along1], [middle - half, middle + half]);
+        const site = poolSite(context, preferredAxis(context), [10, half * 2]);
+        const { frame, across, rect: pool } = site;
+        const [start, end] = site.along;
         addPool(context, pool, { depth, copingWidth: 0.5, finish: darkFinish, underwaterLights: false });
         const [ax, az] = frame.point(0, 0);
         const [bx, bz] = frame.point(1, 0);
         addFlight(context, {
-            start: frame.point(along0, middle),
+            start: frame.point(start, across),
             heading: Math.atan2(bz - az, bx - ax),
             width: 4.4,
             from: 0,
@@ -168,20 +172,22 @@ const drownedStair: Archetype = {
         });
         addPiers(
             context,
-            [5.4, 8.4, 11.4].flatMap((along) => [frame.point(along, middle - 2.9), frame.point(along, middle + 2.9)]),
+            [start + 2.4, start + 5.4, start + 8.4]
+                .filter((along) => along < end - 0.6)
+                .flatMap((along) => [frame.point(along, across - 2.9), frame.point(along, across + 2.9)]),
             -depth,
         );
-        glowFromBelow(context, rectAround(frame.point(10.5, middle), 1.6), 1);
-        for (const along of [5.4, 11.4]) {
-            const [x, z] = frame.point(along, middle + random.pick([-1.4, 1.4]));
+        glowFromBelow(context, rectAround(frame.point(end - 2.5, across), 1.6), 1);
+        for (const along of [start + 2.4, end - 1.6]) {
+            const [x, z] = frame.point(along, across + random.pick([-1.4, 1.4]));
             addBulb(context, [x, random.range(3.2, 4.6), z], {
                 material: 'poolLightDim',
                 candela: 5,
                 cableTop: context.ceilingHeight,
             });
         }
-        loungersAlong(context, frame, middle - half - 1.7, 1);
-        loungersAlong(context, frame, middle + half + 1.7, -1);
+        loungersAlong(context, frame, across - half - 1.7, 1);
+        loungersAlong(context, frame, across + half + 1.7, -1);
     },
 };
 

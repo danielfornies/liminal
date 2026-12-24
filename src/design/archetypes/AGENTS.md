@@ -763,6 +763,11 @@ often shallow at the steps and deep at the far end. The bigger the pool, the lik
 long one is often crossed by a little bridge at its waist. Rooms with something standing in the water, such
 as piers, causeways or columns, keep a square pool.
 
+A long pool goes where `poolSite` (`recipes.ts`) puts it, never where the recipe assumes the middle is free. Stairs
+stand before the room is built, so the pool turns to the other axis, moves over towards a wall or stops short, and
+the foot of every stair stays dry. The vaulted baths, like the grand pool, leave out their vault where a stair would
+run through its arcades.
+
 Many rooms let the day in through glass lit from behind (`letDaylightIn`, `construction/elements/backlit.ts`),
 and put fewer lamps up where it falls.
 
