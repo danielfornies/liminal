@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 19:20
+
+Six more places each hide a great room:
+
+- in the sewers, a hall whose roof is the underside of somebody's bath, light and a thread of water falling through its plughole, and the plug lying below on its chain;
+- in the amber halls, the feet of a figure too tall for the building, its shins going up through the ceiling;
+- in the desert, a ship aground in the dunes;
+- in the canyons, a railway carriage jammed between the cliffs far overhead, its windows lit;
+- in the cemetery, a fallen bell, split wide enough to walk into;
+- in the back alleys, a yard roofed in open umbrellas.
+
 ## 24 December 2026, 18:40
 
 - The empty lots are no longer flat fields with things dropped on them. Three new kinds of place have grown out of them.
