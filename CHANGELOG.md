@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 01:23
+
+- When you reach the exit, you see your own bedroom through its doorway before you step in. From across the room there is only light; as you come near, it clears. You arrive facing the way you walked in.
+- Walking through the exit sounds different: a low, ominous stretch of music breaks in, and dies away into the birds and the clock of the morning.
+
 ## 23 December 2026, 19:53
 
 - There is a new place to walk through: a barren winter. Snow lies over dead woods, birches and broken rock, and canyons run along frozen rivers from one to the next.
