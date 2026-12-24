@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 19:54
+
+- The dark that follows you now makes an entrance. Some twenty minutes into a walk, down a long lit hall, all goes black for a blink, and the stone figure in the coat is running towards you, looking back at the lamps dying behind it. The dark takes it, two eyes open in the black, and then it comes for you.
+- You can run, stand still, or walk into the dark. The statue remembers which, and what becomes of it is up to you.
+- A stone wolf that hunts you now leaps from two metres off, and comes after you without a footfall, so listen for the growl.
+
 ## 24 December 2026, 19:52
 
 - The dream now begins in the hallway of home. Outside your bedroom it starts as it does when you are awake, goes on too long, turns where no house could, and ends at a door onto a large room.
