@@ -28,7 +28,7 @@ recorded too (§ The player's body).
 
 Each zone's `soundscape` mixes fourteen looping beds at its own levels, and crossfades as you walk between
 zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
-`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). **A sound that comes from something is heard from somewhere**, never
+`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). The great wave on the horizon is felt as a slow weight in the air (`FarWave` in `water.ts`). **A sound that comes from something is heard from somewhere**, never
 evenly in both ears (`heard` in `bedVoices`):
 
 - the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the

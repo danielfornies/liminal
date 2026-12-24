@@ -398,6 +398,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **What swims** (`DeepShapes.ts`) is drawn as a darkness cut out of the water behind it, so it is never paler than
   that water. Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and leave
   the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
+- **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
+  from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 
 ## Weather

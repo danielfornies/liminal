@@ -9,6 +9,7 @@ import { MarineSnow } from './MarineSnow';
 import { SeaChart, type SeaWorld } from './SeaChart';
 import { SeaPattern } from './seaPattern';
 import { seaHeight } from './swell';
+import { Tsunami } from './Tsunami';
 
 /** The rings the sea's mesh is made of, from under the eye to past any horizon, in metres, and how many points in each. */
 const meshConfig = { nearest: 0.4, farthest: 6000, growth: 1.062, around: 168 } as const;
@@ -77,6 +78,7 @@ export class Ocean {
     readonly mesh: Mesh;
     private readonly chart: SeaChart;
     readonly shapes: DeepShapes;
+    readonly tsunami: Tsunami;
     private readonly snow: MarineSnow;
     private readonly pattern = new SeaPattern();
     private patterned = false;
@@ -92,6 +94,7 @@ export class Ocean {
     ) {
         this.chart = new SeaChart(shared, world);
         this.shapes = new DeepShapes(scene, shared, layer);
+        this.tsunami = new Tsunami(scene, shared, layer);
         this.snow = new MarineSnow(shared, layer);
         scene.add(this.snow.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
@@ -105,7 +108,7 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, ...this.shapes.meshes];
+        return [this.mesh, this.snow.mesh, this.tsunami.mesh, ...this.shapes.meshes];
     }
 
     /** Whether the eye is under the sea. */
@@ -158,6 +161,7 @@ export class Ocean {
             sea.z = 0;
             this.mesh.visible = sea.y > 0;
             this.shapes.hide();
+            this.tsunami.hide();
             this.snow.mesh.visible = false;
             return;
         }
@@ -180,6 +184,7 @@ export class Ocean {
             outward.z = here.out;
         }
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.chart.at(point));
+        this.tsunami.update(deltaSeconds, camera, level, this.world.hasWaveAt([x, z]));
         const { color, daylight } = air;
         if (color) {
             const lit = new Vector3(...color).multiply(new Vector3(...daylight));

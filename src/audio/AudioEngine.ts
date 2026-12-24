@@ -35,7 +35,7 @@ import {
 } from './soundEvents';
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
-import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
+import { drip, FarWave, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
@@ -175,6 +175,7 @@ export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
+    private wave?: FarWave;
     /** The player's own steps and breathing, recorded. */
     private playerSounds?: PlayerSounds;
     private breathing?: Breathing;
@@ -276,6 +277,7 @@ export class AudioEngine {
             node.connect(panner).connect(context.destination);
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
+        this.wave = new FarWave(context, noise, this.output);
         this.playerSounds = new PlayerSounds(context);
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
@@ -430,6 +432,11 @@ export class AudioEngine {
     /** Follows the player through the water each frame: legs swishing, water stirring, the head going under. */
     wade(state: WadingState): void {
         this.wading?.update(state);
+    }
+
+    /** The great wave off the shore, by how near it seems to be to coming: 0 where there is none, to 1. */
+    farWave(dread: number): void {
+        this.wave?.update(dread);
     }
 
     /** Something vast goes by, far down in the sea. */

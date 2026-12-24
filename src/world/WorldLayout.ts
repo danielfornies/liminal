@@ -13,6 +13,7 @@ import {
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast } from '../design/coast';
+import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, waterlineOf } from '../design/coastLand';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
@@ -1207,6 +1208,14 @@ export class WorldLayout {
     /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
     isSea(chunk: ChunkCoordinates): boolean {
         return this.coast?.isSea(chunk) ?? false;
+    }
+
+    /** Whether a great wave stands off the bay a chunk is nearest: always in a preview of the sea. */
+    hasWaveBy(chunk: ChunkCoordinates): boolean {
+        const { coast, journey } = this;
+        if (!coast) return false;
+
+        return !journey?.bays || hasWave(this.seed, journey.bays, coast.bayOf(chunk));
     }
 
     /** Whether the walk comes by the sea anywhere. */

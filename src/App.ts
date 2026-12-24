@@ -926,6 +926,7 @@ export class App {
             {
                 levelAt: ([x, z]) => this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize)),
                 seaAt: (point, level) => this.layout.seaAt(point, level),
+                hasWaveAt: ([x, z]) => this.layout.hasWaveBy(chunkAt(x, z, worldConfig.chunkSize)),
             },
             airLayer,
         );
@@ -940,6 +941,7 @@ export class App {
             this.camera.layers.disable(weatherLayer);
             this.shared.u_fogDensity.value = underSeaHaze;
         } else this.camera.layers.enable(weatherLayer);
+        this.audio.farWave(this.ocean.tsunami.dread);
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
     }

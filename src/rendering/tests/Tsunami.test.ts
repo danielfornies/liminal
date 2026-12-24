@@ -1,0 +1,58 @@
+import { PerspectiveCamera, Scene } from 'three';
+import { describe, expect, test } from 'vitest';
+import { createSharedUniforms } from '../../materials/sharedUniforms';
+import { Tsunami, tsunamiConfig } from '../sea/Tsunami';
+
+const frame = 0.1;
+
+/** A shore with the sea out along +z, and someone standing on it. */
+const shore = () => {
+    const shared = createSharedUniforms();
+    shared.u_sea.value.set(0, 1, 0, 1);
+    shared.u_seaOutward.value.set(0, 1, 0, 0);
+    const wave = new Tsunami(new Scene(), shared, 0);
+    const camera = new PerspectiveCamera();
+    const look = (seconds: number, way: 'out' | 'inland', isDue = true) => {
+        camera.lookAt(0, 0, way === 'out' ? 1 : -1);
+        camera.updateMatrixWorld();
+        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, isDue);
+    };
+    return { wave, look, shared };
+};
+
+describe('the wave that never comes', () => {
+    test('is never seen to rise: it is there on turning back', () => {
+        const { wave, look } = shore();
+        look(tsunamiConfig.after * 3, 'out');
+        expect(wave.dread).toBe(0);
+        look(tsunamiConfig.unseen + 1, 'inland');
+        look(1, 'out');
+        expect(wave.mesh.visible).toBe(true);
+    });
+
+    test('stands taller each time after, up to its tallest, and as far off as ever', () => {
+        const { wave, look } = shore();
+        look(tsunamiConfig.after + 1, 'inland');
+        let before = wave.dread;
+        expect(before).toBeGreaterThan(0);
+        for (let turn = 0; turn < 4; turn++) {
+            look(2, 'out');
+            look(tsunamiConfig.unseen + 1, 'inland');
+            expect(wave.dread).toBeGreaterThan(before);
+            before = wave.dread;
+        }
+        look(3600, 'out');
+        expect(wave.dread).toBeLessThanOrEqual(1);
+    });
+
+    test('stands off no other shore, and is not seen from under the sea', () => {
+        const { wave, look, shared } = shore();
+        look(tsunamiConfig.after * 2, 'inland', false);
+        expect(wave.dread).toBe(0);
+        look(tsunamiConfig.after * 2, 'inland');
+        expect(wave.mesh.visible).toBe(true);
+        shared.u_sea.value.z = 1;
+        look(1, 'out');
+        expect(wave.mesh.visible).toBe(false);
+    });
+});

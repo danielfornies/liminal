@@ -16,6 +16,8 @@ export const bayConfig = {
     headland: { reach: 8, over: 3.2 },
     /** Within a bay the beach deepens here and there by up to this, in coves this long. */
     coves: { depth: 0.9, wavelength: 5.5 },
+    /** The share of bays a great wave stands off, across the whole horizon, never coming (`rendering/sea/Tsunami.ts`). */
+    waves: 0.3,
 } as const;
 
 /** A stretch of the band, in chunks along it, that the sea lies beside. */
@@ -50,6 +52,11 @@ export const standoffAt = (seed: number, { bays }: Bays, along: number): number 
     const cove = Math.max(0, valueNoise(along / wavelength, 0.5, hash(seed, 'coast', 'coves'))) * depth;
     return reach * (1 - open) + cove * open;
 };
+
+/** Whether a great wave stands off a bay, by its place in the list: one has it in every walk, and perhaps another. */
+export const hasWave = (seed: number, { bays }: Bays, bay: number): boolean =>
+    bay === hash(seed, 'coast', 'the wave') % bays.length ||
+    hashUnit(seed, 'coast', 'waves', bay) < bayConfig.waves / 2;
 
 /** The bay nearest a point `along` the band, by its place in the list; none where the walk has no bay. */
 export const bayNear = ({ bays }: Bays, along: number): number | undefined => {

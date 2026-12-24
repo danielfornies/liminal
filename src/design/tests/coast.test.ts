@@ -3,7 +3,7 @@ import type { ChunkCoordinates, Side } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { bayConfig, layBays, standoffAt } from '../coastBays';
+import { bayConfig, hasWave, layBays, standoffAt } from '../coastBays';
 import { coastConfig, coastLand, waterlineOf } from '../coastLand';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
@@ -25,6 +25,15 @@ const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
 };
 
 describe('the coast', () => {
+    test('has the great wave off a bay or two of every walk, and never off them all', () => {
+        for (let seed = 1; seed <= 200; seed++) {
+            const bays = layBays(seed, 220, false);
+            const waves = bays.bays.filter((_, bay) => hasWave(seed, bays, bay)).length;
+            expect(waves).toBeGreaterThan(0);
+            expect(waves).toBeLessThan(bays.bays.length);
+        }
+    });
+
     test('every walk of a drift comes by the sea, some way out from the bedroom', () => {
         for (let seed = 0; seed < 60; seed++) {
             const { bays } = layBays(seed, 120, false);

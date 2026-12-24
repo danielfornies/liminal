@@ -409,6 +409,50 @@ export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBan
     }
 };
 
+/** How loud the great wave is at its tallest, how long it takes to be noticed, in seconds, and the least change heard. */
+const farWaveSound = { level: 0.34, seconds: 9, least: 0.004 } as const;
+
+/**
+ * A wave hundreds of metres high, kilometres of it, always breaking and never here: less a sound than a weight in the
+ * air, that heaves slowly and never quite repeats.
+ */
+export class FarWave {
+    private readonly weight: GainNode;
+    private told = 0;
+
+    constructor(
+        private readonly context: AudioContext,
+        noise: NoiseBank,
+        output: Output,
+    ) {
+        this.weight = gain(context, 0);
+        const heave = gain(context, 0.75);
+        const depth = filter(context, 'lowpass', 74, 0.9);
+        loop(context, noise.brown).connect(depth).connect(heave).connect(this.weight);
+        const crest = gain(context, 0.045);
+        stereoLoop(context, noise.brown)
+            .connect(filter(context, 'bandpass', 240, 0.6))
+            .connect(crest)
+            .connect(heave);
+        sway(context, heave.gain, 0.047, 0.2);
+        sway(context, heave.gain, 0.019, 0.12);
+        sway(context, depth.frequency, 0.031, 16);
+        output(this.weight, 0);
+    }
+
+    /** Follows how near the wave seems to be to coming, from 0 to 1. Called every frame. */
+    update(dread: number): void {
+        if (Math.abs(dread - this.told) < farWaveSound.least && (dread > 0 || this.told === 0)) return;
+
+        this.told = dread;
+        this.weight.gain.setTargetAtTime(
+            farWaveSound.level * dread ** 1.3,
+            this.context.currentTime,
+            farWaveSound.seconds / 3,
+        );
+    }
+}
+
 /**
  * What the depth does to the ear, from just under (`from` metres) to the lip of the abyss (`to`): the world above is
  * dulled to nothing (`cutoff`, in hertz), the water presses louder, and breath rises less and less often.
