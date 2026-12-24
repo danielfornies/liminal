@@ -29,7 +29,9 @@ import { balloonFieldArchetypes } from './balloonField';
 import { bedroomArchetypes } from './bedroom';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
+import { birchBathArchetypes } from './birchBath';
 import { boringMachineArchetypes } from './boringMachine';
+import { brokenHaloArchetypes } from './brokenHalo';
 import { brutalistArchetypes } from './brutalist';
 import { buriedChurchArchetypes } from './buriedChurch';
 import { burrowArchetypes } from './burrows';
@@ -94,7 +96,9 @@ import { megablockLanes } from './megablockLanes';
 import { megablockPlaza } from './megablockPlaza';
 import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
+import { modelVillageArchetypes } from './modelVillage';
 import { moltenWayArchetypes } from './moltenWay';
+import { nearMoonArchetypes } from './nearMoon';
 import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
@@ -225,6 +229,10 @@ export const archetypes = dressed({
     ...hellMouthArchetypes,
     ...fallenWingsArchetypes,
     ...waxHillArchetypes,
+    ...nearMoonArchetypes,
+    ...brokenHaloArchetypes,
+    ...modelVillageArchetypes,
+    ...birchBathArchetypes,
     ...veiledProcessionArchetypes,
     ...poisedStonesArchetypes,
     ...greatScalesArchetypes,

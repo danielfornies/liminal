@@ -759,6 +759,15 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     kept behind one, and one is full of light.
   - **The balanced stones** (`poisedStones.ts`): five boulders on a waist of rock as thick as a man, in a court broad enough to
     see to the top of them.
+  - **The ladder to the moon** (`nearMoon.ts`): a moon as big as a house over a corner of a sky terrace, the same craters every
+    night, and a lit window where the ladder ends.
+  - **The broken halo** (`brokenHalo.ts`): a ring of gold with rays, in four pieces, turning over a terrace of the fallen sky. It
+    dips lowest over a corner, where no way leaves.
+  - **Beds over the hill** (`downs.ts`): two rows of iron beds, all made alike (`addIronBed` with `alike`) but the one with a lamp.
+  - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
+    fence is left open wherever a way comes in.
+  - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
+  - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

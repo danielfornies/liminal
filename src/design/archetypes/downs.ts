@@ -12,6 +12,7 @@ import {
 } from '../../construction/props/farmProps';
 import { addTree } from '../../construction/props/forestProps';
 import { addBed } from '../../construction/props/grandProps';
+import { addIronBed } from '../../construction/props/homeProps';
 import { addLoneDoorframe, addLotChair, addParkBench } from '../../construction/props/outdoorProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -19,7 +20,7 @@ import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
 import { addDoorRing, waysTo } from './countryKit';
 import { freeSpot } from './openLand';
-import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, standsBare } from './recipes';
+import { anyWay, askew, axisFrame, footprintOf, layTrails, preferredAxis, randomTurns, standsBare } from './recipes';
 
 /**
  * The downs: green hills rolling under a sky bluer than any was, long grass running in waves before the wind, and
@@ -255,6 +256,59 @@ const sheepFold: Archetype = {
     },
 };
 
+/**
+ * Two rows of iron beds running over the hill as far as it goes, every one made but one, and a way between them. By that
+ * one a lamp has been left on.
+ */
+const bedsOverHill: Archetype = {
+    zone: 'downs',
+    label: 'Beds over the hill',
+    weight: 1.6,
+    holdsOddities: false,
+    build: (context) => {
+        const { random, size, mesh } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        rollHills(context, frame.point(middle, middle), random.range(1.6, 2.2));
+        addDoorRing(context);
+        const slept = random.integer(1, 4);
+        const lampSide = random.pick([-1, 1]);
+        for (let place = 0; place < 6; place++)
+            for (const side of [-1, 1] as const) {
+                const along = ((place + 0.5) * size) / 6;
+                const position = frame.point(along, middle + side * 2.1);
+                const turns = frame.facingAcross(side === -1 ? 1 : -1);
+                if (!context.placement.claim(footprintOf({ position, turns }, [1.1, 2.2]), { borderMargin: 0 }))
+                    continue;
+
+                const lampBeside = place === slept && side === lampSide;
+                if (lampBeside) addIronBed(context, { position, turns, decay: 'whole' }, 'metalPaint');
+                else addIronBed(context, { position, turns, decay: 'whole' }, 'metalPaint', 'linen');
+                if (!lampBeside) continue;
+
+                const table = frame.point(along + 0.85, middle + side * 2.9);
+                const ground = context.groundHeight(table);
+                mesh.box(
+                    'plankOld',
+                    [table[0] - 0.2, ground - 0.1, table[1] - 0.2],
+                    [table[0] + 0.2, ground + 0.55, table[1] + 0.2],
+                );
+                mesh.taperedTube(
+                    'metalPaint',
+                    [table[0], ground + 0.55, table[1]],
+                    [table[0], ground + 0.8, table[1]],
+                    [0.05, 0.012],
+                    8,
+                );
+                mesh.cylinder('lampWindow', table, 0.15, [ground + 0.78, ground + 0.98], {
+                    topRadius: 0.09,
+                    segments: 12,
+                });
+            }
+        context.addSight([middle, middle], 3, 'wondrous');
+    },
+};
+
 /** A mown slope of hay: ricks and cones and bales standing on it in the long light. */
 const hayField: Archetype = {
     zone: 'downs',
@@ -324,5 +378,6 @@ export const downsArchetypes = {
     hollowWay,
     sheepFold,
     hayField,
+    bedsOverHill,
     orchard,
 } satisfies Record<string, Archetype>;

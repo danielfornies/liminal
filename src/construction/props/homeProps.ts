@@ -1448,10 +1448,42 @@ const drawIronBedFittings = (
         for (const z of [-0.95, -0.62]) mesh.tube('plasticWhite', [-0.29, 0.605, z], [0.29, 0.605, z], 0.007, 4);
 };
 
-/** An iron bedstead with a thin mattress and one pillow, as in a ward or a dormitory; stripped, made or slept in. */
-export const addIronBed = (context: ChunkContext, placement: PropPlacement, frame?: MaterialKey): void =>
+/**
+ * A bed made up as every other in its row is: hoops of iron at its head and foot, the blanket turned down off the
+ * pillow. Its legs go on into the ground, for a row over a slope.
+ */
+const drawBedOfRow = (context: ChunkContext, iron: MaterialKey, cloth: MaterialKey): void => {
+    const { mesh } = context;
+    for (const z of [-1, 1]) {
+        const top = z < 0 ? 1.05 : 0.75;
+        for (const x of [-0.45, 0.45]) mesh.tube(iron, [x, -0.55, z], [x, top, z], 0.024, 5, true);
+        for (const y of [top, 0.45]) mesh.tube(iron, [-0.45, y, z], [0.45, y, z], 0.017, 5);
+        for (const x of [-0.27, -0.09, 0.09, 0.27]) mesh.tube(iron, [x, 0.45, z], [x, top, z], 0.009, 3);
+    }
+    for (const x of [-0.45, 0.45]) mesh.tube(iron, [x, 0.4, -1], [x, 0.4, 1], 0.018, 4);
+    mesh.roundedBox(cloth, [-0.43, 0.41, -0.98], [0.43, 0.53, 0.98], 0.05, 1);
+    mesh.roundedBox(cloth, [-0.3, 0.53, -0.95], [0.3, 0.63, -0.62], 0.05, 1);
+    mesh.roundedBox(cloth, [-0.46, 0.3, -0.42], [0.46, 0.57, 0.99], 0.05, 1);
+    mesh.roundedBox(cloth, [-0.47, 0.5, -0.56], [0.47, 0.6, -0.34], 0.045, 1);
+    context.addBoxCollider({ x0: -0.47, z0: -1.02, x1: 0.47, z1: 1.02 });
+};
+
+/**
+ * An iron bedstead with a thin mattress and one pillow, as in a ward or a dormitory; stripped, made or slept in. One of a
+ * row is made up like all the others, in the cloth `alike` names.
+ */
+export const addIronBed = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    frame?: MaterialKey,
+    alike?: MaterialKey,
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        if (alike) {
+            drawBedOfRow(context, frame ?? 'metalPaint', alike);
+            return;
+        }
         const iron = frame ?? random.pick(['metalPaint', 'metalPaint', 'metalDark', 'brass', 'plasticWhite'] as const);
         const rails = random.integer(4, 8);
         const raised = random.chance(0.5);

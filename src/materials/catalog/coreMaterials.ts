@@ -55,6 +55,8 @@ export const coreMaterials = {
     chrome: plain('#e6e9ec', 0.08, 1),
     brass: plain('#c9a45a', 0.25, 1),
     gold: plain('#e4bf63', 0.18, 1),
+    /** The dust of the moon, which is darker close to than it looks from here. */
+    moonDust: plain('#b4aea0', 0.96),
     rubber: plain('#151516', 0.85),
     plasticWhite: plain('#e9e8e2', 0.35),
     plasticBeige: plain('#cdc4a8', 0.45),

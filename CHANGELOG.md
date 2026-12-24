@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:37
+
+Five more places, in the parts of the walk that had the fewest.
+
+- Above the clouds, the moon has come so near that somebody has leant a ladder on it. There is a light on at the top.
+- In the fallen sky, a broken halo wider than a house still turns.
+- On the downs, two rows of made-up beds run over the hill and out of sight.
+- One of the back gardens is a village that comes up to your knee, with its lamps lit.
+- In the saunas, a birch wood grows up through the floor.
+
+## 24 December 2026, 23:45
+
 ## 24 December 2026, 23:55
 
 Your footsteps are new, and running tires you.

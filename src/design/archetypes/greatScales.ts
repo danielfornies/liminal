@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { polar } from '../../construction/elements/organic';
+import { drawModelHouse, fullHouse } from '../../construction/props/modelHouse';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -81,53 +82,6 @@ const pan = ({ mesh }: ChunkContext, side: number): void => {
     }
 };
 
-/** A whole small house, its lamps lit and its chimney smokeless, set down on the pan on `side`. */
-const house = ({ mesh }: ChunkContext, side: number): void => {
-    const [x, floor] = [side * arm, pans - 0.3];
-    const [wide, deep, eaves, ridge] = [0.8, 0.62, floor + 1.15, floor + 1.95];
-    mesh.box('heavenWhite', [x - wide, floor, -deep], [x + wide, eaves, deep], ['bottom']);
-    for (const front of [-1, 1]) {
-        mesh.quad(
-            'fairRed',
-            [
-                [x - wide - 0.1, eaves - 0.08, front * (deep + 0.12)],
-                [x + wide + 0.1, eaves - 0.08, front * (deep + 0.12)],
-                [x + wide + 0.1, ridge, 0],
-                [x - wide - 0.1, ridge, 0],
-            ],
-            [0, 0.6, front * 0.8],
-        );
-        for (const along of [-0.48, 0.48]) {
-            const z = front * (deep + 0.006);
-            mesh.box(
-                'lampWindow',
-                [x + along - 0.15, floor + 0.55, z - 0.01],
-                [x + along + 0.15, floor + 0.95, z + 0.01],
-            );
-            mesh.box(
-                'heavenWhite',
-                [x + along - 0.012, floor + 0.55, z - 0.02],
-                [x + along + 0.012, floor + 0.95, z + 0.02],
-            );
-        }
-        mesh.box(
-            'doorBlue',
-            [x - 0.13, floor, front * deep - 0.02],
-            [x + 0.13, floor + 0.62, front * (deep + 0.02) + 0.01],
-        );
-        mesh.triangle(
-            'heavenWhite',
-            [
-                [x + front * wide, eaves, -deep],
-                [x + front * wide, eaves, deep],
-                [x + front * wide, ridge - 0.1, 0],
-            ],
-            [front, 0, 0],
-        );
-    }
-    mesh.box('terracotta', [x + 0.38, ridge - 0.5, 0.12], [x + 0.6, ridge + 0.3, 0.34]);
-};
-
 /** A white feather, longer than you are, lying on the pan on `side`. */
 const feather = ({ mesh }: ChunkContext, side: number): void => {
     const at = (share: number): Vec3 => [
@@ -189,7 +143,7 @@ const greatScales: Archetype = {
                     () => {
                         balance(context);
                         for (const each of [-1, 1]) pan(context, each);
-                        house(context, side);
+                        drawModelHouse(mesh, [side * arm, pans - 0.3, 0], fullHouse);
                         feather(context, -side);
                     },
                 );
