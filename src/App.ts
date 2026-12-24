@@ -29,7 +29,7 @@ import {
 } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
-import { wolfConfig } from './design/huntingWolf';
+import { beasts, huntConfig } from './design/huntingBeasts';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -53,6 +53,7 @@ import { Repose } from './player/Repose';
 import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
+import { BeastFigure } from './rendering/BeastFigure';
 import { ContactShadows } from './rendering/ContactShadows';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
@@ -78,7 +79,6 @@ import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
-import { WolfFigure } from './rendering/WolfFigure';
 import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
@@ -87,7 +87,7 @@ import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
-import type { ExitPortal } from './types/chunk';
+import type { Beast, ExitPortal } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -115,6 +115,7 @@ import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
+import { BeastHunt } from './world/BeastHunt';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
@@ -143,7 +144,7 @@ import {
 } from './world/restingPlaces';
 import { Shelter, showIndoors } from './world/Shelter';
 import { StandInRing } from './world/StandInRing';
-import { StandingWolves } from './world/StandingWolves';
+import { StandingBeasts } from './world/StandingBeasts';
 import { type Staying, StoodPlaces } from './world/StoodPlaces';
 import {
     isBeside,
@@ -160,7 +161,6 @@ import { TakenByDark } from './world/TakenByDark';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { WayAhead } from './world/WayAhead';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
-import { WolfHunt } from './world/WolfHunt';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
@@ -282,7 +282,7 @@ export class App {
             ...this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
             ...this.statueColliders(),
             ...this.pieceColliders(),
-            ...(this.wolfHunt?.colliders() ?? []),
+            ...(this.beastHunt?.colliders() ?? []),
         ],
     });
     private readonly player: PlayerController;
@@ -334,9 +334,9 @@ export class App {
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
     /** The stone wolves that may wake, the one that hunts, and how that is drawn. */
-    private readonly standingWolves: StandingWolves;
-    private readonly wolfFigure: WolfFigure;
-    private readonly wolfHunt: WolfHunt;
+    private readonly standingBeasts: StandingBeasts;
+    private readonly beastFigure: BeastFigure;
+    private readonly beastHunt: BeastHunt;
     /** The statue of the dreamer: what it remembers, its comings and goings, and how it is drawn. */
     private readonly statueMemory: StatueMemory;
     private readonly statue: DreamerStatue;
@@ -507,25 +507,25 @@ export class App {
         });
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
-        this.wolfFigure = new WolfFigure(
+        this.beastFigure = new BeastFigure(
             this.scene,
             this.library,
             this.shared,
-            (stone) => this.streamer.carveWolf(stone),
+            (stone) => this.streamer.carveBeast(stone),
             (mesh) => this.shaders.warm(mesh),
         );
         // Moments tried out, or played in a preview, leave what the world remembers alone.
         const { save } = this.layout;
         const passing = this.previewing || options.unease !== undefined;
-        this.standingWolves = new StandingWolves(
+        this.standingBeasts = new StandingBeasts(
             {
                 around: (position) => this.streamer.around(position, 2),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
-                sees: (standing) => this.offCentre(standing, 0.6, wolfConfig.wakes.met) !== undefined,
+                sees: (standing) => this.offCentre(standing, 0.6, huntConfig.wakes.met) !== undefined,
             },
             passing ? [] : (save.wolvesGone ??= []),
         );
-        this.wolfHunt = this.createWolfHunt();
+        this.beastHunt = this.createBeastHunt();
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
@@ -596,23 +596,24 @@ export class App {
                 shutDoorBehind: (lock, variation) => this.shutDoorBehind(lock, variation),
                 glimpse: (variation) => this.placeGlimpse(variation),
                 glimpseLookedAt: () => this.glimpse.wasLookedAt,
-                hunt: (variation, key) => this.wolfHunt.begin(variation, key, this.feet),
-                hunting: () => this.wolfHunt.now,
-                callOff: () => this.wolfHunt.abandon(),
+                hunt: (variation, key) => this.beastHunt.begin(variation, key, this.feet),
+                hunting: () => this.beastHunt.now,
+                callOff: () => this.beastHunt.abandon(),
             },
             { counts, reactions: this.reactions, only },
         );
     }
 
-    /** The wolf that hunts the player over the floors of the built chunks, out in the wild and never up to a cabin. */
-    private createWolfHunt(): WolfHunt {
-        const figure = this.wolfFigure;
+    /** The beast that hunts the player over the floors of the built chunks, where its kind does and never up to a cabin. */
+    private createBeastHunt(): BeastHunt {
+        const figure = this.beastFigure;
         const sound = ([x, , z]: Vec3) => this.placeSound([x, z]);
-        return new WolfHunt({
+        return new BeastHunt({
             physics: this.physics,
-            mayGo: (at) => this.isWild([at[0], at[2]]) && !this.isNearRefuge(at),
+            mayGo: (at, kind) => this.huntsAt([at[0], at[2]], kind) && !this.isNearRefuge(at),
+            mayRear: (at) => this.mayRear([at[0], at[2]]),
             couldBeSeen: (standing) => this.couldBeSeen(standing),
-            offCentre: (standing) => this.offCentre(standing, 0.6, wolfConfig.lost),
+            offCentre: (standing) => this.offCentre(standing, 0.6, huntConfig.lost),
             figure: {
                 prepare: (stone) => figure.prepare(stone),
                 show: (stone) => figure.show(stone),
@@ -620,21 +621,29 @@ export class App {
                 pose: (standing, pose, burning, isSeen) =>
                     figure.pose(standing, pose, { burning, isSeen, eye: this.camera.position }),
             },
-            statues: this.standingWolves,
+            statues: this.standingBeasts,
             growl: (from) => this.audio.growl(from && { ...from, at: sound(from.feet) }),
-            maul: (at, seconds) => this.audio.maul(sound(at), seconds),
+            tread: (at, weight) => this.audio.hoof(sound(at), weight),
+            maul: (kind, at, seconds) => this.audio.maul(kind, sound(at), seconds),
         });
     }
 
-    /** Whether wolves hunt at `position`, in a chunk that stands built. */
-    private isWild(position: Vec2): boolean {
+    /** Whether a beast of `kind` hunts at `position`, in a chunk that stands built. */
+    private huntsAt(position: Vec2, kind: Beast): boolean {
         const chunk = this.streamer.chunkAt(position);
-        return !!chunk && wolfConfig.zones.includes(this.layout.chunk(chunk.coordinates).zone);
+        return !!chunk && beasts[kind].zones.includes(this.layout.chunk(chunk.coordinates).zone);
     }
 
-    /** Whether `at` is in a cabin, or as near to one as no wolf goes. */
+    /** Whether the roof at `position` leaves a goat room to rear up. */
+    private mayRear(position: Vec2): boolean {
+        const chunk = this.streamer.chunkAt(position);
+        const { archetype } = chunk ? this.layout.chunk(chunk.coordinates) : {};
+        return !!archetype && !beasts.goat.rears?.under.includes(archetype);
+    }
+
+    /** Whether `at` is in a cabin, or as near to one as no beast goes. */
     private isNearRefuge([x, y, z]: Vec3): boolean {
-        const { fromRefuge } = wolfConfig;
+        const { fromRefuge } = huntConfig;
         return this.streamer
             .around([x, z])
             .some(({ refuges }) =>
@@ -1194,7 +1203,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.wolfFigure.version}:${this.indoorsShown}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigure.version}:${this.indoorsShown}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -1299,8 +1308,8 @@ export class App {
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
-            // A room's sheen is kept, and the statue, its pieces and the wolf are not.
-            const others = () => this.wolfFigure.without(() => this.tiredLamp.without(draw));
+            // A room's sheen is kept, and the statue, its pieces and the beast are not.
+            const others = () => this.beastFigure.without(() => this.tiredLamp.without(draw));
             const drawn = () => this.pieceFigure.without(others);
             this.statueFigure.without(() => this.takenFigure.without(drawn));
         });
@@ -1886,10 +1895,10 @@ export class App {
             mood,
             record.tint,
         );
-        this.standingWolves.update(this.feet);
-        this.wolfHunt.prepare();
+        this.standingBeasts.update(this.feet);
+        this.beastHunt.prepare();
         const velocity = this.velocityTo(position, deltaSeconds);
-        this.wolfHunt.update({
+        this.beastHunt.update({
             deltaSeconds: this.outInTheDream ? deltaSeconds : 0,
             feet: this.feet,
             eyeHeight: this.camera.position.y - this.player.position.y,
@@ -1913,7 +1922,7 @@ export class App {
             velocity,
             roofed,
             darkWaits: mayBeTaken(this.statueMemory),
-            wolvesBehind: this.standingWolves.behind,
+            beastsBehind: this.standingBeasts.behind,
             fleeing: fleeingOf(this.dreamer),
             warned: this.statue.warns,
         });

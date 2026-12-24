@@ -1,5 +1,5 @@
 import { Color, Matrix4, Vector3 } from 'three';
-import { wolfConfig } from '../design/huntingWolf';
+import { wakingStone } from '../design/huntingBeasts';
 import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
 import { chunkStrangeness, frayingOf } from '../design/strangeness';
@@ -11,7 +11,7 @@ import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
-import type { Beam, ChunkContents, ChunkInfo, ExitPortal, Refuge, StandingWolf } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo, ExitPortal, Refuge, StandingBeast } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -50,7 +50,7 @@ import {
 } from './terrain';
 
 /** A wolf drawn apart from the chunk, in its own frame; `aboutFeet` turns that to the chunk's axes, about its feet. */
-type LiftedWolf = { parts: readonly DrawnPart[]; aboutFeet: Matrix4 };
+type LiftedBeast = { parts: readonly DrawnPart[]; aboutFeet: Matrix4 };
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
 
@@ -330,8 +330,8 @@ export class ChunkContext {
     private readonly emitters: (SoundEmitter | LoneStatue)[] = [];
     private readonly crowSigns: Vec3[] = [];
     private readonly refuges: Refuge[] = [];
-    /** The wolves that may wake, in chunk coordinates, and what draws each about its feet. */
-    readonly wolves: { standing: StandingWolf; drawn: LiftedWolf }[] = [];
+    /** The beasts that may wake, in chunk coordinates, and what draws each about its feet. */
+    readonly beasts: { standing: StandingBeast; drawn: LiftedBeast }[] = [];
     /** Where figures sit, so the seats under them are not offered. */
     private readonly taken: Vec3[] = [];
     /** Where things were left lying on seats. */
@@ -676,21 +676,20 @@ export class ChunkContext {
     }
 
     /**
-     * Stands a wolf at the origin of the current frame, stopping the player by the collider added last. In the wild it
-     * is drawn apart from the chunk, so that it can wake and go; one the dream has got at, or grown, never does.
+     * Stands a beast at the origin of the current frame, stopping the player by the collider added last. Where its kind
+     * hunts it is drawn apart from the chunk, so that it can wake and go; one the dream has got at, or grown, never does.
      */
-    standWolf(stone: MaterialKey, draw: () => void): void {
+    standBeast(stone: MaterialKey, draw: () => void): void {
         const { mesh } = this;
-        const known = wolfConfig.stones.find((each) => each === stone);
-        const isWild = wolfConfig.zones.includes(this.info.record.zone);
-        if (!known || !isWild || this.comingApart || Math.abs(mesh.frameScale - 1) > 0.1) {
+        const known = wakingStone(stone, this.info.record.zone);
+        if (!known || this.comingApart || Math.abs(mesh.frameScale - 1) > 0.1) {
             draw();
             return;
         }
         const feet = mesh.toChunk([0, 0, 0]);
         const along = (axis: Vec3) => new Vector3(...mesh.toChunk(axis)).sub(new Vector3(...feet));
         const ahead = along([0, 0, 1]);
-        this.wolves.push({
+        this.beasts.push({
             standing: {
                 feet,
                 turn: Math.atan2(ahead.x, ahead.z),
@@ -1655,7 +1654,7 @@ export class ChunkContext {
                 rect: { x0: rect.x0 + ox, z0: rect.z0 + oz, x1: rect.x1 + ox, z1: rect.z1 + oz },
                 heights: [heights[0] + elevation, heights[1] + elevation],
             })),
-            wolves: this.wolves.map(({ standing }) => ({
+            beasts: this.beasts.map(({ standing }) => ({
                 ...standing,
                 feet: liftPoint(standing.feet, origin, elevation),
             })),

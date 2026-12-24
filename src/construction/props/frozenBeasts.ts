@@ -41,7 +41,7 @@ export const addCutWolf = (context: ChunkContext, placement: PropPlacement, want
         if (context.info.record.zone === 'winter')
             addSnowdrift(context, [0, -0.1], { width: 0.5, reach: 0.9, height: 0.16, yaw: random.range(0, 6) });
         context.addSegmentCollider([0, -0.62], [0, 0.62], 0.24);
-        context.standWolf(wolf.material, () =>
+        context.standBeast(wolf.material, () =>
             mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawCutWolf(mesh, wolf), -0.03),
         );
         context.addLesserSight([0, 0], 1.1, 'dreadful');

@@ -1,25 +1,28 @@
 import type { OddityOptions } from '../design/oddities';
 import { servePool } from '../shared/WorkerPool';
-import type { ChunkInfo, WolfStone } from '../types/chunk';
+import type { BeastStone, ChunkInfo } from '../types/chunk';
 import { buffersOf, type DrawnChunk, drawChunk, drawStatue, transferablesOf } from './buildChunk';
 import type { DrawnMesh } from './merge';
+import type { BeastDraw } from './props/beastPieces';
 import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
-import { drawHuntingWolf, type WolfDraw } from './props/huntingWolf';
+import { drawHuntingBeast } from './props/huntingBeast';
 import { fetchScans } from './sculpt/scans';
 
 /**
  * What a worker is asked to draw: a chunk to lay out, with what {@link drawChunk} takes besides, the statue of
- * the dreamer in a pose, or the wolf that hunts, in pieces.
+ * the dreamer in a pose, or a beast that hunts, in pieces.
  */
 export type DrawRequest =
     | { kind: 'chunk'; info: ChunkInfo; oddities: OddityOptions; detail: number }
     | { kind: 'statue'; pose: DreamerPose; state?: DreamerState; detail: number }
-    | { kind: 'wolf'; stone: WolfStone };
+    | { kind: 'beast'; stone: BeastStone };
 
 /** What it answers, of the same kind. */
 export type Drawing =
-    { kind: 'chunk'; chunk: DrawnChunk } | { kind: 'statue'; statue: DrawnMesh } | { kind: 'wolf'; wolf: WolfDraw[] };
+    | { kind: 'chunk'; chunk: DrawnChunk }
+    | { kind: 'statue'; statue: DrawnMesh }
+    | { kind: 'beast'; beast: BeastDraw[] };
 
 /** The arrays of a drawing, to hand over rather than copy. */
 const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
@@ -28,8 +31,8 @@ const buffersIn = (drawing: Drawing): ArrayBuffer[] => {
             return transferablesOf(drawing.chunk);
         case 'statue':
             return buffersOf([drawing.statue]);
-        case 'wolf':
-            return buffersOf(drawing.wolf.map(({ mesh }) => mesh));
+        case 'beast':
+            return buffersOf(drawing.beast.map(({ mesh }) => mesh));
     }
 };
 
@@ -39,7 +42,7 @@ const scansLoaded = fetchScans();
 servePool(async (request: DrawRequest): Promise<Drawing> => {
     if (request.kind === 'statue')
         return { kind: 'statue', statue: drawStatue(request.pose, request.detail, request.state) };
-    if (request.kind === 'wolf') return { kind: 'wolf', wolf: drawHuntingWolf(request.stone) };
+    if (request.kind === 'beast') return { kind: 'beast', beast: drawHuntingBeast(request.stone) };
 
     await scansLoaded;
     return { kind: 'chunk', chunk: drawChunk(request.info, request.detail, request.oddities) };

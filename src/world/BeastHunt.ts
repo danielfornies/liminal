@@ -1,0 +1,490 @@
+import {
+    advanceHunt,
+    beastOf,
+    beasts,
+    eyesOf,
+    goneAfter,
+    type Hunt,
+    huntBegun,
+    huntConfig,
+    overAfter,
+} from '../design/huntingBeasts';
+import type { Variation } from '../design/reactions';
+import type { BeastStanding } from '../rendering/BeastFigure';
+import type { BeastPose } from '../rendering/beastPose';
+import { hoovesFallen } from '../rendering/goatGait';
+import { distanceBetween } from '../shared/geometry';
+import { clamp, dampFactor, lerp } from '../shared/math';
+import type { Beast, BeastStone } from '../types/chunk';
+import type { Vec2, Vec3 } from '../types/geometry';
+import type { Collider } from '../types/world';
+import { hasRoomRound } from './footholds';
+import type { StandingBeasts } from './StandingBeasts';
+import type { WorldPhysics } from './WorldPhysics';
+
+/** What the player is doing this frame, and how the beast looks to them. */
+export type Hunted = {
+    deltaSeconds: number;
+    feet: Vec3;
+    /** How high over their feet their eyes are. */
+    eyeHeight: number;
+    speed: number;
+};
+
+export type BeastHooks = {
+    physics: Pick<WorldPhysics, 'floorAt' | 'isAnyBlocked' | 'resolveCircle'>;
+    /** Whether such a beast goes there: where its kind hunts, and not up to a cabin. */
+    mayGo: (at: Vec3, kind: Beast) => boolean;
+    /** Whether one that rears up has the roof for it there. */
+    mayRear: (at: Vec3) => boolean;
+    /** Whether any of it, standing there, might be seen now. */
+    couldBeSeen: (standing: BeastStanding) => boolean;
+    /** How far it is from the middle of the view, in radians, while the player sees it. */
+    offCentre: (standing: BeastStanding) => number | undefined;
+    figure: {
+        prepare: (stone: BeastStone) => boolean;
+        show: (stone: BeastStone) => void;
+        hide: () => void;
+        pose: (standing: BeastStanding, pose: BeastPose, burning: number, isSeen: boolean) => void;
+    };
+    /** The beasts as they stand in their places (`StandingBeasts.ts`). */
+    statues: Pick<StandingBeasts, 'take' | 'giveBack' | 'lose' | 'stoneNearby'>;
+    /** Growls from where it stands, `effort` from 0 stopped to 1 at its fastest; without it, it is silent. */
+    growl: (from: { kind: Beast; feet: Vec3; effort: number; slowing: number; nearness: number } | undefined) => void;
+    /** A hoof of the goat coming down where it stands, the harder the more it bears. */
+    tread: (at: Vec3, weight: number) => void;
+    /** It has the player: its snarl, broken off after `seconds`. */
+    maul: (kind: Beast, at: Vec3, seconds: number) => void;
+};
+
+/** How wide each end of it is to whoever walks into it. */
+const stands = 0.36;
+/** Metres between the points of a way looked along, and how much the floor may rise or fall from one to the next. */
+const stride = 0.4;
+const underfoot = 0.3;
+/** Points of a way looked along together, over floors near enough level to share. */
+const together = 5;
+/** Metres between the places the player is remembered to have walked, and how many. */
+const trailEvery = 0.45;
+const trailMost = 180;
+/** How near one of them it comes before it makes for the next, and how many of them on it looks to cut a corner. */
+const arrived = 0.3;
+const cutsAhead = 6;
+/** Seconds between looks for a shorter way to them. */
+const lookSeconds = 0.25;
+/** Metres the player may move in a frame and still have walked it. */
+const strides = 3;
+/** Metres further off than it rears up at that it stays up, so that it does not bob between the two. */
+const staysUp = 2.5;
+/** How far a floor may lie from another and be the same to someone standing on it. */
+const sameFloor = 1;
+/**
+ * It leaps the last metres to the player and stops short of them, so of its way only the last `within` metres need be
+ * clear of walls, `radius` to either side: else nobody with their back to a rock could be reached.
+ */
+const leapt = { within: 1, radius: 0.2 };
+/** How fast it turns, in radians a second, and how fast its head does. */
+const turning = 1.6;
+
+/** Metres between two places over the ground, whatever their heights. */
+const apart = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
+
+/** How near the player it is, from 0 far off to 1 right before them. */
+const nearnessOf = (distance: number): number => clamp(1 - (distance - 1.5) / 6, 0, 1);
+
+const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** One beast, from where it sets out to where it stands as stone. */
+type Hunter = BeastStanding & {
+    kind: Beast;
+    hunt: Hunt;
+    pose: BeastPose;
+    /** Which of the beasts it is, by the key of its place. */
+    key: string;
+    /** Which of the places the player has walked it makes for, or straight for them. */
+    towards: number;
+    direct: boolean;
+    lookedFor: number;
+    barred: boolean;
+    distance: number;
+    /** How fast this one is, 1 as usual. */
+    eagerness: number;
+    /** Whether it will hold up a body: only where one can walk round it. */
+    blocks: boolean;
+};
+
+/**
+ * The beast that hunts (`design/huntingBeasts.ts`), out in the world: one of those that stand in it, awake. It sets out
+ * for the way the player walked past it and follows them along that, so it is never lost behind a rock. It is the
+ * only stone the player sees move.
+ */
+export class BeastHunt {
+    private beast?: Hunter;
+    /** Where the player has walked lately. */
+    private readonly trail: Vec3[] = [];
+    /** Set while it finds its way, in which its own body is no obstacle. */
+    private isFinding = false;
+
+    constructor(private readonly hooks: BeastHooks) {}
+
+    /** The hunt as it goes, and how far off the beast is, while one is on. */
+    get now(): { hunt: Hunt; distance: number } | undefined {
+        const { beast } = this;
+        return beast && { hunt: beast.hunt, distance: beast.distance };
+    }
+
+    /** Has the beast nearby ready to wake. */
+    prepare(): void {
+        const { figure, statues } = this.hooks;
+        if (statues.stoneNearby) figure.prepare(statues.stoneNearby);
+    }
+
+    /** Wakes the beast that stands at `key` behind the player; false where it cannot come after them, or not yet. */
+    begin({ slow }: Variation, key: string, feet: Vec3): boolean {
+        const { figure, statues, physics, couldBeSeen } = this.hooks;
+        if (this.beast && (this.beast.hunt.state !== 'stone' || couldBeSeen(this.beast))) return false;
+
+        this.keepTrail(feet);
+        const statue = statues.take(key, feet);
+        if (!statue) return false;
+
+        const kind = beastOf(statue.stone);
+        const [x, y, z] = statue.feet;
+        const at: Vec3 = [x, physics.floorAt([x, z], y + underfoot).height, z];
+        const way = figure.prepare(statue.stone) ? this.wayFrom(at, feet, kind) : undefined;
+        if (!way) {
+            statues.giveBack(key);
+            return false;
+        }
+        if (this.beast) this.leave();
+        this.beast = {
+            ...way,
+            kind,
+            key,
+            feet: at,
+            turn: statue.turn,
+            tilt: 0,
+            hunt: huntBegun(),
+            pose: {
+                walked: Math.random(),
+                headYaw: 0,
+                headPitch: 0,
+                gape: 0,
+                leap: 0,
+                rear: beasts[kind].rears ? 1 : 0,
+            },
+            lookedFor: 0,
+            barred: false,
+            distance: distanceBetween([x, z], [feet[0], feet[2]]),
+            eagerness: 1 / slow,
+            blocks: false,
+        };
+        figure.show(statue.stone);
+        return true;
+    }
+
+    /** How it comes to the player from `at`: straight, or by the nearest place they walked past it. */
+    private wayFrom(at: Vec3, player: Vec3, kind: Beast): Pick<Hunter, 'direct' | 'towards'> | undefined {
+        const { trail } = this;
+        if (this.runsTo(at, player, kind, true)) return { direct: true, towards: trail.length - 1 };
+
+        const away = ([x, y, z]: Vec3) => Math.hypot(x - at[0], (y - at[1]) * 2, z - at[2]);
+        const nearest = trail.reduce((best, place, index) => (away(place) < away(trail[best]) ? index : best), 0);
+        const towards = [nearest + cutsAhead, nearest, nearest - cutsAhead].find(
+            (index) => index in trail && this.runsTo(at, trail[index], kind),
+        );
+        return towards === undefined ? undefined : { direct: false, towards };
+    }
+
+    /** Calls the hunt off, as when the moment is cut short: the beast is stone from here on. */
+    abandon(): void {
+        const { beast } = this;
+        if (beast?.hunt.state === 'caught') this.leave();
+        if (beast?.hunt.state !== 'hunting') return;
+
+        this.hooks.growl(undefined);
+        beast.hunt = { ...beast.hunt, state: 'stone', speed: 0 };
+        this.settle(beast);
+    }
+
+    /** Stopped, it is stone to walk into, where one can walk round it. */
+    colliders(): Collider[] {
+        const { beast } = this;
+        if (!beast || this.isFinding || beast.hunt.speed > 0 || !beast.blocks) return [];
+
+        const [x, bottom, z] = beast.feet;
+        const { body, rears } = beasts[beast.kind];
+        const { rear } = beast.pose;
+        const reach = body.long * (1 - rear);
+        const [ahead, across] = [Math.sin(beast.turn) * reach, Math.cos(beast.turn) * reach];
+        return [-1, 1].map((end) => ({
+            shape: 'circle',
+            center: [x + ahead * end, z + across * end],
+            radius: stands,
+            bottom,
+            top: bottom + lerp(body.height, rears?.head ?? body.height, rear),
+        }));
+    }
+
+    update(player: Hunted): void {
+        const { deltaSeconds, feet } = player;
+        const at: Vec2 = [feet[0], feet[2]];
+        this.keepTrail(feet);
+        const { beast } = this;
+        if (!beast) return;
+
+        const offCentre = this.hooks.offCentre(beast);
+        beast.distance = distanceBetween([beast.feet[0], beast.feet[2]], at);
+        if (beast.hunt.state === 'stone') {
+            this.stand(beast, offCentre !== undefined);
+            return;
+        }
+        this.isFinding = true;
+        this.follow(beast, feet, deltaSeconds);
+        const before = beast.hunt;
+        beast.hunt = advanceHunt(before, {
+            deltaSeconds,
+            distance: beast.distance,
+            seen: offCentre !== undefined,
+            stared: offCentre !== undefined && offCentre < huntConfig.middle,
+            playerSpeed: player.speed,
+            barred: beast.barred,
+            reaches: beast.direct && Math.abs(beast.feet[1] - feet[1]) < sameFloor,
+            eagerness: beast.eagerness,
+        });
+        this.enact(beast, before, player, offCentre !== undefined);
+        this.isFinding = false;
+    }
+
+    /** Has the beast do what the hunt now says. */
+    private enact(beast: Hunter, before: Hunt, player: Hunted, isSeen: boolean): void {
+        const { hunt } = beast;
+        const { figure, maul } = this.hooks;
+        if (hunt.state === 'lost' || (hunt.state === 'caught' && hunt.seconds >= overAfter)) {
+            this.leave();
+            return;
+        }
+        if (hunt.state === 'caught') {
+            if (before.state === 'hunting') {
+                maul(beast.kind, beast.feet, huntConfig.caught.silenced);
+                this.hooks.growl(undefined);
+            }
+            if (hunt.seconds >= goneAfter) figure.hide();
+            this.leapAt(beast, player);
+        } else {
+            this.walk(beast, player);
+            if (hunt.speed === 0 && before.speed > 0) this.settle(beast);
+            if (hunt.state === 'stone') this.hooks.growl(undefined);
+            else {
+                const slowing = Math.max(0, before.speed - hunt.speed) / Math.max(player.deltaSeconds, 1e-3);
+                this.hooks.growl({
+                    kind: beast.kind,
+                    feet: beast.feet,
+                    effort: clamp(hunt.speed / huntConfig.fastest, 0, 1),
+                    slowing: clamp(slowing / huntConfig.slows, 0, 1),
+                    nearness: nearnessOf(beast.distance),
+                });
+            }
+        }
+        figure.pose(beast, beast.pose, eyesOf(hunt), isSeen);
+    }
+
+    /** Stone again: it stands until it is left behind out of sight, or at once out of sight where it is in the way. */
+    private stand(beast: Hunter, isSeen: boolean): void {
+        this.hooks.figure.pose(beast, beast.pose, 0, isSeen);
+        const isLeft = beast.distance > huntConfig.leaves || !beast.blocks;
+        if (isLeft && !isSeen && !this.hooks.couldBeSeen(beast)) this.leave();
+    }
+
+    /** It is gone from here: for good if it caught them, and back to its place if not. */
+    private leave(): void {
+        const { beast } = this;
+        const { growl, figure, statues } = this.hooks;
+        growl(undefined);
+        figure.hide();
+        if (beast?.hunt.state === 'caught') statues.lose(beast.key);
+        else if (beast) statues.giveBack(beast.key);
+        this.beast = undefined;
+    }
+
+    /** It has stopped here. */
+    private settle(beast: Hunter): void {
+        // Asked before it counts as something in the way itself.
+        beast.blocks = false;
+        beast.blocks = hasRoomRound(this.hooks.physics, beast.feet, beasts[beast.kind].body.height);
+    }
+
+    /** Remembers where the player walks. */
+    private keepTrail(player: Vec3): void {
+        const { trail, beast } = this;
+        const last = trail.at(-1);
+        // Set down somewhere else, they have not walked there.
+        if (last && !beast && apart(last, player) > strides) trail.length = 0;
+        if (!trail.length || apart(trail[trail.length - 1], player) > trailEvery) trail.push([...player]);
+        if (trail.length <= trailMost) return;
+
+        trail.shift();
+        if (beast) beast.towards = Math.max(0, beast.towards - 1);
+    }
+
+    /** Picks which of the places the player walked to make for. */
+    private follow(beast: Hunter, player: Vec3, deltaSeconds: number): void {
+        const { trail } = this;
+        while (beast.towards < trail.length - 1 && apart(beast.feet, trail[beast.towards]) < arrived) beast.towards++;
+        beast.lookedFor += deltaSeconds;
+        if (beast.lookedFor < lookSeconds) return;
+
+        beast.lookedFor = 0;
+        beast.direct = this.runsTo(beast.feet, player, beast.kind, true);
+        if (beast.direct) {
+            beast.towards = trail.length - 1;
+            return;
+        }
+        // Cutting a corner of the way they went, where it can.
+        const further = Math.min(trail.length - 1, beast.towards + cutsAhead);
+        if (further > beast.towards && this.runsTo(beast.feet, trail[further], beast.kind)) beast.towards = further;
+    }
+
+    /** Takes it as far as its speed does, over the floor, and has it look at the player. */
+    private walk(beast: Hunter, { deltaSeconds, feet, eyeHeight }: Hunted): void {
+        const { physics, mayGo } = this.hooks;
+        const target = beast.direct ? feet : this.trail[beast.towards];
+        const { body, climbs, head, rears } = beasts[beast.kind];
+        const [x, y, z] = beast.feet;
+        const [dx, dz] = [target[0] - x, target[2] - z];
+        const length = Math.max(Math.hypot(dx, dz), 1e-6);
+        const step = Math.min(beast.hunt.speed * deltaSeconds, length);
+        // Even stopped short it looks a step ahead, to know when the way is open again.
+        const look = Math.max(step, 0.05);
+        const wished: Vec2 = [x + (dx / length) * look, z + (dz / length) * look];
+        const [toX, toZ] = physics.resolveCircle(wished, body.radius, y, body.height);
+        const floor = physics.floorAt([toX, toZ], y);
+        const isStuck = distanceBetween([x, z], [toX, toZ]) < 0.1 * look;
+        beast.barred =
+            isStuck ||
+            floor.water ||
+            Math.abs(floor.height - y) > climbs ||
+            !mayGo([toX, floor.height, toZ], beast.kind);
+        const heading = Math.atan2(dx, dz);
+        const share = beast.barred || beast.hunt.speed === 0 ? 0 : step / look;
+        const moved: Vec2 = [x + (toX - x) * share, z + (toZ - z) * share];
+        const under = physics.floorAt(moved, y).height;
+        beast.feet = [moved[0], share ? lerp(y, under, dampFactor(9, deltaSeconds)) : y, moved[1]];
+
+        const { pose, hunt } = beast;
+        // Held up, it treads shorter as it slows to a stop.
+        const walked = hunt.speed * deltaSeconds * (beast.barred ? 0.4 : 1);
+        const alive = hunt.speed / huntConfig.slowest;
+        const turned = clamp(turnTo(beast.turn, heading), -turning * deltaSeconds, turning * deltaSeconds);
+        beast.turn += turned * clamp(alive, 0, 1);
+        const ahead: Vec2 = [Math.sin(beast.turn) * 0.45, Math.cos(beast.turn) * 0.45];
+        const fore = physics.floorAt([moved[0] + ahead[0], moved[1] + ahead[1]], under).height;
+        const hind = physics.floorAt([moved[0] - ahead[0], moved[1] - ahead[1]], under).height;
+        // Its head slows with the rest of it, so that stopped it is stone, and only its eyes are left.
+        const ease = dampFactor(3 * clamp(alive, 0, 1), deltaSeconds);
+        const { rear } = pose;
+        beast.tilt = lerp(beast.tilt, Math.atan2(clamp(hind - fore, -0.6, 0.6), 0.9) * (1 - rear), ease);
+        const toPlayer = turnTo(beast.turn, Math.atan2(feet[0] - x, feet[2] - z));
+        const up = Math.atan2(
+            feet[1] + eyeHeight - (beast.feet[1] + lerp(head, rears?.head ?? head, rear)),
+            Math.max(beast.distance, 0.8),
+        );
+        beast.pose = {
+            walked: pose.walked + walked,
+            headYaw: lerp(pose.headYaw, clamp(toPlayer, -0.55, 0.55), ease),
+            headPitch: lerp(pose.headPitch, clamp(-up * 0.8, -0.6, 0.3), ease),
+            gape: lerp(pose.gape, 0.05 + 0.4 * nearnessOf(beast.distance), ease),
+            leap: 0,
+            rear: this.rearedBy(beast, deltaSeconds * clamp(alive, 0, 1)),
+        };
+        const fallen = beast.kind === 'goat' ? hoovesFallen(pose, beast.pose) : 0;
+        if (fallen) this.hooks.tread(beast.feet, fallen * lerp(0.75, 1, rear));
+    }
+
+    /** How far it is reared up after `seconds` more on the move: up near the player with the way open, else down. */
+    private rearedBy({ kind, pose: { rear }, distance, direct, feet }: Hunter, seconds: number): number {
+        const { rears } = beasts[kind];
+        if (!rears) return 0;
+
+        const within = rears.within + (rear > 0.5 ? staysUp : 0);
+        const wants = direct && distance < within && this.hooks.mayRear(feet);
+        return clamp(rear + ((wants ? 1 : -1) * seconds) / rears.seconds, 0, 1);
+    }
+
+    /** Throws it at the player's face, wherever they are now. */
+    private leapAt(beast: Hunter, { feet, eyeHeight, deltaSeconds }: Hunted): void {
+        const leap = clamp(beast.hunt.seconds / huntConfig.caught.leaps, 0, 1);
+        const [dx, dz] = [feet[0] - beast.feet[0], feet[2] - beast.feet[2]];
+        const length = Math.max(Math.hypot(dx, dz), 1e-6);
+        const { stops, height } = beasts[beast.kind].leap;
+        const step = clamp(length - stops, -5 * deltaSeconds, 5 * deltaSeconds);
+        beast.feet = [
+            beast.feet[0] + (dx / length) * step,
+            Math.max(beast.feet[1], feet[1] + (eyeHeight - height) * leap),
+            beast.feet[2] + (dz / length) * step,
+        ];
+        beast.turn += turnTo(beast.turn, Math.atan2(dx, dz)) * dampFactor(14, deltaSeconds);
+        beast.pose = {
+            ...beast.pose,
+            headYaw: 0,
+            headPitch: lerp(beast.pose.headPitch, 0.1, leap),
+            gape: 0.75 * leap,
+            leap,
+        };
+    }
+
+    /**
+     * The places it could go in a straight line from `from`, out along `direction`, as far as `furthest`. It needs room
+     * for its body only up to `narrows` metres out.
+     */
+    private runFrom(from: Vec3, direction: Vec2, furthest: number, kind: Beast, narrows: number): Vec3[] {
+        const { physics, mayGo } = this.hooks;
+        const { body, climbs } = beasts[kind];
+        const places: Vec3[] = [];
+        let height = from[1];
+        for (let start = stride; start <= furthest; start += stride * together) {
+            const level = height;
+            const batch: Vec3[] = [];
+            const [wide, narrow]: [Vec2[], Vec2[]] = [[], []];
+            for (let i = 0; i < together && start + i * stride <= furthest; i++) {
+                const distance = start + i * stride;
+                const point: Vec2 = [from[0] + direction[0] * distance, from[2] + direction[1] * distance];
+                const floor = physics.floorAt(point, height);
+                const isOpen =
+                    !floor.water &&
+                    Math.abs(floor.height - height) <= climbs &&
+                    mayGo([point[0], floor.height, point[1]], kind);
+                if (!isOpen) return places;
+
+                height = floor.height;
+                batch.push([point[0], height, point[1]]);
+                (distance <= narrows ? wide : narrow).push(point);
+            }
+            if (physics.isAnyBlocked(wide, level, body.height, body.radius)) return places;
+            if (physics.isAnyBlocked(narrow, level, body.height, leapt.radius)) return places;
+
+            places.push(...batch);
+        }
+        return places;
+    }
+
+    /**
+     * Whether such a beast could walk straight from `from` to `to`, and come out on the same floor, or come near enough
+     * to leap where `to` is the player.
+     */
+    private runsTo(from: Vec3, to: Vec3, kind: Beast, isPlayer = false): boolean {
+        const length = apart(from, to);
+        if (length < stride) return Math.abs(from[1] - to[1]) < sameFloor;
+
+        const direction: Vec2 = [(to[0] - from[0]) / length, (to[2] - from[2]) / length];
+        const steps = Math.floor(length / stride + 1e-6);
+        const run = this.runFrom(
+            from,
+            direction,
+            steps * stride + 1e-6,
+            kind,
+            isPlayer ? length - leapt.within : length,
+        );
+        return run.length >= steps && Math.abs((run.at(-1) ?? from)[1] - to[1]) < sameFloor;
+    }
+}

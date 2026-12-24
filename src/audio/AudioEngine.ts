@@ -1,9 +1,12 @@
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
+import { typedEntries } from '../shared/objects';
+import type { Beast } from '../types/chunk';
 import type { DoorDeed, DoorMotion, DoorStyle } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
+import { BeastVoice, type HeardBeast } from './beastVoice';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
@@ -33,7 +36,6 @@ import {
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
-import { type HeardGrowl, WolfVoice } from './wolfVoice';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
@@ -180,7 +182,7 @@ export class AudioEngine {
     private titleMusic?: TitleMusic;
     private homecoming?: HomecomingMusic;
     private recorded?: RecordedSounds;
-    private wolf?: WolfVoice;
+    private beasts?: Record<Beast, BeastVoice>;
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
@@ -283,7 +285,8 @@ export class AudioEngine {
         this.homecoming = new HomecomingMusic(context, this.output);
         const recorded = new RecordedSounds(context, noise, this.output, this.passing);
         this.recorded = recorded;
-        this.wolf = new WolfVoice(context, noise, this.output, (id) => recorded.buffer(id));
+        const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
+        this.beasts = { wolf: beast('wolf'), goat: beast('goat') };
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -501,14 +504,20 @@ export class AudioEngine {
         if (context && noise) sigh(context, this.around(false, 0.05, bearing), noise, level);
     }
 
-    /** The wolf that hunts, growling as `heard` has it, or silent. Called every frame while it does. */
-    growl(heard: HeardGrowl | undefined): void {
-        this.wolf?.growl(heard);
+    /** The beast that hunts, sounding as `heard` has it, or silent. Called every frame while it does. */
+    growl(heard: (HeardBeast & { kind: Beast }) | undefined): void {
+        for (const [kind, voice] of typedEntries<Beast, BeastVoice>(this.beasts ?? {}))
+            voice?.follow(heard?.kind === kind ? heard : undefined);
     }
 
-    /** The wolf leaping at the player from `at`, its snarl cut off dead after `seconds`. */
-    maul(at: Heard, seconds: number): void {
-        this.wolf?.maul(at, seconds);
+    /** A hoof of the goat that hunts coming down at `at`. */
+    hoof(at: Heard, weight: number): void {
+        this.beasts?.goat.tread(at, weight);
+    }
+
+    /** The beast leaping at the player from `at`, its cry cut off dead after `seconds`. */
+    maul(kind: Beast, at: Heard, seconds: number): void {
+        this.beasts?.[kind].maul(at, seconds);
     }
 
     /** Someone knocking at a door, heard from where it stands, `at`. */

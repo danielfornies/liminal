@@ -1,6 +1,7 @@
 import { restingLegs, type WolfPiece, wolfLegs } from '../construction/props/huntingWolf';
-import { clamp, lerp, smoothFraction } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
+import { type BeastPose, footAt, shareOf } from './beastPose';
 
 /**
  * How the wolf that hunts walks: heavily, one paw at a time, its shoulders rolling and its head held low. The gait goes
@@ -23,9 +24,6 @@ export const wolfGait = {
     blades: 0.028,
 } as const;
 
-/** How the wolf holds itself now: metres `walked`, where it looks, how open its jaws are, and how far into its leap. */
-export type WolfPose = { walked: number; headYaw: number; headPitch: number; gape: number; leap: number };
-
 /** Where a piece's joint is, from where the wolf stands, and how it is turned about it. The jaw is told from the head. */
 export type PieceStance = { at: Vec3; pitch: number; yaw?: number; roll?: number };
 
@@ -34,22 +32,6 @@ const distance = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - 
 /** Which way a bone points in the plane the wolf walks in, as a turn about the axis across it. */
 const turnOf = (from: Point, to: Point): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
 const inPlane = ([, y, z]: Vec3): Point => [y, z];
-
-/** Where a paw is `share` of the way through its stride: how far ahead of where it hangs, how high, and how folded. */
-const pawAt = (share: number): { ahead: number; up: number; fold: number } => {
-    const { stride, planted, lift, fold } = wolfGait;
-    const reach = (stride * planted) / 2;
-    if (share < planted) return { ahead: lerp(reach, -reach, share / planted), up: 0, fold: 0 };
-
-    const through = (share - planted) / (1 - planted);
-    const arc = Math.sin(through * Math.PI);
-    return { ahead: lerp(-reach, reach, smoothFraction(through)), up: lift * arc, fold: fold * arc };
-};
-
-const shareOf = (walked: number, leg: number): number => {
-    const share = (walked / wolfGait.stride - wolfGait.starts[leg]) % 1;
-    return share < 0 ? share + 1 : share;
-};
 
 /** The bones of each leg as cut: how long they are, how they point, and which way the first two bend. */
 const bones = restingLegs.map(({ root, upper, lower, lift }) => {
@@ -67,11 +49,11 @@ const bones = restingLegs.map(({ root, upper, lower, lift }) => {
 const legStance = (
     leg: (typeof wolfLegs)[number],
     root: Point,
-    { walked, leap }: WolfPose,
+    { walked, leap }: BeastPose,
 ): [WolfPiece, PieceStance][] => {
     const { lengths, shank, turns, bend, paw } = bones[leg];
     const isHind = leg > 1;
-    const step = pawAt(shareOf(walked, leg));
+    const step = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[leg]), wolfGait);
     // Leaping, its forelegs reach out ahead and its hind ones push off behind.
     const up = lerp(step.up, isHind ? 0 : 0.5, leap);
     const ahead = lerp(step.ahead, isHind ? -0.2 : 0.38, leap);
@@ -98,7 +80,7 @@ const legStance = (
 };
 
 /** How every piece of the wolf stands in `pose`, from the ground under it, facing +z. */
-export const wolfStance = (pose: WolfPose, head: Vec3, jaw: Vec3): Map<WolfPiece, PieceStance> => {
+export const wolfStance = (pose: BeastPose, head: Vec3, jaw: Vec3): Map<WolfPiece, PieceStance> => {
     const { stride, crouch, bob, roll, blades } = wolfGait;
     const { walked, leap } = pose;
     const turn = (walked / stride) * Math.PI * 2;
@@ -114,7 +96,7 @@ export const wolfStance = (pose: WolfPose, head: Vec3, jaw: Vec3): Map<WolfPiece
     const body: PieceStance = { at: onBody([0, 0, 0]), pitch, roll: roll * Math.sin(turn) * (1 - leap) };
     const blade = (side: 0 | 1): PieceStance => {
         // A shoulder blade stands highest as its leg bears the weight, and slides back down as the paw is lifted.
-        const { ahead } = pawAt(shareOf(walked, side));
+        const { ahead } = footAt(shareOf(walked, wolfGait.stride, wolfGait.starts[side]), wolfGait);
         const rise = blades * Math.cos((ahead / (stride * wolfGait.planted)) * Math.PI * 2);
         return { ...body, at: [body.at[0], body.at[1] + rise, body.at[2] - ahead * 0.12] };
     };

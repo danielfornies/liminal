@@ -111,7 +111,7 @@ export type WorldSave = {
     unease?: Partial<Record<UneaseKind, number>>;
     /** How the player met each kind of uneasy moment lately (see `design/reactions.ts`). */
     reactions?: LearntReactions;
-    /** The stone wolves that caught the player and are gone from where they stood, by key (`world/StandingWolves.ts`). */
+    /** The stone wolves that caught the player and are gone from where they stood, by key (`world/StandingBeasts.ts`). */
     wolvesGone?: string[];
     /** What the statue of the dreamer remembers of how it was met (see `design/dreamerStatue.ts`). */
     statue?: StatueMemory;
