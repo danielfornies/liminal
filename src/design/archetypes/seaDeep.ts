@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDoorToNowhere } from '../../construction/elements/surreal';
-import { addStreetLamp } from '../../construction/props/cityProps';
 import {
     type AbyssGlow,
     addDivingBell,
@@ -18,7 +17,8 @@ import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
 import { askew } from './recipes';
 import { addSeaRock, depthAt, headingDown } from './seaGround';
-import { strewSeaThings } from './seaThings';
+import { layLampsDown } from './seaTales';
+import { layGreatThing } from './seaThings';
 
 /**
  * The floor of the sea past the end of the daylight, down two long slopes to the lip of the abyss. Most of it is mud
@@ -85,28 +85,15 @@ const nearMiddle = (context: ChunkContext, radius: number): Vec2 => {
     return at;
 };
 
-/** The long slope out of the last of the light. Someone set lamps down it, far apart, and one or two still burn. */
+/** The long slope out of the last of the light. Down some of it someone set lamps, in single file, and most still burn. */
 const seaSlope: Archetype = {
     zone: 'sea',
     label: 'The slope',
-    weight: 5,
+    weight: 13,
     relief: 1,
     offshore: { deep: [100, 192] },
     build: (context) => {
-        const { random } = context;
-        const position = random.chance(0.34) ? freeSpot(context, 0.8) : null;
-        if (position)
-            addStreetLamp(
-                context,
-                {
-                    position,
-                    turns: 0,
-                    elevation: context.groundHeight(position) - 0.15,
-                    pose: askew(random, Math.PI, 0.09),
-                },
-                { state: random.weighted({ lit: 3, flickering: 1, dead: 2 }), height: random.range(4.2, 5.2) },
-            );
-        strewSeaThings(context, Number(random.weighted({ 0: 5, 1: 4 })));
+        if (!layLampsDown(context)) layGreatThing(context, 0.35);
         layDeepBed(context);
     },
 };
@@ -115,11 +102,11 @@ const seaSlope: Archetype = {
 const seaDeep: Archetype = {
     zone: 'sea',
     label: 'The deep',
-    weight: 4,
+    weight: 11,
     relief: 1,
     offshore: { deep: [192, 262] },
     build: (context) => {
-        strewSeaThings(context, Number(context.random.weighted({ 0: 4, 1: 4 })));
+        if (!layLampsDown(context)) layGreatThing(context, 0.35);
         layDeepBed(context);
     },
 };
@@ -281,7 +268,7 @@ const seaBell: Archetype = {
 const seaDoor: Archetype = {
     zone: 'sea',
     label: 'The door in the deep',
-    weight: 0.35,
+    weight: 0.6,
     relief: 0.8,
     holdsOddities: false,
     offshore: { deep: [140, 262] },

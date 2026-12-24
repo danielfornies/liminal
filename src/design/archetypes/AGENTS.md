@@ -617,9 +617,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
-  - a beach with what the tide left on it; the shallows, their posts and rocks standing out of the water;
+  - a beach with what the tide left on it; the shallows, rocks standing out of the water;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
-  - in the deep, the slope, with a lamp still lit on it here and there, and the floor below. Among their mud and rock are
+  - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
     black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a
     ship with lamps lit behind her portholes, jaws to walk in by with a lure hung in them (`addGreatJaws`), and an empty
     diving bell on its cable (`addDivingBell`). **No daylight reaches there, so whatever is to be seen needs a light by
@@ -645,8 +645,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Every room first gets what is rooted in its shore's floor (`layShoreBed` in `seaGround.ts`, one entry a shore), then
     whatever of the reefs and kelp forests runs through it (`layWildBed`): both go on from room to room, with bare bed
     between.
-  - `strewSeaThings` (`seaThings.ts`) lays each thing where its depth and its shore allow. A new thing is an entry in
-    `everywhere` or in its shore's list in `byShore`.
+  - **Every stretch of the coast has one idea, or none.** Nothing made by people is strewn there:
+    - `seaTales.ts` tells what was done on a stretch, in lines that run on from room to room, all facing the sea and going
+      on under it: rows of chairs, a queue of cars under street lamps, mourners of stone, an avenue of obelisks. Nearly half
+      the stretches have no tale. A new one is an entry in its shore's list in `tales`.
+    - `layGreatThing` (`seaThings.ts`) lays the great things of the bed one kind to a stretch: ships here, heads there.
+    - `strewSeaThings` scatters only what the sea itself moves or what grows: rocks, wrack, driftwood, ice.
+    - A room of `seaRooms.ts` has nothing in it but its own, and no oddity comes to the sea (`keptEmpty` in `oddities.ts`).
   - Wrecks are the ribs of wooden ships (`addShipRibs`) or the bow of an iron one, plates gone from her sides
     (`addIronWreck`). Statues are cut in drowned stone or cast in bronze the sea has had for a century.
 

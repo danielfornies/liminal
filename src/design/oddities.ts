@@ -1891,6 +1891,9 @@ const tryOddities = (
 /** Rooms nothing strange is let into: the way out, and the abyss, whose floor nobody ever sees. */
 const keptPlain: ReadonlySet<ArchetypeId> = new Set(['exitDoor', 'seaAbyss']);
 
+/** Places whose emptiness is what they are, or whose strangeness is all their own. */
+const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea']);
+
 /**
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
@@ -1910,7 +1913,7 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
         (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor * stranger;
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
-    if (!options.always && !deadEnd && !random.chance(chance)) return [];
+    if (!options.always && !deadEnd && (keptEmpty.has(record.zone) || !random.chance(chance))) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};
     const held = (id: OddityId) => (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1);

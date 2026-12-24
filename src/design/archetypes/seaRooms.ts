@@ -28,7 +28,7 @@ import { standCabin } from './openCabins';
 import { freeSpot } from './openLand';
 import { askew, randomTurns } from './recipes';
 import { depthAt, headingDown, layShoreBed, rockOf } from './seaGround';
-import { layWildBed, strewSeaThings } from './seaThings';
+import { layWildBed } from './seaThings';
 
 /**
  * The great things that only one shore has: what a place built where the sea is now, come upon a few times in a walk.
@@ -63,7 +63,6 @@ const seaNave: Archetype = {
         const middle = levelMiddle(context, [4.6, 6.4]);
         layShoreBed(context);
         context.withFrame({ ...middle, turns: quarterDown(context) }, () => furnishNave(context));
-        strewSeaThings(context, 2, 1.2);
     },
 };
 
@@ -155,7 +154,6 @@ const seaFort: Archetype = {
             random.range(5, 8),
         );
         layWildBed(context);
-        strewSeaThings(context, 1, 2.4);
     },
 };
 
@@ -163,7 +161,7 @@ const seaFort: Archetype = {
 const seaOutfall: Archetype = {
     zone: 'sea',
     label: 'The outfall',
-    weight: 0.1,
+    weight: 0.06,
     relief: 0.3,
     shores: ['seawall', 'city'],
     offshore: under,
@@ -227,7 +225,6 @@ const seaWheel: Archetype = {
             },
         );
         layShoreBed(context);
-        strewSeaThings(context, 2, 1.5);
     },
 };
 
@@ -277,7 +274,6 @@ const seaBandstand: Archetype = {
             }
         });
         layWildBed(context);
-        strewSeaThings(context, 1, 1.4);
     },
 };
 
@@ -302,7 +298,6 @@ const seaTenement: Archetype = {
             addLotChair(context, { position: [random.range(-3, 3), 0.4], turns: 0, pose: askew(random, Math.PI, 0.1) });
         });
         layWildBed(context);
-        strewSeaThings(context, 1, 1.6);
     },
 };
 
@@ -343,7 +338,6 @@ const seaTemple: Archetype = {
                 { height: 3.8, material: 'sandstone', attitude: 'upright' },
             );
         });
-        strewSeaThings(context, 2, 1.4);
     },
 };
 
@@ -351,7 +345,7 @@ const seaTemple: Archetype = {
 const seaJetty: Archetype = {
     zone: 'sea',
     label: 'The jetty',
-    weight: 0.12,
+    weight: 0.035,
     relief: 0.2,
     shores: ['strand', 'wood', 'ice', 'pier', 'graves'],
     offshore: { shelf: [3, 16], deep: [3, 16] },
@@ -385,7 +379,6 @@ const seaJetty: Archetype = {
             const at = point(random.range(-1, 2), random.pick([-1, 1]) * 2.6);
             addRowBoat(context, { position: at, turns: 0, elevation: surface - 0.22, pose: { yaw: yaw + 0.1 } });
         }
-        strewSeaThings(context, 2, 1.4);
     },
 };
 
@@ -408,7 +401,6 @@ const shoreCabin: Archetype = {
                 elevation: context.groundHeight(boat),
                 pose: askew(random, 0.6, 0.1),
             });
-        strewSeaThings(context, 1, 1.2);
     },
 };
 
@@ -422,16 +414,9 @@ const seaCorridor: Archetype = {
     offshore: { shelf: [42, 90], deep: [42, 120] },
     build: (context) => {
         const { random } = context;
-        const middle = levelMiddle(context, [3.2, 6.3]);
+        const middle = levelMiddle(context, [1.9, 6.3]);
         const turns = quarterDown(context);
         addHotelCorridor(context, { ...middle, turns }, 4);
-        context.withFrame({ ...middle, turns }, () =>
-            addArmchair(context, {
-                position: [random.pick([-2.5, 2.5]), random.range(-4, 4)],
-                turns: 0,
-                pose: askew(random, Math.PI, 0.35),
-            }),
-        );
         if (random.chance(0.7))
             context.withFrame({ ...middle, turns, elevation: 0.045 }, () =>
                 addFigure(
@@ -441,7 +426,6 @@ const seaCorridor: Archetype = {
                 ),
             );
         layWildBed(context);
-        strewSeaThings(context, 1, 1.4);
     },
 };
 
@@ -471,7 +455,7 @@ const lineOver = (heights: readonly Vec2[]): ((along: number) => number) => {
 const seaStairs: Archetype = {
     zone: 'sea',
     label: 'The stair into the sea',
-    weight: 0.3,
+    weight: 0.1,
     relief: 0.2,
     shores: ['seawall'],
     offshore: { shelf: [-3, 10], deep: [-3, 10] },
@@ -498,7 +482,6 @@ const seaStairs: Archetype = {
             { position: [middle, middle], turns: 0, elevation: 0, pose: { yaw } },
             { long, heightAt: lineOver(samples), surface: (info.seaLevel ?? 0) - (info.record.elevation ?? 0) },
         );
-        strewSeaThings(context, 1, 1.2);
     },
 };
 

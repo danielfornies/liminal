@@ -4,7 +4,8 @@ import { bedDepth, seaProfiles } from '../coastLand';
 import type { Archetype } from './archetype';
 import { layCoastRoad } from './coastRoad';
 import { depthAt, headingDown } from './seaGround';
-import { addLastThing, layWildBed, strewSeaThings } from './seaThings';
+import { layTale } from './seaTales';
+import { addLastThing, layGreatThing, layWildBed, strewSeaThings } from './seaThings';
 
 const [never, forever] = [-1e6, 1e6];
 
@@ -16,8 +17,9 @@ const seaBeach: Archetype = {
     relief: 0.3,
     offshore: { shelf: [never, 2], deep: [never, 2] },
     build: (context) => {
-        const left = context.random.integer(3, 7);
-        strewSeaThings(context, layCoastRoad(context) ? left - 2 : left);
+        const road = layCoastRoad(context);
+        const tale = layTale(context);
+        strewSeaThings(context, road || tale ? 1 : context.random.integer(1, 3));
     },
 };
 
@@ -29,8 +31,9 @@ const seaShallows: Archetype = {
     relief: 0.25,
     offshore: { shelf: [2, 28], deep: [2, 28] },
     build: (context) => {
+        const tale = layTale(context);
         layWildBed(context);
-        strewSeaThings(context, context.random.integer(1, 4));
+        strewSeaThings(context, tale ? 0 : context.random.integer(0, 2));
     },
 };
 
@@ -42,9 +45,9 @@ const seaBed: Archetype = {
     relief: 0.8,
     offshore: { shelf: [28, 62], deep: [28, 62] },
     build: (context) => {
-        layWildBed(context);
         // Most of the bed is empty: what lies there is come upon.
-        strewSeaThings(context, Number(context.random.weighted({ 0: 4, 1: 5, 2: 3, 3: 1 })));
+        if (!layTale(context)) layGreatThing(context, 0.4);
+        layWildBed(context);
     },
 };
 
@@ -56,8 +59,8 @@ const seaDim: Archetype = {
     relief: 0.9,
     offshore: { shelf: [62, 86], deep: [62, 100] },
     build: (context) => {
+        if (!layTale(context)) layGreatThing(context, 0.45);
         layWildBed(context);
-        strewSeaThings(context, Number(context.random.weighted({ 0: 5, 1: 4, 2: 1 })));
     },
 };
 

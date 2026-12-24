@@ -4,8 +4,11 @@ What changed in the game with each update of the live site, newest first.
 
 ## 25 December 2026, 01:30
 
-The sea has two more ways in.
+The coast has been cleared, and each stretch of it now holds one thing or nothing.
 
+- Things no longer lie about on the beaches and the sea bed. What people left there stands in lines that all face the sea and carry on under it: chairs set out in rows, cars queuing under street lamps, mourners up to their chests.
+- Long stretches are empty now.
+- In the deep, a single file of lamps goes down the slope.
 - At the foot of the great sea walls, a stair as wide as a street goes down into the water and does not stop. People have left their shoes on it.
 - Off the hotel, a length of its corridor stands on the sea bed. The lamps are on and every door is locked. There is a light under one of them, and somebody is standing in it.
 - The places of the sea have their photographs in the gallery of places.
