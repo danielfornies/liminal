@@ -91,7 +91,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 - **Every room stays walkable.** Every opening must reach every other on foot, and the deepest and highest
   floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
   oddity.
-- **Every chunk stays in budget.** `src/construction/tests/budget.test.ts` caps triangles and lights per
+- **Every chunk stays in budget.** `src/construction/tests/budgetChecks.ts` caps triangles and lights per
   chunk.
 - **Chunks build at floor 0, in chunk coordinates from 0 to 16 m.** Elevation is applied afterwards.
 

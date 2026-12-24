@@ -1,3 +1,4 @@
+import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
@@ -51,25 +52,41 @@ const expectWithinBudget = (counts: ReturnType<typeof countsOf>, more = 0) => {
 /** Rooms where nature grows thickest, so turning it costs most. */
 const leafy = roomsUnderTest.filter((id) => archetypes[id].zone === 'forest' || archetypes[id].zone === 'field');
 
-describe('chunk budget', () => {
-    test.each(roomsUnderTest)('%s stays within the triangle and light budget', (id) =>
-        expectWithinBudget(countsOf(id)),
-    );
+/** Every check of the budget, each named as its failures are. */
+const checks: { title: string; check: () => void }[] = [
+    ...roomsUnderTest.map((id) => ({
+        title: `${id} stays within the triangle and light budget`,
+        check: () => expectWithinBudget(countsOf(id)),
+    })),
+    ...leafy.map((id) => ({
+        title: `${id} stays within it, and nature’s allowance, with nature turned as far as it goes`,
+        check: () => expectWithinBudget(countsOf(id, 1), overgrowthConfig.allowance),
+    })),
+    {
+        title: 'lower geometry detail builds fewer triangles',
+        check: () => {
+            const layout = new WorldLayout(5, emptySave(), {
+                zone: archetypes.mirrorGallery.zone,
+                archetype: 'mirrorGallery',
+            });
+            const count = (detail: number) => {
+                const context = new ChunkContext(layout.commitInfo({ x: 2, z: 3 }), detail);
+                archetypes.mirrorGallery.build(context);
+                return trianglesOf(context);
+            };
+            expect(count(0.5)).toBeLessThan(count(1) * 0.8);
+        },
+    },
+];
 
-    test.each(leafy)('%s stays within it, and nature’s allowance, with nature turned as far as it goes', (id) =>
-        expectWithinBudget(countsOf(id, 1), overgrowthConfig.allowance),
-    );
+const shareFiles = Object.keys(import.meta.glob('./budget.*.test.ts'));
 
-    test('lower geometry detail builds fewer triangles', () => {
-        const layout = new WorldLayout(5, emptySave(), {
-            zone: archetypes.mirrorGallery.zone,
-            archetype: 'mirrorGallery',
-        });
-        const count = (detail: number) => {
-            const context = new ChunkContext(layout.commitInfo({ x: 2, z: 3 }), detail);
-            archetypes.mirrorGallery.build(context);
-            return trianglesOf(context);
-        };
-        expect(count(0.5)).toBeLessThan(count(1) * 0.8);
+/** Checks the rooms dealt to the file at `fileUrl` against the budget. */
+export const checkBudgetShare = (fileUrl: string): void => {
+    const share = dealt(checks, fileUrl, shareFiles);
+    describe('chunk budget', () => {
+        for (const { title, check } of share) test(title, check);
+        // Vitest fails a file with no tests, as this one may be left when only some rooms are built.
+        if (share.length === 0) test.skip('weighs no room of those under test', () => {});
     });
-});
+};

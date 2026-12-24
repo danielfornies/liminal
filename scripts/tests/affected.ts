@@ -21,7 +21,7 @@ const registry = 'src/design/archetypes/index.ts';
 const roomSuites = [
     'src/construction/tests/archetypeChecks.ts',
     'src/construction/tests/roomsUnderTest.ts',
-    'src/construction/tests/budget.test.ts',
+    'src/construction/tests/budgetChecks.ts',
     'src/construction/tests/chunkWorker.test.ts',
     'src/world/tests/FootingIndex.test.ts',
 ];

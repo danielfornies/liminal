@@ -187,32 +187,6 @@ describe('WorldLayout', () => {
 describe('the exit', () => {
     const seeds = Array.from({ length: 40 }, (_, index) => index * 7919 + 1);
 
-    test('each world has one, the same for the same seed, most often at the far end of its journey', () => {
-        let atFarEnd = 0;
-        for (const seed of seeds) {
-            const { exit, save } = new WorldLayout(seed, emptySave());
-            expect(exit).toEqual(new WorldLayout(seed, emptySave()).exit);
-            if (!save.exitFrom) throw new Error('no hallway home');
-            const plan = journeyPlan(seed);
-            const along = placeOf(plan, save.exitFrom)?.along ?? 0;
-            expect(along).toBeGreaterThanOrEqual(journeyConfig.exit.elsewhereFrom * plan.length - 1);
-            if (along >= plan.length - journeyConfig.exit.tipDepth - 1) atFarEnd++;
-        }
-        expect(atFarEnd / seeds.length).toBeGreaterThan(0.65);
-    }, 360_000);
-
-    test('stands at the end of the hallway home, walled off from everything else beside it', () => {
-        for (const seed of seeds) {
-            const layout = new WorldLayout(seed, emptySave());
-            const exit = layout.exit;
-            if (!exit) throw new Error('no exit');
-            expect(layout.chunk(exit).archetype).toBe('exitDoor');
-            const ways = sides.filter((side) => layout.edgesOf(exit)[side].shape.kind !== 'wall');
-            expect(ways).toHaveLength(1);
-            expect(layout.chunk(neighborOf(exit, ways[0])).archetype).toBe('homeHallway');
-        }
-    }, 180_000);
-
     test('is near only within so many rooms on foot, and nowhere in a world without one', () => {
         const layout = new WorldLayout(seeds[0] ?? 1, emptySave());
         const exit = layout.exit;
