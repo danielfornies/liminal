@@ -18,6 +18,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { InstancedMesh, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { lampsInSea } from '../../materials/nodes/air';
 import { seaWithoutEnd, underSeaOr } from '../../materials/nodes/sea';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp, dampFactor, lerp } from '../../shared/math';
@@ -179,7 +180,7 @@ const shadeOf = (shared: SharedUniforms): Node<'vec4'> => {
     const stopped = exp2(distance.div(-deepConfig.fades));
     const shade = underSeaOr(
         shared,
-        () => seaWithoutEnd(shared, ray.div(distance)).mul(stopped.oneMinus()),
+        () => seaWithoutEnd(shared, ray.div(distance), lampsInSea(shared)).mul(stopped.oneMinus()),
         () => shared.u_seaLight.mul(0.08),
     );
     return vec4(shade, 1);

@@ -401,6 +401,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
+- **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
+  are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never
+  taken still slowed every surface by up to 1 ms a frame. From under the sea, no other chunk is drawn, nor any
+  stand-in.
+- Lamps glow into the water before the sky as they do before a surface (`lampsInSea`). Leave them out of one of the two
+  and what stands far off shows as a cut-out.
 
 ## Weather
 

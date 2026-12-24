@@ -15,8 +15,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { applyAtmosphericFog, atmosphereLayer, seaDepthAt } from './nodes/air';
-import { daylightLeft } from './nodes/sea';
+import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -60,10 +59,9 @@ export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMate
             fill
                 .add(direct)
                 .mul(1 / Math.PI)
-                .add(environment)
-                .mul(daylightLeft(seaDepthAt(shared, positionWorld))),
+                .add(environment),
         );
-        return vec4(applyAtmosphericFog(shared, color, positionWorld), 1);
+        return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }), 1);
     })();
     material.maskNode = presence.greaterThanEqual(1).or(bayer(screenCoordinate.xy).lessThan(presence));
     return material;

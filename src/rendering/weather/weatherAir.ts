@@ -84,8 +84,7 @@ const weatheredHaze = (shared: SharedUniforms, density: Node<'float'>, position:
 const skyHaze = (shared: SharedUniforms, haze: Node<'vec3'>): Node<'vec3'> => {
     const grey = vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722)));
     return mix(haze, grey, shared.u_groundMist.mul(groundMistConfig.pale))
-        .mul(shared.u_weatherHaze.rgb)
-        .mul(shared.u_hourHaze.rgb)
+        .mul(shared.u_openHaze)
         .mul(mix(1, shared.u_weatherAir.x, 0.5))
         .mul(shared.u_weatherGlow.add(1));
 };
@@ -135,27 +134,26 @@ export const weatheredAir = (
     position: Node<'vec2'>,
     fill: Node<'vec3'>,
 ): Node<'vec4'> => {
-    const { u_weatherAir, u_weatherFlash, u_weatherGlow, u_weatherHaze, u_groundMist } = shared;
+    const { u_weatherFlash, u_weatherGlow, u_groundMist, u_openFill, u_openSun, u_openHaze } = shared;
     const flash = lightningColor.mul(u_weatherFlash.w).mul(u_weatherFlash.z).mul(open);
-    const dimmed = (factor: Node<'float'>, hour: Node<'vec3'>) => air.rgb.mul(mix(vec3(1), hour.mul(factor), open));
-    const { u_hourFill, u_hourSun, u_hourHaze } = shared;
+    const dimmed = (factor: Node<'vec3'>) => air.rgb.mul(mix(vec3(1), factor, open));
     switch (layer) {
         case 0:
-            return vec4(dimmed(u_weatherAir.x, u_hourFill).add(flash), air.a.mul(mix(1, u_hourFill.g, open)));
+            return vec4(dimmed(u_openFill).add(flash), air.a.mul(mix(1, shared.u_hourFill.g, open)));
         case 1:
             return vec4(
-                dimmed(u_weatherAir.x, u_hourFill)
+                dimmed(u_openFill)
                     .mul(shared.u_sunBreak.mul(open).mul(sunBreakConfig.fills).add(1))
                     .add(flash.mul(0.4)),
                 air.a,
             );
         case 2:
-            return vec4(dimmed(u_weatherAir.y, u_hourSun).mul(mix(1, raisedByBreak(shared, air.rgb), open)), air.a);
+            return vec4(dimmed(u_openSun).mul(mix(1, raisedByBreak(shared, air.rgb), open)), air.a);
         case 3:
             return vec4(
                 mix(
                     mix(air.rgb, max(air.rgb, fill.mul(0.9)), u_weatherGlow.mul(open)).mul(
-                        mix(vec3(1), u_weatherHaze.rgb.mul(u_hourHaze.rgb), open),
+                        mix(vec3(1), u_openHaze, open),
                     ),
                     skyHaze(shared, air.rgb),
                     u_groundMist.mul(open),
@@ -236,7 +234,25 @@ export type WeatherAirState = {
     flash: { toward: [number, number]; near: number; brightness: number };
 };
 
-/** Hands the weather to every shader that reads the air. */
+/** Puts the hour and the weather together for the surfaces: see `u_openFill`. */
+const foldHour = ({
+    u_weatherAir,
+    u_weatherHaze,
+    u_hourFill,
+    u_hourSun,
+    u_hourHaze,
+    u_openFill,
+    u_openSun,
+    u_openHaze,
+}: SharedUniforms): void => {
+    const { x: fill, y: sun } = u_weatherAir.value;
+    const { x, y, z } = u_weatherHaze.value;
+    u_openFill.value.copy(u_hourFill.value).multiplyScalar(fill);
+    u_openSun.value.copy(u_hourSun.value).multiplyScalar(sun);
+    u_openHaze.value.set(u_hourHaze.value.x * x, u_hourHaze.value.y * y, u_hourHaze.value.z * z);
+};
+
+/** Hands the weather to every shader that reads the air, once the hour is known (`DayClock`). */
 export const showWeatherAir = (shared: SharedUniforms, { traits, drift, flash }: WeatherAirState): void => {
     shared.u_weatherAir.value.set(traits.fill, traits.sun, traits.haze, traits.hazeFloor);
     shared.u_weatherHaze.value.set(...traits.hazeTint, traits.clouds);
@@ -245,6 +261,7 @@ export const showWeatherAir = (shared: SharedUniforms, { traits, drift, flash }:
     shared.u_weatherGlow.value = traits.hazeGlow;
     shared.u_groundMist.value = traits.groundMist;
     shared.u_polarAurora.value = traits.aurora;
+    foldHour(shared);
 };
 
 /**

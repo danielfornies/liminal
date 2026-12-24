@@ -139,7 +139,7 @@ const waterAhead = (
     shared: SharedUniforms,
     direction: Node<'vec3'>,
     reach: Node<'float'>,
-    lampsAt: ((point: Node<'vec3'>) => Node<'vec3'>) | null,
+    lampsAt: (point: Node<'vec3'>) => Node<'vec3'>,
 ): { light: Node<'vec3'>; left: Node<'vec3'> } => {
     const eyeDepth = max(shared.u_sea.x.sub(cameraPosition.y), 0).toVar();
     const light = vec3(0).toVar();
@@ -159,7 +159,7 @@ const waterAhead = (
             .toVar();
         lit.mulAssign(bedLight(shared, point));
         const stepLeft = exp(veils.mul(stride).mul(murk).mul(siltAt(shared, point)).negate()).toVar();
-        if (lampsAt) lit.addAssign(lampsAt(point));
+        lit.addAssign(lampsAt(point));
         light.addAssign(left.mul(stepLeft.oneMinus()).mul(lit));
         left.mulAssign(stepLeft);
     });
@@ -171,7 +171,7 @@ export const throughSea = (
     shared: SharedUniforms,
     color: Node<'vec3'>,
     position: Node<'vec3'>,
-    lampsAt: ((point: Node<'vec3'>) => Node<'vec3'>) | null = null,
+    lampsAt: (point: Node<'vec3'>) => Node<'vec3'>,
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
     const reach = length(ray).toVar();
@@ -179,11 +179,18 @@ export const throughSea = (
     return color.mul(left).add(light);
 };
 
-/** The water one way from an eye under the sea, where nothing stands in it as far as it can see. */
-export const seaWithoutEnd = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'vec3'> => {
+/**
+ * The water one way from an eye under the sea, where nothing stands in it as far as it can see. `lampsAt` is the glow of
+ * the lamps, as for {@link throughSea}: without it, whatever stands far off shows as a lit cut-out against the dark.
+ */
+export const seaWithoutEnd = (
+    shared: SharedUniforms,
+    direction: Node<'vec3'>,
+    lampsAt: (point: Node<'vec3'>) => Node<'vec3'>,
+): Node<'vec3'> => {
     // Looking up, only as far as the surface.
     const toSurface = max(shared.u_sea.x.sub(cameraPosition.y), 0).div(max(direction.y, 1e-3));
-    return waterAhead(shared, direction, min(toSurface, seaLight.sight), null).light;
+    return waterAhead(shared, direction, min(toSurface, seaLight.sight), lampsAt).light;
 };
 
 /**

@@ -142,27 +142,28 @@ export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node
 const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
 
 /** The glow of the lamps round a point in the sea, out as far as the light field is read. */
-const lampsInSea = (shared: SharedUniforms, point: Node<'vec3'>): Node<'vec3'> => {
-    const near = smoothstep(40, 64, length(point.sub(cameraPosition))).oneMinus();
-    return sampleLightField(shared, point).rgb.mul(0.09).mul(near);
-};
+export const lampsInSea =
+    (shared: SharedUniforms) =>
+    (point: Node<'vec3'>): Node<'vec3'> => {
+        const near = smoothstep(40, 64, length(point.sub(cameraPosition))).oneMinus();
+        return sampleLightField(shared, point).rgb.mul(0.09).mul(near);
+    };
 
 /**
  * What lies between the eye and `position`: the haze of the places the look crosses, or, for an eye under it, the sea.
- * What `shinesInTheDark` keeps its light in the dark that follows.
+ * What `shinesInTheDark` keeps its light in the dark that follows, and what is not `fromSea` is never seen from under it.
  */
 export const applyAtmosphericFog = (
     shared: SharedUniforms,
     color: Node<'vec3'>,
     position: Node<'vec3'>,
-    shinesInTheDark = false,
+    { shinesInTheDark = false, fromSea = true }: { shinesInTheDark?: boolean; fromSea?: boolean } = {},
 ): Node<'vec3'> => {
     const left = () => (shinesInTheDark ? 1 : leftByDark(shared, position.xz));
-    return underSeaOr(
-        shared,
-        () => throughSea(shared, color, position, (point) => lampsInSea(shared, point)).mul(left()),
-        () => throughAir(shared, color, position, left()),
-    );
+    const dry = () => throughAir(shared, color, position, left());
+    if (!fromSea) return dry();
+
+    return underSeaOr(shared, () => throughSea(shared, color, position, lampsInSea(shared)).mul(left()), dry);
 };
 
 /**

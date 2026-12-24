@@ -151,7 +151,7 @@ export class BeastFigure {
         void this.carve(stone).then(
             (draws) => {
                 for (const { piece, mesh, burns } of draws) {
-                    const drawn = meshFrom(mesh, this.library, 0).mesh;
+                    const drawn = meshFrom(mesh, { library: this.library, flickerSeed: 0, bySea: true }).mesh;
                     if (burns) drawn.material = this.glow;
                     pieceOf(carved, piece).add(drawn);
                 }

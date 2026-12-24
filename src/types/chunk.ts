@@ -98,6 +98,8 @@ export type ChunkInfo = {
     ground?: GroundInfo;
     /** The world height of the sea, for the sea's own chunks. */
     seaLevel?: number;
+    /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
+    bySea?: true;
     worldSeed: number;
     /**
      * The side the way on to the exit leaves by, for whatever points somewhere. None in a dead end, in a

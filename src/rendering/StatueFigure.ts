@@ -85,7 +85,7 @@ export class StatueFigure {
             (geometry) => {
                 if (this.carvings.get(name) !== carving) return;
 
-                carving.mesh = meshFrom(geometry, this.library, 0).mesh;
+                carving.mesh = meshFrom(geometry, { library: this.library, flickerSeed: 0, bySea: true }).mesh;
                 if (this.layer) carving.mesh.layers.set(this.layer);
             },
             (error: Error) => console.error(`The statue could not be carved ${name}`, error),

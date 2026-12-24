@@ -815,6 +815,7 @@ export class WorldLayout {
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             ...(record.zone === 'sea' ? { seaLevel: this.seaLevelBy(coordinates) } : {}),
+            ...(this.isBySea(coordinates) ? { bySea: true as const } : {}),
             worldSeed: this.seed,
             stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
@@ -1309,12 +1310,18 @@ export class WorldLayout {
         return wild;
     }
 
-    /** The coast round a chunk of open ground, for whoever builds it, where any of the sea is beside it. */
-    private coastGround({ x, z }: ChunkCoordinates): { coast?: CoastGround } {
+    /** Whether any of the sea is in a chunk or beside it, corners and all. */
+    private isBySea({ x, z }: ChunkCoordinates): boolean {
         const { coast } = this;
-        const near = coast && decidedAround.some(([dx, dz]) => coast.isSea({ x: x + dx, z: z + dz }));
-        if (!near) return {};
+        return coast !== undefined && decidedAround.some(([dx, dz]) => coast.isSea({ x: x + dx, z: z + dz }));
+    }
 
+    /** The coast round a chunk of open ground, for whoever builds it, where any of the sea is beside it. */
+    private coastGround(coordinates: ChunkCoordinates): { coast?: CoastGround } {
+        const { coast } = this;
+        if (!coast || !this.isBySea(coordinates)) return {};
+
+        const { x, z } = coordinates;
         const size = worldConfig.chunkSize;
         const grid = (count: number) =>
             Array.from({ length: count * count }, (_, index): Vec2 => [index % count, Math.floor(index / count)]);

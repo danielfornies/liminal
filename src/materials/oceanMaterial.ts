@@ -29,7 +29,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { normalOf, type SeaPoint, type Surge, surgeAt } from '../rendering/sea/swell';
 import { skyAir } from '../rendering/skyAir';
 import { afterglow } from '../rendering/weather/weatherAir';
-import { atmosphereLayer, sampleLightField } from './nodes/air';
+import { atmosphereLayer, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
 import type { SharedUniforms } from './sharedUniforms';
@@ -124,8 +124,9 @@ const fromUnder = (shared: SharedUniforms, look: Node<'vec3'>, normal: Node<'vec
     // Light bends flat at the surface, so the whole sky is gathered in the window.
     const bent = normalize(vec3(look.x.mul(1.33), look.y, look.z.mul(1.33)).add(vec3(normal.x, 0, normal.z).mul(0.5)));
     const day = skyIn(shared, bent, float(0.4)).mul(1.15);
-    const deep = seaWithoutEnd(shared, vec3(look.x, look.y.negate(), look.z)).add(shared.u_seaLight.mul(0.12));
-    return vec4(throughSea(shared, mix(deep, day, window), positionWorld), mix(0.97, 0.82, window));
+    const lampsAt = lampsInSea(shared);
+    const deep = seaWithoutEnd(shared, vec3(look.x, look.y.negate(), look.z), lampsAt).add(shared.u_seaLight.mul(0.12));
+    return vec4(throughSea(shared, mix(deep, day, window), positionWorld, lampsAt), mix(0.97, 0.82, window));
 };
 
 /** A point of the surface as the eye over it finds it: `at` is where it lies at rest. */

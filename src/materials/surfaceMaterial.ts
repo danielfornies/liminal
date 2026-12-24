@@ -128,15 +128,22 @@ const roomSheenStrength = 1.5;
 
 /**
  * Where a surface takes its air and its lamps from, read once for all its lights: `point`, a little off it towards
- * the room it faces, how `open` that is to the sky, the height of the `storey` it stands on, how many metres of sea lie
- * over it (`drowned`), and how much of the daylight they let through.
+ * the room it faces, how `open` that is to the sky, the height of the `storey` it stands on, and the
+ * `water` over it, where the sea reaches it.
  */
 type Place = {
     point: Node<'vec2'>;
     open: Node<'float'>;
     storey: Node<'float'>;
-    drowned: Node<'float'>;
-    daylight: Node<'vec3'>;
+    water: WaterOver | null;
+};
+
+/** How many metres of sea lie over a surface (`drowned`), and how much of the daylight they let through. */
+type WaterOver = { drowned: Node<'float'>; daylight: Node<'vec3'> };
+
+const waterOver = (shared: SharedUniforms): WaterOver => {
+    const drowned = seaDepthAt(shared, positionWorld).toVar();
+    return { drowned, daylight: daylightLeft(drowned).toVar() };
 };
 
 class SurfaceLightingModel extends PhysicalLightingModel {
@@ -146,7 +153,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         private readonly shared: SharedUniforms,
         private readonly surfaceFinish: Finish,
         private readonly translucency: Translucency | null,
-        private readonly mirrors: boolean,
+        private readonly kind: { mirrors: boolean; bySea: boolean },
         flags: ConstructorParameters<typeof PhysicalLightingModel> = [],
     ) {
         super(...flags);
@@ -154,13 +161,11 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 
     start(builder: NodeBuilder): void {
         const point = positionWorld.xz.add(normalWorld.xz.mul(0.6)).toVar();
-        const drowned = seaDepthAt(this.shared, positionWorld).toVar();
         this.place = {
             point,
             open: openAt(this.shared, point).toVar(),
             storey: storeyOf(this.shared, positionWorld, normalWorld).toVar(),
-            drowned,
-            daylight: daylightLeft(drowned).toVar(),
+            water: this.kind.bySea ? waterOver(this.shared) : null,
         };
         // three.js gathers every light from here.
         super.start(builder);
@@ -174,10 +179,11 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     direct(input: LightingModelDirectInput, builder: NodeBuilder): void {
         const { lightNode } = input;
         if (lightNode instanceof DirectionalLightNode && lightNode.light instanceof DirectionalLight) {
-            const { point, open, drowned, daylight } = this.ownPlace;
-            const airSun = atmosphereLayer(this.shared, point, 2, open)
-                .rgb.mul(daylight)
-                .mul(sunGathered(this.shared, positionWorld, drowned));
+            const { point, open, water } = this.ownPlace;
+            const sun = atmosphereLayer(this.shared, point, 2, open).rgb;
+            const airSun = water
+                ? sun.mul(water.daylight).mul(sunGathered(this.shared, positionWorld, water.drowned))
+                : sun;
             // Never within an `If`: the first light works out what three.js shares with all the others.
             this.shine({ ...input, lightColor: colourOf(input).mul(airSun) }, builder);
             return;
@@ -232,13 +238,13 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
-        const { point, open, drowned, daylight } = this.ownPlace;
+        const { point, open, water } = this.ownPlace;
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
-        irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)).mul(daylight));
-        irradiance.addAssign(litByWater(shared, drowned, daylight));
-        iblIrradiance.mulAssign(daylight.mul(airSky.a));
-        radiance.mulAssign(daylight.mul(airSky.a));
+        const fill = mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5));
+        irradiance.addAssign(water ? fill.mul(water.daylight).add(litByWater(shared, water)) : fill);
+        iblIrradiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
+        radiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
         const field = sampleLightField(shared, positionWorld.add(normalWorld.mul(0.6))).toVar();
         irradiance.assign(
@@ -258,7 +264,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         reflectedLight.directSpecular.mulAssign(spots.fanShade);
 
         // A looking-glass shows its room by itself, and has no texture to spare for this (see `rendering/AGENTS.md`).
-        if (!this.mirrors) {
+        if (!this.kind.mirrors) {
             const ray = reflect(positionViewDirection.negate(), finish.normal).transformDirection(cameraWorldMatrix);
             const roughness = finish.roughness;
             const sheen = roomSheenAt(shared, positionWorld, finish.surfaceNormal, ray.toVar(), roughness).toVar();
@@ -270,11 +276,21 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     }
 }
 
+/** How wet the sea leaves a surface it reaches, from 0 to 1. */
+const soakedBySea = (shared: SharedUniforms): Node<'float'> =>
+    Fn(() => {
+        const amount = float(0).toVar();
+        If(shared.u_sea.y.greaterThan(0).and(positionWorld.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+            amount.assign(seaSoaked(shared, positionWorld, airChannel(shared, positionWorld.xz, channels.sea)));
+        });
+        return amount;
+    })();
+
 /**
  * What the water itself sheds on what lies `drowned` metres under it: light from every side, most of it from above, so
  * the lie of the bed shows even where little of the day comes down.
  */
-const litByWater = (shared: SharedUniforms, drowned: Node<'float'>, daylight: Node<'vec3'>): Node<'vec3'> =>
+const litByWater = (shared: SharedUniforms, { drowned, daylight }: WaterOver): Node<'vec3'> =>
     shared.u_seaLight
         .mul(daylight)
         .mul(smoothstep(0, 0.6, drowned))
@@ -375,12 +391,13 @@ const setting = <TNodeType extends 'float' | 'color'>(
 ) => nodeOf<TNodeType>(materialReference(`surfaceSettings.${name}`, type, material), `The surface's ${name}`);
 
 /**
- * Which of the features a {@link Surface} can add a spec asks for, and what moves it: materials alike in
- * these share a shader.
+ * Which of the features a {@link Surface} can add a spec asks for, what moves it and whether the sea reaches it:
+ * materials alike in these share a shader.
  */
-const programKeyOf = (spec: StandardSpec, motion: Motion): string =>
+const programKeyOf = (spec: StandardSpec, motion: Motion, bySea: boolean): string =>
     [
         motion,
+        bySea,
         spec.solid?.pattern ?? '',
         !!spec.solid?.smoulders,
         !!spec.translucency,
@@ -419,15 +436,19 @@ class Surface {
     private finish: Finish | null = null;
     private solidMix: Node<'float'> | null = null;
 
-    /** `motion` says whether the wind carries it (`rendering/weather/swing.ts`) or a machine (`nodes/drives.ts`). */
+    /**
+     * `motion` says whether the wind carries it (`rendering/weather/swing.ts`) or a machine (`nodes/drives.ts`), and
+     * `bySea` whether the sea reaches it: only then does its shader know of the water.
+     */
     constructor(
         private readonly spec: StandardSpec,
         private readonly shared: SharedUniforms,
         private readonly motion: Motion,
+        private readonly bySea: boolean,
     ) {
         const { solid, translucency, condensation, reflection, caustics } = spec;
         this.settings = settingsOf(spec);
-        this.programKey = programKeyOf(spec, motion);
+        this.programKey = programKeyOf(spec, motion, bySea);
         this.solid = solid
             ? {
                   pattern: solid.pattern,
@@ -491,9 +512,9 @@ class Surface {
         if (this.motion === 'driven') return drivenPosition(this.shared);
         if (this.motion === 'windborne') {
             const carried = carriedPosition(this.shared);
-            return sway ? swaying(this.shared, sway, carried) : carried;
+            return sway ? swaying(this.shared, sway, this.bySea, carried) : carried;
         }
-        if (sway) return swaying(this.shared, sway);
+        if (sway) return swaying(this.shared, sway, this.bySea);
         if (this.spec.wave) return waving(this.shared, setting('wave', 'float', material));
         if (this.spec.afloat) return afloat(this.shared);
         return null;
@@ -548,24 +569,17 @@ class Surface {
                       surfaceNormal,
                       normal: wet.normal.toVar(),
                       hold: spec.snow ?? 'lies',
+                      bySea: this.bySea,
                   });
-        const soaked = Fn(() => {
-            const amount = float(0).toVar();
-            If(shared.u_sea.y.greaterThan(0).and(positionWorld.y.lessThan(shared.u_sea.x.add(0.6))), () => {
-                amount.assign(seaSoaked(shared, positionWorld, airChannel(shared, positionWorld.xz, channels.sea)));
-            });
-            return amount;
-        })().toVar();
+        const soaked = this.bySea ? soakedBySea(shared).toVar() : null;
         const dryRoughness = snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness;
-        const finishedRoughness = mix(dryRoughness, min(dryRoughness, 0.46), soaked).toVar();
+        const finishedRoughness = (soaked ? mix(dryRoughness, min(dryRoughness, 0.46), soaked) : dryRoughness).toVar();
         const stained =
             grain.patch && this.patches
                 ? mix(diffuseColor.rgb, this.patches.color, grain.patch.mul(this.patches.amount))
                 : diffuseColor.rgb;
-        const own = stained
-            .mul(grain.tint)
-            .mul(wet.tint)
-            .mul(mix(1, 0.5, soaked));
+        const dry = stained.mul(grain.tint).mul(wet.tint);
+        const own = soaked ? dry.mul(mix(1, 0.5, soaked)) : dry;
         diffuseColor.assign(vec4(snow ? mix(own, snow.color, snow.amount) : own, diffuseColor.a));
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
@@ -582,7 +596,13 @@ class Surface {
     }
 
     lightingModel(flags?: ConstructorParameters<typeof PhysicalLightingModel>): PhysicalLightingModel {
-        return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, !!this.mirror, flags);
+        return new SurfaceLightingModel(
+            this.shared,
+            this.finished(),
+            this.translucency,
+            { mirrors: !!this.mirror, bySea: this.bySea },
+            flags,
+        );
     }
 
     /**
@@ -599,7 +619,7 @@ class Surface {
         if (this.mirror) color = withMirror(shared, this.mirror, finish.surfaceNormal, color);
         this.finish = null;
         this.solidMix = null;
-        return vec4(applyAtmosphericFog(shared, color, positionWorld), outputNode.a);
+        return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: this.bySea }), outputNode.a);
     }
 
     /**
@@ -629,7 +649,12 @@ class Surface {
  * floor, leaning further as each gust front sweeps through them and as hard as the weather blows (`u_weather.w`).
  * `sway` is how far, in metres, the highest parts go. They stir about `rest`, where the bough they grow on is.
  */
-const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'> = positionLocal): Node<'vec3'> => {
+const swaying = (
+    shared: SharedUniforms,
+    sway: Node<'float'>,
+    bySea: boolean,
+    rest: Node<'vec3'> = positionLocal,
+): Node<'vec3'> => {
     const { u_time, u_weather, u_sea } = shared;
     const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
     const exposure = airChannel(shared, at.xz, channels.wind).toVar();
@@ -653,9 +678,12 @@ const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'>
     );
     const leaning = vec3(u_weather.x, 0, u_weather.y).mul(reach.mul(lean));
     const moved = rest.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
+    const blown = select(exposure.greaterThan(0.01), moved, rest);
+    if (!bySea) return blown;
+
     // Under the sea there is no wind: the swell leans it in towards the shore and draws it out again.
     return Fn(() => {
-        const swayed = select(exposure.greaterThan(0.01), moved, rest).toVar();
+        const swayed = blown.toVar();
         If(u_sea.y.greaterThan(0).and(at.y.lessThan(u_sea.x)), () => {
             const pull = surgeUnder(shared, at)
                 .mul(sway)
@@ -822,9 +850,9 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still') {
+    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still', bySea = false) {
         super();
-        this.surface = new Surface(spec, shared, motion);
+        this.surface = new Surface(spec, shared, motion, bySea);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
         this.surface.restShadows(this);
@@ -864,8 +892,8 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 export class PaintedSurfaceMaterial extends SurfaceMaterial {
     private readonly paint: ReturnType<PaintTable['read']>;
 
-    constructor(paints: PaintTable, shared: SharedUniforms, motion: Motion = 'still') {
-        super({ kind: 'standard' }, shared, motion);
+    constructor(paints: PaintTable, shared: SharedUniforms, motion: Motion = 'still', bySea = false) {
+        super({ kind: 'standard' }, shared, motion, bySea);
         this.paint = paints.read();
         this.colorNode = vec4(this.paint.color, 1);
         this.metalnessNode = this.paint.extra;
@@ -883,9 +911,9 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still') {
+    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still', bySea = false) {
         super();
-        this.surface = new Surface(spec, shared, motion);
+        this.surface = new Surface(spec, shared, motion, bySea);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
         this.surface.restShadows(this);
@@ -1015,7 +1043,10 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
         const glow = output.rgb.mul(leftByTiredLamp(this.shared, positionWorld));
         return super.setupOutput(
             builder,
-            vec4(applyAtmosphericFog(this.shared, glow, positionWorld, this.shinesInTheDark), output.a),
+            vec4(
+                applyAtmosphericFog(this.shared, glow, positionWorld, { shinesInTheDark: this.shinesInTheDark }),
+                output.a,
+            ),
         );
     }
 }

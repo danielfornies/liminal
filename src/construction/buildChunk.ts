@@ -63,13 +63,19 @@ export type DrawnChunk = {
     /** Each beast that may wake, drawn about its feet, in the order of `contents.beasts`. */
     beasts: DrawnLeaf[];
     flickerSeed: number;
+    /** Whether the sea reaches it (`ChunkInfo.bySea`), so its surfaces are drawn as the sea leaves them. */
+    bySea: boolean;
 };
+
+/** What the meshes of one chunk are made with. */
+type MeshMaking = Pick<DrawnChunk, 'flickerSeed' | 'bySea'> & { library: MaterialLibrary };
 
 /** A beast that may wake, the collider that is its own, and what takes it out of the picture and puts it back. */
 export type BuiltBeast = Omit<StandingBeast, 'collider'> & { collider: Collider; show: (isThere: boolean) => void };
 
 /** A chunk ready for the scene. Flickering lights and flickering panels share `flickerSeed`. */
 export type BuiltChunk = ChunkContents & {
+    bySea: boolean;
     /** The beasts of `beasts`, as they stand. */
     beastStatues: BuiltBeast[];
     group: Group;
@@ -217,10 +223,10 @@ export const inGlassLayer = 6;
 const hangingReach = 2;
 
 /** The material that draws `mesh`, and where it is a paint, the row of each corner in the table. */
-const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibrary, flickerSeed: number) => {
+const materialFor = ({ paint, parts, corners }: DrawnMesh, { library, flickerSeed, bySea }: MeshMaking) => {
     const motion = motionOf(corners);
     if (!paint) {
-        const { material, animated } = library.instantiate(parts[0].slot, flickerSeed, motion);
+        const { material, animated } = library.instantiate(parts[0].slot, flickerSeed, motion, bySea);
         return { material, animated: animated ? [animated] : [] };
     }
     const rows = new Float32Array(corners.positions.length / 3);
@@ -229,7 +235,7 @@ const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibr
         rows.fill(painted.row, from, to);
         return painted.animated ? [painted.animated] : [];
     });
-    return { material: library.paintMaterial(paint, motion), animated, rows };
+    return { material: library.paintMaterial(paint, motion, bySea), animated, rows };
 };
 
 /** Gives a geometry what drives its corners, and room for wherever its machines take them. */
@@ -242,11 +248,7 @@ const addDrives = (geometry: BufferGeometry, positions: Float32Array, drives: Fl
 };
 
 /** Turns drawn triangles into a mesh, with the material and the layer its role asks for. */
-export const meshFrom = (
-    drawn: DrawnMesh,
-    library: MaterialLibrary,
-    flickerSeed: number,
-): { mesh: Mesh; animated: AnimatedGlow[] } => {
+export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; animated: AnimatedGlow[] } => {
     const { positions, normals, uvs, hangs, drives } = drawn.corners;
     const geometry = new BufferGeometry();
     geometry.setIndex(new BufferAttribute(drawn.indices, 1));
@@ -258,9 +260,9 @@ export const meshFrom = (
     // A swinging lamp reaches past where it hangs at rest.
     if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
     if (drives) addDrives(geometry, positions, drives);
-    const { material, animated, rows } = materialFor(drawn, library, flickerSeed);
+    const { material, animated, rows } = materialFor(drawn, making);
     if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
-    const role = library.roleOf(drawn.parts[0].slot.material);
+    const role = making.library.roleOf(drawn.parts[0].slot.material);
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = role.castShadow;
     mesh.receiveShadow = true;
@@ -275,10 +277,9 @@ export const meshFrom = (
 const addMeshes = (
     group: Group,
     meshes: DrawnMesh[],
-    library: MaterialLibrary,
-    flickerSeed: number,
+    making: MeshMaking,
 ): { animated: AnimatedGlow[]; indoors: Mesh[] } => {
-    const built = meshes.map((drawn) => ({ drawn, ...meshFrom(drawn, library, flickerSeed) }));
+    const built = meshes.map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
     for (const { mesh } of built) group.add(mesh);
     return {
         animated: built.flatMap(({ animated }) => animated),
@@ -291,8 +292,7 @@ const addDoorLeaves = (
     group: Group,
     doors: readonly Door[],
     drawnLeaves: DrawnLeaf[][],
-    library: MaterialLibrary,
-    flickerSeed: number,
+    making: MeshMaking,
 ): { leaves: LeafParts[][]; animated: AnimatedGlow[] } => {
     const hung = doors.map((door, doorIndex) =>
         door.leaves.map((leaf, leafIndex) => {
@@ -303,7 +303,7 @@ const addDoorLeaves = (
             return { drawn, parts };
         }),
     );
-    const { meshes, animated } = hangLeaves(hung.flat(), library, (drawn) => meshFrom(drawn, library, flickerSeed));
+    const { meshes, animated } = hangLeaves(hung.flat(), making.library, (drawn) => meshFrom(drawn, making));
     for (const mesh of meshes) group.add(mesh);
     return { leaves: hung.map((leaves) => leaves.map(({ parts }) => parts)), animated };
 };
@@ -311,14 +311,14 @@ const addDoorLeaves = (
 /** Stands the chunk's beasts, all in as few draws as its doors are, each of which can be taken out of them. */
 const addBeasts = (
     group: Group,
-    { contents: { beasts, colliders }, beasts: drawnBeasts, flickerSeed }: DrawnChunk,
-    library: MaterialLibrary,
+    { contents: { beasts, colliders }, beasts: drawnBeasts }: DrawnChunk,
+    making: MeshMaking,
 ): { statues: BuiltBeast[]; animated: AnimatedGlow[] } => {
     const stood = drawnBeasts.map((drawn, index) => ({
         drawn,
         parts: partsOf(drawn, new Vector3(...beasts[index].feet).sub(group.position)),
     }));
-    const { meshes, animated } = hangLeaves(stood, library, (drawn) => meshFrom(drawn, library, flickerSeed));
+    const { meshes, animated } = hangLeaves(stood, making.library, (drawn) => meshFrom(drawn, making));
     for (const mesh of meshes) group.add(mesh);
     return {
         animated,
@@ -423,6 +423,7 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
             return { meshes: merged(mesh.entries().map(welded)).meshes, handles: [] };
         }),
         flickerSeed: hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker'),
+        bySea: info.bySea === true,
     };
 };
 
@@ -473,17 +474,19 @@ export const materialsOf = (drawn: DrawnChunk): Set<MaterialKey> =>
 
 /** Turns a drawn chunk's batches into meshes. */
 export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltChunk => {
-    const { contents, terrain, batches, surfaces, flickerSeed } = drawn;
+    const { contents, terrain, batches, surfaces, flickerSeed, bySea } = drawn;
+    const making = { library, flickerSeed, bySea };
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const { animated: animatedGlows, indoors } = addMeshes(group, drawn.meshes, library, flickerSeed);
-    const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, library, flickerSeed);
-    const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, library);
+    const { animated: animatedGlows, indoors } = addMeshes(group, drawn.meshes, making);
+    const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, making);
+    const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, making);
     animatedGlows.push(...doors.animated, ...beastGlows);
     const ownedMaterials = addBeams(group, drawn.beams, library, terrain.origin, contents.elevation);
     group.updateMatrixWorld(true);
     const footing = new FootingIndex(batches, worldConfig.chunkSize);
     return {
+        bySea,
         group,
         animatedGlows,
         ownedMaterials,

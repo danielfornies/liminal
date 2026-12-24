@@ -128,6 +128,13 @@ const hourUniforms = () => ({
     u_hourSun: sharedVector3(new Vector3(1, 1, 1)),
     /** On the haze; `w` is what is left of the cloud. */
     u_hourHaze: sharedVector4(new Vector4(1, 1, 1, 1)),
+    /**
+     * The hour and the weather together on the fill, the sun and the haze of an open place, worked out once a frame for
+     * the surfaces, which read the air many times over (`foldHour` in `weatherAir.ts`).
+     */
+    u_openFill: sharedVector3(new Vector3(1, 1, 1)),
+    u_openSun: sharedVector3(new Vector3(1, 1, 1)),
+    u_openHaze: sharedVector3(new Vector3(1, 1, 1)),
     /** On the sky overhead; `w` is the stars it adds. */
     u_hourZenith: sharedVector4(new Vector4(1, 1, 1, 0)),
     /** The light the sun has left low in the sky, on the side `u_sunsetWay` points, a unit vector along `x` and `z`. */

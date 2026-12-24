@@ -93,12 +93,8 @@ const meanColor = ({ pixels, isColor }: PixelImage): Color => {
  * first use too, on worker threads; one made before they are baked is drawn plain until they arrive.
  */
 export class MaterialLibrary {
-    /** The materials made so far, by key, for each way their geometry may move. */
-    private readonly materials: Record<Motion, Map<MaterialKey, Material>> = {
-        still: new Map(),
-        windborne: new Map(),
-        driven: new Map(),
-    };
+    /** The materials made so far, by key, by the way their geometry may move, and by whether the sea reaches it. */
+    private readonly materials = new Map<string, Material>();
     /** Each texture recipe baked so far, keyed by the recipe, holding nothing where it made no textures. */
     private readonly textures = new Map<unknown, GpuTextures | undefined>();
     /** Each texture's mean colour, by the same keys as `textures`. */
@@ -151,13 +147,18 @@ export class MaterialLibrary {
         }
     }
 
-    /** The material for `key`, shared; its `motion` says what moves the geometry it draws. */
-    get(key: MaterialKey, motion: Motion = 'still'): Material {
-        const made = this.materials[motion];
-        let material = made.get(key);
+    /**
+     * The material for `key`, shared; its `motion` says what moves the geometry it draws, and `bySea` whether the sea
+     * reaches it. Only surfaces look any different there, so everything else is the same material everywhere.
+     */
+    get(key: MaterialKey, motion: Motion = 'still', bySea = false): Material {
+        const { kind } = materialCatalog[key];
+        const drawnBySea = bySea && (kind === 'standard' || kind === 'glass');
+        const name = `${key}:${motion}:${drawnBySea}`;
+        let material = this.materials.get(name);
         if (!material) {
-            material = this.create(key, motion);
-            made.set(key, material);
+            material = this.create(key, motion, drawnBySea);
+            this.materials.set(name, material);
         }
         return material;
     }
@@ -217,10 +218,11 @@ export class MaterialLibrary {
         slot: BatchSlot,
         seed: number,
         motion: Motion = 'still',
+        bySea = false,
     ): { material: Material; animated?: AnimatedGlow } {
         const behavior = slot.animation;
         const spec: MaterialSpec = materialCatalog[slot.material];
-        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, motion) };
+        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, motion, bySea) };
 
         if (spec.kind === 'emissive') {
             const material = this.createEmissive(slot.material, spec, motion);
@@ -235,15 +237,16 @@ export class MaterialLibrary {
             const color = new Color(spec.color).getHex();
             return { material, animated: { dispose: () => material.dispose(), behavior, seed, color, apply } };
         }
-        return { material: this.get(slot.material, motion) };
+        return { material: this.get(slot.material, motion, bySea) };
     }
 
-    /** The one material that draws every paint of a kind that moves by `motion`. */
-    paintMaterial(kind: PaintKind, motion: Motion = 'still'): Material {
-        const key = `${kind}:${motion}`;
+    /** The one material that draws every paint of a kind that moves by `motion`, with `bySea` as for {@link get}. */
+    paintMaterial(kind: PaintKind, motion: Motion = 'still', bySea = false): Material {
+        const drawnBySea = bySea && kind === 'surface';
+        const key = `${kind}:${motion}:${drawnBySea}`;
         let material = this.paintMaterials.get(key);
         if (!material) {
-            material = this.createPaintMaterial(kind, motion);
+            material = this.createPaintMaterial(kind, motion, drawnBySea);
             this.paintMaterials.set(key, material);
         }
         return material;
@@ -273,10 +276,10 @@ export class MaterialLibrary {
         return { row };
     }
 
-    private createPaintMaterial(kind: PaintKind, motion: Motion): Material {
+    private createPaintMaterial(kind: PaintKind, motion: Motion, bySea: boolean): Material {
         switch (kind) {
             case 'surface':
-                return new PaintedSurfaceMaterial(this.paints, this.shared, motion);
+                return new PaintedSurfaceMaterial(this.paints, this.shared, motion, bySea);
             case 'glow': {
                 const material = new HazedMaterial(this.shared, {}, { motion });
                 material.colorNode = vec4(this.paints.read().color, 1);
@@ -298,15 +301,15 @@ export class MaterialLibrary {
             : createWindowBeamMaterial(spec, this.shared, beam, origin);
     }
 
-    private create(key: MaterialKey, motion: Motion): Material {
+    private create(key: MaterialKey, motion: Motion, bySea: boolean): Material {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return this.createStandard(key, spec, motion);
+                return this.createStandard(key, spec, motion, bySea);
             case 'emissive':
                 return this.registerDaylight(spec, this.createEmissive(key, spec, motion));
             case 'glass':
-                return createGlass(spec, this.shared, motion);
+                return createGlass(spec, this.shared, motion, bySea);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'plume':
@@ -402,12 +405,13 @@ export class MaterialLibrary {
         key: MaterialKey,
         spec: StandardSpec,
         motion: Motion,
+        bySea: boolean,
     ): SurfaceMaterial | PhysicalSurfaceMaterial {
         const { clearcoat, iridescence } = spec;
         const material =
             clearcoat || iridescence
-                ? new PhysicalSurfaceMaterial(spec, this.shared, motion)
-                : new SurfaceMaterial(spec, this.shared, motion);
+                ? new PhysicalSurfaceMaterial(spec, this.shared, motion, bySea)
+                : new SurfaceMaterial(spec, this.shared, motion, bySea);
         material.color.set(spec.color ?? 0xffffff);
         material.roughness = spec.roughness ?? 1;
         material.metalness = spec.metalness ?? 0;
@@ -462,8 +466,8 @@ export class MaterialLibrary {
  * Glass: a glossy surface seen through, lit and hazed as every surface is. A floor of glass turns from clear
  * to a mirror as the look glances, as the light it gives back grows (Schlick's approximation).
  */
-const createGlass = (spec: GlassSpec, shared: SharedUniforms, motion: Motion): SurfaceMaterial => {
-    const glass = new SurfaceMaterial({ kind: 'standard', reflection: spec.reflection }, shared, motion);
+const createGlass = (spec: GlassSpec, shared: SharedUniforms, motion: Motion, bySea: boolean): SurfaceMaterial => {
+    const glass = new SurfaceMaterial({ kind: 'standard', reflection: spec.reflection }, shared, motion, bySea);
     glass.color.set(spec.color);
     glass.roughness = 0.05;
     glass.metalness = 0;

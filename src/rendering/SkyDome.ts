@@ -26,6 +26,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { lampsInSea } from '../materials/nodes/air';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
@@ -405,7 +406,7 @@ export class SkyDome {
         material.outputNode = vec4(
             underSeaOr(
                 shared,
-                () => seaWithoutEnd(shared, normalize(positionLocal).toVar()),
+                () => seaWithoutEnd(shared, normalize(positionLocal).toVar(), lampsInSea(shared)),
                 () => skyColour(shared),
             ),
             skyOpacity,

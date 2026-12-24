@@ -938,9 +938,14 @@ export class App {
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
         if (this.ocean.isOverhead) {
+            // Nothing past the built chunks can be made out through the water.
             this.camera.layers.disable(weatherLayer);
+            this.camera.layers.disable(standInLayer);
             this.shared.u_fogDensity.value = underSeaHaze;
-        } else this.camera.layers.enable(weatherLayer);
+        } else {
+            this.camera.layers.enable(weatherLayer);
+            this.camera.layers.enable(standInLayer);
+        }
         this.audio.farWave(this.ocean.tsunami.dread);
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);

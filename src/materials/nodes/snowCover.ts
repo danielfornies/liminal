@@ -84,7 +84,15 @@ export const snowOn = (
         surfaceNormal,
         normal,
         hold,
-    }: { position: Node<'vec3'>; surfaceNormal: Node<'vec3'>; normal: Node<'vec3'>; hold: SnowHold },
+        bySea,
+    }: {
+        position: Node<'vec3'>;
+        surfaceNormal: Node<'vec3'>;
+        normal: Node<'vec3'>;
+        hold: SnowHold;
+        /** Whether the sea reaches it. */
+        bySea: boolean;
+    },
 ): Snow => {
     const footprint = length(fwidth(position)).toVar();
     const amount = float(0).toVar();
@@ -96,9 +104,10 @@ export const snowOn = (
             .mul(clamp(shared.u_snowNear.mul(8), 0, 1))
             .toVar();
         // None lies under the sea, nor where it has just run.
-        If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(shared.u_sea.x.add(0.6))), () => {
-            lying.mulAssign(seaSoaked(shared, position, airChannel(shared, position.xz, channels.sea)).oneMinus());
-        });
+        if (bySea)
+            If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+                lying.mulAssign(seaSoaked(shared, position, airChannel(shared, position.xz, channels.sea)).oneMinus());
+            });
         amount.assign(lying);
         // What faces down or lies under a roof takes none: most of a room or a wood is spared the rest.
         If(lying.greaterThan(0.01).and(surfaceNormal.y.greaterThan(-0.35)), () => {

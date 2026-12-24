@@ -37,7 +37,7 @@ const leafAt = (x: number): { drawn: DrawnLeaf; parts: LeafParts } => {
 };
 
 const hang = (leaves: ReturnType<typeof leafAt>[]) =>
-    hangLeaves(leaves, library, (drawn) => meshFrom(drawn, library, 1)).meshes;
+    hangLeaves(leaves, library, (drawn) => meshFrom(drawn, { library, flickerSeed: 1, bySea: false })).meshes;
 
 /** Where three.js would put the corners of what a leaf is made of, hung on the parts that move it, in order. */
 const hungCorners = (leaves: ReturnType<typeof leafAt>[]): string[] =>
