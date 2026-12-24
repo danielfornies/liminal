@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 19:52
+
+- The dream now begins in the hallway of home. Outside your bedroom it starts as it does when you are awake, goes on too long, turns where no house could, and ends at a door onto a large room.
+- Late in the dream your own bedroom door stands in the wall of somewhere else. Behind it the same hallway, worn bare, runs straight to the light of the way out. Worlds you have already begun stay as they are.
+- There are stone wolves in the forest and the snow. Walk past one and it may wake behind you and come after you, growling. Stare at it for long enough from near and it is stone again. If it reaches you, it leaps and all goes dark. No wolf follows you up to a cabin.
+
 ## 24 December 2026, 19:20
 
 Six more places each hide a great room:
