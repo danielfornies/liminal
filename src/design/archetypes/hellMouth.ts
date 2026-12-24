@@ -153,7 +153,8 @@ const eyes = (): Vec3[][] =>
 const hellMouth: Archetype = {
     zone: 'hell',
     label: 'The mouth',
-    weight: 1.7,
+    // Too plainly a demon: held back until it is something you have to look at twice.
+    weight: 0,
     takesStairs: false,
     build: (context) => {
         const { random, mesh, placement } = context;

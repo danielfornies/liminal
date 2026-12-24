@@ -2,6 +2,21 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 20:30
+
+The fairs have grown halls, and nearly every place that had no great room now hides one.
+
+- Fairs run indoors and out: striped halls, big tops and a glass winter garden stand among the stalls, and the ways go through them. Look for a great wheel, a helter-skelter you can climb, a coaster, a mirror maze, a ghost ride on foot, a palm house and a ballroom of dodgems.
+- Fair organs take turns now, often faint and far off, with long rests between them.
+- In the hotel, a lobby lies at the foot of storey on storey of numbered doors, with a lift stopped on its way up.
+- In the thermal halls, a wave of tiles taller than a house has stopped as it broke. In the clubs, a mirror ball has come down on the dance floor and still turns.
+- In the concrete halls, a mountain of steps hangs upside down over black water. In the megastructure, a weight as big as a house swings over your head. In the works, a tunnelling machine has come through.
+- In the cathedrals, a wood of organ pipes has the keys in a clearing. In the golden halls, the whole sky goes round, worked in gold.
+- In the caves, there are the bones of something longer than a train. In the catacombs, a table is laid, with somebody under a sheet in every chair but one.
+- In the forest, a grand staircase stands alone among the trees. In the winter, a church is snowed in to its bells.
+- In the streets, a road bends up off the ground and over on itself. In the megablocks, carp made of light swim over a plaza.
+- Above the clouds there is a lighthouse, and on the flower hills the balloons go up.
+
 ## 24 December 2026, 19:54
 
 - The dark that follows you now makes an entrance. Some twenty minutes into a walk, down a long lit hall, all goes black for a blink, and the stone figure in the coat is running towards you, looking back at the lamps dying behind it. The dark takes it, two eyes open in the black, and then it comes for you.
