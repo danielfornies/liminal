@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 23:45
+
+- Your eyes now blur things the way a real lens does, rather than laying a haze over them. Look closely at something with lamps far behind it, and they open into soft, bright discs.
+- Things right in front of your face go out of focus too when you look past them, a door frame or a branch, and their edges melt over what is behind.
+- The far distance is a little clearer than it was.
+
 ## 24 December 2026, 23:30
 
 The sea is much deeper.
