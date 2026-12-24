@@ -53,6 +53,7 @@ import {
     paintingFrameTrim,
     scanHalf,
 } from '../construction/props/sculptureProps';
+import { addLocalFigure, drawMannered, mannerFor, settledIn } from '../construction/props/statueManners';
 import type { Decay } from '../construction/sculpt/degenerate';
 import { scanBounds } from '../construction/sculpt/scans';
 import { drawScan, isDreamt, type ScanVision, scanVisionOf, visionReach } from '../construction/sculpt/scanVisions';
@@ -63,9 +64,10 @@ import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
-import { type Side, sides, type ZoneId } from '../types/world';
+import { type Side, sides } from '../types/world';
 import { claimFreeSpot, type FreeSpotOptions, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
 import { type ScanId, type ScanKind, scanIds, scans } from './scans';
+import { type StatueLook, statueLookOf } from './statueLooks';
 
 /**
  * Art the world keeps of the people who are not in it: statues and busts, heads and hands at a giant's
@@ -80,92 +82,14 @@ import { type ScanId, type ScanKind, scanIds, scans } from './scans';
 export type ArtScale = 'small' | 'large' | 'colossal' | 'monumental';
 
 /** What a place carves and casts its art in. */
-type ArtStyle = { stone: readonly MaterialKey[]; metal: readonly MaterialKey[]; plinth: readonly MaterialKey[] };
+type ArtStyle = Pick<StatueLook, 'stone' | 'metal' | 'plinth'>;
 
-const styles = {
-    classical: {
-        stone: [
-            'marbleStatuary',
-            'marbleStatuary',
-            'alabaster',
-            'plasterCast',
-            'porcelain',
-            'marbleBlack',
-            'ivory',
-            'jade',
-        ],
-        metal: ['bronze', 'gold', 'pewter'],
-        plinth: ['marbleWhite', 'marbleChecker', 'basalt'],
-    },
-    civic: {
-        stone: ['concrete', 'plasterCast', 'basalt', 'marbleStatuary', 'limestone'],
-        metal: ['bronze', 'verdigris', 'chrome', 'pewter'],
-        plinth: ['concrete', 'basalt', 'boardConcrete'],
-    },
-    weathered: {
-        stone: ['sandstone', 'basalt', 'concrete', 'alabaster', 'terracotta', 'limestone'],
-        metal: ['verdigris', 'bronze', 'metalRust'],
-        plinth: ['sandstone', 'concrete', 'basalt'],
-    },
-    // Sculpture left out in the wild so long the ground has begun to take it back.
-    wild: {
-        stone: ['mossStone', 'mossStone', 'limestone', 'sandstone', 'basalt', 'marbleStatuary', 'alabaster'],
-        metal: ['verdigris', 'verdigris', 'bronze', 'metalRust'],
-        plinth: ['mossStone', 'limestone', 'basalt'],
-    },
-    dream: {
-        stone: ['porcelain', 'celadon', 'plasterCast', 'marbleStatuary', 'jade', 'terracotta'],
-        metal: ['chrome', 'porcelain'],
-        plinth: ['dreamWall', 'plasterCast', 'marbleWhite'],
-    },
-} satisfies Record<string, ArtStyle>;
-
-const zoneStyles: Record<ZoneId, ArtStyle> = {
-    spa: styles.classical,
-    service: styles.civic,
-    nightPools: styles.classical,
-    sauna: styles.weathered,
-    office: styles.civic,
-    parking: styles.civic,
-    hotel: styles.classical,
-    palace: styles.classical,
-    cathedral: styles.classical,
-    celestial: styles.classical,
-    meadow: styles.classical,
-    skyway: styles.classical,
-    fallenSky: styles.classical,
-    brutalist: styles.civic,
-    arcade: styles.civic,
-    club: styles.civic,
-    school: styles.civic,
-    gallery: styles.classical,
-    street: styles.civic,
-    alley: styles.weathered,
-    megablock: styles.civic,
-    sewer: styles.weathered,
-    amberHalls: styles.classical,
-    field: styles.weathered,
-    desert: styles.weathered,
-    forest: styles.weathered,
-    winter: styles.weathered,
-    cemetery: styles.weathered,
-    canyon: styles.weathered,
-    cave: styles.weathered,
-    catacombs: styles.weathered,
-    hell: styles.weathered,
-    megastructure: styles.civic,
-    furnitureStore: styles.dream,
-    fair: styles.weathered,
-    ghostPark: styles.weathered,
-    nightFair: styles.weathered,
-    fairHall: styles.civic,
-    poolrooms: styles.dream,
-    bedroom: styles.classical,
-    realBedroom: styles.classical,
-    house: styles.classical,
+/** Sculpture left out in the wild so long the ground has begun to take it back. */
+const wildStyle: ArtStyle = {
+    stone: ['mossStone', 'mossStone', 'limestone', 'sandstone', 'basalt', 'marbleStatuary', 'alabaster'],
+    metal: ['verdigris', 'verdigris', 'bronze', 'metalRust'],
+    plinth: ['mossStone', 'limestone', 'basalt'],
 };
-
-const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.record.zone];
 
 /**
  * What a piece of art takes up, and how to set it down: `half` its footprint each way before turning. `tone`
@@ -190,23 +114,6 @@ type PieceMaker = (
     style: ArtStyle,
     surface?: number,
 ) => Piece | undefined;
-
-/** Poses fit for a statue on a plinth. */
-const statuePoses: readonly FigurePose[] = [
-    'standing',
-    'standing',
-    'mourning',
-    'reaching',
-    'armsOpen',
-    'coveringEyes',
-    'kneeling',
-    'praying',
-    'walking',
-    'running',
-    'bowing',
-    'throwing',
-    'crouching',
-];
 
 /** How a sculptor saw a figure: as it is, as a dream of it, or coming apart partway into something else. */
 type Vision = { style: FigureStyle; decay?: Decay; height: number };
@@ -233,8 +140,20 @@ const visionOf = (random: SeededRandom, pose: FigurePose, strangeness: number): 
     return { style, height: figureHeightOf(pose, style) };
 };
 
+/** A giant's body, seen as `vision`, or in the manner of the place's statues where it is seen as it is. */
+const drawBody = (
+    context: ChunkContext,
+    pose: FigurePose,
+    material: MaterialKey,
+    { style, decay }: Pick<Vision, 'style' | 'decay'>,
+): void => {
+    if (style === 'classical' && !decay)
+        drawMannered(context.mesh, pose, material, mannerFor(context, pose), { settled: settledIn(context) });
+    else drawFigure(context.mesh, pose, material, style, decay);
+};
+
 const statue: PieceMaker = (context, random, room, style, surface) => {
-    const pose = random.pick(statuePoses);
+    const pose = random.pick(statueLookOf(context).poses);
     const vision = visionOf(random, pose, 0.3);
     const drawn = random.range(0.4, 1);
     // A plinth whose top met the water's surface would flicker through it: it stays a little under.
@@ -258,8 +177,12 @@ const statue: PieceMaker = (context, random, room, style, surface) => {
     };
 };
 
-/** Scans showing one of `kinds`. */
-const scansOf = (kinds: readonly ScanKind[]): ScanId[] => scanIds.filter((id) => kinds.includes(scans[id].kind));
+/** Scans showing one of `kinds`: those the place keeps, or any where it keeps none of them. */
+const scansOf = (context: ChunkContext, kinds: readonly ScanKind[]): readonly ScanId[] => {
+    const fitting = (ids: readonly ScanId[]) => ids.filter((id) => kinds.includes(scans[id].kind));
+    const kept = fitting(statueLookOf(context).scans ?? []);
+    return kept.length ? kept : fitting(scanIds);
+};
 
 /**
  * A sculpture scanned in a museum, showing one of `kinds`, `sizes` times as big as it is listed at, no
@@ -275,7 +198,7 @@ const scanned =
         { strangeness = 0, reach = Number.POSITIVE_INFINITY }: { strangeness?: number; reach?: number } = {},
     ): PieceMaker =>
     (context, random, room, style) => {
-        const scan = random.pick(scansOf(kinds));
+        const scan = random.pick(scansOf(context, kinds));
         const vision = scanVisionOf(random, scan, Math.min(1, context.fraying + strangeness));
         const [across, up, along] = visionReach(scan, vision);
         const height = scanBounds(scan)[1][1] * up;
@@ -340,7 +263,7 @@ const scannedAnimalHead = scanned(['animalHead'], [0.8, 1.2], 0.7, [0.9, 1.2], {
  */
 const metamorphosis: PieceMaker = (context, random, room, style) => {
     const steps = random.integer(4, 5);
-    const beasts = scansOf(['animal']).filter(isDreamt);
+    const beasts = scansOf(context, ['animal']).filter(isDreamt);
     const from = random.pick(beasts);
     const into = random.pick(beasts.filter((other) => other !== from));
     const returning = random.chance(0.4);
@@ -458,7 +381,8 @@ const veiled: PieceMaker = (context, random, room) =>
 /** A person cast where they sat, on an ordinary chair; or curled on the floor, or kneeling, with no plinth at all. */
 const castPerson: PieceMaker = (context, random, room, style) => {
     if (room < 2) return undefined;
-    const material = random.pick<MaterialKey>([...style.stone, 'plasterCast', 'plasterCast']);
+    const { cast } = statueLookOf(context);
+    const material = random.pick<MaterialKey>([...style.stone, cast, cast]);
     const pose = random.weighted<FigurePose>({ seated: 3, huddled: 2, kneeling: 1.5, standing: 1.5, coveringEyes: 1 });
     return {
         half: [0.45, 0.5],
@@ -469,7 +393,7 @@ const castPerson: PieceMaker = (context, random, room, style) => {
                     addPlainChair(context, { position: [0, 0], turns: 0 }, material);
                     context.occupySeat();
                 }
-                addFigure(context, { position: [0, 0], turns: 0, elevation: 0 }, { pose, material });
+                addLocalFigure(context, { position: [0, 0], turns: 0, elevation: 0 }, { pose, material });
             }),
     };
 };
@@ -610,7 +534,7 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
 
 /** A statue of a person half again to twice as big as life. */
 const heroicStatue: PieceMaker = (context, random, room, style) => {
-    const pose = random.pick(statuePoses);
+    const pose = random.pick(statueLookOf(context).poses);
     const vision = visionOf(random, pose, 0.45);
     const plinth = random.range(0.6, 1.4);
     const scale = Math.min(random.range(1.5, 2.4), (room - plinth - 0.2) / vision.height);
@@ -708,7 +632,7 @@ const colossalFigure =
                             1,
                         );
                     context.withFrame({ position: [0, 0], turns: 0, elevation: 0, pose: { scale } }, () =>
-                        drawFigure(context.mesh, pose, material, vision.style, vision.decay),
+                        drawBody(context, pose, material, vision),
                     );
                     context.addCircleCollider(
                         [0, pose === 'kneeling' || pose === 'praying' ? -0.1 * scale : 0.05 * scale],
@@ -735,7 +659,7 @@ const toppledColossus: PieceMaker = (context, random, room, style) => {
             context.withFrame(placement, () => {
                 const { mesh } = context;
                 const lie = onBack ? 0.08 * scale : 0.2 * scale;
-                const body = () => drawFigure(mesh, pose, material, 'classical', decay);
+                const body = () => drawBody(context, pose, material, { style: 'classical', decay });
                 // Pitched back it lies face up; turned a quarter about its own length first, it lies on its side.
                 mesh.withFrame(
                     { position: [0, length / 2 - 0.05 * scale], turns: 0, pose: { scale, pitch: -Math.PI / 2 } },
@@ -780,7 +704,7 @@ const buriedColossus =
                             elevation: -0.95 * scale,
                             pose: { scale, pitch: random.range(-0.15, 0.15), roll: random.range(-0.12, 0.12) },
                         },
-                        () => drawFigure(context.mesh, pose, material, 'classical', decay),
+                        () => drawBody(context, pose, material, { style: 'classical', decay }),
                     );
                     context.addCircleCollider([0, 0.03 * scale], 0.24 * scale);
                 });
@@ -1069,11 +993,11 @@ export const pieceOf = (
     kind: PieceKind,
     room = artHeadroom(context),
     surface?: number,
-): Piece | undefined => namedMakers[kind](context, random, room, styleOf(context), surface);
+): Piece | undefined => namedMakers[kind](context, random, room, statueLookOf(context), surface);
 
 /** What the open country's animals are carved in: weathered stone, moss and old bronze, but white in heaven's meadows. */
 const wildStyleOf = (context: ChunkContext): ArtStyle =>
-    context.info.record.zone === 'meadow' ? styleOf(context) : styles.wild;
+    context.info.record.zone === 'meadow' ? statueLookOf(context) : wildStyle;
 
 /** What stands about in the wild, and its odds: scanned beasts on the ground more than anything raised. */
 const wildMakers = {
@@ -1117,7 +1041,7 @@ export const pickPiece = (
     for (let attempt = 0; attempt < 4; attempt++) {
         const weights = Object.fromEntries(options.map(([, weight], index) => [String(index), weight]));
         const [maker] = options[Number(random.weighted(weights))];
-        const piece = maker(context, random, room, styleOf(context));
+        const piece = maker(context, random, room, statueLookOf(context));
         if (piece) return piece;
     }
     return undefined;
@@ -1215,7 +1139,7 @@ const lastSupper: Tableau = (context, random, material) => {
             addPlainChair(context, placement, material);
             if (seat !== empty)
                 context.withFrame(placement, () => {
-                    drawFigure(context.mesh, 'seated', material);
+                    drawMannered(context.mesh, 'seated', material, mannerFor(context, 'seated'), { coarseness: 1.25 });
                     context.occupySeat();
                 });
         }
@@ -1231,9 +1155,17 @@ const family: Tableau = (context, random, material) => {
     const middle = context.size / 2;
     const away = turnsToward([center[0] - middle, center[1] - middle]);
     context.withFrame({ position: center, turns: away }, () => {
-        addFigure(context, { position: [-0.55, 0], turns: 0, pose: { yaw: 0.05 } }, { pose: 'standing', material });
-        addFigure(context, { position: [0, 0.05], turns: 0, pose: { scale: 0.6 } }, { pose: 'standing', material });
-        addFigure(
+        addLocalFigure(
+            context,
+            { position: [-0.55, 0], turns: 0, pose: { yaw: 0.05 } },
+            { pose: 'standing', material },
+        );
+        addLocalFigure(
+            context,
+            { position: [0, 0.05], turns: 0, pose: { scale: 0.6 } },
+            { pose: 'standing', material },
+        );
+        addLocalFigure(
             context,
             { position: [0.55, 0], turns: 0, pose: { scale: 0.96, yaw: -0.05 } },
             { pose: random.pick(['standing', 'mourning'] as const), material },
@@ -1265,7 +1197,7 @@ const congregation: Tableau = (context, random, material) => {
                     coveringEyes: 0.6,
                     reaching: 0.3,
                 });
-                addFigure(
+                addLocalFigure(
                     context,
                     { position, turns: 0, pose: { yaw: random.range(-0.12, 0.12), scale: random.range(0.92, 1.05) } },
                     { pose, material },
@@ -1326,9 +1258,17 @@ const familyPet: Tableau = (context, random, material) => {
     const middle = context.size / 2;
     const away = turnsToward([center[0] - middle, center[1] - middle]);
     context.withFrame({ position: center, turns: away }, () => {
-        addFigure(context, { position: [-0.75, 0], turns: 0, pose: { yaw: 0.05 } }, { pose: 'standing', material });
-        addFigure(context, { position: [-0.2, 0.05], turns: 0, pose: { scale: 0.6 } }, { pose: 'standing', material });
-        addFigure(
+        addLocalFigure(
+            context,
+            { position: [-0.75, 0], turns: 0, pose: { yaw: 0.05 } },
+            { pose: 'standing', material },
+        );
+        addLocalFigure(
+            context,
+            { position: [-0.2, 0.05], turns: 0, pose: { scale: 0.6 } },
+            { pose: 'standing', material },
+        );
+        addLocalFigure(
             context,
             { position: [0.35, 0], turns: 0, pose: { scale: 0.96, yaw: -0.05 } },
             { pose: 'standing', material },
@@ -1417,7 +1357,7 @@ const vigil: Tableau = (context, random, material) => {
             addPlainChair(context, placement, material);
             if (seat !== empty)
                 context.withFrame(placement, () => {
-                    drawFigure(context.mesh, 'seated', material);
+                    drawMannered(context.mesh, 'seated', material, mannerFor(context, 'seated'), { coarseness: 1.25 });
                     context.occupySeat();
                 });
         }
@@ -1468,7 +1408,7 @@ const tableaux: Record<string, [Tableau, number]> = {
  */
 export const addTableau = (context: ChunkContext, random: SeededRandom): boolean => {
     if (!context.isOutdoor && context.ceilingHeight < 2.2) return false;
-    const material = random.chance(0.65) ? 'plasterCast' : random.pick(styleOf(context).stone);
+    const material = random.chance(0.65) ? statueLookOf(context).cast : random.pick(statueLookOf(context).stone);
     const weights = Object.fromEntries(Object.entries(tableaux).map(([id, [, weight]]) => [id, weight]));
     for (let attempt = 0; attempt < 3; attempt++) {
         const id = random.weighted(weights);

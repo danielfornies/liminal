@@ -276,28 +276,9 @@ export const addGraveAngel = (context: ChunkContext, placement: PropPlacement, s
                 plinth: 'graveStone',
                 plinthHeight,
                 scale,
-                style: 'classical',
+                manner: 'winged',
             },
         );
-        const base = plinthHeight + 1.05 * scale;
-        for (const side of [-1, 1]) {
-            mesh.ellipsoid(
-                'graveMarble',
-                [side * 0.22 * scale, base, -0.2 * scale],
-                [0.05 * scale, 0.62 * scale, 0.22 * scale],
-                [side * 0.28, 1, -0.18],
-                0,
-                6,
-            );
-            mesh.ellipsoid(
-                'graveMarble',
-                [side * 0.34 * scale, base - 0.28 * scale, -0.27 * scale],
-                [0.04 * scale, 0.5 * scale, 0.17 * scale],
-                [side * 0.42, 1, -0.3],
-                0,
-                5,
-            );
-        }
         // A bough of it has come off the plinth now and then, and green runs from the eyes.
         mesh.ellipsoid('moss', [0, plinthHeight - 0.02, 0.38], [0.25, 0.05, 0.12], [0, 1, 0], 0, 5);
     });

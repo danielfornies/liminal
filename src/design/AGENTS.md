@@ -34,6 +34,7 @@ the save, physics, doors and unease.
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
+| `statueLooks.ts` | Each zone's statues: what they are carved in and how, their attitudes, clothes and plinths, and which museum scans stand among them |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
@@ -511,7 +512,7 @@ in `daises.ts`): a throne room, a chapel, a lecture theatre, a bar with a stage,
 lists those rooms and their odds; no other room raises one. The dais is a rounded, lobed platform one or two
 steps up, in the zone's floor indoors and paved in the open, sometimes with a piece of the zone's furniture
 on top. It shrinks to fit, and stays out of doorways, stairwells and ways kept clear.
-Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Animals are in
+Statues, figures and colossi are in `construction/props/sculptureProps.ts`, `statueManners.ts` and `figures.ts`. Animals are in
 `animals.ts`: eighteen species, from a horse to a snake, each in its own poses and sometimes dreamt strange,
 drawn out thin, bored through, melting, many-legged, two-headed or headless. Props can be
 tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
@@ -525,6 +526,30 @@ shifts, and never reach home. Only a thing standing on its own comes apart: noth
 nothing the size of a room. A room may ask for it outright with `PropPlacement.decay`, or keep a prop whole
 with `decay: 'whole'`.
 
+### Each place's own statues
+
+A statue says where you are (`statueLooks.ts`). Its zone's look gives the stone and metal it is made in, its poses,
+its plinth, and its manner, the trade of whoever carved it (`StatueManner`):
+
+- **Made another way**: hooded and fluted in the cathedral, winged in the graveyard, the spires and over the clouds
+  and with a wing broken off in hell on earth, rigid and kingly in the amber halls, blown smooth in the desert and
+  the abandoned park, bound in the catacombs and the alleys, dripping in the caves and sewers, gouged out of a log
+  in the saunas and fields, barked and rooted in the forest, half freed from its block in the canyons, cut in planes
+  in the concrete halls, stacked of blocks in the megastructure, built of cubes in the arcade, jointed in the
+  furniture store, the car park, the megablocks and the fair under the roof, and faceless in the Tiled Dream and
+  the clubs.
+- **Plain, in character**: divers by the night pools, porters in the hotel, clowns at the night fair, workers in the
+  back-of-house, people in hats and coats on the streets, founders with a book in the school. `outfits` dresses
+  them, and `scans` says which museum pieces suit the place.
+- **The gallery and the homes** keep everything.
+
+One room keeps to one manner, drawn from a stream of its own. A statue dreamt strange or coming apart keeps the
+dream's style instead, and so do halls of turned statues. The people of a tableau are made as the statues are.
+Moss or snow (`settled`) lies on a statue only under the open sky.
+
+**A mannered statue stands about as tall as a plain figure in its pose**, so every fit holds, and costs about what a scan
+does (`construction/tests/statueManners.test.ts`). Prefer materials the zone already draws: a new one is a draw call.
+
 ### Scanned sculptures
 
 Some of the art is real sculpture. Most is scanned in museums: Mars and Mercury, Hermes fastening his sandal, a
@@ -534,7 +559,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 `scans.ts` lists each, with where it is held, what it shows (`ScanKind`) and how tall it stands.
 
 - **Where they stand.** `addStatue` stands a scan of a fitting kind in place of a plain carved figure about
-  three times in five, as tall as the figure would be. A seated pose may take a seated scan. In
+  three times in five, as tall as the figure would be, out of those its place keeps (`scans` in `statueLooks.ts`). A seated pose may take a seated scan. In
   `artworks.ts`, most busts are scans, and seated figures, groups and sleepers lying on low blocks come up
   among the small pieces, and animals among the small and the large.
 - **Animals in place of modelled ones.** A plain animal from `addAnimal` gives way to a scan of its species in

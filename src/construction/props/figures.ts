@@ -57,6 +57,7 @@ export type FigurePose =
     | 'bowing'
     | 'throwing'
     | 'crouching'
+    | 'diving'
     | 'dancingUp'
     | 'dancingSway'
     | 'dancingTwist'
@@ -279,6 +280,22 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.1, 0.12, -0.1],
             [0.1, 0.5, 0.2],
             [0.11, 0.07, 0.3],
+        ]),
+    },
+    diving: {
+        pelvis: [0, 0.94, -0.05],
+        neck: [0, 1.4, 0.08],
+        head: [0, 1.53, 0.15],
+        crown: [0, 1, 0.35],
+        arms: pair([
+            [0.18, 1.37, 0.08],
+            [0.15, 1.64, 0.2],
+            [0.035, 1.87, 0.29],
+        ]),
+        legs: pair([
+            [0.09, 0.91, -0.05],
+            [0.08, 0.5, 0.07],
+            [0.07, 0.08, -0.02],
         ]),
     },
     dancingUp: {
@@ -504,6 +521,7 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     bowing: [[0, 0.1, 0.34]],
     throwing: [[0, 0, 0.38]],
     crouching: [[0, 0.05, 0.36]],
+    diving: [[0, 0.05, 0.32]],
     dancingUp: [[0, 0.05, 0.36]],
     dancingSway: [[0.08, 0, 0.34]],
     dancingTwist: [[-0.1, 0.03, 0.4]],
@@ -534,6 +552,7 @@ export const figureHeight: Record<FigurePose, number> = {
     bowing: 1.5,
     throwing: 1.95,
     crouching: 1.05,
+    diving: 2.02,
     dancingUp: 2.08,
     dancingSway: 1.92,
     dancingTwist: 1.82,
@@ -939,6 +958,10 @@ const melted = (solid: Solid, body: Skeleton, arms: readonly Limb[]): Solid => {
 /** Cube sizes figures are meshed with, by how big they stand: life size, crowds, giants. */
 const figureCells = [0.034, 0.025, 0.02, 0.017];
 
+/** The cube size a figure drawn `scale` times life size is meshed with, in its own metres. */
+export const figureCellAt = (scale: number): number =>
+    figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
+
 /** The styles that keep a hand and a foot to their shape, where fingers and toes may be laid on. */
 const keepsExtremities: ReadonlySet<FigureStyle> = new Set([
     'classical',
@@ -1030,9 +1053,7 @@ export const drawFigure = (
     build: FigureBuild = 'average',
     crowd?: FigureCrowd,
 ): void => {
-    const scale = mesh.frameScale;
-    const sized = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
-    const cell = crowd ? crowdCells[crowd] : style === 'tormented' ? tormentedCell : sized;
+    const cell = crowd ? crowdCells[crowd] : style === 'tormented' ? tormentedCell : figureCellAt(mesh.frameScale);
     const named = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
     const name = crowd ? `${named}:${crowd}` : named;
     const draw = () => drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
@@ -1078,7 +1099,7 @@ const onFeet: ReadonlySet<FigurePose> = new Set([
     'coveringEyes',
 ]);
 
-export type FigureHat = 'brim' | 'cap' | 'tall';
+export type FigureHat = 'brim' | 'cap' | 'tall' | 'cone';
 export type FigureGarment = 'skirt' | 'coat' | 'apron';
 export type FigureHeld =
     'bag' | 'suitcase' | 'umbrella' | 'cane' | 'bucket' | 'book' | 'bundle' | 'bowl' | 'lantern' | 'flower';
@@ -1088,6 +1109,8 @@ export type FigureOutfit = {
     hat?: FigureHat;
     garment?: FigureGarment;
     scarf?: boolean;
+    /** A clown's pleated collar. */
+    ruff?: boolean;
     held?: FigureHeld;
     /** Which hand holds it: 0 the left (-x), 1 the right. */
     hand?: 0 | 1;
@@ -1114,6 +1137,13 @@ export const figureOutfit = (random: SeededRandom, pose: FigurePose, dressed = 0
     return outfit;
 };
 
+/** As much of `outfit` as a figure in `pose` can wear and carry. */
+export const outfitFor = (pose: FigurePose, outfit: FigureOutfit): FigureOutfit => ({
+    ...outfit,
+    garment: onFeet.has(pose) ? outfit.garment : undefined,
+    held: outfit.held && heldBy[pose]?.includes(outfit.held) ? outfit.held : undefined,
+});
+
 /** A hat on a head at `head` whose crown points along `crown`: its band, its brim's edge, its seam. */
 const drawHat = (mesh: MeshBatcher, material: MaterialKey, hat: FigureHat, head: Vec3, crown: Vec3): void => {
     const [hx, hy, hz] = head;
@@ -1132,6 +1162,20 @@ const drawHat = (mesh: MeshBatcher, material: MaterialKey, hat: FigureHat, head:
         mesh.sphere(material, along(0.132), 0.011, 6);
         band(0.07, 0.118);
         mesh.tube(material, along(0.06), along(0.13), 0.004, 4);
+    } else if (hat === 'cone') {
+        mesh.taperedTube(material, along(0.055), along(0.34), [0.105, 0.012], 12);
+        mesh.torus(material, along(0.06), 0.105, 0.012, { axis: 'y' });
+        for (const [distance, radius] of [
+            [0.345, 0.03],
+            [0.16, 0.022],
+            [0.24, 0.02],
+        ])
+            mesh.sphere(
+                material,
+                plus(along(distance), [0, 0, distance > 0.3 ? 0 : 0.105 * (1 - distance / 0.36)]),
+                radius,
+                6,
+            );
     } else {
         mesh.tube(material, along(0.06), along(0.075), 0.15, 10, true);
         mesh.tube(material, along(0.06), along(0.3), 0.098, 10, true);
@@ -1202,6 +1246,20 @@ const drawScarf = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose): 
                 0.004,
                 4,
             );
+};
+
+/** A clown's ruff round the neck of a body in `pose`: two flounces, scalloped round the edge. */
+const drawRuff = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose): void => {
+    const [x, y, z] = skeletons[pose].neck;
+    const reach = 0.19;
+    mesh.taperedTube(material, [x, y - 0.03, z], [x, y + 0.025, z], [reach, 0.07], 14);
+    mesh.taperedTube(material, [x, y - 0.055, z], [x, y - 0.03, z], [0.1, reach], 14);
+    const scallops = 14;
+    for (let scallop = 0; scallop < scallops; scallop++) {
+        const angle = (scallop / scallops) * Math.PI * 2;
+        const at: Vec3 = [x + Math.cos(angle) * reach, y - 0.03, z + Math.sin(angle) * reach];
+        mesh.ellipsoid(material, at, [0.038, 0.026, 0.038], [0, 1, 0], 0, 5);
+    }
 };
 
 /** How each thing carried is drawn at `[x, y, z]`, a hand's height below the wrist: handles, clasps, rims, ties, hinges. */
@@ -1322,6 +1380,7 @@ export const drawOutfit = (mesh: MeshBatcher, material: MaterialKey, pose: Figur
     const body = skeletons[pose];
     if (outfit.hat) drawHat(mesh, material, outfit.hat, body.head, unit(body.crown));
     if (outfit.scarf) drawScarf(mesh, material, pose);
+    if (outfit.ruff) drawRuff(mesh, material, pose);
     if (outfit.garment) drawGarment(mesh, material, pose, outfit.garment);
     if (!outfit.held) return;
 
@@ -1348,6 +1407,8 @@ export const addFigure = (
         outfit?: FigureOutfit;
         /** Meshed coarsely, as the figures of a crowd are. */
         crowd?: FigureCrowd;
+        /** Draws the body and what it wears, in place of a plain figure and its outfit. */
+        drawBody?: () => void;
     },
 ): void =>
     context.withFrame(placement, () => {
@@ -1359,6 +1420,10 @@ export const addFigure = (
         context.mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { scale: height } },
             () => {
+                if (options.drawBody) {
+                    options.drawBody();
+                    return;
+                }
                 drawFigure(context.mesh, options.pose, options.material, style, options.decay, build, options.crowd);
                 drawOutfit(context.mesh, options.material, options.pose, outfit);
             },

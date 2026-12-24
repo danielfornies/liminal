@@ -1,4 +1,5 @@
 import { type ScanId, type ScanKind, scanIds, scans } from '../../design/scans';
+import { statueLookOf, statueStream } from '../../design/statueLooks';
 import { paintingMaterialOf } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import {
@@ -43,6 +44,7 @@ import {
     figureHeight,
     figureOutfit,
 } from './figures';
+import { drawMannered, localOutfit, mannerFor, type StatueManner, settledIn } from './statueManners';
 import { drawTurnedFigure, turnedStatueAt } from './turnedFigures';
 
 /**
@@ -182,26 +184,22 @@ const scanKindOfPose: Partial<Record<FigurePose, ScanKind>> = {
 /** How often a plain carved figure gives way to a scanned sculpture of a fitting kind. */
 const scannedShare = 0.6;
 
+type ScanInPlace = { id: ScanId; scale: number; vision: ScanVision };
+
 /**
  * A scanned sculpture to stand in for a plain figure in `pose`, drawn in the figure's frame on a plinth
  * `half` wide, as tall as the figure would be; or none. Drawn from a stream of its own seeded by where it
  * stands, so the room's own stream is left alone.
  */
-const scanInPlaceOf = (
-    context: ChunkContext,
-    pose: FigurePose,
-    half: number,
-): { id: ScanId; scale: number; vision: ScanVision } | undefined => {
+const scanInPlaceOf = (context: ChunkContext, pose: FigurePose, half: number): ScanInPlace | undefined => {
     const kind = scanKindOfPose[pose];
     if (!kind) return undefined;
 
-    const { worldSeed, coordinates } = context.info;
-    const [x, , z] = context.mesh.toChunk([0, 0, 0]);
-    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'scanned statue', x * 977, z * 131));
+    const random = statueStream(context, 'scanned statue');
     if (!random.chance(scannedShare)) return undefined;
 
     const height = figureHeight[pose];
-    const fitting = scanIds.filter((id) => {
+    const fitting = (statueLookOf(context).scans ?? scanIds).filter((id) => {
         if (scans[id].kind !== kind) return false;
 
         const [min, max] = scanBounds(id);
@@ -214,10 +212,14 @@ const scanInPlaceOf = (
     return { id, scale: height / scanBounds(id)[1][1], vision: scanVisionOf(random, id, context.fraying) };
 };
 
+const drawScanInPlace = (mesh: MeshBatcher, material: MaterialKey, { id, scale, vision }: ScanInPlace): void =>
+    mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale } }, () => drawScan(mesh, material, id, vision), 0);
+
 /**
- * A plinth with a statue of a person on it, `scale` times life size: a carved figure in `pose`, or now and
- * then, where the figure would be plain, a sculpture scanned in a museum that stands as tall
- * (`design/scans.ts`). Statues standing together may murmur like a crowd far off (`design/samples.ts`).
+ * A plinth with a statue of a person on it, `scale` times life size: a figure in `pose`, carved in the manner of
+ * the place it stands in (`design/statueLooks.ts`). Where that is plain, a sculpture scanned in a museum
+ * (`design/scans.ts`) often stands there instead, as tall. Statues standing together may murmur like a crowd far
+ * off (`design/samples.ts`).
  */
 export const addStatue = (
     context: ChunkContext,
@@ -233,22 +235,29 @@ export const addStatue = (
         scale?: number;
         build?: FigureBuild;
         outfit?: FigureOutfit;
+        /** The manner it is carved in, in place of the room's. */
+        manner?: StatueManner;
     },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        const { plinths } = statueLookOf(context);
         const scale = options.scale ?? 1;
         const style = options.style ?? 'classical';
         const half = 0.38 * scale;
         // In a turned hall every statue is one of its few figures, and none of them murmurs.
         const turned = context.info.record.turned ? turnedStatueAt(context, placement) : undefined;
-        const scanned =
+        const manner =
             style === 'classical' && !options.decay && !options.outfit
-                ? scanInPlaceOf(context, options.pose, 0.38)
+                ? (options.manner ?? mannerFor(context, options.pose))
                 : undefined;
+        const scanned = manner === 'plain' ? scanInPlaceOf(context, options.pose, 0.38) : undefined;
         const build = options.build ?? random.pick(['slight', 'average', 'average', 'broad'] as const);
-        const outfit = options.outfit ?? (style === 'classical' ? figureOutfit(random, options.pose, 0.35) : {});
-        const plinthStyle = options.plinthStyle ?? random.weighted({ moulded: 3, plain: 1.5, stepped: 1, round: 1 });
+        const drawn = options.outfit ?? (style === 'classical' ? figureOutfit(random, options.pose, 0.35) : {});
+        const outfit = (manner === 'plain' && localOutfit(context, options.pose)) || drawn;
+        const plinthStyle =
+            options.plinthStyle ??
+            random.weighted<PlinthStyle>(plinths ?? { moulded: 3, plain: 1.5, stepped: 1, round: 1 });
         // Now and then the plinth has settled, and the whole piece stands a hair out of true.
         const settled = options.plinth && random.chance(0.3) ? 0.035 : 0;
         const pose = { pitch: random.range(-settled, settled), roll: random.range(-settled, settled) };
@@ -261,20 +270,14 @@ export const addStatue = (
                 mesh.withFrame(
                     { position: [0, 0], turns: 0, pose: { scale } },
                     () => {
-                        if (turned) {
-                            drawTurnedFigure(context, turned);
-                            return;
+                        if (turned) drawTurnedFigure(context, turned);
+                        else if (scanned) drawScanInPlace(mesh, options.material, scanned);
+                        else if (manner && manner !== 'plain')
+                            drawMannered(mesh, options.pose, options.material, manner, { settled: settledIn(context) });
+                        else {
+                            drawFigure(mesh, options.pose, options.material, style, options.decay, build);
+                            drawOutfit(mesh, options.material, options.pose, outfit);
                         }
-                        if (scanned) {
-                            mesh.withFrame(
-                                { position: [0, 0], turns: 0, pose: { scale: scanned.scale } },
-                                () => drawScan(mesh, options.material, scanned.id, scanned.vision),
-                                0,
-                            );
-                            return;
-                        }
-                        drawFigure(mesh, options.pose, options.material, style, options.decay, build);
-                        drawOutfit(mesh, options.material, options.pose, outfit);
                     },
                     top,
                 );

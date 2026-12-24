@@ -6,7 +6,7 @@ import { type ArchetypeId, archetypes } from '../archetypes';
 
 /** Rooms of `id` as the game dresses them, a few per seed. */
 const dressedRooms = (id: ArchetypeId): ChunkContext[] =>
-    [1, 2, 3, 4, 5, 6].flatMap((seed) => {
+    Array.from({ length: 12 }, (_, index) => index + 1).flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
         return [0, 1, 2].map((index) => {
             const context = new ChunkContext(layout.commitInfo({ x: 3 + index * 2, z: 1 }));

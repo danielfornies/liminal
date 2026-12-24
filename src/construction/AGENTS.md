@@ -185,6 +185,9 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
 - `props/cubistFigures.ts`: people cut with a saw, all planes and sharp edges, a face seen from the front and the
   side at once. They are flat blocks, not sculptures, since surface nets round every edge. Draw them in
   `sawnStone`, whose grain is too faint to blur the planes.
+- `props/statueManners.ts`: the manners each place carves its people in, from hooded to stacked of blocks
+  (`design/AGENTS.md` § Each place's own statues). `drawMannered` draws one, and `addLocalFigure` stands a person of the
+  place in a room.
 - `ChunkContext.wallIn` does one room's walls out in a material of its own.
 
 What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn

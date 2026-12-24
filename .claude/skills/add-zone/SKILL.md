@@ -23,7 +23,7 @@ walking through. Read [`src/design/AGENTS.md`](../../../src/design/AGENTS.md) fi
    A new file is spread into `zones` in `zones/index.ts`.
 3. Run `pnpm type-check`. Every table that needs an entry fails by name. Today that is the door odds and
    style (`doors.ts`), the music it calls for (`zoneMusic` in `music.ts`), the odds of each mood
-   (`moodConfig.zones` in `moods.ts`), the level profile (`elevation.ts`), the art style (`artworks.ts`),
+   (`moodConfig.zones` in `moods.ts`), the level profile (`elevation.ts`), the statues (`statueLooks.ts`),
    the oddities' home (`oddities.ts`), the things left behind (`leftBehind.ts`) and the unease `pressure`
    (`unease.ts`). Fill each from the nearest relative, then adjust.
 4. The optional tables are not caught by `tsc`, so walk them by hand: the room dressing and fans
