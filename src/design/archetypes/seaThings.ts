@@ -90,7 +90,7 @@ const boulder = (radius: Vec2, depth: Vec2, odds: number): Thing => ({
  * A shark or a ray cast in bronze or cut in stone, toppled off whatever it stood on long ago and half gone into the bed.
  */
 const stoneSwimmer: Thing = {
-    radius: 3.4,
+    radius: 4.2,
     depth: [4.5, 17],
     odds: 1.1,
     lay: (context, position) => {
@@ -170,7 +170,7 @@ const shipRibs = (depth: Vec2, odds: number): Thing => ({
 });
 
 const ironWreck: Thing = {
-    radius: 5.4,
+    radius: 5.9,
     depth: [2, 17],
     odds: 1.1,
     lay: (context, at) => addIronWreck(context, settled(context, at, 0.05, 0.4), context.random.range(9, 11.5)),

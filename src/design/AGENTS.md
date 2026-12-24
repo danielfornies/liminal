@@ -274,7 +274,7 @@ thin metal strip marks where one floor ends.
 One side of the walk, the same all its length, is a coast (`coastBays.ts`). In bays the sea comes up to the band's own
 rooms, whatever they are, and between them headlands hold it off. Beyond the shore there is nothing but sea.
 
-- **Which worlds have one.** Those planned by journey edition 8 (`coast` in `journeyEditions`) or later. Older worlds
+- **Which worlds have one.** Those planned by journey edition 10 (`coast` in `journeyEditions`) or later. Older worlds
   never gain a sea, and the curated world has one only where its plan says so.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in

@@ -147,10 +147,12 @@ describe('rooms on a border', () => {
     });
 
     test('often suit what they border, and are of many kinds', () => {
-        const suited = infos.filter(({ record, edges }) =>
+        // A room is only drawn towards its neighbours, so it takes several walks to show.
+        const met = [...infos, ...[5, 77, 901].flatMap((seed) => borders(seed, 60))];
+        const suited = met.filter(({ record, edges }) =>
             sides.some((side) => zonesSuiting(record.archetype).includes(edges[side].neighbor.zone)),
         );
-        expect(suited.length / infos.length).toBeGreaterThan(meetingConfig.share * 0.4);
+        expect(suited.length / met.length).toBeGreaterThan(meetingConfig.share * 0.4);
         expect(new Set(suited.map(({ record }) => record.archetype)).size).toBeGreaterThan(12);
     });
 });

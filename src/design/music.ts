@@ -196,7 +196,18 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['menacing', 'eerie', 'creepy'],
     },
     reflect: {
-        zones: ['poolrooms', 'spa', 'palace', 'nightPools', 'sauna', 'celestial', 'skyway', 'bedroom', 'gallery'],
+        zones: [
+            'sea',
+            'poolrooms',
+            'spa',
+            'palace',
+            'nightPools',
+            'sauna',
+            'celestial',
+            'skyway',
+            'bedroom',
+            'gallery',
+        ],
         moods: ['dreamy', 'serene', 'melancholy'],
     },
     solar1: {
@@ -204,7 +215,18 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['hopeful', 'solitary'],
     },
     'artemis-iii': {
-        zones: ['nightPools', 'street', 'field', 'backyards', 'cornfield', 'cemetery', 'arcade', 'megablock', 'winter'],
+        zones: [
+            'sea',
+            'nightPools',
+            'street',
+            'field',
+            'backyards',
+            'cornfield',
+            'cemetery',
+            'arcade',
+            'megablock',
+            'winter',
+        ],
         moods: ['solitary', 'lonely'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
@@ -223,7 +245,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'hopeful', 'dreamy'],
     },
     'cathedral-ii': {
-        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter'],
+        zones: ['sea', 'palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter'],
         moods: ['dreamy', 'melancholy', 'solitary'],
     },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
@@ -256,11 +278,11 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['hopeful', 'curious', 'solitary'],
     },
     'she-saw-swell': {
-        zones: ['amberHalls', 'cathedral', 'skyway', 'nightPools', 'megablock', 'megastructure', 'winter'],
+        zones: ['sea', 'amberHalls', 'cathedral', 'skyway', 'nightPools', 'megablock', 'megastructure', 'winter'],
         moods: ['dreamy', 'solitary', 'melancholy'],
     },
     'she-saw-ebb': {
-        zones: ['street', 'megablock', 'cemetery', 'ghostPark', 'hotel', 'winter', 'gasworks'],
+        zones: ['sea', 'street', 'megablock', 'cemetery', 'ghostPark', 'hotel', 'winter', 'gasworks'],
         moods: ['melancholy', 'lonely'],
     },
     'she-saw-afterglow': {
@@ -269,6 +291,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'she-saw-deep': {
         zones: [
+            'sea',
             'cave',
             'catacombs',
             'nightPools',
@@ -284,11 +307,12 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['eerie', 'menacing', 'creepy'],
     },
     'the-breeze-above-the-horizon': {
-        zones: ['field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter'],
+        zones: ['sea', 'field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter'],
         moods: ['hopeful', 'serene', 'solitary'],
     },
     'the-end-of-summer': {
         zones: [
+            'sea',
             'field',
             'downs',
             'backyards',
@@ -305,6 +329,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'the-void': {
         zones: [
+            'sea',
             'brutalist',
             'nightPools',
             'megastructure',

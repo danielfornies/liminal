@@ -94,6 +94,7 @@ import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
+import type { ArchetypeId } from './archetypes';
 import { claimFreeSpot, type FreeSpotOptions, randomTurns, turnsToward } from './archetypes/recipes';
 import {
     addArtwork,
@@ -1882,6 +1883,9 @@ const tryOddities = (
     }
 };
 
+/** Rooms nothing strange is let into: the way out, and the abyss, whose floor nobody ever sees. */
+const keptPlain: ReadonlySet<ArchetypeId> = new Set(['exitDoor', 'seaAbyss']);
+
 /**
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
@@ -1891,8 +1895,7 @@ const tryOddities = (
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
-    const kept = record.archetype === 'exitDoor' || context.isHome;
-    if (kept || (coordinates.x === 0 && coordinates.z === 0)) return [];
+    if (keptPlain.has(record.archetype) || context.isHome || (coordinates.x === 0 && coordinates.z === 0)) return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;

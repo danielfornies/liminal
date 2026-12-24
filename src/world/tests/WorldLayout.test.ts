@@ -216,6 +216,9 @@ describe('the exit', () => {
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
                     if (reached.has(chunkKey(neighbor)) || layout.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+                    // The coast alone lies open, and the sea off it goes on for ever.
+                    if (layout.isSea(neighbor)) continue;
+
                     const isInside = placeOf(plan, neighbor) || layout.chunk(neighbor).zone === 'bedroom';
                     expect(isInside, `seed ${seed}: ${chunkKey(neighbor)} lies outside`).toBeTruthy();
                     reached.add(chunkKey(neighbor));
