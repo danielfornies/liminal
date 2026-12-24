@@ -17,7 +17,7 @@ recorded too (§ The player's body).
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
-| `wolfVoice.ts` | The wolf that hunts: its growl, the grind of it stopping, its tread and its snarl |
+| `wolfVoice.ts` | The wolf that hunts: its growl, the grind of it stopping and its snarl |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `TitleMusic.ts` | The quiet passage under the title card |

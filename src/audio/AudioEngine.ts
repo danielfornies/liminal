@@ -506,11 +506,6 @@ export class AudioEngine {
         this.wolf?.growl(heard);
     }
 
-    /** A paw of the wolf coming down, heard from where it stands, `at`. */
-    wolfTread(at: Heard): void {
-        this.wolf?.tread(at);
-    }
-
     /** The wolf leaping at the player from `at`, its snarl cut off dead after `seconds`. */
     maul(at: Heard, seconds: number): void {
         this.wolf?.maul(at, seconds);
