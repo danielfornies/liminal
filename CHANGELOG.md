@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:51
+
+- There is a new kind of place: the works. Presses slam down on glowing steel, pistons as thick as trees rise and fall out of step, gears taller than you turn in the walls, and robot arms swing about over lines that make nothing.
+- Its warehouses run on without end, with racks lost in the dark overhead. Other halls have floors that have fallen in, switchgear that spits blue arcs, a dead control room, and towers of red pods with someone asleep in each.
+- Outside are the burning yards, under a filthy sky. Chimneys pour out thick smoke, flares throw fire into the air, and between them stand pylons, tank farms, pits of poison, heaps of wrecked cars and a reactor with its roof blown off.
+- Cables hang from everything to everything, and you can hear the machines before you see them.
+- You may wander into the works from the megastructure, the concrete halls, the service corridors, the sewers and other places near them. To go straight there, choose the Iron Lung dream on the title card.
+
 ## 24 December 2026, 02:49
 
 - Some cabins have a real door now. Shut it behind you and the wind drops, the fog stays outside and nothing uneasy can reach you. There are log cabins in the snow and the forest, stone bothies in the fields and white adobe rooms in the desert.
