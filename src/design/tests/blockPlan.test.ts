@@ -45,13 +45,15 @@ test('builds a plaza on one floor, all four quarters of it, in the middle of the
     const seed = 7;
     const around = ({ x, z }: ChunkCoordinates) =>
         Array.from({ length: 49 }, (_, index) => ({ x: x + (index % 7) - 3, z: z + Math.floor(index / 7) - 3 }));
+    const layout = new WorldLayout(seed, emptySave());
     const middle = Array.from({ length: 1600 }, (_, index) => ({
         x: ((index % 40) - 20) * 6,
         z: (Math.floor(index / 40) - 20) * 6,
-    })).find((chunk) => around(chunk).every((each) => districtOf(seed, each).zone === 'megablock'));
+    })).find((chunk) =>
+        around(chunk).every((each) => districtOf(seed, each).zone === 'megablock' && !layout.isSea(each)),
+    );
     if (!middle) throw new Error('no neon rain');
 
-    const layout = new WorldLayout(seed, emptySave());
     const near = around(middle);
     const quarters = near.flatMap((chunk) => {
         const plaza = plazaAt(seed, chunk);

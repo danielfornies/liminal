@@ -92,6 +92,8 @@ const coverConfig = {
     edgeReach: 3,
     /** Keeps cover off a walled side, beyond its own reach, so no blade pokes through the wall. */
     wallMargin: 0.3,
+    /** How far over the sea, in metres, the first thing grows. */
+    tideMargin: 1.5,
     /** Metres across a drift of grass and the bare patch beside it. */
     driftMeters: 7,
     /** How tall a sward grows, as a share of the tufts of its ground. */
@@ -149,6 +151,15 @@ const isOpenGround = (context: ChunkContext, point: Vec2, radius: number): boole
         placement.isFree(rect, { borderMargin: 0, ignoreOpenEdges: true }) &&
         context.isClear(rect) &&
         !context.isKeptClear(point, radius)
+    );
+};
+
+/** Whether the sea comes over the ground at a point, or near enough for its salt to keep it bare. */
+const isWashed = (context: ChunkContext, point: Vec2): boolean => {
+    const { seaLevel, record } = context.info;
+    return (
+        seaLevel !== undefined &&
+        (record.elevation ?? 0) + context.groundHeight(point) < seaLevel + coverConfig.tideMargin
     );
 };
 
@@ -224,6 +235,8 @@ export const coverGround = (context: ChunkContext): void => {
         for (let column = 0; column < steps; column++) {
             const point: Vec2 = [(column + random.next()) * spacing, (row + random.next()) * spacing];
             const roll = random.next();
+            if (isWashed(context, point)) continue;
+
             const soil = soilAt(context.terrain, point) ?? own;
             const growth = growths[soil];
             if (!growth || !isOpenGround(context, point, 0.15)) continue;

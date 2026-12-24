@@ -16,6 +16,7 @@ import { northZones } from './north';
 import { officeZones } from './offices';
 import { outdoorZones } from './outdoors';
 import { sacredZones } from './sacred';
+import { seaZones } from './sea';
 import { storeZones } from './stores';
 import { underworldZones } from './underworld';
 import { wildZones } from './wilds';
@@ -41,4 +42,5 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...learningZones,
     ...artZones,
     ...industryZones,
+    ...seaZones,
 };

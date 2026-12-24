@@ -130,6 +130,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     backyards: { brightness: 0.45, depth: 0.5, motion: 0.2, intensity: 0.3, texture: 0.55 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
+    sea: { brightness: 0.35, depth: 0.85, motion: 0.15, intensity: 0.4, texture: 0.6 },
     winter: { brightness: 0.4, depth: 0.7, motion: 0.12, intensity: 0.45, texture: 0.7 },
     works: { brightness: 0.05, depth: 1, motion: 0.7, intensity: 1, texture: 0.75 },
     gasworks: { brightness: 0.1, depth: 0.95, motion: 0.4, intensity: 0.85, texture: 0.85 },

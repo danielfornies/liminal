@@ -294,6 +294,13 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'tufts', tuft: 'grassTuft', odds: 0.6 },
         left('log', 'stump', 'fern', 'toadstools', 'boughs'),
     ],
+    // Sand on the wind, and wet.
+    sea: [
+        { ...drifted('beachSandFringe'), odds: 4 },
+        { by: 'tracks', print: 'beachSand', odds: 2 },
+        { by: 'puddles', odds: 3 },
+        left('stones', 'log'),
+    ],
     // Snow blown in over the sill and trodden further, frost still lying on it.
     winter: [
         { ...drifted('winterSnowFringe'), odds: 4.5 },

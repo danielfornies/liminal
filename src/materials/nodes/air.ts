@@ -27,6 +27,7 @@ import { groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rend
 import type { SharedUniforms } from '../sharedUniforms';
 import { leftByDark } from './followingDark';
 import { namedLoop } from './namedLoop';
+import { seaOver, throughSea, underSeaOr } from './sea';
 
 export const luminance = vec3(0.2126, 0.7152, 0.0722);
 
@@ -99,6 +100,16 @@ export const atmosphereLayer = (
     })();
 };
 
+/** How many metres of sea lie over a world point: 0 out of the water, and anywhere that is not the sea's. */
+export const seaDepthAt = (shared: SharedUniforms, position: Node<'vec3'>): Node<'float'> =>
+    Fn(() => {
+        const depth = float(0).toVar();
+        If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(shared.u_sea.x)), () => {
+            depth.assign(seaOver(shared, position.y, airChannel(shared, position.xz, channels.sea)));
+        });
+        return depth;
+    })();
+
 /** How thick the rain hangs at a world point, for the drops that ring puddles and pools. */
 export const rainAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
     const { layer, component } = gpuChannel(particleChannels.rain);
@@ -130,6 +141,30 @@ export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node
  */
 const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
 
+/** The glow of the lamps round a point in the sea, out as far as the light field is read. */
+const lampsInSea = (shared: SharedUniforms, point: Node<'vec3'>): Node<'vec3'> => {
+    const near = smoothstep(40, 64, length(point.sub(cameraPosition))).oneMinus();
+    return sampleLightField(shared, point).rgb.mul(0.09).mul(near);
+};
+
+/**
+ * What lies between the eye and `position`: the haze of the places the look crosses, or, for an eye under it, the sea.
+ * What `shinesInTheDark` keeps its light in the dark that follows.
+ */
+export const applyAtmosphericFog = (
+    shared: SharedUniforms,
+    color: Node<'vec3'>,
+    position: Node<'vec3'>,
+    shinesInTheDark = false,
+): Node<'vec3'> => {
+    const left = () => (shinesInTheDark ? 1 : leftByDark(shared, position.xz));
+    return underSeaOr(
+        shared,
+        () => throughSea(shared, color, position, (point) => lampsInSea(shared, point)).mul(left()),
+        () => throughAir(shared, color, position, left()),
+    );
+};
+
 /**
  * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
  * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
@@ -137,11 +172,11 @@ const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
  * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one. Low over
  * the ground it lies thicker, and lamps glow into it. The dark that follows takes the light of both.
  */
-export const applyAtmosphericFog = (
+const throughAir = (
     shared: SharedUniforms,
     color: Node<'vec3'>,
     position: Node<'vec3'>,
-    shinesInTheDark = false,
+    left: Node<'float'> | number,
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
     const rayLength = length(ray).toVar();
@@ -177,6 +212,5 @@ export const applyAtmosphericFog = (
         );
         transmittance.assign(remaining);
     });
-    const left = shinesInTheDark ? 1 : leftByDark(shared, position.xz);
     return color.mul(transmittance).mul(left).add(scattered);
 };

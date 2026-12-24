@@ -350,6 +350,7 @@ export const weatherConfig = {
         skyway: { clear: 7, mist: 1 },
         // Over hell on earth a storm is nearly always rolling in the cloud below, never breaking over the ways.
         fallenSky: { distantStorm: 6, gale: 1, clear: 0.5 },
+        sea: { overcast: 2.5, fog: 1.6, drizzle: 1.4, rain: 1.2, gale: 1.6, distantStorm: 2, clear: 1.6, storm: 0.8 },
         // Snow more often than not, a blizzard to be sat out, and the nights in between hard and clear.
         winter: { snowfall: 3, blizzard: 1.8, northernLights: 2.2, clear: 1.6, overcast: 1.4, gale: 1.4, fog: 1 },
         // Smog that never lifts, and rain that comes down black.

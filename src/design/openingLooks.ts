@@ -60,6 +60,7 @@ const openings = {
     desert: { style: 'stone', casing: 'sandstone', frames: ['sandstone'] },
     furnitureStore: { style: 'steel', casing: 'frame', frames: ['frame', 'metalPaint'] },
     forest: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
+    sea: { style: 'timber', casing: 'bleachedWood', frames: ['bleachedWood', 'plankOld'] },
     winter: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     works: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
     gasworks: { style: 'steel', casing: 'metalRust', frames: ['metalRust'] },

@@ -47,7 +47,16 @@ export type GroundInfo = {
     soils: Soils;
     /** The edges that end at the chunk's corners from outside it, for what is raised along them to run on past. */
     corners: readonly CornerEdge[];
+    /** How the ground goes down into the sea, near one. */
+    coast?: CoastGround;
 };
+
+/**
+ * The coast round a chunk (`design/coastLand.ts`): how far `offshore` the points of the coast's lattice lie, in
+ * metres, from a chunk before it to a chunk past it, row by row from the north-west; how `wild` the land is at the
+ * corners of those chunks, from 0 beside buildings to 1 beside open land; and the `level` of the sea.
+ */
+export type CoastGround = { level: number; offshore: readonly number[]; wild: readonly number[] };
 
 /** An edge beyond a chunk that ends at one of its corners: its length in world metres and the chunks either side. */
 export type CornerEdge = {
@@ -80,6 +89,8 @@ export type ChunkInfo = {
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */
     ground?: GroundInfo;
+    /** The world height of the sea, for the sea's own chunks. */
+    seaLevel?: number;
     worldSeed: number;
     /**
      * The side the way on to the exit leaves by, for whatever points somewhere. None in a dead end, in a
@@ -115,6 +126,8 @@ export type ChunkContents = {
     elevation: number;
     /** World height of the open ground at a world point inside the chunk; the elevation on a flat floor. */
     ground: (position: Vec2) => number;
+    /** The world height of the sea that lies over the chunk's ground, where it is lower. */
+    seaLevel?: number;
     /** Where the player starts, at world height `height`. */
     spawn?: Spawn & { height: number };
     /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */

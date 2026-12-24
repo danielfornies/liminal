@@ -10,7 +10,10 @@ import {
     diffuseColor,
     diffuseContribution,
     dot,
+    exp,
+    Fn,
     faceDirection,
+    float,
     getRoughness,
     If,
     length,
@@ -69,7 +72,7 @@ import { windGustAt } from '../rendering/weather/wind';
 import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
-import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField } from './nodes/air';
+import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField, seaDepthAt } from './nodes/air';
 import { bedroomBeyond } from './nodes/bedroomBeyond';
 import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
@@ -80,6 +83,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
+import { daylightLeft, seaSoaked } from './nodes/sea';
 import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
@@ -124,9 +128,16 @@ const roomSheenStrength = 1.5;
 
 /**
  * Where a surface takes its air and its lamps from, read once for all its lights: `point`, a little off it towards
- * the room it faces, how `open` that is to the sky, and the height of the `storey` it stands on.
+ * the room it faces, how `open` that is to the sky, the height of the `storey` it stands on, how many metres of sea lie
+ * over it (`drowned`), and how much of the daylight they let through.
  */
-type Place = { point: Node<'vec2'>; open: Node<'float'>; storey: Node<'float'> };
+type Place = {
+    point: Node<'vec2'>;
+    open: Node<'float'>;
+    storey: Node<'float'>;
+    drowned: Node<'float'>;
+    daylight: Node<'vec3'>;
+};
 
 class SurfaceLightingModel extends PhysicalLightingModel {
     private place: Place | null = null;
@@ -143,10 +154,13 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 
     start(builder: NodeBuilder): void {
         const point = positionWorld.xz.add(normalWorld.xz.mul(0.6)).toVar();
+        const drowned = seaDepthAt(this.shared, positionWorld).toVar();
         this.place = {
             point,
             open: openAt(this.shared, point).toVar(),
             storey: storeyOf(this.shared, positionWorld, normalWorld).toVar(),
+            drowned,
+            daylight: daylightLeft(drowned).toVar(),
         };
         // three.js gathers every light from here.
         super.start(builder);
@@ -160,8 +174,10 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     direct(input: LightingModelDirectInput, builder: NodeBuilder): void {
         const { lightNode } = input;
         if (lightNode instanceof DirectionalLightNode && lightNode.light instanceof DirectionalLight) {
-            const { point, open } = this.ownPlace;
-            const airSun = atmosphereLayer(this.shared, point, 2, open).rgb;
+            const { point, open, drowned, daylight } = this.ownPlace;
+            const airSun = atmosphereLayer(this.shared, point, 2, open)
+                .rgb.mul(daylight)
+                .mul(sunGathered(this.shared, positionWorld, drowned));
             // Never within an `If`: the first light works out what three.js shares with all the others.
             this.shine({ ...input, lightColor: colourOf(input).mul(airSun) }, builder);
             return;
@@ -216,12 +232,12 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
-        const { point, open } = this.ownPlace;
+        const { point, open, daylight } = this.ownPlace;
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
-        irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)));
-        iblIrradiance.mulAssign(airSky.a);
-        radiance.mulAssign(airSky.a);
+        irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)).mul(daylight));
+        iblIrradiance.mulAssign(daylight.mul(airSky.a));
+        radiance.mulAssign(daylight.mul(airSky.a));
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
         const field = sampleLightField(shared, positionWorld.add(normalWorld.mul(0.6))).toVar();
         irradiance.assign(
@@ -252,6 +268,21 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         super.indirect(builder);
     }
 }
+
+/**
+ * How the swell overhead gathers the sun on what lies `drowned` metres under the sea, about 1: a bright network that
+ * wanders over the shallows and has gone soft ten metres down.
+ */
+const sunGathered = (shared: SharedUniforms, position: Node<'vec3'>, drowned: Node<'float'>): Node<'float'> =>
+    Fn(() => {
+        const gathered = float(1).toVar();
+        If(drowned.greaterThan(0.02), () => {
+            const network = causticPattern(position.xz.mul(0.21), shared.u_time.mul(0.5));
+            const strength = smoothstep(0.02, 0.8, drowned).mul(exp(drowned.mul(-0.16)));
+            gathered.assign(mix(1, network.mul(2.6).add(0.35), strength));
+        });
+        return gathered;
+    })();
 
 /** Tileable caustics' strength and the height of the water over the floor they lie under. */
 type Caustics = { intensity: Node<'float'>; waterLevel: Node<'float'> };
@@ -507,12 +538,23 @@ class Surface {
                       normal: wet.normal.toVar(),
                       hold: spec.snow ?? 'lies',
                   });
-        const finishedRoughness = (snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness).toVar();
+        const soaked = Fn(() => {
+            const amount = float(0).toVar();
+            If(shared.u_sea.y.greaterThan(0).and(positionWorld.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+                amount.assign(seaSoaked(shared, positionWorld, airChannel(shared, positionWorld.xz, channels.sea)));
+            });
+            return amount;
+        })().toVar();
+        const dryRoughness = snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness;
+        const finishedRoughness = mix(dryRoughness, min(dryRoughness, 0.46), soaked).toVar();
         const stained =
             grain.patch && this.patches
                 ? mix(diffuseColor.rgb, this.patches.color, grain.patch.mul(this.patches.amount))
                 : diffuseColor.rgb;
-        const own = stained.mul(grain.tint).mul(wet.tint);
+        const own = stained
+            .mul(grain.tint)
+            .mul(wet.tint)
+            .mul(mix(1, 0.5, soaked));
         diffuseColor.assign(vec4(snow ? mix(own, snow.color, snow.amount) : own, diffuseColor.a));
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));

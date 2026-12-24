@@ -199,6 +199,7 @@ export const sacredZones = {
         footsteps: 'grass',
         soundscape: { beds: { wind: 0.6, rain: 0.6, drone: 0.25 }, reverb: 0.08, eventsPerMinute: 1.2 },
         atmosphere: {
+            hours: true,
             fog: { color: '#4a5058', densityPerMeter: 0.05 },
             sky: { zenithColor: '#1e2230', stars: 0.15, clouds: 0.8 },
             hemisphere: { skyColor: '#7a8494', groundColor: '#22261e', intensity: 0.5 },

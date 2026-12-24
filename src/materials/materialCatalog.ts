@@ -22,6 +22,7 @@ import { overgrowthMaterials } from './catalog/overgrowthMaterials';
 import { rockMaterials } from './catalog/rockMaterials';
 import { sacredMaterials } from './catalog/sacredMaterials';
 import { schoolMaterials } from './catalog/schoolMaterials';
+import { seaMaterials } from './catalog/seaMaterials';
 import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
 import { wallMaterials } from './catalog/wallMaterials';
@@ -57,6 +58,7 @@ export const materialCatalog = {
     ...wallMaterials,
     ...winterMaterials,
     ...industryMaterials,
+    ...seaMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

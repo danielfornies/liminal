@@ -432,6 +432,11 @@ export class AudioEngine {
         this.wading?.update(state);
     }
 
+    /** Something vast goes by, far down in the sea. */
+    groan(): void {
+        this.wading?.groan(1);
+    }
+
     /** A door at `at` being used. */
     door(style: DoorStyle, motion: DoorMotion, kind: DoorDeed, at: DoorPlacement, seconds: number): void {
         const { context, noise } = this;

@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 
 /** How water slows, holds up and jostles a body in it. */
 const wading = {
@@ -17,6 +17,10 @@ const wading = {
     buoyancy: 0.6,
     sinkingDrag: 5,
     submerged: 0.7,
+    /** Right under the water the stride lengthens again, to this speed factor, between these depths. */
+    under: { pace: 0.62, from: 1.6, to: 2.8 },
+    /** Down where the sea drops away the water grows heavy: between these depths, a step further down stops coming. */
+    abyss: { from: 14.6, to: 16.8 },
 } as const;
 
 /** How much hold water `depth` metres deep has over the stride, from 0 (dry) to 1 (waist-deep). */
@@ -24,9 +28,15 @@ export const holdOfWater = (depth: number): number => clamp(depth / wading.waist
 
 /** The speed factor of a body in water `depth` metres deep, `onSteps` if it climbs or descends a pool's steps. */
 export const wadingPace = (depth: number, onSteps: boolean): number => {
-    const pace = 1 / (1 + wading.dragPerMeter * clamp(depth, 0, wading.deepest));
+    const { under } = wading;
+    const wadingDeep = 1 / (1 + wading.dragPerMeter * clamp(depth, 0, wading.deepest));
+    const pace = lerp(wadingDeep, under.pace, smoothstep(under.from, under.to, depth));
     return onSteps ? Math.max(pace, wading.stepsPace) : pace;
 };
+
+/** What is left of a step that leads from water `depth` metres deep to where it is `ahead`: all of it, short of the abyss. */
+export const abyssPace = (depth: number, ahead: number): number =>
+    ahead <= depth ? 1 : 1 - smoothstep(wading.abyss.from, wading.abyss.to, ahead);
 
 /** How the speed swells and ebbs over a `stride` (its phase, a footfall at each multiple of pi): 1 on average. */
 export const wadingSurge = (depth: number, stride: number): number =>

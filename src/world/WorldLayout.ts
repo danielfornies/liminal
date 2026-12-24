@@ -12,6 +12,8 @@ import {
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
+import { type Coast, layCoast, middleOf, previewCoast } from '../design/coast';
+import { coastConfig, coastLand, coastSpan, waterlineOf } from '../design/coastLand';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -31,6 +33,7 @@ import {
     plannedHallways,
 } from '../design/hallways';
 import {
+    bandHeading,
     endsInWonder,
     familyOddsAt,
     forwardness,
@@ -53,6 +56,7 @@ import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { returnsAt } from '../design/returning';
+import { finishOfShore, shoreOf, shoreStyles } from '../design/shores';
 import { bridgesLines, isSkyway, skyFeet, skyLineConfig, skyWaysFrom } from '../design/skyLines';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -71,13 +75,14 @@ import {
     zonePairKey,
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import { clamp, toCentimetres } from '../shared/math';
+import { clamp, lerp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type {
     ChunkEdge,
     ChunkInfo,
+    CoastGround,
     CornerAmplitudes,
     CornerEdge,
     GroundAnchor,
@@ -102,6 +107,7 @@ import {
     type ZoneId,
     zoneIds,
 } from '../types/world';
+import type { ZoneDefinition } from '../types/zones';
 import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import { pocketsOf } from './pockets';
 import { planVersion, savedDream, type WorldSave } from './worldSave';
@@ -183,6 +189,22 @@ const offsetsWithin = (least: number, most: number): readonly Vec2[] => {
         .sort((a, b) => rooms(a) - rooms(b));
 };
 
+/**
+ * Where the band meets the sea. A floor opens onto the shore from `driest` metres over the water to `highest`, best
+ * of all at `drop`. `edges` is how a built place does, under a roof or a sky; open land always runs on down to it.
+ * Rooms made for one shore are `ownRooms` times as likely there.
+ */
+const shoreConfig = {
+    driest: 0.6,
+    highest: 7,
+    drop: 2.4,
+    edges: {
+        indoor: { wide: 0.45, door: 0.3, wall: 0.25 },
+        outdoor: { open: 0.7, wide: 0.15, wall: 0.15 },
+    },
+    ownRooms: 3,
+} as const;
+
 /** The chunks a built chunk decides with it: itself, then every chunk within two rooms of it. */
 const decidedAround = offsetsWithin(0, 2);
 
@@ -243,6 +265,11 @@ export class WorldLayout {
      * it. Only an edit of a chunk's zone changes it, which forgets it all.
      */
     private readonly landOnBand = new Map<string, boolean>();
+    /** Where the sea lies, once asked for; null where the world has none. */
+    private laidCoast?: Coast | null;
+    /** The sea's level in each bay as the rules have it, and how wild the land is at each corner of a chunk by it. */
+    private readonly seaLevels = new Map<number, number>();
+    private readonly wildness = new Map<string, number>();
     /**
      * The edition of the journey rules this world is laid by: the one its save names; the first for worlds
      * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
@@ -403,8 +430,9 @@ export class WorldLayout {
                     const neighbor = neighborOf(chunk, side);
                     const edge = edgeKey(chunk, side);
                     const far = Math.max(Math.abs(neighbor.x - from.x), Math.abs(neighbor.z - from.z)) > reach;
-                    if (far || seen.has(chunkKey(neighbor)) || shut.has(edge) || this.edge(edge).kind === 'wall')
-                        continue;
+                    if (far || seen.has(chunkKey(neighbor)) || shut.has(edge) || this.isSea(neighbor)) continue;
+                    if (this.edge(edge).kind === 'wall') continue;
+
                     seen.add(chunkKey(neighbor));
                     queue.push(neighbor);
                 }
@@ -432,6 +460,11 @@ export class WorldLayout {
     dreamAhead(here: ChunkCoordinates): boolean {
         const plan = this.journey;
         const next = plan && this.save.journey ? nextStretch(this.seed) : undefined;
+        // Out on the coast, the walk goes by the room of the band inland.
+        if (plan && next && this.isSea(here)) {
+            const inland = this.coast?.inlandOf(here);
+            return !!inland && this.dreamAhead(inland);
+        }
         const place = plan && placeOf(plan, here);
         const { ahead, from } = dreamerConfig.choosing;
         if (!plan || !next || !place || place.along < next.border - ahead) return false;
@@ -475,7 +508,7 @@ export class WorldLayout {
             const chunks = chunksOfEdge(key);
             if (chunks.every((chunk) => ahead(chunk) && !this.isCommitted(chunk))) delete this.save.edges[key];
         }
-        this.landOnBand.clear();
+        this.forgetGround();
         this.planning = true;
         this.memo = { chunks: new Map(), elevations: new Map() };
         try {
@@ -486,7 +519,7 @@ export class WorldLayout {
             this.planning = false;
             this.memo = undefined;
         }
-        this.landOnBand.clear();
+        this.forgetGround();
     }
 
     /**
@@ -528,7 +561,8 @@ export class WorldLayout {
                     sides.flatMap((side) => {
                         const neighbor = neighborOf(chunk, side);
                         const key = chunkKey(neighbor);
-                        if (seen.has(key) || this.edge(edgeKey(chunk, side)).kind === 'wall') return [];
+                        if (seen.has(key) || this.isSea(neighbor)) return [];
+                        if (this.edge(edgeKey(chunk, side)).kind === 'wall') return [];
 
                         seen.add(key);
                         return [neighbor];
@@ -733,8 +767,8 @@ export class WorldLayout {
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
                     const key = chunkKey(neighbor);
-                    if (seen.has(key) || this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
-                    if (!mayGo(chunk, neighbor)) continue;
+                    if (seen.has(key) || this.isSea(neighbor)) continue;
+                    if (this.edge(edgeKey(chunk, side)).kind === 'wall' || !mayGo(chunk, neighbor)) continue;
 
                     seen.add(key);
                     queue.push({ chunk: neighbor, first: first ?? side });
@@ -777,6 +811,7 @@ export class WorldLayout {
             edges: this.edgesOf(coordinates),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
+            ...(record.zone === 'sea' ? { seaLevel: this.seaLevelBy(coordinates) } : {}),
             worldSeed: this.seed,
             stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
@@ -839,6 +874,7 @@ export class WorldLayout {
      * commonest theme the dream starts with.
      */
     private ruledZone(coordinates: ChunkCoordinates): ZoneId {
+        if (this.isSea(coordinates)) return 'sea';
         const plan = this.journey;
         const index = plan && placeOf(plan, coordinates)?.deadEnd;
         if (!plan || index === undefined) {
@@ -862,10 +898,7 @@ export class WorldLayout {
         if (landA && landB) {
             const lowest = Math.min(
                 ...Array.from({ length: 9 }, (_, index) =>
-                    landHeight(this.seed, [
-                        from[0] + ((to[0] - from[0]) * index) / 8,
-                        from[1] + ((to[1] - from[1]) * index) / 8,
-                    ]),
+                    this.landAt([from[0] + ((to[0] - from[0]) * index) / 8, from[1] + ((to[1] - from[1]) * index) / 8]),
                 ),
             );
             return { level: Math.floor((lowest - 0.4) * 100) / 100, raised: false };
@@ -874,8 +907,12 @@ export class WorldLayout {
         if (landA || landB) {
             const built = landA ? b : a;
             const floor = this.elevation(built);
-            const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+            const ground = this.landAt([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
             const rise = ground - floor;
+            const shore = landA ? a : b;
+            // No floor opens onto the shore that a high sea would come in over, and none climbs to it.
+            if (this.isSea(shore) && (rise > groundReach || floor < this.seaLevelBy(shore) + shoreConfig.driest))
+                return undefined;
             if (Math.abs(rise) <= groundReach) return { level: floor, raised: false };
             if (rise > 0 && rise <= maximumRise && this.climbs(built))
                 return { level: floor + Math.round(rise * 2) / 2, raised: true };
@@ -985,6 +1022,7 @@ export class WorldLayout {
             anchors,
             soils: this.soilsAround(coordinates),
             corners: this.cornerEdges(coordinates),
+            ...this.coastGround(coordinates),
         };
     }
 
@@ -1030,7 +1068,7 @@ export class WorldLayout {
                 ...(dz < 0 ? ['n' as const] : dz > 0 ? ['s' as const] : []),
             ];
             const reached = reachedBy(steps) || reachedBy([...steps].reverse());
-            return reached ? zones[this.zoneOf(chunk)].materials.floor : undefined;
+            return reached ? this.placeAt(chunk).materials.floor : undefined;
         });
     }
 
@@ -1099,7 +1137,7 @@ export class WorldLayout {
                 ...echoOf(dreamer),
                 ...(statue && isEstranged(statue) ? estrangedEcho(statue) : {}),
             };
-            this.landOnBand.clear();
+            this.forgetGround();
             for (const side of sides) {
                 const key = edgeKey(house, side);
                 if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
@@ -1127,7 +1165,7 @@ export class WorldLayout {
         save.chunks = {};
         save.edges = {};
         delete save.edits;
-        this.landOnBand.clear();
+        this.forgetGround();
         if (surroundings() !== before) delete save.player;
         save.curated = version;
         this.dirty = true;
@@ -1135,7 +1173,7 @@ export class WorldLayout {
 
     /** Forgets a chunk and its edges, and any edit of them: they come from the plan and the rules again. */
     reset(coordinates: ChunkCoordinates): void {
-        this.landOnBand.clear();
+        this.forgetGround();
         const chunk = chunkKey(coordinates);
         const edges = sides.map((side) => edgeKey(coordinates, side));
         delete this.save.chunks[chunk];
@@ -1146,6 +1184,248 @@ export class WorldLayout {
             edits.edges = edits.edges.filter((key) => !edges.includes(key));
         }
         this.dirty = true;
+    }
+
+    // ── the sea ───────────────────────────────────────────────────────────────
+
+    /** Where the sea lies: along the bays of the journey, over a preview of it, or nowhere. */
+    private get coast(): Coast | undefined {
+        if (this.laidCoast === undefined) {
+            const { archetype, zone } = this.overrides;
+            const { journey } = this;
+            if (archetype && archetypes[archetype].zone === 'sea') {
+                const [from, to] = archetypes[archetype].offshore ?? [0, 0];
+                this.laidCoast = previewCoast((from + to) / 2);
+            } else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
+            else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
+        }
+        return this.laidCoast ?? undefined;
+    }
+
+    /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
+    isSea(chunk: ChunkCoordinates): boolean {
+        return this.coast?.isSea(chunk) ?? false;
+    }
+
+    /** Whether the walk comes by the sea anywhere. */
+    get hasSea(): boolean {
+        return this.coast !== undefined;
+    }
+
+    /** The way the sun goes down, as a unit vector: over the sea, a little to one side, where the world has one. */
+    get sunsetWay(): Vec2 {
+        const lean = hashUnit(this.seed, 'hours', 'sunset') - 0.5;
+        const bays = this.journey?.bays;
+        const [x, z] = bays ? bandHeading(this.seed) : [1, 0];
+        const [out, turn] = bays
+            ? [[-z * bays.side, x * bays.side], lean * 0.8]
+            : [[0, 1], this.coast ? 0.25 : lean * 2 * Math.PI];
+        return [out[0] * Math.cos(turn) - out[1] * Math.sin(turn), out[0] * Math.sin(turn) + out[1] * Math.cos(turn)];
+    }
+
+    /** The world height of the sea nearest a chunk; none where the world has none. */
+    seaLevelNear(chunk: ChunkCoordinates): number | undefined {
+        return this.coast && this.seaLevelBy(chunk);
+    }
+
+    /** The world height of the open ground at a world point, going down into the sea on the coast. */
+    landAt(point: Vec2): number {
+        const natural = landHeight(this.seed, point);
+        const { coast } = this;
+        if (!coast) return natural;
+
+        const wild = this.wildnessAt(point);
+        const offshore = coast.offshoreAt(point);
+        if (wild === 1 && offshore <= coastConfig.bends) return natural;
+
+        const chunk = chunkAt(point[0], point[1], worldConfig.chunkSize);
+        return coastLand(natural, { offshore, wild, level: this.seaLevelBy(chunk) }, point);
+    }
+
+    /**
+     * How deep the sea is at a world point under a surface at `level`, in metres, below 0 on dry land and wherever the
+     * sea has no business to be, and how far `out` from the waterline the point lies.
+     */
+    seaAt(point: Vec2, level: number): { depth: number; out: number } {
+        const offshore = this.coast?.offshoreAt(point) ?? Number.NEGATIVE_INFINITY;
+        const wet = offshore > coastConfig.bends;
+        const land = lerp(level + coastConfig.backshore, landHeight(this.seed, point), this.wildnessAt(point));
+        return { depth: wet ? level - this.landAt(point) : -2, out: offshore - waterlineOf(land, level) };
+    }
+
+    /** How wild the land is at a world point, from 0 to 1: see {@link wildAt}. */
+    private wildnessAt([x, z]: Vec2): number {
+        const [u, v] = [x / worldConfig.chunkSize, z / worldConfig.chunkSize];
+        const chunk = { x: Math.floor(u), z: Math.floor(v) };
+        const [s, t] = [u - chunk.x, v - chunk.z];
+        const corner = (dx: number, dz: number) => this.wildAt(chunk.x + dx, chunk.z + dz);
+        return (corner(0, 0) * (1 - s) + corner(1, 0) * s) * (1 - t) + (corner(0, 1) * (1 - s) + corner(1, 1) * s) * t;
+    }
+
+    /** How wild the land is where four chunks meet: wholly where any of them is open land of the band or beyond it. */
+    private wildAt(x: number, z: number): number {
+        const key = `${x},${z}`;
+        let wild = this.wildness.get(key);
+        if (wild === undefined) {
+            const around = [-1, 0].flatMap((dx) => [-1, 0].map((dz) => ({ x: x + dx, z: z + dz })));
+            wild = around.some((chunk) => !this.isSea(chunk) && isLand(this.zoneOf(chunk))) ? 1 : 0;
+            this.wildness.set(key, wild);
+        }
+        return wild;
+    }
+
+    /** The coast round a chunk of open ground, for whoever builds it, where any of the sea is beside it. */
+    private coastGround({ x, z }: ChunkCoordinates): { coast?: CoastGround } {
+        const { coast } = this;
+        const near = coast && decidedAround.some(([dx, dz]) => coast.isSea({ x: x + dx, z: z + dz }));
+        if (!near) return {};
+
+        const size = worldConfig.chunkSize;
+        const grid = (count: number) =>
+            Array.from({ length: count * count }, (_, index): Vec2 => [index % count, Math.floor(index / count)]);
+        return {
+            coast: {
+                level: this.seaLevelBy({ x, z }),
+                offshore: grid(coastSpan).map(([i, j]) =>
+                    coast.offshoreAt([
+                        (x - 1) * size + i * coastConfig.lattice,
+                        (z - 1) * size + j * coastConfig.lattice,
+                    ]),
+                ),
+                wild: grid(4).map(([i, j]) => this.wildAt(x - 1 + i, z - 1 + j)),
+            },
+        };
+    }
+
+    /**
+     * The level of the sea in the bay a chunk lies by: as saved, or where it meets the most of the floors along the
+     * band there, a little below them. A preview's lies at 0.
+     */
+    private seaLevelBy(chunk: ChunkCoordinates): number {
+        const { coast, journey } = this;
+        if (!coast || !journey?.bays) return 0;
+
+        const bay = coast.bayOf(chunk);
+        const saved = this.save.seas?.[bay];
+        if (saved !== undefined) return saved;
+
+        let level = this.seaLevels.get(bay);
+        if (level === undefined) {
+            level = this.ruledSeaLevel(coast, journey, bay);
+            this.seaLevels.set(bay, level);
+        }
+        return level;
+    }
+
+    private ruledSeaLevel(coast: Coast, plan: JourneyPlan, bay: number): number {
+        const { driest, highest, drop } = shoreConfig;
+        const floors: number[] = [];
+        const stretch = plan.bays?.bays[bay];
+        for (const [key, place] of plan.places) {
+            if (!stretch || place.deadEnd !== undefined || place.along < stretch.from || place.along > stretch.to)
+                continue;
+
+            const [x, z] = key.split(',').map(Number);
+            const zone = this.zoneOf({ x, z });
+            if (isSkyway(zone)) continue;
+
+            for (const side of sides) {
+                const beyond = neighborOf({ x, z }, side);
+                if (!coast.isSea(beyond)) continue;
+
+                const [from, to] = edgeSegment({ x, z }, beyond);
+                floors.push(
+                    isLand(zone)
+                        ? landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2])
+                        : this.elevation({ x, z }),
+                );
+            }
+        }
+        const met = (level: number) =>
+            floors.reduce((sum, floor) => {
+                const over = floor - level;
+                return over < driest || over > highest ? sum : sum + 1 - Math.abs(over - drop) * 0.05;
+            }, 0);
+        const best = floors
+            .map((floor) => Math.round((floor - drop) * 10) / 10)
+            .reduce<number | undefined>(
+                (least, level) => (least === undefined || met(level) > met(least) ? level : least),
+                undefined,
+            );
+        return best ?? 0;
+    }
+
+    /** Saves the level of the sea by a chunk, as the first of it is built. */
+    private settleSea(chunk: ChunkCoordinates): void {
+        const { coast } = this;
+        if (!coast || !this.journey?.bays) return;
+
+        const bay = coast.bayOf(chunk);
+        if (this.save.seas?.[bay] !== undefined) return;
+
+        this.save.seas = { ...this.save.seas, [bay]: this.seaLevelBy(chunk) };
+        this.dirty = true;
+    }
+
+    /** What the edge between the sea and a neighbour is; undefined where neither side of it is the sea's. */
+    private shoreEdge(key: string): EdgeShape | undefined {
+        const [a, b] = chunksOfEdge(key);
+        const [seaA, seaB] = [this.isSea(a), this.isSea(b)];
+        if (!seaA && !seaB) return undefined;
+        // Each bay's sea has a level of its own, so a reef stands between one and the next.
+        if (seaA && seaB) return { kind: this.coast?.bayOf(a) === this.coast?.bayOf(b) ? 'open' : 'wall' };
+
+        const ashore = seaA ? b : a;
+        const zone = this.zoneOf(ashore);
+        if (!this.onBand(ashore) || isSkyway(zone) || !this.crossing(a, b)) return { kind: 'wall' };
+        if (isLand(zone)) return { kind: 'open' };
+
+        const random = new SeededRandom(hash(this.seed, key, 'shore'));
+        return this.shapeEdge(random.weighted(shoreConfig.edges[zones[zone].enclosure]), random);
+    }
+
+    /** The finish of a chunk of the sea: the shore of the place inland of it, or in a preview each in turn. */
+    private shoreFinish(coordinates: ChunkCoordinates): number {
+        const inland = this.coast?.inlandOf(coordinates);
+        if (inland) return finishOfShore(shoreOf[this.zoneOf(inland)]);
+
+        const asked = this.overrides.archetype && archetypes[this.overrides.archetype].shores?.[0];
+        if (asked) return finishOfShore(asked);
+        const { length } = shoreStyles;
+        return this.overrides.zone ? ((Math.floor((coordinates.x + 2) / 5) % length) + length) % length : 0;
+    }
+
+    /** A chunk of the sea by the rules: a room that lies as far out as it does, of its shore's own where there is one. */
+    private seaChunk(coordinates: ChunkCoordinates, elevation: number): ChunkRecord {
+        const finish = this.shoreFinish(coordinates);
+        const style = shoreStyles[finish];
+        const middle = middleOf(coordinates);
+        const level = this.seaLevelBy(coordinates);
+        const { x, z } = coordinates;
+        const wild =
+            (this.wildAt(x, z) + this.wildAt(x + 1, z) + this.wildAt(x, z + 1) + this.wildAt(x + 1, z + 1)) / 4;
+        const land = lerp(level + coastConfig.backshore, landHeight(this.seed, middle), wild);
+        const out = (this.coast?.offshoreAt(middle) ?? 0) - waterlineOf(land, level);
+        const odds = Object.fromEntries(
+            typedEntries(archetypeWeights('sea')).flatMap(([id, weight]) => {
+                const { offshore, shores }: Archetype = archetypes[id];
+                if (!offshore || out < offshore[0] || out >= offshore[1]) return [];
+                if (!shores) return [[id, weight ?? 0]];
+                return shores.includes(style) ? [[id, (weight ?? 0) * shoreConfig.ownRooms]] : [];
+            }),
+        );
+        const random = new SeededRandom(hash(this.seed, x, z, 'archetype'));
+        const archetype = random.weighted(odds) as ArchetypeId;
+        const mood = this.overrides.mood ?? roomMood(archetype, wingMood(this.seed, coordinates, 'sea', false));
+        return { zone: 'sea', archetype, variant: 0, elevation, finish, mood };
+    }
+
+    /** What a chunk's place is like, in the finish of its shore if it is the sea's. */
+    private placeAt(chunk: ChunkCoordinates): ZoneDefinition {
+        const zone = this.zoneOf(chunk);
+        if (zone !== 'sea') return zones[zone];
+
+        return finishedZone(zones.sea, this.save.chunks[chunkKey(chunk)]?.finish ?? this.shoreFinish(chunk));
     }
 
     // ── rules ─────────────────────────────────────────────────────────────────
@@ -1163,6 +1443,7 @@ export class WorldLayout {
             const key = chunkKey(chunk);
             if (this.save.chunks[key]) continue;
 
+            if (this.isSea(chunk)) this.settleSea(chunk);
             this.save.chunks[key] = this.proceduralChunk(chunk);
             this.dirty = true;
         }
@@ -1179,7 +1460,7 @@ export class WorldLayout {
         this.commit(coordinates);
         const key = chunkKey(coordinates);
         this.save.chunks[key] = { ...this.save.chunks[key], ...patch };
-        this.landOnBand.clear();
+        this.forgetGround();
         this.dirty = true;
     }
 
@@ -1258,8 +1539,9 @@ export class WorldLayout {
 
     /**
      * The hallway to the exit, straight out of the band from one of the rooms `reached`: most often at the far
-     * end, otherwise anywhere in the later part of the band. It crosses nothing of the world, nor anything decided,
-     * and leaves the open sky over the clouds alone where it can. Undefined where no room has space beside it.
+     * end, otherwise anywhere in the later part of the band. It crosses nothing of the world, nor the sea, nor
+     * anything decided, and leaves the open sky over the clouds alone where it can. Undefined where no room has
+     * space beside it.
      */
     private chooseHallwayHome(
         plan: JourneyPlan,
@@ -1269,7 +1551,8 @@ export class WorldLayout {
         const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const random = new SeededRandom(hash(this.seed, 'exit'));
         const along = (chunk: ChunkCoordinates) => onBand(chunk)?.along ?? 0;
-        const free = (chunk: ChunkCoordinates) => !placeOf(plan, chunk) && !this.isCommitted(chunk);
+        const free = (chunk: ChunkCoordinates) =>
+            !placeOf(plan, chunk) && !this.isSea(chunk) && !this.isCommitted(chunk);
         const hallways = [...reached.values()]
             .filter((chunk) => onBand(chunk) && !this.isCommitted(chunk) && !this.hallwayAt(chunk))
             .flatMap((chunk) =>
@@ -1493,6 +1776,7 @@ export class WorldLayout {
         if (Math.abs(by) < 0.05) return false;
 
         this.save.rises = [...(this.save.rises ?? []), { along: cliff.along, by }];
+        this.forgetGround();
         this.memo = { chunks: new Map(), elevations: new Map() };
         return true;
     }
@@ -1572,7 +1856,7 @@ export class WorldLayout {
             const zone = archetypes[overrides.archetype].zone;
             const elevation = this.proceduralElevation(coordinates, zone);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
-            const finish = finishOf(this.seed, coordinates, zone);
+            const finish = zone === 'sea' ? this.shoreFinish(coordinates) : finishOf(this.seed, coordinates, zone);
             return this.turnedRoom(coordinates, false, {
                 zone,
                 archetype: overrides.archetype,
@@ -1591,6 +1875,7 @@ export class WorldLayout {
 
         const zone = overrides.zone ?? planned?.zone ?? this.ruledZone(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
+        if (zone === 'sea') return this.seaChunk(coordinates, elevation);
         const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
         const finished = finish ? { finish } : {};
         if (this.isExit(coordinates))
@@ -1863,6 +2148,7 @@ export class WorldLayout {
         if (this.overrides.archetype && !isLand(zone)) return 0;
         const pinned = this.planned(coordinates)?.elevation;
         if (pinned !== undefined) return pinned;
+        if (zone === 'sea') return Math.round(this.landAt(middleOf(coordinates)) * 100) / 100;
         const hallway = this.hallwayAt(coordinates)?.hallway;
         if (hallway)
             return hallway.leads === 'out'
@@ -2010,6 +2296,13 @@ export class WorldLayout {
         return rises.reduce((sum, rise) => (place.along >= rise.along ? sum + rise.by : sum), 0);
     }
 
+    /** Forgets what was worked out about the lie of the land, once zones or floors changed. */
+    private forgetGround(): void {
+        this.landOnBand.clear();
+        this.seaLevels.clear();
+        this.wildness.clear();
+    }
+
     private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
         const key = chunkKey(chunk);
         let land = this.landOnBand.get(key);
@@ -2064,7 +2357,7 @@ export class WorldLayout {
 
             if (isLand(record.zone)) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+                const ground = this.landAt([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
                 if (Math.abs(ground - level) > groundReach) return Math.round(ground / storey) * storey;
                 continue;
             }
@@ -2106,6 +2399,8 @@ export class WorldLayout {
         const home = this.bedroomEdge(key) ?? this.hallwayEdge(key);
         if (home) return home;
 
+        const shore = this.shoreEdge(key);
+        if (shore) return shore;
         if (this.sealed(key)) return { kind: 'wall' };
         const [a, b] = chunksOfEdge(key);
         const crossing = this.crossing(a, b);

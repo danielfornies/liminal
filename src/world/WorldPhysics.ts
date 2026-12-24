@@ -6,6 +6,9 @@ import type { ChunkContents } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
 
+/** How the sea takes whoever walks into it: how shallow its edge is before it is water to a step, in metres. */
+const seaConfig = { splash: 0.04 } as const;
+
 /** Where physics finds the chunks around a position. */
 export type ChunkSource = {
     around: (position: Vec2, radius?: number) => ChunkContents[];
@@ -190,10 +193,18 @@ export class WorldPhysics {
         const surface = (chunk?.elevation ?? 0) + worldConfig.waterLevel;
         const region = chunk && chooseFloorRegion(chunk.floorRegions, position, feet, ground);
         if (region) {
-            const floor = { height: regionHeight(region, position), water: region.water, surface };
+            const height = regionHeight(region, position);
+            const sea = chunk.seaLevel;
+            const floor =
+                sea !== undefined && !region.water
+                    ? { height, water: height < sea - seaConfig.splash, surface: sea }
+                    : { height, water: region.water, surface };
             if (!region.slide || !region.plane) return floor;
             return { ...floor, downhill: [-region.plane[1], -region.plane[2]] };
         }
+
+        const sea = chunk?.seaLevel;
+        if (sea !== undefined && ground < sea - seaConfig.splash) return { height: ground, water: true, surface: sea };
 
         return { height: ground, water: false, surface };
     }

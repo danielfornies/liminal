@@ -21,6 +21,7 @@ export const heavenZones = {
         footsteps: 'grass',
         soundscape: { beds: { wind: 0.4, rain: 0.4 }, reverb: 0.04, eventsPerMinute: 0.3 },
         atmosphere: {
+            hours: true,
             fog: { color: '#f6dcec', densityPerMeter: 0.011 },
             sky: { zenithColor: '#5d8fe6', stars: 0, clouds: 0.75 },
             hemisphere: { skyColor: '#fff2f8', groundColor: '#86b85a', intensity: 1.35 },

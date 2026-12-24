@@ -346,6 +346,63 @@ const machines: BedMaker = (context) => {
     return out;
 };
 
+/** How long one round of the sea lasts, in seconds, and its waves: when each breaks, how hard, and how long it draws back. */
+const surfSeconds = 34;
+const surfWaves = [
+    { at: 3.4, level: 0.9, back: 3.6 },
+    { at: 11.2, level: 0.55, back: 2.6 },
+    { at: 17.9, level: 0.7, back: 3.1 },
+    { at: 27.3, level: 1, back: 4.2 },
+];
+
+/**
+ * One round of waves coming in for one ear: each gathers in a low roar, falls all at once, and draws back hissing over
+ * the sand, over the rumble of all those further out. It comes round whole.
+ */
+export const surfRound = (sampleRate: number, seed: number): Float32Array<ArrayBuffer> => {
+    const samples = new Float32Array(Math.round(sampleRate * surfSeconds));
+    const grit = new SeededRandom(seed);
+    // Each wave reaches one ear a little before the other.
+    const waves = surfWaves.map((wave) => ({ ...wave, at: wave.at + grit.range(-0.25, 0.25) }));
+    const smooth = (hertz: number) => 1 - Math.exp((-2 * Math.PI * hertz) / sampleRate);
+    const [deepest, deep, middling] = [smooth(70), smooth(240), smooth(1500)];
+    let [rumble, roar, wash] = [0, 0, 0];
+    for (let i = -sampleRate; i < samples.length; i++) {
+        const white = grit.next() * 2 - 1;
+        rumble += (white - rumble) * deepest;
+        roar += (white - roar) * deep;
+        wash += (white - wash) * middling;
+        if (i < 0) continue;
+
+        let sound = rumble * 1.5 + roar * 0.12;
+        for (const { at, level, back } of waves) {
+            const t = ((i / sampleRate - at + surfSeconds * 1.5) % surfSeconds) - surfSeconds * 0.5;
+            if (t < -4 || t > back * 4) continue;
+
+            const gathering = t < 0 ? Math.exp(t / 1.1) : Math.exp(-t / 1.3);
+            const falling = t < 0 ? 0 : Math.min(1, t / 0.12) * Math.exp(-t / 0.75);
+            const drawing = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 1.1) * Math.exp(-(t - 0.3) / back);
+            sound += level * (roar * 2.6 * gathering + wash * 1.5 * falling + (white - wash) * 0.13 * drawing);
+        }
+        samples[i] = sound * 0.5;
+    }
+    return samples;
+};
+
+/** The sea, coming in as it always has. */
+const surf: BedMaker = (context, _noise, side) => {
+    const samples = surfRound(context.sampleRate, 0x5ea0 + side);
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const out = gain(context, 0.5);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(out);
+    source.start();
+    return out;
+};
+
 /**
  * How each bed is made, how much of it reaches the reverb, and how it is heard: from somewhere in the world,
  * turning as the player turns (`'somewhere'`); from a place in the room; or, if it fills the air all around,
@@ -364,6 +421,7 @@ export const bedVoices = {
     birds: { make: birds, reverb: 0.1, heard: { from: 'outdoors' } },
     clock: { make: clock, reverb: 0.05, heard: { from: 'clock' } },
     machines: { make: machines, reverb: 0.7, heard: 'somewhere' },
+    surf: { make: surf, reverb: 0.15, heard: { width: 0.9 } },
 } as const satisfies Record<MadeBed, BedVoice>;
 
 /** The beds made here: all but the clubs' beat. */

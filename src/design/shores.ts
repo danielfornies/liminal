@@ -1,0 +1,85 @@
+import type { ZoneId } from '../types/world';
+
+/**
+ * What the coast is like beside each kind of place, in the order of the sea's finishes (`zones/sea.ts`): the first is
+ * the zone's own, and each after it one of its `finishes`.
+ */
+export const shoreStyles = [
+    /** A pale, empty beach under an overcast sky. */
+    'strand',
+    /** Dunes sliding into a bright sea. */
+    'dunes',
+    /** A dark wood that goes on down to the water, and under it. */
+    'wood',
+    /** Snow to the edge of black water. */
+    'ice',
+    /** The last street of a city, its lamps lit on under the sea. */
+    'city',
+    /** Walls of concrete hundreds of metres long, with the ocean against them. */
+    'seawall',
+    /** The terraces of a grand hotel out of season. */
+    'resort',
+    /** A pier and its rides, half of them sunk. */
+    'pier',
+    /** Graves down to the tide line. */
+    'graves',
+    /** Black sand under black rock. */
+    'black',
+] as const;
+
+export type ShoreStyle = (typeof shoreStyles)[number];
+
+/** The shore each kind of place has where the sea reaches it. */
+export const shoreOf = {
+    field: 'strand',
+    meadow: 'strand',
+    school: 'strand',
+    house: 'strand',
+    bedroom: 'strand',
+    realBedroom: 'strand',
+    sea: 'strand',
+    desert: 'dunes',
+    canyon: 'dunes',
+    amberHalls: 'dunes',
+    poolrooms: 'dunes',
+    forest: 'wood',
+    winter: 'ice',
+    street: 'city',
+    alley: 'city',
+    megablock: 'city',
+    arcade: 'city',
+    club: 'city',
+    parking: 'city',
+    furnitureStore: 'city',
+    megastructure: 'seawall',
+    brutalist: 'seawall',
+    service: 'seawall',
+    works: 'seawall',
+    gasworks: 'seawall',
+    sewer: 'seawall',
+    spa: 'resort',
+    nightPools: 'resort',
+    sauna: 'resort',
+    office: 'resort',
+    hotel: 'resort',
+    palace: 'resort',
+    gallery: 'resort',
+    fair: 'pier',
+    ghostPark: 'pier',
+    nightFair: 'pier',
+    fairHall: 'pier',
+    winterGarden: 'pier',
+    cathedral: 'graves',
+    cemetery: 'graves',
+    catacombs: 'graves',
+    celestial: 'graves',
+    skyway: 'graves',
+    cave: 'black',
+    hell: 'black',
+    fallenSky: 'black',
+} as const satisfies Record<ZoneId, ShoreStyle>;
+
+/** The shore a chunk of the sea has, by its finish. */
+export const shoreOfFinish = (finish = 0): ShoreStyle => shoreStyles[finish] ?? 'strand';
+
+export const finishOfShore = (style: ShoreStyle): number => shoreStyles.indexOf(style);

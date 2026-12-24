@@ -1,4 +1,5 @@
 import { planDoor } from '../../design/doors';
+import { finishedZone } from '../../design/finishes';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -77,8 +78,8 @@ const borderFade = 2.8;
  * Whether a room stands among crags: open land of a zone that has them. Terraces climb along the walls of their
  * room, which stay walls.
  */
-export const standsInCrags = ({ zone, archetype }: ChunkRecord): boolean =>
-    !!zones[zone].form?.crags && archetype !== 'terraces';
+export const standsInCrags = ({ zone, finish, archetype }: ChunkRecord): boolean =>
+    !!finishedZone(zones[zone], finish).form?.crags && archetype !== 'terraces';
 
 /** A ridge or a stack in chunk coordinates. Its crown sinks to `ends` of its height at either end. */
 type Ridge = { from: Vec2; to: Vec2; radius: number; height: number; ends: Vec2 };
@@ -168,7 +169,9 @@ const pointAlong = ({ from, to }: NearEdge, along: number): Vec2 => [
 
 /** How high the ridge along the edge `key` stands between the two rooms, before it runs down to its ends. */
 export const ridgeHeightOf = (seed: number, key: string, between: readonly [ChunkRecord, ChunkRecord]): number => {
-    const [least, most] = between.flatMap(({ zone }) => zones[zone].form?.crags ?? [])[0]?.height ?? stackHeight;
+    const [least, most] =
+        between.flatMap(({ zone, finish }) => finishedZone(zones[zone], finish).form?.crags ?? [])[0]?.height ??
+        stackHeight;
     return least + (most - least) * hashUnit(hash(seed, key, 'crag'), 1) ** 1.4;
 };
 

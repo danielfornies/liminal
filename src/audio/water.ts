@@ -1,4 +1,4 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
 import { noiseBurst, type Output, type Voice } from './soundEvents';
 
@@ -367,6 +367,54 @@ export const lap: Voice = (context, output, noise) => {
     }
 };
 
+/**
+ * Something very large a long way down, heard through the water: a low note that sags and catches, its breath under it,
+ * and the same again fainter from further off. `level` is about 1 for one going by.
+ */
+export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBank, level: number): void => {
+    const start = context.currentTime;
+    const root = between(58, 76);
+    for (const [late, share] of [
+        [0, 1],
+        [between(3.4, 5), 0.3],
+    ]) {
+        const at = start + late;
+        const seconds = between(4.5, 7);
+        const throat = filter(context, 'lowpass', 210, 2.2);
+        throat.frequency.setValueAtTime(130, at);
+        throat.frequency.linearRampToValueAtTime(240, at + seconds * 0.35);
+        throat.frequency.linearRampToValueAtTime(95, at + seconds);
+        for (const [detune, voice] of [
+            [0, 1],
+            [9, 0.6],
+            [-1190, 0.8],
+        ]) {
+            const note = context.createOscillator();
+            note.type = 'sawtooth';
+            note.detune.value = detune;
+            note.frequency.setValueAtTime(root * 0.86, at);
+            note.frequency.linearRampToValueAtTime(root * 1.12, at + seconds * 0.3);
+            note.frequency.exponentialRampToValueAtTime(root * 0.55, at + seconds);
+            note.connect(gain(context, voice)).connect(throat);
+            note.start(at);
+            note.stop(at + seconds + 0.1);
+        }
+        noiseAt(context, noise.brown, at, seconds).connect(gain(context, 0.5)).connect(throat);
+        const swell = gain(context, 0);
+        swell.gain.setValueAtTime(0, at);
+        swell.gain.linearRampToValueAtTime(0.09 * level * share, at + seconds * 0.4);
+        swell.gain.linearRampToValueAtTime(0, at + seconds);
+        throat.connect(swell);
+        output(swell, 0, between(-0.5, 0.5));
+    }
+};
+
+/**
+ * What the depth does to the ear, from just under (`from` metres) to the lip of the abyss (`to`): the world above is
+ * dulled to nothing (`cutoff`, in hertz), the water presses louder, and breath rises less and less often.
+ */
+const deepWater = { from: 1.5, to: 15, cutoff: [280, 70], pressure: [0.14, 0.26], groans: [28, 80] } as const;
+
 /** What the engine knows of the player each frame. */
 export type WadingState = {
     /** Feet below the surface, in metres; 0 out of the water. */
@@ -389,6 +437,7 @@ export class WadingSound {
     private readonly underwaterBed: GainNode;
     private wasUnderwater = false;
     private nextBubble = 0;
+    private nextGroan = 0;
 
     /**
      * `muffle` sits between the mix and the speakers; `clear` goes straight to the speakers, for what is heard
@@ -446,8 +495,10 @@ export class WadingSound {
         this.swishBand.frequency.setTargetAtTime((380 + 650 * swing) * (1.15 - 0.4 * clamp(deep, 0, 1)), now, 0.05);
         this.stir.gain.setTargetAtTime(wading ? (0.008 + 0.025 * moving) * (0.4 + 0.6 * deep) : 0, now, 0.3);
 
-        this.muffle.frequency.setTargetAtTime(underwater ? 280 : 20000, now, underwater ? 0.04 : 0.15);
-        this.underwaterBed.gain.setTargetAtTime(underwater ? 0.14 : 0, now, 0.08);
+        const down = smoothstep(deepWater.from, deepWater.to, depth);
+        const cutoff = lerp(...deepWater.cutoff, down);
+        this.muffle.frequency.setTargetAtTime(underwater ? cutoff : 20000, now, underwater ? 0.04 : 0.15);
+        this.underwaterBed.gain.setTargetAtTime(underwater ? lerp(...deepWater.pressure, down) : 0, now, 0.08);
         if (underwater !== this.wasUnderwater) {
             this.wasUnderwater = underwater;
             if (underwater) this.plunge();
@@ -459,8 +510,16 @@ export class WadingSound {
                 level: between(0.03, 0.08),
                 pan: between(-0.6, 0.6),
             });
-            this.nextBubble = now + between(0.15, 1.4);
+            this.nextBubble = now + between(0.15, 1.4) * (1 + 5 * down);
         }
+        if (!underwater || down < 0.25) this.nextGroan = now + between(...deepWater.groans);
+        else if (now >= this.nextGroan) this.groan(0.35 * down);
+    }
+
+    /** Lets something far down be heard, unless it was a moment ago. */
+    groan(level: number): void {
+        this.nextGroan = this.context.currentTime + between(...deepWater.groans);
+        groan(this.context, this.clear, this.noise, level);
     }
 
     /** The head going under: a dull gulp and a rush of bubbles past the ears. */

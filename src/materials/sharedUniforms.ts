@@ -9,6 +9,7 @@ import {
     LinearFilter,
     Matrix4,
     RenderTarget,
+    Vector2,
     Vector3,
     Vector4,
 } from 'three';
@@ -98,6 +99,42 @@ const mirrorUniforms = () => ({
     u_roomBoxesMax: sharedArray(roomVectors()),
 });
 
+/** The sea, where a bay of it lies near (see `rendering/sea/`). */
+const seaUniforms = () => ({
+    /**
+     * The world height of the sea at rest, how far it has come into view, from 0 to 1, whether the eye is under it, 0
+     * or 1, and how hard it swells, 1 in an ordinary wind.
+     */
+    u_sea: sharedVector4(new Vector4(0, 0, 0, 1)),
+    /** Which way is out to sea where the eye is, along `x` and `z`, and how many metres out from the waterline the eye is. */
+    u_seaOutward: sharedVector4(new Vector4()),
+    /** The light its water scatters just under the surface, in the water's own colour. */
+    u_seaLight: sharedVector3(new Vector3()),
+    /**
+     * How deep the sea is round the player, in metres, below 0 on dry land and wherever it has no business to be; how
+     * far out from the waterline it is; and which way is out, along `x` and `z`. See `SeaChart`.
+     */
+    u_seaChart: texture(placeholder([0, 0, 0, 0])),
+    /** Where that chart lies: its least world x and z, and one over its size. */
+    u_seaWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
+    /** The lace of foam, a smooth unevenness, and the slope of fine ripples, repeating: see `seaPattern.ts`. */
+    u_seaPattern: texture(placeholder([0, 128, 128, 128])),
+});
+
+/** The hour of the dream's clock where the player is (see `DayClock`): factors on a place's own light, all 1 by day. */
+const hourUniforms = () => ({
+    /** On the sky and ground fill, and on the sun or, by night, the moon. */
+    u_hourFill: sharedVector3(new Vector3(1, 1, 1)),
+    u_hourSun: sharedVector3(new Vector3(1, 1, 1)),
+    /** On the haze; `w` is what is left of the cloud. */
+    u_hourHaze: sharedVector4(new Vector4(1, 1, 1, 1)),
+    /** On the sky overhead; `w` is the stars it adds. */
+    u_hourZenith: sharedVector4(new Vector4(1, 1, 1, 0)),
+    /** The light the sun has left low in the sky, on the side `u_sunsetWay` points, a unit vector along `x` and `z`. */
+    u_hourGlow: sharedVector3(new Vector3(0, 0, 0)),
+    u_sunsetWay: uniform(new Vector2(0, 1)).setGroup(renderGroup),
+});
+
 /**
  * What every shader of the world reads, as TSL nodes: one set shared by all materials, so a value set here
  * reaches them all, uploaded once a render. Scalars, vectors and textures change through `.value`; the
@@ -107,6 +144,8 @@ const mirrorUniforms = () => ({
 export const createSharedUniforms = () => ({
     u_time: sharedNumber(0),
     ...mirrorUniforms(),
+    ...seaUniforms(),
+    ...hourUniforms(),
     /** Strength of daylight where the player is, about 0 at night to 1 under a clear sun. */
     u_daylight: sharedNumber(1),
     /** Unit vector towards the sun. */

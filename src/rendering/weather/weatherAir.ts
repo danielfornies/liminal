@@ -85,6 +85,7 @@ const skyHaze = (shared: SharedUniforms, haze: Node<'vec3'>): Node<'vec3'> => {
     const grey = vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722)));
     return mix(haze, grey, shared.u_groundMist.mul(groundMistConfig.pale))
         .mul(shared.u_weatherHaze.rgb)
+        .mul(shared.u_hourHaze.rgb)
         .mul(mix(1, shared.u_weatherAir.x, 0.5))
         .mul(shared.u_weatherGlow.add(1));
 };
@@ -136,24 +137,25 @@ export const weatheredAir = (
 ): Node<'vec4'> => {
     const { u_weatherAir, u_weatherFlash, u_weatherGlow, u_weatherHaze, u_groundMist } = shared;
     const flash = lightningColor.mul(u_weatherFlash.w).mul(u_weatherFlash.z).mul(open);
-    const dimmed = (factor: Node<'float'>) => air.rgb.mul(mix(1, factor, open));
+    const dimmed = (factor: Node<'float'>, hour: Node<'vec3'>) => air.rgb.mul(mix(vec3(1), hour.mul(factor), open));
+    const { u_hourFill, u_hourSun, u_hourHaze } = shared;
     switch (layer) {
         case 0:
-            return vec4(dimmed(u_weatherAir.x).add(flash), air.a);
+            return vec4(dimmed(u_weatherAir.x, u_hourFill).add(flash), air.a.mul(mix(1, u_hourFill.g, open)));
         case 1:
             return vec4(
-                dimmed(u_weatherAir.x)
+                dimmed(u_weatherAir.x, u_hourFill)
                     .mul(shared.u_sunBreak.mul(open).mul(sunBreakConfig.fills).add(1))
                     .add(flash.mul(0.4)),
                 air.a,
             );
         case 2:
-            return vec4(dimmed(u_weatherAir.y).mul(mix(1, raisedByBreak(shared, air.rgb), open)), air.a);
+            return vec4(dimmed(u_weatherAir.y, u_hourSun).mul(mix(1, raisedByBreak(shared, air.rgb), open)), air.a);
         case 3:
             return vec4(
                 mix(
                     mix(air.rgb, max(air.rgb, fill.mul(0.9)), u_weatherGlow.mul(open)).mul(
-                        mix(vec3(1), u_weatherHaze.rgb, open),
+                        mix(vec3(1), u_weatherHaze.rgb.mul(u_hourHaze.rgb), open),
                     ),
                     skyHaze(shared, air.rgb),
                     u_groundMist.mul(open),
@@ -175,7 +177,7 @@ export const weatheredSky = (
     layer: number,
     position: Node<'vec2'>,
 ): Node<'vec4'> => {
-    const { u_weatherAir, u_weatherHaze, u_groundMist } = shared;
+    const { u_weatherAir, u_weatherHaze, u_groundMist, u_hourSun, u_hourHaze, u_hourZenith } = shared;
     const cover = clamp(u_weatherHaze.a, 0, 1);
     switch (layer) {
         case 0:
@@ -184,15 +186,34 @@ export const weatheredSky = (
                 weatheredHaze(shared, air.a, position).mul(u_groundMist.mul(groundMistConfig.overhead).add(1)),
             );
         case 1:
-            return vec4(air.rgb.mul(u_weatherAir.x).mul(u_weatherHaze.rgb), air.a.mul(cover.oneMinus()));
+            return vec4(
+                air.rgb.mul(u_weatherAir.x).mul(u_weatherHaze.rgb).mul(u_hourZenith.rgb),
+                air.a.add(u_hourZenith.w).mul(cover.oneMinus()),
+            );
         case 2:
             return vec4(
-                air.rgb.mul(u_weatherAir.y).mul(raisedByBreak(shared, air.rgb)),
-                clamp(air.a.add(u_weatherHaze.a).sub(shared.u_sunBreak.mul(sunBreakConfig.clears)), 0, 1),
+                air.rgb.mul(u_weatherAir.y).mul(raisedByBreak(shared, air.rgb)).mul(u_hourSun),
+                clamp(
+                    air.a.mul(u_hourHaze.w).add(u_weatherHaze.a).sub(shared.u_sunBreak.mul(sunBreakConfig.clears)),
+                    0,
+                    1,
+                ),
             );
         default:
             return air;
     }
+};
+
+/**
+ * TSL: what the sun has left in the sky along `direction` after it has gone, or as it goes: a band low down on its side
+ * of the world, faint all the way round.
+ */
+export const afterglow = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'vec3'> => {
+    const towards = dot(normalize(direction.xz.add(1e-4)), shared.u_sunsetWay)
+        .mul(0.5)
+        .add(0.5);
+    const low = exp(max(direction.y, 0).mul(-6.5));
+    return shared.u_hourGlow.mul(low).mul(towards.mul(towards).mul(towards).mul(0.94).add(0.06));
 };
 
 /**

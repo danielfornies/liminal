@@ -27,8 +27,8 @@ import {
     stateFound,
     statueConfig,
 } from './design/dreamerStatue';
-import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
+import { type HourName, hourNames } from './design/hours';
 import { beasts, huntConfig } from './design/huntingBeasts';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
@@ -55,6 +55,7 @@ import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
 import { ContactShadows } from './rendering/ContactShadows';
+import { DayClock } from './rendering/DayClock';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
@@ -75,6 +76,7 @@ import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { Ocean } from './rendering/sea/Ocean';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
@@ -165,6 +167,9 @@ import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
 
+/** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
+const underSeaHaze = 0.05;
+
 /** What the light of a room is multiplied by once it has warmed round someone beside the statue. */
 const companyTint = [1.12, 1.01, 0.83] as const;
 
@@ -194,6 +199,8 @@ export type AppOptions = {
     statue?: StatueTrial;
     /** Opens the world at its end, awake at home, the statue taken this way: a preview, never saved. */
     home?: Homecoming;
+    /** Holds the dream's clock at this hour, to look at it. */
+    hour?: HourName;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -287,6 +294,8 @@ export class App {
     });
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
+    /** The sea, seen and walked down into. */
+    private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
     private readonly spotLights: SpotLights;
     /** The wind, the showers, and what hangs in the air around the player. */
@@ -446,6 +455,8 @@ export class App {
         this.player = this.createPlayer();
         this.listenToFeet();
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
+        this.ocean = this.createOcean();
+        this.ocean.shapes.onPassing = () => this.audio.groan();
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles, [0, reflectiveLayer]);
@@ -578,6 +589,7 @@ export class App {
             focus: () => ({ position: [this.player.position.x, this.player.position.z], yaw: this.player.yaw }),
             save: () => {
                 this.atmosphere.invalidate();
+                this.ocean.invalidate();
                 this.save();
             },
             openWorld: (world) => this.openWorld(world),
@@ -896,8 +908,37 @@ export class App {
             shadowMapSize,
             this.plan(),
             airLayer,
-            (point) => landHeight(this.layout.seed, point),
+            (point) => this.layout.landAt(point),
+            new DayClock(
+                this.shared,
+                this.layout.seed,
+                this.layout.sunsetWay,
+                this.options.hour && hourNames[this.options.hour],
+            ),
         );
+    }
+
+    /** The sea, wherever the walk comes by it. */
+    private createOcean(): Ocean {
+        return new Ocean(
+            this.scene,
+            this.shared,
+            {
+                levelAt: ([x, z]) => this.layout.seaLevelNear(chunkAt(x, z, worldConfig.chunkSize)),
+                seaAt: (point, level) => this.layout.seaAt(point, level),
+            },
+            airLayer,
+        );
+    }
+
+    /** Rolls the sea on, and once it has closed over the eye, keeps the weather out of the water. */
+    private rollSea(deltaSeconds: number, wind: number, whole = false): void {
+        this.camera.updateMatrixWorld();
+        this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
+        if (this.ocean.isOverhead) {
+            this.camera.layers.disable(weatherLayer);
+            this.shared.u_fogDensity.value = underSeaHaze;
+        } else this.camera.layers.enable(weatherLayer);
     }
 
     /** Builds the world in `root`, which it fills and takes away again when disposed of. */
@@ -956,8 +997,11 @@ export class App {
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
+        this.rollSea(0, 1, true);
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
+        // A walk that starts far from any sea has its shaders ready by the time it comes to one.
+        if (this.layout.hasSea) for (const mesh of this.ocean.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
         this.simulate(0);
         this.draw();
@@ -1194,6 +1238,7 @@ export class App {
         const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
+        this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
@@ -1391,7 +1436,7 @@ export class App {
             seconds: this.seconds,
             tint: [r * dimmed, g * dimmed, b * dimmed],
             shade: this.atmosphere.shade,
-            underwaterIntensity: this.player.isUnderwater ? 1 : 0,
+            underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
             blackout: this.uneaseEffects.blackout,
@@ -1692,6 +1737,7 @@ export class App {
         // The rooms around fill in and light up behind the white as it clears, a little each frame.
         this.eyes.dazzle();
         this.atmosphere.invalidate();
+        this.ocean.invalidate();
         this.save();
     }
 

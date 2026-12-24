@@ -506,7 +506,8 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
 /**
  * How tall this chunk's half of the wall on `side` stands, from its floor plane. Outdoors it rises as a
  * façade at least a little above the neighbour's ceiling, or above the top of a neighbouring façade that
- * stands higher, so no roof or hidden wall back ever shows over it. It always clears its opening.
+ * stands higher, so no roof or hidden wall back ever shows over it. It always clears its opening. An edge
+ * open from end to end has no façade to match, however far the ground drops across it.
  */
 export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     const { neighbor, rise, level, shape } = context.info.edges[side];
@@ -517,7 +518,7 @@ export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     const beyond = zones[neighbor.zone];
     const neighborTop =
         beyond.enclosure === 'outdoor'
-            ? rise > 0.05
+            ? rise > 0.05 && shape.kind !== 'open'
                 ? rise + beyond.ceilingHeight
                 : 0
             : rise + beyond.ceilingHeight + 0.8;

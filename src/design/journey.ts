@@ -5,6 +5,7 @@ import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
+import { type Bays, layBays } from './coastBays';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
@@ -73,6 +74,8 @@ type JourneyShape = {
     kindredBands?: true;
     /** Whether the hallway of the player's home runs from the bedroom to the first room, and from the last to the exit (`hallways.ts`). */
     hallways?: true;
+    /** Whether the sea runs along one side of the band, in bays (`coastBays.ts`). */
+    coast?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -235,6 +238,21 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the ninth, the sea along one side of it in bays (`coastBays.ts`). */
+    10: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        kindredBands: true,
+        hallways: true,
+        fairHalls: true,
+        coast: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -270,7 +288,7 @@ export const laysFairHalls = (edition: JourneyEdition): boolean => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 9;
+export const latestJourney: JourneyEdition = 10;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -348,6 +366,8 @@ export type JourneyPlan = {
     deadEnds: DeadEnd[];
     /** The edges of the dead ends' doors. */
     entrances: Set<string>;
+    /** Where the sea runs along the band, if it does. */
+    bays?: Bays;
 };
 
 const spineStep = 0.25;
@@ -515,14 +535,16 @@ const stepStretch = ({ zone, archetype }: DreamStep): Stretch => ({
     ...(archetype ? { archetype } : {}),
 });
 
-const laySpine = (seed: number, length: number): SpineSample[] => {
-    const { headingSpread, meander } = journeyConfig;
-    const turn = (hashUnit(seed, 'journey', 'heading') * 2 - 1) * headingSpread;
+/** The straight line the band winds about, out from the bedroom, of length 1. */
+export const bandHeading = (seed: number): Vec2 => {
+    const turn = (hashUnit(seed, 'journey', 'heading') * 2 - 1) * journeyConfig.headingSpread;
     const [doorX, doorZ] = sideDirection[bedroomConfig.door.side];
-    const heading: Vec2 = [
-        doorX * Math.cos(turn) - doorZ * Math.sin(turn),
-        doorX * Math.sin(turn) + doorZ * Math.cos(turn),
-    ];
+    return [doorX * Math.cos(turn) - doorZ * Math.sin(turn), doorX * Math.sin(turn) + doorZ * Math.cos(turn)];
+};
+
+const laySpine = (seed: number, length: number): SpineSample[] => {
+    const { meander } = journeyConfig;
+    const heading = bandHeading(seed);
     const normal: Vec2 = [-heading[1], heading[0]];
     const offset = (along: number) =>
         meander.amplitude *
@@ -557,10 +579,14 @@ const nearestSample = (spine: SpineSample[], x: number, z: number): SpineSample 
     return best;
 };
 
-const halfWidthAt = (seed: number, along: number): number => {
+/** Half the band's width at `along`, in chunks. */
+export const bandHalfWidthAt = (seed: number, along: number): number => {
     const { base, swing, wavelength, least } = journeyConfig.halfWidth;
     return Math.max(least, base + swing * valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'width')));
 };
+
+/** No blind way hangs off the coast's side this close to a bay, in chunks: the sea lies there. */
+const clearOfBays = 5;
 
 /** The blind ways hanging off the band, each grown outwards from a room on its edge. */
 const growDeadEnds = (
@@ -569,6 +595,7 @@ const growDeadEnds = (
     length: number,
     spine: SpineSample[],
     places: Map<string, Place>,
+    bays?: Bays,
 ): DeadEnd[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'dead ends'));
     const deadEnds: DeadEnd[] = [];
@@ -602,6 +629,11 @@ const growDeadEnds = (
         const behind = step(first, [-direction[0], -direction[1]]);
         const opensFrom = places.get(chunkKey(behind));
         if (!opensFrom || opensFrom.deadEnd !== undefined || !free(first, index)) continue;
+        if (
+            bays?.side === outwards &&
+            bays.bays.some((bay) => along > bay.from - clearOfBays && along < bay.to + clearOfBays)
+        )
+            continue;
 
         const chunks = [first];
         const claim = (chunk: ChunkCoordinates) => {
@@ -643,10 +675,10 @@ const growDeadEnds = (
 };
 
 /** The lie of a journey, which the families along it never change: its length, its band and its dead ends. */
-type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances'>;
+type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances' | 'bays'>;
 
 const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
-    const { length: span, stepLength, start, blindWays } = journeyEditions[edition];
+    const { length: span, stepLength, start, blindWays, coast }: JourneyShape = journeyEditions[edition];
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
@@ -665,13 +697,15 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
             const behind = (origin[0] - cx) * setOff.tangent[0] + (origin[1] - cz) * setOff.tangent[1];
             const inside =
                 behind <= start.behind &&
-                (Math.hypot(nearest.x - cx, nearest.z - cz) <= halfWidthAt(seed, nearest.along) ||
+                (Math.hypot(nearest.x - cx, nearest.z - cz) <= bandHalfWidthAt(seed, nearest.along) ||
                     Math.hypot(origin[0] - cx, origin[1] - cz) <= start.radius);
             if (inside) places.set(chunkKey({ x, z }), { along: nearest.along });
         }
     }
-    const deadEnds = growDeadEnds(seed, blindWays, length, spine, places);
-    return { length, spine, places, deadEnds, entrances: new Set(deadEnds.map(({ entrance }) => entrance)) };
+    const bays = coast ? layBays(seed, length, dream.kind === 'custom') : undefined;
+    const deadEnds = growDeadEnds(seed, blindWays, length, spine, places, bays);
+    const entrances = new Set(deadEnds.map(({ entrance }) => entrance));
+    return { length, spine, places, deadEnds, entrances, ...(bays ? { bays } : {}) };
 };
 
 /** How many families a world's journey runs through, as `edition` lays it: a number, or every one. */

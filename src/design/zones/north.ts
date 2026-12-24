@@ -42,6 +42,7 @@ export const northZones = {
         footsteps: 'snow',
         soundscape: { beds: { wind: 0.95, drone: 0.22 }, reverb: 0.1, eventsPerMinute: 1.2 },
         atmosphere: {
+            hours: true,
             fog: { color: '#62778f', densityPerMeter: 0.017 },
             sky: { zenithColor: '#14233f', stars: 0.8, clouds: 0.42 },
             // Snow throws nearly as much light back up as falls on it.

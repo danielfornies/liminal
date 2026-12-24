@@ -28,11 +28,12 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
 import { structureBeyond } from './structureBeyond';
-import { lightningInSky } from './weather/weatherAir';
+import { afterglow, lightningInSky } from './weather/weatherAir';
 
 /**
  * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
@@ -255,7 +256,7 @@ const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
     const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun } = view;
     const toZenith = exp(height.negate().mul(clearness.mul(3).add(3.2))).oneMinus();
     const horizonColor = mix(haze.rgb, haze.rgb.add(zenith.rgb.mul(0.35)), 0.5);
-    const sky = mix(horizonColor, zenith.rgb, toZenith).toVar();
+    const sky = mix(horizonColor, zenith.rgb, toZenith).add(afterglow(shared, direction)).toVar();
     sky.addAssign(sunLight.mul(pow(toSun, 4).mul(0.12).add(pow(toSun, 48).mul(0.35))).mul(cover.mul(0.5).oneMinus()));
     // Stars and the sun's disc, before the clouds pass in front.
     const stars = starField(direction, shared.u_time)
@@ -306,7 +307,12 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         .toVar();
     // Cloud is lit by the sky around it, the haze below (a city's glow at night), the sun behind it and the
     // lightning in it: pale where it is thin, darker in its thick bellies, silver at its edges towards the sun.
-    const ambient = zenith.rgb.mul(0.55).add(haze.rgb.mul(0.75)).add(lightning.mul(0.8)).toVar();
+    const ambient = zenith.rgb
+        .mul(0.55)
+        .add(haze.rgb.mul(0.75))
+        .add(lightning.mul(0.8))
+        .add(afterglow(shared, direction).mul(0.8))
+        .toVar();
     const thickness = smoothstep(0.35, 1, billow).toVar();
     const lit = ambient.add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)));
     const cloudColor = mix(lit.mul(1.25), ambient.mul(0.45), thickness.mul(0.85)).add(
@@ -396,7 +402,14 @@ export class SkyDome {
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
         const material = new MeshBasicNodeMaterial({ name: 'sky', side: BackSide, depthWrite: false, fog: false });
-        material.outputNode = vec4(skyColour(shared), skyOpacity);
+        material.outputNode = vec4(
+            underSeaOr(
+                shared,
+                () => seaWithoutEnd(shared, normalize(positionLocal).toVar()),
+                () => skyColour(shared),
+            ),
+            skyOpacity,
+        );
         this.mesh = new Mesh(new SphereGeometry(skyDistance, 48, 24), material);
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = 1000;

@@ -5,7 +5,7 @@ import type { Collider, FloorRegion } from '../../types/world';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { type FootstepEvent, PlayerController, type WaterCrossing } from '../PlayerController';
 import type { MovementIntent, PlayerInput } from '../PlayerInput';
-import { wadingPace } from '../wading';
+import { abyssPace, wadingPace } from '../wading';
 
 const frame = 1 / 60;
 const depth = 1.3;
@@ -153,5 +153,19 @@ describe('wading', () => {
         expect(pace).toBeGreaterThan(0.4);
         expect(pace).toBeLessThan(0.75);
         expect(player.waterDepth).toBeCloseTo(depth + worldConfig.waterLevel);
+    });
+});
+
+describe('the lip of the abyss', () => {
+    test('a step further down stops coming, and the way back stays free', () => {
+        expect(abyssPace(9, 10)).toBe(1);
+        expect(abyssPace(15, 15.8)).toBeGreaterThan(0);
+        expect(abyssPace(15, 15.8)).toBeLessThan(0.6);
+        expect(abyssPace(16, 17.4)).toBe(0);
+        expect(abyssPace(16.5, 16.2)).toBe(1);
+    });
+
+    test('a body right under water strides faster than one up to its chest', () => {
+        expect(wadingPace(5, false)).toBeGreaterThan(wadingPace(1.2, false));
     });
 });

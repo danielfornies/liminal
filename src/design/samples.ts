@@ -285,6 +285,7 @@ export const sampleConfig = {
                 calls: { owl: 2, woodpecker: 2, crack: 2, crow: 1 },
                 callsPerMinute: 1,
             },
+            sea: { beds: {}, calls: { crow: 1.5, crack: 0.4 }, callsPerMinute: 0.35 },
             // Wolves on the ridges, crows, a bough giving under its snow, and the river ice shifting.
             winter: {
                 beds: {},

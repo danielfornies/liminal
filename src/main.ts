@@ -1,3 +1,4 @@
+import { hourNames } from './design/hours';
 import './ui/styles.css';
 import { type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
@@ -102,6 +103,7 @@ export const openGame = (): void => {
             unease:
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
+            hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },
         (error) => showFatal(root, error),

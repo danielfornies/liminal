@@ -163,6 +163,7 @@ const homes: Record<ZoneId, Home> = {
     backyards: 'land',
     desert: 'land',
     forest: 'land',
+    sea: 'land',
     winter: 'land',
     works: 'grand',
     gasworks: 'land',

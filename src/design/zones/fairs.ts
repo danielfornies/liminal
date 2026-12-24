@@ -32,6 +32,7 @@ export const fairZones = {
         footsteps: 'grass',
         soundscape: { beds: { rain: 0.65, wind: 0.65, drone: 0.12 }, reverb: 0.06, eventsPerMinute: 0.9 },
         atmosphere: {
+            hours: true,
             fog: { color: '#a3a59c', densityPerMeter: 0.022 },
             sky: { zenithColor: '#6f8fb4', stars: 0, clouds: 0.55 },
             hemisphere: { skyColor: '#c9d3dc', groundColor: '#5a5440', intensity: 0.85 },
@@ -82,6 +83,7 @@ export const fairZones = {
         footsteps: 'gravel',
         soundscape: { beds: { rain: 0.7, wind: 0.65, drone: 0.2, buzz: 0.06 }, reverb: 0.08, eventsPerMinute: 1.1 },
         atmosphere: {
+            hours: true,
             fog: { color: '#6a5a62', densityPerMeter: 0.03 },
             sky: { zenithColor: '#2f2a45', stars: 0.1, clouds: 0.7 },
             hemisphere: { skyColor: '#a08aa0', groundColor: '#3a2e28', intensity: 0.55 },

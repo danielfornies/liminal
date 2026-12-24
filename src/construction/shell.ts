@@ -141,6 +141,9 @@ const fringes = {
     canyonSand: 'canyonSandFringe',
     winterSnow: 'winterSnowFringe',
     slagGround: 'slagGroundFringe',
+    beachSand: 'beachSandFringe',
+    blackSand: 'blackSandFringe',
+    seaShingle: 'seaShingleFringe',
 } as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
 
 type FringedSoil = keyof typeof fringes;

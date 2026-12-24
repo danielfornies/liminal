@@ -33,6 +33,7 @@ export const outdoorZones = {
         footsteps: 'grass',
         soundscape: { beds: { rain: 0.7, wind: 0.7, city: 0.25, drone: 0.2 }, reverb: 0.05, eventsPerMinute: 0.8 },
         atmosphere: {
+            hours: true,
             fog: { color: '#8f9496', densityPerMeter: 0.03 },
             sky: { zenithColor: '#59646e', stars: 0, clouds: 0.8 },
             hemisphere: { skyColor: '#b8c0c6', groundColor: '#4a4a3a', intensity: 0.9 },
@@ -78,6 +79,7 @@ export const outdoorZones = {
         footsteps: 'sand',
         soundscape: { beds: { rain: 0.5, wind: 0.9, drone: 0.1 }, reverb: 0.02, eventsPerMinute: 0.5 },
         atmosphere: {
+            hours: true,
             fog: { color: '#e3c9a0', densityPerMeter: 0.017 },
             sky: { zenithColor: '#3f78c4', stars: 0, clouds: 0.3 },
             hemisphere: { skyColor: '#cfe2ff', groundColor: '#b08a5a', intensity: 1.3 },

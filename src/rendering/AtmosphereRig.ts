@@ -1,16 +1,17 @@
 import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { dampFactor } from '../shared/math';
+import { dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
 import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
+import type { DayClock } from './DayClock';
 import { SkyDome } from './SkyDome';
+import type { SeaAir } from './sea/Ocean';
 import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
 
-const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
 /**
  * The sun's shadow box: `halfExtent` metres either side of the player across the sun, and `reach` metres
  * along it, from the sun's eye down past the player. Wide and deep enough for the far walls of a hall and for
@@ -60,6 +61,8 @@ export class AtmosphereRig {
     private readonly probe = new Float32Array(vectorLength);
     private readonly forward = new Vector3();
     private adaptedOnce = false;
+    /** Whether the clock has been told what the places round the first view keep. */
+    private settled = false;
     /** The most of each kind of particle in the air near the eye, by {@link particleKinds} order. */
     private readonly nearby = new Float32Array(particleKinds.length);
     /** The most snow lying near the eye, and further out than any other thing in the air is looked for. */
@@ -77,9 +80,9 @@ export class AtmosphereRig {
         skyLayer: number,
         /** The world height of the land at a world point, which a sea of cloud floats over. */
         landAt: (point: Vec2) => number,
+        private readonly clock: DayClock,
     ) {
         this.map = new AtmosphereMap(shared, world, landAt);
-        shared.u_sunDirection.value.copy(sunDirection);
         new SkyDome(scene, shared, skyLayer);
         scene.background = null;
         scene.environmentIntensity = 1;
@@ -145,6 +148,20 @@ export class AtmosphereRig {
         return this.snowNear;
     }
 
+    /** What the sea takes of the air: the colour of its water, where it is in view, and the daylight on it. */
+    get seaAir(): Pick<SeaAir, 'color' | 'daylight'> {
+        const near = this.adapted[channels.sea];
+        const [sky, sun, water] = [channels.sky, channels.sun, channels.seaColor].map((channel) =>
+            this.colorAt(channel),
+        );
+        return {
+            color: near > 0.08 ? [water[0] / near, water[1] / near, water[2] / near] : undefined,
+            daylight: [0, 1, 2].map(
+                (index) => sky[index] * this.clock.light.fill[index] + sun[index] * this.clock.light.sun[index] * 0.3,
+            ) as Vec3,
+        };
+    }
+
     get tint(): Vec3 {
         return this.colorAt(channels.tint);
     }
@@ -185,12 +202,18 @@ export class AtmosphereRig {
             this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
         this.adaptedOnce = true;
         const open = this.adapted[channels.open];
+        const inOpen = this.target[channels.open];
+        const keeps = inOpen > 0.05 ? this.target[channels.hours] / inOpen : undefined;
+        const sunMoved = this.clock.update(deltaSeconds, keeps, !this.settled);
+        this.settled = true;
         this.renderer.toneMappingExposure =
-            this.adapted[channels.exposure] * (weather ? weatherExposure(open, weather) : 1);
+            this.adapted[channels.exposure] *
+            lerp(1, this.clock.light.exposure, open) *
+            (weather ? weatherExposure(open, weather) : 1);
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
         const haze = this.adapted[channels.fogDensity];
         this.shared.u_fogDensity.value = weather ? weatheredHazeDensity(haze, open, weather) : haze;
-        this.shadowStale = this.followFocus(position) || castersMoved || this.shadowStale;
+        this.shadowStale = this.followFocus(position, sunMoved) || castersMoved || this.shadowStale;
         if (this.shadowStale && this.map.sunNearby) {
             this.sun.shadow.needsUpdate = true;
             this.shadowStale = false;
@@ -246,9 +269,9 @@ export class AtmosphereRig {
     /**
      * Keeps the sun's shadow box around the player. It moves in steps of whole shadow texels, against
      * shimmer, and about `shadowStepMetres` long, so its shadows are redrawn only now and then as the player walks.
-     * Returns whether it moved.
+     * Returns whether it moved, or the sun over it did.
      */
-    private followFocus(focus: Vector3): boolean {
+    private followFocus(focus: Vector3, sunMoved: boolean): boolean {
         const texel = (shadowBox.halfExtent * 2) / this.sun.shadow.mapSize.x;
         const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
         const x = Math.round(focus.x / step) * step;
@@ -256,10 +279,10 @@ export class AtmosphereRig {
         // Levels follow in whole storeys, so climbing a stair does not redraw the shadows at every step.
         const y = Math.round(focus.y / 4) * 4;
         const { position } = this.sun.target;
-        if (x === position.x && y === position.y && z === position.z) return false;
+        if (!sunMoved && x === position.x && y === position.y && z === position.z) return false;
 
         this.sun.target.position.set(x, y, z);
-        this.sun.position.set(x, y, z).addScaledVector(sunDirection, sunEyeMetres);
+        this.sun.position.set(x, y, z).addScaledVector(this.clock.direction, sunEyeMetres);
         this.sun.target.updateMatrixWorld();
         return true;
     }

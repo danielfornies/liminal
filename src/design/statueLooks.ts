@@ -581,6 +581,14 @@ export const statueLooks = {
         manners: { plain: 1 },
         poses: classicalPoses,
     },
+    sea: {
+        stone: ['drownedStone', 'seaRock', 'bleachedWood'],
+        metal: ['metalRust', 'pewter'],
+        plinth: ['seaRock'],
+        cast: 'drownedStone',
+        manners: { hewn: 1, worn: 2 },
+        poses: enduring,
+    },
     // Left standing in the snow.
     winter: {
         stone: ['frostRockPale', 'bleachedWood', 'basalt'],

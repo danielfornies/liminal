@@ -129,6 +129,7 @@ export const elevationConfig = {
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
+        sea: { perChunk: 0, limit: 0, jitter: 0 },
         winter: { perChunk: 0, limit: 0, jitter: 0 },
         /** The works stagger: a shop floor a storey up from the next, a gantry between them. */
         works: { perChunk: 1.5, limit: 13.5, jitter: 0.4 },

@@ -1,0 +1,163 @@
+import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
+import { createOceanMaterial } from '../../materials/oceanMaterial';
+import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { dampFactor } from '../../shared/math';
+import type { Vec3 } from '../../types/geometry';
+import { DeepShapes } from './DeepShapes';
+import { MarineSnow } from './MarineSnow';
+import { SeaChart, type SeaWorld } from './SeaChart';
+import { SeaPattern } from './seaPattern';
+import { seaHeight } from './swell';
+
+/** The rings the sea's mesh is made of, from under the eye to past any horizon, in metres, and how many points in each. */
+const meshConfig = { nearest: 0.4, farthest: 6000, growth: 1.062, around: 168 } as const;
+
+/** How the sea comes into view, in seconds, once a bay of it is charted. */
+const comesInSeconds = 2.5;
+
+/** What the sea takes from the air where the eye is. */
+export type SeaAir = {
+    /** The colour of its water, linear; none where no sea is near enough to have one. */
+    color?: Vec3;
+    /** The daylight that falls on it, linear. */
+    daylight: Vec3;
+    /** How hard the wind blows, 1 as usual. */
+    wind: number;
+};
+
+/** Rings of points about the eye, close together near it and ever further apart, joined into a disc. */
+const discGeometry = (): BufferGeometry => {
+    const { nearest, farthest, growth, around } = meshConfig;
+    const rings = Math.ceil(Math.log(farthest / nearest) / Math.log(growth));
+    const positions = new Float32Array((rings * around + 1) * 3);
+    const indices: number[] = [];
+    for (let ring = 0; ring < rings; ring++) {
+        const radius = nearest * growth ** ring;
+        for (let step = 0; step < around; step++) {
+            // Every other ring is turned by half a step, so its triangles are even.
+            const angle = ((step + (ring % 2) / 2) / around) * Math.PI * 2;
+            const index = 1 + ring * around + step;
+            positions[index * 3] = Math.cos(angle) * radius;
+            positions[index * 3 + 2] = Math.sin(angle) * radius;
+            const next = 1 + ring * around + ((step + 1) % around);
+            if (ring === 0) {
+                indices.push(0, next, index);
+                continue;
+            }
+            const [inner, innerNext] = [index - around, next - around];
+            if (ring % 2) indices.push(inner, innerNext, index, innerNext, next, index);
+            else indices.push(inner, next, index, inner, innerNext, next);
+        }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    return geometry;
+};
+
+/**
+ * The sea, wherever a bay of it lies near: one surface that follows the eye out to the horizon, rolling, breaking on
+ * the beach and closing overhead of whoever walks down into it. It knows the shore from a chart of it (`SeaChart`), and
+ * everything else in the world knows the sea from the shared uniforms it keeps (`u_sea*`).
+ */
+export class Ocean {
+    readonly mesh: Mesh;
+    private readonly chart: SeaChart;
+    readonly shapes: DeepShapes;
+    private readonly snow: MarineSnow;
+    private readonly pattern = new SeaPattern();
+    private patterned = false;
+    private readonly eye = new Vector3();
+    private readonly light = new Vector3();
+
+    /** `layer` keeps the sea out of passes that take it for a solid surface, such as the floor's mirror. */
+    constructor(
+        scene: Scene,
+        private readonly shared: SharedUniforms,
+        private readonly world: SeaWorld,
+        layer: number,
+    ) {
+        this.chart = new SeaChart(shared, world);
+        this.shapes = new DeepShapes(scene, shared, layer);
+        this.snow = new MarineSnow(shared, layer);
+        scene.add(this.snow.mesh);
+        this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
+        this.mesh.frustumCulled = false;
+        this.mesh.visible = false;
+        this.mesh.layers.set(layer);
+        // Before anything else that lets light through, so rain and spray fall over it.
+        this.mesh.renderOrder = -10;
+        scene.add(this.mesh);
+    }
+
+    /** Everything of the sea there is to compile a shader for. */
+    get meshes(): Mesh[] {
+        return [this.mesh, this.snow.mesh, ...this.shapes.meshes];
+    }
+
+    /** Whether the eye is under the sea. */
+    get isOverhead(): boolean {
+        return this.shared.u_sea.value.z > 0;
+    }
+
+    /** The world height of the sea at rest, while it is in view. */
+    get level(): number | undefined {
+        return this.mesh.visible ? this.shared.u_sea.value.x : undefined;
+    }
+
+    /** The plan changed under the player: chart the shore again. */
+    invalidate(): void {
+        this.chart.invalidate();
+    }
+
+    /** Moves the sea on, about the eye; `whole` charts all of it at once, for a world still loading. */
+    update(deltaSeconds: number, seconds: number, camera: Camera, air: SeaAir, whole = false): void {
+        this.eye.setFromMatrixPosition(camera.matrixWorld);
+        const { x, y, z } = this.eye;
+        this.chart.update([x, z], whole);
+        if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
+        const { level } = this.chart;
+        const sea = this.shared.u_sea.value;
+        if (level === undefined) {
+            sea.y = Math.max(0, sea.y - deltaSeconds / comesInSeconds);
+            sea.z = 0;
+            this.mesh.visible = sea.y > 0;
+            this.shapes.hide();
+            this.snow.mesh.visible = false;
+            return;
+        }
+
+        sea.x = level;
+        if (this.patterned) sea.y = whole ? 1 : Math.min(1, sea.y + deltaSeconds / comesInSeconds);
+        sea.w += (0.55 + 0.45 * air.wind - sea.w) * dampFactor(0.3, deltaSeconds);
+        this.mesh.visible = sea.y > 0;
+        this.mesh.position.set(x, level, z);
+        this.mesh.updateMatrixWorld();
+        const here = this.chart.at([x, z]);
+        const covered = here !== undefined && here.depth > 0 && y < level + seaHeight([x, z], here, seconds, sea.w);
+        sea.z = covered && sea.y > 0 ? 1 : 0;
+        this.snow.mesh.visible = sea.z > 0;
+        if (here) {
+            const outward = this.shared.u_seaOutward.value;
+            const turn = whole ? 1 : dampFactor(1.2, deltaSeconds);
+            outward.x += (here.outward[0] - outward.x) * turn;
+            outward.y += (here.outward[1] - outward.y) * turn;
+            outward.z = here.out;
+        }
+        this.shapes.update(deltaSeconds, this.eye, level, (point) => this.chart.at(point));
+        const { color, daylight } = air;
+        if (color) this.light.set(color[0] * daylight[0], color[1] * daylight[1], color[2] * daylight[2]);
+        this.shared.u_seaLight.value.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
+    }
+
+    private finishPattern(whole: boolean): void {
+        if (this.patterned) return;
+
+        let pattern = this.pattern.advance();
+        while (whole && !pattern) pattern = this.pattern.advance();
+        if (!pattern) return;
+
+        this.shared.u_seaPattern.value = pattern;
+        this.patterned = true;
+    }
+}

@@ -1,3 +1,4 @@
+import { coastLand, readCoast } from '../design/coastLand';
 import { landHeight } from '../design/elevation';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -144,20 +145,26 @@ export const soilBeside = (shape: TerrainShape, point: Vec2, distance: number): 
     return undefined;
 };
 
+/** The land under a world point: as it lies, or going down into the sea near a coast. */
+const landUnder = (seed: number, origin: Vec2, { coast }: GroundInfo, point: Vec2): number => {
+    const natural = landHeight(seed, point);
+    return coast ? coastLand(natural, readCoast(coast, origin, point), point) : natural;
+};
+
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets
  * (the further the floor is from the land, the longer the slope to it), with dunes rising on top where
  * nothing holds them down. Every chunk works it out alike, from the anchors around it.
  */
 export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
-    const natural = landHeight(seed, point);
+    const natural = landUnder(seed, origin, ground, point);
     let weights = 0;
     let pull = 0;
     for (const anchor of ground.anchors) {
         const nearest = closestOnSegment(point, anchor.from, anchor.to);
         const distance = Math.hypot(point[0] - nearest[0], point[1] - nearest[1]);
         if (distance >= 15) continue;
-        const gap = Math.abs(anchor.height - landHeight(seed, nearest));
+        const gap = Math.abs(anchor.height - landUnder(seed, origin, ground, nearest));
         const reach = clamp(5 + gap * 1.6, 5, 15);
         if (distance >= reach) continue;
 

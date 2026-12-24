@@ -73,6 +73,8 @@ export type WorldSave = {
      * room before it.
      */
     rises?: Rise[];
+    /** The level of the sea in each bay of the coast, by its place along the walk, once any of it was built. */
+    seas?: Record<string, number>;
     /**
      * The stretches of the band after the first, in order, as the dreamer chose each on nearing it (see
      * `dreamtJourney.ts`): only in a world whose journey is chosen as walked, and only so far as it has been.
@@ -213,6 +215,8 @@ const knownRecord = ({
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+const isLevel = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** How often each kind of uneasy moment has played, less kinds this build does not know. */
 const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
@@ -421,6 +425,7 @@ export const parseSave = (value: unknown): WorldSave => {
         exitFrom: parseCoordinates(value.exitFrom),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
+        ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
         stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,

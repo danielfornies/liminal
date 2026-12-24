@@ -8,7 +8,7 @@ import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { Stamina } from './Stamina';
 import { WetFeet } from './WetFeet';
-import { holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
+import { abyssPace, holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
 
 const movement = {
     walkSpeed: 1.45,
@@ -263,7 +263,12 @@ export class PlayerController {
 
         const depth = this.waterDepth;
         const onSteps = depth > 0 && moving && this.isOnPoolSteps(wish);
-        const pace = depth > 0 ? wadingPace(depth, onSteps) * wadingSurge(depth, this.stridePhase) : 1;
+        const pace =
+            depth > 0
+                ? wadingPace(depth, onSteps) *
+                  wadingSurge(depth, this.stridePhase) *
+                  abyssPace(depth, this.depthAhead(wish))
+                : 1;
         const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
@@ -272,6 +277,12 @@ export class PlayerController {
                 dampFactor(wadingAcceleration(depth, onSteps), deltaSeconds),
             );
         this.advance(deltaSeconds);
+    }
+
+    /** How deep the water a body in it is in stands a stride along `wish`. */
+    private depthAhead(wish: Vector2): number {
+        const { x, y, z } = this.position;
+        return this.waterSurface - this.physics.floorAt([x + wish.x, z + wish.y], y).height;
     }
 
     /** Moves the body by its velocity, out of whatever stops it and, wading, along the walls of the pool. */

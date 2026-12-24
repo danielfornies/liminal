@@ -40,6 +40,7 @@ export const soundBeds = [
     'clock',
     'techno',
     'machines',
+    'surf',
 ] as const;
 /** A looping ambience. Zones mix several at their own levels. */
 export type SoundBed = (typeof soundBeds)[number];
@@ -109,6 +110,10 @@ export type Atmosphere = {
      * in patches and stands in beams for half a minute (`rendering/weather/sunBreaks.ts`). Left out, it never does.
      */
     sunBreaks?: number;
+    /** Whether the place keeps the hours of the dream's one clock (`design/hours.ts`): evening comes to it, and night. */
+    hours?: true;
+    /** The sea that whatever lies under its level there is drowned in (`rendering/sea/`), and the colour of its water. */
+    sea?: { color: string };
 };
 
 /**
@@ -241,7 +246,11 @@ export type ZoneMaterials = {
  * Another way a zone is finished: its materials, and where the wing sits under a light of its own, the
  * colour of that light (`Atmosphere.grade`). Left out, it keeps the zone's.
  */
-export type ZoneFinish = ZoneMaterials & { grade?: Pick<Atmosphere['grade'], 'tint' | 'shade'> };
+export type ZoneFinish = ZoneMaterials & {
+    grade?: Pick<Atmosphere['grade'], 'tint' | 'shade'>;
+    /** For a zone that is another place altogether under each finish, as the sea's shores are: what else it changes. */
+    place?: Partial<Pick<ZoneDefinition, 'atmosphere' | 'ceilingHeight' | 'form' | 'footsteps' | 'soundscape'>>;
+};
 
 export type ZoneDefinition = {
     label: string;

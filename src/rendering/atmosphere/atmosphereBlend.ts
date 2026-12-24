@@ -42,33 +42,39 @@ export const channels = {
     open: afterParticles + 1,
     /** How much snow lies on what faces the sky (`Atmosphere.snowCover`). On the GPU, where surfaces read it. */
     snowCover: afterParticles + 2,
+    /** How far the place is the sea's (`Atmosphere.sea`). On the GPU, where whatever lies under its level is drowned. */
+    sea: afterParticles + 3,
     /** The final grade's multiplier, CPU only. */
-    tint: afterParticles + 3,
+    tint: afterParticles + 4,
     /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
-    clouds: afterParticles + 6,
+    clouds: afterParticles + 7,
     /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
-    heat: afterParticles + 7,
+    heat: afterParticles + 8,
     /** How dark the place goes where no lamp reaches (`Atmosphere.darkness`). CPU only: the light field bakes it. */
-    darkness: afterParticles + 8,
+    darkness: afterParticles + 9,
     /** The colour the final grade gives the shadows and middle tones (`Atmosphere.grade.shade`), CPU only. */
-    shade: afterParticles + 9,
+    shade: afterParticles + 10,
     /** How much of an endless structure stands in place of the sky (`Atmosphere.beyond`). Sky map only. */
-    beyond: afterParticles + 12,
+    beyond: afterParticles + 13,
     /** How much of a sea of cloud lies below (`Atmosphere.cloudSea`). Sky map only. */
-    cloudSea: afterParticles + 13,
+    cloudSea: afterParticles + 14,
     /** How far the land falls away under a place in the air (`ZoneDefinition.aloft`). Sky map only. */
-    landFall: afterParticles + 14,
+    landFall: afterParticles + 15,
     /** How bright an aurora hangs in the sky (`Atmosphere.aurora`). Sky map only. */
-    aurora: afterParticles + 15,
+    aurora: afterParticles + 16,
     /** How bright a polar aurora hangs in the sky (`Atmosphere.polarAurora`). Sky map only. */
-    polarAurora: afterParticles + 16,
+    polarAurora: afterParticles + 17,
     /** How far the sun comes out through breaks in the cloud (`Atmosphere.sunBreaks`). CPU only. */
-    sunBreaks: afterParticles + 17,
+    sunBreaks: afterParticles + 18,
+    /** The colour of the sea's water, as far as the place is the sea's. CPU only: the eye sees it. */
+    seaColor: afterParticles + 19,
+    /** How far the place keeps the hours of the dream's clock (`Atmosphere.hours`). CPU only: `DayClock` reads it. */
+    hours: afterParticles + 22,
 } as const;
 
-export const vectorLength = channels.sunBreaks + 1;
-/** Enough layers for every particle kind, the wind, the open sky and the snow, which the shaders read on the GPU. */
-export const textureLayers = Math.ceil((channels.snowCover + 1) / 4);
+export const vectorLength = channels.hours + 1;
+/** Enough layers for every particle kind, the wind, the open sky, the snow and the sea, which the shaders read on the GPU. */
+export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
 /** Where each kind of particle's density sits in an atmosphere vector. */
 export const particleChannels = Object.fromEntries(
@@ -113,6 +119,9 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.polarAurora] = atmosphere.polarAurora ?? 0;
     vector[channels.snowCover] = atmosphere.snowCover ?? 0;
     vector[channels.sunBreaks] = atmosphere.sunBreaks ?? 0;
+    vector[channels.hours] = atmosphere.hours ? 1 : 0;
+    vector[channels.sea] = atmosphere.sea ? 1 : 0;
+    if (atmosphere.sea) vector.set(linear(atmosphere.sea.color), channels.seaColor);
     return vector;
 };
 
