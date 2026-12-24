@@ -410,6 +410,19 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         { kind: 'bands', chance: 0.15, looks: [[line('rust', 0.025), line('rust', 0.06)]], bottom: [1.2], gap: 0.06 },
     ],
     field: sprayed(0.12, 0.18, [0.3, 0.7]),
+    works: [
+        {
+            kind: 'bands',
+            chance: 0.4,
+            looks: [[painted('hazard')], [painted('hazard')], [painted('measure')]],
+            bottom: [1.3, 0.3],
+        },
+        { kind: 'stripes', chance: 0.3, paints: pipeColors, bottom: [1.5, 1.9], width: [0.1, 0.2] },
+        housePosters(0.2, ['safety', 'works'], { hung: 'row', count: [1, 3] }),
+        notices(0.25),
+        ...sprayed(0, 0.1),
+    ],
+    gasworks: sprayed(0.1, 0.25, [0.3, 0.7]),
     megastructure: [
         {
             kind: 'bands',
@@ -569,6 +582,7 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     amberHalls: { paint: 'rust', size: 0.3 },
     field: { paint: 'white', size: 0.5 },
     megastructure: { paint: 'orange', size: 1.6 },
+    works: { paint: 'ochre', size: 1.3 },
     furnitureStore: { paint: 'white', plate: 'paintBlue', size: 0.6 },
     fairHall: { paint: 'red', plate: 'fairCream', size: 0.6 },
     cathedral: { paint: 'rust', size: 0.3 },

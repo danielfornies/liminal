@@ -159,7 +159,7 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
 };
 
 /**
- * Procedural sound. Each zone mixes its own soundscape from twelve looping beds (water, hum, buzz,
+ * Procedural sound. Each zone mixes its own soundscape from thirteen looping beds (water, hum, buzz,
  * rain, wind, steam, drone, city, fire, birds, clock, techno) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.

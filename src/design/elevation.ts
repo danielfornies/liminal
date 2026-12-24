@@ -73,6 +73,7 @@ export const elevationConfig = {
         nightFair: 0.7,
         sprawl: 0.85,
         frozen: 1,
+        industry: 0.6,
         depths: 0.9,
         sacred: 0.4,
         heaven: 0.2,
@@ -125,6 +126,9 @@ export const elevationConfig = {
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
         winter: { perChunk: 0, limit: 0, jitter: 0 },
+        /** The works stagger: a shop floor a storey up from the next, a gantry between them. */
+        works: { perChunk: 1.5, limit: 13.5, jitter: 0.4 },
+        gasworks: { perChunk: 0, limit: 0, jitter: 0 },
         cemetery: { perChunk: 0, limit: 0, jitter: 0 },
         canyon: { perChunk: 0, limit: 0, jitter: 0 },
         /** Caves go down and keep going: two storeys for every chunk in, and their wings stagger. */

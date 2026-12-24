@@ -327,6 +327,8 @@ export const weatherConfig = {
         fallenSky: { distantStorm: 6, gale: 1, clear: 0.5 },
         // Snow more often than not, a blizzard to be sat out, and the nights in between hard and clear.
         winter: { snowfall: 3, blizzard: 1.8, northernLights: 2.2, clear: 1.6, overcast: 1.4, gale: 1.4, fog: 1 },
+        // Smog that never lifts, and rain that comes down black.
+        gasworks: { overcast: 3, fog: 2.5, drizzle: 1.5, rain: 1, distantStorm: 1.5, gale: 1, storm: 0.6 },
     } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
     /** Rooms that lean the weather over them: each weather's odds there are multiplied by these. */
     rooms: {
@@ -348,6 +350,9 @@ export const weatherConfig = {
         hauntedHouse: { distantStorm: 2, storm: 2 },
         bigWheel: { gale: 2 },
         slot: { gale: 1.5 },
+        reactorRuin: { fog: 1.5, drizzle: 1.5 },
+        substation: { distantStorm: 2, storm: 2 },
+        flareYard: { gale: 2, clear: 1.5 },
         wash: { distantStorm: 2, storm: 1.5 },
         dryFall: { storm: 2 },
         hangingGarden: { drizzle: 2, fog: 1.5 },

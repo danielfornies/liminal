@@ -19,7 +19,8 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { hangingPosition } from '../rendering/weather/swing';
+import type { Motion } from '../types/machinery';
+import { movedPosition } from './movedPosition';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { leftUnderTiredLamp } from './nodes/tiredLamp';
@@ -52,14 +53,14 @@ export const dustNoise = Fn(
 );
 
 /**
- * Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. A `hanging` one
- * swings with the lamp that throws it (see `rendering/weather/swing.ts`). Its colour, and how far it fades with
+ * Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. Its `motion` has it
+ * swing with the lamp that throws it. Its colour, and how far it fades with
  * the day, come from its row of `paints`.
  */
 export const createVolumeMaterial = (
     paints: PaintTable,
     shared: SharedUniforms,
-    hanging = false,
+    motion: Motion = 'still',
 ): MeshBasicNodeMaterial => {
     const { color: glow, extra: daylightFactor } = paints.read();
     const { u_time, u_daylight } = shared;
@@ -93,6 +94,6 @@ export const createVolumeMaterial = (
         fog: false,
     });
     material.colorNode = vec4(color, 1);
-    if (hanging) material.positionNode = hangingPosition(shared);
+    material.positionNode = movedPosition(shared, motion);
     return material;
 };

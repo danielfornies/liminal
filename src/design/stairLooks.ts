@@ -203,6 +203,21 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('open', 'bleachedWood', railing('bleachedWood'), { side: 'canyonRock', trim: 'bleachedWood' }),
         made('shelved', 'sandstone', parapet('canyonRock', 0.85), { side: 'canyonRock', trim: 'canyonRockPale' }),
     ],
+    works: [
+        made('racked', 'worksPlate', bars('metalRust'), { side: 'sootyIron', trim: 'wornSteel' }),
+        made('open', 'grating', bars('hazardYellow'), { side: 'metalDark', trim: 'metalDark' }),
+        made('racked', 'worksConcrete', railing('hazardYellow'), { side: 'greasyIron', trim: 'rustBright' }),
+        made('open', 'megaPlate', railing('metalRust'), { side: 'metalRust', trim: 'metalDark' }),
+        made('racked', 'worksPlateGreen', bars('metalDark'), { side: 'machineGreen', trim: 'wornSteel' }),
+        made('block', 'worksConcrete', bars('metalRust')),
+    ],
+    gasworks: [
+        made('patched', 'worksPlate', bars('metalRust'), { side: 'rustDeep', trim: 'rustBright' }),
+        made('open', 'megaPlate', railing('metalRust'), { side: 'metalRust', trim: 'metalDark' }),
+        made('patched', 'worksConcrete', railing('hazardYellow'), { trim: 'metalRust' }),
+        made('patched', 'worksSheeting', bars('sootyIron'), { side: 'sootyIron', trim: 'hazardYellow' }),
+        made('nosed', 'worksConcrete', railing('metalRust'), { trim: 'metalRust' }),
+    ],
     megastructure: [
         made('monolith', 'megaConcrete', seamed('megaConcrete'), { trim: 'lightSeam' }),
         made('strata', 'megaStone', seamed('megaConcrete'), { side: 'megaConcrete', trim: 'lightSeam' }),

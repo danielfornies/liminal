@@ -50,6 +50,7 @@ import { galleryIndustrialArchetypes } from './galleryIndustrial';
 import { galleryModernArchetypes } from './galleryModern';
 import { galleryTurbineArchetypes } from './galleryTurbine';
 import { galleryVaultArchetypes } from './galleryVaults';
+import { gasworksArchetypes } from './gasworks';
 import { ghostParkArchetypes } from './ghostPark';
 import { grandStepArchetypes } from './grandSteps';
 import { heavenFieldArchetypes } from './heavenFields';
@@ -90,6 +91,8 @@ import { sweepArchetypes } from './sweeps';
 import { tunnelArchetypes } from './tunnels';
 import { winterArchetypes } from './winter';
 import { winterWildArchetypes } from './winterWilds';
+import { worksHallArchetypes } from './worksHalls';
+import { worksRoomArchetypes } from './worksRooms';
 
 /** The trees on the crags along a wood's closed edges: a handful, since most of them stand over the trees below. */
 const crownWood = { trees: 5, height: [3.5, 7] } satisfies CrownPlanting;
@@ -181,6 +184,9 @@ export const archetypes = dressed({
     ...openCabinArchetypes,
     ...winterArchetypes,
     ...winterWildArchetypes,
+    ...worksHallArchetypes,
+    ...worksRoomArchetypes,
+    ...gasworksArchetypes,
     ...canyonArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,

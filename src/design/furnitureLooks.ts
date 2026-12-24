@@ -135,6 +135,8 @@ const furniture = {
     },
     forest: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
     winter: { ...rustic, bench: { log: 1 }, woods: ['plankOld', 'cabinLog'] },
+    works: { ...institutional, bench: { mesh: 2, slab: 1 }, woods: ['metalDark'] },
+    gasworks: { ...institutional, bench: { slab: 2, mesh: 1 }, woods: ['plankOld'] },
     cemetery: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
     fair: { ...rustic, bench: { park: 3, slats: 1 }, woods: ['plankOld', 'teak'], chair: { rustic: 1, stacking: 1 } },
     ghostPark: { ...rustic, bench: { park: 3, slats: 1 }, woods: ['plankOld'], chair: { rustic: 1, stacking: 1 } },

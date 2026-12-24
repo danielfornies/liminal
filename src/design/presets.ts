@@ -54,6 +54,7 @@ const everyFamily: Record<FamilyId, number> = {
     learning: 1,
     art: 1,
     frozen: 1,
+    industry: 1,
 };
 
 export const worldPresets = {
@@ -69,6 +70,12 @@ export const worldPresets = {
         start: 'frozen',
         families: { frozen: 1.6, depths: 0.8, land: 0.5 },
         themes: { desert: 0 },
+    },
+    /** Machines that were never told to stop: the works and their burning yards, the megastructure, the sewers and hell under them. */
+    ironLung: {
+        name: 'Iron Lung',
+        start: 'industry',
+        families: { industry: 2.2, megastructure: 0.7, raw: 0.4, underworld: 0.4 },
     },
     /** Raw concrete and the rain: brutalist halls and car parks, the megastructure, the endless blocks and the sewers. */
     greyHours: {

@@ -17,6 +17,10 @@ export type LightBehavior =
     | { kind: 'pulse'; periodSeconds: number; minimum: number }
     /** On for `duty` of every period, offset by `phase` (both fractions of a period). */
     | { kind: 'blink'; periodSeconds: number; duty: number; phase?: number }
+    /** A flare: a low guttering flame that bursts up once every period, `phase` (from 0 to 1) into it, and dies back. */
+    | { kind: 'burst'; periodSeconds: number; phase: number }
+    /** Electricity jumping a gap: dark, but for crackling spells of about a second. */
+    | { kind: 'arc' }
     /** Steps through `colors`, holding each for one period. */
     | { kind: 'cycle'; periodSeconds: number; colors: readonly number[] };
 

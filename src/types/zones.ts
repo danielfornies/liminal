@@ -39,6 +39,7 @@ export const soundBeds = [
     'birds',
     'clock',
     'techno',
+    'machines',
 ] as const;
 /** A looping ambience. Zones mix several at their own levels. */
 export type SoundBed = (typeof soundBeds)[number];

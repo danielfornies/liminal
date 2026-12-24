@@ -32,6 +32,7 @@ const ceilingPlants: Partial<Record<ZoneId, CeilingPlantStyle>> = {
     },
     brutalist: { chance: 0.45, most: 2, kinds: { duct: 2, cableTray: 1.5, jetFan: 1, pipes: 1, conduits: 2 } },
     megastructure: { chance: 0.6, most: 3, kinds: { duct: 2, roundDuct: 1, cableTray: 2, pipes: 3, wiring: 2 } },
+    works: { chance: 0.95, most: 4, kinds: { duct: 1, roundDuct: 2, cableTray: 2, pipes: 4, conduits: 1, wiring: 4 } },
     megablock: { chance: 0.6, most: 3, kinds: { duct: 1, roundDuct: 1, pipes: 2, conduits: 1, wiring: 3 } },
     office: { chance: 0.3, most: 2, kinds: { duct: 3, sprinklers: 2, cableTray: 1 } },
     school: { chance: 0.25, most: 1, kinds: { duct: 2, cableTray: 1, sprinklers: 1, conduits: 1 } },

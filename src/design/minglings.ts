@@ -171,6 +171,24 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     brutalist: [tiles, dado, { by: 'puddles' }, dusty('hellAsh'), left('rubble', 'stackedChairs')],
     megastructure: [tiles, dado, { by: 'puddles' }, left('serviceDrum', 'crates', 'trafficCones'), dusty('hellAsh')],
+    // Oil trodden out of the shops, soot, and whatever fell off the machines.
+    works: [
+        { by: 'tracks', print: 'inkBlack', odds: 2 },
+        { by: 'puddles' },
+        dusty('hellAsh'),
+        dado,
+        { by: 'bits', bits: ['metalRust', 'metalDark'] },
+        left('serviceDrum', 'crates', 'trafficCones', 'oilDrum'),
+    ],
+    // Cinders blown in over the sill, tyres, drums and black rain.
+    gasworks: [
+        { ...drifted('slagGroundFringe', 'charredWood', 'metalRust'), odds: 3 },
+        dusty('hellAsh'),
+        { by: 'puddles', odds: 1.4 },
+        { by: 'cracks' },
+        left('tyres', 'oilDrum', 'rubble', 'serviceDrum'),
+        dropped('can'),
+    ],
     parking: [
         dusty('inkBlack'),
         { by: 'puddles' },

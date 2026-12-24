@@ -310,9 +310,9 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - veneered doors with a glass slit in the offices and the school;
 - teak doors with a porthole in the baths, glass doors in the arcade, the furniture store and the gallery,
   and pine and glass at the sauna;
-- steel fire doors in the back-of-house, the car park and the alleys;
+- steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
-- blast doors with a seam of cold light in the megastructure;
+- blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves and the barren winter;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs out of doors, the cemetery, the
   catacombs and hell, and paling gates in the fields and the forest;
@@ -535,7 +535,7 @@ its plinth, and its manner, the trade of whoever carved it (`StatueManner`):
   and with a wing broken off in hell on earth, rigid and kingly in the amber halls, blown smooth in the desert and
   the abandoned park, bound in the catacombs and the alleys, dripping in the caves and sewers, gouged out of a log
   in the saunas and fields, barked and rooted in the forest, half freed from its block in the canyons, cut in planes
-  in the concrete halls, stacked of blocks in the megastructure, built of cubes in the arcade, jointed in the
+  in the concrete halls, stacked of blocks in the megastructure and the works, built of cubes in the arcade, jointed in the
   furniture store, the car park, the megablocks and the fair under the roof, and faceless in the Tiled Dream and
   the clubs.
 - **Plain, in character**: divers by the night pools, porters in the hotel, clowns at the night fair, workers in the

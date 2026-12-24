@@ -58,6 +58,8 @@ const openings = {
     furnitureStore: { style: 'steel', casing: 'frame', frames: ['frame', 'metalPaint'] },
     forest: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     winter: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
+    works: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
+    gasworks: { style: 'steel', casing: 'metalRust', frames: ['metalRust'] },
     cemetery: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     fair: { style: 'timber', casing: 'plankOld', frames: ['plankOld', 'metalRust'] },
     ghostPark: { style: 'timber', casing: 'plankOld', frames: ['plankOld', 'metalRust'] },

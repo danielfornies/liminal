@@ -18,6 +18,25 @@ describe('lightLevel', () => {
         }
     });
 
+    test('a flare gutters low, and bursts up once a period', () => {
+        const burst = { kind: 'burst', periodSeconds: 8, phase: 0 } as const;
+        const highest = (from: number, to: number) =>
+            Math.max(
+                ...Array.from({ length: 40 }, (_, step) => lightLevel(burst, from + ((to - from) * step) / 40, 3)),
+            );
+        expect(highest(0.3, 1)).toBeGreaterThan(0.7);
+        expect(highest(4, 8)).toBeLessThan(0.3);
+        expect(highest(4, 8)).toBeGreaterThan(0.1);
+    });
+
+    test('an arc is dark but for its crackling', () => {
+        const levels = Array.from({ length: 2000 }, (_, step) => lightLevel({ kind: 'arc' }, step * 0.05, 5));
+        expect(new Set(levels)).toEqual(new Set([0, 1]));
+        const lit = levels.filter((level) => level === 1).length / levels.length;
+        expect(lit).toBeGreaterThan(0.08);
+        expect(lit).toBeLessThan(0.35);
+    });
+
     test('the same seed and time give the same level', () => {
         expect(lightLevel({ kind: 'flicker' }, 4.2, 77)).toBe(lightLevel({ kind: 'flicker' }, 4.2, 77));
     });

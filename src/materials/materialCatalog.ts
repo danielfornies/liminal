@@ -13,6 +13,7 @@ import { grandMaterials } from './catalog/grandMaterials';
 import { graveMaterials } from './catalog/graveMaterials';
 import { heavenMaterials } from './catalog/heavenMaterials';
 import { homeMaterials } from './catalog/homeMaterials';
+import { industryMaterials } from './catalog/industryMaterials';
 import { infernalMaterials } from './catalog/infernalMaterials';
 import { megastructureMaterials } from './catalog/megastructureMaterials';
 import { officeMaterials } from './catalog/officeMaterials';
@@ -55,6 +56,7 @@ export const materialCatalog = {
     ...heavenMaterials,
     ...wallMaterials,
     ...winterMaterials,
+    ...industryMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

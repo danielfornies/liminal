@@ -284,6 +284,68 @@ const clock: BedMaker = (context) => {
     return out;
 };
 
+/** How long the machinery takes to come round again, in seconds: four falls of the great press. */
+const machineSeconds = 9.6;
+
+/** A blow of the machinery: when in its round it falls, how low it rings, how long and how hard. */
+type Blow = { at: number; hertz: number; ring: number; level: number };
+
+const machineBlows: readonly Blow[] = [
+    // The great press, its floor shuddering under it.
+    ...[0, 2.4, 4.8, 7.2].map((at) => ({ at, hertz: 41, ring: 0.42, level: 1 })),
+    // A lighter hammer answering it, always a little late.
+    ...[1.27, 3.67, 6.07, 8.47].map((at) => ({ at, hertz: 96, ring: 0.12, level: 0.4 })),
+    // Plate dropped on plate, once a round.
+    { at: 5.55, hertz: 288, ring: 0.5, level: 0.22 },
+    { at: 5.72, hertz: 251, ring: 0.4, level: 0.13 },
+];
+
+/**
+ * One round of the machinery behind the walls: engines turning over far below hearing's floor, a great press, a
+ * hammer, a ratchet and the breath of steam after each blow. Everything in it comes round whole, so it loops
+ * without a seam.
+ */
+export const machineRound = (sampleRate: number): Float32Array<ArrayBuffer> => {
+    const samples = new Float32Array(Math.round(sampleRate * machineSeconds));
+    const grit = new SeededRandom(0x6ea2);
+    const cycles = (hertz: number) => (2 * Math.PI * Math.round(hertz * machineSeconds)) / samples.length;
+    const [engine, second, beat, ratchet] = [cycles(36), cycles(54.2), cycles(2.5), Math.round(sampleRate * 0.15)];
+    let breath = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const turning = 0.7 + 0.3 * Math.sin(beat * i);
+        breath += (grit.next() * 2 - 1 - breath) * 0.12;
+        const tick = (i % ratchet) / sampleRate;
+        samples[i] =
+            turning * (0.16 * Math.sin(engine * i) + 0.08 * Math.sin(second * i)) +
+            breath * 0.1 * turning +
+            (grit.next() * 2 - 1) * 0.045 * Math.exp(-tick / 0.004);
+    }
+    for (const { at, hertz, ring, level } of machineBlows) {
+        const start = Math.round(at * sampleRate);
+        const length = Math.round(ring * 5 * sampleRate);
+        let hiss = 0;
+        for (let i = 0; i < length; i++) {
+            const t = i / sampleRate;
+            const fading = Math.exp(-t / ring);
+            hiss += (grit.next() * 2 - 1 - hiss) * 0.35;
+            const struck = Math.sin(2 * Math.PI * hertz * t) + 0.35 * Math.sin(2 * Math.PI * hertz * 2.76 * t) * fading;
+            const steam = hiss * 0.2 * Math.min(1, t / 0.15) * Math.exp(-t / (ring * 1.6));
+            samples[(start + i) % samples.length] += level * (struck * fading * Math.min(1, t / 0.002) + steam) * 0.5;
+        }
+    }
+    return samples;
+};
+
+/** The works going on behind every wall. */
+const machines: BedMaker = (context) => {
+    const samples = machineRound(context.sampleRate);
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const out = gain(context, 0.34);
+    loop(context, buffer).connect(out);
+    return out;
+};
+
 /**
  * How each bed is made, how much of it reaches the reverb, and how it is heard: from somewhere in the world,
  * turning as the player turns (`'somewhere'`); from a place in the room; or, if it fills the air all around,
@@ -301,6 +363,7 @@ export const bedVoices = {
     fire: { make: fire, reverb: 0.2, heard: 'somewhere' },
     birds: { make: birds, reverb: 0.1, heard: { from: 'outdoors' } },
     clock: { make: clock, reverb: 0.05, heard: { from: 'clock' } },
+    machines: { make: machines, reverb: 0.7, heard: 'somewhere' },
 } as const satisfies Record<MadeBed, BedVoice>;
 
 /** The beds made here: all but the clubs' beat. */

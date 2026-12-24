@@ -53,6 +53,8 @@ export const zoneIds = [
     'school',
     'gallery',
     'winter',
+    'works',
+    'gasworks',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 

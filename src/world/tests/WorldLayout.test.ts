@@ -230,7 +230,7 @@ describe('the exit', () => {
     }, 180_000);
 
     test('meets a cliff no room can climb by moving the way ahead to the height of the way in, and keeps the move', () => {
-        const seed = 229663;
+        const seed = 229673;
         const save = emptySave();
         const layout = new WorldLayout(seed, save);
         const exit = layout.exit;

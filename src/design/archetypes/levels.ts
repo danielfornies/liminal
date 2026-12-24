@@ -174,6 +174,7 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     celestial: { odds: 0.9, mass: 'spireMarble', tunnels: 0.15, bridges: 0.5 },
     brutalist: { odds: 1, mass: 'boardConcrete', tunnels: 0.45, bridges: 0.4 },
     megastructure: { odds: 1, mass: 'megaConcrete', tunnels: 0.4, bridges: 0.45 },
+    works: { odds: 1, mass: 'worksConcrete', tunnels: 0.3, bridges: 0.5 },
     amberHalls: { odds: 1, mass: 'amberStone' },
     parking: { mass: 'garageConcrete' },
     sewer: { odds: 1, mass: 'sewerBrick', tunnels: 0.5 },
@@ -212,6 +213,8 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     hell: { odds: 0 },
     canyon: { odds: 0 },
     winter: { odds: 0 },
+    works: { forms: { newel: 3, core: 1 } },
+    gasworks: { odds: 0 },
 };
 
 /**

@@ -24,11 +24,13 @@ import {
     min,
     mix,
     modelWorldMatrix,
+    normalGeometry,
     normalize,
     normalLocal,
     normalView,
     normalWorld,
     normalWorldGeometry,
+    positionGeometry,
     positionLocal,
     positionView,
     positionViewDirection,
@@ -42,6 +44,7 @@ import {
     step,
     texture,
     uv,
+    varying,
     vec2,
     vec3,
     vec4,
@@ -61,14 +64,16 @@ import {
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { reachIndexOf } from '../rendering/PointReach';
-import { hangingPosition } from '../rendering/weather/swing';
 import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
 import { windGustAt } from '../rendering/weather/wind';
+import type { Motion } from '../types/machinery';
 import type { StandardSpec } from './materialSpec';
+import { movedPosition } from './movedPosition';
 import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField } from './nodes/air';
 import { bedroomBeyond } from './nodes/bedroomBeyond';
 import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
+import { drivenPosition } from './nodes/drives';
 import { fanOpening } from './nodes/fan';
 import { grainOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
@@ -326,12 +331,12 @@ const setting = <TNodeType extends 'float' | 'color'>(
 ) => nodeOf<TNodeType>(materialReference(`surfaceSettings.${name}`, type, material), `The surface's ${name}`);
 
 /**
- * Which of the features a {@link Surface} can add a spec asks for, and whether it hangs: materials alike in
+ * Which of the features a {@link Surface} can add a spec asks for, and what moves it: materials alike in
  * these share a shader.
  */
-const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
+const programKeyOf = (spec: StandardSpec, motion: Motion): string =>
     [
-        hanging,
+        motion,
         spec.solid?.pattern ?? '',
         !!spec.solid?.smoulders,
         !!spec.translucency,
@@ -368,15 +373,15 @@ class Surface {
     private finish: Finish | null = null;
     private solidMix: Node<'float'> | null = null;
 
-    /** `hanging`, it swings on the cable of a lamp (see `rendering/weather/swing.ts`). */
+    /** `motion` says whether the wind carries it (`rendering/weather/swing.ts`) or a machine (`nodes/drives.ts`). */
     constructor(
         private readonly spec: StandardSpec,
         private readonly shared: SharedUniforms,
-        private readonly hanging: boolean,
+        private readonly motion: Motion,
     ) {
         const { solid, translucency, condensation, reflection, caustics } = spec;
         this.settings = settingsOf(spec);
-        this.programKey = programKeyOf(spec, hanging);
+        this.programKey = programKeyOf(spec, motion);
         this.solid = solid
             ? {
                   pattern: solid.pattern,
@@ -413,19 +418,32 @@ class Surface {
             : null;
     }
 
-    /** Has what the wind carries throw and take its shadows where `shadowsAtRest` says. */
+    /** Where a point of the surface is in its own mesh, and its facing there: at rest, if a machine moves it. */
+    private get place(): { position: Node<'vec3'>; normal: Node<'vec3'> } {
+        return this.motion === 'driven'
+            ? { position: varying(positionGeometry), normal: varying(normalGeometry) }
+            : { position: positionLocal, normal: normalLocal };
+    }
+
+    /** Has what the wind carries throw and take its shadows where `shadowsAtRest` says, and machines at rest. */
     restShadows(material: NodeMaterial): void {
-        if (!this.hanging) return;
+        if (this.motion === 'driven') {
+            // As with trees, what moved since the sun's shadows were drawn would stand in its own.
+            material.castShadowPositionNode = positionGeometry;
+            material.receivedShadowPositionNode = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz;
+        }
+        if (this.motion !== 'windborne') return;
 
         const { cast, received } = shadowsAtRest(this.shared);
         material.castShadowPositionNode = cast;
         material.receivedShadowPositionNode = received;
     }
 
-    /** Where each vertex goes: trees bend, hanging lamps swing, leaves stir in the wind, toys ride the water. */
+    /** Where each vertex goes: trees bend, hanging lamps swing, leaves stir in the wind, toys ride the water, machines turn. */
     position(material: Material): Node<'vec3'> | null {
         const sway = this.spec.sway ? setting('sway', 'float', material) : undefined;
-        if (this.hanging) {
+        if (this.motion === 'driven') return drivenPosition(this.shared);
+        if (this.motion === 'windborne') {
             const carried = carriedPosition(this.shared);
             return sway ? swaying(this.shared, sway, carried) : carried;
         }
@@ -439,7 +457,7 @@ class Surface {
         if (!this.solid) return;
 
         const { pattern, color, scale, amount } = this.solid;
-        const solidMix = solidPattern(pattern, positionLocal.mul(scale)).mul(amount).toVar();
+        const solidMix = solidPattern(pattern, this.place.position.mul(scale)).mul(amount).toVar();
         this.solidMix = solidMix;
         diffuseColor.assign(vec4(mix(diffuseColor.rgb, color, solidMix), diffuseColor.a));
     }
@@ -456,7 +474,8 @@ class Surface {
             metalness.mulAssign(solidMix.oneMinus());
             surfaceRoughness = mix(surfaceRoughness, 0.9, solidMix);
         }
-        const grain = grainOn(shared, positionView, baseNormal, positionLocal, normalLocal, surfaceRoughness, {
+        const { place } = this;
+        const grain = grainOn(shared, positionView, baseNormal, place.position, place.normal, surfaceRoughness, {
             wear: this.wear,
             patches: this.patches,
         });
@@ -530,8 +549,8 @@ class Surface {
         const smoulders = this.solid?.smoulders;
         if (!smoulders) return vec3(0);
 
-        const patches = smoothstep(0.44, 0.62, solidFbm(positionLocal.mul(0.45)));
-        const cooling = smoothstep(0, smoulders.reach, positionLocal.y).oneMinus();
+        const patches = smoothstep(0.44, 0.62, solidFbm(this.place.position.mul(0.45)));
+        const cooling = smoothstep(0, smoulders.reach, this.place.position.y).oneMinus();
         const breath = sin(this.shared.u_time.mul(0.6).add(positionWorld.x.mul(0.4)).add(positionWorld.z.mul(0.3)))
             .mul(0.25)
             .add(0.75);
@@ -705,9 +724,9 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms, hanging = false) {
+    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still') {
         super();
-        this.surface = new Surface(spec, shared, hanging);
+        this.surface = new Surface(spec, shared, motion);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
         this.surface.restShadows(this);
@@ -747,8 +766,8 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 export class PaintedSurfaceMaterial extends SurfaceMaterial {
     private readonly paint: ReturnType<PaintTable['read']>;
 
-    constructor(paints: PaintTable, shared: SharedUniforms, hanging = false) {
-        super({ kind: 'standard' }, shared, hanging);
+    constructor(paints: PaintTable, shared: SharedUniforms, motion: Motion = 'still') {
+        super({ kind: 'standard' }, shared, motion);
         this.paint = paints.read();
         this.colorNode = vec4(this.paint.color, 1);
         this.metalnessNode = this.paint.extra;
@@ -766,9 +785,9 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms, hanging = false) {
+    constructor(spec: StandardSpec, shared: SharedUniforms, motion: Motion = 'still') {
         super();
-        this.surface = new Surface(spec, shared, hanging);
+        this.surface = new Surface(spec, shared, motion);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
         this.surface.restShadows(this);
@@ -821,13 +840,13 @@ const cloudsAfar = () => {
 
 /**
  * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
- * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable;
+ * haze before it. A `fan` face turns its blades over its glow; its `motion` says what moves it;
  * a `lava` one creeps and glows as molten rock; one `afar` shows its texture as a sky without end; one
  * `ontoBedroom` is a doorway with the real bedroom behind it.
  */
 export class HazedMaterial extends MeshBasicNodeMaterial {
     private readonly fan: boolean;
-    private readonly hanging: boolean;
+    private readonly motion: Motion;
     private readonly lava?: LavaFlow;
     private readonly afar: boolean;
     private readonly ontoBedroom: boolean;
@@ -837,13 +856,13 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
         parameters: BasicParameters = {},
         {
             fan = false,
-            hanging = false,
+            motion = 'still',
             lava,
             afar = false,
             ontoBedroom = false,
         }: {
             fan?: boolean;
-            hanging?: boolean;
+            motion?: Motion;
             lava?: LavaFlow;
             afar?: boolean;
             ontoBedroom?: boolean;
@@ -851,15 +870,15 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
     ) {
         super(parameters);
         this.fan = fan;
-        this.hanging = hanging;
+        this.motion = motion;
         this.lava = lava;
         this.afar = afar;
         this.ontoBedroom = ontoBedroom;
-        if (hanging) this.positionNode = hangingPosition(shared);
+        this.positionNode = movedPosition(shared, motion);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}:${this.ontoBedroom ? 'ontoBedroom' : ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.motion}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}:${this.ontoBedroom ? 'ontoBedroom' : ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {

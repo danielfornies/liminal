@@ -123,6 +123,12 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0.05,
     },
     megastructure: { art: { chance: 0.12, scales: { large: 1, colossal: 3 } } },
+    works: { furniture: { chance: 0.08, pool: 'dumped', most: 1, neglected: true } },
+    gasworks: {
+        art: { chance: 0.08, scales: { large: 1, colossal: 2 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 1, neglected: true },
+        tableau: 0.03,
+    },
     // White statues standing among the flowers, now and then as big as the hill.
     meadow: { art: { chance: 0.14, scales: { large: 2, colossal: 1 } }, tableau: 0.03 },
     megablock: {
@@ -236,6 +242,14 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     winter: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
+    works: {
+        wall: { chance: 0.5, most: 3, set: hangings.works },
+        pools: [
+            { chance: 0.35, pool: 'workshop', most: 2 },
+            { chance: 0.06, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    gasworks: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     canyon: { pools: [{ chance: 0.05, pool: 'dreamlike', most: 1, neglected: true }] },
     megablock: {
         pools: [
@@ -338,6 +352,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     service: { chance: 0.4, tone: 'warm', candela: 64 },
     parking: { chance: 0.3, tone: 'cold', candela: 72 },
     megastructure: { chance: 0.4, tone: 'warm', candela: 88 },
+    works: { chance: 0.4, tone: 'warm', candela: 88 },
     sewer: { chance: 0.25, tone: 'warm', candela: 56 },
     brutalist: { chance: 0.22, tone: 'cold', candela: 80 },
     alley: { chance: 0.3, tone: 'warm', candela: 56 },
@@ -537,6 +552,7 @@ const beastOdds: Partial<Record<ZoneId, number>> = {
     desert: 0.32,
     canyon: 0.3,
     winter: 0.2,
+    gasworks: 0.06,
     cave: 0.3,
     cemetery: 0.22,
     ghostPark: 0.25,

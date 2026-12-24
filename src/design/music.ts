@@ -128,6 +128,8 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
     winter: { brightness: 0.4, depth: 0.7, motion: 0.12, intensity: 0.45, texture: 0.7 },
+    works: { brightness: 0.05, depth: 1, motion: 0.7, intensity: 1, texture: 0.75 },
+    gasworks: { brightness: 0.1, depth: 0.95, motion: 0.4, intensity: 0.85, texture: 0.85 },
     cemetery: { brightness: 0.2, depth: 0.8, motion: 0.15, intensity: 0.5, texture: 0.6 },
     canyon: { brightness: 0.85, depth: 0.45, motion: 0.2, intensity: 0.45, texture: 0.55 },
     cave: { brightness: 0.05, depth: 0.95, motion: 0.15, intensity: 0.65, texture: 0.45 },
@@ -152,7 +154,18 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
     alienscape: {
-        zones: ['megastructure', 'brutalist', 'parking', 'cave', 'catacombs', 'hell', 'fallenSky', 'club'],
+        zones: [
+            'megastructure',
+            'brutalist',
+            'parking',
+            'cave',
+            'catacombs',
+            'hell',
+            'fallenSky',
+            'club',
+            'works',
+            'gasworks',
+        ],
         moods: ['dreamy', 'eerie', 'menacing'],
     },
     'equilibrium-1-1': {
@@ -172,6 +185,8 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'hell',
             'fallenSky',
             'alley',
+            'works',
+            'gasworks',
         ],
         moods: ['menacing', 'eerie', 'creepy'],
     },
@@ -194,12 +209,12 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
     atbassphere2: {
-        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky'],
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky', 'works', 'gasworks'],
         moods: ['menacing', 'eerie'],
     },
     atbassphere3: { zones: ['parking', 'service', 'office', 'club', 'alley', 'school'], moods: ['lonely', 'eerie'] },
     atbassphere4: {
-        zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer', 'alley', 'catacombs', 'hell'],
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer', 'alley', 'catacombs', 'hell', 'works'],
         moods: ['creepy', 'menacing'],
     },
     atbassphere5: { zones: ['parking', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },

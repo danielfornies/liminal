@@ -155,7 +155,16 @@ export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; day
  */
 export type FlameSpec = { kind: 'flame'; color: string; luminance: number };
 
-export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec | FlameSpec;
+/**
+ * What pours out of a chimney or a flare, drawn on the tube `addPlume` gives it: `smoke`, which hides what is
+ * behind it and is lit by the sky of its place, or `fire`, `luminance` bright, as tall as its light is strong.
+ */
+export type PlumeSpec = { kind: 'plume' } & (
+    | { substance: 'smoke'; color: string; opacity: number }
+    | { substance: 'fire'; color: string; luminance: number }
+);
+
+export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec | FlameSpec | PlumeSpec;
 
 /** Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at. */
 export const recipe = (create: TextureRecipe): TextureRecipe => {

@@ -1,4 +1,14 @@
-import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, Vector3 } from 'three';
+import {
+    BufferAttribute,
+    BufferGeometry,
+    Float32BufferAttribute,
+    Group,
+    InterleavedBuffer,
+    InterleavedBufferAttribute,
+    type Material,
+    Mesh,
+    Vector3,
+} from 'three';
 import { archetypes } from '../design/archetypes';
 import { mingle } from '../design/minglings';
 import { addOddities, type OddityOptions } from '../design/oddities';
@@ -8,9 +18,11 @@ import { lightTheDark } from '../design/wayLights';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedGlow, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { driveAttributes } from '../materials/nodes/drives';
 import { paintAttribute } from '../materials/PaintTable';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hangAttribute } from '../rendering/weather/swing';
+import { drivenRadius, driveStride } from '../shared/drives';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo, SunBeam, WindowBeam } from '../types/chunk';
 import type { Door, DoorHandle } from '../types/doors';
@@ -22,7 +34,7 @@ import { drawLeaf } from './elements/doors';
 import { putPaintedLeaf } from './elements/paintedDoors';
 import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
 import { MeshBatcher } from './MeshBatcher';
-import { type DrawnMesh, merged } from './merge';
+import { type DrawnMesh, merged, motionOf } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
 import { drawDreamerStatue } from './props/dreamer/statue';
@@ -198,9 +210,9 @@ const hangingReach = 2;
 
 /** The material that draws `mesh`, and where it is a paint, the row of each corner in the table. */
 const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibrary, flickerSeed: number) => {
-    const hanging = !!corners.hangs;
+    const motion = motionOf(corners);
     if (!paint) {
-        const { material, animated } = library.instantiate(parts[0].slot, flickerSeed, hanging);
+        const { material, animated } = library.instantiate(parts[0].slot, flickerSeed, motion);
         return { material, animated: animated ? [animated] : [] };
     }
     const rows = new Float32Array(corners.positions.length / 3);
@@ -209,7 +221,16 @@ const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibr
         rows.fill(painted.row, from, to);
         return painted.animated ? [painted.animated] : [];
     });
-    return { material: library.paintMaterial(paint, hanging), animated, rows };
+    return { material: library.paintMaterial(paint, motion), animated, rows };
+};
+
+/** Gives a geometry what drives its corners, and room for wherever its machines take them. */
+const addDrives = (geometry: BufferGeometry, positions: Float32Array, drives: Float32Array): void => {
+    const interleaved = new InterleavedBuffer(drives, driveStride);
+    geometry.setAttribute(driveAttributes.pivot, new InterleavedBufferAttribute(interleaved, 4, 0));
+    geometry.setAttribute(driveAttributes.along, new InterleavedBufferAttribute(interleaved, 4, 4));
+    const sphere = geometry.boundingSphere;
+    if (sphere) sphere.radius = drivenRadius(positions, drives, sphere.center.toArray());
 };
 
 /** Turns drawn triangles into a mesh, with the material and the layer its role asks for. */
@@ -218,7 +239,7 @@ export const meshFrom = (
     library: MaterialLibrary,
     flickerSeed: number,
 ): { mesh: Mesh; animated: AnimatedGlow[] } => {
-    const { positions, normals, uvs, hangs } = drawn.corners;
+    const { positions, normals, uvs, hangs, drives } = drawn.corners;
     const geometry = new BufferGeometry();
     geometry.setIndex(new BufferAttribute(drawn.indices, 1));
     geometry.setAttribute('position', new BufferAttribute(positions, 3));
@@ -228,6 +249,7 @@ export const meshFrom = (
     geometry.computeBoundingSphere();
     // A swinging lamp reaches past where it hangs at rest.
     if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
+    if (drives) addDrives(geometry, positions, drives);
     const { material, animated, rows } = materialFor(drawn, library, flickerSeed);
     if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
     const role = library.roleOf(drawn.parts[0].slot.material);
@@ -379,12 +401,13 @@ export const drawStatue = (pose: DreamerPose, detail: number, state?: DreamerSta
 export const buffersOf = (meshes: readonly DrawnMesh[], ...others: ArrayBufferView[]): ArrayBuffer[] => [
     ...new Set(
         meshes
-            .flatMap(({ indices, corners: { positions, normals, uvs, hangs } }) => [
+            .flatMap(({ indices, corners: { positions, normals, uvs, hangs, drives } }) => [
                 indices.buffer,
                 positions.buffer,
                 normals.buffer,
                 uvs.buffer,
                 ...(hangs ? [hangs.buffer] : []),
+                ...(drives ? [drives.buffer] : []),
             ])
             .concat(others.map(({ buffer }) => buffer))
             .flatMap((buffer) => (buffer instanceof ArrayBuffer ? [buffer] : [])),

@@ -5,6 +5,7 @@ import { isAnimated } from '../shared/lightBehavior';
 import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
+import type { Motion } from '../types/machinery';
 import { createBeamMaterial } from './beamMaterial';
 import { showBedroom } from './bedroomPhotograph';
 import { createFlameMaterial } from './flameMaterial';
@@ -12,6 +13,7 @@ import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
+import { createFireMaterial, createSmokeMaterial } from './plumeMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 import { HazedMaterial, PaintedSurfaceMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
 import { type GpuTextures, toGpuTextures, toTexture } from './textures/gpuTextures';
@@ -91,9 +93,12 @@ const meanColor = ({ pixels, isColor }: PixelImage): Color => {
  * first use too, on worker threads; one made before they are baked is drawn plain until they arrive.
  */
 export class MaterialLibrary {
-    private readonly materials = new Map<MaterialKey, Material>();
-    /** The materials of lamps that swing on their cables: see `rendering/weather/swing.ts`. */
-    private readonly hangingMaterials = new Map<MaterialKey, Material>();
+    /** The materials made so far, by key, for each way their geometry may move. */
+    private readonly materials: Record<Motion, Map<MaterialKey, Material>> = {
+        still: new Map(),
+        windborne: new Map(),
+        driven: new Map(),
+    };
     /** Each texture recipe baked so far, keyed by the recipe, holding nothing where it made no textures. */
     private readonly textures = new Map<unknown, GpuTextures | undefined>();
     /** Each texture's mean colour, by the same keys as `textures`. */
@@ -146,12 +151,12 @@ export class MaterialLibrary {
         }
     }
 
-    /** The material for `key`, shared; one that is `hanging` swings its geometry about the hooks it carries. */
-    get(key: MaterialKey, hanging = false): Material {
-        const made = hanging ? this.hangingMaterials : this.materials;
+    /** The material for `key`, shared; its `motion` says what moves the geometry it draws. */
+    get(key: MaterialKey, motion: Motion = 'still'): Material {
+        const made = this.materials[motion];
         let material = made.get(key);
         if (!material) {
-            material = this.create(key, hanging);
+            material = this.create(key, motion);
             made.set(key, material);
         }
         return material;
@@ -187,6 +192,8 @@ export class MaterialLibrary {
                 return { castShadow: false, reflective: true, air: false, mirror: false };
             case 'glass':
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
+            case 'plume':
+                return { castShadow: false, reflective: false, air: true, mirror: false };
             default:
                 return {
                     castShadow: false,
@@ -203,31 +210,40 @@ export class MaterialLibrary {
     }
 
     /**
-     * The material for a batch slot, `hanging` if its batch swings. An animated slot gets a fresh instance,
+     * The material for a batch slot whose batch moves by `motion`. An animated slot gets a fresh instance,
      * returned as `animated` too.
      */
-    instantiate(slot: BatchSlot, seed: number, hanging = false): { material: Material; animated?: AnimatedGlow } {
+    instantiate(
+        slot: BatchSlot,
+        seed: number,
+        motion: Motion = 'still',
+    ): { material: Material; animated?: AnimatedGlow } {
         const behavior = slot.animation;
         const spec: MaterialSpec = materialCatalog[slot.material];
-        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, hanging) };
+        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, motion) };
 
         if (spec.kind === 'emissive') {
-            const material = this.createEmissive(slot.material, spec, hanging);
+            const material = this.createEmissive(slot.material, spec, motion);
             const brightness = spec.luminance;
             const apply = (level: number, color: number) =>
                 material.color.setHex(color).multiplyScalar(brightness * level);
             const color = new Color(spec.color).getHex();
             return { material, animated: { dispose: () => material.dispose(), behavior, seed, color, apply } };
         }
-        return { material: this.get(slot.material, hanging) };
+        if (spec.kind === 'plume' && spec.substance === 'fire') {
+            const { material, apply } = createFireMaterial(spec, this.shared, motion);
+            const color = new Color(spec.color).getHex();
+            return { material, animated: { dispose: () => material.dispose(), behavior, seed, color, apply } };
+        }
+        return { material: this.get(slot.material, motion) };
     }
 
-    /** The one material that draws every paint of a kind, `hanging` if they swing. */
-    paintMaterial(kind: PaintKind, hanging = false): Material {
-        const key = `${kind}:${hanging}`;
+    /** The one material that draws every paint of a kind that moves by `motion`. */
+    paintMaterial(kind: PaintKind, motion: Motion = 'still'): Material {
+        const key = `${kind}:${motion}`;
         let material = this.paintMaterials.get(key);
         if (!material) {
-            material = this.createPaintMaterial(kind, hanging);
+            material = this.createPaintMaterial(kind, motion);
             this.paintMaterials.set(key, material);
         }
         return material;
@@ -257,19 +273,19 @@ export class MaterialLibrary {
         return { row };
     }
 
-    private createPaintMaterial(kind: PaintKind, hanging: boolean): Material {
+    private createPaintMaterial(kind: PaintKind, motion: Motion): Material {
         switch (kind) {
             case 'surface':
-                return new PaintedSurfaceMaterial(this.paints, this.shared, hanging);
+                return new PaintedSurfaceMaterial(this.paints, this.shared, motion);
             case 'glow': {
-                const material = new HazedMaterial(this.shared, {}, { hanging });
+                const material = new HazedMaterial(this.shared, {}, { motion });
                 material.colorNode = vec4(this.paints.read().color, 1);
                 return material;
             }
             case 'air':
-                return createVolumeMaterial(this.paints, this.shared, hanging);
+                return createVolumeMaterial(this.paints, this.shared, motion);
             case 'flame':
-                return createFlameMaterial(this.paints, this.shared, hanging);
+                return createFlameMaterial(this.paints, this.shared, motion === 'windborne');
         }
     }
 
@@ -282,17 +298,21 @@ export class MaterialLibrary {
             : createWindowBeamMaterial(spec, this.shared, beam, origin);
     }
 
-    private create(key: MaterialKey, hanging: boolean): Material {
+    private create(key: MaterialKey, motion: Motion): Material {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return this.createStandard(key, spec, hanging);
+                return this.createStandard(key, spec, motion);
             case 'emissive':
-                return this.registerDaylight(spec, this.createEmissive(key, spec, hanging));
+                return this.registerDaylight(spec, this.createEmissive(key, spec, motion));
             case 'glass':
-                return createGlass(spec, this.shared, hanging);
+                return createGlass(spec, this.shared, motion);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
+            case 'plume':
+                return spec.substance === 'smoke'
+                    ? createSmokeMaterial(spec, this.shared, motion)
+                    : createFireMaterial(spec, this.shared, motion).material;
             case 'volume':
             case 'flame':
                 throw new Error(`Glowing air or fire such as ${key} is drawn as a paint`);
@@ -381,13 +401,13 @@ export class MaterialLibrary {
     private createStandard(
         key: MaterialKey,
         spec: StandardSpec,
-        hanging: boolean,
+        motion: Motion,
     ): SurfaceMaterial | PhysicalSurfaceMaterial {
         const { clearcoat, iridescence } = spec;
         const material =
             clearcoat || iridescence
-                ? new PhysicalSurfaceMaterial(spec, this.shared, hanging)
-                : new SurfaceMaterial(spec, this.shared, hanging);
+                ? new PhysicalSurfaceMaterial(spec, this.shared, motion)
+                : new SurfaceMaterial(spec, this.shared, motion);
         material.color.set(spec.color ?? 0xffffff);
         material.roughness = spec.roughness ?? 1;
         material.metalness = spec.metalness ?? 0;
@@ -416,12 +436,12 @@ export class MaterialLibrary {
         return material;
     }
 
-    private createEmissive(key: MaterialKey, spec: EmissiveSpec, hanging: boolean): HazedMaterial {
+    private createEmissive(key: MaterialKey, spec: EmissiveSpec, motion: Motion): HazedMaterial {
         if (spec.ontoBedroom) void showBedroom(this.shared, this.anisotropy);
         const material = new HazedMaterial(
             this.shared,
             { color: new Color(spec.color).multiplyScalar(spec.luminance) },
-            { fan: spec.fan, hanging, lava: spec.lava, afar: spec.afar, ontoBedroom: spec.ontoBedroom },
+            { fan: spec.fan, motion, lava: spec.lava, afar: spec.afar, ontoBedroom: spec.ontoBedroom },
         );
         this.paint(key, spec, ({ map }) => {
             material.map = map;
@@ -441,8 +461,8 @@ export class MaterialLibrary {
  * Glass: a glossy surface seen through, lit and hazed as every surface is. A floor of glass turns from clear
  * to a mirror as the look glances, as the light it gives back grows (Schlick's approximation).
  */
-const createGlass = (spec: GlassSpec, shared: SharedUniforms, hanging: boolean): SurfaceMaterial => {
-    const glass = new SurfaceMaterial({ kind: 'standard', reflection: spec.reflection }, shared, hanging);
+const createGlass = (spec: GlassSpec, shared: SharedUniforms, motion: Motion): SurfaceMaterial => {
+    const glass = new SurfaceMaterial({ kind: 'standard', reflection: spec.reflection }, shared, motion);
     glass.color.set(spec.color);
     glass.roughness = 0.05;
     glass.metalness = 0;

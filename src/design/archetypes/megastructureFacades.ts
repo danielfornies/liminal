@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { addSlackCable } from '../../construction/elements/cables';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit, type SeededRandom } from '../../shared/random';
@@ -296,17 +297,8 @@ const onCable = (from: Vec3, to: Vec3, sag: number, share: number): Vec3 => [
 ];
 
 /** Cables slung between two points, sagging into a catenary `sag` metres deep. */
-export const slungCable = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, radius: number): void => {
-    const lengths = context.mesh.segments(10, 5);
-    for (let piece = 0; piece < lengths; piece++)
-        context.mesh.tube(
-            'cable',
-            onCable(from, to, sag, piece / lengths),
-            onCable(from, to, sag, (piece + 1) / lengths),
-            radius,
-            5,
-        );
-};
+export const slungCable = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, radius: number): void =>
+    addSlackCable(context.mesh, from, to, { sag, radius, round: true });
 
 /** A run of cables made fast at `from` and `to`: a bundle hanging at different depths, lamps strung along some, ends trailing from others. */
 const cableRun = (context: ChunkContext, from: Vec3, to: Vec3): void => {

@@ -270,6 +270,13 @@ export const sampleConfig = {
             catacombs: { beds: { cavern: 0.5 }, calls: { rats: 2, rockfall: 1, crack: 1 }, callsPerMinute: 0.4 },
             hell: { beds: { cavern: 0.8 }, calls: { rockfall: 2, crack: 2 }, callsPerMinute: 0.5 },
             megastructure: { beds: { industry: 0.7 }, calls: { foghorn: 1, train: 1 }, callsPerMinute: 0.5 },
+            // Shutters, hammers and a shift bell for a shift that never comes.
+            works: { beds: { industry: 1 }, calls: { slam: 3, foghorn: 1, alarm: 1, train: 1 }, callsPerMinute: 1.4 },
+            gasworks: {
+                beds: { industry: 0.6 },
+                calls: { foghorn: 2, slam: 1.5, siren: 1.5, crow: 1, dog: 1 },
+                callsPerMinute: 1.1,
+            },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
             fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },
             ghostPark: {

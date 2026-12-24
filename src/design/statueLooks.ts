@@ -330,6 +330,26 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'mourning', 'coveringEyes', 'crouching', 'bowing'],
         plinths: { plain: 1 },
     },
+    // Hands cast from the scrap they fed the machines, bowed under them.
+    works: {
+        stone: ['sootyIron', 'sootyIron', 'worksConcrete', 'rustDeep'],
+        metal: ['greasyIron', 'rustDeep', 'wornSteel'],
+        plinth: ['worksPlate', 'worksConcrete'],
+        cast: 'sootyIron',
+        manners: { stacked: 2, jointed: 1 },
+        poses: ['standing', 'bowing', 'bowing', 'coveringEyes', 'crouching', 'reaching', 'walking'],
+        plinths: { plain: 1 },
+    },
+    // Whoever stood nearest when it went up, eaten by the rain since.
+    gasworks: {
+        stone: ['worksConcrete', 'rustDeep', 'basalt'],
+        metal: ['rustBright', 'rustDeep'],
+        plinth: ['worksConcrete', 'basalt'],
+        cast: 'worksConcrete',
+        manners: { worn: 3, dripping: 1 },
+        poses: ['coveringEyes', 'coveringEyes', 'crouching', 'mourning', 'walking', 'standing'],
+        plinths: { plain: 1 },
+    },
     // Lay figures from the window displays.
     furnitureStore: {
         stone: ['storeBeech', 'storeBeech', 'birch', 'plasticWhite'],

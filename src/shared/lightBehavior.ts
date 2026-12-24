@@ -33,6 +33,15 @@ export const lightLevel = (behavior: LightBehavior, seconds: number, seed: numbe
         }
         case 'fire':
             return 0.62 + 0.28 * wander(seconds * 3.1, seed) + 0.1 * wander(seconds * 11.3, seed + 7);
+        case 'burst': {
+            const position = (seconds / behavior.periodSeconds + behavior.phase) % 1;
+            const flare = smoothstep(0, 0.03, position) * smoothstep(0.42, 0.12, position);
+            return (0.26 + 0.74 * flare) * (0.75 + 0.25 * wander(seconds * 9, seed));
+        }
+        case 'arc': {
+            const crackling = hashUnit(seed, Math.floor(seconds * 1.1), 'arc') < 0.38;
+            return crackling && hashUnit(seed, Math.floor(seconds * 26)) < 0.55 ? 1 : 0;
+        }
         case 'pulse': {
             const wave = 0.5 + 0.5 * Math.sin((seconds / behavior.periodSeconds + hashUnit(seed)) * Math.PI * 2);
             return behavior.minimum + (1 - behavior.minimum) * wave;

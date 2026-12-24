@@ -102,6 +102,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     mender of clocks, and the keeper says what lies on the table and the shelves and hangs on the walls. A new
     keeper is an entry in `cabinKeepers.ts`.
   - `standCabin` stands one clear of every way through the room, its door in reach.
+- **The works** (`worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
+  the neon blocks and the `underworld`): machines that have outlived whoever they worked for, under sodium lamps
+  and more cable than air. No one is there, and nothing has stopped.
+  - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
+    rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
+  - Robots welding and clawing at a line of glowing billets behind a yellow fence, and others hung from the roof.
+  - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
+  - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
+    below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
+    hall arcing in the dark; towers of pods, someone asleep in nearly every one.
+- **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground.
+  Fields of chimneys, a gate of welded wrecks under bursting flares, pipe racks, a substation, a cooling tower
+  to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
+  glow green and wells nodding at nothing.
+  - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
+    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, litter
+    and the web of cables between whatever anchors the machines returned.
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;

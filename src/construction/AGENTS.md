@@ -68,6 +68,17 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
   wind, with the lights and cones it adds. Its parts go into a batch per material of their own, each vertex
   carrying the hook. `addBulb` with a `cableTop` and `addPendant` already hang theirs.
+- **Drive what a machine moves.** `mesh.driven(drive, draw)` draws a part that turns, slides, slams or goes round with
+  a crank for as long as anyone looks (`types/machinery.ts`, `shared/drives.ts`), at no cost to the processor: the
+  shaders move it (`materials/nodes/drives.ts`).
+  - Parts of one `rate` and `phase` keep time, so a crank, its rod and its piston go round together.
+  - Nothing driven has a moving collider or casts a moving shadow. Whatever it sweeps is shut off by the machine's own
+    still collider, or hangs over 3 m up.
+  - Place a machine with `decay: 'whole'`, or the dream melts it and it stops.
+- **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
+  of its own is a draw of its own, so keep to one or two a room.
+- **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
+  (`elements/cables.ts`) ties them to one another, to walls and to the roof, never lower than a head.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand. Bark, boughs, rock, moss and rounded boxes
@@ -292,7 +303,8 @@ levels:
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
 - `stairForms.ts`: the signature forms, each built by one kind of place only: strata, vertebrae and hovering
-  slabs in the megastructure, drawers in the furniture store, bones in the catacombs. They are drawn in
+  slabs in the megastructure, drawers in the furniture store, bones in the catacombs, toothed racks in the works
+  and patches of scrap in the burning yards. They are drawn in
   `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
   what is seen: every flight keeps the plain treads a player walks on, and its trimmings reach no more than
   `formReach` past its sides.

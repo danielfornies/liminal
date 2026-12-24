@@ -40,7 +40,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
  * megastructure, a retail park, fairgrounds by day, at dusk and at night, a cathedral and its graves, golden
- * spires, hell, the clubs, a school, the galleries, the far north) one after the
+ * spires, hell, the clubs, a school, the galleries, the far north, the works) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -73,7 +73,7 @@ export const regionConfig = {
         raw: {
             weight: 1.6,
             zones: { brutalist: 3, parking: 1.5, service: 0.8 },
-            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8, amberHalls: 0.6, gallery: 0.5 },
+            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8, amberHalls: 0.6, gallery: 0.5, works: 0.5 },
         },
         city: {
             weight: 2.2,
@@ -84,7 +84,7 @@ export const regionConfig = {
         sprawl: {
             weight: 1.8,
             zones: { megablock: 4, sewer: 1.8, alley: 1 },
-            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, fairHall: 0.4, poolrooms: 0.3 },
+            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, fairHall: 0.4, poolrooms: 0.3, gasworks: 0.7 },
         },
         land: {
             weight: 1.9,
@@ -94,7 +94,7 @@ export const regionConfig = {
         megastructure: {
             weight: 1.6,
             zones: { megastructure: 4, brutalist: 1 },
-            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4 },
+            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4, works: 0.8 },
         },
         retail: {
             weight: 1.5,
@@ -138,6 +138,15 @@ export const regionConfig = {
             zones: { winter: 4, forest: 1, cave: 0.8 },
             pockets: { cave: 0.8, winter: 0.5, sauna: 0.6, poolrooms: 0.4, cemetery: 0.4 },
         },
+        /**
+         * Industry without end or owner: the works and the burning yards round them, running into the megastructure,
+         * the raw concrete and the back-of-house they grew out of, and now and then down into hell.
+         */
+        industry: {
+            weight: 1.8,
+            zones: { works: 4, gasworks: 3.4, megastructure: 0.6, brutalist: 0.4 },
+            pockets: { gasworks: 1.2, works: 1, service: 0.8, sewer: 0.5, hell: 0.4, poolrooms: 0.3 },
+        },
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
             weight: 1.6,
@@ -160,7 +169,7 @@ export const regionConfig = {
         underworld: {
             weight: 1.2,
             zones: { hell: 4, cave: 1.2, catacombs: 0.8, fallenSky: 0.8 },
-            pockets: { catacombs: 1, cave: 0.8, sewer: 0.3 },
+            pockets: { catacombs: 1, cave: 0.8, sewer: 0.3, works: 0.5 },
         },
         /** Black rooms and huge halls that throb with a beat, next door to the arcades and the night streets. */
         nightlife: {
@@ -267,6 +276,19 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'amberHalls|gallery': { wide: 0.5, door: 0.3, wall: 0.2 },
     'brutalist|gallery': { wide: 0.5, door: 0.3, wall: 0.2 },
     'gallery|school': { door: 0.75, wall: 0.25 },
+    // The works stand open to their yards: great doorways, no doors left in most of them.
+    'gasworks|works': { wide: 0.68, door: 0.14, wall: 0.18 },
+    'megastructure|works': { wide: 0.5, open: 0.25, door: 0.2, wall: 0.05 },
+    'brutalist|works': { wide: 0.45, door: 0.4, wall: 0.15 },
+    'service|works': { door: 0.6, wide: 0.3, wall: 0.1 },
+    'hell|works': { wide: 0.6, door: 0.2, wall: 0.2 },
+    'parking|works': { wide: 0.5, door: 0.35, wall: 0.15 },
+    'club|works': { door: 0.75, wall: 0.25 },
+    'sewer|works': { door: 0.7, wall: 0.3 },
+    'gasworks|megablock': { wide: 0.5, open: 0.2, wall: 0.3 },
+    'desert|gasworks': { open: 0.75, wide: 0.25 },
+    'field|gasworks': { open: 0.65, wide: 0.3, wall: 0.05 },
+    'gasworks|winter': { open: 0.65, wide: 0.3, wall: 0.05 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */

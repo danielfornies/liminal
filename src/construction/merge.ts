@@ -1,4 +1,5 @@
 import { type PaintKind, paintKindOf } from '../materials/paints';
+import type { Motion } from '../types/machinery';
 import type { BatchSlot } from './MeshBatcher';
 import type { WeldedGeometry } from './weld';
 
@@ -18,6 +19,13 @@ const joined = (arrays: readonly Float32Array[]): Float32Array => {
     return out;
 };
 
+/** What moves a draw's corners. */
+export const motionOf = ({ hangs, drives }: WeldedGeometry['corners']): Motion => {
+    if (hangs) return 'windborne';
+
+    return drives ? 'driven' : 'still';
+};
+
 /** The batches in one draw, and each of them again as a stretch of that draw's own arrays. */
 export const joinedMesh = (batches: readonly WeldedGeometry[], paint?: PaintKind): [DrawnMesh, WeldedGeometry[]] => {
     const corners = {
@@ -25,6 +33,9 @@ export const joinedMesh = (batches: readonly WeldedGeometry[], paint?: PaintKind
         normals: joined(batches.map((batch) => batch.corners.normals)),
         uvs: joined(batches.map((batch) => batch.corners.uvs)),
         ...(batches[0].corners.hangs ? { hangs: joined(batches.flatMap(({ corners }) => corners.hangs ?? [])) } : {}),
+        ...(batches[0].corners.drives
+            ? { drives: joined(batches.flatMap(({ corners }) => corners.drives ?? [])) }
+            : {}),
     };
     const indices = new Uint32Array(batches.reduce((sum, batch) => sum + batch.indices.length, 0));
     let [index, corner] = [0, 0];
@@ -56,8 +67,9 @@ export const joinedDraws = (draws: readonly DrawnMesh[]): [DrawnMesh, { from: nu
 };
 
 /**
- * As few draws as the batches of one drawing can be made in: those of one paint together, lamps that swing apart
- * from those that do not and what stands indoors from what does not, and every other by itself. The `batches` come back as views into the draws.
+ * As few draws as the batches of one drawing can be made in: those of one paint together, what swings and what a
+ * machine drives apart from what stands still and what stands indoors from what does not, and every other by
+ * itself. The `batches` come back as views into the draws.
  */
 export const merged = (batches: readonly WeldedGeometry[]): { meshes: DrawnMesh[]; batches: WeldedGeometry[] } => {
     const together = new Map<string, { paint: PaintKind; batches: WeldedGeometry[] }>();
@@ -71,7 +83,7 @@ export const merged = (batches: readonly WeldedGeometry[]): { meshes: DrawnMesh[
             views.push(batch);
             continue;
         }
-        const key = `${paint}:${!!corners.hangs}:${!!slot.indoors}`;
+        const key = `${paint}:${motionOf(corners)}:${!!slot.indoors}`;
         const group = together.get(key) ?? { paint, batches: [] };
         group.batches.push(batch);
         together.set(key, group);

@@ -1,0 +1,100 @@
+import type { Vec2 } from '../../types/geometry';
+import { type MaterialSpec, recipe } from '../materialSpec';
+import { corrugatedTexture } from '../textures/cityTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
+import { rivetedPlateTexture, waterStainedConcreteTexture } from '../textures/megaTextures';
+import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+
+/** Cinders and spilt oil trodden into dead earth, painted again for the fringe it lays over the ground beside it. */
+const slagGroundMeters: Vec2 = [4, 4];
+const slagGroundSurface = () =>
+    photoGroundTexture({ seed: 9401, color: hex('#2f2c28'), meters: slagGroundMeters, ground: 'gravel', patch: 2.2 });
+
+const textures = {
+    slagGround: recipe(slagGroundSurface),
+    toxicSludge: laidAt([3, 3], (meters) =>
+        photoGroundTexture({ seed: 9402, color: hex('#545230'), meters, ground: 'sand', roughness: 0.35 }),
+    ),
+    worksFloor: recipe(() => waterStainedConcreteTexture({ seed: 9403, color: hex('#55524c'), stain: hex('#1f1b17') })),
+    worksConcrete: recipe(() =>
+        waterStainedConcreteTexture({ seed: 9404, color: hex('#6a655b'), stain: hex('#42301f') }),
+    ),
+    worksPlate: recipe(() => rivetedPlateTexture({ seed: 9405, color: hex('#46433e'), rust: hex('#6b3a1e') })),
+    worksPlateGreen: recipe(() => rivetedPlateTexture({ seed: 9406, color: hex('#46574c'), rust: hex('#5d3a22') })),
+    worksBrick: tiles({
+        seed: 9409,
+        size: 512,
+        columns: 4,
+        rows: 16,
+        staggered: true,
+        swatches: swatches(['#4b2a1f', 5], ['#3a231b', 4], ['#5c3425', 3], ['#241a16', 3]),
+        groutWidth: 0.09,
+        bevelWidth: 0.05,
+        grout: grout('#1f1b18', 0.95),
+        roughnessRange: [0.7, 0.95],
+        grime: 0.95,
+    }),
+    worksSheeting: recipe(() => corrugatedTexture({ seed: 9407, color: hex('#544b41'), rust: 0.8, ridges: 12 })),
+};
+
+/**
+ * The works: everything it is built of is rusting, soaked in oil or black with soot. Most of it is flat paint, so
+ * a hall of machines is drawn in a handful of draws. What glows is molten, burning, or a warning.
+ */
+export const industryMaterials = {
+    slagGround: {
+        kind: 'standard',
+        textures: textures.slagGround,
+        repeatMeters: slagGroundMeters,
+        footstep: 'gravel',
+        puddles: true,
+    },
+    slagGroundFringe: fringe(
+        { kind: 'standard', repeatMeters: slagGroundMeters, footstep: 'gravel' },
+        slagGroundSurface,
+        9408,
+    ),
+    /** Dried chemical waste round the ponds, still wet to look at. */
+    toxicSludge: { kind: 'standard', ...textures.toxicSludge, footstep: 'gravel' },
+    /** Bright with whatever is dissolved in it, and never quite still. */
+    toxicWater: glow('#93b01a', 0.5),
+    worksFloor: {
+        kind: 'standard',
+        textures: textures.worksFloor,
+        repeatMeters: [5, 5],
+        footstep: 'concrete',
+        reflection: { intensity: 0.25 },
+    },
+    worksConcrete: { kind: 'standard', textures: textures.worksConcrete, repeatMeters: [5, 5] },
+    worksPlate: { kind: 'standard', textures: textures.worksPlate, repeatMeters: [4, 6] },
+    worksPlateGreen: { kind: 'standard', textures: textures.worksPlateGreen, repeatMeters: [4, 6] },
+    /** Brick black with a century of soot. */
+    worksBrick: { kind: 'standard', textures: textures.worksBrick, repeatMeters: [1, 1.2] },
+    worksSheeting: { kind: 'standard', textures: textures.worksSheeting, repeatMeters: [1.8, 1.8], metalness: 0.25 },
+    /** Cast iron black with grease, and the same worn bright where it runs. */
+    greasyIron: plain('#1f1d1b', 0.38, 0.6),
+    oilSlick: plain('#0a0908', 0.06),
+    wornSteel: plain('#8c8a84', 0.26, 0.85),
+    sootyIron: plain('#322c27', 0.72, 0.35),
+    rustDeep: plain('#4a2614', 0.88, 0.2),
+    rustBright: plain('#80441f', 0.85, 0.2),
+    machineGreen: plain('#3d5247', 0.55, 0.25),
+    /** A robot's paint, orange once. */
+    robotOrange: plain('#a34a14', 0.5, 0.15),
+    hazardYellow: plain('#a87f16', 0.6, 0.1),
+    /** The red of the bands painted round a chimney, faded. */
+    warningPaint: plain('#7d2a1c', 0.75),
+    insulatorGlaze: plain('#6f3a24', 0.22),
+    podShell: plain('#5a2326', 0.3, 0.1),
+    moltenSteel: glow('#ff8a2a', 7),
+    furnaceMouth: glow('#ff5a14', 4.5),
+    arcBlue: glow('#a8c8ff', 16),
+    warningAmber: glow('#ffa01e', 6),
+    screenGreen: glow('#5dff8a', 1.7),
+    sodiumLamp: glow('#ffb45a', 9),
+    podGlow: glow('#ff2c1a', 0.75),
+    sootSmoke: { kind: 'plume', substance: 'smoke', color: '#2b2725', opacity: 0.93 },
+    ashSmoke: { kind: 'plume', substance: 'smoke', color: '#8c8378', opacity: 0.82 },
+    acidSmoke: { kind: 'plume', substance: 'smoke', color: '#a8943c', opacity: 0.8 },
+    flareFire: { kind: 'plume', substance: 'fire', color: '#ff7a1c', luminance: 7 },
+} as const satisfies Record<string, MaterialSpec>;

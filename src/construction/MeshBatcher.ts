@@ -19,9 +19,11 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { ScanId } from '../design/scans';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { driveStride, encodedDrive } from '../shared/drives';
 import { flameCard } from '../shared/flameCard';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
+import type { Drive } from '../types/machinery';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
@@ -46,7 +48,8 @@ export type DrawnPart = { slot: BatchSlot; soup: Soup };
 /**
  * A slot's triangles. Those the wind moves whole, lamps on their cables and trees ({@link MeshBatcher.hanging} and
  * {@link MeshBatcher.rooted}), are batched apart and carry `hangs`: for each vertex, the hook it swings from and the
- * cable's length, `x, y, z, length`, or the root and the height below 0.
+ * cable's length, `x, y, z, length`, or the root and the height below 0. Parts of machines
+ * ({@link MeshBatcher.driven}) are batched apart too and carry `drives`, `driveStride` numbers each.
  */
 export type BatchedGeometry = {
     slot: BatchSlot;
@@ -54,9 +57,20 @@ export type BatchedGeometry = {
     normals: Float32Array;
     uvs: Float32Array;
     hangs?: Float32Array;
+    drives?: Float32Array;
 };
 
-type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: number[]; hangs?: number[] };
+/** What moves a batch, per vertex: how each corner is carried, by the name the batch keeps it under. */
+type Carried = { channel: 'hangs' | 'drives'; values: readonly number[] };
+
+type Bucket = {
+    slot: BatchSlot;
+    positions: number[];
+    normals: number[];
+    uvs: number[];
+    hangs?: number[];
+    drives?: number[];
+};
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
@@ -265,7 +279,7 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  * A bucket's triangles, fit to draw: a vertex whose normal came out undefined or of no length, as where a
  * shape was cut to a sliver, takes its triangle's facing, and a triangle of no size at all is left out.
  */
-const soundTriangles = ({ positions, normals, uvs, hangs }: Bucket) => {
+const soundTriangles = ({ positions, normals, uvs, hangs, drives }: Bucket) => {
     const sound = (i: number) => {
         const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
         return length > 0.5 && Number.isFinite(length);
@@ -278,9 +292,12 @@ const soundTriangles = ({ positions, normals, uvs, hangs }: Bucket) => {
             normals: new Float32Array(normals),
             uvs: new Float32Array(uvs),
             ...(hangs ? { hangs: new Float32Array(hangs) } : {}),
+            ...(drives ? { drives: new Float32Array(drives) } : {}),
         };
 
-    const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], hangs: [] as number[] };
+    const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] };
+    const keptHangs: number[] = [];
+    const keptDrives: number[] = [];
     for (let t = 0; t < positions.length; t += 9) {
         const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(t, t + 9);
         const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
@@ -296,13 +313,16 @@ const soundTriangles = ({ positions, normals, uvs, hangs }: Bucket) => {
         const uv = (t / 3) * 2;
         kept.uvs.push(...uvs.slice(uv, uv + 6));
         const hang = (t / 3) * 4;
-        if (hangs) kept.hangs.push(...hangs.slice(hang, hang + 12));
+        if (hangs) keptHangs.push(...hangs.slice(hang, hang + 12));
+        const drive = (t / 3) * driveStride;
+        if (drives) keptDrives.push(...drives.slice(drive, drive + driveStride * 3));
     }
     return {
         positions: new Float32Array(kept.positions),
         normals: new Float32Array(kept.normals),
         uvs: new Float32Array(kept.uvs),
-        ...(hangs ? { hangs: new Float32Array(kept.hangs) } : {}),
+        ...(hangs ? { hangs: new Float32Array(keptHangs) } : {}),
+        ...(drives ? { drives: new Float32Array(keptDrives) } : {}),
     };
 };
 
@@ -318,8 +338,8 @@ export class MeshBatcher {
      * (cylinders, lathes, rings), 2 for curves round two (spheres, tori, sculptures).
      */
     private growth = 0;
-    /** The hook or the root of what is drawn now, in chunk coordinates, if the wind moves it whole. */
-    private hang: Hang | null = null;
+    /** What moves what is drawn now, in chunk coordinates, if the wind or a machine does. */
+    private carrier: Carried | null = null;
     private isIndoors = false;
 
     /**
@@ -469,16 +489,51 @@ export class MeshBatcher {
     }
 
     private carried({ pivot, length }: Hang, draw: () => void): void {
-        const previous = this.hang;
-        const hang = { pivot: this.toChunk(pivot), length };
-        this.hang = hang;
+        this.carriedBy({ channel: 'hangs', values: [...this.toChunk(pivot), length] }, draw);
+    }
+
+    /** Draws `draw` as a part of a machine, moved by `drive` (in the current frame): see `types/machinery.ts`. */
+    driven(drive: Drive, draw: () => void): void {
+        this.carriedBy({ channel: 'drives', values: this.placedDrive(drive) }, draw);
+    }
+
+    /** What the corners of a part moved by `drive` carry, placed by the current frame. */
+    private placedDrive(drive: Drive): number[] {
+        const placed = { ...drive };
+        if ('pivot' in placed) placed.pivot = this.toChunk(placed.pivot);
+        if ('axis' in placed) placed.axis = this.toChunkDirection(placed.axis);
+        if ('up' in placed) placed.up = this.toChunkDirection(placed.up);
+        if ('radius' in placed) placed.radius *= this.frameScale;
+        if ('scale' in placed) placed.scale *= this.frameScale;
+        if ('travel' in placed) {
+            const [from, to] = [this.toChunk([0, 0, 0]), this.toChunk(placed.travel)];
+            placed.travel = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+        }
+        const [x, , z] = this.toChunkDirection([0, 0, 1]);
+        return encodedDrive(placed, Math.atan2(x, z));
+    }
+
+    /** Draws `draw`, every corner of it carrying `carrier`. */
+    private carriedBy(carrier: Carried, draw: () => void): void {
+        const previous = this.carrier;
+        this.settleCarried();
+        this.carrier = carrier;
         try {
             draw();
         } finally {
-            for (const bucket of this.buckets.values())
-                while (bucket.hangs && bucket.hangs.length / 4 < bucket.positions.length / 3)
-                    bucket.hangs.push(...hang.pivot, hang.length);
-            this.hang = previous;
+            this.settleCarried();
+            this.carrier = previous;
+        }
+    }
+
+    /** Gives every corner drawn since the last change of carrier what the present one says. */
+    private settleCarried(): void {
+        if (!this.carrier) return;
+
+        const { channel, values } = this.carrier;
+        for (const bucket of this.buckets.values()) {
+            const carried = bucket[channel];
+            while (carried && carried.length / values.length < bucket.positions.length / 3) carried.push(...values);
         }
     }
 
@@ -543,6 +598,7 @@ export class MeshBatcher {
             bucket.normals.length = start * 3;
             bucket.uvs.length = start * 2;
             if (bucket.hangs) bucket.hangs.length = Math.min(bucket.hangs.length, start * 4);
+            if (bucket.drives) bucket.drives.length = Math.min(bucket.drives.length, start * driveStride);
         }
         this.put(reworked, toChunk);
     }
@@ -1337,10 +1393,11 @@ export class MeshBatcher {
 
     private bucketOf(given: BatchSlot): Bucket {
         const slot: BatchSlot = this.isIndoors ? { ...given, indoors: true } : given;
-        const key = this.hang ? `${slotKey(slot)}:hanging` : slotKey(slot);
+        const channel = this.carrier?.channel;
+        const key = channel ? `${slotKey(slot)}:${channel}` : slotKey(slot);
         let bucket = this.buckets.get(key);
         if (!bucket) {
-            bucket = { slot, positions: [], normals: [], uvs: [], ...(this.hang ? { hangs: [] } : {}) };
+            bucket = { slot, positions: [], normals: [], uvs: [], ...(channel ? { [channel]: [] } : {}) };
             this.buckets.set(key, bucket);
         }
         return bucket;

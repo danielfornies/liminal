@@ -1,3 +1,4 @@
+import type { ChunkCoordinates } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { districtOf } from '../../world/zoneMap';
@@ -42,13 +43,16 @@ test('opens a plaza from end to end, and leaves other zones their own edges', ()
 
 test('builds a plaza on one floor, all four quarters of it, in the middle of the neon rain', () => {
     const seed = 7;
-    const middle = { x: -54, z: -60 };
-    expect(districtOf(seed, middle).zone).toBe('megablock');
+    const around = ({ x, z }: ChunkCoordinates) =>
+        Array.from({ length: 49 }, (_, index) => ({ x: x + (index % 7) - 3, z: z + Math.floor(index / 7) - 3 }));
+    const middle = Array.from({ length: 1600 }, (_, index) => ({
+        x: ((index % 40) - 20) * 6,
+        z: (Math.floor(index / 40) - 20) * 6,
+    })).find((chunk) => around(chunk).every((each) => districtOf(seed, each).zone === 'megablock'));
+    if (!middle) throw new Error('no neon rain');
+
     const layout = new WorldLayout(seed, emptySave());
-    const near = Array.from({ length: 49 }, (_, index) => ({
-        x: middle.x + (index % 7) - 3,
-        z: middle.z + Math.floor(index / 7) - 3,
-    }));
+    const near = around(middle);
     const quarters = near.flatMap((chunk) => {
         const plaza = plazaAt(seed, chunk);
         const { record } = layout.commitInfo(chunk);

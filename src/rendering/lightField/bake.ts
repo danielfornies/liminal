@@ -110,6 +110,10 @@ export const averageLevel = (behavior: LightBehavior): number => {
             return 0.95;
         case 'fire':
             return 0.75;
+        case 'burst':
+            return 0.35;
+        case 'arc':
+            return 0.12;
         case 'pulse':
             return (1 + behavior.minimum) / 2;
         case 'blink':

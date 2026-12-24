@@ -1,0 +1,39 @@
+import type { Vec3 } from './geometry';
+
+/** How often a machine goes round, in turns a second (below 0, the other way), and where in its turn it starts, from 0 to 1. */
+type Beat = { rate: number; phase: number };
+
+/**
+ * How a part of a machine moves for as long as the player looks at it. Parts driven at one `rate` and `phase` keep
+ * time, so a crank, its rod and its piston go round together. Everything is given in the current frame while it is
+ * drawn, and is drawn as it stands at the start of its turn. The parts of a machine only look as if they move:
+ * what they sweep is kept clear by the colliders around them. See `shared/drives.ts`.
+ *
+ * - `turn`: round `axis` through `pivot`: a gear, a flywheel, a fan.
+ * - `rock`: to and fro about `axis` through `pivot`, `angle` radians each way: a beam, a gauge's needle.
+ * - `slide`: to and fro by `travel` each way: a sieve, a carriage, a rattling pipe.
+ * - `slam`: hangs still, falls all at once by `travel`, rests there and climbs back: a press, a drop hammer.
+ * - `piston`: what the crank at `radius` moves along `up`: up to `2 * radius` down from where it is drawn.
+ * - `rod`: from the pin of the crank of `radius` round `axis` through `pivot`, drawn with its pin `radius` over the
+ *   pivot, up to a piston {@link rodLength} further. Its crank must turn upright.
+ * - `convey`: along `travel` and back to the start at once, so both ends must be out of sight.
+ * - `arm`: a `link` of a robot's arm standing at `pivot`, drawn straight up, `scale` times the size `armJoints` gives.
+ *   Links of one `phase` belong to one robot, which snatches from pose to pose.
+ */
+export type Drive = Beat &
+    (
+        | { kind: 'turn'; pivot: Vec3; axis: Vec3 }
+        | { kind: 'rock'; pivot: Vec3; axis: Vec3; angle: number }
+        | { kind: 'slide' | 'slam' | 'convey'; travel: Vec3 }
+        | { kind: 'piston'; up: Vec3; radius: number }
+        | { kind: 'rod'; pivot: Vec3; axis: Vec3; radius: number }
+        | { kind: 'arm'; pivot: Vec3; link: ArmLink; scale: number }
+    );
+
+/** The parts of a robot's arm, each carrying the next: the turntable, the upper arm, the forearm and the tool. */
+export type ArmLink = 0 | 1 | 2 | 3;
+
+export type DriveKind = Drive['kind'];
+
+/** What moves a batch of triangles in the shaders: nothing, the wind, or a machine. */
+export type Motion = 'still' | 'windborne' | 'driven';

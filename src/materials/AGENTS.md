@@ -37,7 +37,7 @@ generator or helper they use empties it on the next load, in development too.
 | Path | What it holds |
 | --- | --- |
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
-| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `volume` and `flame`, with their options |
+| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water`, `volume`, `flame` and `plume`, with their options |
 | `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
@@ -46,6 +46,8 @@ generator or helper they use empties it on the next load, in development too.
 | `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, light volumes, beams, and the air lit by a stained window |
+| `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth |
+| `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
 
 ## Adding a material

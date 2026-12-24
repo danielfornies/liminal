@@ -140,6 +140,9 @@ const bathForms = {
     },
 } satisfies Record<string, StairFormSpec>;
 
+/** What a patched stair is mended with. */
+const scrapPlates = ['rustBright', 'worksPlateGreen', 'rustDeep', 'worksPlate', 'hazardYellow', 'sootyIron'] as const;
+
 /** Of the places people work and are taught in. */
 const workingForms = {
     /** Pans of pressed steel, an upstand along both ends and an angle bolted over the edge. */
@@ -156,6 +159,61 @@ const workingForms = {
             onRiser(context, trim, place, [-half + 0.03, half - 0.03], [0.09, 0.15], 0.01);
             for (const x of [-half * 0.6, half * 0.6])
                 context.mesh.cylinder('metalDark', [x, edge - out * 0.03], 0.012, [top, top + 0.013], { segments: 6 });
+        },
+    },
+    /** Steps between two toothed racks, as if a great pinion climbed beside whoever walks up them. */
+    racked: {
+        body: 'solid',
+        nosed: true,
+        step: (context, { half, side, trim, tread, under }, place) => {
+            const { top, near } = place;
+            const teeth = 2;
+            for (const sign of ends) {
+                atEnd(
+                    context,
+                    side,
+                    sign,
+                    [half - 0.02, half + 0.07],
+                    [under(near) - 0.05, top - 0.09],
+                    [near, near + tread],
+                );
+                for (let tooth = 0; tooth < teeth; tooth++) {
+                    const z = near + ((tooth + 0.25) / teeth) * tread;
+                    atEnd(
+                        context,
+                        trim,
+                        sign,
+                        [half + 0.005, half + 0.07],
+                        [top - 0.1, top + 0.045],
+                        [z, z + tread / teeth / 2],
+                    );
+                }
+            }
+            if (place.marked) onTread(context, trim, place, [-half + 0.02, half - 0.02], [0, 0.05], 0.006);
+        },
+    },
+    /** Steps mended over and over: offcuts of plate of every size and colour welded over the holes. */
+    patched: {
+        body: 'solid',
+        step: (context, { half, trim, tread, rise }, place) => {
+            if (!place.marked) return;
+
+            const scrap = (salt: string) => scrapPlates[Math.floor(place.roll(salt) * scrapPlates.length)];
+            const width = half * (0.5 + place.roll('width') * 0.7);
+            const left = -half + 0.02 + place.roll('left') * (2 * half - 0.04 - width);
+            onTread(
+                context,
+                scrap('tread'),
+                place,
+                [left, left + width],
+                [0.01, tread * (0.55 + place.roll('deep') * 0.4)],
+                0.008,
+            );
+            const plate = half * (0.4 + place.roll('plate') * 0.6);
+            const from = -half + 0.02 + place.roll('from') * (2 * half - 0.04 - plate);
+            onRiser(context, scrap('riser'), place, [from, from + plate], [0.01, Math.abs(rise) * 0.8], 0.01);
+            if (place.roll('angle') < 0.6)
+                onTread(context, trim, place, [-half + 0.02, half - 0.02], [0, 0.035], 0.011);
         },
     },
     /** Treads let into a frame of metal, like a tile of carpet in its tray. */

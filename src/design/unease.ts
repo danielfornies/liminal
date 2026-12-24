@@ -69,6 +69,8 @@ export const uneaseConfig = {
         poolrooms: 0.45,
         forest: 1.1,
         winter: 1.25,
+        works: 1.3,
+        gasworks: 1.2,
         cemetery: 1.3,
         canyon: 0.5,
         cave: 1.3,
