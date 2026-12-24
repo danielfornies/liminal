@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:33
+
+- The goat in hell no longer waits to be walked past. Some time after you come into the caves it sets out from a room far away, and it always knows where you are. You hear it long before you see it: hooves, now and then a scream through the halls, and close by only its breath. It walks a little slower than you do and it never stops, however hard you stare. A shut door holds it for a few seconds. Leaving hell is the only way to be rid of it.
+- Being caught now costs you something. The goat, or a stone wolf, drags you off in the dark, and you come round on the floor of a room you had already left behind: several rooms back for the goat, fewer for a wolf. For a minute or two you limp and cannot run for long. Your map and all you have found stay as they were.
+
 ## 24 December 2026, 22:22
 
 - The dream no longer opens with everything blurred for a moment, near things too, on slower computers.
