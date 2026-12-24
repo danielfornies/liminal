@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Gate the working diff of Wake Up before it becomes a commit. Runs Biome, tsc and the tests, checks the touched directories' AGENTS.md stay true, and catches stray files and conventions Biome cannot enforce. ALWAYS run this before committing or pushing, since there are no git hooks and no CI on push. Also use it when asked to "preflight", "check" or "review my changes for consistency". For bug hunting use /code-review; for refactors use /simplify.
+description: Gate the working diff of Wake Up before it becomes a commit. Runs Biome, tsc and the tests, checks the touched directories' AGENTS.md stay true, and catches stray files and conventions Biome cannot enforce. ALWAYS run this before committing or pushing, since there are no git hooks, and a push to main deploys. Also use it when asked to "preflight", "check" or "review my changes for consistency". For bug hunting use /code-review; for refactors use /simplify.
 ---
 
 Gate the **working diff** before it becomes a commit. You are checking consistency and completeness, not
@@ -40,7 +40,7 @@ pnpm test:affected             # the suites the diff reaches; every suite runs o
 - `pnpm lint:fix` does not remove an unused import, which is an error. Remove it by hand.
 - `pnpm test:affected` runs only the test files that import what changed. When the diff reaches only some
   recipe files, it builds only their rooms and skips the oddity checks. GitHub runs the rest after the
-  push, and `pnpm ship` will not deploy a commit that failed there. Its first line says which rooms it built.
+  push, and a commit that failed there is not deployed. Its first line says which rooms it built.
 - Warnings never fail, but **warnings on lines you wrote are findings**: `noExcessiveLinesPerFunction`
   (50 lines), `noExcessiveCognitiveComplexity` (25), `noNonNullAssertion`, `noExplicitAny`.
 - A failing archetype or oddity check names its id. Rerun just it while fixing:
@@ -88,4 +88,4 @@ body in the same voice for a bigger change. No prefixes and no ticket numbers.
 
 List each gate with pass or fail, each finding with `file:line` and whether you fixed it, and the files
 the commit should contain. **Don't commit or push** unless the user asked. Every other session builds on
-what reaches `main`, and the next `pnpm ship` publishes it.
+what reaches `main`, and a push there publishes it once its tests pass.

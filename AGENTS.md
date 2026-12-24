@@ -30,9 +30,9 @@ change reaches. Every push runs every suite on GitHub (`.github/workflows/test.y
 A git worktree needs its own `pnpm install --frozen-lockfile`. A `node_modules` linked to another checkout's
 breaks that checkout's tools once the worktree is removed.
 
-**`pnpm ship` deploys the game** from this laptop: it publishes the newest commit on `origin/main` to the live
-site and adds its release notes to `CHANGELOG.md`. A push alone publishes nothing. Never push to `main` or
-ship unless the user asked for it.
+**A push to `main` deploys the game** once GitHub's tests pass on it: the newest commit goes to the live
+site, and its release notes to `CHANGELOG.md`. `pnpm ship` does the same from the laptop. Never push to `main`
+or ship unless the user asked for it.
 
 ## Source map
 

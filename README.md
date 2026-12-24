@@ -94,7 +94,7 @@ Without the files the game is silent of music and says so once in the console. T
 
 ## Hosting
 
-The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. `pnpm ship` deploys it from the laptop: once the tests have passed on GitHub, which runs them on every push, it builds a clean copy of the newest commit on `origin/main`, uploads it and checks it is live. A push alone publishes nothing. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
+The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. A push to `main` deploys it: once the tests have passed on GitHub, which runs them on every push, it builds a clean copy of the newest commit, uploads it and checks it is live. `pnpm ship` does the same from the laptop. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```sh
 az group create -n liminal-rg -l eastus2                      # once

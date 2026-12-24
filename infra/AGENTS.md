@@ -7,20 +7,20 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | File | What it does |
 | --- | --- |
 | `main.bicep` | The Static Web App and the music's storage account and container |
-| `ship.sh` | `pnpm ship`: waits for GitHub's tests on `origin/main`, builds a fresh worktree of it, writes release notes if none were, uploads, checks it is live |
+| `ship.sh` | The deploy, run by `deploy.yml` or as `pnpm ship`: waits for GitHub's tests on `origin/main`, builds a fresh worktree of it, writes release notes if none were, uploads, checks it is live |
 | `deploy.sh` | Uploads a built `dist` with the deployment token |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
 | `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
 | `../.github/workflows/test.yml` | Every suite in four shards, on every push to any branch |
-| `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: `test.yml`, then fetch the music, build, upload |
+| `../.github/workflows/deploy.yml` | Runs `ship.sh` when the tests pass on `main`, or by hand |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file, and a year's caching for `/assets/` |
 
 ## Rules
 
-- **Deploys run from the laptop.** A push runs the tests and publishes nothing. `pnpm ship` is the deploy.
-  `deploy.yml` stays for when the laptop cannot do it (`gh workflow run deploy.yml`), and neither writes
-  release notes nor moves `live`.
+- **A push to `main` deploys.** Once `test.yml` passes there, `deploy.yml` runs `ship.sh`, which publishes
+  the newest commit on `main`. `pnpm ship` does the same from the laptop, when GitHub cannot
+  (`gh workflow run deploy.yml` starts it again by hand). Do not run both at once: the lock is per machine.
 - **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
   uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
   keeps two sessions from uploading at once.
@@ -31,7 +31,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   `git log live..origin/main` lists what is waiting to go out.
 - **Every deploy has release notes** at the top of `CHANGELOG.md`. The `deploy` skill writes them by hand.
   When none were written since `live`, `ship.sh` writes them from the commit subjects and pushes them
-  before the upload.
+  before the upload, so hand-written notes go in the same push as the changes.
 - **Check a template compiles before deploying it**: `az bicep build --file infra/main.bicep --stdout >
   /dev/null`. It needs no subscription.
 - **`main.bicep` describes a live deployment.** Treat an edit as a change to something running, not a first
@@ -53,8 +53,9 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the workers and the scans,
   one at a time and at low priority, while the player is still choosing.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
-  upload. For the workflow, the token and the music key live in GitHub secrets
-  (`AZURE_STATIC_WEB_APPS_TOKEN`, `MUSIC_CONTAINER_URL`).
+  upload. For the workflow, the token, the host name and the music key
+  live in GitHub secrets (`AZURE_STATIC_WEB_APPS_TOKEN`, `AZURE_STATIC_WEB_APP_HOSTNAME`,
+  `MUSIC_CONTAINER_URL`).
 
 ## The Static Web App
 

@@ -1,23 +1,30 @@
-# Deploy main to the Static Web App from GitHub, only when run by hand: `gh workflow run deploy.yml`.
-# The game is deployed from the laptop with `pnpm ship` (README → Hosting), which writes the release notes
-# and moves the `live` tag. This stays for when the laptop cannot do it.
+# Publish main to the live site once its tests pass, and by hand with `gh workflow run deploy.yml`.
 #
-# It builds the commit it runs on, not anyone's working tree, so nothing uncommitted reaches the site.
-# The music is not in the repository: it comes from its private blob container, with the read-only
-# key infra/upload-music.sh puts in the MUSIC_CONTAINER_URL secret. Without it the deploy fails
-# rather than ship the game silent.
+# It runs infra/ship.sh, the same as `pnpm ship`: it builds a fresh copy of the newest commit on main, waits
+# for that commit's tests, writes release notes if no one has, uploads and moves the `live` tag. The music
+# comes from its private blob container, with the read-only key infra/upload-music.sh puts in the
+# MUSIC_CONTAINER_URL secret.
 #
-# The other credential is the app's deployment token, in the AZURE_STATIC_WEB_APPS_TOKEN secret:
+# The other secrets are the app's deployment token and its host name, which being a secret keeps out of the
+# public logs:
 #
 #   az staticwebapp secrets list -n liminal -g liminal-rg --query properties.apiKey -o tsv |
 #     gh secret set AZURE_STATIC_WEB_APPS_TOKEN
+#   az staticwebapp show -n liminal -g liminal-rg --query defaultHostname -o tsv |
+#     gh secret set AZURE_STATIC_WEB_APP_HOSTNAME
 name: Deploy
 
 on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
+# To push the release notes and the tag, and to read the test runs.
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 # One deploy at a time. A run started while one runs waits, and a newer one replaces it in the queue.
 # An upload is never cut off halfway.
@@ -26,14 +33,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
-
   deploy:
-    needs: test
+    # Only a push that passed. A pull request from a fork's own main must never reach the secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
         with:
           version: 12.26.0
@@ -41,12 +52,13 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: infra/fetch-music.sh
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - run: infra/ship.sh
         env:
+          GH_TOKEN: ${{ github.token }}
           MUSIC_CONTAINER_URL: ${{ secrets.MUSIC_CONTAINER_URL }}
-      - run: pnpm build
-      # Adds staticwebapp.config.json and uploads.
-      - run: infra/deploy.sh dist
-        env:
           SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_TOKEN }}
+          AZURE_STATIC_WEB_APP_HOSTNAME: ${{ secrets.AZURE_STATIC_WEB_APP_HOSTNAME }}
+          TZ: Europe/Madrid

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publish the newest commit on origin/main to the live site from this machine (README → Hosting).
+# Publish the newest commit on origin/main to the live site (README → Hosting). GitHub runs it after the tests
+# pass on main (.github/workflows/deploy.yml), and it runs from this machine as well.
 #
 #   pnpm ship                # once the tests pass on GitHub, build and upload origin/main, then check it is live
 #   pnpm ship --skip-tests   # build and upload without waiting for them
@@ -8,8 +9,8 @@
 # or on an earlier one whose files differ from it only in CHANGELOG.md, and stops if it failed.
 # It builds a fresh worktree of origin/main, never a checkout, so uncommitted work and other sessions'
 # half-finished edits never reach the site. The music comes from the main checkout's public/music/, or,
-# when that is empty, from the private container at MUSIC_CONTAINER_URL. Needs `az login` and, off Intel
-# Linux, Docker running.
+# when that is empty, from the private container at MUSIC_CONTAINER_URL. Needs `az login`, or both
+# SWA_CLI_DEPLOYMENT_TOKEN and AZURE_STATIC_WEB_APP_HOSTNAME, and, off Intel Linux, Docker running.
 #
 # Every deploy has its release notes at the top of CHANGELOG.md. When none were written since the last
 # deploy, it writes them from the commit subjects and pushes them first. The tag `live` marks what the site
@@ -35,7 +36,8 @@ if $tests && ! gh auth status >/dev/null 2>&1; then
     echo "Sign in to GitHub first, to see the tests: gh auth login" >&2
     exit 1
 fi
-if ! az account show >/dev/null 2>&1; then
+host="${AZURE_STATIC_WEB_APP_HOSTNAME:-}"
+if [[ -z "${SWA_CLI_DEPLOYMENT_TOKEN:-}" || -z "$host" ]] && ! az account show >/dev/null 2>&1; then
     echo "Sign in to Azure first: az login" >&2
     exit 1
 fi
@@ -143,7 +145,9 @@ commit="$(git log -1 --format='%h %s')"
 infra/deploy.sh dist
 
 # The built index.html names every hashed asset, so the site serving the same one means this build is live.
-host="$(az staticwebapp show --name "$app" --resource-group "$resource_group" --query defaultHostname --output tsv)"
+if [[ -z "$host" ]]; then
+    host="$(az staticwebapp show --name "$app" --resource-group "$resource_group" --query defaultHostname --output tsv)"
+fi
 for _ in {1..12}; do
     if curl --fail --silent "https://$host/" | cmp -s - dist/index.html; then
         git tag --force live HEAD

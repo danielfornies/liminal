@@ -1,11 +1,9 @@
-# Every Vitest suite, on every push to any branch. `pnpm ship` deploys a commit only once this has passed on
-# it (infra/AGENTS.md), and deploy.yml runs it before its own upload. The repository is public, so its
-# runners cost nothing.
+# Every Vitest suite, on every push to any branch. A commit is deployed only once this has passed on it,
+# and a pass on main starts deploy.yml (infra/AGENTS.md). The repository is public, so its runners cost nothing.
 name: Test
 
 on:
   push:
-  workflow_call:
   workflow_dispatch:
 
 permissions:

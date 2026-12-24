@@ -10,30 +10,30 @@ infrastructure is and why is in [`infra/AGENTS.md`](../../../infra/AGENTS.md).
 
 | Changed | Do |
 | --- | --- |
-| The game | Write the release notes, then `pnpm ship` |
-| The music | `node scripts/music/import.ts …` then `infra/upload-music.sh`, then deploy the game |
+| The game | Write the release notes, then push to `main` |
+| The music | `node scripts/music/import.ts …` then `infra/upload-music.sh`, then deploy the game (`gh workflow run deploy.yml` if nothing else changed, or `pnpm ship`) |
 | `infra/main.bicep` | `az bicep build --file infra/main.bicep --stdout > /dev/null`, then `az deployment group create -g liminal-rg -f infra/main.bicep` |
 | `staticwebapp.config.json` or `infra/deploy.sh` | Deploy the game; both ride along with every upload |
 
-## The game: release notes, then ship
+## The game: release notes, then push
 
-Deploys run from this laptop. A push publishes nothing, and the GitHub workflow runs only by hand.
+A push to `main` deploys once its tests pass (`.github/workflows/deploy.yml` runs `infra/ship.sh`).
 
-1. **See what goes out.** `git fetch origin --tags --force && git log --no-merges --format='%h %s' live..origin/main`
+1. **See what goes out.** `git fetch origin --tags --force && git log --no-merges --format='%h %s' live..HEAD`
    lists every commit since the last deploy. If it is empty, the site is up to date.
-2. **Write the release notes.** In a worktree of `origin/main`, add a section at the top of `CHANGELOG.md`,
-   right under its introduction, headed with today's date (`## 20 December 2026`). Write one bullet per
-   change a player would notice, in plain words for someone who plays the game and never reads code: what
-   they now see, hear or can do. Merge commits that touch the same thing into one bullet. Leave out what a
-   player cannot notice: refactors, tests, docs, tooling. Keep each bullet to a sentence or two.
-3. **Commit and push the notes** to `main`, with the message "Write down what this deploy changes in the
-   release notes".
-4. **Ship.** `pnpm ship` first waits for the tests on GitHub, which the push in step 3 started, a few
-   minutes at most. The upload then takes a minute or two. It fails early without `gh auth login`,
-   `az login` or Docker.
+2. **Write the release notes.** Add a section at the top of `CHANGELOG.md`, right under its introduction,
+   headed with today's date (`## 20 December 2026`). Write one bullet per change a player would notice, in
+   plain words for someone who plays the game and never reads code: what they now see, hear or can do. Merge
+   commits that touch the same thing into one bullet. Leave out what a player cannot notice: refactors,
+   tests, docs, tooling. Keep each bullet to a sentence or two.
+3. **Commit the notes and push them with the changes**, with the message "Write down what this deploy changes
+   in the release notes". Notes pushed after the changes are too late.
+4. **Watch it.** `gh run list --workflow deploy.yml --limit 1` shows the run, which starts when the tests
+   end. `pnpm ship` deploys from the laptop instead, if GitHub cannot. It fails early without
+   `gh auth login`, `az login` or Docker.
 
-If you skip steps 2 and 3, `pnpm ship` writes the notes from the commit subjects instead. That is a fallback:
-the subjects are long and name every small change.
+If you skip step 2, the deploy writes the notes from the commit subjects instead. That is a fallback: the
+subjects are long and name every small change.
 
 `pnpm ship` stops with a message in these cases:
 
