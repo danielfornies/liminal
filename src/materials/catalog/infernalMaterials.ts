@@ -82,10 +82,26 @@ export const infernalMaterials = {
     hellBone: plain('#8a7e68', 0.8),
     /** Black stone worn smooth, that the damned are cut from: the fire shines along it. */
     hellStatue: plain('#070505', 0.3),
+    /** People half gone to lava: a black skin still setting, split all over by what runs under it. */
+    hellMolten: {
+        kind: 'standard',
+        ...textures.basalt,
+        normalScale: 0.6,
+        solid: {
+            pattern: 'crackle',
+            color: '#120503',
+            scale: 5.5,
+            amount: 0.9,
+            smoulders: { color: '#ff4e0e', luminance: 3, reach: 6 },
+        },
+    },
     /** Lava creeping along a channel: molten veins in a dark crust, drifting. */
     lava: { kind: 'emissive', color: '#ff5a14', luminance: 4.4, lava: 'pool' },
     /** Lava pouring down a wall. */
     lavaFall: { kind: 'emissive', color: '#ff6a1a', luminance: 5, lava: 'fall' },
+    /** Lava lying in the dark beside a way, crusted over and burning low, and the rills that feed it. */
+    lavaBank: { kind: 'emissive', color: '#e8400c', luminance: 1.5, lava: 'pool' },
+    lavaRill: { kind: 'emissive', color: '#f04c10', luminance: 2.2, lava: 'fall' },
     /** A seam of glowing rock in a wall or the floor's edge: only the heat shows through. */
     lavaSeam: glow('#ff3a0a', 3),
     /** What burns inside hell's lamps, seen as a flickering lump of light. */

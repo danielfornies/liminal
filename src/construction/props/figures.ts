@@ -7,6 +7,7 @@ import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayKinds, drawDecayed } from '../sculpt/degenerate';
 import {
+    above,
     capsule,
     displace,
     ellipsoid,
@@ -1066,10 +1067,26 @@ export const drawFigure = (
 /**
  * As much of a tormented figure in `pose` as strains out of a wall it is sunk in: from the hips up and the
  * front of it, the rest left in the rock. It faces +z, with its back a little behind its origin.
+ * One of a `crowded` wall is meshed coarsely at any quality.
  */
-export const drawSunkFigure = (mesh: MeshBatcher, pose: FigurePose, material: MaterialKey): void =>
-    mesh.sculpture(material, `figure:${pose}:tormented:sunk`, tormentedCell, () =>
-        intersect(figureSolid(pose, 'tormented', 'slight'), roundBox([0, 1.6, 0.6], [1.2, 0.85, 0.75])),
+export const drawSunkFigure = (mesh: MeshBatcher, pose: FigurePose, material: MaterialKey, crowded = false): void => {
+    const draw = (cell: number) =>
+        mesh.sculpture(material, `figure:${pose}:tormented:sunk`, cell, () =>
+            intersect(figureSolid(pose, 'tormented', 'slight'), roundBox([0, 1.6, 0.6], [1.2, 0.85, 0.75])),
+        );
+    if (crowded) mesh.withoutRefinement(() => draw(crowdCells.loose));
+    else draw(tormentedCell);
+};
+
+/**
+ * As much of a figure in `pose` as stands out of the lava it is melting into, from the thighs up, its wrists running
+ * down. It faces +z with its feet at y 0, and is meshed as coarsely as one of a crowd at any quality.
+ */
+export const drawMoltenFigure = (mesh: MeshBatcher, pose: FigurePose, material: MaterialKey): void =>
+    mesh.withoutRefinement(() =>
+        mesh.sculpture(material, `figure:${pose}:molten`, crowdCells.loose, () =>
+            above(figureSolid(pose, 'melting', 'slight'), 0.5),
+        ),
     );
 
 /**

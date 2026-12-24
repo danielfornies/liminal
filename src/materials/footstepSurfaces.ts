@@ -204,6 +204,7 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     hellBasalt: 'concrete',
     hellBasaltRed: 'concrete',
     hellBasaltHot: 'concrete',
+    hellMolten: 'concrete',
     hellBasaltRedHot: 'concrete',
     hellSulphur: 'concrete',
     clubBlack: 'concrete',

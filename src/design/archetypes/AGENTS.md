@@ -711,8 +711,12 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The machine that came through** (`boringMachine.ts`): a tunnelling machine stood across a hall, its cutting face
     driven round.
   - **Among the pipes** (`organWalk.ts`): organ pipes planted wherever the ways are not, taller the further from them.
-  - **The mouth** (`hellMouth.ts`): a face cut in hard planes (`addCarving`) whose jaws are a way through. The cavern is cleared wide enough to go
-    round it too.
+  - **The scream** (`hellMouth.ts`): a man's head, twice as tall as you, come half out of the rock with his jaw torn down and
+    a goat's horn at one temple (`props/screamingHead.ts`). It lies wherever the ways leave room, nearest one corner, and
+    one lamp before it is what makes the face readable.
+  - **The molten way** (`moltenWay.ts`): a corridor with lava banked along both sides (`banksAlong`), people melting in it
+    and in the walls, faces too big among them. Its path crosses an open side at `openMouthAt`, where the rock leaves its
+    mouth, or the lava would cut the way off.
   - **The church under the snow** (`buriedChurch.ts`): a spire and a belfry level with the drift, open on one side.
   - **The orrery** (`orrery.ts`): worlds on arms, each a drive of its own, their arms leaving the column at different heights.
   - **The lighthouse above the clouds** (`cloudLighthouse.ts`): a tower on the round terrace of the sky's ways.

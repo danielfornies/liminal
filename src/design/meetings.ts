@@ -403,6 +403,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     organWalk: ['palace', 'celestial', 'megastructure'],
     fallenBell: ['cathedral', 'catacombs', 'fallenSky'],
     hellMouth: ['catacombs', 'cathedral', 'cave'],
+    moltenWay: ['cave', 'catacombs', 'gasworks', 'works'],
     buriedChurch: ['cathedral', 'cemetery', 'catacombs'],
     iceGarden: ['cave', 'canyon', 'cemetery'],
     trapperCabin: ['forest', 'field'],

@@ -5,7 +5,7 @@ import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor } from '../elements/paintedDoors';
 import { drawCutGoat, type GoatPose } from './cubistGoat';
-import { addFigure, drawSunkFigure, type FigurePose } from './figures';
+import { addFigure, drawMoltenFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
  * What hell is furnished with: fires that no one tends, little fires set in rows along the way, chains and
@@ -287,9 +287,14 @@ export const damnedPoses = [
 
 /**
  * A damned soul half swallowed by the rock at `spot`: its legs and hips lost in the stone, its body
- * straining out of it into the room, clawing or screaming. It stands in the rock, so it stops no one.
+ * straining out of it into the room, clawing or screaming, in black stone or, one of many,
+ * `molten`. It stands in the rock, so it stops no one.
  */
-export const addSunkFigure = (context: ChunkContext, { position, normal }: RockSpot): void => {
+export const addSunkFigure = (
+    context: ChunkContext,
+    { position, normal }: RockSpot,
+    { molten = false }: { molten?: boolean } = {},
+): void => {
     const { random } = context;
     const out = Math.hypot(normal[0], normal[2]) || 1;
     const [ux, uz] = [normal[0] / out, normal[2] / out];
@@ -301,8 +306,25 @@ export const addSunkFigure = (context: ChunkContext, { position, normal }: RockS
             turns: 0,
             pose: { yaw: Math.atan2(ux, uz), pitch: random.range(-0.25, 0.1) },
         },
-        () => drawSunkFigure(context.mesh, pose, 'hellStatue'),
+        () => drawSunkFigure(context.mesh, pose, molten ? 'hellMolten' : 'hellStatue', molten),
         position[1] - random.range(0.85, 1.05),
+    );
+};
+
+/** The poses the molten rise from lava in: hands out to whoever goes by, or up to where the air is. */
+const moltenPoses = ['reaching', 'clawingUp', 'screaming', 'armsOpen', 'coveringEyes', 'writhing'] as const;
+
+/**
+ * Somebody melting where they stand in lava at `at`, turned `yaw`, up to the thighs in it or to the chest, their
+ * wrists and their face running down into it. The bank it lies behind stops whoever walks there, so this does not.
+ */
+export const addMoltenFigure = (context: ChunkContext, at: Vec2, yaw: number): void => {
+    const { random, mesh } = context;
+    const pose = random.pick(moltenPoses);
+    mesh.withFrame(
+        { position: at, turns: 0, pose: { yaw, pitch: random.range(-0.08, 0.22), scale: random.range(0.95, 1.2) } },
+        () => drawMoltenFigure(mesh, pose, 'hellMolten'),
+        -random.range(0.12, 0.5),
     );
 };
 

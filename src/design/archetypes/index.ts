@@ -91,6 +91,7 @@ import { megablockLanes } from './megablockLanes';
 import { megablockPlaza } from './megablockPlaza';
 import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
+import { moltenWayArchetypes } from './moltenWay';
 import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
@@ -213,6 +214,7 @@ export const archetypes = dressed({
     ...boringMachineArchetypes,
     ...organWalkArchetypes,
     ...hellMouthArchetypes,
+    ...moltenWayArchetypes,
     ...buriedChurchArchetypes,
     ...orreryArchetypes,
     ...cloudLighthouseArchetypes,

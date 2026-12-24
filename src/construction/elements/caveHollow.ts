@@ -5,6 +5,7 @@ import { smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
 import { mergeRuns } from '../../shared/rect';
+import type { ChunkInfo } from '../../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -142,6 +143,10 @@ const cornerRock = 1.6;
 /** How much of a hung door's opening the rock of a corner leaves open at least, for a body to pass. */
 const leafWay = 1.1;
 
+/** Where along an open side the rock leaves its mouth, the same from the chunks either side of it. */
+export const openMouthAt = ({ worldSeed, edges }: ChunkInfo, side: Side): number =>
+    4.6 + hashUnit(worldSeed, edges[side].key, 'caveMouth', 0) * 6.8;
+
 /**
  * The mouths of a chunk's openings and how each edge's seam is meshed. A mouth joined to a cave beyond is
  * shaped from the edge alone and stays inside the opening, so the edge wall is lost in the rock. Where a
@@ -161,7 +166,7 @@ const mouthsOf = (context: ChunkContext, joins: CaveOptions['joins']) => {
         const floor = edge.level;
         const beyond = joins(edge.neighbor);
         if (shape.kind === 'open') {
-            const [middle, half] = [4.6 + roll(0) * 6.8, 2.2 + roll(1) * 1.2];
+            const [middle, half] = [openMouthAt(info, side), 2.2 + roll(1) * 1.2];
             mouths.push({
                 side,
                 along: [middle - half, middle + half],

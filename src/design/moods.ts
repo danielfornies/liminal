@@ -434,6 +434,7 @@ export const moodConfig = {
             'greatPendulum',
             'boringMachine',
             'hellMouth',
+            'moltenWay',
             'archChasm',
             'catwalkGrid',
             'shaftField',

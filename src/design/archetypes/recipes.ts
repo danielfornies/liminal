@@ -632,9 +632,16 @@ export const mouthAcross = (context: ChunkContext, side: Side): Vec2 => {
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.
- * `joined` trails cross an open side where the next chunk's do (see {@link crossingOf}).
+ * `joined` trails cross an open side where the next chunk's do (see {@link crossingOf}), or wherever along it `joined`
+ * says.
  */
-export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, step = 0.4, joined = false): Trail[] => {
+export const layTrails = (
+    context: ChunkContext,
+    hub: Vec2,
+    halfWidth: number,
+    step = 0.4,
+    joined: boolean | ((side: Side) => number) = false,
+): Trail[] => {
     const { random, size } = context;
     return sides.flatMap((side) => {
         const span = openSpanOf(context.info.edges[side].shape);
@@ -643,7 +650,9 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
         const along =
             context.info.edges[side].shape.kind === 'open'
                 ? joined
-                    ? crossingOf(context, side)
+                    ? joined === true
+                        ? crossingOf(context, side)
+                        : joined(side)
                     : random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
                 : (span[0] + span[1]) / 2;
         const [nx, , nz] = wallFaceNormal(side);

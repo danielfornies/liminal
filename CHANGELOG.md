@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 21:15
+
+Two new places in hell.
+
+- A corridor runs between banks of lava, more of it trickling down the walls, and there are people in all of it: wading, reaching over the edge, half set into the rock.
+- In one cavern a head twice as tall as you has worked its way out of the wall, screaming at the roof.
+
 ## 24 December 2026, 21:08
 
 - The stairs in the baths come down onto dry floor. Where a stair stands in the way, the pool turns, moves over towards a wall or stops short, so there is always a way round the water. You will see it most in the swim halls, the lap lanes by night and the vaulted baths.

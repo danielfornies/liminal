@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import type { Cave, CaveSpace } from '../../construction/elements/caveHollow';
+import type { Cave, CaveSpace, RockSpot } from '../../construction/elements/caveHollow';
 import { addPathGuard, addSlab, type GuardOptions } from '../../construction/elements/organic';
 import { addFissure, discKeepout, type Keepout, ragged, rectKeepout } from '../../construction/elements/rock';
 import { goatHeight } from '../../construction/props/cubistGoat';
@@ -299,7 +299,7 @@ const hangChains = (context: ChunkContext, cave: Cave, count: number): void => {
 };
 
 /** A flickering red light at each of `at`: the glow of lava on the roof, the lips and the way across. */
-const glowOver = (context: ChunkContext, at: readonly Vec3[], candela: number): void => {
+export const glowOver = (context: ChunkContext, at: readonly Vec3[], candela: number): void => {
     for (const [x, y, z] of at) context.addLight([x, y, z], { color: lavaLight, candela, behavior: fire });
 };
 
@@ -578,6 +578,45 @@ const lavaLake: Archetype = {
 };
 
 /**
+ * Lava running down the rock of `cave` behind `spot`, clinging to every bulge of it, down to `from` above the floor
+ * from as high as `to`, `half` as wide at its foot and a little wider the higher it is. One that `wanders` is a rill
+ * finding its way down, now thick and now a thread.
+ */
+export const runLava = (
+    context: ChunkContext,
+    cave: Cave,
+    spot: RockSpot,
+    { from, to, half, wanders = false }: { from: number; to: number; half: number; wanders?: boolean },
+): void => {
+    const foot = cave.wallAt(spot, 0.2);
+    if (!foot) return;
+
+    const out = Math.hypot(foot.normal[0], foot.normal[2]) || 1;
+    const [ux, uz] = [foot.normal[0] / out, foot.normal[2] / out];
+    const across = (at: Vec3, reach: number): Vec3 => [at[0] - uz * reach, at[1], at[2] + ux * reach];
+    const face: Vec3[] = [[foot.position[0] + ux * 0.1, from, foot.position[2] + uz * 0.1]];
+    for (let height = wanders ? from + 0.3 : 0.2; height < to; height += wanders ? 0.2 : 0.9) {
+        const wall = cave.wallAt(spot, height);
+        if (!wall) break;
+
+        face.push([wall.position[0] + ux * 0.1, height, wall.position[2] + uz * 0.1]);
+    }
+    const edge = (index: number, side: 1 | -1): Vec3 => {
+        const at = face[index];
+        if (!wanders) return across(at, side * (half + index * 0.04));
+
+        const sway = Math.sin(at[1] * 1.9 + spot.position[0] * 5) * 0.12;
+        return across(at, sway + side * half * (0.55 + 0.45 * Math.sin(at[1] * 4.3 + side + spot.position[2] * 7)));
+    };
+    for (let index = 0; index + 1 < face.length; index++)
+        context.mesh.quad(
+            wanders ? 'lavaRill' : 'lavaFall',
+            [edge(index, -1), edge(index, 1), edge(index + 1, 1), edge(index + 1, -1)],
+            [ux, 0, uz],
+        );
+};
+
+/**
  * Lava pouring down the rock of `cave` from as high as it reaches under `roof`, into a pool at its foot,
  * the glow of it lighting the vault. Returns whether a wall had room for it.
  */
@@ -596,19 +635,7 @@ const pourLava = (context: ChunkContext, cave: Cave, roof: number): boolean => {
         sinkLava(context, ragged(context, center, radii, { turn: Math.atan2(uz, ux) + Math.PI / 2 }), 1.8);
         glowOver(context, [[center[0] + ux * 0.8, 2.2, center[1] + uz * 0.8]], 45);
         glowOver(context, [[center[0], 0.8, center[1]]], 28);
-        const face: Vec3[] = [[foot.position[0] + ux * 0.1, -brimMeters, foot.position[2] + uz * 0.1]];
-        for (let height = 0.2; height < roof - 1; height += 0.9) {
-            const wall = cave.wallAt(spot, height);
-            if (!wall) break;
-
-            face.push([wall.position[0] + ux * 0.1, height, wall.position[2] + uz * 0.1]);
-        }
-        const across = (at: Vec3, reach: number): Vec3 => [at[0] - uz * reach, at[1], at[2] + ux * reach];
-        for (let step = 0; step + 1 < face.length; step++) {
-            const [a, b] = [face[step], face[step + 1]];
-            const [wa, wb] = [0.55 + step * 0.04, 0.55 + (step + 1) * 0.04];
-            context.mesh.quad('lavaFall', [across(a, -wa), across(a, wa), across(b, wb), across(b, -wb)], [ux, 0, uz]);
-        }
+        runLava(context, cave, spot, { from: -brimMeters, to: roof - 1, half: 0.55 });
         return true;
     }
     return false;
