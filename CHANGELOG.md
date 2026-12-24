@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 16:15
+
+- The burning yards are no longer ringed by plain walls. Whole mountains of plant heap up round you: tanks, furnaces, stairs and pipes on every side, with chimneys that climb until you lose sight of them.
+- Two new places wait there. In one, a mountain of machinery fills the yard and its stacks go up into the smoke. In the other stands a titan welded together from scrap.
+- The statues of the yards and the works are robots now, bent out of shape as if a cubist had drawn them.
+- Scrap has been looked at more closely: wrecked cars, drums, girders and gears, dented and rusted, with their paint peeling.
+- The machines sound heavier and further off. Something pounds beyond the walls, metal groans, a crane travels overhead, and now and then iron falls a long way away.
+
 ## 24 December 2026, 02:51
 
 - There is a new kind of place: the works. Presses slam down on glowing steel, pistons as thick as trees rise and fall out of step, gears taller than you turn in the walls, and robot arms swing about over lines that make nothing.
