@@ -20,6 +20,7 @@ recorded too (§ The player's body).
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `TitleMusic.ts` | The quiet passage under the title card |
+| `HomecomingMusic.ts` | The ominous stretch of music that breaks in on walking through the exit |
 | `RecordedSounds.ts` | Sets left playing, statues murmuring, things running on their own, whispers close by, what is heard far off |
 
 ## Sound
@@ -260,6 +261,14 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
 - The knock is a recording, CC0 from Freesound (`knock-bedroom-door`): three knuckles on a wooden door,
   heard from the door's side (`RecordedSounds.knock`). It loads when the sound starts, and a knock whose
   recording is more than a second late is left out rather than played late.
+
+**Through the exit.** A low, sour stretch of *The Void* breaks in as the player walks through the exit, and dies
+away as the birds and the clock of the bedroom come in (`homecomingMusic` in `design/music.ts`):
+
+- it loads as the player enters the exit's room, so it sounds the moment they step in;
+- any piece playing fades out under it, and no other comes in that session;
+- it is part of the ending, so it plays with the music switched off too;
+- where its clip cannot play, the drone of an uneasy moment swells instead (`swell` in `dread.ts`).
 
 Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones
 and moods, how much they count (`hintWeights`), the timing (`musicConfig`), the giving way (`giveWay`), and

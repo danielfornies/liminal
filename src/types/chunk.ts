@@ -128,7 +128,8 @@ export type ChunkContents = {
     skyRim?: number;
 };
 
-export type ExitPortal = { position: Vec2; radius: number };
+/** `through` is square to the doorway, one of the two ways one can walk into it. */
+export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };
 
 /**
  * A beam of light slanting down through the air: the chunk-local `rect` at height `top`, sliding by

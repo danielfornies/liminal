@@ -57,6 +57,7 @@ ship unless the user asked for it.
 | `scripts/photos/` | The import of the photographs of real surfaces some textures lay | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
+| `scripts/bedroom/` | Photographs the real bedroom for the exit's doorway, into `public/bedroom/` | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 
 ## Rules that hold everywhere

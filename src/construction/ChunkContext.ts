@@ -1408,9 +1408,9 @@ export class ChunkContext {
         this.spawn = { position, yaw, ...home };
     }
 
-    /** Marks the way out of the world: reaching within `radius` of `position` ends the game. */
-    setExit(position: Vec2, radius: number): void {
-        this.exit = { position, radius };
+    /** Marks the way out of the world: reaching within `radius` of `position` ends the game (see {@link ExitPortal}). */
+    setExit(position: Vec2, radius: number, through: Vec2): void {
+        this.exit = { position, radius, through };
     }
 
     /**
@@ -1490,6 +1490,7 @@ export class ChunkContext {
             exit: this.exit && {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
                 radius: this.exit.radius,
+                through: this.exit.through,
             },
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),

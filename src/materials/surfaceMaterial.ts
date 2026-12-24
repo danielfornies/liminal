@@ -66,6 +66,7 @@ import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
 import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
 import { airChannel, applyAtmosphericFog, atmosphereLayer, openAt, sampleLightField } from './nodes/air';
+import { bedroomBeyond } from './nodes/bedroomBeyond';
 import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
 import { fanOpening } from './nodes/fan';
@@ -821,13 +822,15 @@ const cloudsAfar = () => {
 /**
  * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
  * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable;
- * a `lava` one creeps and glows as molten rock; one `afar` shows its texture as a sky without end.
+ * a `lava` one creeps and glows as molten rock; one `afar` shows its texture as a sky without end; one
+ * `ontoBedroom` is a doorway with the real bedroom behind it.
  */
 export class HazedMaterial extends MeshBasicNodeMaterial {
     private readonly fan: boolean;
     private readonly hanging: boolean;
     private readonly lava?: LavaFlow;
     private readonly afar: boolean;
+    private readonly ontoBedroom: boolean;
 
     constructor(
         private readonly shared: SharedUniforms,
@@ -837,11 +840,13 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
             hanging = false,
             lava,
             afar = false,
+            ontoBedroom = false,
         }: {
             fan?: boolean;
             hanging?: boolean;
             lava?: LavaFlow;
             afar?: boolean;
+            ontoBedroom?: boolean;
         } = {},
     ) {
         super(parameters);
@@ -849,11 +854,12 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
         this.hanging = hanging;
         this.lava = lava;
         this.afar = afar;
+        this.ontoBedroom = ontoBedroom;
         if (hanging) this.positionNode = hangingPosition(shared);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}:${this.afar ? 'afar' : ''}:${this.ontoBedroom ? 'ontoBedroom' : ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
@@ -863,6 +869,10 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
                 nodeOf<'vec3'>(materialReference('color', 'color'), "The sky's colour"),
             );
             diffuseColor.assign(vec4(color, 1));
+            return;
+        }
+        if (this.ontoBedroom) {
+            diffuseColor.assign(vec4(bedroomBeyond(this.shared, diffuseColor.rgb), 1));
             return;
         }
         if (this.lava) {

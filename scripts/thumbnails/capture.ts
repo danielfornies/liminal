@@ -7,13 +7,9 @@
  *
  * `--missing` takes only rooms with no photograph yet, and `--view` stands the camera at one `?view=` only.
  */
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { evaluate, inTab, sleep, startBrowser, type Tab } from '../browser.ts';
 
-const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const debuggingPort = 9333;
 const outputDirectory = new URL('../../public/thumbnails/', import.meta.url);
 /** Pixels of each photograph. */
 const size = { width: 480, height: 270 };
@@ -47,93 +43,6 @@ const parseOptions = (words: string[]): Options => {
         rooms: valueOf('--rooms')?.split(','),
         views: view ? [view] : views,
     };
-};
-
-const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-/** How long the browser may take to answer one request before it counts as hung. */
-const replyTimeoutMilliseconds = 30_000;
-
-type Reply = { result?: Record<string, unknown> };
-
-/** Waits for a browser just started to take requests, which on a busy machine takes several seconds. */
-const browserReady = async (): Promise<void> => {
-    for (const started = Date.now(); Date.now() - started < replyTimeoutMilliseconds; await sleep(500)) {
-        const answered = await fetch(`http://127.0.0.1:${debuggingPort}/json/version`).then(
-            (response) => response.ok,
-            () => false,
-        );
-        if (answered) return;
-    }
-    throw new Error('The browser did not start');
-};
-
-/**
- * One tab of the browser, driven over the DevTools protocol. Each room has a tab of its own, closed after,
- * since a page loaded room after room in one tab runs out of memory baking textures.
- */
-type Tab = {
-    send: (method: string, parameters?: object) => Promise<Reply>;
-    closed: () => boolean;
-    close: () => Promise<void>;
-};
-
-const openTab = async (): Promise<Tab> => {
-    const target = await (
-        await fetch(`http://127.0.0.1:${debuggingPort}/json/new?about:blank`, { method: 'PUT' })
-    ).json();
-    const socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve) => socket.addEventListener('open', resolve));
-    const waiting = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void }>();
-    socket.addEventListener('message', (event) => {
-        const message = JSON.parse(String(event.data));
-        waiting.get(message.id)?.resolve(message);
-        waiting.delete(message.id);
-    });
-    socket.addEventListener('close', () => {
-        for (const { reject } of waiting.values()) reject(new Error('The tab closed'));
-        waiting.clear();
-    });
-    let nextId = 1;
-    const send: Tab['send'] = (method, parameters = {}) =>
-        new Promise((resolve, reject) => {
-            if (socket.readyState !== WebSocket.OPEN) return reject(new Error('The tab closed'));
-
-            const id = nextId++;
-            const timer = setTimeout(() => {
-                waiting.delete(id);
-                reject(new Error(`${method} got no answer`));
-            }, replyTimeoutMilliseconds);
-            const settle =
-                <T>(then: (value: T) => void) =>
-                (value: T) => {
-                    clearTimeout(timer);
-                    then(value);
-                };
-            waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
-            socket.send(JSON.stringify({ id, method, params: parameters }));
-        });
-    await send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
-    const close = async () => {
-        socket.close();
-        await fetch(`http://127.0.0.1:${debuggingPort}/json/close/${target.id}`).catch(() => undefined);
-    };
-    return { send, closed: () => socket.readyState !== WebSocket.OPEN, close };
-};
-
-/** Runs one piece of work in a tab of its own. */
-const inTab = async <T>(work: (tab: Tab) => Promise<T>): Promise<T> => {
-    const tab = await openTab();
-    try {
-        return await work(tab);
-    } finally {
-        await tab.close();
-    }
-};
-
-const evaluate = async (tab: Tab, expression: string): Promise<unknown> => {
-    const reply = await tab.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    return (reply.result?.result as { value?: unknown } | undefined)?.value;
 };
 
 /** Every room a custom dream can name, as the game itself lists them. */
@@ -254,25 +163,9 @@ const photograph = async (tab: Tab, { server, views }: Options, room: string): P
 const main = async () => {
     const options = parseOptions(process.argv.slice(2));
     mkdirSync(outputDirectory, { recursive: true });
-    const chrome = spawn(
-        chromePath,
-        [
-            '--headless=new',
-            `--remote-debugging-port=${debuggingPort}`,
-            `--user-data-dir=${join(tmpdir(), 'liminal-thumbnails-chrome')}`,
-            '--hide-scrollbars',
-            // Every tab draws as if it were the one in front, so they can photograph side by side.
-            '--disable-background-timer-throttling',
-            '--disable-renderer-backgrounding',
-            '--disable-backgrounding-occluded-windows',
-            '--mute-audio',
-            'about:blank',
-        ],
-        { stdio: 'ignore' },
-    );
+    const browser = await startBrowser();
     try {
-        await browserReady();
-        const rooms = (options.rooms ?? (await inTab((tab) => allRooms(tab, options.server)))).filter(
+        const rooms = (options.rooms ?? (await inTab(size, (tab) => allRooms(tab, options.server)))).filter(
             (room) => !options.missing || !existsSync(new URL(`${room}.webp`, outputDirectory)),
         );
         console.log(`Photographing ${rooms.length} rooms`);
@@ -282,7 +175,7 @@ const main = async () => {
             Array.from({ length: pageCount }, async () => {
                 for (let next = queue.shift(); next; next = queue.shift()) {
                     const { room, tries } = next;
-                    await inTab((tab) => photograph(tab, options, room)).catch((error: unknown) => {
+                    await inTab(size, (tab) => photograph(tab, options, room)).catch((error: unknown) => {
                         console.error(String(error));
                         if (tries === 0) queue.push({ room, tries: 1 });
                     });
@@ -290,7 +183,7 @@ const main = async () => {
             }),
         );
     } finally {
-        chrome.kill();
+        browser.kill();
     }
 };
 

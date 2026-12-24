@@ -16,6 +16,7 @@ import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
+import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import {
     freshStatue,
@@ -81,6 +82,7 @@ import { WeatherRig } from './rendering/weather/WeatherRig';
 import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
+import type { ExitPortal } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -1500,12 +1502,16 @@ export class App {
 
     /**
      * Through the exit: the view whites out, and clears on the player standing inside their bedroom door,
-     * the real bedroom now, in daylight.
+     * the real bedroom now, in daylight, looking on the way they looked as they walked into `exit`.
      */
-    private comeHome({ position, yaw }: Stance): void {
+    private comeHome({ position, yaw }: Stance, exit: ExitPortal): void {
+        const [x, z] = exit.through;
+        const { player } = this;
+        const beyond = (exit.position[0] - player.position.x) * x + (exit.position[1] - player.position.z) * z;
+        const inward = yawToward(beyond >= 0 ? [x, z] : [-x, -z]);
         this.layout.save.awake = false;
         this.doors.stand(bedroomDoorKey, 0);
-        this.player.teleport([position[0], 0, position[1]], yaw);
+        player.teleport([position[0], 0, position[1]], yaw + player.yaw - inward, player.pitch);
         // The rooms around fill in and light up behind the white as it clears, a little each frame.
         this.eyes.dazzle();
         this.atmosphere.invalidate();
@@ -1643,6 +1649,7 @@ export class App {
      */
     private checkExit(focus: Vec2): void {
         const exit = this.streamer.chunkAt(focus)?.exit;
+        if (exit && this.homecoming === undefined) this.audio.approachExit();
         const inside = !!exit && Math.hypot(focus[0] - exit.position[0], focus[1] - exit.position[1]) < exit.radius;
         if (!inside) {
             this.exitArmed = true;
@@ -1663,7 +1670,7 @@ export class App {
         }
         const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;
         if (homecoming) {
-            this.comeHome(homecoming);
+            this.comeHome(homecoming, exit);
             return;
         }
         this.save();

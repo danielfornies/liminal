@@ -61,6 +61,22 @@ export const musicConfig = {
 export const titleMusic = { track: 'equilibrium-1-1-9-696', volume: 0.5, fadeIn: 6, seam: 8, fadeOut: 2 } as const;
 
 /**
+ * What is heard on walking through the exit: a low, sour stretch of `track` (an id in `design/musicLibrary.ts`),
+ * from `from` seconds into it, breaking in over `fadeIn` seconds, held for `hold` and dying away over `fadeOut`,
+ * while the bedroom's birds and clock come in under it. It is part of the ending, so it plays with the music
+ * switched off too. `volume` is from 0 to 1, and `reverb` how much of it rings in the hall left behind.
+ */
+export const homecomingMusic = {
+    track: 'the-void-52-510',
+    from: 346,
+    volume: 0.8,
+    fadeIn: 0.35,
+    hold: 7,
+    fadeOut: 9,
+    reverb: 0.5,
+} as const;
+
+/**
  * The moments that may bring a piece, each at its `chance` times the place's mood's `music` trait, and only
  * once the rest after the last piece is over, or `rest` seconds of it where a moment gives its own:
  *

@@ -23,7 +23,7 @@ export const paintKindOf = (key: MaterialKey): PaintKind | undefined => {
         case 'standard':
             return Object.keys(spec).every((field) => flatFields.has(field)) ? 'surface' : undefined;
         case 'emissive':
-            return spec.textures || spec.fan || spec.lava ? undefined : 'glow';
+            return spec.textures || spec.fan || spec.lava || spec.ontoBedroom ? undefined : 'glow';
         case 'volume':
             return 'air';
         default:

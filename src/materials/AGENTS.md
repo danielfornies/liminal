@@ -93,6 +93,19 @@ An emissive material that is `afar` lays its texture across the sky by where one
 surface stands: `skyAfar`, the painted sky seen over a garden through a window. It has no parallax, so it needs
 no distance. Ambient occlusion still finds its creases, so lay it in curves.
 
+## The bedroom beyond the exit
+
+The exit's doorway (`bedroomDoorway`, `ontoBedroom`) shows the real bedroom, which stands far off at the world's
+origin and is not real until the player walks through. So it is a photograph with the depth of every pixel, in
+`public/bedroom/`. `nodes/bedroomBeyond.ts` follows each look through that depth to what it lands on, so the room
+shifts behind the doorway as a real one would. It costs only the pixels of the doorway.
+
+- **Run `node scripts/bedroom/photograph.ts` again after changing the bedroom, its light or `design/bedroomView.ts`.**
+  It photographs the room in the running game, so it takes a minute and needs Google Chrome.
+- The photograph is the same in every world, so it does not show what this dreamer kept from the dream
+  (`keepFromTheDream` in `archetypes/bedroom.ts`).
+- It loads when the exit's room is built (`bedroomPhotograph.ts`). Until then the doorway is full of light.
+
 ## Paints
 
 Each draw costs the processor time, so a chunk draws alike materials together. A flat colour with no texture or

@@ -153,7 +153,7 @@ const bedroom: Archetype = {
         const door: Vec2 = [(doorStart + doorEnd) / 2, 0];
         context.setSpawn(standing, yawToward([door[0] - standing[0], door[1] - standing[1]]), {
             bed: { pillow: [...bed.pillow], facing: 0 },
-            homecoming: { position: [door[0], 1], yaw: yawToward([bed.center[0] - door[0], bed.center[1] - 1]) },
+            homecoming: { position: [door[0], 1], yaw: yawToward([0, 1]) },
         });
     },
 };

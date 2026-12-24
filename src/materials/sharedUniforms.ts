@@ -240,6 +240,10 @@ export const createSharedUniforms = () => ({
     u_grain: texture(placeholder([128, 128, 128, 128])),
     /** The wear worn surfaces take (see `wearTexture.ts`): one texel of no change until it is baked. */
     u_wear: texture(placeholder([128, 128, 128, 128])),
+    /** The photograph of the real bedroom and its depth (see `design/bedroomView.ts`): 1 in `u_bedroomSeen` once loaded. */
+    u_bedroomColor: texture(placeholder([255, 255, 255, 255])),
+    u_bedroomDepth: texture(placeholder([255, 255, 255, 255])),
+    u_bedroomSeen: sharedNumber(0),
 });
 
 /** The vectors of one of the shared arrays (`u_spots`, `u_pointReachTiles`), changed in place. */

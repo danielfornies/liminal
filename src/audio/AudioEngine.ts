@@ -10,6 +10,7 @@ import { ClubBeat } from './ClubBeat';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
+import { HomecomingMusic } from './HomecomingMusic';
 import { MusicDirector } from './MusicDirector';
 import { PlayerSounds } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
@@ -162,6 +163,7 @@ export class AudioEngine {
     private breathing?: Breathing;
     private music?: MusicDirector;
     private titleMusic?: TitleMusic;
+    private homecoming?: HomecomingMusic;
     private recorded?: RecordedSounds;
     private musicOn = true;
     private reverbSend?: GainNode;
@@ -209,6 +211,7 @@ export class AudioEngine {
     /** Falls silent for good, for a world left behind. */
     dispose(): void {
         this.music?.silence();
+        this.homecoming?.silence();
         this.clubBeat?.dispose();
         void this.context?.close();
     }
@@ -258,6 +261,7 @@ export class AudioEngine {
         musicHush.connect(this.master);
         this.hushes.push(musicHush);
         this.music = new MusicDirector(context, musicHush, this.musicOn);
+        this.homecoming = new HomecomingMusic(context, this.output);
         this.recorded = new RecordedSounds(context, noise, this.output);
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
@@ -482,27 +486,15 @@ export class AudioEngine {
         };
     }
 
-    /** A slow, open chord swelling and fading through the reverb: the way out. */
-    exitReached(): void {
-        const { context } = this;
-        if (!context) return;
+    /** The player is in the room of the exit: gets ready what is heard on walking through it. */
+    approachExit(): void {
+        this.homecoming?.prepare();
+    }
 
+    /** Through the exit: whatever music played gives way to a low, ominous stretch of its own. */
+    exitReached(): void {
         this.music?.stop();
-        const now = context.currentTime;
-        [196, 293.66, 392, 587.33].forEach((frequency, index) => {
-            const oscillator = context.createOscillator();
-            oscillator.type = 'sine';
-            oscillator.frequency.value = frequency;
-            const gain = context.createGain();
-            const start = now + index * 0.18;
-            gain.gain.setValueAtTime(0, start);
-            gain.gain.linearRampToValueAtTime(0.07, start + 0.8);
-            gain.gain.exponentialRampToValueAtTime(0.0001, start + 5);
-            oscillator.connect(gain);
-            this.output(gain, 1.4);
-            oscillator.start(start);
-            oscillator.stop(start + 5.2);
-        });
+        this.homecoming?.play();
     }
 
     /**

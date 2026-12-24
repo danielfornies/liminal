@@ -44,6 +44,7 @@ the save, physics, doors and unease.
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
+| `bedroomView.ts` | How the real bedroom is photographed for the exit's doorway |
 | `nightlifeBeat.ts`, `technoStyles.ts` | When the clubs' beat is on and how much of it each room hears, and the styles its tracks are written in |
 | `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
 
@@ -1246,8 +1247,13 @@ in.
 ## The exit and the house
 
 One chunk, most often at the far end of the journey, holds a glowing door marked EXIT (`archetypes/exit.ts`).
-Where it is depends on the seed and is kept in the save. Walking through it takes you home. The view whites
-out and clears on you standing just inside your bedroom door. This time it is the real bedroom, in daylight
+Where it is depends on the seed and is kept in the save. From across the room its doorway is full of light. As you
+come near, the light clears and your own bedroom lies beyond it, in daylight, whichever side you look from
+(`bedroomView.ts`, `materials/AGENTS.md` § The bedroom beyond the exit).
+
+Walking through it takes you home. A low, ominous stretch of music breaks in (`homecomingMusic` in `music.ts`),
+the view whites out, and it clears on you standing just inside your bedroom door, looking on the way you looked as
+you walked in. This time it is the real bedroom, in daylight
 with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream
 behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in
 the real world. Then the card shows how long it took, how many places you dreamed through, and what the

@@ -6,6 +6,7 @@ import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import { createBeamMaterial } from './beamMaterial';
+import { showBedroom } from './bedroomPhotograph';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
 import { type Paint, PaintTable } from './PaintTable';
@@ -402,10 +403,11 @@ export class MaterialLibrary {
     }
 
     private createEmissive(key: MaterialKey, spec: EmissiveSpec, hanging: boolean): HazedMaterial {
+        if (spec.ontoBedroom) void showBedroom(this.shared, this.anisotropy);
         const material = new HazedMaterial(
             this.shared,
             { color: new Color(spec.color).multiplyScalar(spec.luminance) },
-            { fan: spec.fan, hanging, lava: spec.lava, afar: spec.afar },
+            { fan: spec.fan, hanging, lava: spec.lava, afar: spec.afar, ontoBedroom: spec.ontoBedroom },
         );
         this.paint(key, spec, ({ map }) => {
             material.map = map;

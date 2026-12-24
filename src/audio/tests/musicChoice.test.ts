@@ -1,5 +1,5 @@
 import { moodConfig, moodedMusic } from '../../design/moods';
-import { kindredMoods, musicConfig, titleMusic, trackHints, zoneMusic } from '../../design/music';
+import { homecomingMusic, kindredMoods, musicConfig, titleMusic, trackHints, zoneMusic } from '../../design/music';
 import { musicLibrary } from '../../design/musicLibrary';
 import { typedEntries } from '../../shared/objects';
 import { type Mood, moods } from '../../types/moods';
@@ -136,6 +136,12 @@ describe('music library and zone moods', () => {
         expect(track).toBeDefined();
         const [first] = track?.passages ?? [];
         expect(first.end - first.start).toBeGreaterThan(titleMusic.seam * 4);
+    });
+
+    test('what is heard through the exit is a stretch of a clip in the library, whole until it has died away', () => {
+        const { track: id, from, fadeIn, hold, fadeOut } = homecomingMusic;
+        const track = musicLibrary.find((each) => each.id === id);
+        expect(track?.duration).toBeGreaterThan(from + fadeIn + hold + fadeOut);
     });
 
     test('every recording in the library has title hints', () => {
