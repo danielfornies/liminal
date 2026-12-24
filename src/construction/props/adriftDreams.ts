@@ -386,10 +386,10 @@ const fallenThings: readonly Adrift[] = [
     { reach: 2.9, tall: [0, 5], tone: 'sombre', weight: 1, draw: chairs },
 ];
 
-/** One of the things that drift by the ways, fair or `fallen`, but none of those already `taken`. */
-export const pickAdrift = (context: ChunkContext, fallen: boolean, taken: readonly Adrift[]): Adrift => {
+/** One of the things that drift by the ways, fair or `fallen`. */
+export const pickAdrift = (context: ChunkContext, fallen: boolean): Adrift => {
     const things = fallen ? fallenThings : fairThings;
-    const odds = things.map((thing, index) => [index, taken.includes(thing) ? 0 : thing.weight]);
+    const odds = things.map((thing, index) => [index, thing.weight]);
     return things[Number(context.random.weighted(Object.fromEntries(odds)))];
 };
 

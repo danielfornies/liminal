@@ -53,7 +53,7 @@ const drawStretch = ({ mesh }: ChunkContext, from: number, to: number): void => 
 const brokenHalo: Archetype = {
     zone: 'fallenSky',
     label: 'Broken halo',
-    weight: 2,
+    weight: 0.3,
     holdsOddities: false,
     build: (context) => {
         const { random, mesh } = context;

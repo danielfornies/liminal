@@ -412,7 +412,6 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     bedsOverHill: ['meadow', 'hotel', 'field'],
     modelVillage: ['field', 'cornfield', 'downs'],
     birchBath: ['forest', 'spa', 'winter'],
-    stoppedLances: ['hell', 'cathedral'],
     skyAnchor: ['meadow', 'downs', 'celestial'],
     kiteMeadow: ['downs', 'skyway', 'field'],
     nestedHouses: ['nightFair', 'backyards', 'gallery'],

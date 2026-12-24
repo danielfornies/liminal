@@ -1699,7 +1699,11 @@ const oddities = {
     },
     doorToNowhere: { weight: (context) => (context.waterFloors.length ? 4 : 2.6), place: doorToNowhere },
     stairToNowhere: { weight: (context) => (headroom(context) > 4.5 ? 1.6 : 0), place: stairToNowhere },
-    floatingThing: { weight: () => 1.8, place: floatingThing },
+    floatingThing: {
+        // Heaven and the hell over it are airy enough: what floats there is their own, and rare.
+        weight: ({ info }) => (['meadow', 'skyway', 'fallenSky'].includes(info.record.zone) ? 0 : 1.8),
+        place: floatingThing,
+    },
     impossibleSky: { weight: (context) => (isIndoor(context) ? 2.2 : 0), place: impossibleSky },
     tinyDoor: {
         weight: (context) => (bareWalledZones.includes(context.info.record.zone) ? 1.4 : 0),

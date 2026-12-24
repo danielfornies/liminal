@@ -90,7 +90,7 @@ const string = ({ mesh }: ChunkContext, hand: Vec3, at: Vec3): void => {
 const kiteMeadow: Archetype = {
     zone: 'meadow',
     label: 'Kites with nobody',
-    weight: 1.7,
+    weight: 0.4,
     build: (context) => {
         const { random, size, placement, mesh } = context;
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];

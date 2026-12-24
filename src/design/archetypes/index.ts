@@ -136,7 +136,6 @@ import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
-import { stoppedLancesArchetypes } from './stoppedLances';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
@@ -242,7 +241,6 @@ export const archetypes = dressed({
     ...greatHarpArchetypes,
     ...sleepingGiantArchetypes,
     ...clawPitArchetypes,
-    ...stoppedLancesArchetypes,
     ...skyAnchorArchetypes,
     ...kiteMeadowArchetypes,
     ...veiledProcessionArchetypes,

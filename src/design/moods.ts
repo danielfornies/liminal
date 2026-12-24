@@ -462,7 +462,6 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
-            'stoppedLances',
             'fallenWings',
             'brokenHalo',
             'waxHill',

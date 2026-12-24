@@ -1490,8 +1490,8 @@ const railOdds = {
     fallen: { clocks: 0.8, hands: 3, birds: 1.4, eyes: 1.8, candles: 2 },
 } as const satisfies Record<string, Partial<Record<RailDream, number>>>;
 
-/** How a room over the clouds is dreamt: how many things drift round it, and how long a stretch of its rails is. */
-const dreams = { adrift: [1, 3], railOdds: 0.85, railMeters: [4, 11], railTop: 1.02 } as const;
+/** How a room over the clouds is dreamt: how seldom something drifts by it, and how long a stretch of its rails is. */
+const dreams = { adriftOdds: 0.06, railOdds: 0.85, railMeters: [4, 11], railTop: 1.02 } as const;
 
 /** Points along the rails of the ways, `spacing` apart over one stretch of them, clear of every gap. */
 const railSpots = (context: ChunkContext, { sides: chains, gaps }: LaidWays, spacing: number): RailSpot[] => {
@@ -1537,14 +1537,13 @@ const clearOfClimbs = (climbs: readonly Climb[], position: Vec2, reach: number):
 type Band = 'beside' | 'below' | 'above';
 
 /**
- * Where `thing` hangs clear of the ways and of all that is `placed` already: out beside them, far under them,
- * where it shows through the glass, or overhead where nothing climbs. Nothing where it finds no room.
+ * Where `thing` hangs clear of the ways: out beside them, far under them, where it shows through the glass, or overhead
+ * where nothing climbs. Nothing where it finds no room.
  */
 const adriftPlace = (
     context: ChunkContext,
     ways: LaidWays,
     { reach, tall: [low, high], faces }: Adrift,
-    placed: readonly { position: Vec2; reach: number }[],
 ): AdriftPlace | undefined => {
     const { random, size } = context;
     const slight = high - low < 12;
@@ -1565,7 +1564,6 @@ const adriftPlace = (
         const band = random.pick(bands);
         const margin = band === 'beside' ? reach * 0.75 : 1.2;
         const position: Vec2 = [random.range(margin, size - margin), random.range(margin, size - margin)];
-        if (placed.some((other) => distanceBetween(position, other.position) < other.reach + reach)) continue;
         if (band === 'beside' && (ways.field(position) < reach + 0.6 || !clearOfClimbs(ways.climbs, position, reach)))
             continue;
 
@@ -1577,8 +1575,8 @@ const adriftPlace = (
 };
 
 /**
- * What the dream sets about the ways: something along a stretch of their rails, and a few things too large, too
- * far from home or too alive to be there, adrift in the air round them. Drawn from a stream of its own.
+ * What the dream sets about the ways: something along a stretch of their rails, and once in a long while a thing too large,
+ * too far from home or too alive to be there, adrift in the air by them. Drawn from a stream of its own.
  */
 const dreamRound = (context: ChunkContext, ways: LaidWays): void => {
     const { worldSeed, coordinates, record } = context.info;
@@ -1590,17 +1588,11 @@ const dreamRound = (context: ChunkContext, ways: LaidWays): void => {
             const spots = railSpots(context, ways, railDreams[dream].spacing);
             context.outOfReach(() => addRailDream(context, dream, spots, isFallen));
         }
-        const look = { glass: glassOf(context), glow: glowOf(context) };
-        const placed: { position: Vec2; reach: number; thing: Adrift }[] = [];
-        for (let left = random.integer(...dreams.adrift); left > 0; left--) {
-            const taken = placed.map((other) => other.thing);
-            const thing = pickAdrift(context, isFallen, taken);
-            const place = adriftPlace(context, ways, thing, placed);
-            if (!place) continue;
+        if (!random.chance(dreams.adriftOdds)) return;
 
-            addAdrift(context, thing, place, look);
-            placed.push({ position: place.position, reach: thing.reach, thing });
-        }
+        const thing = pickAdrift(context, isFallen);
+        const place = adriftPlace(context, ways, thing);
+        if (place) addAdrift(context, thing, place, { glass: glassOf(context), glow: glowOf(context) });
     });
 };
 

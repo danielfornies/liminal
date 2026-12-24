@@ -393,10 +393,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
   - **The rails and the air are dreamt** (`dreamRound`), on a stream of its own. Along a stretch of rail hang
-    melted clocks, gripping hands, owls, eyes, candles or keepsakes (`props/railDreams.ts`). Out of reach in the
-    air drift a whale, a shoal, jellyfish, a door of light, a swing, rows of chairs, an upside-down house
-    (`props/adriftDreams.ts`), kept clear of every way and climb. Neither can be touched
-    (`ChunkContext.outOfReach`).
+    melted clocks, gripping hands, owls, eyes, candles or keepsakes (`props/railDreams.ts`). Once in a long
+    while something drifts out of reach in the air: a whale, a shoal, jellyfish, a door of light, a swing, rows of
+    chairs, an upside-down house (`props/adriftDreams.ts`). Neither can be touched (`ChunkContext.outOfReach`).
+  - **Things that float stay rare over the clouds and in the flower hills**: too many and heaven looks cheap. The rooms
+    built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.3 or 0.4, and the
+    `floatingThing` oddity never comes there. Give these places wonders that stand on something.
   - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench. The
     stair into the sky climbs to its raised openings, and is built only where there is one.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
@@ -775,8 +777,6 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     of Goethe's life mask), two knees and four fingers.
   - **The great harp** (`greatHarp.ts`): strung in the colours a harpist finds its strings by. The way on goes under its body.
   - **The picture in the corn** (`cornfield.ts`): a drive-in, still showing somebody in a cornfield with their back to you.
-  - **The lances that stopped** (`stoppedLances.ts`): a terrace of the fallen sky, stuck with lances at one slant, and the rest of them
-    held in the air above it. Those that landed are dark, those still falling burn.
   - **The ship at anchor** (`skyAnchor.ts`): an anchor fast in a sky terrace and its chain going up to a ship riding overhead.
   - **A glasshouse in a glasshouse** (`nestedHouses.ts`): four, one in another, their doors never on the same side, and a model of
     them all on a table in the last. The model is the same drawing, scaled.
