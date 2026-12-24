@@ -103,7 +103,7 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
     field: {
         // Open land and a long view: the art is as big as a house, or bigger.
-        art: { chance: 0.24, scales: { colossal: 1, monumental: 2 } },
+        art: { chance: 0.08, scales: { colossal: 1, monumental: 2 } },
         furniture: { chance: 0.12, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.07,
     },
@@ -116,9 +116,8 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0.04,
     },
     desert: {
-        art: { chance: 0.38, scales: { large: 1, colossal: 3 } },
-        furniture: { chance: 0.15, pool: 'dumped', most: 1, neglected: true },
-        tableau: 0.04,
+        // Bare sand and a long view: at most one thing as big as a dune.
+        art: { chance: 0.1, scales: { colossal: 1 } },
     },
     forest: {
         art: { chance: 0.16, scales: { large: 2, colossal: 1.5 } },
@@ -254,7 +253,6 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     field: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     cornfield: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     backyards: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
-    desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     winter: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     works: {

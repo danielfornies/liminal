@@ -2,7 +2,7 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 25 December 2026, 00:50
+## 25 December 2026, 01:05
 
 Nine more places, and less lying about in all of them.
 
@@ -15,7 +15,10 @@ Nine more places, and less lying about in all of them.
 - A tree grows in the catacombs. It is not wood.
 - One of the saunas has a stove the size of a hill. Somebody has to pour the water on.
 - A plane has landed in the corn, very gently. The lights are on and the steps are down.
+- The desert is mostly sand now, and the dunes are higher. Now and then a row of street lamps goes off over them. One or two are still lit.
 - Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
+
+
 
 ## 25 December 2026, 00:48
 

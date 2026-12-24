@@ -641,6 +641,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 - **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
   nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
   What stands in a room belongs to that room's idea, however strange the idea is.
+- **Lines of the world** (`worldLines.ts`): a brook, a path or a row of lamps that goes on for hundreds of metres lies where a
+  slow noise is 0. Each chunk works out its own stretch, so the line needs nothing of the chunks beside it.
 - **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground now and then in rooms of the
   forest, the meadow, the waste ground, the desert, the canyons, the caves, the cemetery and the abandoned park.
   Each zone has its odds in `beastOdds`. They are carved in moss, weathered stone and old bronze, and in white

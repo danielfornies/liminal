@@ -134,7 +134,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
   towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
-- **Desert** (`desert.ts`): dunes and what the sand has half swallowed. Its buildings are in
+- **Desert** (`desert.ts`): bare dunes, and what the sand has half swallowed. Over the open dunes goes nothing but, now and
+  then, the lamps of a lost road, one to a chunk along a line of the world (`design/worldLines.ts`). Its buildings are in
   `construction/elements/desertBuildings.ts`:
   - The temple (`obeliskCourt`) has obelisks along the way in, each further gone than the last, a pylon gate
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.

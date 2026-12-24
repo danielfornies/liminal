@@ -163,7 +163,7 @@ const aloft = (context: ChunkContext, count: number): void => {
 const balloonField: Archetype = {
     zone: 'meadow',
     label: 'Where the balloons go up',
-    weight: 0.4,
+    weight: 0.12,
     build: (context) => {
         const { random, size, placement, mesh } = context;
         const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
