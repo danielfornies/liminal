@@ -21,6 +21,7 @@ import { standTurnedCrowd } from '../turnedCrowd';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
+import { aquariumArchetypes } from './aquarium';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
 import { bedroomArchetypes } from './bedroom';
@@ -38,6 +39,7 @@ import { cemeteryArchetypes } from './cemetery';
 import { chessHallArchetypes } from './chessHall';
 import { clubArchetypes } from './club';
 import { desertArchetypes } from './desert';
+import { divingWellArchetypes } from './divingTower';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fanShaftArchetypes } from './fanShaft';
@@ -168,6 +170,7 @@ export const archetypes = dressed({
     ...serviceArchetypes,
     ...fanShaftArchetypes,
     ...nightPoolArchetypes,
+    ...aquariumArchetypes,
     ...saunaArchetypes,
     ...saunaRoundArchetypes,
     ...officeArchetypes,
@@ -213,6 +216,7 @@ export const archetypes = dressed({
     ...nightFairArchetypes,
     ...fairHallArchetypes,
     ...poolroomArchetypes,
+    ...divingWellArchetypes,
     ...surrealArchetypes,
     ...burrowArchetypes,
     ...sweepArchetypes,

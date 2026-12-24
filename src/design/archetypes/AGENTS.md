@@ -625,10 +625,13 @@ in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds wha
 or waffle ribs from a soffit, and `dimLights` hangs the troffers.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
-- **Landmarks**, one in each of ten zones, so that a room met behind an ordinary door opens far beyond it.
-  None of them takes stairs, and every opening reaches the others round the sides:
-  - **Well of doors** (`hotelWell.ts`): a lobby under 30 m of galleries with the same numbered doors, a caged lift
-    stopped overhead and chandeliers at three heights. Galleries above the second are drawn coarsely.
+- **Landmarks**, one in each of twelve zones, so that a room met behind an ordinary door opens far beyond it.
+  None of them takes stairs, and every opening reaches the others round the sides.
+  Lights and sheets of glass are what they cost most in, so each keeps to a few:
+  - **Well of doors** (`hotelWell.ts`): a lobby under 25 m of galleries with the same numbered doors, a caged lift
+    stopped overhead and chandeliers at two heights. Galleries above the second are drawn coarsely.
+    It costs a frame about 2 ms more than the hotel's other halls, so its weight is 0 and only a dream that names it
+    builds it.
   - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
     offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
   - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
@@ -647,6 +650,10 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     taller than a person, each on a square of its own (`outlines`).
   - **Car tower** (`carTower.ts`): seven storeys of cars nosed into a ring of berths over a turntable. The cars overhead
     are a few flat sides each (`berthedCar`), and only the one on the turntable is a real one.
+  - **Aquarium** (`aquarium.ts`): a round walk about a tank as tall as the hall. The whale and the carp are swum round it
+    by two drives (`mesh.driven`), so they cost two draws however many there are.
+  - **Diving well** (`divingTower.ts`): a 27 m shaft over a deep pool, boards winding up a mast whose ladder starts out of
+    reach.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

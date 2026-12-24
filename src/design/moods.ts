@@ -168,6 +168,7 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'divingWell',
             'grandPool',
             'rotunda',
             'domedRotunda',
@@ -189,6 +190,7 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'aquarium',
             'chessHall',
             'frameTunnel',
             'indoorBeach',
@@ -285,7 +287,6 @@ export const moodConfig = {
         ],
         lonely: [
             'carTower',
-            'wellOfDoors',
             'lockerCorridor',
             'dinnerHall',
             'sportsHall',

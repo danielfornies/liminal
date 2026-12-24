@@ -3,7 +3,6 @@ import { addChandelier } from '../../construction/props/grandProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { claimClear } from './schoolKit';
 
@@ -196,12 +195,6 @@ const chessHall: Archetype = {
             }
         for (const stone of ['marbleWhite', 'marbleBlack'] as const) standArmy(context, stone, facing);
         addChandelier(context, [size / 2, size / 2], context.ceilingHeight - 2.6, 1.1);
-        for (const corner of [4, 12])
-            context.addDownlight([corner, context.ceilingHeight - 0.1, 16 - corner], 3.4, 0, {
-                color: 0xffeccc,
-                candela: 70,
-                behavior: steadyLight,
-            });
     },
 };
 

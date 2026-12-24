@@ -43,11 +43,8 @@ const greatStove = (context: ChunkContext, centre: Vec2): void => {
     for (let side = 0; side < 4; side++)
         context.withFrame({ position: centre, turns: side as 0 | 1 | 2 | 3 }, () => {
             mesh.box('metalDark', [-0.42, 0.28, 1.05], [0.42, 0.86, 1.19], ['n', 'bottom']);
-            addGlow(
-                context,
-                'ember',
-                { behavior: { kind: 'fire' }, lightPosition: [0, 0.6, 1.9], candela: 9 },
-                (slot) => mesh.box(slot, [-0.33, 0.34, 1.19], [0.33, 0.78, 1.195], ['n']),
+            addGlow(context, 'ember', { behavior: { kind: 'fire' } }, (slot) =>
+                mesh.box(slot, [-0.33, 0.34, 1.19], [0.33, 0.78, 1.195], ['n']),
             );
             for (const bar of [-0.22, 0, 0.22])
                 mesh.box('metalDark', [bar - 0.012, 0.34, 1.196], [bar + 0.012, 0.78, 1.21], ['n']);
@@ -79,6 +76,8 @@ const greatStove = (context: ChunkContext, centre: Vec2): void => {
     );
     context.addCircleCollider(centre, 1.36);
     context.addEmitter('stove', [x, 0.7, z]);
+    // One light for all four fires: lights are what this room would cost most in.
+    context.addLight([x, 1.9, z], { color: 0xff6a2a, candela: 20, behavior: { kind: 'fire' } });
 };
 
 /** The seats: rings of slatted steps in four quarters, a warm line under each nosing and a high back round the last. */

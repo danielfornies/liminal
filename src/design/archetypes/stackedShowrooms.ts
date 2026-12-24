@@ -139,11 +139,6 @@ const stackedShowrooms: Archetype = {
 
         const turns = randomTurns(random);
         addBed(context, { position: centre, turns });
-        context.addDownlight([centre[0], context.ceilingHeight - 0.1, centre[1]], 2.4, 0, {
-            color: 0xffe2b8,
-            candela: 60,
-            behavior: steadyLight,
-        });
         for (const [x, z] of [
             [-1.9, 1.5],
             [1.9, -1.5],
