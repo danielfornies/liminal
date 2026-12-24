@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:49
+
+- Some cabins have a real door now. Shut it behind you and the wind drops, the fog stays outside and nothing uneasy can reach you. There are log cabins in the snow and the forest, stone bothies in the fields and white adobe rooms in the desert.
+- Somebody's life is still inside: shelves of stopped clocks, letters on strings, radios, paper stars, photographs joined by red thread. No two keepers left the same things.
+- Wolves in the snow and the forest are cut from stone in hard, sharp planes. Some have small red eyes. On the ridges one stands far bigger than any wolf should, and elsewhere a pack has brought down a stag.
+- Crows no longer fly about like ordinary birds. They circle slowly, high over a kill or a great wolf, and as you walk closer they slow until they hang still in the air.
+- Statues in open country are off their pedestals. They stand sunk in the ground and leaning, as if they had walked there and stopped.
+- The crags show real cracks and ledges, and the things left in the snow, such as the crashed plane, the blocks of ice and the fishing huts, are far more finely made.
+
 ## 24 December 2026, 02:58
 
 - Every kind of place now has statues of its own. They are hooded in the cathedral, winged among the graves, rooted in the forest, worn smooth in the desert, half free of their stone in the canyons and built of cubes in the arcade.
