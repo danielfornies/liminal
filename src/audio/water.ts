@@ -8,10 +8,10 @@ import { noiseBurst, type Output, type Voice } from './soundEvents';
  * a hiss that gurgles because it breaks up and closes back at random. Every voice here is built from those.
  */
 
-const between = (min: number, max: number) => min + Math.random() * (max - min);
+export const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** `seconds` of `buffer` from a random point, starting at audio time `at`. */
-const noiseAt = (context: BaseAudioContext, buffer: AudioBuffer, at: number, seconds: number) => {
+export const noiseAt = (context: BaseAudioContext, buffer: AudioBuffer, at: number, seconds: number) => {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.start(at, Math.random() * Math.max(0, buffer.duration - seconds - 0.1), seconds + 0.05);
@@ -440,9 +440,20 @@ export class FarWave {
 
 /**
  * What the depth does to the ear, from just under (`from` metres) to the lip of the abyss (`to`): the world above is
- * dulled to nothing (`cutoff`, in hertz), the water presses louder, and breath rises less and less often.
+ * dulled to nothing (`cutoff`, in hertz), the water presses louder, and breath rises less and less often. At the bottom
+ * of the deep, over the depths of `hush`, the sound itself gives out.
  */
-const deepWater = { from: 1.5, to: 15, cutoff: [280, 70], pressure: [0.14, 0.26], groans: [28, 80] } as const;
+const deepWater = {
+    from: 1.5,
+    to: 15,
+    cutoff: [280, 70],
+    pressure: [0.14, 0.26],
+    groans: [28, 80],
+    hush: [68, 79],
+} as const;
+
+/** How much sound is left in the water at a depth, from 1 to next to nothing by the lip of the deep's abyss. */
+export const leftOfSound = (depth: number): number => 1 - 0.85 * smoothstep(...deepWater.hush, depth);
 
 /** What the engine knows of the player each frame. */
 export type WadingState = {
@@ -525,9 +536,10 @@ export class WadingSound {
         this.stir.gain.setTargetAtTime(wading ? (0.008 + 0.025 * moving) * (0.4 + 0.6 * deep) : 0, now, 0.3);
 
         const down = smoothstep(deepWater.from, deepWater.to, depth);
+        const left = leftOfSound(depth);
         const cutoff = lerp(...deepWater.cutoff, down);
         this.muffle.frequency.setTargetAtTime(underwater ? cutoff : 20000, now, underwater ? 0.04 : 0.15);
-        this.underwaterBed.gain.setTargetAtTime(underwater ? lerp(...deepWater.pressure, down) : 0, now, 0.08);
+        this.underwaterBed.gain.setTargetAtTime(underwater ? lerp(...deepWater.pressure, down) * left : 0, now, 0.08);
         if (underwater !== this.wasUnderwater) {
             this.wasUnderwater = underwater;
             if (underwater) this.plunge();
@@ -539,10 +551,10 @@ export class WadingSound {
                 level: between(0.03, 0.08),
                 pan: between(-0.6, 0.6),
             });
-            this.nextBubble = now + between(0.15, 1.4) * (1 + 5 * down);
+            this.nextBubble = now + (between(0.15, 1.4) * (1 + 5 * down)) / left;
         }
         if (!underwater || down < 0.25) this.nextGroan = now + between(...deepWater.groans);
-        else if (now >= this.nextGroan) this.groan(0.35 * down);
+        else if (now >= this.nextGroan) this.groan(0.35 * down * left);
     }
 
     /** Lets something far down be heard, unless it was a moment ago. */

@@ -10,6 +10,7 @@ import { BeastVoice, type HeardBeast } from './beastVoice';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
+import { DeepVoices } from './deepVoices';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { dragging } from './dragging';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
@@ -176,6 +177,7 @@ export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
+    private deep?: DeepVoices;
     private wave?: FarWave;
     /** The player's own steps and breathing, recorded. */
     private playerSounds?: PlayerSounds;
@@ -278,6 +280,7 @@ export class AudioEngine {
             node.connect(panner).connect(context.destination);
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
+        this.deep = new DeepVoices(context, noise, throughWater);
         this.wave = new FarWave(context, noise, this.output);
         this.playerSounds = new PlayerSounds(context);
         this.breathing = new Breathing(context, this.output, this.playerSounds);
@@ -433,6 +436,7 @@ export class AudioEngine {
     /** Follows the player through the water each frame: legs swishing, water stirring, the head going under. */
     wade(state: WadingState): void {
         this.wading?.update(state);
+        this.deep?.update(state.underwater ? state.depth : 0);
     }
 
     /** The great wave off the shore, by how near it seems to be to coming: 0 where there is none, to 1. */

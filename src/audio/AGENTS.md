@@ -12,7 +12,7 @@ recorded too (§ The player's body).
 | `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
-| `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundBeds.ts`, `water.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
@@ -41,6 +41,8 @@ evenly in both ears (`heard` in `bedVoices`):
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and something groaning a long way down.
+In the deep, iron settles somewhere and something clicks, faster and faster, and stops (`deepVoices.ts`). At the lip down
+there the sound itself gives out (`leftOfSound`).
 
 Beds bring their accents with them:
 
