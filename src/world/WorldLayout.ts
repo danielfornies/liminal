@@ -239,6 +239,9 @@ const alikeOdds = (
     return Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(room)));
 };
 
+/** How many chunks off the floors around a room may still change what the rules make of it. */
+const planReach = 4;
+
 /** The hallways of a world: the rooms they run through and where they cross each edge, by key. */
 type LaidHallways = {
     rooms: Map<string, { hallway: Hallway; step: number }>;
@@ -263,6 +266,8 @@ export class WorldLayout {
     /** Set while the journey is planned: the exit is not chosen yet, and rules worked out once are kept. */
     private planning = false;
     private memo?: { chunks: Map<string, ChunkRecord>; elevations: Map<string, number> };
+    /** How far along the band anything within `planReach` of each chunk lies, by key: the journey never moves. */
+    private readonly furthestBy = new Map<string, number>();
     /**
      * Whether each chunk asked about is open ground on the band, by key: built floors near it step towards
      * it. Only an edit of a chunk's zone changes it, which forgets it all.
@@ -1645,6 +1650,12 @@ export class WorldLayout {
         { from: start, least, most }: Span,
     ): Map<string, ChunkCoordinates> {
         const reached = new Map<string, ChunkCoordinates>();
+        const walls = new Map<string, boolean>();
+        const isWall = (key: string) => {
+            const known = walls.get(key) ?? this.edge(key).kind === 'wall';
+            walls.set(key, known);
+            return known;
+        };
         const flood = (from: ChunkCoordinates) => {
             const queue = [from];
             reached.set(chunkKey(from), from);
@@ -1654,7 +1665,7 @@ export class WorldLayout {
                     const key = chunkKey(neighbor);
                     const place = placeOf(plan, neighbor);
                     if (reached.has(key) || !place || place.along < least || place.along > most) continue;
-                    if (this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+                    if (isWall(edgeKey(chunk, side))) continue;
                     reached.set(key, neighbor);
                     queue.push(neighbor);
                 }
@@ -1682,7 +1693,10 @@ export class WorldLayout {
                     best = { key, to, along: place.along };
                 }
             }
-            if (!best && this.raiseAhead(reached, onBand, raised)) {
+            const raisedFrom = best ? undefined : this.raiseAhead(reached, onBand, raised);
+            if (raisedFrom !== undefined) {
+                for (const key of walls.keys())
+                    if (chunksOfEdge(key).some((chunk) => this.furthestAround(chunk) >= raisedFrom)) walls.delete(key);
                 reached.clear();
                 flood(start);
                 continue;
@@ -1690,6 +1704,7 @@ export class WorldLayout {
             if (!best) best = this.bridgeCliff(reached, onBand);
             if (!best) break;
             this.save.edges[best.key] = this.openedEdge(best.key);
+            walls.delete(best.key);
             flood(best.to);
         }
         return reached;
@@ -1818,29 +1833,58 @@ export class WorldLayout {
      * Where no wall on the way on can be opened, the floors meeting at none of them, moves every built floor
      * of the band from the furthest room out of reach on by as much as it lies off the reached room before
      * it, and saves the move: the place ahead starts at the height of the way in, its own rises and falls
-     * kept, and open ground stays where it is. Each room is the start of one such move at most. Returns
-     * whether it moved anything.
+     * kept, and open ground stays where it is. Each room is the start of one such move at most. Returns how
+     * far along the band the move starts, if it moved anything.
      */
     private raiseAhead(
         reached: Map<string, ChunkCoordinates>,
         onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
         raised: Set<string>,
-    ): boolean {
+    ): number | undefined {
         const cliff = this.furthestOutOfReach(
             reached,
             onBand,
             (from, to, along) => !raised.has(chunkKey(to)) && (onBand(from)?.along ?? along) < along,
         );
-        if (!cliff) return false;
+        if (!cliff) return undefined;
 
         raised.add(chunkKey(cliff.to));
         const by = this.levelMeeting(cliff.from, cliff.to) - this.elevation(cliff.to);
-        if (Math.abs(by) < 0.05) return false;
+        if (Math.abs(by) < 0.05) return undefined;
 
         this.save.rises = [...(this.save.rises ?? []), { along: cliff.along, by }];
         this.forgetGround();
-        this.memo = { chunks: new Map(), elevations: new Map() };
-        return true;
+        this.forgetFrom(cliff.along);
+        return cliff.along;
+    }
+
+    /**
+     * Forgets what is remembered of the rooms a move of every floor from `along` on may change, and no others: a world
+     * with a cliff on its way moves its floors hundreds of times, and planning it whole each time takes minutes.
+     */
+    private forgetFrom(along: number): void {
+        if (!this.memo) return;
+
+        for (const known of [this.memo.chunks, this.memo.elevations])
+            for (const key of known.keys()) {
+                const [x, z] = key.split(',').map(Number);
+                if (this.furthestAround({ x, z }) >= along) known.delete(key);
+            }
+    }
+
+    /** How far along the band the furthest place within `planReach` chunks of one lies. */
+    private furthestAround({ x, z }: ChunkCoordinates): number {
+        const key = chunkKey({ x, z });
+        const known = this.furthestBy.get(key);
+        if (known !== undefined) return known;
+
+        let furthest = Number.NEGATIVE_INFINITY;
+        const plan = this.journey;
+        for (let dx = -planReach; plan && dx <= planReach; dx++)
+            for (let dz = -planReach; dz <= planReach; dz++)
+                furthest = Math.max(furthest, placeOf(plan, { x: x + dx, z: z + dz })?.along ?? furthest);
+        this.furthestBy.set(key, furthest);
+        return furthest;
     }
 
     /**

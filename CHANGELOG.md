@@ -2,7 +2,7 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 24 December 2026, 22:37
+## 24 December 2026, 23:25
 
 Five more places, in the parts of the walk that had the fewest.
 
@@ -11,8 +11,7 @@ Five more places, in the parts of the walk that had the fewest.
 - On the downs, two rows of made-up beds run over the hill and out of sight.
 - One of the back gardens is a village that comes up to your knee, with its lamps lit.
 - In the saunas, a birch wood grows up through the floor.
-
-## 24 December 2026, 23:45
+- Some new walks took a minute or more to lay out before they opened. They now open in seconds.
 
 ## 24 December 2026, 23:55
 
