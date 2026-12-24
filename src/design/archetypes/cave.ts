@@ -498,6 +498,7 @@ const caveCrawlway: Archetype = {
     label: 'Crawlway',
     weight: 2.2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
         const half = random.range(0.85, 1.05);
