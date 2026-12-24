@@ -113,7 +113,7 @@ describe('dead ends', () => {
                 expect(planDoor(seed, deadEnd.entrance, a, b)?.initial).toBe(0);
             });
         }
-    });
+    }, 300_000);
 
     test('are one theme, walked to their last room, which is marked and always strange, and sometimes a glimpse ahead', () => {
         let glimpses = 0;

@@ -40,6 +40,11 @@ surface (`MeshBatcher.scan`), and dreamt from its distance field like any sculpt
 only when first drawn. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
 and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 
+**A scan can also be cut and painted.** `sculpt/cuts.ts` cuts any sculpted mesh along planes, parts it by where its
+triangles lie, and lays a strip of it over itself, so a saddle cloth or a strap follows the body it is on. The
+carousel horses (`props/carouselHorse.ts`) are the scanned rearing horse cut from its plinth and tipped forward into
+a leap. They draw its coarse surface on a ride and its fine one alone on a pole.
+
 ## Rules for building
 
 - **Draw a prop inside its own frame.** `context.withFrame(placement, draw)` turns and lifts everything drawn

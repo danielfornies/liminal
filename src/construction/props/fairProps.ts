@@ -8,6 +8,7 @@ import { stud, thinRing } from '../elements/fixings';
 import { addGlow, glowColorOf } from '../elements/lighting';
 import { addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
+import { drawCarouselHorse } from './carouselHorse';
 
 /** The paint of a fairground, in a pair it is striped in. */
 export type FairStripe = readonly [MaterialKey, MaterialKey];
@@ -141,77 +142,6 @@ export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
         return;
     }
     bulbFringe(context, points, 0.035, lights, [middle[0], middle[1] - 0.3, middle[2]], 2.5);
-};
-
-/** A carousel horse on its pole, nose towards +x, its legs flung out mid-gallop, at saddle height `y`. */
-const drawHorse = (
-    context: ChunkContext,
-    y: number,
-    body: MaterialKey,
-    saddle: MaterialKey,
-    bare = false,
-    toss = 0,
-): void => {
-    const { mesh } = context;
-    mesh.ellipsoid(body, [0, y, 0], [0.42, 0.17, 0.15], [0, 1, 0], 0, 7);
-    mesh.taperedTube(body, [0.28, y + 0.04, 0], [0.5, y + 0.36 + toss * 0.06, 0], [0.11, 0.07], 5);
-    mesh.ellipsoid(
-        body,
-        [0.58 + toss * 0.04, y + 0.38 + toss * 0.06, 0],
-        [0.16, 0.07, 0.07],
-        [0.6, -0.8 + toss * 0.4, 0],
-        0,
-        6,
-    );
-    if (!bare) mesh.box(saddle, [-0.14, y + 0.12, -0.16], [0.12, y + 0.2, 0.16]);
-    if (!bare && toss > 0) mesh.box('gold', [0.4, y + 0.3, -0.012], [0.52, y + 0.4 + toss * 0.06, 0.012]);
-    for (const [x, reach] of [
-        [0.26, 0.45],
-        [-0.28, -0.45],
-    ] as Vec2[])
-        for (const z of [-0.08, 0.08])
-            mesh.taperedTube(body, [x, y - 0.08, z], [x + reach, y - 0.38, z], [0.05, 0.03], 4);
-    mesh.taperedTube(body, [-0.4, y + 0.05, 0], [-0.62, y - 0.25, 0], [0.04, 0.02], 4);
-    detailHorse(context, y, body, bare, toss);
-};
-
-/** A carousel horse's gilt hooves, tail, mane, ears, eyes, bridle, reins, saddle horn and stirrups. */
-const detailHorse = (context: ChunkContext, y: number, body: MaterialKey, bare: boolean, toss: number): void => {
-    const { mesh } = context;
-    const head: Vec3 = [0.58 + toss * 0.04, y + 0.38 + toss * 0.06, 0];
-    mesh.taperedTube('darkPaint', [0.27, y + 0.1, 0], [0.5, y + 0.43 + toss * 0.06, 0], [0.035, 0.02], 4);
-    for (const [x, reach] of [
-        [0.26, 0.45],
-        [-0.28, -0.45],
-    ] as Vec2[])
-        for (const z of [-0.08, 0.08]) stud(mesh, 'gold', [x + reach, y - 0.39, z], 0.06);
-    for (const strand of [-0.02, 0.02])
-        mesh.taperedTube('darkPaint', [-0.4, y + 0.06, strand], [-0.66, y - 0.32, strand * 2], [0.02, 0.008], 4);
-    for (const z of [-0.035, 0.035])
-        mesh.taperedTube(
-            body,
-            [head[0] - 0.06, head[1] + 0.05, z],
-            [head[0] - 0.08, head[1] + 0.13, z],
-            [0.02, 0.004],
-            4,
-        );
-    stud(mesh, bare ? 'metalDark' : 'gold', [head[0] + 0.1, head[1] - 0.02, 0], 0.07);
-    context.withDetail(
-        'horse',
-        () => {
-            for (const z of [-0.068, 0.068]) stud(mesh, 'darkPaint', [head[0] + 0.03, head[1] + 0.03, z], 0.024);
-            if (bare) return;
-
-            mesh.tube('gold', [head[0] + 0.1, head[1] - 0.04, 0.05], [0.12, y + 0.17, 0.12], 0.004, 3);
-            mesh.tube('gold', [head[0] + 0.1, head[1] - 0.04, -0.05], [0.12, y + 0.17, -0.12], 0.004, 3);
-            mesh.box('gold', [0.1, y + 0.2, -0.04], [0.14, y + 0.27, 0.04]);
-            for (const z of [-0.17, 0.17]) {
-                mesh.tube('gold', [0, y + 0.14, z], [0.02, y - 0.12, z * 1.1], 0.004, 3);
-                thinRing(mesh, 'gold', [0.02, y - 0.13, z * 1.1], 0.03, 'z');
-            }
-        },
-        true,
-    );
 };
 
 /**
@@ -501,7 +431,12 @@ const drawHorses = (
             () =>
                 chariot
                     ? drawChariot(context, deck, random.pick(saddles), pole === 'chrome' ? 'chrome' : 'gold')
-                    : drawHorse(context, saddleHeight, body, saddle, random.chance(0.15), random.range(-1, 1)),
+                    : drawCarouselHorse(context, saddleHeight, {
+                          coat: body,
+                          saddle,
+                          bare: random.chance(0.15),
+                          toss: random.range(-1, 1),
+                      }),
             0,
         );
     }
@@ -1503,7 +1438,12 @@ export const addPoleHorse = (
         mesh.cylinder('woodPanel', [0, 0], 0.5, [0, 0.22], { segments: 12 });
         mesh.tube('brass', [0, 0.2, 0], [0, top, 0], 0.03, 6);
         mesh.sphere('gold', [0, top + 0.03, 0], 0.07, 8);
-        drawHorse(context, seat, options.coat, options.saddle, random.chance(0.15), random.range(-1, 1));
+        drawCarouselHorse(context, seat, {
+            ...options,
+            bare: random.chance(0.15),
+            toss: random.range(-1, 1),
+            fine: true,
+        });
         mesh.cylinder('gold', [0, 0], 0.5, [0.22, 0.25], { segments: 12 });
         thinRing(mesh, 'gold', [0, 0.25, 0], 0.5, 'y');
         mesh.cylinder('brass', [0, 0], 0.06, [0.22, 0.3], { topRadius: 0.035, segments: 8 });

@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 21:30
+
+- The carousel horses have been carved afresh. They leap with their necks arched and their manes blown to one side, in saddle, cloth and gilt bridle, and some have lost all of it.
+
 ## 24 December 2026, 21:15
 
 Two new places in hell, and something new in the ghost rides.

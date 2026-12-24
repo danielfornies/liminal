@@ -955,9 +955,18 @@ export class MeshBatcher {
         if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar', 2);
     }
 
-    /** A sculpture made of flat planes, as `make` has it at any detail, remembered under `name` as {@link sculpture} is. */
-    faceted(input: SlotInput, name: string, make: () => SculptedMesh): void {
-        this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
+    /**
+     * Triangles as `make` has them at any detail, such as a sculpture made of flat planes, remembered under `name` as
+     * {@link sculpture} is. They count in {@link layoutTriangles} as `weight` triangles, or as many as they are.
+     */
+    faceted(input: SlotInput, name: string, make: () => SculptedMesh, weight?: number): void {
+        const draw = (): void => this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
+        if (weight === undefined) {
+            draw();
+            return;
+        }
+        this.withoutHolding(draw);
+        this.hold(weight);
     }
 
     /**
