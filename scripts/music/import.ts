@@ -45,7 +45,7 @@ const longestPerRecording = 12 * 60;
  * Recordings that stay out of the game though they are in the folder, by id. They still count when the others
  * are measured against one another, so leaving one out never moves where the others are cut.
  */
-const leftOut: ReadonlySet<string> = new Set(['the-stolen-child']);
+const leftOut: ReadonlySet<string> = new Set(['artemis-i', 'artemis-ii', 'the-stolen-child']);
 
 type Measured = {
     id: string;

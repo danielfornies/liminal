@@ -195,16 +195,8 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['dreamy', 'serene', 'melancholy'],
     },
     solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'meadow', 'house'], moods: ['hopeful', 'solitary'] },
-    'artemis-i': {
-        zones: ['nightPools', 'street', 'field', 'forest', 'megablock', 'winter'],
-        moods: ['lonely', 'solitary', 'curious'],
-    },
-    'artemis-ii': {
-        zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls', 'arcade', 'club', 'alley', 'nightFair'],
-        moods: ['lonely', 'melancholy', 'curious'],
-    },
     'artemis-iii': {
-        zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade', 'winter'],
+        zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade', 'megablock', 'winter'],
         moods: ['solitary', 'lonely'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
