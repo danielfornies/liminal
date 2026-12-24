@@ -22,6 +22,8 @@ export type NowhereDoorOptions = {
     material?: MaterialKey;
     /** Whether the leaf still hangs in the frame, swung open away from the front. */
     leaf?: boolean;
+    /** How far open the leaf stands, in radians: anywhere from ajar to wide if left out. */
+    stands?: number;
 };
 
 /** The door's casing and architraves, `half` wide inside and `height` tall, set `depth` either side of z = 0. */
@@ -70,9 +72,13 @@ const addDoorwayFill = (context: ChunkContext, fill: Exclude<DoorwayFill, 'empty
 };
 
 /** The leaf, left open away from the front on its hinge at the -x jamb, with its knobs. */
-const addOpenLeaf = (context: ChunkContext, material: MaterialKey, [half, height, depth]: Vec3): void => {
-    const { mesh, random } = context;
-    const swing = random.range(0.5, 1.4);
+const addOpenLeaf = (
+    context: ChunkContext,
+    material: MaterialKey,
+    [half, height, depth]: Vec3,
+    swing = context.random.range(0.5, 1.4),
+): void => {
+    const { mesh } = context;
     const width = half * 2 - 0.02;
     const hinge: Vec2 = [-half + 0.01, -depth];
     const doorway: PaintedDoorway = {
@@ -116,7 +122,7 @@ export const addDoorToNowhere = (context: ChunkContext, placement: PropPlacement
                 0.006,
             );
         if (options.fill !== 'empty') addDoorwayFill(context, options.fill, [size[0], size[1]]);
-        if (options.leaf ?? true) addOpenLeaf(context, material, size);
+        if (options.leaf ?? true) addOpenLeaf(context, material, size, options.stands);
     });
 
 /**

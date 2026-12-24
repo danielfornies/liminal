@@ -2,7 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 24 December 2026, 22:40
+## 24 December 2026, 22:03
+
+Four more places to come upon.
+
+- In the catacombs, a hill of wax twice your height burns with two hundred candles. Walk round it: there are people in it.
+- In the old cemetery, hooded mourners taller than you walk two by two to an open tomb. One of them has turned round.
+- In the corn, nine doors from nine houses stand in a ring, and every one of them opens.
+- In the canyon, five boulders balance one on another over a neck of rock as thin as you are.
+
+## 24 December 2026, 22:03
 
 Things that looked put together from balls and sticks have been carved afresh.
 

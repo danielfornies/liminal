@@ -107,6 +107,7 @@ import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
 import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
+import { poisedStonesArchetypes } from './poisedStones';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { saunaRoundArchetypes } from './saunaRound';
@@ -133,6 +134,8 @@ import { sweepArchetypes } from './sweeps';
 import { tiledWaveArchetypes } from './tiledWave';
 import { tunnelArchetypes } from './tunnels';
 import { umbrellaRoofArchetypes } from './umbrellaRoof';
+import { veiledProcessionArchetypes } from './veiledProcession';
+import { waxHillArchetypes } from './waxHill';
 import { wedgedCarriageArchetypes } from './wedgedCarriage';
 import { winterArchetypes } from './winter';
 import { winterGardenArchetypes } from './winterGarden';
@@ -220,6 +223,9 @@ export const archetypes = dressed({
     ...organWalkArchetypes,
     ...hellMouthArchetypes,
     ...fallenWingsArchetypes,
+    ...waxHillArchetypes,
+    ...veiledProcessionArchetypes,
+    ...poisedStonesArchetypes,
     ...greatScalesArchetypes,
     ...skySwingsArchetypes,
     ...giantFlowersArchetypes,

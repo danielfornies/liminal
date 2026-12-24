@@ -1,8 +1,11 @@
+import { distanceToPath } from '../../construction/elements/caveHollow';
 import { addTitheBarn, barnSize } from '../../construction/elements/farmBuildings';
+import { addDoorToNowhere } from '../../construction/elements/surreal';
 import { addCombine, addFarmHouse, addWindPump } from '../../construction/props/countryProps';
 import { addHayBales, addScarecrow, addWheelbarrow } from '../../construction/props/farmProps';
 import { addRockingChair } from '../../construction/props/homeProps';
 import { addLoneDoorframe, addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -14,6 +17,9 @@ import { anyWay, askew, axisFrame, footprintOf, preferredAxis, randomTurns, turn
  * The corn: fields grown taller than a head in an evening that never ends, narrow ways winding through them, and
  * round each bend a clearing with something in it.
  */
+
+/** How far the ring's doors stand from its middle. */
+const doorReach = 4.9;
 
 /** A spot near the middle of the chunk for the ways to meet at. */
 const middleOf = (size: number, random: { range: (low: number, high: number) => number }, shift: number): Vec2 => [
@@ -137,6 +143,70 @@ const porchLight: Archetype = {
     },
 };
 
+/** What each door of the ring was taken from: its casing and leaf, how wide it is and how tall. */
+const takenDoors: { material: MaterialKey; width: number; height: number }[] = [
+    { material: 'doorFrame', width: 0.9, height: 2.1 },
+    { material: 'teak', width: 1.1, height: 2.6 },
+    { material: 'metalPaint', width: 0.9, height: 2 },
+    { material: 'woodPanel', width: 0.8, height: 1.7 },
+    { material: 'plasticWhite', width: 1, height: 2.1 },
+    { material: 'metalDark', width: 1.2, height: 2.4 },
+    { material: 'oakBeam', width: 0.8, height: 2 },
+    { material: 'doorFrame', width: 0.6, height: 1.2 },
+    { material: 'velvet', width: 1, height: 2.3 },
+];
+
+/**
+ * A ring of doors standing in the corn, each off a different house and every one shut, facing in on a trodden round. They
+ * all open. Behind most is corn. Behind one there is a room the corn has kept, and one is full of light.
+ */
+const doorRing: Archetype = {
+    zone: 'cornfield',
+    label: 'Ring of doors',
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        const hub = middleOf(size, random, 0.8);
+        const ways = waysTo(context, hub);
+        const start = random.range(0, Math.PI * 2);
+        // Only where no way comes in, and then as evenly round as that leaves them.
+        const free = Array.from({ length: 72 }, (_, step): Vec2 => {
+            const angle = start + (step / 72) * Math.PI * 2;
+            return [Math.cos(angle), Math.sin(angle)];
+        }).filter((out) => {
+            const [x, z] = [hub[0] + out[0] * doorReach, hub[1] + out[1] * doorReach];
+            return ways.every((way) => distanceToPath(way, x, z) > 1.45);
+        });
+        const count = Math.min(takenDoors.length, Math.floor(free.length / 5));
+        const doors = random
+            .shuffle([...takenDoors])
+            .slice(0, count)
+            .map((door, index) => ({ ...door, out: free[Math.floor(((index + 0.5) * free.length) / count)] }));
+        const beyond = (out: Vec2, reach: number): Vec2 => [hub[0] + out[0] * reach, hub[1] + out[1] * reach];
+        const [kept, lit] = doors;
+        const room = kept && beyond(kept.out, doorReach + 2.2);
+        plantCorn(context, [
+            around(hub, doorReach + 0.95),
+            along(ways, 0.95),
+            ...(room ? [around(room, 1.25), along([[beyond(kept.out, doorReach), room]], 0.65)] : []),
+        ]);
+        for (const door of doors) {
+            const yaw = Math.atan2(-door.out[0], -door.out[1]);
+            addDoorToNowhere(
+                context,
+                { position: beyond(door.out, doorReach), turns: 0, pose: { yaw } },
+                { ...door, fill: door === lit ? 'light' : 'empty', stands: door === lit ? 0.5 : 0 },
+            );
+        }
+        if (room) {
+            addLotChair(context, { position: room, turns: turnsToward([-kept.out[0], -kept.out[1]]) });
+            context.addLight([room[0], 1.6, room[1]], { color: 0xffc98a, candela: 5, behavior: { kind: 'flicker' } });
+        }
+        context.placement.reserve(rectAround(hub, 1));
+        context.addSight(hub, 2.6, 'wondrous');
+    },
+};
+
 /** A windpump standing over the field, to be seen from three fields away, and its tank full of black water. */
 const windPumpClearing: Archetype = {
     zone: 'cornfield',
@@ -188,4 +258,5 @@ export const cornfieldArchetypes = {
     porchLight,
     windPumpClearing,
     titheBarn,
+    doorRing,
 } satisfies Record<string, Archetype>;

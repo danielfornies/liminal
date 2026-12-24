@@ -336,7 +336,7 @@ const wedgeChockstone = (context: ChunkContext, trails: readonly Trail[], hub: V
 export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
 
 /** Points over a court of sand `radius` across round `hub`, a metre and a half apart. */
-const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
+export const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
     const points: Vec2[] = [];
     for (let dx = -radius; dx <= radius; dx += 1.5)
         for (let dz = -radius; dz <= radius; dz += 1.5)

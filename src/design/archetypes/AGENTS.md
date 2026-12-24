@@ -157,7 +157,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
   (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
   a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
-  tithe barn. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
+  tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
   - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
   `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
@@ -746,6 +746,14 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under a ring of iron ribs in the winter garden.
   - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. They keep to its
     corners, where no way leaves it.
+  - **The hill of candles** (`waxHill.ts`): one skin of wax over a height worked out point by point (`waxAt`), people sunk in
+    it and two hundred candles on it. Three lights standing off it do for all the flames.
+  - **The veiled procession** (`veiledProcession.ts`): hooded mourners (`props/mourners.ts`) in two files to an open tomb,
+    towards whichever side has the most room. One has turned, and points at whoever comes behind.
+  - **The ring of doors** (`cornfield.ts`): nine doors off nine houses round a clearing in the corn. All of them open; a room is
+    kept behind one, and one is full of light.
+  - **The balanced stones** (`poisedStones.ts`): five boulders on a waist of rock as thick as a man, in a court broad enough to
+    see to the top of them.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

@@ -153,6 +153,7 @@ export const moodConfig = {
         doubledSalon: 'eerie',
         stairsToNowhere: 'eerie',
         scarecrowField: 'eerie',
+        veiledProcession: 'eerie',
         dreamOffice: 'dreamy',
         invertedOffice: 'dreamy',
         dreamShowroom: 'dreamy',
@@ -235,6 +236,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'doorRing',
+            'poisedStones',
             'organWalk',
             'hologramCarp',
             'stairInTheWoods',
@@ -437,6 +440,7 @@ export const moodConfig = {
         ],
         menacing: [
             'fallenWings',
+            'waxHill',
             'greatPendulum',
             'boringMachine',
             'hellMouth',
