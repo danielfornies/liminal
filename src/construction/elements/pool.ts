@@ -41,6 +41,8 @@ export type PoolOptions = {
     shape?: PoolShape | 'varied';
     /** The floor round its water inside the hole cut for it, where a shape leaves deck: the zone's floor unless given. */
     surround?: MaterialKey;
+    /** Drained: its tiles bare to the floor and no water in it. Only a box pool can stand dry. */
+    dry?: boolean;
 };
 
 /** What a pool is made of. The default is the spa's pale tile and clear water. */
@@ -85,7 +87,7 @@ const addCoping = (context: ChunkContext, rect: Rect, width: number, finish: Poo
     context.mesh.box(finish.coping, [outer.x0, 0, outer.z0], [outer.x1, copingTop, outer.z1], ['top', 'bottom']);
 };
 
-const addBasin = (context: ChunkContext, rect: Rect, depth: number, finish: PoolFinish) => {
+const addBasin = (context: ChunkContext, rect: Rect, depth: number, finish: PoolFinish, dry = false) => {
     for (const side of sides) {
         const [start, end] = edgeSpan(rect, side);
         const [ax, az] = poolPoint(rect, side, start, 0);
@@ -99,8 +101,8 @@ const addBasin = (context: ChunkContext, rect: Rect, depth: number, finish: Pool
         context.mesh.quad(finish.tile, corners, intoPool[side]);
     }
     context.mesh.level(finish.tile, rect, -depth);
-    context.mesh.level(finish.water, rect, worldConfig.waterLevel);
-    context.addFloorRegion(rect, -depth, true);
+    if (!dry) context.mesh.level(finish.water, rect, worldConfig.waterLevel);
+    context.addFloorRegion(rect, -depth, !dry);
     addWaterlineBand(context, rect, finish);
     addCopingJoints(context, rect, finish);
     addOverflowGrilles(context, rect, finish);
@@ -612,7 +614,7 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
         : undefined;
     if (!outlines) {
         addCoping(context, rect, copingWidth, finish);
-        addBasin(context, rect, options.depth, finish);
+        addBasin(context, rect, options.depth, finish, options.dry);
         if (options.laneCount) addLaneLines(context, rect, options.depth, options.laneCount, finish);
     }
     const shallow = shaped?.shallow;

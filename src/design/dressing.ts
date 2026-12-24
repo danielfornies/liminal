@@ -107,6 +107,20 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         furniture: { chance: 0.35, pool: 'dumped', most: 2, neglected: true },
         tableau: 0.07,
     },
+    downs: {
+        // Nothing but the hills, and now and then something as big as one.
+        art: { chance: 0.1, scales: { colossal: 1, monumental: 1 } },
+        furniture: { chance: 0.04, pool: 'dreamlike', most: 1, neglected: true },
+        tableau: 0.02,
+    },
+    cornfield: {
+        furniture: { chance: 0.08, pool: 'dumped', most: 1, neglected: true },
+        tableau: 0,
+    },
+    backyards: {
+        furniture: { chance: 0.3, pool: 'dumped', most: 2, neglected: true },
+        tableau: 0.04,
+    },
     desert: {
         art: { chance: 0.38, scales: { large: 1, colossal: 3 } },
         furniture: { chance: 0.15, pool: 'dumped', most: 1, neglected: true },
@@ -239,6 +253,9 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     street: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     alley: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     field: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
+    downs: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
+    cornfield: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
+    backyards: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     winter: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
@@ -549,6 +566,9 @@ const beastOdds: Partial<Record<ZoneId, number>> = {
     forest: 0.42,
     meadow: 0.4,
     field: 0.34,
+    downs: 0.34,
+    cornfield: 0.34,
+    backyards: 0.34,
     desert: 0.32,
     canyon: 0.3,
     winter: 0.2,

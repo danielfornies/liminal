@@ -10,6 +10,7 @@ import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { plantFacade } from './plantFacades';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
+import { suburbFacade } from './suburbFacades';
 import { townFacade } from './townFacades';
 
 const facadeBuilders = {
@@ -20,6 +21,7 @@ const facadeBuilders = {
     slab: slabFacade,
     estate: estateFacade,
     plant: plantFacade,
+    suburb: suburbFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**

@@ -277,6 +277,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`).
 
+- `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
+  its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
+
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
@@ -475,6 +478,14 @@ Grass grows in tufts of crossed cards, each card one clump of blades fanning up 
 (`grassTuft`, a `cutout` material), a sward in short wisps of two cards, and moss in low mounds
 (`props/groundCover.ts`). Canyon walls are lofted through wavering, noise-displaced rings,
 undercut at the foot and overhanging or stepping back as they rise (`addRockMass`, `elements/rock.ts`).
+
+### Borders in place of walls
+
+Open land of a zone with `form.border` has no walls toward a neighbour under the sky (`borderOf`,
+`elements/landBorders.ts`); toward a building it keeps its wall. A `hedgebank` is a grassy bank with a
+drystone wall and a hedge, low enough to look over. `corn` is a stand of corn. Both stop a body as a wall does,
+and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) is two ranks of cards along each face
+it shows, a dark heart and tassels over it, so a whole field costs less than a tree.
 
 ### Crags
 

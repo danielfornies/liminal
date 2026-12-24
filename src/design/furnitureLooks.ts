@@ -127,6 +127,9 @@ const furniture = {
     },
     office: { ...institutional, bench: { mesh: 1, slats: 1 } },
     field: { ...rustic, bench: { log: 2, park: 1 } },
+    downs: { ...rustic, bench: { log: 2, park: 1 } },
+    cornfield: { ...rustic, bench: { log: 2, park: 1 } },
+    backyards: { ...rustic, bench: { log: 2, park: 1 } },
     desert: { ...rustic, bench: { slab: 2, log: 1 }, woods: ['bleachedWood'] },
     furnitureStore: {
         ...homely,

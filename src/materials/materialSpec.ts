@@ -82,6 +82,11 @@ export type StandardSpec = Common & {
     snow?: 'thin' | 'never';
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
+    /**
+     * Grass and corn standing on the ground: how far, in metres, the top of a card (`v` = 1) bends downwind as
+     * waves of wind run over it, its foot staying put however the land lies.
+     */
+    wave?: number;
     /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */
     afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */

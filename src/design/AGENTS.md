@@ -315,7 +315,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves and the barren winter;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs out of doors, the cemetery, the
-  catacombs and hell, and paling gates in the fields and the forest;
+  catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest;
 - blast doors in the fair under the roof, as in the megastructure round it.
 
 Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see

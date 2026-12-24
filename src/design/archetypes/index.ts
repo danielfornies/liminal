@@ -24,6 +24,7 @@ import { amberHallArchetypes } from './amberHalls';
 import { aquariumArchetypes } from './aquarium';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
+import { backyardArchetypes } from './backyards';
 import { bedroomArchetypes } from './bedroom';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
@@ -38,8 +39,10 @@ import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
 import { chessHallArchetypes } from './chessHall';
 import { clubArchetypes } from './club';
+import { cornfieldArchetypes } from './cornfield';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
+import { downsArchetypes } from './downs';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fanShaftArchetypes } from './fanShaft';
@@ -198,6 +201,9 @@ export const archetypes = dressed({
     ...sewerArchetypes,
     ...amberHallArchetypes,
     ...fieldArchetypes,
+    ...downsArchetypes,
+    ...cornfieldArchetypes,
+    ...backyardArchetypes,
     ...desertArchetypes,
     ...forestArchetypes,
     ...forestWildArchetypes,

@@ -140,11 +140,28 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
     well, a dome and a windcatcher on its roof.
-- **Empty lots** (`field.ts`): waste ground and farmland between panel blocks. Its timber buildings are in
-  `construction/elements/farmBuildings.ts`:
-  - The tithe barn's great doors face each other, so the way runs through over its threshing floor.
+- **Empty lots** (`field.ts`): waste ground between panel blocks, each room one arrangement that makes sense.
+  Its timber buildings are in `construction/elements/farmBuildings.ts`:
+  - A pulled-down house left as its floor, the bath, cooker, armchairs, bed and stair each where they stood.
+  - A playground sunk in a hollow, so it shows only from its lip.
+  - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
   - The picnic site has a table under a shingled shelter.
+- **Green downs** (`downs.ts`, family `land`): big hills (`shapeGround`), long grass in waves and no walls.
+  - Over a rise stands something that was never meant to be out there: a window taller than two people, a
+    computer on a school desk showing the hill, the one great tree with its swing, a bed inside a sheepfold.
+  - A hollow way is sunk and hedged, so nothing shows until a bend is rounded.
+  - `addDoorRing` (`countryKit.ts`) lays a ring of 20 white doorframes 30 m across in world coordinates, so
+    it runs through several rooms.
+- **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
+  (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
+  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
+  tithe barn. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
+  - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
+- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
+  `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
+  a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
+  are the backs of houses (`form.facade: 'suburb'`).
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the

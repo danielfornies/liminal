@@ -70,6 +70,15 @@ const lamps = {
     },
     office: { pendant: { fitting: 'drum', frame: 'plasticWhite' }, bulb: { fitting: 'drum', frame: 'plasticWhite' } },
     field: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },
+    downs: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },
+    cornfield: {
+        pendant: { fitting: 'lantern', frame: 'metalDark' },
+        bulb: { fitting: 'lantern', frame: 'metalDark' },
+    },
+    backyards: {
+        pendant: { fitting: 'lantern', frame: 'metalDark' },
+        bulb: { fitting: 'lantern', frame: 'metalDark' },
+    },
     desert: { pendant: { fitting: 'lantern', frame: 'brass' }, bulb: { fitting: 'lantern', frame: 'brass' } },
     furnitureStore: {
         pendant: { fitting: 'drum', frame: 'lampShadeBlack' },
