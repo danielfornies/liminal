@@ -1,26 +1,15 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { wallFacePoint } from '../../construction/edgeFrame';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addGlow, behaviorOf } from '../../construction/elements/lighting';
 import { addPlatform } from '../../construction/elements/platforms';
-import { addPuddle } from '../../construction/elements/puddles';
-import {
-    addCrateStack,
-    addDumpster,
-    addStreetLamp,
-    addTrashBags,
-    addVendingMachine,
-    addWheelieBin,
-} from '../../construction/props/cityProps';
+import { addStreetLamp, addVendingMachine } from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
 import {
     addAdvert,
-    addAirConditioner,
     addAntennaMast,
-    addBladeSign,
     addCapsuleStack,
-    addFoodStall,
     addHydroponicRack,
     addLaundryMachine,
     addLightColumn,
@@ -33,13 +22,11 @@ import {
     addWindowRows,
     type Face,
     faceBox,
-    type HoloColor,
 } from '../../construction/props/sprawlProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import {
     claimAlongSide,
@@ -50,242 +37,33 @@ import {
     scatterIn,
     sideStrip,
 } from './cityRecipes';
-import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns, turnsToward } from './recipes';
-
-const wall = worldConfig.wallHalfThickness;
-const holoColors = ['holoCyan', 'holoMagenta', 'holoAmber'] as const satisfies readonly HoloColor[];
-
-/** A stretch of vertical surface to dress: where it is, how much of it there is, and how high it goes. */
-type Elevation = { face: Face; along: Vec2; height: number; base?: number };
-
-/** The footprint of a block standing against the edge at `side`, `depth` metres deep over `along`. */
-const bandRect = (side: Side, along: Vec2, depth: number, size: number): Rect =>
-    ({
-        n: rectOf(along[0], 0, along[1], depth),
-        s: rectOf(along[0], size - depth, along[1], size),
-        w: rectOf(0, along[0], depth, along[1]),
-        e: rectOf(size - depth, along[0], size, along[1]),
-    })[side];
-
-/** A free-standing mass of the megablocks, panelled below head height and cast concrete above, rising to `top`. */
-const addMass = (context: ChunkContext, rect: Rect, top: number, base = 0): void => {
-    const { mesh } = context;
-    const panelTop = base + 4.6;
-    mesh.box('blockPanel', [rect.x0, base, rect.z0], [rect.x1, Math.min(panelTop, top), rect.z1], ['top', 'bottom']);
-    if (top > panelTop)
-        mesh.box('blockConcrete', [rect.x0, panelTop, rect.z0], [rect.x1, top, rect.z1], ['top', 'bottom']);
-    mesh.box(
-        'concrete',
-        [rect.x0 - 0.06, panelTop - 0.1, rect.z0 - 0.06],
-        [rect.x1 + 0.06, panelTop + 0.12, rect.z1 + 0.06],
-    );
-};
-
-/** The solid stretches of the edge wall at `side`: all of it, or what the doorway leaves either side. */
-const wallElevations = (context: ChunkContext, side: Side): Elevation[] => {
-    const { size, ceilingHeight } = context;
-    const shape = context.info.edges[side].shape;
-    const face: Face = { side, depth: 0 };
-    if (shape.kind === 'wall') return [{ face, along: [0.4, size - 0.4], height: ceilingHeight }];
-    if (shape.kind === 'open') return [];
-
-    return (
-        [
-            [0.4, shape.start - 0.8],
-            [shape.end + 0.8, size - 0.4],
-        ] as Vec2[]
-    )
-        .filter(([from, to]) => to - from > 2)
-        .map((along) => ({ face, along, height: ceilingHeight }));
-};
-
-/**
- * Blocks of the megacity standing along an edge that has no façade of its own, `depth` or so deep and
- * 20 to 38 m high, cut by a cross-street where the edge opens, and wherever a doorway is. Returns the
- * elevations they show to the street.
- */
-const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevation[] => {
-    const { size, random, ceilingHeight } = context;
-    const shape = context.info.edges[side].shape;
-    const gap: Vec2 =
-        shape.kind === 'open'
-            ? ((at) => [at, at + random.range(3.2, 4.2)] as Vec2)(random.range(2.5, size - 7))
-            : shape.kind === 'wall'
-              ? [0, 0]
-              : [Math.max(0, shape.start - 0.6), Math.min(size, shape.end + 0.6)];
-    const spans = (
-        [
-            [0, gap[0]],
-            [gap[1], size],
-        ] as Vec2[]
-    ).filter(([from, to]) => to - from > 1.5);
-    const found: Elevation[] = [];
-    for (const [from, to] of spans) {
-        const pieces = Math.max(1, Math.round((to - from) / 5.5));
-        for (let piece = 0; piece < pieces; piece++) {
-            const along: Vec2 = [from + ((to - from) * piece) / pieces, from + ((to - from) * (piece + 1)) / pieces];
-            const reach = depth + random.range(-0.6, 0.9);
-            const rect = bandRect(side, along, reach, size);
-            if (!context.placement.claim(expandRect(rect, 0.05))) continue;
-
-            const top = random.range(24, ceilingHeight);
-            addMass(context, rect, top);
-            context.addBoxCollider(rect);
-            const face: Face = { side, depth: reach - wall };
-            const lit = random.range(0.04, 0.16);
-            addWindowRows(context, face, [along[0] + 0.5, along[1] - 0.5], { ground: 4.6, firstFloor: 4.6, top, lit });
-            found.push({ face, along: [along[0] + 0.3, along[1] - 0.3], height: top });
-        }
-    }
-    return found;
-};
-
-/** Blade signs up and down the elevations, at many heights, a few of them dying. */
-const bladeSigns = (context: ChunkContext, elevations: Elevation[], count: number): void => {
-    const { random } = context;
-    const hung: { face: Face; along: number; heights: Vec2 }[] = [];
-    for (let attempt = 0; attempt < count * 3 && hung.length < count; attempt++) {
-        const elevation = random.pick(elevations);
-        const [from, to] = elevation.along;
-        const along = random.range(from + 0.4, to - 0.4);
-        const length = random.range(2.4, 6.5);
-        const lowest = elevation.base ?? 3.3;
-        const bottom = random.range(lowest, Math.max(lowest + 0.1, Math.min(elevation.height - length - 1, 24)));
-        const heights: Vec2 = [bottom, bottom + length];
-        const clash = hung.some(
-            (other) =>
-                other.face.side === elevation.face.side &&
-                other.face.depth === elevation.face.depth &&
-                Math.abs(other.along - along) < 0.9 &&
-                other.heights[0] < heights[1] + 0.4 &&
-                heights[0] < other.heights[1] + 0.4,
-        );
-        if (clash || !isSolidAt(context, elevation.face.side, along, 0.4) || elevation.height < heights[1] + 0.5)
-            continue;
-
-        hung.push({ face: elevation.face, along, heights });
-        const state = fixtureState(random, { flickering: 0.2, dead: 0.1 });
-        addBladeSign(context, elevation.face, along, heights, undefined, state, hung.length <= 6 ? 24 : 0);
-    }
-};
-
-/** Two or three big holographic adverts high on the elevations, in their own colours. */
-const adverts = (context: ChunkContext, elevations: Elevation[], count: number): void => {
-    const { random } = context;
-    const colors = [...holoColors].sort(() => random.next() - 0.5);
-    for (let index = 0; index < count; index++) {
-        const elevation = random.pick(elevations);
-        const [from, to] = elevation.along;
-        if (to - from < 4.5 || elevation.height < 16) continue;
-
-        const width = Math.min(to - from - 1.6, random.range(3.2, 5.4));
-        const left = random.range(from + 0.8, to - 0.8 - width);
-        const bottom = random.range(8, Math.min(elevation.height - 9, 18));
-        const state = fixtureState(random, { flickering: 0.25, dead: 0.05 });
-        addAdvert(
-            context,
-            elevation.face,
-            [left, left + width],
-            [bottom, bottom + random.range(4.5, 7.5)],
-            colors[index % 3],
-            state,
-        );
-    }
-};
-
-/** Air-conditioning boxes, pipes and drains stuck up the elevations. */
-const services = (context: ChunkContext, elevations: Elevation[]): void => {
-    const { random } = context;
-    for (let unit = 0; unit < random.integer(3, 7); unit++) {
-        const elevation = random.pick(elevations);
-        const along = random.range(elevation.along[0] + 0.8, elevation.along[1] - 0.8);
-        if (isSolidAt(context, elevation.face.side, along, 0.8))
-            addAirConditioner(context, elevation.face, along, random.range(4, Math.min(20, elevation.height - 2)));
-    }
-    for (let riser = 0; riser < 2; riser++) {
-        const elevation = random.pick(elevations);
-        const along = random.range(elevation.along[0] + 0.5, elevation.along[1] - 1);
-        if (isSolidAt(context, elevation.face.side, along, 0.8))
-            addPipeRiser(context, elevation.face, along, random.range(8, elevation.height - 2));
-    }
-};
-
-/** Something left on the wet paving, `reach` metres off `face`, unless that spot is taken. */
-const litter = (context: ChunkContext, elevation: Elevation, reach: number): void => {
-    const { random } = context;
-    const along = random.range(elevation.along[0] + 0.8, elevation.along[1] - 0.8);
-    const [x, , z] = wallFacePoint(elevation.face.side, along, 0, elevation.face.depth + reach);
-    if (!isSolidAt(context, elevation.face.side, along, 1.2) || !context.placement.claim(rectAround([x, z], 0.8)))
-        return;
-
-    const placement = { position: [x, z] as Vec2, turns: randomTurns(random), pose: { yaw: random.range(-0.4, 0.4) } };
-    const kind = random.weighted({ bin: 3, bags: 3, crates: 2, skip: 1 });
-    if (kind === 'bin') addWheelieBin(context, placement);
-    else if (kind === 'bags') addTrashBags(context, placement);
-    else if (kind === 'crates') addCrateStack(context, placement);
-    else addDumpster(context, placement);
-};
-
-/** A food stall with its back to one of the elevations, if a free stretch of paving turns up. */
-const foodStall = (context: ChunkContext, elevations: Elevation[]): void => {
-    const { random } = context;
-    for (let attempt = 0; attempt < 8; attempt++) {
-        const elevation = random.pick(elevations);
-        const [from, to] = elevation.along;
-        if (to - from < 4.4) continue;
-
-        const along = random.range(from + 2.2, to - 2.2);
-        const { side, depth } = elevation.face;
-        const [x, , z] = wallFacePoint(side, along, 0, depth + 1.6);
-        const alongX = side === 'n' || side === 's';
-        const footprint = alongX ? rectAround([x, z], 2, 1.9) : rectAround([x, z], 1.9, 2);
-        if (!isSolidAt(context, side, along, 2.2) || !context.placement.claim(footprint)) continue;
-
-        const [nx, , nz] = wallFaceNormal(side);
-        addFoodStall(context, { position: [x, z], turns: turnsToward([-nx, -nz]) }, random.integer(2, 4));
-        return;
-    }
-};
-
-/** Vents breathing steam and puddles mirroring the signs, scattered over the free paving. */
-const wetStreet = (context: ChunkContext, vents: number, puddles: number): void => {
-    const { random, size } = context;
-    for (let vent = 0; vent < vents; vent++) {
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-        if (context.placement.claim(rectAround(position, 0.9))) addSteamVent(context, position);
-    }
-    for (let puddle = 0; puddle < puddles; puddle++) {
-        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-        const radius = random.range(0.5, 1.4);
-        addPuddle(context, at, [radius, radius * 0.7]);
-    }
-};
-
-/** Everything that spans the street far overhead: a walkway, cables, now and then a second bridge. */
-const overhead = (context: ChunkContext, frame: AxisFrame, bridges: number): void => {
-    const { random, size } = context;
-    const across = frame.axis === 'x' ? 'z' : 'x';
-    for (let bridge = 0; bridge < bridges; bridge++)
-        addSkyBridge(context, across, random.range(3, size - 3), random.range(16, 30));
-    addOverheadCables(context, across, random.integer(4, 7), [9, 30]);
-};
-
-/** The façades round a street along `frame`: the blocks on both sides, and the walls at its ends. */
-const canyonElevations = (context: ChunkContext, frame: AxisFrame): Elevation[] => {
-    const { random, size } = context;
-    const elevations: Elevation[] = [];
-    for (const side of frame.acrossSides) {
-        if (context.info.edges[side].shape.kind === 'wall') elevations.push(...wallElevations(context, side));
-        else elevations.push(...addBlockRow(context, side, random.range(3.6, 4.6)));
-    }
-    for (const side of frame.startSide === 'w' ? (['w', 'e'] as const) : (['n', 's'] as const))
-        elevations.push(...wallElevations(context, side));
-    if (!elevations.length) {
-        const side = random.pick(sides);
-        elevations.push({ face: { side, depth: 0 }, along: [0.4, size - 0.4], height: context.ceilingHeight });
-    }
-    return elevations;
-};
+import {
+    addMass,
+    adverts,
+    bandRect,
+    bladeSigns,
+    canyonElevations,
+    type Elevation,
+    foodStall,
+    holoColors,
+    litter,
+    overhead,
+    scatterSigns,
+    services,
+    wall,
+    wallElevations,
+    wetStreet,
+} from './megablockKit';
+import {
+    type AxisFrame,
+    axisFrame,
+    fixtureState,
+    isSolidAt,
+    mouthAcross,
+    preferredAxis,
+    randomTurns,
+    turnsToward,
+} from './recipes';
 
 /**
  * A street between blocks that go up out of sight: façades close on both sides, every one hung with vertical
@@ -301,6 +79,7 @@ const neonCanyon: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const elevations = canyonElevations(context, frame);
         bladeSigns(context, elevations, random.integer(7, 11));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         adverts(context, elevations, random.integer(1, 3));
         services(context, elevations);
         foodStall(context, elevations);
@@ -310,12 +89,21 @@ const neonCanyon: Archetype = {
     },
 };
 
+/** Whether `rect` stands in the way over an open edge that the next chunk's streets run to. */
+const blocksCrossing = (context: ChunkContext, rect: Rect): boolean =>
+    sides.some((side) => {
+        if (context.info.edges[side].shape.kind !== 'open') return false;
+
+        return rectsOverlap(rect, bandRect(side, mouthAcross(context, side), 2, context.size));
+    });
+
 /** A pier: one of the massive buttresses at the corner of a plaza, rising the full height of the block. */
 const addPier = (context: ChunkContext, corner: Vec2, reach: number): Elevation[] | null => {
     const { size, ceilingHeight, random } = context;
     const [fx, fz] = corner;
     const rect = rectOf(fx ? size - reach : 0, fz ? size - reach : 0, fx ? size : reach, fz ? size : reach);
-    if (!context.placement.claim(expandRect(rect, 0.05))) return null;
+    if (blocksCrossing(context, rect)) return null;
+    if (!context.placement.claim(rect, { borderMargin: 0, ignoreOpenEdges: true })) return null;
 
     addMass(context, rect, ceilingHeight);
     context.addBoxCollider(rect);
@@ -478,6 +266,7 @@ const blockPlaza: Archetype = {
             );
         }
         bladeSigns(context, elevations, random.integer(4, 7));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         adverts(context, elevations, 1);
         services(context, elevations);
         plazaCentre(context);
@@ -666,6 +455,7 @@ const blockUnderpass: Archetype = {
         for (const side of [frame.startSide, frame.endSide]) elevations.push(...wallElevations(context, side));
         if (elevations.length) {
             bladeSigns(context, elevations, 4);
+            scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
             services(context, elevations);
         }
         bladeSigns(
@@ -734,6 +524,7 @@ const noodleRow: Archetype = {
         lanternRow(context, a, b, 3.1, 7);
         addSkyBridge(context, frame.axis === 'x' ? 'z' : 'x', random.range(5, size - 5), random.range(5.5, 7));
         bladeSigns(context, elevations, random.integer(5, 8));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         adverts(context, elevations, 1);
         services(context, elevations);
         wetStreet(context, 1, random.integer(4, 7));
@@ -779,6 +570,7 @@ const laundromatLane: Archetype = {
         const change = claimAlongSide(context, side, size - 3, 1, 1, 0.5);
         if (change) addVendingMachine(context, change, 'plasticYellow');
         bladeSigns(context, elevations, random.integer(5, 8));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         services(context, elevations);
         foodStall(context, elevations);
         wetStreet(context, 1, random.integer(4, 8));
@@ -818,6 +610,7 @@ const capsuleWall: Archetype = {
         const vend = claimAlongSide(context, side, size / 2 + random.range(-3, 3), 1, 1, 0.5);
         if (vend) addVendingMachine(context, vend, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
         bladeSigns(context, elevations, random.integer(5, 9));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         adverts(context, elevations, 1);
         services(context, elevations);
         wetStreet(context, 1, random.integer(3, 6));
@@ -899,6 +692,7 @@ const hydroponicStair: Archetype = {
         }
         const elevations = canyonElevations(context, frame);
         bladeSigns(context, elevations, random.integer(4, 7));
+        scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
         services(context, elevations);
         wetStreet(context, 1, random.integer(3, 6));
         overhead(context, frame, 1);

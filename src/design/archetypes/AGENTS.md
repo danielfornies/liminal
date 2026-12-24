@@ -41,6 +41,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
+| `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
 turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
@@ -143,15 +144,26 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     café's tables under parasols; a market and a pocket park.
   - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
     sunk or hanging over the way; and fronts with nothing behind, propped on timbers round an empty middle.
-- **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
-  spell nothing: abstract glyphs of light, no words or names. Every block and edge wall is a `slab` front
-  (`construction/AGENTS.md`): a pilotis arcade, then storeys 3.1 m apart of caged balconies and units.
-  - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,
-    with food stalls, steam and puddles;
-  - a plaza at the foot of the blocks round a drained fountain;
+- **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys): a walk
+  between the tight and the enormous, laid out by `design/blockPlan.ts`. `megablockKit.ts` holds what its rooms
+  share: blocks, windows, signs and walkways (`layDecks`). The signs spell nothing: motifs and characters in no
+  alphabet (`construction/AGENTS.md`), a third of them blinking, swapping or failing.
+  - **stacked streets** (`megablockStacks.ts`): shops at the paving and along walkways 4.3 and 8.6 m up, bridges
+    across, stairs between them, and ways out beneath the blocks; and a knot of bridges over a crossing, one cut
+    slantwise over the rest at the second storey;
+  - **lanes** (`megablockLanes.ts`) 2.5 to 3.1 m wide, crooked through solid blocks from every opening to a
+    court, with storeys built across them, rooms and washing hung out over them, and a stair up two walls of the
+    court to a gallery of shops;
+  - **plazas** (`megablockPlaza.ts`) of two chunks by two, under one tower that hangs from 21 m to 62 m on four
+    pylons, with a well up its middle. Walkways round the pylons join over the borders, and a hologram stands on
+    the steps in the middle. Each chunk builds a quarter (`plazaAt`);
+  - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
+    food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
-    windows go down storey after storey into the rain, neon running down its walls;
-  - an underpass beneath a block raised on pillars as wide as rooms.
+    windows go down storey after storey into the rain, neon running down its walls.
+  - Blocks built against an open edge leave the way over it free where `mouthAcross` puts it, as the sweeps do, so
+    the streets of two chunks meet. A room that covers an edge wall with blocks names it in `context.builtOver`, and no front is
+    drawn behind them.
 - **Sewers** (`sewer.ts`, family `sprawl`). None of them climbs (`takesStairs: false`).
   - a brick channel tunnel: a metre-wide cunette of sewage down its middle between broad benched walkways;
   - a junction chamber round a deep sump under a manhole's beam;

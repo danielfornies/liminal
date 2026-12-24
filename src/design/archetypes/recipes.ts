@@ -566,6 +566,17 @@ export const crossingOf = (context: ChunkContext, side: Side): number =>
     3 + hashUnit(hash(context.info.worldSeed, 'crossing', edgeKey(context.info.coordinates, side)), 1) * 10;
 
 /**
+ * The stretch of an open side a street between walls crosses it by, the same from the chunks either side of it,
+ * so streets that fill the rest of the edge with building still meet.
+ */
+export const mouthAcross = (context: ChunkContext, side: Side): Vec2 => {
+    const seed = hash(context.info.worldSeed, 'sweepMouth', edgeKey(context.info.coordinates, side));
+    const middle = 4.5 + hashUnit(seed, 1) * 7;
+    const half = 1.8 + hashUnit(seed, 2) * 1.4;
+    return [middle - half, middle + half];
+};
+
+/**
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.

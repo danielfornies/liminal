@@ -309,6 +309,8 @@ export class ChunkContext {
     terrain: TerrainShape;
     /** The sides whose edge wall is lost in a crag, so that none is built there (see `elements/crags.ts`). */
     readonly cragged = new Set<Side>();
+    /** Sides whose outdoor wall stands behind blocks the room has built against it, so no fronts are drawn on it. */
+    readonly builtOver = new Set<Side>();
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];

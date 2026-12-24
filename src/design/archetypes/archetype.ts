@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { ZoneId } from '../../types/world';
+import type { BlockPlace } from '../blockPlan';
 
 /**
  * A room recipe. `build` lays out one chunk's interior through the context; the shell (floor, ceiling and
@@ -55,6 +56,8 @@ export type Archetype = {
      * a crossing, or a square. A room of a gridded zone without one comes up only where the grid frays.
      */
     streetPlace?: 'way' | 'crossing' | 'square';
+    /** Where among the blocks of the neon rain it belongs (see `design/blockPlan.ts`); it comes up nowhere else there. */
+    blockPlace?: BlockPlace;
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;
     /**

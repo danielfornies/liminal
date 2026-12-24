@@ -187,6 +187,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     restaurantBack: ['arcade', 'hotel', 'street'],
     blockUnderpass: ['sewer', 'alley', 'parking', 'street'],
     noodleRow: ['alley', 'arcade'],
+    neonLanes: ['alley', 'arcade'],
+    stackedStreet: ['megastructure', 'street'],
     laundromatLane: ['alley', 'service'],
     marketSquare: ['alley', 'nightFair'],
     barrierCrossing: ['parking', 'field'],

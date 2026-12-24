@@ -60,6 +60,9 @@ import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megablockArchetypes } from './megablock';
 import { megablockHeights } from './megablockHeights';
+import { megablockLanes } from './megablockLanes';
+import { megablockPlaza } from './megablockPlaza';
+import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
 import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
@@ -164,6 +167,9 @@ export const archetypes = dressed({
     ...streetFrayingArchetypes,
     ...alleyArchetypes,
     ...megablockArchetypes,
+    ...megablockLanes,
+    ...megablockPlaza,
+    ...megablockStacks,
     ...megablockHeights,
     ...sewerArchetypes,
     ...amberHallArchetypes,

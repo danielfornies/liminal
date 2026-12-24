@@ -19,6 +19,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
+| `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
@@ -260,7 +261,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 
 - **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and
   each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
-  the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own). Some
+  the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own), and the neon
+  rain over wings 14 chunks across (`wing`), so its plazas are one floor. Some
   districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
   poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
@@ -601,7 +603,7 @@ the halls square up again (`winding.ts`).
   lonely or creepy one more often too, and a hopeful one keeps more of its right angles.
 
 Where such a room meets an open edge, the way crosses it at a point and width the edge itself decides,
-hashed from the seed and the edge (`mouthsOf` in `archetypes/sweeps.ts`). Two of them side by side then meet
+hashed from the seed and the edge (`mouthAcross` in `archetypes/recipes.ts`). Two of them side by side then meet
 in one street, and a street beyond sees a frontage either side of the way.
 
 ## The street grid

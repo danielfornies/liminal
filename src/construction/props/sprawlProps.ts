@@ -41,7 +41,14 @@ export const faceBox = (
     );
 
 /** A flat quad lying on `face`, `off` metres out of it. */
-const faceQuad = (context: ChunkContext, material: MaterialKey, face: Face, along: Vec2, height: Vec2, off = 0.01) => {
+export const faceQuad = (
+    context: ChunkContext,
+    material: MaterialKey,
+    face: Face,
+    along: Vec2,
+    height: Vec2,
+    off = 0.01,
+): void => {
     const corners: Quad = [
         facePoint(face, along[0], height[0], off),
         facePoint(face, along[1], height[0], off),

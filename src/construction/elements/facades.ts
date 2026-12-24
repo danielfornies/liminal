@@ -96,6 +96,7 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
 export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPlan): void => {
     const style = context.info.zone.form?.facade;
     if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
+    if (context.builtOver.has(side)) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);
 };

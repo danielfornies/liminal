@@ -231,9 +231,15 @@ export const sprawlMaterials = {
     /** The amber of a work lamp on a sewer wall. */
     sewerLamp: glow('#ffb45e', 5),
     /** Holographic adverts and the haze of light round a sign, in colours no daylight has. */
-    holoCyan: glow('#3fe8ff', 3.2),
-    holoMagenta: glow('#ff3fbf', 3.2),
-    holoAmber: glow('#ffb347', 3),
+    holoCyan: glow('#12c9ee', 1.7),
+    holoMagenta: glow('#ff1f9c', 1.7),
+    holoAmber: glow('#ff8f1f', 1.8),
+    /** The insides of small shops, seen through their glass: dimmer than the signs over them. */
+    shopRose: glow('#e0205f', 0.42),
+    shopTeal: glow('#0f9c92', 0.42),
+    shopAmber: glow('#e8741c', 0.55),
+    shopViolet: glow('#4a22d0', 0.5),
+    shopIce: glow('#6fa9cf', 0.5),
     holoHaze: { kind: 'volume', color: '#3fd8ff', intensity: 0.12 },
     /** A sheet of rainwater on the paving: almost black, and a near-perfect mirror. */
     puddle: { kind: 'standard', color: '#06090d', roughness: 0.03, metalness: 0, reflection: { intensity: 1.8 } },

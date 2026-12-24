@@ -19,16 +19,15 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { abstractPaintingSubjects, classicPaintingSubjects } from '../../materials/textures/paintingTexture';
 import { boundsOf } from '../../shared/geometry';
 import { clamp, smoothstep } from '../../shared/math';
-import { hash, hashUnit, SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { edgeKey } from '../../world/chunkKeys';
 import { markPainting } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { candleBurns } from './catacombKit';
-import { fixtureState } from './recipes';
+import { fixtureState, mouthAcross } from './recipes';
 
 /**
  * Rooms that break the grid: the chunk is solid but for a way swept through it, a corridor that curves
@@ -228,19 +227,12 @@ export const curve = (a: Vec2, b: Vec2, c: Vec2, d: Vec2, step = 0.45): Vec2[] =
  * edge itself says, the same from either side, so two such rooms side by side meet in one street.
  */
 export const mouthsOf = (context: ChunkContext): Mouth[] => {
-    const { coordinates, worldSeed } = context.info;
     return sides.flatMap((side) => {
         const { shape } = context.info.edges[side];
         const span = openSpanOf(shape);
         if (!span) return [];
 
-        let [from, to] = span;
-        if (shape.kind === 'open') {
-            const key = edgeKey(coordinates, side);
-            const middle = 4.5 + hashUnit(hash(worldSeed, 'sweepMouth', key), 1) * 7;
-            const half = 1.8 + hashUnit(hash(worldSeed, 'sweepMouth', key), 2) * 1.4;
-            [from, to] = [middle - half, middle + half];
-        }
+        const [from, to] = shape.kind === 'open' ? mouthAcross(context, side) : span;
         const middle = (from + to) / 2;
         return [
             {

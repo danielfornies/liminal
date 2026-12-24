@@ -237,6 +237,11 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   grilled windows, caged balconies, grids of air-conditioning units and laundry poles. Bays stand a little
   proud of one another and drainpipes run down the joints. `addWindowRows` draws the same front on the blocks
   the rooms build inside a chunk.
+  The rooms of the neon rain put up blocks of their own as well (`archetypes/megablockKit.ts`), with small shops
+  at their feet (`props/shopFronts.ts`). A room that covers a side with them adds it to `context.builtOver`, and
+  that side gets no front. Their signs (`props/neonSigns.ts`) are motifs and characters in no alphabet. A chunk
+  draws all its glowing parts at once however they blink, so a sign costs its triangles, and its lamp until the
+  chunk's signs have lit `mostSignLamps`.
 - `estate` (the empty lots and the overgrown park): large-panel blocks (`estateFacades.ts`), after the estates
   built from Berlin to Pripyat. Every bay is one width: a room's window, a kitchen's pair, a stack of balconies or a
   stair with its door at the foot. The wall itself is the panel, tarred joints drawn on it, or floor slabs showing

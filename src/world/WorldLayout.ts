@@ -11,6 +11,7 @@ import {
     wondrousOdds,
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
+import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -1623,7 +1624,13 @@ export class WorldLayout {
             return windingOdds(
                 this.seed,
                 coordinates,
-                streetOdds(this.seed, coordinates, zone, plausibleOdds(archetypeWeights(zone), strangeness)),
+                blockOdds(
+                    this.seed,
+                    coordinates,
+                    zone,
+                    streetOdds(this.seed, coordinates, zone, plausibleOdds(archetypeWeights(zone), strangeness)),
+                    (id) => archetypes[id].blockPlace,
+                ),
                 { strangeness, mood },
             );
         }
@@ -1997,7 +2004,8 @@ export class WorldLayout {
      * enclosures allow; unrelated ones through a door or not at all, unless the world frays there.
      */
     private edgeOdds(a: ZoneId, b: ZoneId, chunks: [ChunkCoordinates, ChunkCoordinates]): EdgeOdds {
-        if (a === b) return streetEdgeOdds(this.seed, a, chunks) ?? zones[a].edges;
+        if (a === b)
+            return streetEdgeOdds(this.seed, a, chunks) ?? blockEdgeOdds(this.seed, a, chunks) ?? zones[a].edges;
 
         const override = edgeOverrides[zonePairKey(a, b)];
         if (override) return override;

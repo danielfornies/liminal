@@ -13,9 +13,17 @@ import { zones } from './zones';
  * the district's border (negative sinks), never past `limit`, and the odds `jitter` that a wing of it
  * stands a storey above or below where it would. A `steady` zone's wings never do, and `follow`, where set,
  * says how closely they follow the land in place of their family's: so the streets run on at one level for
- * blocks at a time, and climb only where the swell or a hill lifts them.
+ * blocks at a time, and climb only where the swell or a hill lifts them. A zone with a `wing` of its own, in
+ * chunks, takes one level over wings that wide, riding the swell alone: room for squares of several chunks.
  */
-export type LevelProfile = { perChunk: number; limit: number; jitter: number; steady?: true; follow?: number };
+export type LevelProfile = {
+    perChunk: number;
+    limit: number;
+    jitter: number;
+    steady?: true;
+    follow?: number;
+    wing?: number;
+};
 
 /**
  * The world is not one floor. The land rolls in long slopes, hills and winding valleys, and open ground
@@ -104,8 +112,8 @@ export const elevationConfig = {
         gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
-        /** Megablocks stand at the street's level, their walkways and plazas a storey off now and then. */
-        megablock: { perChunk: 0, limit: 0, jitter: 0.3 },
+        /** Megablocks stand at the street's level: a plaza is one floor, and what climbs is inside each block. */
+        megablock: { perChunk: 0, limit: 0, jitter: 0, wing: 14 },
         /** The sewers run under the city, deeper the further in. */
         sewer: { perChunk: -2.25, limit: -13.5, jitter: 0.3 },
         amberHalls: { perChunk: 1.5, limit: 9, jitter: 0.3 },
@@ -245,6 +253,18 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+
+    const { wing }: LevelProfile = elevationConfig.profiles[zone];
+    if (wing) {
+        const { point: middle } = voronoiCell(
+            coordinates.x + 0.5,
+            coordinates.z + 0.5,
+            wing,
+            hash(seed, 'wings', zone),
+        );
+        const at = { x: Math.floor(middle.x), z: Math.floor(middle.z) };
+        return Math.round(driftHeight(seed, chunkCenter(at)) / elevationConfig.storey) * elevationConfig.storey;
+    }
 
     const wings = hash(seed, 'wings');
     const { cell, point } = voronoiCell(coordinates.x + 0.5, coordinates.z + 0.5, wingCellSize, wings);
