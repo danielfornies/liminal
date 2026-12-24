@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 01:50
+
+- The megastructure is alive with buildings now: far more lit windows, some of them behind cloudy glass, balconies, outer stairs, and ledges crowded with masts, dishes and red lamps. Cables sag from one building to the next.
+- Its towers climb and fall without end. Look up through an open roof or down into a pit, and the walls are lost in the haze while their lights still glow through it, like a city seen through cloud from a plane.
+- Every kind of room has a stair of its own. Vertebrae and hovering slabs climb the megastructure, drawers the furniture store, bones the catacombs, logs the forest, and no two kinds of room in a place share the same one.
+
 ## 24 December 2026, 01:45
 
 - Trees on steep ground are rooted in it. Their trunks go down into the slope and their roots follow it, where some used to hang in the air.
