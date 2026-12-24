@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 00:45
+
+What walks in hell has learnt to crawl.
+
+- The goat is a touch slower, so there is a little more time to get away from it.
+- It no longer stands up inside the low tunnels with its head in the rock. It goes down on its belly at the mouth and comes in after you.
+- In a tunnel it is slower than you are, crouched. Keep going.
+
 ## 25 December 2026, 00:30
 
 Every shore keeps something of its own in the water.
