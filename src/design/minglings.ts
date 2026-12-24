@@ -263,6 +263,24 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'roots', odds: 0.6 },
         left('pumpkins', 'wheelbarrow', 'lotChair', 'stones'),
     ],
+    downs: [
+        drifted('downsTurfFringe'),
+        { by: 'tufts', tuft: 'grassTuft', odds: 1.6 },
+        { by: 'roots', odds: 0.3 },
+        left('stones'),
+    ],
+    cornfield: [
+        dusty('peat'),
+        { by: 'tufts', tuft: 'dryTuft', odds: 1.6 },
+        left('pumpkins', 'sunflower', 'wheelbarrow'),
+    ],
+    backyards: [
+        drifted('grassFringe'),
+        { by: 'tufts', tuft: 'grassTuft', odds: 1 },
+        { by: 'puddles', odds: 0.6 },
+        { by: 'moss' },
+        left('lotChair', 'wheelbarrow'),
+    ],
     desert: [
         { ...drifted('sandFringe'), odds: 4 },
         dusty('sand'),

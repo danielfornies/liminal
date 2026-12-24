@@ -21,8 +21,10 @@ import { standTurnedCrowd } from '../turnedCrowd';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
+import { aquariumArchetypes } from './aquarium';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
+import { backyardArchetypes } from './backyards';
 import { bedroomArchetypes } from './bedroom';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
@@ -37,9 +39,14 @@ import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
 import { chessHallArchetypes } from './chessHall';
 import { clubArchetypes } from './club';
+import { colossusFeetArchetypes } from './colossusFeet';
+import { cornfieldArchetypes } from './cornfield';
 import { desertArchetypes } from './desert';
+import { divingWellArchetypes } from './divingTower';
+import { downsArchetypes } from './downs';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
+import { fallenBellArchetypes } from './fallenBell';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
@@ -80,6 +87,7 @@ import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
 import { pinballArchetypes } from './pinballTable';
+import { plugholeArchetypes } from './plughole';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { saunaRoundArchetypes } from './saunaRound';
@@ -95,11 +103,14 @@ import { skywayArchetypes } from './skyway';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
+import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
 import { tunnelArchetypes } from './tunnels';
+import { umbrellaRoofArchetypes } from './umbrellaRoof';
+import { wedgedCarriageArchetypes } from './wedgedCarriage';
 import { winterArchetypes } from './winter';
 import { winterWildArchetypes } from './winterWilds';
 import { worksHallArchetypes } from './worksHalls';
@@ -169,6 +180,13 @@ export const archetypes = dressed({
     ...serviceArchetypes,
     ...fanShaftArchetypes,
     ...nightPoolArchetypes,
+    ...aquariumArchetypes,
+    ...umbrellaRoofArchetypes,
+    ...wedgedCarriageArchetypes,
+    ...fallenBellArchetypes,
+    ...strandedShipArchetypes,
+    ...colossusFeetArchetypes,
+    ...plugholeArchetypes,
     ...saunaArchetypes,
     ...saunaRoundArchetypes,
     ...officeArchetypes,
@@ -196,6 +214,9 @@ export const archetypes = dressed({
     ...sewerArchetypes,
     ...amberHallArchetypes,
     ...fieldArchetypes,
+    ...downsArchetypes,
+    ...cornfieldArchetypes,
+    ...backyardArchetypes,
     ...desertArchetypes,
     ...forestArchetypes,
     ...forestWildArchetypes,
@@ -214,6 +235,7 @@ export const archetypes = dressed({
     ...nightFairArchetypes,
     ...fairHallArchetypes,
     ...poolroomArchetypes,
+    ...divingWellArchetypes,
     ...surrealArchetypes,
     ...burrowArchetypes,
     ...sweepArchetypes,

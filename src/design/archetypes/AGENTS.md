@@ -140,11 +140,29 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
     well, a dome and a windcatcher on its roof.
-- **Empty lots** (`field.ts`): waste ground and farmland between panel blocks. Its timber buildings are in
-  `construction/elements/farmBuildings.ts`:
-  - The tithe barn's great doors face each other, so the way runs through over its threshing floor.
+- **Empty lots** (`field.ts`): waste ground between panel blocks, each room one arrangement that makes sense.
+  Its timber buildings are in `construction/elements/farmBuildings.ts`:
+  - A pulled-down house left as its floor, the bath, cooker, armchairs, bed and stair each where they stood.
+  - A playground sunk in a hollow, so it shows only from its lip.
+  - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
   - The picnic site has a table under a shingled shelter.
+- **Green downs** (`downs.ts`, family `land`): big hills (`shapeGround`), long grass in waves and no walls but the
+  barns and cottages where a room indoors stands among them (`form.facade: 'farm'`, the corn's too).
+  - Over a rise stands something that was never meant to be out there: a window taller than two people, a
+    computer on a school desk showing the hill, the one great tree with its swing, a bed inside a sheepfold.
+  - A hollow way is sunk and hedged, so nothing shows until a bend is rounded.
+  - `addDoorRing` (`countryKit.ts`) lays a ring of 20 white doorframes 30 m across in world coordinates, so
+    it runs through several rooms.
+- **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
+  (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
+  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
+  tithe barn. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
+  - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
+- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
+  `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
+  a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
+  are the backs of houses (`form.facade: 'suburb'`).
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -626,10 +644,13 @@ in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds wha
 or waffle ribs from a soffit, and `dimLights` hangs the troffers.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
-- **Landmarks**, one in each of ten zones, so that a room met behind an ordinary door opens far beyond it.
-  None of them takes stairs, and every opening reaches the others round the sides:
-  - **Well of doors** (`hotelWell.ts`): a lobby under 30 m of galleries with the same numbered doors, a caged lift
-    stopped overhead and chandeliers at three heights. Galleries above the second are drawn coarsely.
+- **Landmarks**, one in each of eighteen zones, so that a room met behind an ordinary door opens far beyond it.
+  None of those indoors takes stairs, and every opening reaches the others round the sides.
+  Lights and sheets of glass are what they cost most in, so each keeps to a few:
+  - **Well of doors** (`hotelWell.ts`): a lobby under 25 m of galleries with the same numbered doors, a caged lift
+    stopped overhead and chandeliers at two heights. Galleries above the second are drawn coarsely.
+    It costs a frame about 2 ms more than the hotel's other halls, so its weight is 0 and only a dream that names it
+    builds it.
   - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
     offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
   - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
@@ -648,6 +669,19 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     taller than a person, each on a square of its own (`outlines`).
   - **Car tower** (`carTower.ts`): seven storeys of cars nosed into a ring of berths over a turntable. The cars overhead
     are a few flat sides each (`berthedCar`), and only the one on the turntable is a real one.
+  - **Aquarium** (`aquarium.ts`): a round walk about a tank as tall as the hall. The whale and the carp are swum round it
+    by two drives (`mesh.driven`), so they cost two draws however many there are.
+  - **Diving well** (`divingTower.ts`): a 27 m shaft over a deep pool, boards winding up a mast whose ladder starts out of
+    reach.
+  - **Under the bath** (`plughole.ts`): the roof of a sewer is an enamel bath on four brass paws, lit through its plughole,
+    its plug and bead chain on the floor.
+  - **Feet of the colossus** (`colossusFeet.ts`): two sculpted feet whose shins leave through the ceiling. `footOf` is one
+    solid to a height, and the left foot is it mirrored.
+  - **Ship aground** (`strandedShip.ts`): a coaster lofted from `strakes` along its length, heeled over in the dunes. It lies
+    off the middle, so there is a way round both its ends.
+  - **The fallen bell** (`fallenBell.ts`): two skins of bronze open at a crack (`crackAt`), wide enough to walk in by.
+  - **The late train** (`wedgedCarriage.ts`): a lit carriage jammed between the cliffs over an open court.
+  - **Roof of umbrellas** (`umbrellaRoof.ts`): a hundred open umbrellas on wires over a yard, a few with a lamp in them.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

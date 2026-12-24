@@ -410,6 +410,9 @@ const works: Partial<Record<ZoneId, readonly WallWork[]>> = {
         { kind: 'bands', chance: 0.15, looks: [[line('rust', 0.025), line('rust', 0.06)]], bottom: [1.2], gap: 0.06 },
     ],
     field: sprayed(0.12, 0.18, [0.3, 0.7]),
+    downs: sprayed(0, 0, [0.3, 0.7]),
+    cornfield: sprayed(0, 0, [0.3, 0.7]),
+    backyards: sprayed(0.1, 0.2, [0.3, 0.7]),
     works: [
         {
             kind: 'bands',
@@ -581,6 +584,9 @@ const arrows: Partial<Record<ZoneId, ArrowLook>> = {
     sewer: { paint: 'ochre', size: 0.6 },
     amberHalls: { paint: 'rust', size: 0.3 },
     field: { paint: 'white', size: 0.5 },
+    downs: { paint: 'white', size: 0.5 },
+    cornfield: { paint: 'white', size: 0.5 },
+    backyards: { paint: 'white', size: 0.5 },
     megastructure: { paint: 'orange', size: 1.6 },
     works: { paint: 'ochre', size: 1.3 },
     furnitureStore: { paint: 'white', plate: 'paintBlue', size: 0.6 },

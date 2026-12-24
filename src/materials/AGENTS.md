@@ -85,6 +85,8 @@ needs, since each one costs on every pixel it covers:
 | `wear` | The scuffs and scratches of years of use, from the photograph of a worn floor (see Grain) |
 | `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |
+| `wave` | Waves of wind run over grass and corn: the top of a card (`v` = 1) bends, its foot stays put |
+| `litFromAbove` | Cards of grass are lit as their normals say from either face, so none turns dark seen from behind |
 | `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle, patina or the dark `runs` rain leaves down old stone; its cracks may smoulder, hot at the foot of a wall and cooling as they climb (`smoulders`, hell's basalt) |
 | `translucency` | Light soaking through, as in marble, alabaster, porcelain and leaves |
@@ -215,7 +217,7 @@ Every shader is written in TSL, three.js's shading language in TypeScript, and c
 `surfaceMaterial.ts` extends three.js's standard and physical node materials. Its `Surface` adds, at the
 steps three.js builds a material in:
 
-- sway and afloat, in the position;
+- sway, wave and afloat, in the position;
 - the solid pattern, in the colour;
 - the grain, then condensation and the rain on whatever it reaches (soaking, puddles, rings, rivulets), in
   the normal and roughness (`nodes/grain.ts`, `nodes/wetness.ts`);

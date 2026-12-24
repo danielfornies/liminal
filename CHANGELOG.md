@@ -2,6 +2,26 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 19:20
+
+Six more places each hide a great room:
+
+- in the sewers, a hall whose roof is the underside of somebody's bath, light and a thread of water falling through its plughole, and the plug lying below on its chain;
+- in the amber halls, the feet of a figure too tall for the building, its shins going up through the ceiling;
+- in the desert, a ship aground in the dunes;
+- in the canyons, a railway carriage jammed between the cliffs far overhead, its windows lit;
+- in the cemetery, a fallen bell, split wide enough to walk into;
+- in the back alleys, a yard roofed in open umbrellas.
+
+## 24 December 2026, 18:40
+
+- The empty lots are no longer flat fields with things dropped on them. Three new kinds of place have grown out of them.
+- The green downs: long hills of bright grass running in waves before the wind, under a sky too blue. You may find a window standing on a crest, a computer showing the hill it stands on, a great tree with a swing, a sunken lane, or a ring of doors with no walls.
+- The corn fields: stalks taller than you in an evening that does not end, with ways cut through them. Scarecrows stand round an empty chair, a combine has stopped halfway down its row, and a farmhouse has left its porch lamp on.
+- The abandoned back gardens: fences with gaps, washing still on the lines, a trampoline, a tree house with its window lit, and two pools, one gone green and one dry.
+- What is left of the empty lots is a proper waste ground now, with a house pulled down to its floor plan and a playground sunk in the mud.
+- Barns and cottages stand in the open country where there used to be blank walls.
+
 ## 24 December 2026, 17:20
 
 - There is new music: "She Saw", heard in five parts. At its grandest it opens out over heaven, the palace and the canyon. A deep, warm swell rises in the amber halls and the winter, and its long fall drifts through streets and the abandoned park. What is left at the end, thin and far away, plays in the poolrooms. Its lowest drone, almost all bass, waits in caves, sewers and hell.
@@ -9,9 +29,8 @@ What changed in the game with each update of the live site, newest first.
 
 ## 24 December 2026, 16:57
 
-Ten places that used to be mostly plain rooms now each hide one that is not. You may open an ordinary door and find:
+Eleven places that used to be mostly plain rooms now each hide one that is not. You may open an ordinary door and find:
 
-- in the hotel, a well of numbered doors going up floor after floor, with a caged lift that stopped on the way;
 - in the offices, rings of desks round a glass box on a stem, where an empty chair looks down over every shoulder;
 - in the school, a planetarium with its projector still running;
 - in the saunas, seats climbing in the round from one great stove;
@@ -20,7 +39,9 @@ Ten places that used to be mostly plain rooms now each hide one that is not. You
 - in the gallery, a line of giant empty frames to walk through, each tilted further than the last;
 - in the arcade, a pinball table you walk about on;
 - in the palace, a chess game left unfinished, its pieces taller than you;
-- in the car park, a tower of cars parked in rings up into the dark.
+- in the car park, a tower of cars parked in rings up into the dark;
+- in the night pools, an aquarium as tall as the hall, with a white whale going slowly round it;
+- in the poolrooms, a shaft of white tile with diving boards winding up it, past any height you would jump from.
 
 ## 24 December 2026, 16:15
 

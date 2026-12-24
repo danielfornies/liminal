@@ -88,7 +88,7 @@ export const regionConfig = {
         },
         land: {
             weight: 1.9,
-            zones: { field: 2, desert: 1.6, forest: 2.2, canyon: 1.2 },
+            zones: { field: 1.6, downs: 1.8, cornfield: 1.2, backyards: 1.2, desert: 1.4, forest: 2, canyon: 1.1 },
             pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5 },
         },
         megastructure: {
@@ -110,12 +110,12 @@ export const regionConfig = {
          */
         overgrown: {
             weight: 0.9,
-            zones: { ghostPark: 3, forest: 1.4, field: 1.2 },
+            zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8 },
             pockets: { poolrooms: 0.4 },
         },
         fairground: {
             weight: 1.1,
-            zones: { fair: 3, field: 1.2, forest: 1 },
+            zones: { fair: 3, field: 1.2, forest: 1, cornfield: 0.6, downs: 0.6 },
             pockets: { arcade: 1, poolrooms: 0.4 },
         },
         nightFair: {
@@ -221,6 +221,13 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'nightPools|poolrooms': { wide: 0.35, door: 0.5, wall: 0.15 },
     'alley|street': { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
     'desert|field': { open: 0.8, wide: 0.2 },
+    'downs|field': { open: 0.9, wide: 0.1 },
+    'cornfield|field': { open: 0.85, wide: 0.15 },
+    'backyards|field': { open: 0.55, wide: 0.35, wall: 0.1 },
+    'cornfield|downs': { open: 0.95, wide: 0.05 },
+    'backyards|downs': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'backyards|cornfield': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'downs|forest': { open: 0.9, wide: 0.1 },
     'desert|forest': { open: 0.9, wide: 0.1 },
     'field|forest': { open: 0.85, wide: 0.15 },
     'fair|field': { open: 0.7, wide: 0.25, wall: 0.05 },

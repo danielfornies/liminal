@@ -108,6 +108,8 @@ const wildCountry: ReadonlySet<ZoneId> = new Set([
     'forest',
     'winter',
     'field',
+    'downs',
+    'cornfield',
     'desert',
     'canyon',
     'cave',
@@ -1034,7 +1036,15 @@ const wildStyleOf = (context: ChunkContext): ArtStyle =>
     context.info.record.zone === 'meadow' ? statueLookOf(context) : wildStyle;
 
 /** Where wolves hunt. */
-const wolfCountry: ReadonlySet<ZoneId> = new Set(['forest', 'winter', 'canyon', 'field', 'cemetery', 'ghostPark']);
+const wolfCountry: ReadonlySet<ZoneId> = new Set([
+    'forest',
+    'winter',
+    'canyon',
+    'field',
+    'cornfield',
+    'cemetery',
+    'ghostPark',
+]);
 
 /** A stag brought down and the wolves round it, crows wheeling a long way over it. */
 const kill: PieceMaker = (context, random) => ({

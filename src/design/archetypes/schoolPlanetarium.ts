@@ -127,8 +127,7 @@ const ringsOfSeats = (context: ChunkContext, centre: Vec2): void => {
             const position = polar(centre, angle, radius);
             const [x, z] = [Math.abs(position[0] - centre[0]), Math.abs(position[1] - centre[1])];
             if (Math.min(x, z) < 1 || !random.chance(0.95)) continue;
-            if (!context.isUnoccupied(rectAround(position, 0.35)))
-                continue;
+            if (!context.isUnoccupied(rectAround(position, 0.35))) continue;
 
             const yaw = Math.atan2(centre[0] - position[0], centre[1] - position[1]);
             addTabletChair(context, { position, turns: 0, pose: { yaw: yaw + random.range(-0.06, 0.06) } });

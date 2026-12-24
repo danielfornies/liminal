@@ -276,6 +276,7 @@ type SurfaceSettings = {
     causticsIntensity: number;
     causticsWaterLevel: number;
     sway: number;
+    wave: number;
     wear: number;
     patchColor: Color;
     patchAmount: number;
@@ -312,6 +313,7 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     causticsIntensity: spec.caustics?.intensity ?? 0,
     causticsWaterLevel: spec.caustics?.waterLevel ?? 0,
     sway: spec.sway ?? 0,
+    wave: spec.wave ?? 0,
     wear: spec.wear ?? 0,
     patchColor: new Color(spec.patches?.color ?? '#000000'),
     patchAmount: spec.patches?.amount ?? 0,
@@ -345,6 +347,8 @@ const programKeyOf = (spec: StandardSpec, motion: Motion): string =>
         !!spec.mirror,
         !!spec.caustics,
         !!spec.sway,
+        !!spec.wave,
+        !!spec.litFromAbove,
         !!spec.afloat,
         !!spec.puddles,
         !!spec.wear,
@@ -448,6 +452,7 @@ class Surface {
             return sway ? swaying(this.shared, sway, carried) : carried;
         }
         if (sway) return swaying(this.shared, sway);
+        if (this.spec.wave) return waving(this.shared, setting('wave', 'float', material));
         if (this.spec.afloat) return afloat(this.shared);
         return null;
     }
@@ -480,7 +485,9 @@ class Surface {
             patches: this.patches,
         });
         const grainedRoughness = grain.roughness.toVar();
-        const surfaceNormal = normalWorldGeometry.mul(faceDirection).toVar();
+        // A card lit from above keeps the normal it was given on both faces, undoing three's turning of the back.
+        const facing = spec.litFromAbove ? normalWorldGeometry : normalWorldGeometry.mul(faceDirection);
+        const surfaceNormal = facing.toVar();
         const wet = wetnessOn(shared, {
             position: positionWorld,
             floorPlane: floorPlane,
@@ -510,6 +517,7 @@ class Surface {
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = (snow ? snow.normal : wet.normal).toVar();
+        if (spec.litFromAbove) normal.mulAssign(faceDirection);
         replaceNormal(builder, normal);
         this.finish = {
             normal,
@@ -593,6 +601,32 @@ const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'>
     const leaning = vec3(u_weather.x, 0, u_weather.y).mul(reach.mul(lean));
     const moved = rest.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
     return select(exposure.greaterThan(0.01), moved, rest);
+};
+
+/**
+ * Waves of wind running over a meadow or a field: the top of each card bends downwind by up to `reach` metres,
+ * in crests a few metres apart that travel with the wind, its foot staying put however the land lies.
+ */
+const waving = (shared: SharedUniforms, reach: Node<'float'>): Node<'vec3'> => {
+    const { u_time, u_weather } = shared;
+    const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
+    const along = dot(at.xz, u_weather.xy).toVar();
+    const across = dot(at.xz, vec2(u_weather.y.negate(), u_weather.x)).toVar();
+    // The crests wander across the wind, so they never cross the field as ruled lines.
+    const crest = sin(
+        along
+            .mul(0.75)
+            .sub(u_time.mul(2.1))
+            .add(sin(across.mul(0.23)).mul(1.8)),
+    );
+    const swell = sin(along.mul(0.21).sub(u_time.mul(0.8)).add(across.mul(0.11)));
+    const lean = crest.mul(0.55).add(swell.mul(0.35)).add(0.45);
+    const bend = reach
+        .mul(lean)
+        .mul(uv().y)
+        .mul(clamp(u_weather.w, 0.4, 1.8))
+        .toVar();
+    return positionLocal.add(vec3(u_weather.x.mul(bend), bend.mul(bend).mul(-0.5), u_weather.y.mul(bend)));
 };
 
 /**

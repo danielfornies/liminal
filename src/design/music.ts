@@ -125,6 +125,9 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     sewer: { brightness: 0.1, depth: 0.9, motion: 0.45, intensity: 0.6, texture: 0.5 },
     amberHalls: { brightness: 0.55, depth: 0.85, motion: 0.15, intensity: 0.75, texture: 0.6 },
     field: { brightness: 0.75, depth: 0.35, motion: 0.3, intensity: 0.4, texture: 0.5 },
+    downs: { brightness: 0.95, depth: 0.25, motion: 0.45, intensity: 0.35, texture: 0.3 },
+    cornfield: { brightness: 0.55, depth: 0.55, motion: 0.3, intensity: 0.5, texture: 0.65 },
+    backyards: { brightness: 0.45, depth: 0.5, motion: 0.2, intensity: 0.3, texture: 0.55 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
     winter: { brightness: 0.4, depth: 0.7, motion: 0.12, intensity: 0.45, texture: 0.7 },
@@ -169,7 +172,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['dreamy', 'eerie', 'menacing'],
     },
     'equilibrium-1-1': {
-        zones: ['spa', 'hotel', 'field', 'celestial', 'meadow', 'skyway', 'bedroom', 'realBedroom', 'house'],
+        zones: ['spa', 'hotel', 'field', 'downs', 'celestial', 'meadow', 'skyway', 'bedroom', 'realBedroom', 'house'],
         moods: ['serene', 'hopeful'],
     },
     'first-drone': {
@@ -194,9 +197,12 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['poolrooms', 'spa', 'palace', 'nightPools', 'sauna', 'celestial', 'skyway', 'bedroom', 'gallery'],
         moods: ['dreamy', 'serene', 'melancholy'],
     },
-    solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'meadow', 'house'], moods: ['hopeful', 'solitary'] },
+    solar1: {
+        zones: ['desert', 'field', 'downs', 'palace', 'celestial', 'meadow', 'house'],
+        moods: ['hopeful', 'solitary'],
+    },
     'artemis-iii': {
-        zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade', 'megablock', 'winter'],
+        zones: ['nightPools', 'street', 'field', 'backyards', 'cornfield', 'cemetery', 'arcade', 'megablock', 'winter'],
         moods: ['solitary', 'lonely'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
@@ -220,15 +226,25 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
     'elsewhere-part-i': {
-        zones: ['poolrooms', 'furnitureStore', 'office', 'field', 'arcade', 'realBedroom', 'school'],
+        zones: [
+            'poolrooms',
+            'furnitureStore',
+            'office',
+            'field',
+            'downs',
+            'backyards',
+            'arcade',
+            'realBedroom',
+            'school',
+        ],
         moods: ['dreamy', 'curious', 'lonely'],
     },
     'my-road-leads-into-the-desert': {
-        zones: ['desert', 'canyon', 'field'],
+        zones: ['desert', 'canyon', 'field', 'cornfield'],
         moods: ['solitary', 'hopeful', 'melancholy'],
     },
     h: { zones: ['poolrooms', 'spa'], moods: ['dreamy', 'serene'] },
-    'red-sun': { zones: ['desert', 'field', 'canyon'], moods: ['solitary', 'melancholy'] },
+    'red-sun': { zones: ['desert', 'field', 'cornfield', 'canyon'], moods: ['solitary', 'melancholy'] },
     'terra-synthwave': {
         zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock'],
         moods: ['curious', 'lonely', 'melancholy'],
@@ -266,11 +282,11 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['eerie', 'menacing', 'creepy'],
     },
     'the-breeze-above-the-horizon': {
-        zones: ['field', 'desert', 'canyon', 'winter'],
+        zones: ['field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter'],
         moods: ['hopeful', 'serene', 'solitary'],
     },
     'the-end-of-summer': {
-        zones: ['field', 'desert', 'hotel', 'fair', 'ghostPark', 'house', 'cemetery', 'school'],
+        zones: ['field', 'downs', 'backyards', 'desert', 'hotel', 'fair', 'ghostPark', 'house', 'cemetery', 'school'],
         moods: ['melancholy', 'hopeful'],
     },
     'the-void': {

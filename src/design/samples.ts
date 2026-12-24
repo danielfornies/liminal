@@ -250,6 +250,21 @@ export const sampleConfig = {
                 calls: { cow: 2, dog: 1, bell: 1, train: 1, crow: 1 },
                 callsPerMinute: 0.8,
             },
+            downs: {
+                beds: { birds: 1, insects: 0.8 },
+                calls: { cow: 1.5, bell: 1, train: 0.5 },
+                callsPerMinute: 0.6,
+            },
+            cornfield: {
+                beds: { insects: 1, birds: 0.3 },
+                calls: { crow: 2, dog: 1, train: 1.5, bell: 0.5 },
+                callsPerMinute: 1,
+            },
+            backyards: {
+                beds: { birds: 0.8, insects: 0.2 },
+                calls: { dog: 2, bell: 0.5, train: 1, crow: 0.6 },
+                callsPerMinute: 1,
+            },
             desert: { beds: { insects: 0.4, birds: 0.3 }, calls: { hawk: 2, coyote: 1 }, callsPerMinute: 0.5 },
             canyon: { beds: { birds: 0.5 }, calls: { hawk: 2, rockfall: 1, coyote: 1 }, callsPerMinute: 0.6 },
             forest: {

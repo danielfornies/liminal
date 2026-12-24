@@ -7,6 +7,7 @@ import {
     adobeTexture,
     birchBarkTexture,
     clippedHedgeTexture,
+    cornStalkTexture,
     frondTexture,
     furrowTexture,
     grassTuftTexture,
@@ -20,7 +21,7 @@ import {
     strawTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
-import { fringe, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandMeters: Vec2 = [3, 3];
@@ -36,7 +37,15 @@ const forestFloorSurface = () =>
 const hedgeLeaf = { color: hex('#3a5030'), tip: hex('#75904e') };
 const hedgeMeters = 1.5;
 
+/** The sward of the downs, a brighter green than any lot's. */
+const downsMeters: Vec2 = [2.5, 2.5];
+const downsSurface = () =>
+    photoGroundTexture({ seed: 8240, color: hex('#4f8c14'), meters: downsMeters, ground: 'grass' });
+
 const textures = {
+    downsTurf: recipe(downsSurface),
+    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
+    cornStalk: recipe(() => cornStalkTexture({ seed: 8242, color: hex('#6b7a26'), tip: hex('#e6c25a') })),
     sand: recipe(sandSurface),
     grass: recipe(grassSurface),
     gravel: laidAt([2, 2], (meters) =>
@@ -141,6 +150,45 @@ const leafCard = {
 export const outdoorMaterials = {
     sand,
     sandFringe: fringe(sand, sandSurface, 8230),
+    downsTurf: {
+        kind: 'standard',
+        textures: textures.downsTurf,
+        repeatMeters: downsMeters,
+        patches: { cover: 0.3, meters: 2.2, amount: 0.3, color: '#6fa516', roughness: 0 },
+        footstep: 'grass',
+    },
+    downsTurfFringe: fringe(
+        { kind: 'standard', textures: textures.downsTurf, repeatMeters: downsMeters },
+        downsSurface,
+        8243,
+    ),
+    /** The long grass of the downs, in waves before the wind. */
+    windGrass: {
+        kind: 'standard',
+        textures: textures.windGrass,
+        repeatMeters: [1, 1],
+        cutout: true,
+        litFromAbove: true,
+        wave: 0.3,
+        castShadow: false,
+    },
+    /** Stalks of corn over head height, their leaves and cobs, and the dark heart of a stand behind them. */
+    cornStalk: {
+        kind: 'standard',
+        textures: textures.cornStalk,
+        repeatMeters: [1, 1],
+        cutout: true,
+        wave: 0.14,
+        castShadow: false,
+    },
+    cornShade: plain('#26280f', 0.95),
+    /** A field of corn seen from too far off to tell one stalk from the next. */
+    cornFar: plain('#8a7c2c', 0.95),
+    /** The sky and the hill on the screen of a computer left out on the downs. */
+    blissSky: glow('#4f8fe8', 0.9),
+    blissHill: glow('#5fb01c', 0.8),
+    combineRed: plain('#a63a22', 0.55),
+    sunYellow: plain('#d8a824', 0.55),
     grass,
     grassFringe: fringe(grass, grassSurface, 8231),
     gravel: { kind: 'standard', ...textures.gravel },

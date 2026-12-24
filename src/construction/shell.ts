@@ -11,6 +11,7 @@ import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
 import { buildFacade } from './elements/facades';
+import { buildLandBorder } from './elements/landBorders';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
@@ -132,6 +133,7 @@ const splitCell = <Kind>(
 /** The ragged fringe each open ground lays over the ground beside it, where the two run into each other. */
 const fringes = {
     sand: 'sandFringe',
+    downsTurf: 'downsTurfFringe',
     grass: 'grassFringe',
     forestFloor: 'forestFloorFringe',
     fairGround: 'fairGroundFringe',
@@ -482,7 +484,11 @@ export const buildShell = (context: ChunkContext): void => {
     }
     const corners = planCorners(context);
     const head = wallHeadOf(context);
-    for (const side of sides) if (!context.cragged.has(side)) buildEdgeWall(context, side);
+    for (const side of sides) {
+        if (context.cragged.has(side)) continue;
+        if (context.bordered(side)) buildLandBorder(context, side);
+        else buildEdgeWall(context, side);
+    }
     softenRoom(context, corners, head);
     for (const { material, profile, blocked } of context.wallBands)
         mesh.withoutHolding(() => sweepRound(context, corners, blocked, material, profile));

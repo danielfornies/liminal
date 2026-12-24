@@ -5,8 +5,11 @@ import { hash, valueNoise } from '../shared/random';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
+import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
+import { drawFarmOutline } from './elements/farmFacades';
+import { drawBorderOutline } from './elements/landBorders';
 import { plantOutline, plantSteps } from './elements/plantFacades';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow } from './shell';
@@ -168,7 +171,10 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         const { shape, neighbor } = info.edges[side];
         if (standsInCrags(info.record) && standsInCrags(neighbor)) {
             if (shape.kind !== 'open') drawRidge(owner, mesh, side);
-        } else drawEdgeWall(owner, mesh, side);
+        } else if (borderOf(owner, side)) drawBorderOutline(owner, mesh, side);
+        else drawEdgeWall(owner, mesh, side);
         if (zone.form?.facade === 'plant' && shape.kind !== 'open') drawPlantOutline(owner, mesh, side);
+        if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
+            drawFarmOutline(owner, mesh, side);
     }
 };

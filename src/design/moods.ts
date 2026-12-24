@@ -77,6 +77,9 @@ export const moodConfig = {
         sewer: { creepy: 3, menacing: 2.5, eerie: 2, lonely: 1 },
         amberHalls: { dreamy: 3, serene: 2.5, curious: 2, solitary: 1.5, eerie: 0.8 },
         field: { hopeful: 3, solitary: 2.5, serene: 2, melancholy: 1.5, lonely: 1, eerie: 0.5 },
+        downs: { hopeful: 3, serene: 3, dreamy: 2, solitary: 2, curious: 1, eerie: 0.4 },
+        cornfield: { eerie: 2.5, curious: 2, solitary: 2, creepy: 1.5, melancholy: 1, hopeful: 1 },
+        backyards: { melancholy: 3, lonely: 2.5, serene: 1, hopeful: 1, eerie: 1.5, creepy: 0.6 },
         desert: { solitary: 3.5, lonely: 2, hopeful: 1.5, melancholy: 1.5, dreamy: 1, eerie: 0.6 },
         canyon: { solitary: 3, curious: 2.5, hopeful: 1.5, serene: 1.5, menacing: 0.8 },
         forest: { solitary: 2, eerie: 2, creepy: 2, serene: 1.5, curious: 1.5, menacing: 1 },
@@ -168,6 +171,7 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'divingWell',
             'grandPool',
             'rotunda',
             'domedRotunda',
@@ -189,6 +193,8 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'colossusFeet',
+            'aquarium',
             'chessHall',
             'frameTunnel',
             'indoorBeach',
@@ -219,6 +225,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'umbrellaRoof',
+            'wedgedCarriage',
             'planetarium',
             'pinballTable',
             'stackedShowrooms',
@@ -284,8 +292,8 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'strandedShip',
             'carTower',
-            'wellOfDoors',
             'lockerCorridor',
             'dinnerHall',
             'sportsHall',
@@ -312,6 +320,7 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'fallenBell',
             'passionHall',
             'infantsClassroom',
             'assemblyHall',
@@ -341,6 +350,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'underTheBath',
             'watchedOffice',
             'passionHall',
             'lockerCorridor',

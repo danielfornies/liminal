@@ -30,6 +30,7 @@ import {
 } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
+import { borderOf } from './borderOf';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import type { PaintedLeaf } from './elements/paintedDoors';
@@ -1128,9 +1129,14 @@ export class ChunkContext {
      * `heights`, unless something already hangs there. Returns whether it was free.
      */
     mountOnWall(side: Side, along: Vec2, heights: Vec2): boolean {
-        if (!this.isWallFree(side, along, heights)) return false;
+        if (this.bordered(side) || !this.isWallFree(side, along, heights)) return false;
         this.wallMounts.push({ side, along, heights });
         return true;
+    }
+
+    /** Whether a bank or a stand of corn stands on `side` in place of a wall (`ZoneForm.border`), with nothing to hang on. */
+    bordered(side: Side): boolean {
+        return !!borderOf(this, side);
     }
 
     /** Whether nothing hangs yet on the stretch of the edge wall at `side`, `along` it and over `heights`. */

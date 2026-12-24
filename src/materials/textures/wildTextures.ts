@@ -238,7 +238,7 @@ export const tuftClumps = 4;
  * blades rise from a tight root in the middle of the foot (v = 0) and splay out as they climb, bowing over,
  * the tallest in the middle, with clear air between them; darker at the root, `tip` towards the ends.
  */
-export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+export const grassTuftTexture = ({ seed, color, tip, foot, size = 256 }: Options & { tip: Rgb; foot?: number }) => {
     const clumps = Array.from({ length: tuftClumps }, (_, clump) =>
         Array.from({ length: 34 }, (_, index) => {
             const random = (salt: number) => hashUnit(seed, clump, index, salt);
@@ -258,6 +258,9 @@ export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { t
     return new TexelCanvas(size * tuftClumps, size)
         .paint((texel, { u, v }) => {
             texel.alpha = 0;
+            // Grass with a bright foot is its own colour between the blades too, so none darkens far off.
+            if (foot !== undefined) writeRgb(texel.color, color, 1);
+
             const clump = Math.min(tuftClumps - 1, Math.floor(u * tuftClumps));
             const across = u * tuftClumps - clump;
             for (const blade of clumps[clump]) {
@@ -271,13 +274,85 @@ export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { t
                 if (offset > half) continue;
 
                 const ridge = 1 - offset / half;
-                writeRgb(texel.color, mixRgb(color, tip, t * 0.75 + blade.tone * 0.3), 0.6 + 0.4 * t + 0.15 * ridge);
+                const shade = (foot ?? 0.6) + (1 - (foot ?? 0.6)) * t + 0.15 * ridge;
+                writeRgb(texel.color, mixRgb(color, tip, t * 0.75 + blade.tone * 0.3), shade);
                 texel.relief = ridge;
                 texel.roughness = 0.75;
                 texel.alpha = 1;
             }
         })
         .toTextureSet(1.2);
+};
+
+/** A leaf of corn: where it leaves its stalk, how far it arches out, and how far it droops. */
+type CornLeaf = { from: Vec2; reach: number; rise: number; width: number; tone: number };
+
+/** The leaf, where it covers the point of the card: out from the stalk and up, then over and down to its tip. */
+const paintCornLeaf = (
+    { u, v }: { u: number; v: number },
+    { from, reach, rise, width, tone }: CornLeaf,
+    paint: (shade: number, mixed: Rgb) => void,
+    color: Rgb,
+    tip: Rgb,
+): void => {
+    const t = (u - from[0]) / reach;
+    if (t < 0 || t > 1) return;
+
+    const height = from[1] + rise * (t * 2.6 - t * t * 2.9);
+    const half = width * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) * 0.5;
+    const away = Math.abs(v - height);
+    if (away > half) return;
+
+    const dry = Math.max(0, 0.75 - from[1] * 2.2) + (tone > 0.8 ? 0.45 : 0);
+    paint(away < half * 0.2 ? 1.2 : 0.7 + tone * 0.4, mixRgb(color, tip, Math.min(1, dry + t * 0.3)));
+};
+
+/** The tassel: a few fine spikes fanned above the head of a stalk. */
+const inTassel = (across: number, over: number): boolean =>
+    over >= 0 && over <= 0.11 && [-0.7, -0.3, 0, 0.3, 0.7].some((lean) => Math.abs(across - lean * over * 0.8) < 0.006);
+
+/**
+ * A card of corn twice as tall as it is wide: stalks side by side, long leaves arching off them and drooping,
+ * a cob or two, a pale tassel at the head. Clear between.
+ */
+export const cornStalkTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+    const stalks = Array.from({ length: 4 }, (_, index) => ({
+        x: (index + 0.3 + 0.4 * hashUnit(seed, index, 1)) / 4,
+        top: 0.8 + 0.18 * hashUnit(seed, index, 2),
+    }));
+    const leaves: CornLeaf[] = stalks.flatMap(({ x, top }, stalk) =>
+        Array.from({ length: 9 }, (_, index): CornLeaf => {
+            const random = (salt: number) => hashUnit(seed, stalk, index, salt);
+            const height = 0.04 + (index / 9) * (top - 0.14) + random(1) * 0.05;
+            const side = index % 2 ? 1 : -1;
+            return {
+                from: [x, height],
+                reach: side * (0.12 + 0.16 * random(2)),
+                rise: 0.04 + 0.09 * random(3),
+                width: 0.02 + 0.016 * random(4),
+                tone: random(5),
+            };
+        }),
+    );
+    const gold: Rgb = [0.78, 0.55, 0.1];
+    return new TexelCanvas(size, size * 2)
+        .paint((texel, { u, v }) => {
+            texel.alpha = 0;
+            const paint = (shade: number, mixed: Rgb) => {
+                writeRgb(texel.color, mixed, shade);
+                texel.roughness = 0.8;
+                texel.relief = shade * 0.5;
+                texel.alpha = 1;
+            };
+            for (const leaf of leaves) paintCornLeaf({ u, v }, leaf, paint, color, tip);
+            for (const [index, { x, top }] of stalks.entries()) {
+                const cob = Math.hypot((u - x - 0.035) / 0.028, (v - top * 0.55) / 0.055);
+                if (cob < 1) paint(1.1 - cob * 0.35, mixRgb(gold, tip, hashUnit(seed, index, Math.floor(v * 160))));
+                if (v < top && Math.abs(u - x) < 0.012 * (1.3 - v)) paint(0.9, mixRgb(color, tip, v * 0.4));
+                if (inTassel(u - x, v - top)) paint(1.15, tip);
+            }
+        })
+        .toTextureSet(0.8);
 };
 
 /**

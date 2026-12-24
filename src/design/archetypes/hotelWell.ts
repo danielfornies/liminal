@@ -12,7 +12,7 @@ import type { Archetype } from './archetype';
 import { claimClear } from './schoolKit';
 
 const storey = 3.05;
-const wellHeight = 30;
+const wellHeight = 25;
 /** How far a gallery stands out from the wall. */
 const ledge = 0.95;
 
@@ -29,11 +29,12 @@ const upperDoor = (context: ChunkContext, side: Side, at: number, floor: number,
         );
     if (random.chance(0.14)) box('lampWindow', [-0.47, 0.47], [0, 2.1], [0, 0.03]);
     else box('woodPanel', [-0.47, 0.47], [0, 2.1], [0, 0.03]);
-    box('doorFrame', [-0.58, -0.47], [0, 2.1], [0, 0.07]);
-    box('doorFrame', [0.47, 0.58], [0, 2.1], [0, 0.07]);
-    box('doorFrame', [-0.58, 0.58], [2.1, 2.26], [0, 0.09]);
-    box('brass', [-0.09, 0.09], [1.5, 1.6], [0.03, 0.045]);
-    if (fine) {
+    if (!fine) box('doorFrame', [-0.58, 0.58], [0, 2.26], [0, 0.015]);
+    else {
+        box('doorFrame', [-0.58, -0.47], [0, 2.1], [0, 0.07]);
+        box('doorFrame', [0.47, 0.58], [0, 2.1], [0, 0.07]);
+        box('doorFrame', [-0.58, 0.58], [2.1, 2.26], [0, 0.09]);
+        box('brass', [-0.09, 0.09], [1.5, 1.6], [0.03, 0.045]);
         box('doorFrame', [-0.32, 0.32], [0.2, 0.85], [0.03, 0.045]);
         box('doorFrame', [-0.32, 0.32], [1.05, 1.42], [0.03, 0.045]);
         box('brass', [0.34, 0.42], [0.98, 1.06], [0.03, 0.1]);
@@ -55,8 +56,8 @@ const upperGallery = (context: ChunkContext, side: Side, floor: number, fine: bo
     strip('woodPanel', [-0.22, 0], [0, ledge]);
     strip('gold', [-0.16, -0.1], [ledge, ledge + 0.02]);
     strip('brass', [0.96, 1.01], [ledge - 0.08, ledge - 0.02]);
-    strip('brass', [0.1, 0.13], [ledge - 0.07, ledge - 0.03]);
-    const posts = fine ? 64 : 16;
+    if (fine) strip('brass', [0.1, 0.13], [ledge - 0.07, ledge - 0.03]);
+    const posts = fine ? 40 : 8;
     for (let post = 0; post <= posts; post++) {
         const at = from + ledge + ((to - from - 2 * ledge) * post) / posts;
         const half = post % 8 === 0 || !fine ? 0.025 : 0.009;
@@ -127,7 +128,8 @@ const liftCage = (context: ChunkContext, centre: Vec2, floors: readonly number[]
 const wellOfDoors: Archetype = {
     zone: 'hotel',
     label: 'Well of doors',
-    weight: 1.5,
+    // Costs a frame more than the hotel's other halls, so only a dream that names it builds it.
+    weight: 0,
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
@@ -143,17 +145,16 @@ const wellOfDoors: Archetype = {
         });
         claimClear(context, rectAround(centre, 1.3), 0);
         liftCage(context, centre, floors);
-        for (const [quarter, bottom] of random.shuffle([5.2, 9.4, 15]).entries()) {
-            const position = polar(centre, Math.PI / 4 + (quarter * Math.PI) / 2, 4);
+        for (const [quarter, bottom] of random.shuffle([5.2, 11]).entries()) {
+            const position = polar(centre, Math.PI / 4 + quarter * Math.PI, 4);
             mesh.withoutRefinement(() => addChandelier(context, position, bottom, 0.68));
         }
-        for (const height of [7, 17])
-            context.addLight([centre[0], height, centre[1] + 3], {
-                color: 0xffd9a0,
-                candela: 26,
-                behavior: steadyLight,
-                fill: true,
-            });
+        context.addLight([centre[0], 9, centre[1] + 3], {
+            color: 0xffd9a0,
+            candela: 26,
+            behavior: steadyLight,
+            fill: true,
+        });
         for (let quarter = 0; quarter < 4; quarter++) {
             const angle = Math.PI / 4 + (quarter * Math.PI) / 2;
             const table = polar(centre, angle, 5);

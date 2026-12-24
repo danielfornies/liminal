@@ -1,0 +1,210 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import { addLeafClump } from '../elements/nature';
+
+/** What stands in the back gardens of houses: fences, sheds, washing, a trampoline and a house up a tree. */
+
+/** How high a garden fence stands. */
+const fenceHeight = 1.85;
+
+const fencePaints = ['plankOld', 'bleachedWood', 'deadwood'] as const satisfies readonly MaterialKey[];
+
+/**
+ * A boarded garden fence from `from` to `to`, a run along x or z, its boards on posts and rails, with a gap
+ * in it for each `[start, end]` of `gaps`, in metres along it: a board or two left lying by each.
+ */
+export const addPaling = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    gaps: readonly Vec2[] = [],
+    paint: MaterialKey = context.random.pick(fencePaints),
+): void => {
+    const { mesh, random } = context;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const point = (along: number, out = 0): Vec2 => [from[0] + dx * along - dz * out, from[1] + dz * along + dx * out];
+    const yaw = -Math.atan2(dz, dx);
+    const inGap = (along: number) => gaps.some(([start, end]) => along > start && along < end);
+    for (let along = 0.09; along < length; along += 0.19) {
+        if (inGap(along) || random.chance(0.025)) continue;
+
+        const [x, z] = point(along);
+        const ground = context.groundHeight([x, z]);
+        const height = fenceHeight + random.range(-0.06, 0.05);
+        mesh.orientedBox(
+            paint,
+            [x, ground + height / 2, z],
+            [0.16, height, 0.025],
+            [0, yaw, random.range(-0.015, 0.015)],
+        );
+    }
+    const stops = [0, ...gaps.flatMap(([a, b]) => [a, b]), length];
+    for (let index = 0; index + 1 < stops.length; index += 2) {
+        const [start, end] = [stops[index], stops[index + 1]];
+        if (end - start < 0.1) continue;
+
+        const [ax, az] = point(start);
+        const [bx, bz] = point(end);
+        for (const y of [0.35, 1.45]) {
+            const [mx, mz] = point((start + end) / 2, 0.045);
+            mesh.orientedBox(
+                paint,
+                [mx, context.groundHeight([mx, mz]) + y, mz],
+                [end - start, 0.09, 0.05],
+                [0, yaw, 0],
+            );
+        }
+        for (
+            let along = start;
+            along <= end + 0.01;
+            along += Math.max(0.5, (end - start) / Math.ceil((end - start) / 2.4))
+        ) {
+            const [x, z] = point(Math.min(end, along), 0.06);
+            const ground = context.groundHeight([x, z]);
+            mesh.box('deadwood', [x - 0.05, ground - 0.1, z - 0.05], [x + 0.05, ground + fenceHeight + 0.05, z + 0.05]);
+        }
+        context.addBoxCollider({
+            x0: Math.min(ax, bx) - 0.04,
+            z0: Math.min(az, bz) - 0.04,
+            x1: Math.max(ax, bx) + 0.04,
+            z1: Math.max(az, bz) + 0.04,
+        });
+        context.placement.reserve({
+            x0: Math.min(ax, bx) - 0.25,
+            z0: Math.min(az, bz) - 0.25,
+            x1: Math.max(ax, bx) + 0.25,
+            z1: Math.max(az, bz) + 0.25,
+        });
+    }
+};
+
+/** A garden shed with its pent roof, door ajar in a dark slot, a window, tools against its side. */
+export const addGardenShed = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint = random.pick(['plankOld', 'paintGreen', 'deadwood'] as const);
+        mesh.box(paint, [-1.1, 0, -0.85], [1.1, 1.95, 0.85], ['bottom']);
+        mesh.orientedBox('corrugatedRust', [0, 2.13, 0], [2.45, 0.06, 2.05], [0.16, 0, 0]);
+        mesh.box('darkWindow', [-0.25, 0, 0.85], [0.55, 1.75, 0.865], ['n']);
+        mesh.orientedBox(paint, [0.82, 0.88, 1.1], [0.8, 1.72, 0.05], [0, -0.9, 0]);
+        mesh.box(random.chance(0.15) ? 'litWindow' : 'darkWindow', [-0.92, 1, 0.85], [-0.42, 1.45, 0.868], ['n']);
+        for (let tool = 0; tool < 3; tool++) {
+            const x = -1.2 - tool * 0.09;
+            mesh.tube('deadwood', [x - 0.22, 0, 0.2 + tool * 0.25], [x, 1.45, 0.2 + tool * 0.25], 0.022, 4);
+            mesh.box('metalRust', [x - 0.3, 0, 0.12 + tool * 0.25], [x - 0.2, 0.22, 0.3 + tool * 0.25]);
+        }
+        context.addBoxCollider({ x0: -1.15, z0: -0.9, x1: 1.15, z1: 0.9 });
+    });
+
+/** A round garden trampoline on its legs, its net on poles sagging on one side. */
+export const addTrampoline = (context: ChunkContext, placement: PropPlacement, radius = 1.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.cylinder('darkPaint', [0, 0], radius - 0.18, [0.84, 0.86], { segments: 18 });
+        mesh.ring('blockPanelBlue', [0, 0], radius, [0.8, 0.9], 'outward');
+        mesh.disc('blockPanelBlue', [0, 0], [radius - 0.18, radius], 0.9);
+        for (let leg = 0; leg < 8; leg++) {
+            const angle = (leg / 8) * Math.PI * 2;
+            const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const slump = leg === 2 && random.chance(0.5) ? 0.55 : 0;
+            mesh.tube('metalDark', [x, 0, z], [x, 2.25 - slump, z], 0.025, 5);
+            const next = ((leg + 1) / 8) * Math.PI * 2;
+            mesh.tube('rope', [x, 2.2 - slump, z], [Math.cos(next) * radius, 2.2, Math.sin(next) * radius], 0.012, 3);
+        }
+        context.addCircleCollider([0, 0], radius);
+    });
+
+/**
+ * A sheet hung out on a line between `from` and `to`, pegged at the top and sagging between, lifting a little
+ * at its foot. It stops a body, so a garden hung full of them must leave its own ways.
+ */
+export const addSheet = (context: ChunkContext, from: Vec2, to: Vec2, cloth: MaterialKey): void => {
+    const { mesh, random } = context;
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dz);
+    const normal: Vec3 = [-dz / length, 0, dx / length];
+    const folds = 6;
+    const belly = random.range(-0.2, 0.2);
+    const at = (t: number, up: number): Vec3 => {
+        const bulge = Math.sin(t * Math.PI * 3) * 0.06 + (up < 1 ? belly : 0);
+        const y = up > 1 ? up - Math.sin(t * Math.PI) * 0.12 : up + Math.sin(t * Math.PI * 2) * 0.05;
+        return [from[0] + dx * t + normal[0] * bulge, y, from[1] + dz * t + normal[2] * bulge];
+    };
+    for (let fold = 0; fold < folds; fold++) {
+        const [a, b] = [fold / folds, (fold + 1) / folds];
+        for (const side of [1, -1] as const)
+            mesh.quad(
+                cloth,
+                side === 1
+                    ? [at(a, 0.35), at(b, 0.35), at(b, 2.15), at(a, 2.15)]
+                    : [at(b, 0.35), at(a, 0.35), at(a, 2.15), at(b, 2.15)],
+                [normal[0] * side, 0, normal[2] * side],
+            );
+    }
+    context.addBoxCollider({
+        x0: Math.min(from[0], to[0]) - 0.05,
+        z0: Math.min(from[1], to[1]) - 0.05,
+        x1: Math.max(from[0], to[0]) + 0.05,
+        z1: Math.max(from[1], to[1]) + 0.05,
+    });
+};
+
+/** A line strung on two posts from `from` to `to`. */
+export const addLinePosts = (context: ChunkContext, from: Vec2, to: Vec2): void => {
+    const { mesh } = context;
+    for (const [x, z] of [from, to]) {
+        mesh.box('deadwood', [x - 0.05, 0, z - 0.05], [x + 0.05, 2.3, z + 0.05]);
+        context.addCircleCollider([x, z], 0.08);
+    }
+    mesh.tube('rope', [from[0], 2.2, from[1]], [to[0], 2.2, to[1]], 0.008, 3);
+};
+
+/**
+ * A house built up in the fork of a great tree: a deck on the boughs, board walls with a lit window, a roof,
+ * a ladder of rungs nailed to the trunk and a rope with a tyre.
+ */
+export const addTreeHouse = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const floor = 3.6;
+        mesh.cylinder('bark', [0, 0], 0.62, [-0.3, floor], { topRadius: 0.46, segments: 10 });
+        for (const [x, z, y] of [
+            [-2.6, -1.4, 7.2],
+            [2.4, -1.8, 7.8],
+            [2.7, 1.5, 6.9],
+            [-1.9, 2.2, 7.5],
+            [0.2, -0.3, 9.4],
+        ]) {
+            mesh.tube('bark', [0, floor - 0.6, 0], [x, y, z], 0.22, 6);
+            addLeafClump(context, 'leaf', [x, y + 0.6, z], { radii: [1.9, 1.2, 1.9], roughness: 0.3, detail: 1 });
+        }
+        mesh.box('plankOld', [-1.7, floor, -1.4], [1.7, floor + 0.16, 1.5]);
+        for (const [x, z] of [
+            [-1.5, 1.3],
+            [1.5, 1.3],
+            [-1.5, -1.2],
+            [1.5, -1.2],
+        ])
+            mesh.tube('deadwood', [x * 0.25, 2.1, z * 0.25], [x, floor, z], 0.07, 5);
+        mesh.box('plankOld', [-1.3, floor + 0.16, -1.1], [1.3, floor + 1.95, 0.7], ['bottom']);
+        for (const side of [-1, 1])
+            mesh.orientedBox(
+                'corrugatedRust',
+                [side * 0.72, floor + 2.3, -0.2],
+                [1.75, 0.06, 2.3],
+                [0, 0, -side * 0.55],
+            );
+        mesh.box('litWindow', [0.25, floor + 0.85, 0.7], [0.95, floor + 1.5, 0.72], ['n']);
+        mesh.box('deadwood', [0.57, floor + 0.85, 0.72], [0.63, floor + 1.5, 0.74]);
+        mesh.box('darkWindow', [-0.95, floor + 0.16, 0.7], [-0.25, floor + 1.5, 0.715], ['n']);
+        for (let x = -1.65; x <= 1.7; x += 0.42)
+            mesh.box('deadwood', [x, floor + 0.16, 1.42], [x + 0.06, floor + 0.95, 1.48]);
+        mesh.box('deadwood', [-1.7, floor + 0.93, 1.41], [1.7, floor + 1, 1.5]);
+        for (let y = 0.35; y < floor; y += 0.36) mesh.box('deadwood', [-0.3, y, 0.55], [0.3, y + 0.07, 0.68]);
+        mesh.tube('rope', [2.0, 6.4, 1.2], [2.1, 0.9, 1.3], 0.02, 4);
+        mesh.ring('darkPaint', [2.1, 1.3], 0.38, [0.62, 0.86], 'outward');
+        context.addLight([0.6, floor + 1.2, 1.3], { color: 0xffc070, candela: 7, behavior: { kind: 'steady' } });
+        context.addCircleCollider([0, 0], 0.75);
+    });

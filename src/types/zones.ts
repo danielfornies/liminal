@@ -130,12 +130,13 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
-export const facadeStyles = ['souk', 'town', 'city', 'backs', 'slab', 'estate', 'plant'] as const;
+export const facadeStyles = ['souk', 'town', 'city', 'backs', 'slab', 'estate', 'plant', 'suburb', 'farm'] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
  * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, a
  * city's blocks of flats over shops, the plain backs of the same blocks, the arcaded slabs of a megacity,
- * the panel blocks of an estate, or a mountain of plant with chimneys going up out of it.
+ * the panel blocks of an estate, a mountain of plant with chimneys going up out of it, or the backs of the
+ * houses a back garden belongs to.
  */
 export type FacadeStyle = (typeof facadeStyles)[number];
 
@@ -204,7 +205,8 @@ export type WallOrder = (typeof wallOrders)[number];
  * than cut; left out, they are eased by a centimetre, since nothing made is quite sharp.
  *
  * Open land with `crags` has no walls: where an edge is closed, a ridge of living rock stands along it, between
- * its two heights in metres (see `construction/elements/crags.ts`).
+ * its two heights in metres (see `construction/elements/crags.ts`). A `border` stands there the same way, low
+ * enough to see over or grown from the land itself.
  */
 export type ZoneForm = {
     cornerRadius?: number;
@@ -218,7 +220,14 @@ export type ZoneForm = {
     edgeRadius?: number;
     propEdgeRadius?: number;
     crags?: { height: [number, number] };
+    border?: LandBorder;
 };
+
+/**
+ * What stands along a closed edge of open land in place of a wall, toward a neighbour under the sky: a grassy
+ * bank with a drystone wall and a hedge along it, or a stand of corn (`construction/elements/landBorders.ts`).
+ */
+export type LandBorder = 'hedgebank' | 'corn';
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {

@@ -170,7 +170,7 @@ type SlotCut = { minimum?: number; undercut?: number; gaps?: readonly Vec2[] };
  * Cliff over the whole chunk but for what the keepouts leave clear: the slot's walls. The sky's fill falls
  * off down them, from their tops to the sand.
  */
-const cutSlot = (
+export const cutSlot = (
     context: ChunkContext,
     keepouts: readonly Keepout[],
     { minimum = 16, undercut = 0.5, gaps = [] }: SlotCut = {},
@@ -333,7 +333,7 @@ const wedgeChockstone = (context: ChunkContext, trails: readonly Trail[], hub: V
 };
 
 /** Every point along the trails, for the sun to light. */
-const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
+export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
 
 /** Points over a court of sand `radius` across round `hub`, a metre and a half apart. */
 const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
@@ -349,7 +349,12 @@ const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
  * five metres apart at least. Each comes over the lip of the walls along the sun and slants down until
  * the rock stops it, or the sand does where the canyon runs open along the sun.
  */
-const sunInto = (context: ChunkContext, feet: readonly RockFoot[], points: readonly Vec2[], count: number): void => {
+export const sunInto = (
+    context: ChunkContext,
+    feet: readonly RockFoot[],
+    points: readonly Vec2[],
+    count: number,
+): void => {
     const space = rockSpace(context, feet);
     const rim = meanTop(feet);
     const paths = points
@@ -535,7 +540,7 @@ const arch: Archetype = {
 };
 
 /** A court of sand `radius` across round a hub, with the trails that reach it kept clear of rock. */
-const openCourt = (context: ChunkContext, radius: number): { hub: Vec2; trails: Trail[] } => {
+export const openCourt = (context: ChunkContext, radius: number): { hub: Vec2; trails: Trail[] } => {
     const { random, size } = context;
     const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
     context.flatten(rectAround(hub, radius + 0.6));

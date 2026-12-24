@@ -119,6 +119,9 @@ export const elevationConfig = {
         sewer: { perChunk: -2.25, limit: -13.5, jitter: 0.3 },
         amberHalls: { perChunk: 1.5, limit: 9, jitter: 0.3 },
         field: { perChunk: 0, limit: 0, jitter: 0 },
+        downs: { perChunk: 0, limit: 0, jitter: 0 },
+        cornfield: { perChunk: 0, limit: 0, jitter: 0 },
+        backyards: { perChunk: 0, limit: 0, jitter: 0 },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */

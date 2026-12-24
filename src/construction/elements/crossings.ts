@@ -103,6 +103,7 @@ const carriedBy: Record<CrossingKind, readonly ZoneId[]> = {
     root: [
         'forest',
         'field',
+        'backyards',
         'cave',
         'cemetery',
         'catacombs',
