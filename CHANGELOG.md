@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 23:28
+
+Another five places to come upon.
+
+- In the winter garden there is a birdcage that reaches the roof. The door is open. So are the bars, on the other side.
+- In the arcade you can end up inside the machine with the claw, down among the prizes. They are all looking up.
+- One of the night pools has somebody asleep in it. You will see the face first.
+- In the golden halls, a harp for someone five times your size. You can walk through it.
+- Out in the corn, a drive-in is still showing its film. Watch it for a while.
+
 ## 24 December 2026, 23:25
 
 Five more places, in the parts of the walk that had the fewest.

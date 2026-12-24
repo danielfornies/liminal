@@ -43,6 +43,7 @@ import { caveArchetypes } from './cave';
 import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
 import { chessHallArchetypes } from './chessHall';
+import { clawPitArchetypes } from './clawPit';
 import { cloudLighthouseArchetypes } from './cloudLighthouse';
 import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
@@ -75,6 +76,7 @@ import { gasworksArchetypes } from './gasworks';
 import { ghostParkArchetypes } from './ghostPark';
 import { giantFlowersArchetypes } from './giantFlowers';
 import { grandStepArchetypes } from './grandSteps';
+import { greatHarpArchetypes } from './greatHarp';
 import { greatPendulumArchetypes } from './greatPendulum';
 import { greatScalesArchetypes } from './greatScales';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
@@ -104,6 +106,7 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
 import { openCabinArchetypes } from './openCabins';
+import { openCageArchetypes } from './openCage';
 import { organWalkArchetypes } from './organWalk';
 import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
@@ -127,6 +130,7 @@ import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
 import { skySwingsArchetypes } from './skySwings';
 import { skywayArchetypes } from './skyway';
+import { sleepingGiantArchetypes } from './sleepingGiant';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
@@ -233,6 +237,10 @@ export const archetypes = dressed({
     ...brokenHaloArchetypes,
     ...modelVillageArchetypes,
     ...birchBathArchetypes,
+    ...greatHarpArchetypes,
+    ...sleepingGiantArchetypes,
+    ...clawPitArchetypes,
+    ...openCageArchetypes,
     ...veiledProcessionArchetypes,
     ...poisedStonesArchetypes,
     ...greatScalesArchetypes,

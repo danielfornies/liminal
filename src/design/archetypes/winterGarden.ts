@@ -162,6 +162,16 @@ const palmHouse: Archetype = {
     },
 };
 
+/** A palm in a terracotta tub at `at`, where the floor there is free. */
+export const palmInTub = (context: ChunkContext, at: Vec2): void => {
+    const { mesh, random } = context;
+    if (!context.placement.claim(rectAround(at, 0.8))) return;
+
+    mesh.cylinder('terracotta', at, 0.55, [0, 0.7], { topRadius: 0.72, segments: 10 });
+    context.addCircleCollider(at, 0.7);
+    addPalm(context, { position: at, turns: randomTurns(random), elevation: 0.65 }, random.range(3.5, 5.5));
+};
+
 /** A carousel under glass, iron ribs rising to a lantern over it and palms in tubs round the edges. */
 const domeCarousel: Archetype = {
     zone: 'winterGarden',
@@ -206,18 +216,7 @@ const domeCarousel: Archetype = {
             );
         }
         mesh.sphere('gold', lantern, 0.35, 8);
-        for (const corner of [
-            [2, 2],
-            [size - 2, 2],
-            [2, size - 2],
-            [size - 2, size - 2],
-        ] satisfies Vec2[]) {
-            if (!context.placement.claim(rectAround(corner, 0.8))) continue;
-
-            mesh.cylinder('terracotta', corner, 0.55, [0, 0.7], { topRadius: 0.72, segments: 10 });
-            context.addCircleCollider(corner, 0.7);
-            addPalm(context, { position: corner, turns: randomTurns(random), elevation: 0.65 }, random.range(3.5, 5.5));
-        }
+        for (const z of [2, size - 2]) for (const x of [2, size - 2]) palmInTub(context, [x, z]);
         for (const [px, pz] of [
             [size / 2, 1.6],
             [size / 2, size - 1.6],

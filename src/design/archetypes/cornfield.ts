@@ -1,6 +1,9 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { distanceToPath } from '../../construction/elements/caveHollow';
 import { addTitheBarn, barnSize } from '../../construction/elements/farmBuildings';
+import { addGlow } from '../../construction/elements/lighting';
 import { addDoorToNowhere } from '../../construction/elements/surreal';
+import { addCar } from '../../construction/props/car';
 import { addCombine, addFarmHouse, addWindPump } from '../../construction/props/countryProps';
 import { addHayBales, addScarecrow, addWheelbarrow } from '../../construction/props/farmProps';
 import { addRockingChair } from '../../construction/props/homeProps';
@@ -8,6 +11,7 @@ import { addLoneDoorframe, addLotChair, addUtilityPole, addWires } from '../../c
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
 import { along, around, plantCorn, waysTo } from './countryKit';
@@ -143,6 +147,139 @@ const porchLight: Archetype = {
     },
 };
 
+/** The picture house in the corn: how far along the field its screen stands, how wide it is, and its foot and head. */
+const screen = { along: 2.4, half: 4.6, foot: 2.3, head: 7.4 } as const;
+
+/**
+ * The screen on its timber legs, facing along +z, and what is showing: a field of corn at dusk, and somebody standing in it
+ * with their back to you.
+ */
+const drawPicture = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    const { half, foot, head } = screen;
+    mesh.box('oakBeam', [-half - 0.15, foot - 0.15, -0.12], [half + 0.15, head + 0.15, 0], []);
+    const showing: LightBehavior = { kind: 'pulse', periodSeconds: 5.3, minimum: 0.82 };
+    addGlow(context, 'paleWindow', { behavior: showing, lightPosition: [0, 4.2, 2.6], candela: 22 }, (slot) =>
+        mesh.box(slot, [-half, foot, 0], [half, head, 0.02], ['n']),
+    );
+    /** A black shape standing on the foot of the picture, `points` along its top from left to right. */
+    const shape = (points: readonly Vec2[], z: number): void => {
+        for (let point = 0; point + 1 < points.length; point++) {
+            const [[ax, ay], [bx, by]] = [points[point], points[point + 1]];
+            mesh.quad(
+                'galleryBlack',
+                [
+                    [ax, foot, z],
+                    [bx, foot, z],
+                    [bx, by, z],
+                    [ax, ay, z],
+                ],
+                [0, 0, 1],
+            );
+        }
+    };
+    const blades = 92;
+    shape(
+        Array.from({ length: blades + 1 }, (_, blade): Vec2 => {
+            const x = -half + (blade / blades) * half * 2;
+            return [x, foot + 1.35 + 0.1 * Math.sin(x * 1.3) + (blade % 2 ? random.range(0.12, 0.4) : 0)];
+        }),
+        0.03,
+    );
+    const stands = 1.1;
+    shape(
+        (
+            [
+                [-0.62, 0],
+                [-0.56, 1.5],
+                [-0.46, 2],
+                [-0.14, 2.2],
+                [-0.13, 2.3],
+                [-0.21, 2.42],
+                [-0.22, 2.62],
+                [-0.12, 2.8],
+                [0.04, 2.84],
+                [0.16, 2.76],
+                [0.22, 2.58],
+                [0.19, 2.4],
+                [0.12, 2.3],
+                [0.13, 2.2],
+                [0.44, 2.02],
+                [0.55, 1.5],
+                [0.6, 0],
+            ] satisfies Vec2[]
+        ).map(([x, y]): Vec2 => [stands + x, foot + y]),
+        0.04,
+    );
+    for (const x of [-3.9, -1.3, 1.3, 3.9]) {
+        mesh.tube('oakBeam', [x, 0, -0.2], [x, head, -0.2], 0.11, 6);
+        mesh.tube('oakBeam', [x, 0, -1.7], [x, head - 1.6, -0.25], 0.08, 6);
+        context.addSegmentCollider([x, -0.2], [x, -1.7], 0.12);
+    }
+};
+
+/** A post with a loudspeaker hooked on it, for a car that never came. */
+const addSpeakerPost = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.tube('metalDark', [0, 0, 0], [0, 1.15, 0], 0.035, 6);
+        for (const side of [-1, 1]) {
+            mesh.roundedBox('fairCream', [side * 0.14 - 0.09, 0.86, -0.05], [side * 0.14 + 0.09, 1.12, 0.05], 0.02, 1);
+            mesh.box('inkBlack', [side * 0.14 - 0.06, 0.9, 0.05], [side * 0.14 + 0.06, 1.04, 0.054]);
+        }
+        context.addCircleCollider([0, 0], 0.12, { top: 1.15 });
+    });
+
+/**
+ * A drive-in in the corn, still showing. The film is of a field at dusk, and of somebody stood in it with their back to you,
+ * who does not turn round. One car has come to see it, and nobody is in it.
+ */
+const cornPicture: Archetype = {
+    zone: 'cornfield',
+    label: 'The picture in the corn',
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const lot = frame.rect([1.6, 13.4], [middle - 5.2, middle + 5.2]);
+        const ways = waysTo(context, frame.point(8, middle));
+        plantCorn(context, [([x, z]) => x > lot.x0 && x < lot.x1 && z > lot.z0 && z < lot.z1, along(ways, 1)]);
+        const turns = frame.facingAlong(1);
+        context.placement.reserve(frame.rect([0.5, 2.9], [middle - 4.8, middle + 4.8]));
+        context.withFrame({ position: frame.point(screen.along, middle), turns, decay: 'whole' }, () =>
+            drawPicture(context),
+        );
+        const parked = frame.point(9.6, middle + random.pick([-2.1, 2.1]));
+        const watching = frame.facingAlong(-1);
+        if (context.placement.claim(rectAround(parked, 2.3), { borderMargin: 0.3 }))
+            addCar(
+                context,
+                { position: parked, turns: watching, pose: { yaw: random.range(-0.06, 0.06) }, decay: 'whole' },
+                random.pick(['carPowderBlue', 'carCream', 'carOxblood']),
+                { worn: true },
+            );
+        for (const [row, across] of [
+            [6.6, -3.6],
+            [6.6, 0],
+            [6.6, 3.6],
+            [10.4, -4.4],
+            [10.4, 0],
+            [10.4, 4.4],
+        ]) {
+            const position = frame.point(row, middle + across);
+            if (context.placement.claim(rectAround(position, 0.3), { borderMargin: 0.3 }))
+                addSpeakerPost(context, { position, turns: watching, pose: askew(random, 0.2, 0.07) });
+        }
+        for (let chair = 0; chair < 3; chair++) {
+            const position = frame.point(random.range(5, 8), middle + random.range(-3.5, 3.5));
+            if (context.placement.claim(rectAround(position, 0.5), { borderMargin: 0.3 }))
+                addLotChair(context, { position, turns: watching, pose: askew(random, 0.5) });
+        }
+        context.addSight(frame.point(screen.along, middle), 4, 'sombre');
+    },
+};
+
 /** What each door of the ring was taken from: its casing and leaf, how wide it is and how tall. */
 const takenDoors: { material: MaterialKey; width: number; height: number }[] = [
     { material: 'doorFrame', width: 0.9, height: 2.1 },
@@ -256,6 +393,7 @@ export const cornfieldArchetypes = {
     scarecrowField,
     combineSwath,
     porchLight,
+    cornPicture,
     windPumpClearing,
     titheBarn,
     doorRing,

@@ -767,6 +767,14 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
+  - **The open cage** (`openCage.ts`): a birdcage up to the glass roof of the winter garden, its door open on one side and its bars
+    bent outward on the other, so there is a way straight through. Its feathers are as long as you are.
+  - **Inside the machine** (`clawPit.ts`): the floor of a grabbing machine among prizes your own size (`props/plushToys.ts`), all
+    looking up at the claw but one. The claw is `driven`, so it never rests and nothing it passes may stand higher than its points.
+  - **The sleeper in the bath** (`sleepingGiant.ts`): a round night pool with a giant in it, all under water but a face (the scan
+    of Goethe's life mask), two knees and four fingers.
+  - **The great harp** (`greatHarp.ts`): strung in the colours a harpist finds its strings by. The way on goes under its body.
+  - **The picture in the corn** (`cornfield.ts`): a drive-in, still showing somebody in a cornfield with their back to you.
   - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
