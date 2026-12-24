@@ -30,7 +30,7 @@ const humanSkull = (): Solid => {
 };
 
 /** A human skull in the current frame, its chin at the origin and its face to +z, meshed `cell` metres fine. */
-export const drawHumanSkull = (mesh: MeshBatcher, material: MaterialKey, cell = 0.024): void =>
+export const drawHumanSkull = (mesh: MeshBatcher, material: MaterialKey, cell = 0.0245): void =>
     mesh.sculpture(material, 'humanSkull', cell, humanSkull);
 
 /** The skull of a grazing beast, its cheeks resting on the ground at the origin and its nose out along +z. */
