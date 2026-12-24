@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 22:40
+
+Things that looked put together from balls and sticks have been carved afresh.
+
+- The fun house at the night fair is behind a new face. It is screaming, somebody has painted a clown over it, and its mouth is the door.
+- The scarecrows wear a stuffed coat and a sack with a stitched mouth, and a crow sits on one arm.
+- The skulls in the catacombs, the skeleton in the science room and the horned skulls in the desert are the shape of real bone.
+- The rocking horses are the carousel's horses, cut down and set on bows.
+
 ## 24 December 2026, 22:20
 
 The sea.

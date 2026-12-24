@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulbTruss, addCanvasRoof, addFlatBracing, canvases } from '../../construction/elements/fairStructures';
 import { addLightCone } from '../../construction/elements/lightVolumes';
-import { addBannerLine, addClownHead, addMarqueeGate, addWaltzer } from '../../construction/props/carnivalProps';
+import { addBannerLine, addMarqueeGate, addPaintedFace, addWaltzer } from '../../construction/props/carnivalProps';
 import {
     addCircusTent,
     addFestoon,
@@ -203,8 +203,8 @@ const carnivalGate = (style: FairStyle): Archetype => ({
 });
 
 /**
- * A fun house: a clown's head as big as a house, its mouth the way in and its throat a black passage that
- * goes nowhere, a line of sideshow banners beside it, festoons and a booth.
+ * A fun house: a screaming face as big as a house with a clown painted over it, its mouth the way in and its throat a
+ * black passage that goes nowhere, a line of sideshow banners beside it, festoons and a booth.
  */
 const funHouse = (style: FairStyle): Archetype => ({
     zone: style.zone,
@@ -214,7 +214,7 @@ const funHouse = (style: FairStyle): Archetype => ({
         const { size, random } = context;
         const stripe = random.pick(style.stripes);
         const { hub, park } = centrePiece(context, { width: 7.6, front: 1.2, back: 3.6 }, (placement) =>
-            addClownHead(context, placement, { stripe, lights: lightsOf(context, style) }),
+            addPaintedFace(context, placement, { stripe, lights: lightsOf(context, style) }),
         );
         const length = random.range(5, 8);
         faceTheHub(context, hub, { width: length + 0.4, front: 0.4, back: 0.4 }, (placement) =>

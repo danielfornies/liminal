@@ -307,8 +307,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     bandstand), a lakeside promenade and the gate, with turnstiles and ticket booths.
   - **Night fair** (`nightFair.ts`, family `nightFair`, which runs on into the clubs, the sprawl and the
     megastructure): the same rides lit up at night, with a carnival gate of bulb letters, a fun house behind
-    a clown's mouth, a freak show and a waltzer under an arch. In an eerie, creepy, menacing or melancholy wing it
-    burns warm bulbs, a carnival; in any other, neon (`carnivalMoods`).
+    a screaming face with a clown painted over it, its mouth the door, a freak show and a waltzer under an
+    arch. In an eerie, creepy, menacing or melancholy wing it burns warm bulbs, a carnival; in any other,
+    neon (`carnivalMoods`).
   - The walk runs from day to night through them, never straight from the park to the night fair.
 
   The halls (`design/fairPlan.ts` places them):

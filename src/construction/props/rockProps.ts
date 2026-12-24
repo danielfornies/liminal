@@ -11,6 +11,7 @@ import { addEdgeGuard, orientedRect } from '../elements/organic';
 import { ragged } from '../elements/rock';
 import type { SlotInput } from '../MeshBatcher';
 import { capsule, displace, ellipsoid, type Solid, smoothUnion, valueNoise } from '../sculpt/sdf';
+import { drawBeastSkull } from './skulls';
 
 /**
  * What lies about in rock country: boulders and blocks, the dripstone of caves, the glow of moss on a
@@ -1157,23 +1158,7 @@ export const addAnimalSkull = (context: ChunkContext, placement: PropPlacement):
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const ram = random.chance(0.5);
-        mesh.ellipsoid('bleachedWood', [0, 0.1, 0], [0.09, 0.08, 0.17], [0, 1, 0], 0, 7);
-        mesh.taperedTube('bleachedWood', [0, 0.08, 0.14], [0, 0.07, 0.3], [0.05, 0.03], 6);
-        for (const side of [-1, 1]) {
-            if (ram) {
-                mesh.torus('bleachedWood', [side * 0.14, 0.14, -0.02], 0.09, 0.025, {
-                    axis: 'y',
-                    arc: Math.PI * 1.4,
-                    turn: side > 0 ? 0 : Math.PI,
-                });
-            } else {
-                mesh.taperedTube('bleachedWood', [side * 0.07, 0.16, 0], [side * 0.34, 0.26, 0.05], [0.03, 0.006], 5);
-            }
-            mesh.ellipsoid('darkPaint', [side * 0.05, 0.14, 0.1], [0.025, 0.025, 0.02], [0, 1, 0], 0, 5);
-            mesh.sphere('darkPaint', [side * 0.015, 0.075, 0.3], 0.009, 4);
-        }
-        mesh.box('bleachedWood', [-0.035, 0.04, 0.15], [0.035, 0.055, 0.29]);
-        mesh.tube('darkPaint', [0, 0.14, -0.1], [0, 0.185, -0.1], 0.004, 3);
+        mesh.weighing(ram ? 441.39 : 226.87, () => drawBeastSkull(mesh, 'bleachedWood', ram ? 'ram' : 'steer'));
     });
 
 /** A tumbleweed: a loose ball of bleached twigs, a hand's breadth through each. */

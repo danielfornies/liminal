@@ -125,7 +125,8 @@ const crowStones = (pose: CrowPose): Stone[] => {
     ];
 };
 
-const drawCrow = (mesh: MeshBatcher, pose: CrowPose): void =>
+/** A crow in the current frame, its feet at the origin and its beak to +z. */
+export const drawCrow = (mesh: MeshBatcher, pose: CrowPose): void =>
     mesh.faceted('crowBlack', `cutCrow:${pose}`, () => meshStones(crowStones(pose)));
 
 /** A crow of black stone, as big as life, its feet at the origin and its beak to +z. */

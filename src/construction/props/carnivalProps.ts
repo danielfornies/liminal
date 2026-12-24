@@ -3,7 +3,11 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
+import { parted } from '../sculpt/cuts';
+import { inPlanes } from '../sculpt/planes';
+import { meshSolid, type SculptedMesh } from '../sculpt/surfaceNets';
 import { bulbFringe, type FairLights, type FairStripe } from './fairProps';
+import { planeSize, screamingFace } from './screamingHead';
 
 /** Points round an ellipse of `radii` centred at `centre` in the plane of x and y, from `from` to `to` radians. */
 const arcPoints = (centre: Vec3, [rx, ry]: Vec2, [from, to]: Vec2, count: number): Vec3[] =>
@@ -100,9 +104,6 @@ export const addMarqueeGate = (
         bulbFringe(context, letters, 0.045, options.lights, [0, top + 0.6, 1.6], 6);
     });
 
-/** How far forward the clown's face stands at `x` and `y`, in the head's frame. */
-type FaceFront = (x: number, y: number) => number;
-
 /** The throat behind the clown's mouth: black walls and a roof, closed at the back. */
 const drawThroat = (context: ChunkContext): void => {
     const { mesh } = context;
@@ -114,77 +115,110 @@ const drawThroat = (context: ChunkContext): void => {
         context.addBoxCollider({ x0: side * 1.25 - 0.1, z0: -3.3, x1: side * 1.25 + 0.1, z1: 0.2 });
 };
 
-/** The clown's grin: red lips round the doorway and teeth hanging over it. */
-const drawGrin = (context: ChunkContext): void => {
-    const { mesh, random } = context;
-    const lips = arcPoints([0, 0, 0.45], [1.45, 3.1], [0, Math.PI], 11);
-    for (let index = 0; index + 1 < lips.length; index++)
-        mesh.tube('clownRed', lips[index], lips[index + 1], 0.24, 8, true);
-    for (let tooth = -2; tooth <= 2; tooth++) {
-        const long = random.range(0.35, 0.6);
-        mesh.box('fairBone', [tooth * 0.42 - 0.17, 2.85 - long, 0.25], [tooth * 0.42 + 0.17, 2.85, 0.4]);
-    }
+/** What the painted face, its teeth, eyes and boards count for in how crowded their room is. */
+const faceWeight = 3525.68;
+
+/** How many times life size the painted face is, how high its middle stands in its own metres, and how far back it sits. */
+const painted = { giant: 34, up: 0.044, back: -0.1 };
+
+/** The greasepaint a place on the face still wears: a smile drawn over the scream, black round the eyes and in its mouth, a red nose. */
+const greasepaint = ([x, y, z]: Vec3): 'clownRed' | 'fairSoot' | 'clownWhite' => {
+    const out = Math.abs(x);
+    const round = ((x - 0.005) / 0.035) ** 2 + ((y + 0.006) / 0.062) ** 2;
+    if (round < 1.06 && z > -0.075) return 'fairSoot';
+
+    if (z < 0.004) return 'clownWhite';
+
+    if (Math.abs(out - 0.034) / 0.017 + Math.abs(y - 0.122) / 0.05 < 1) return 'fairSoot';
+
+    if (out < 0.019 && y > 0.072 && y < 0.101 && z > 0.034) return 'clownRed';
+
+    // The corners of the smile run up over the cheekbones and thin out.
+    const along = (y - 0.025) / 0.085;
+    const smile = along > 0 && along < 1 && Math.abs(out - 0.041 - 0.03 * Math.sqrt(along)) < 0.013 * (1.15 - along);
+    return round < 1.9 || smile ? 'clownRed' : 'clownWhite';
 };
 
-/** The clown's eyes under arched brows, tufts of `hair` over its ears; lit, the pupils glow red and slowly pulse. */
-const drawEyes = (context: ChunkContext, front: FaceFront, hair: MaterialKey, lights: FairLights): void => {
+/** The painted face, its paint in patches with ragged edges, over the doorway of its mouth. */
+const drawPaintedFace = ({ mesh }: ChunkContext): void => {
+    const { giant, up, back } = painted;
+    const face = (): SculptedMesh => inPlanes(meshSolid(screamingFace(), 0.004), planeSize);
+    mesh.withFrame(
+        { position: [0, back], turns: 0, pose: { scale: giant } },
+        () => {
+            for (const paint of ['clownWhite', 'clownRed', 'fairSoot'] as const)
+                mesh.faceted(paint, `paintedFace:${paint}`, () => parted(face(), (at) => greasepaint(at) === paint)[0]);
+        },
+        up * giant,
+    );
+};
+
+/** A few long teeth left in the top of its mouth, and its eyes at the back of their sockets; lit, they glow and pulse. */
+const drawTeethAndEyes = (context: ChunkContext, lights: FairLights): void => {
     const { mesh, random } = context;
-    const pupils: Vec3[] = [];
-    for (const side of [-1, 1]) {
-        const [x, y] = [side * 1.15, 6.25];
-        const z = front(x, y);
-        mesh.ellipsoid('plasticWhite', [x, y, z], [0.6, 0.75, 0.25], [0, 1, 0], 0, 12);
-        mesh.tube('fairSoot', [x - 0.55, y + 0.95, z - 0.1], [x + 0.55, y + 1.15 - side * 0.1, z - 0.15], 0.07, 5);
-        pupils.push([x + random.range(-0.1, 0.1), y - 0.1, z + 0.22]);
-        for (let tuft = 0; tuft < 3; tuft++)
-            mesh.sphere(hair, [side * (2.9 + tuft * 0.25), 6.4 - tuft * 0.7, -1.6], 0.75 - tuft * 0.1, 10);
+    const { giant, up, back } = painted;
+    for (let tooth = -2; tooth <= 2; tooth++) {
+        const long = random.range(0.35, 0.6);
+        const top = 3.45 - tooth ** 2 * 0.13;
+        mesh.orientedBox(
+            'fairBone',
+            [0.15 + tooth * 0.36, top - long / 2, 0.72],
+            [0.31, long, 0.13],
+            [0.12, 0, tooth * -0.05],
+        );
     }
+    const pupils = [-1, 1].map(
+        (side): Vec3 => [side * 0.034 * giant + random.range(-0.1, 0.1), (0.122 + up) * giant, 0.016 * giant + back],
+    );
     const draw = (slot: SlotInput) => {
-        for (const pupil of pupils) mesh.ellipsoid(slot, pupil, [0.22, 0.3, 0.1], [0, 1, 0], 0, 8);
+        for (const pupil of pupils) mesh.ellipsoid(slot, pupil, [0.13, 0.13, 0.1], [0, 1, 0], 0, 8);
     };
-    if (lights === 'dark') draw('fairSoot');
-    else {
-        const behavior = { kind: 'pulse', periodSeconds: 3.4, minimum: 0.35 } as const;
-        addGlow(context, 'signalRed', { behavior, lightPosition: [0, 6.2, 1.4], candela: 2 }, draw);
+    if (lights === 'dark') {
+        draw('fairBone');
+        return;
+    }
+    const behavior = { kind: 'pulse', periodSeconds: 3.4, minimum: 0.35 } as const;
+    addGlow(context, 'signalRed', { behavior, lightPosition: [0, 6.2, 1.4], candela: 2 }, draw);
+};
+
+/** Striped boards standing out behind the face like the rays of a sun, long and short in turn, leaning by `lean`. */
+const drawSunburst = ({ mesh }: ChunkContext, stripe: FairStripe, lean: number): void => {
+    const rays = 17;
+    for (let ray = 0; ray < rays; ray++) {
+        const angle = -0.32 + ((Math.PI + 0.64) * ray) / (rays - 1) + lean * 0.25;
+        const reach = ray % 2 ? 4.9 : 4.1;
+        const [x, y] = [Math.cos(angle) * reach * 0.8, 5.4 + Math.sin(angle) * reach * 1.12];
+        mesh.orientedBox(
+            stripe[ray % 2],
+            [x, y, -1.3 - (ray % 2) * 0.06],
+            [1.05, reach * 0.8, 0.05],
+            [0, 0, angle - Math.PI / 2],
+        );
     }
 };
 
 /**
- * A clown's head as big as a house, faced +z, its mouth the doorway into a short black throat: a white face,
- * a red nose, a grin of red lips round the doorway and teeth over it, tufts of hair at its sides and a
- * striped hat. Lit, a ring of bulbs frames the head and the eyes glow red.
+ * A face as tall as a house, faced +z, its mouth the doorway into a short black throat. Whoever it was is screaming, and
+ * somebody has painted a clown over them: white all over, a red smile dragged up across the cheeks, black round the eyes.
+ * Striped boards stand out behind it like a sun's rays. Lit, a ring of bulbs frames it and something glows red far back in
+ * its sockets.
  */
-export const addClownHead = (
+export const addPaintedFace = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { stripe: FairStripe; lights: FairLights },
+    { stripe, lights }: { stripe: FairStripe; lights: FairLights },
 ): void =>
-    context.withFrame(placement, () => {
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
-        const [paint, trim] = options.stripe;
-        const face: Vec3 = [0, 5.6, -1.6];
-        const [rx, ry, rz] = [3, 2.8, 1.8];
-        const front: FaceFront = (x, y) =>
-            face[2] + rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2 - ((y - face[1]) / ry) ** 2));
-        mesh.ellipsoid('clownWhite', face, [rx, ry, rz], [0, 1, 0], 0, 20);
-        // The cheeks either side of the mouth, down to the ground, rouged.
-        for (const side of [-1, 1]) {
-            mesh.ellipsoid('clownWhite', [side * 2.25, 1.9, -0.9], [1.1, 2, 1.4], [0, 1, 0], 0, 12);
-            mesh.ellipsoid('clownRed', [side * 1.9, 3.3, front(1.9, 3.3) - 0.15], [0.5, 0.35, 0.2], [0, 1, 0], 0, 10);
-            context.addCircleCollider([side * 2.25, -0.9], 1.15);
-        }
-        drawThroat(context);
-        drawGrin(context);
-        mesh.sphere('clownRed', [0, 5.1, front(0, 5.1) + 0.2], 0.55, 14);
-        drawEyes(context, front, trim, options.lights);
-        // The hat, cocked to one side, with a pompom.
-        mesh.withFrame({ position: [0.4, -1.6], turns: 0, pose: { roll: random.range(-0.25, 0.25) } }, () => {
-            mesh.cylinder(paint, [0, 0], 1.1, [8.2, 10.4], { topRadius: 0.06, segments: 12 });
-            mesh.cylinder(trim, [0, 0], 1.18, [8.15, 8.45], { segments: 12 });
-            mesh.sphere(trim, [0, 10.55, 0], 0.28, 10);
+        mesh.weighing(faceWeight, () => {
+            drawPaintedFace(context);
+            drawTeethAndEyes(context, lights);
+            drawSunburst(context, stripe, random.range(-0.25, 0.25));
         });
-        const frame = arcPoints([0, 5.6, -0.9], [3.45, 3.3], [-0.2, Math.PI + 0.2], 22);
-        bulbFringe(context, frame, 0.05, options.lights, [0, 3.6, 1.6], 5);
+        drawThroat(context);
+        for (const side of [-1, 1]) context.addCircleCollider([side * 2.25, -0.65], 1.15);
+        const frame = arcPoints([0, 5.4, -1], [3.7, 5.3], [-0.2, Math.PI + 0.2], 22);
+        bulbFringe(context, frame, 0.05, lights, [0, 3.6, 1.6], 5);
     });
 
 /** One sideshow banner centred at `[x, y]`: canvas painted with a figure, one head or two, eyes too many. */

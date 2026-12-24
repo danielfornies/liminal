@@ -42,8 +42,12 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 
 **A scan can also be cut and painted.** `sculpt/cuts.ts` cuts any sculpted mesh along planes, parts it by where its
 triangles lie, and lays a strip of it over itself, so a saddle cloth or a strap follows the body it is on. The
-carousel horses (`props/carouselHorse.ts`) are the scanned rearing horse cut from its plinth and tipped forward into
-a leap. They draw its coarse surface on a ride and its fine one alone on a pole.
+leaping horse (`props/leapingHorse.ts`) is the scanned rearing horse cut from its plinth and tipped forward. The
+carousels draw its coarse surface on a ride and its fine one alone on a pole, and the rocking horse sets it on bows.
+
+**A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the classroom
+skeleton (`props/modelSkeleton.ts`), the scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are
+solids meshed once and drawn wherever they are wanted.
 
 ## Rules for building
 
@@ -103,6 +107,8 @@ a leap. They draw its coarse surface on a ride and its fine one alone on a pole.
 - **Read `mesh.layoutTriangles` to thin out a crowded room**, never the triangles drawn. It counts a room as
   drawn at detail 1 and leaves out what `withDetail` draws, so the oddities, art, dressing and things left
   behind a room gets are the same at every quality, and finer parts never crowd them out.
+- **Give a prop a finer shape inside `mesh.weighing(triangles, draw)`**, with the triangles it had before. The room
+  then thins out as it always did, and nothing else in it moves.
 - **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.

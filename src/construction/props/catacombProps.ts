@@ -5,6 +5,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawHumanSkull } from './skulls';
 
 /** A candle's flame is the only light a gallery of the dead is given, and most have burned out. */
 const flame = { kind: 'fire' } as const;
@@ -83,41 +84,15 @@ const drawRunWax = (context: ChunkContext, feet: readonly Vec3[], height: number
     }
 };
 
-/** A skull at `at`, turned by `yaw` and tipped `tilt` forwards: cranium, jaw, and two dark sockets. */
-export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale = 1, tilt = 0): void => {
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const at = (dx: number, dy: number, dz: number): Vec3 => [
-        x + (dx * cos + dz * sin) * scale,
-        y + dy * scale,
-        z + (-dx * sin + dz * cos) * scale,
-    ];
-    const lean: Vec3 = [Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)];
-    mesh.ellipsoid('bone', at(0, 0.1, 0), [0.075 * scale, 0.085 * scale, 0.09 * scale], lean, yaw, 6);
-    mesh.ellipsoid('bone', at(0, 0.035, 0.04), [0.05 * scale, 0.035 * scale, 0.05 * scale], [0, 1, 0], yaw, 5);
-    for (const side of [-1, 1])
-        mesh.ellipsoid(
-            'inkBlack',
-            at(side * 0.035, 0.105, 0.075),
-            [0.018 * scale, 0.02 * scale, 0.012 * scale],
-            [0, 1, 0],
-            yaw,
-            4,
-        );
-
-    if (!mesh.showsFineParts) return;
-
-    mesh.withoutHolding(() => {
-        mesh.orientedBox('inkBlack', at(0, 0.072, 0.087), [0.014 * scale, 0.022 * scale, 0.012 * scale], [0, yaw, 0]);
-        mesh.orientedBox('inkBlack', at(0, 0.032, 0.0885), [0.05 * scale, 0.004 * scale, 0.006 * scale], [0, yaw, 0]);
-        for (const tooth of [-0.018, -0.006, 0.006, 0.018])
-            mesh.orientedBox(
-                'bone',
-                at(tooth, 0.036, 0.0885),
-                [0.009 * scale, 0.018 * scale, 0.008 * scale],
-                [0, yaw, 0],
-            );
-    });
-};
+/** A skull at `at`, turned by `yaw` and tipped `tilt` forwards, hollow-eyed, its jaw still on. */
+export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale = 1, tilt = 0): void =>
+    mesh.weighing(98.765, () =>
+        mesh.withFrame(
+            { position: [x, z], turns: 0, pose: { yaw, pitch: tilt, scale } },
+            () => drawHumanSkull(mesh, 'bone'),
+            y,
+        ),
+    );
 
 /** A long bone from `from` to `to`, knuckled at both ends. */
 export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void => {

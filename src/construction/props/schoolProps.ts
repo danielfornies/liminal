@@ -850,30 +850,6 @@ export const addLabBench = (context: ChunkContext, placement: PropPlacement, len
         context.withDetail('lab bench', () => drawLabFittings(context, half));
     });
 
-/** A teaching model of a human skeleton hung from a stand on castors: skull, ribs, spine, pelvis and limbs of cream plastic. */
-export const addModelSkeleton = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const bone = 'grandIvory';
-        for (const angle of [0.6, 2.2, 3.8, 5.4])
-            mesh.tube('metalDark', [0, 0.08, 0], [Math.cos(angle) * 0.3, 0.04, Math.sin(angle) * 0.3], 0.015, 4);
-        mesh.tube('metalDark', [0, 0.08, 0], [0, 1.8, -0.1], 0.012, 5);
-        mesh.tube('metalDark', [0, 1.8, -0.1], [0, 1.8, 0], 0.01, 4);
-        mesh.tube(bone, [0, 0.95, 0], [0, 1.5, 0], 0.02, 5);
-        for (let rib = 0; rib < 5; rib++)
-            mesh.torus(bone, [0, 1.52 - rib * 0.06, 0.02], 0.1 - Math.abs(rib - 1.5) * 0.008, 0.007, { axis: 'y' });
-        mesh.ellipsoid(bone, [0, 0.9, 0], [0.11, 0.06, 0.07]);
-        mesh.sphere(bone, [0, 1.68, 0.01], 0.09, 8);
-        mesh.box(bone, [-0.05, 1.58, 0.03], [0.05, 1.62, 0.09]);
-        for (const side of [-1, 1] as const) {
-            mesh.tube(bone, [side * 0.14, 1.5, 0], [side * 0.2, 1.05, 0.04], 0.014, 4);
-            mesh.tube(bone, [side * 0.2, 1.05, 0.04], [side * 0.16, 0.8, 0.1], 0.012, 4);
-            mesh.tube(bone, [side * 0.07, 0.88, 0], [side * 0.09, 0.45, 0.02], 0.02, 5);
-            mesh.tube(bone, [side * 0.09, 0.45, 0.02], [side * 0.09, 0.1, 0.0], 0.016, 5);
-        }
-        context.addCircleCollider([0, 0], 0.32, { top: 1.9 });
-    });
-
 /** A low children's bookshelf `length` wide and chest-high, books face-out in bright covers and a box of picture books on top. */
 export const addLowShelf = (context: ChunkContext, placement: PropPlacement, length = 1.4): void =>
     context.withFrame(placement, () =>

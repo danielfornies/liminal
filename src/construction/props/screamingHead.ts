@@ -27,7 +27,8 @@ const chin = -0.115;
 /** How it is turned up towards the roof, in radians. */
 const thrownBack = 0.32;
 
-const screamingFace = (): Solid => {
+/** The face life size, screaming, its lips at a level just above the origin and its brow to +z. */
+export const screamingFace = (): Solid => {
     const mask = scanSolid('goethe');
     const dragged: Solid = {
         bounds: [
@@ -58,7 +59,7 @@ const screamingFace = (): Solid => {
 export type Expression = 'asleep' | 'screaming';
 
 /** How broad the planes of the face are: great ones over the skull and the jaw, small ones where the pain is. */
-const planeSize = (x: number, y: number, z: number): number =>
+export const planeSize = (x: number, y: number, z: number): number =>
     z > 0 && Math.abs(x) < 0.064 && y > 0.045 && y < 0.162 ? 0.0105 : y < 0.045 && z > 0 ? 0.015 : 0.03;
 
 /** The curve of its horn, life size, with how thick the horn is at each step. */

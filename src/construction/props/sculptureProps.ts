@@ -44,6 +44,7 @@ import {
     figureHeight,
     figureOutfit,
 } from './figures';
+import { drawLeapingHorse } from './leapingHorse';
 import { drawMannered, localOutfit, mannerFor, type StatueManner, settledIn } from './statueManners';
 import { drawTurnedFigure, turnedStatueAt } from './turnedFigures';
 
@@ -1428,42 +1429,48 @@ export const addAbstractForm = (
         }
     });
 
-/** What a rocking horse is painted and fitted with: eyes, a mane down the neck, stirrups, hoofs and rocker pegs. */
-const drawHorseDetail = (context: ChunkContext, { droop, saddle }: { droop: number; saddle: MaterialKey }): void => {
-    const { mesh } = context;
-    for (const x of [-0.17, 0.17]) mesh.sphere('darkPaint', [x * 0.3, 0.9 - droop, 0.42], 0.014, 5);
-    for (let tuft = 0; tuft < 5; tuft++)
-        mesh.ellipsoid(
-            'rubber',
-            [0, 0.68 + tuft * 0.04 - droop * (tuft / 5), 0.2 + tuft * 0.04],
-            [0.012, 0.05, 0.02],
-            [0, 1, -0.5],
-            0,
-            5,
+/** Where a rocking horse's hooves stand over its rockers, in the cast horse's own metres: forward, up and to its left. */
+const rockingHooves: readonly Vec3[] = [
+    [-0.37, -0.83, 0.12],
+    [-0.48, -0.73, -0.155],
+    [0.5, -0.64, -0.175],
+    [0.66, -0.58, 0.08],
+];
+
+/** Bow rockers under the leaping horse, in its own metres: how far they bend, how deep they lie and how far apart. */
+const rocker = { radius: 1.75, foot: -1, middle: 0.02, apart: 0.2 };
+
+/** The two rockers, the slats across them, and the block each hoof is pegged to. */
+const drawRockers = (mesh: MeshBatcher, material: MaterialKey): void => {
+    const { radius, foot, middle, apart } = rocker;
+    const heightAt = (x: number): number => foot + radius - Math.sqrt(radius ** 2 - (x - middle) ** 2);
+    const [from, to, pieces] = [-0.86, 0.92, 9];
+    for (const z of [-apart, apart])
+        for (let piece = 0; piece < pieces; piece++) {
+            const [a, b] = [piece, piece + 1].map((step) => from + ((to - from) * step) / pieces);
+            const lean = Math.atan2(heightAt(b) - heightAt(a), b - a);
+            mesh.orientedBox(
+                material,
+                [(a + b) / 2, (heightAt(a) + heightAt(b)) / 2 + 0.035, z],
+                [Math.hypot(b - a, heightAt(b) - heightAt(a)) + 0.012, 0.07, 0.035],
+                [0, 0, lean],
+            );
+        }
+    for (const [x, y, z] of rockingHooves) {
+        const slat = heightAt(x) + 0.085;
+        mesh.orientedBox(
+            material,
+            [x, slat, 0],
+            [0.08, 0.03, apart * 2 + 0.06],
+            [0, 0, Math.asin((x - middle) / radius)],
         );
-    for (const [x, z] of [
-        [-0.1, -0.28],
-        [0.1, -0.28],
-        [-0.1, 0.28],
-        [0.1, 0.28],
-    ] as Vec2[])
-        mesh.cylinder('darkPaint', [x * 0.8, z * 0.75], 0.036, [0.42, 0.48], { segments: 6 });
-    for (const side of [-1, 1]) {
-        mesh.tube('rubber', [side * 0.13, 0.66, 0], [side * 0.15, 0.5, 0.02], 0.004, 3);
-        mesh.torus('metalDark', [side * 0.15, 0.48, 0.02], 0.025, 0.004, { axis: 'x' });
+        if (y - slat > 0.03) mesh.taperedTube(material, [x, slat, z], [x, y + 0.02, z], [0.03, 0.022], 6);
     }
-    context.withDetail(
-        'horsePegs',
-        () => {
-            for (const x of [-0.17, 0.17])
-                for (const z of [-0.3, 0.3]) mesh.sphere('brass', [x * 1.1, 0.065, z], 0.012, 4);
-            mesh.box(saddle, [-0.14, 0.64, -0.13], [0.14, 0.66, -0.1]);
-        },
-        true,
-    );
+    for (const x of [from + 0.05, to - 0.05])
+        mesh.tube(material, [x, heightAt(x) + 0.035, -apart], [x, heightAt(x) + 0.035, apart], 0.016, 6);
 };
 
-/** A rocking horse on curved rockers, its head at +z. */
+/** A rocking horse on bow rockers, caught mid-leap, its head at +z. */
 export const addRockingHorse = (
     context: ChunkContext,
     placement: PropPlacement,
@@ -1473,42 +1480,32 @@ export const addRockingHorse = (
         const { mesh, random } = context;
         const saddle = random.pick(['velvet', 'fabricDark', 'fabric', 'damask'] as const);
         const size = random.range(0.85, 1.12);
-        const droop = random.range(-0.05, 0.08);
+        const flipped = random.range(-0.05, 0.08) > 0.015;
         const tail = random.chance(0.75);
         const bridle = random.chance(0.5);
         const rocked = random.chance(0.4) ? random.range(-0.08, 0.08) : 0;
-        mesh.withFrame(
-            { position: [0, 0], turns: 0, pose: { scale: size, pitch: rocked } },
-            () => {
-                for (const x of [-0.17, 0.17])
-                    mesh.torus(material, [x, 1.15, 0], 1.12, 0.022, {
-                        axis: 'x',
-                        arc: 0.85,
-                        turn: -Math.PI / 2 - 0.425,
-                    });
-                for (const z of [-0.3, 0.3]) mesh.box(material, [-0.18, 0.05, z - 0.02], [0.18, 0.08, z + 0.02]);
-                for (const [x, z] of [
-                    [-0.1, -0.28],
-                    [0.1, -0.28],
-                    [-0.1, 0.28],
-                    [0.1, 0.28],
-                ] as Vec2[])
-                    mesh.taperedTube(material, [x, 0.08, z], [x * 0.8, 0.48, z * 0.75], [0.025, 0.035], 6);
-                mesh.ellipsoid(material, [0, 0.56, 0], [0.13, 0.12, 0.34], [0, 1, 0], 0, 12);
-                mesh.taperedTube(material, [0, 0.6, 0.26], [0, 0.85 - droop, 0.36], [0.07, 0.055], 8);
-                mesh.ellipsoid(material, [0, 0.88 - droop, 0.44], [0.055, 0.06, 0.13], [0, 1, 0], 0, 8);
-                if (bridle) {
-                    mesh.torus('rubber', [0, 0.88 - droop, 0.46], 0.058, 0.007, { axis: 'z' });
-                    mesh.tube('rubber', [0, 0.92 - droop, 0.4], [0, 0.7, 0.2], 0.006, 4);
-                }
-                for (const x of [-0.03, 0.03])
-                    mesh.ellipsoid(material, [x, 0.97, 0.36], [0.012, 0.04, 0.02], [0, 1, -0.2], 0, 5);
-                mesh.box('rubber', [-0.012, 0.66, 0.2], [0.012, 0.94, 0.34]);
-                if (tail) mesh.taperedTube('rubber', [0, 0.58, -0.32], [0, 0.35, -0.42], [0.04, 0.015], 6);
-                mesh.roundedBox(saddle, [-0.13, 0.66, -0.12], [0.13, 0.7, 0.1], 0.015, 1);
-                drawHorseDetail(context, { droop, saddle });
-            },
-            0,
+        mesh.weighing(1412.43 + (tail ? 23.71 : 0) + (bridle ? 135.4 : 0), () =>
+            mesh.withFrame(
+                { position: [0, 0], turns: 0, pose: { yaw: -Math.PI / 2, roll: rocked, scale: size * 0.66 } },
+                () => {
+                    drawRockers(mesh, material);
+                    drawLeapingHorse(
+                        mesh,
+                        {
+                            coat: material,
+                            mane: 'rubber',
+                            hooves: 'darkPaint',
+                            cloth: saddle,
+                            girth: 'rubber',
+                            seat: 'rubber',
+                            ...(tail && { tail: 'rubber' }),
+                            ...(bridle && { bridle: 'rubber' }),
+                        },
+                        { flipped },
+                    );
+                },
+                size * 0.66,
+            ),
         );
         context.addBoxCollider({ x0: -0.22 * size, z0: -0.55 * size, x1: 0.22 * size, z1: 0.6 * size });
     });

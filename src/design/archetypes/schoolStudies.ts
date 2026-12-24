@@ -1,4 +1,5 @@
 import { addBookcase } from '../../construction/props/homeProps';
+import { addModelSkeleton } from '../../construction/props/modelSkeleton';
 import { addDesk, addRoundTable } from '../../construction/props/officeProps';
 import {
     addChildTable,
@@ -6,7 +7,6 @@ import {
     addFumeCupboard,
     addLabBench,
     addLowShelf,
-    addModelSkeleton,
     addPlayRug,
     addSchoolCupboard,
     addStudyCarrel,

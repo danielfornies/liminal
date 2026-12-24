@@ -5,7 +5,9 @@ import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addLeafClump, addLimb, addLump, type Foliage, trunkFoot, wanderingPath } from '../elements/nature';
 import { addPaintedDoor, addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawCrow } from './frozenBeasts';
 import type { WireAnchors } from './outdoorProps';
+import { drawScarecrowCoat, drawScarecrowHat, drawScarecrowSack, stitchedMouth } from './scarecrow';
 
 /**
  * What a farm leaves on open ground: hay in ricks and bales, scarecrows, a bus stop where no bus comes, a
@@ -223,14 +225,13 @@ export const addHayBales = (context: ChunkContext, placement: PropPlacement): vo
 const scarecrowHead = (context: ChunkContext, y: number): 'sack' | 'pumpkin' | 'bucket' | 'bare' => {
     const { mesh, random } = context;
     const head = random.weighted({ sack: 3, pumpkin: 1.5, bucket: 1, bare: 0.6 });
-    if (head === 'sack') mesh.ellipsoid('linen', [0, y + 0.14, 0], [0.13, 0.16, 0.13], [0, 1, 0], 0, 8);
+    if (head === 'sack') mesh.weighing(72.428, () => drawScarecrowSack(mesh, y));
     else if (head === 'pumpkin') mesh.ellipsoid('pumpkin', [0, y + 0.14, 0], [0.19, 0.15, 0.19], [0, 1, 0], 0, 8);
     else if (head === 'bucket')
         mesh.cylinder('metalRust', [0, 0], 0.14, [y, y + 0.28], { topRadius: 0.17, segments: 10 });
     else mesh.tube('deadwood', [0, y, 0], [0, y + 0.1, 0], 0.03, 5);
     if (head !== 'bucket' && random.chance(0.75)) {
-        mesh.cylinder('deadwood', [0, 0], 0.3, [y + 0.27, y + 0.29], { segments: 12 });
-        mesh.cylinder('deadwood', [0, 0], 0.15, [y + 0.28, y + 0.46], { topRadius: 0.13, segments: 10 });
+        mesh.weighing(88.888, () => drawScarecrowHat(mesh, 'deadwood', y + 0.25, head === 'pumpkin' ? -0.16 : 0.12));
     }
     return head;
 };
@@ -242,23 +243,20 @@ const addScarecrowFittings = (
 ): void => {
     const { mesh } = context;
     if (head === 'sack' || head === 'pumpkin') {
-        const front = head === 'sack' ? 0.12 : 0.17;
+        const front = head === 'sack' ? 0.112 : 0.17;
         for (const x of [-0.045, 0.045])
-            mesh.ellipsoid('darkPaint', [x, shoulders + 0.19, front], [0.022, 0.012, 0.022], [0, 0, 1], 0, 5);
-        for (let stitch = -2; stitch <= 2; stitch++)
-            mesh.box(
-                'darkPaint',
-                [stitch * 0.025 - 0.004, shoulders + 0.08 + Math.abs(stitch) * 0.006, front - 0.01],
-                [stitch * 0.025 + 0.004, shoulders + 0.11 + Math.abs(stitch) * 0.006, front + 0.005],
-            );
+            mesh.ellipsoid('darkPaint', [x, shoulders + 0.185, front - 0.008], [0.024, 0.017, 0.012], [0, 1, 0], 0, 5);
+        mesh.weighing(60, () => {
+            for (const [from, to] of stitchedMouth(shoulders + 0.095, front)) mesh.box('darkPaint', from, to);
+        });
     }
     for (const y of [-0.12, -0.22, -0.32])
-        mesh.tube('brass', [0, shoulders + y, 0.123], [0, shoulders + y, 0.133], 0.013, 5, true);
-    mesh.box('rope', [-0.205, shoulders - 0.46, -0.125], [0.205, shoulders - 0.42, 0.125]);
+        mesh.tube('brass', [0, shoulders + y, 0.095], [0, shoulders + y, 0.115], 0.013, 5, true);
+    mesh.weighing(44, () => mesh.ellipsoid('rope', [0, shoulders - 0.44, 0], [0.128, 0.02, 0.1], [0, 1, 0], 0, 10));
     mesh.box(
         coat === 'fabricDark' ? 'tartan' : 'fabricDark',
-        [0.03, shoulders - 0.42, 0.121],
-        [0.17, shoulders - 0.28, 0.126],
+        [0.02, shoulders - 0.36, 0.085],
+        [0.1, shoulders - 0.27, 0.104],
     );
     context.withDetail(
         'strawCollar',
@@ -297,13 +295,6 @@ export const addScarecrow = (context: ChunkContext, placement: PropPlacement): v
         for (const side of arms) {
             const tip: Vec3 = [side * 0.8, shoulders - droop * (side > 0 ? 1 : 0.4), 0];
             mesh.tube('deadwood', [0, shoulders - 0.02, 0], tip, 0.03, 5);
-            mesh.roundedBox(
-                coat,
-                [Math.min(0, side * 0.7) - 0.02, shoulders - 0.2, -0.08],
-                [Math.max(0, side * 0.7) + 0.02, shoulders - 0.02, 0.08],
-                0.03,
-                1,
-            );
             for (let wisp = 0; wisp < 4; wisp++)
                 mesh.tube(
                     'hay',
@@ -317,11 +308,18 @@ export const addScarecrow = (context: ChunkContext, placement: PropPlacement): v
                     3,
                 );
         }
-        mesh.roundedBox(coat, [-0.2, shoulders - 0.62, -0.12], [0.2, shoulders, 0.12], 0.05, 1);
+        const sleeves = arms.map((side) => ({ side, lean: Math.atan((droop * (side > 0 ? 1 : 0.4)) / 0.8) }));
+        mesh.weighing(108 * (1 + arms.length), () => drawScarecrowCoat(mesh, coat, shoulders, sleeves));
         const head = scarecrowHead(context, shoulders);
         addScarecrowFittings(context, { head, shoulders, coat });
         if (random.chance(0.25))
-            mesh.ellipsoid('rubber', [0.74, shoulders + 0.08, 0], [0.07, 0.06, 0.1], [0, 1, 0], 0, 6);
+            mesh.weighing(35.116, () =>
+                mesh.withFrame(
+                    { position: [0.58, 0.005], turns: 0, pose: { yaw: droop > 0.17 ? 0.7 : -2.3 } },
+                    () => drawCrow(mesh, 'perched'),
+                    shoulders + 0.008 - droop * 0.72,
+                ),
+            );
         context.addCircleCollider([0, 0], 0.15);
     });
 

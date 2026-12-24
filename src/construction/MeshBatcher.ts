@@ -412,6 +412,15 @@ export class MeshBatcher {
         }
     }
 
+    /**
+     * Draws `draw`, which counts as `triangles` in {@link layoutTriangles} however many it has. A prop drawn afresh
+     * weighs what it did before, so no room thins out anything else on its account.
+     */
+    weighing(triangles: number, draw: () => void): void {
+        this.withoutHolding(draw);
+        this.hold(triangles);
+    }
+
     /** Draws `draw`, whose triangles grow with the detail to the power `growth` (see {@link growth}). */
     private growing(growth: number, draw: () => void): void {
         const previous = this.growth;
@@ -957,16 +966,10 @@ export class MeshBatcher {
 
     /**
      * Triangles as `make` has them at any detail, such as a sculpture made of flat planes, remembered under `name` as
-     * {@link sculpture} is. They count in {@link layoutTriangles} as `weight` triangles, or as many as they are.
+     * {@link sculpture} is.
      */
-    faceted(input: SlotInput, name: string, make: () => SculptedMesh, weight?: number): void {
-        const draw = (): void => this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
-        if (weight === undefined) {
-            draw();
-            return;
-        }
-        this.withoutHolding(draw);
-        this.hold(weight);
+    faceted(input: SlotInput, name: string, make: () => SculptedMesh): void {
+        this.appendShape(input, sculptedGeometry(name, make), identity, 'planar');
     }
 
     /**
