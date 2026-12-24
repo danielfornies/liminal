@@ -1,3 +1,4 @@
+import { valueNoise } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, Side } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
@@ -5,6 +6,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { bayConfig, hasWave, layBays, standoffAt } from '../coastBays';
 import { coastConfig, coastLand, waterlineOf } from '../coastLand';
+import { coastRoadConfig, roadSoil } from '../coastRoads';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
 import { worldConfig } from '../worldConfig';
@@ -91,6 +93,29 @@ describe('the coast', () => {
             expect(soils.size).toBeGreaterThan(1);
         },
     );
+
+    test('a road runs along the top of the beach by the streets and the snow, level enough to drive, and nowhere else', () => {
+        const { out, over, dips, half } = coastRoadConfig;
+        const offshore = waterlineOf(coastConfig.backshore, 0) + out;
+        const places = Array.from({ length: 1500 }, (_, index) => index * 2);
+        for (const style of shoreStyles) {
+            const paved = places.filter((x) => roadSoil(style, { x, z: 40, out }) !== undefined);
+            const share = paved.length / places.length;
+            if (style !== 'city' && style !== 'ice') {
+                expect(share).toBe(0);
+                continue;
+            }
+
+            expect(share).toBeGreaterThan(0.8);
+            expect(share).toBeLessThan(1);
+            const whole = paved.filter((x) => valueNoise(x / 37, 40 / 37, 5211) < 0.6);
+            for (const x of whole) {
+                const height = coastLand(3, { offshore, wild: 0, level: 0, shores: [[style, 1]] }, [x, 40]);
+                expect(Math.abs(height - over)).toBeLessThanOrEqual(dips + 0.01);
+            }
+        }
+        expect(roadSoil('city', { x: 0, z: 40, out: out + half + 0.1 })).toBeUndefined();
+    });
 
     test.each(seeds)('seed %i: the sea takes nothing of the walk, and is one level within a bay', (seed) => {
         const layout = new WorldLayout(seed, emptySave());

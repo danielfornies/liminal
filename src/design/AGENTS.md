@@ -20,6 +20,7 @@ the save, physics, doors and unease.
 | `fairPlan.ts` | The halls standing in the fairs: which fair holds which, their shapes and where each stands |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
+| `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -298,6 +299,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     floor out alike, so keep it a function of the point alone, and draw nothing.
   - Keep it so it can be walked: `tests/coast.test.ts` goes down every shore a stride at a time.
   - The ground is drawn in cells half a metre wide, so a shape or a soil narrower than a metre comes out as teeth.
+- **A coast road** runs along the top of the beach by the streets and by the snow (`coastRoads.ts`), round every bend of
+  the bay, and breaks off where the sea has had it. The land is cut and banked for it at a fixed distance back from
+  the waterline, so every chunk lays the same road. `coastRoadConfig.surfaces` says which shores have one.
 - **What is rooted in the bed** stands where the floor says (`archetypes/seaGround.ts`): stumps, headstones at the heads
   of their mounds, piles down the scour, the paint on the road, stones where it is stony.
 - **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore. Near things are stone,

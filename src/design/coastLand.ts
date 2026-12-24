@@ -2,6 +2,7 @@ import { clamp, lerp, smoothstep } from '../shared/math';
 import { valueNoise } from '../shared/random';
 import type { CoastGround } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { roadCut } from './coastRoads';
 import { bedLift, type ShoreShares, sharesOf } from './seaFloors';
 import { worldConfig } from './worldConfig';
 
@@ -83,7 +84,8 @@ export const coastLand = (natural: number, { offshore, wild, level, shores }: Co
         out < 0
             ? level + crest * smoothstep(0, beach, -out)
             : level - deep + rolling + bedLift(shores, { x, z, out, deep });
-    return lerp(land, shore, smoothstep(bends, waterline - beach, offshore));
+    const ground = lerp(land, shore, smoothstep(bends, waterline - beach, offshore));
+    return out < 0 ? roadCut(ground, level, shores, { x, z, out }) : ground;
 };
 
 /** Points of the lattice along each side of a chunk's {@link CoastGround}, which reaches a chunk past it all round. */

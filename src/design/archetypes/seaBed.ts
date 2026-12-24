@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import { layCoastRoad } from './coastRoad';
 import { depthAt } from './seaGround';
 import { addLastThing, layWildBed, strewSeaThings } from './seaThings';
 
@@ -22,7 +23,10 @@ const seaBeach: Archetype = {
     weight: 1,
     relief: 0.3,
     offshore: [never, 2],
-    build: (context) => strewSeaThings(context, context.random.integer(3, 7)),
+    build: (context) => {
+        const left = context.random.integer(3, 7);
+        strewSeaThings(context, layCoastRoad(context) ? left - 2 : left);
+    },
 };
 
 /** Where the waves break: water to the knees, then over the head. */

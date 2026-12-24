@@ -82,6 +82,18 @@ export const seaMaterials = {
         patches: { cover: 0.34, meters: 1.4, amount: 0.6, color: '#3a3d2a' },
         footstep: 'concrete',
     },
+    /** The coast road, sand blown over it in drifts. */
+    coastAsphalt: {
+        kind: 'standard',
+        ...laidAt([3.1, 3.1], (meters) =>
+            photoGroundTexture({ seed: 12221, color: hex('#2e2f32'), meters, ground: 'asphalt', contrast: 1.1 }),
+        ),
+        patches: { cover: 0.16, meters: 2.6, amount: 0.4, color: '#6d6552' },
+        puddles: true,
+        // The wind off the sea keeps it all but clear.
+        snow: 'thin',
+        footstep: 'concrete',
+    },
     /** Flagstones under the sea, mud in their joints and weed on their faces. */
     drownedPaving: {
         kind: 'standard',

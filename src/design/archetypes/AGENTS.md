@@ -618,6 +618,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
+  - By the streets and the snow the beach has the coast road over it (`coastRoad.ts`): its worn lines, a car left on it now
+    and then, a rusted railing and mostly dead lamps by the city, leaning poles by the snow. It draws from a stream of its
+    own, and the tide leaves less on a beach under it.
   - Every room first gets what is rooted in its shore's floor (`layShoreBed` in `seaGround.ts`, one entry a shore), then
     whatever of the reefs and kelp forests runs through it (`layWildBed`): both go on from room to room, with bare bed
     between.
