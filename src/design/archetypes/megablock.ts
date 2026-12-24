@@ -226,7 +226,7 @@ const plazaFixtures = (context: ChunkContext): void => {
  * soaring from the corners, one wearing an advert that fills most of its face, a drained fountain with a dead
  * tree at its heart, benches round it facing the rain, and light columns glowing over the wet stone.
  */
-const blockPlaza: Archetype = {
+export const blockPlaza: Archetype = {
     zone: 'megablock',
     label: 'Block plaza',
     weight: 2.5,

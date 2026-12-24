@@ -204,7 +204,7 @@ export const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
 };
 
 /** Patches of glow moss on the rock, between `heights` up: the only light that grows here. */
-const mossOn = (context: ChunkContext, cave: Cave, count: number, heights: Vec2): void => {
+export const mossOn = (context: ChunkContext, cave: Cave, count: number, heights: Vec2): void => {
     for (const { position, normal } of cave.wallSpots(count, heights))
         addMossPatch(
             context,
@@ -410,7 +410,7 @@ export const scree = (context: ChunkContext, cave: Cave, count: number): void =>
  * What every cave is left with once its rock is hung: a lamp at each of its mouths, `floods` floodlights
  * round `hub` aimed at the rock, and `stones` of scree at the foot of the walls.
  */
-const lightTheWay = (
+export const lightTheWay = (
     context: ChunkContext,
     cave: Cave,
     { trails, hub, floods, stones }: { trails: readonly Trail[]; hub: Vec2; floods: number; stones: number },

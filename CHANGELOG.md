@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 20:10
+
+And six more:
+
+- in the thermal halls, a wave of tiles taller than a house, risen out of the floor and stopped as it broke, with room to walk along under its curl;
+- in the forest, a grand carpeted staircase standing alone among the trees, going up to an armchair;
+- in the streets, a road that bends up off the ground and over on itself, its cars still parked and its lamps still lit;
+- in the megablocks, carp made of light, longer than buses, swimming over a plaza;
+- in the caves, the bones of something longer than a train;
+- in the catacombs, a table laid for supper, with somebody under a sheet in every chair but one.
+
 ## 24 December 2026, 19:20
 
 Six more places each hide a great room:

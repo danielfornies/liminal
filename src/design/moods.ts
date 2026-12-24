@@ -193,6 +193,7 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'tiledWave',
             'colossusFeet',
             'aquarium',
             'chessHall',
@@ -225,6 +226,9 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'hologramCarp',
+            'stairInTheWoods',
+            'foldedStreet',
             'umbrellaRoof',
             'wedgedCarriage',
             'planetarium',
@@ -350,6 +354,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'leviathan',
             'underTheBath',
             'watchedOffice',
             'passionHall',
@@ -386,6 +391,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'lateSupper',
             'greatFanShaft',
             'infantsClassroom',
             'scienceLab',
