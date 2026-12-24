@@ -173,50 +173,56 @@ export const addSteppingStones = (context: ChunkContext, from: Vec2, to: Vec2): 
     );
 };
 
-/** A boardwalk of grey planks on posts from `from` to `to`, `width` wide, a handrail along one side now and then. */
+/**
+ * A boardwalk of grey planks on posts from `from` to `to`, `width` wide, following the ground up and down and
+ * leaning with it, a handrail along one side now and then.
+ */
 export const addBoardwalk = (context: ChunkContext, from: Vec2, to: Vec2, width = 1.1): void => {
     const { mesh, random } = context;
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
     const [nx, nz] = [-uz, ux];
     const rail = random.chance(0.4) ? random.pick([-1, 1]) : 0;
+    const across = width / 2 - 0.05;
+    const edgeOf = ([x, z]: Vec2, side: number): Vec2 => [x + nx * side * across, z + nz * side * across];
     const steps = Math.round(length / 0.16);
     for (let step = 0; step < steps; step++) {
         if (random.chance(0.03)) continue;
 
         const t = (step + 0.5) / steps;
         const centre: Vec2 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-        const y = Math.max(0, context.groundHeight(centre)) + 0.09;
+        const [left, right] = [-1, 1].map((side) => context.groundHeight(edgeOf(centre, side)));
         mesh.orientedBox(
             'plankOld',
-            [centre[0], y, centre[1]],
-            [0.14, 0.04, width],
-            [0, -Math.atan2(uz, ux) + random.range(-0.03, 0.03), 0],
+            [centre[0], (left + right) / 2 + 0.09, centre[1]],
+            [width, 0.04, 0.14],
+            [0, Math.atan2(-ux, -uz) + random.range(-0.03, 0.03), Math.atan2(right - left, across * 2)],
         );
     }
     for (let post = 0; post * 1.6 <= length; post++) {
         const centre: Vec2 = [from[0] + ux * post * 1.6, from[1] + uz * post * 1.6];
-        const y = Math.max(0, context.groundHeight(centre));
         for (const side of [-1, 1]) {
-            const [x, z] = [centre[0] + nx * side * (width / 2 - 0.05), centre[1] + nz * side * (width / 2 - 0.05)];
-            mesh.cylinder('deadwood', [x, z], 0.05, [y - 0.4, y + 0.09 + (rail === side ? 0.9 : 0)], { segments: 5 });
-            if (rail === side && post > 0) {
-                const [px, pz] = [x - ux * 1.6, z - uz * 1.6];
-                mesh.tube('deadwood', [px, y + 0.9, pz], [x, y + 0.9, z], 0.025, 4);
-                mesh.tube('deadwood', [px, y + 0.5, pz], [x, y + 0.5, z], 0.02, 4);
-            }
-            mesh.cylinder(
-                'deadwood',
-                [x, z],
-                0.056,
-                [y + 0.09 + (rail === side ? 0.9 : 0), y + 0.1 + (rail === side ? 0.92 : 0.02)],
-                { segments: 5, topRadius: 0.035 },
-            );
-            if (post > 0) {
-                const [px, pz] = [x - ux * 1.6, z - uz * 1.6];
-                const below = Math.max(0, context.groundHeight([px, pz]));
-                mesh.tube('deadwood', [px, below + 0.04, pz], [x, y + 0.04, z], 0.03, 5);
-            }
+            const [x, z] = edgeOf(centre, side);
+            const y = context.groundHeight([x, z]);
+            const top = y + 0.09 + (rail === side ? 0.9 : 0);
+            mesh.cylinder('deadwood', [x, z], 0.05, [y - 0.4, top], { segments: 5 });
+            mesh.cylinder('deadwood', [x, z], 0.056, [top, top + (rail === side ? 0.03 : 0.01)], {
+                segments: 5,
+                topRadius: 0.035,
+            });
+            if (post === 0) continue;
+
+            const [px, pz] = [x - ux * 1.6, z - uz * 1.6];
+            const before = context.groundHeight([px, pz]);
+            const heights = rail === side ? [0.9, 0.5, 0.04] : [0.04];
+            for (const height of heights)
+                mesh.tube(
+                    'deadwood',
+                    [px, before + height, pz],
+                    [x, y + height, z],
+                    height > 0.8 ? 0.025 : height > 0.1 ? 0.02 : 0.03,
+                    height > 0.1 ? 4 : 5,
+                );
         }
     }
 };

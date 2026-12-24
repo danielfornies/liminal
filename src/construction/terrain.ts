@@ -7,6 +7,13 @@ import { hash, valueNoise } from '../shared/random';
 import type { GroundInfo, Soils } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 
+/** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
+export type FlatArea = {
+    rect: Rect;
+    /** What stood by, on ground that stays as it was `held` metres round it and is level again at `freed`. */
+    standing: readonly { at: Vec2; held: number; freed: number }[];
+};
+
 /**
  * What shapes one chunk's open ground. The ground is one surface over the world (the land's relief,
  * settling to the floors of built places at their openings, with dunes on top), so neighbouring chunks
@@ -21,7 +28,7 @@ export type TerrainShape = {
     /** World height of the chunk's floor plane: local heights are measured from it. */
     elevation: number;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
-    flatAreas: readonly Rect[];
+    flatAreas: readonly FlatArea[];
     /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
     relief?: Relief;
 };
@@ -54,6 +61,29 @@ export const duneNoise = (x: number, z: number, seed: number): number => {
     const ripple = 0.5 + 0.5 * valueNoise(x * 0.35, z * 0.35, seed + 2);
     return Math.min(1, 0.55 * swell + 0.4 * crest ** 3 + 0.05 * ripple);
 };
+
+/** How far round a thing the ground it stands on is held, and how far on from there it has come level. */
+const standing = { held: 1.2, easing: 1.6 } as const;
+
+/**
+ * `rect` levelled among things already standing at `stood`: each keeps the ground under it, so none is left
+ * hanging in the air or buried, as far as leaves `rect` itself level.
+ */
+export const levelledAmong = (rect: Rect, stood: readonly Vec2[]): FlatArea => ({
+    rect,
+    standing: stood.flatMap((at) => {
+        const distance = distanceOutside(rect, at);
+        if (distance <= 0 || distance > flattenMeters + standing.held + standing.easing) return [];
+
+        return [
+            {
+                at,
+                held: Math.min(standing.held, distance * 0.5),
+                freed: Math.min(standing.held + standing.easing, distance),
+            },
+        ];
+    }),
+});
 
 const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
@@ -175,10 +205,16 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
     if (!shape.flatAreas.length) return height;
 
     const size = worldConfig.chunkSize;
-    const flattened = shape.flatAreas.reduce(
-        (factor, rect) => factor * smoothstep(0, flattenMeters, distanceOutside(rect, point)),
-        1,
-    );
+    const flattened = shape.flatAreas.reduce((factor, area) => {
+        const level = 1 - smoothstep(0, flattenMeters, distanceOutside(area.rect, point));
+        if (level <= 0) return factor;
+
+        const free = area.standing.reduce(
+            (least, { at, held, freed }) => Math.min(least, smoothstep(held, freed, Math.hypot(x - at[0], z - at[1]))),
+            1,
+        );
+        return factor * (1 - level * free);
+    }, 1);
     const border = Math.min(x, z, size - x, size - z);
     return height * (1 - (1 - flattened) * smoothstep(0, borderMeters, border));
 };

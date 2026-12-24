@@ -177,10 +177,16 @@ const restStop = (context: ChunkContext, trails: Trail[]): void => {
 
     const turns = turnsToward([toward[0] - position[0], toward[1] - position[1]]);
     if (random.chance(0.35)) {
-        if (placement.claim(rectAround(position, 1.5), { borderMargin: 0.4 }))
-            addPicnicTable(context, { position, turns, pose: askew(random, 0.1) });
-    } else if (placement.claim(rectAround(position, 1.1), { borderMargin: 0.4 }))
-        addParkBench(context, { position, turns, pose: askew(random, 0.1) }, random.range(1.4, 2));
+        if (!placement.claim(rectAround(position, 1.5), { borderMargin: 0.4 })) return;
+
+        context.flatten(rectAround(position, 1.1));
+        addPicnicTable(context, { position, turns, pose: askew(random, 0.1) });
+        return;
+    }
+    if (!placement.claim(rectAround(position, 1.1), { borderMargin: 0.4 })) return;
+
+    context.flatten(rectAround(position, 0.8));
+    addParkBench(context, { position, turns, pose: askew(random, 0.1) }, random.range(1.4, 2));
 };
 
 /**

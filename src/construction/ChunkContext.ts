@@ -38,7 +38,14 @@ import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
-import { groundHeight, type Relief, type TerrainShape, worldGroundHeight } from './terrain';
+import {
+    type FlatArea,
+    groundHeight,
+    levelledAmong,
+    type Relief,
+    type TerrainShape,
+    worldGroundHeight,
+} from './terrain';
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
 
@@ -327,7 +334,9 @@ export class ChunkContext {
      */
     readonly lesserSights: Sight[] = [];
 
-    private readonly flatAreas: Rect[] = [];
+    private readonly flatAreas: FlatArea[] = [];
+    /** Where props have been set down on the open ground so far. */
+    private readonly stoodAt: Vec2[] = [];
     /**
      * Where daylight comes into the room so far, in chunk coordinates, and how far round it the room is lit
      * by it: skylights, sunbeams, glazing lit from behind (see {@link addNaturalLight}).
@@ -650,9 +659,52 @@ export class ChunkContext {
         this.terrain = { ...this.terrain, relief };
     }
 
-    /** Keeps the ground level with the floor plane over `rect`, so pools and ruins sit on it. */
+    /**
+     * Keeps the ground level with the floor plane over `rect`, so pools and ruins sit on it. Whatever already
+     * stands beside it keeps the ground it stands on.
+     */
     flatten(rect: Rect): void {
-        this.flatAreas.push(rect);
+        this.flatAreas.push(levelledAmong(rect, this.stoodAt));
+    }
+
+    /**
+     * How far the open ground at a point of the current frame lies above the frame's floor, or below it: 0 on a
+     * built floor, and in a frame that does not stand on the ground.
+     */
+    groundInFrame([x, z]: Vec2): number {
+        if (!this.terrain.ground) return 0;
+
+        const [ox, oy, oz] = this.mesh.toChunk([0, 0, 0]);
+        if (Math.abs(oy - this.standingHeight([ox, oz])) > 0.5) return 0;
+
+        const [cx, , cz] = this.mesh.toChunk([x, 0, z]);
+        return this.mesh.fromChunk([cx, this.standingHeight([cx, cz]), cz])[1];
+    }
+
+    /** The lowest the ground lies within `radius` of a point of the current frame, and never above its floor. */
+    lowestGround(radius: number, [x, z]: Vec2 = [0, 0]): number {
+        if (!this.terrain.ground) return 0;
+
+        const around = Array.from({ length: 8 }, (_, index) => {
+            const angle = (index / 8) * Math.PI * 2;
+            return this.groundInFrame([x + Math.cos(angle) * radius, z + Math.sin(angle) * radius]);
+        });
+        return Math.min(0, ...around);
+    }
+
+    /** `placement` for a thing `length` long lying along its own x, tipped to lie along the slope of the ground. */
+    lyingOnGround(placement: PropPlacement, length: number): PropPlacement {
+        if (!this.terrain.ground || this.mesh.isInFrame || placement.elevation !== undefined) return placement;
+
+        const [x, z] = placement.position;
+        const yaw = (placement.turns * Math.PI) / 2 + (placement.pose?.yaw ?? 0);
+        const [dx, dz] = [(Math.cos(yaw) * length) / 2, (-Math.sin(yaw) * length) / 2];
+        const [start, end] = [this.standingHeight([x - dx, z - dz]), this.standingHeight([x + dx, z + dz])];
+        return {
+            ...placement,
+            elevation: Math.min(this.standingHeight([x, z]), (start + end) / 2),
+            pose: { ...placement.pose, roll: (placement.pose?.roll ?? 0) + Math.atan2(end - start, length) },
+        };
     }
 
     /** Low platforms built so far, which whatever is set down on them stands on (see {@link standOn}). */
@@ -704,6 +756,7 @@ export class ChunkContext {
      */
     withFrame(placement: PropPlacement, draw: () => void): void {
         const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.standingHeight(placement.position));
+        if (this.terrain.ground && !this.mesh.isInFrame) this.stoodAt.push(placement.position);
         const decay = this.mesh.isInFrame ? undefined : this.decayOf(placement, elevation);
         if (!decay) {
             this.mesh.withFrame(placement, draw, elevation);

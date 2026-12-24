@@ -379,6 +379,7 @@ const familyVault: Archetype = {
         const middle = size / 2;
         const pitHalf = 3;
         const pit: Rect = { x0: middle - pitHalf, z0: middle - pitHalf, x1: middle + pitHalf, z1: middle + pitHalf };
+        context.flatten(expandRect(pit, 5));
         // Every trail ends at the pit, so each breaches the house wall and meets the others round the rim.
         const trails = layTrails(context, [middle, middle], 0.95);
         const frame = axisFrame('x');
@@ -437,7 +438,6 @@ const familyVault: Archetype = {
                 gaps: [wellStairEntry(pit, firstWall, stairWidth)],
             },
         );
-        context.flatten(expandRect(pit, 5));
         const lantern: Vec2 = [pit.x0 - 0.7, pit.z1 + 0.7];
         if (placement.claim(rectAround(lantern, 0.3), { borderMargin: 0.2 }))
             addGraveLantern(context, { position: lantern, turns: 0 }, random.chance(0.75));

@@ -363,10 +363,11 @@ export const addYew = (
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const { height } = options;
+        const foot = context.lowestGround(0.6);
         if (options.kind === 'cone') {
             mesh.lathe(
                 'yewHedge',
-                [0, 0, 0],
+                [0, foot, 0],
                 [
                     [0.01, 0.05],
                     [0.62, 0.1],
@@ -392,7 +393,7 @@ export const addYew = (
                 const radius = 0.62 - tier * 0.14;
                 mesh.lathe(
                     'yewHedge',
-                    [0, y0, 0],
+                    [0, foot + y0, 0],
                     [
                         [0.01, 0.0],
                         [radius, 0.06],
@@ -422,7 +423,7 @@ export const addYew = (
             context,
             'bark',
             [
-                [0, 0, 0],
+                [0, context.lowestGround(girth * 1.5), 0],
                 [0.05, height * 0.25, 0.03],
                 [-0.05, height * 0.55, -0.02],
                 [0, height * 0.75, 0],

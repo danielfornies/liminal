@@ -426,6 +426,13 @@ export const addLimb = (
         mesh.geometry(material, geometry, identity, 'planar');
     });
 
+/** Where a trunk `radius` thick at its foot starts, `depth` under the lowest of the ground it stands on. */
+export const trunkFoot = (context: ChunkContext, radius: number, depth = 0.3): Vec3 => [
+    0,
+    context.lowestGround(radius) - depth,
+    0,
+];
+
 /**
  * Points for a limb that sets off along `from`→`toward` and bends as it goes: each step turns a little off
  * the last, and `rise` lifts it towards the light (or lets it droop, below zero).

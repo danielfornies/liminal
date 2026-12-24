@@ -328,8 +328,10 @@ const scorchedHillside: Archetype = {
         }
         if (random.chance(0.5)) {
             const from = frame.point(12.5, random.range(3, 13));
-            context.flatten(rectAround(from, 1.6));
-            addLavaCracks(context, from, 1.3);
+            if (context.placement.isFree(rectAround(from, 1.6))) {
+                context.flatten(rectAround(from, 1.6));
+                addLavaCracks(context, from, 1.3);
+            }
         }
         for (let tuft = 0; tuft < 90; tuft++) {
             const point = frame.point(random.range(5, 13), random.range(0.4, 15.6));

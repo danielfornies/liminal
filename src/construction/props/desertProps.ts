@@ -2,7 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
-import { addLimb, wanderingPath } from '../elements/nature';
+import { addLimb, trunkFoot, wanderingPath } from '../elements/nature';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { wayAlong } from '../elements/wayOn';
 
@@ -92,7 +92,7 @@ export const addPalm = (context: ChunkContext, placement: PropPlacement, height 
         const { mesh, random } = context;
         const lean: Vec2 = [random.range(-0.9, 0.9), random.range(-0.9, 0.9)];
         const top: Vec3 = [lean[0], height, lean[1]];
-        const trunk = wanderingPath(context, [0, -0.2, 0], top, { steps: 3, wander: 0.04 });
+        const trunk = wanderingPath(context, trunkFoot(context, 0.33, 0.2), top, { steps: 3, wander: 0.04 });
         addLimb(context, 'bark', trunk, { radii: [0.22, 0.13], flare: 0.5, gnarl: 0.05, sides: 8, rings: 8 });
         const fronds = random.integer(8, 12);
         for (let frond = 0; frond < fronds; frond++) {

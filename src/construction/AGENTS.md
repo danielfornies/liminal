@@ -48,6 +48,14 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 - **Draw a figure that faces someone through `context.turnToWayIn`.** In a turned room it turns the figure
   about its own middle to the way in (`design/turnedAway.ts`), inside its frame, so plinths and colliders stay.
   The figures of a turned hall are in `props/turnedFigures.ts`.
+- **Stand things in the ground, not over it.** Open land falls away as steeply as one in one. A frame rests at the
+  height of the ground under its middle alone, so whatever is wide, long or rooted asks for the ground round it:
+  - a trunk starts from `trunkFoot` (`elements/nature.ts`), under the lowest ground it stands on, and its roots
+    follow `context.groundInFrame`;
+  - a thing lying down takes `context.lyingOnGround`, which tips it along the slope;
+  - a thing with a flat base, such as a bench, levels its floor first (`context.flatten`). What already stands
+    beside a levelled patch keeps the ground under it (`levelledAmong` in `terrain.ts`), but nothing inside it
+    does, so level only free floor.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
 - **Root what bends in the wind.** `mesh.rooted(root, height, draw)` draws a tree that leans and rocks as one of that

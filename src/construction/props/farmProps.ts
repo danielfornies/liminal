@@ -2,7 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
-import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
+import { addLeafClump, addLimb, addLump, type Foliage, trunkFoot, wanderingPath } from '../elements/nature';
 import type { WireAnchors } from './outdoorProps';
 
 /**
@@ -777,13 +777,18 @@ export const addFruitTree = (context: ChunkContext, placement: PropPlacement, ki
         const { mesh, random } = context;
         const height = random.range(2.2, 3.2);
         const fork: Vec3 = [random.range(-0.15, 0.15), height * 0.5, random.range(-0.15, 0.15)];
-        addLimb(context, 'bark', wanderingPath(context, [0, -0.2, 0], fork, { steps: 2, wander: 0.08 }), {
-            radii: [0.17, 0.11],
-            flare: 0.4,
-            gnarl: 0.18,
-            sides: 7,
-            rings: 4,
-        });
+        addLimb(
+            context,
+            'bark',
+            wanderingPath(context, trunkFoot(context, 0.24, 0.2), fork, { steps: 2, wander: 0.08 }),
+            {
+                radii: [0.17, 0.11],
+                flare: 0.4,
+                gnarl: 0.18,
+                sides: 7,
+                rings: 4,
+            },
+        );
         const [leaf, fruit]: [Foliage, MaterialKey] =
             kind === 'pear'
                 ? ['foliageOlive', 'fruitYellow']

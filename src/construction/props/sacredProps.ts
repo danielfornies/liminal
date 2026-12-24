@@ -610,7 +610,7 @@ export const addBlossomTree = (
         context,
         'spireGoldDeep',
         [
-            [x, 0, z],
+            [x, context.lowestGround(0.42, [x, z]), z],
             [x + 0.1, height * 0.5, z],
             [x, height * 0.8, z],
         ],

@@ -3,14 +3,19 @@ import { rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { assembleChunk } from '../buildChunk';
 import { ChunkContext } from '../ChunkContext';
 import { MeshBatcher } from '../MeshBatcher';
+import { addBoardwalk } from '../props/woodlandProps';
 import { buildGround } from '../shell';
 import { groundHeight } from '../terrain';
 
 /** Rooms that cut holes in ground that does not always lie level with their floor plane. */
 const cutting: ArchetypeId[] = ['stepwell', 'streamCrossing', 'ropeGorge', 'drainedPool', 'bog'];
 const cellMeters = 0.5;
+
+/** Rooms that level ground after things are set down beside it. */
+const levelling: ArchetypeId[] = ['scorchedHillside', 'ancientGrove', 'fairyRing', 'boulderField', 'familyVault'];
 
 const onLine = (value: number) => Math.abs(value / cellMeters - Math.round(value / cellMeters)) < 1e-6;
 
@@ -56,6 +61,52 @@ describe('open ground', () => {
                     const [a, b] = [groundHeight(terrain, from), groundHeight(terrain, to)];
                     expect(positions[k + 1]).toBeCloseTo(a + (b - a) * t, 3);
                 }
+            }
+        }
+    });
+
+    test.each(levelling)('in %s, nothing is left hanging when the ground beside it is levelled', (id) => {
+        const stood: { at: Vec2; height: number }[] = [];
+        const { withFrame } = ChunkContext.prototype;
+        const spy = vi.spyOn(ChunkContext.prototype, 'withFrame').mockImplementation(function (
+            this: ChunkContext,
+            placement,
+            draw,
+        ) {
+            if (!this.mesh.isInFrame && placement.elevation === undefined)
+                stood.push({ at: placement.position, height: this.groundHeight(placement.position) });
+            withFrame.call(this, placement, draw);
+        });
+        try {
+            const layout = new WorldLayout(41, emptySave(), { zone: archetypes[id].zone, archetype: id });
+            let checked = 0;
+            for (let index = 0; index < 4; index++) {
+                stood.length = 0;
+                const context = assembleChunk(layout.commitInfo({ x: 3 + index * 3, z: -5 + index }));
+                checked += stood.length;
+                for (const { at, height } of stood)
+                    expect(Math.abs(context.groundHeight(at) - height)).toBeLessThan(0.15);
+            }
+            expect(checked).toBeGreaterThan(0);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('a boardwalk stands in the ground and lies along it, uphill and down', () => {
+        const layout = new WorldLayout(41, emptySave(), { zone: 'forest', archetype: 'bog' });
+        for (let index = 0; index < 6; index++) {
+            const context = new ChunkContext(layout.commitInfo({ x: 3 + index * 2, z: -5 }));
+            addBoardwalk(context, [2, 3], [13, 12]);
+            for (const { slot, positions } of context.mesh.entries()) {
+                const above = Array.from({ length: positions.length / 3 }, (_, k) => {
+                    const [x, y, z] = positions.slice(k * 3, k * 3 + 3);
+                    return y - context.groundHeight([x, z]);
+                });
+                if (slot.material === 'plankOld') {
+                    expect(Math.min(...above)).toBeGreaterThan(-0.1);
+                    expect(Math.max(...above)).toBeLessThan(0.3);
+                } else expect(Math.min(...above)).toBeLessThan(-0.3);
             }
         }
     });

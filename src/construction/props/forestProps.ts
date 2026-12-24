@@ -10,6 +10,7 @@ import {
     addLump,
     addSkirt,
     type Foliage,
+    trunkFoot,
     wanderingPath,
 } from '../elements/nature';
 
@@ -38,16 +39,15 @@ const addRoots = (context: ChunkContext, girth: number, material: MaterialKey): 
         const angle = start + (root / count) * Math.PI * 2 + random.range(-0.35, 0.35);
         const reach = girth * random.range(2, 3.2);
         const bend = angle + random.range(-0.3, 0.3);
-        addLimb(
-            context,
-            material,
-            [
-                around(angle, girth * 0.25, girth * 1.1),
-                around(angle, girth * 1.05, girth * random.range(0.35, 0.55)),
-                around(bend, reach, -0.15),
-            ],
-            { radii: [girth * 0.5, girth * 0.08], sides: 5, rings: 4, gnarl: 0.15 },
-        );
+        const [knee, tip] = [around(angle, girth * 1.05, girth * random.range(0.35, 0.55)), around(bend, reach, -0.15)];
+        // Over uneven ground each root climbs or drops with it, so its tip always goes into the earth.
+        for (const point of [knee, tip]) point[1] += context.groundInFrame([point[0], point[2]]);
+        addLimb(context, material, [around(angle, girth * 0.25, girth * 1.1), knee, tip], {
+            radii: [girth * 0.5, girth * 0.08],
+            sides: 5,
+            rings: 4,
+            gnarl: 0.15,
+        });
     }
 };
 
@@ -262,7 +262,7 @@ const drawBroadleaf = (context: ChunkContext, { height, girth, bare }: TreeOptio
     const { random } = context;
     const fork: Vec3 = [random.range(-0.35, 0.35), height * random.range(0.45, 0.6), random.range(-0.35, 0.35)];
     const bark: MaterialKey = random.chance(0.85) ? 'bark' : 'deadwood';
-    const trunk = wanderingPath(context, [0, -0.3, 0], fork, { steps: 3, wander: 0.07 });
+    const trunk = wanderingPath(context, trunkFoot(context, girth * 1.4), fork, { steps: 3, wander: 0.07 });
     addLimb(context, bark, trunk, {
         radii: [girth, girth * 0.62],
         flare: 0.4,
@@ -325,7 +325,11 @@ const drawConifer = (context: ChunkContext, { height, girth, bare }: TreeOptions
     addLimb(
         context,
         wood,
-        [[0, -0.3, 0], kink, ...wanderingPath(context, kink, top, { steps: 3, wander: 0.015 }).slice(1)],
+        [
+            trunkFoot(context, girth * 1.3),
+            kink,
+            ...wanderingPath(context, kink, top, { steps: 3, wander: 0.015 }).slice(1),
+        ],
         {
             radii: [girth, 0.025],
             flare: 0.3,
@@ -375,7 +379,10 @@ const drawDead = (context: ChunkContext, { height, girth }: TreeOptions): void =
     const { random } = context;
     const top = height * random.range(0.45, 0.8);
     const lean: Vec2 = [random.range(-0.5, 0.5), random.range(-0.5, 0.5)];
-    const trunk = wanderingPath(context, [0, -0.3, 0], [lean[0], top, lean[1]], { steps: 3, wander: 0.09 });
+    const trunk = wanderingPath(context, trunkFoot(context, girth * 1.35), [lean[0], top, lean[1]], {
+        steps: 3,
+        wander: 0.09,
+    });
     addLimb(context, 'deadwood', trunk, {
         radii: [girth, girth * 0.5],
         flare: 0.35,
@@ -439,7 +446,10 @@ const drawBirch = (context: ChunkContext, { height, girth, bare }: TreeOptions, 
     const { mesh, random } = context;
     const lean: Vec2 = [random.range(-0.3, 0.3), random.range(-0.3, 0.3)];
     const top = height * random.range(0.8, 0.95);
-    const trunk = wanderingPath(context, [0, -0.3, 0], [lean[0], top, lean[1]], { steps: 3, wander: 0.025 });
+    const trunk = wanderingPath(context, trunkFoot(context, girth * 0.85), [lean[0], top, lean[1]], {
+        steps: 3,
+        wander: 0.025,
+    });
     addLimb(context, 'birchWall', trunk, {
         radii: [girth * 0.7, girth * 0.2],
         flare: 0.2,
@@ -544,13 +554,18 @@ const addStrandCurtain = (context: ChunkContext, from: Vec3, length: number): vo
 const drawWillow = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
     const { random } = context;
     const fork: Vec3 = [random.range(-0.3, 0.3), height * 0.32, random.range(-0.3, 0.3)];
-    addLimb(context, 'bark', wanderingPath(context, [0, -0.3, 0], fork, { steps: 2, wander: 0.1 }), {
-        radii: [girth * 1.1, girth * 0.8],
-        flare: 0.5,
-        gnarl: 0.16,
-        sides: 8,
-        rings: 6,
-    });
+    addLimb(
+        context,
+        'bark',
+        wanderingPath(context, trunkFoot(context, girth * 1.65), fork, { steps: 2, wander: 0.1 }),
+        {
+            radii: [girth * 1.1, girth * 0.8],
+            flare: 0.5,
+            gnarl: 0.16,
+            sides: 8,
+            rings: 6,
+        },
+    );
     addRoots(context, girth * 1.1, 'bark');
     const leafage: Leafage = { bark: 'bark', ...(bare ? {} : { leaves: 'foliageOlive' as const }) };
     const limbs = random.integer(4, 6);
@@ -589,13 +604,18 @@ const drawWillow = (context: ChunkContext, { height, girth, bare }: TreeOptions)
 const drawAncient = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
     const { mesh, random } = context;
     const fork: Vec3 = [random.range(-0.2, 0.2), height * 0.34, random.range(-0.2, 0.2)];
-    addLimb(context, 'bark', wanderingPath(context, [0, -0.3, 0], fork, { steps: 3, wander: 0.04 }), {
-        radii: [girth * 1.5, girth * 1.1],
-        flare: 0.7,
-        gnarl: 0.2,
-        sides: 10,
-        rings: 6,
-    });
+    addLimb(
+        context,
+        'bark',
+        wanderingPath(context, trunkFoot(context, girth * 2.55), fork, { steps: 3, wander: 0.04 }),
+        {
+            radii: [girth * 1.5, girth * 1.1],
+            flare: 0.7,
+            gnarl: 0.2,
+            sides: 10,
+            rings: 6,
+        },
+    );
     addRoots(context, girth * 1.6, 'bark');
     // The hollow: a dark mouth in the trunk at the height of a doorway.
     const mouth = random.range(0, Math.PI * 2);
@@ -909,7 +929,7 @@ const drawLogGrowths = (context: ChunkContext, half: number, girth: number, bow:
  * and now and then hollow, or squared off for a seat.
  */
 export const addFallenLog = (context: ChunkContext, placement: PropPlacement, length: number, girth = 0.3): void =>
-    addNatural(context, placement, 'lying', () => {
+    addNatural(context, context.lyingOnGround(placement, length), 'lying', () => {
         const { mesh, random } = context;
         const half = length / 2;
         const material: MaterialKey = random.chance(0.5) ? 'bark' : 'deadwood';
@@ -1047,14 +1067,19 @@ export const addStump = (context: ChunkContext, placement: PropPlacement, girth 
               : random.range(0.25, 0.6);
         // Only a snapped one leans: a saw cuts level, and its rings would sink into a tilted top.
         const top: Vec3 = snapped ? [random.range(-0.08, 0.08), height, random.range(-0.08, 0.08)] : [0, height, 0];
-        addLimb(context, 'bark', [[0, -0.2, 0], [top[0] * 0.4, height * 0.5, top[2] * 0.4], top], {
-            radii: [girth, girth * 0.92],
-            flare: 0.3,
-            gnarl: 0.05,
-            sides: 8,
-            rings: 4,
-            caps: { end: true },
-        });
+        addLimb(
+            context,
+            'bark',
+            [trunkFoot(context, girth * 1.3, 0.2), [top[0] * 0.4, height * 0.5, top[2] * 0.4], top],
+            {
+                radii: [girth, girth * 0.92],
+                flare: 0.3,
+                gnarl: 0.05,
+                sides: 8,
+                rings: 4,
+                caps: { end: true },
+            },
+        );
         drawStumpTop(context, kind, girth, height, top);
         addRoots(context, girth, 'bark');
         addStumpDetail(context, girth, height, kind);
