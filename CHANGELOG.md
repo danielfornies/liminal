@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 17:20
+
+- There is new music: "She Saw", heard in five parts. At its grandest it opens out over heaven, the palace and the canyon. A deep, warm swell rises in the amber halls and the winter, and its long fall drifts through streets and the abandoned park. What is left at the end, thin and far away, plays in the poolrooms. Its lowest drone, almost all bass, waits in caves, sewers and hell.
+- The second Artemis recording no longer plays. The third stays, and now also comes to the megablocks.
+
 ## 24 December 2026, 16:57
 
 Ten places that used to be mostly plain rooms now each hide one that is not. You may open an ordinary door and find:
