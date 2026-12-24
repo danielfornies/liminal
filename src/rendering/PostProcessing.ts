@@ -16,9 +16,9 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion } from './AmbientOcclusion';
 import { CloudSea } from './CloudSea';
-import { distanceBlur, softeningReach } from './DistanceBlur';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
+import { lensBlur } from './LensBlur';
 import type { QualityPreset } from './quality';
 import type { ScenePass } from './ShaderWarmer';
 
@@ -71,7 +71,7 @@ const glareOf = ({
 
 /**
  * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → the eye stopping down against glare → bloom → tone mapping → the
- * distance blurred → film grade (soft focus, fringes, distance haze, glow, fade, grain, dither).
+ * lens blurring what is out of focus → film grade (soft focus, fringes, glow, fade, grain, dither).
  *
  * The scene is drawn once, multisampled as the quality asks, and every pass after it reads its colour
  * and depth. Ambient occlusion is ground-truth occlusion at half resolution, from normals found from that
@@ -115,9 +115,8 @@ export class PostProcessing {
         const display = convertToTexture(
             renderOutput(vec4(adapted.rgb.add(glare.rgb), 1), this.renderer.toneMapping, SRGBColorSpace),
         );
-        const reach = softeningReach(this.eye.nearness);
-        const distant = distanceBlur(display, depth, this.camera, reach);
-        return filmGrade(display, depth, distant, reach, this.camera, this.grade);
+        const blurred = lensBlur(display, depth, this.camera, this.eye.nearness);
+        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, this.grade);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */

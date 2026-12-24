@@ -10,7 +10,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
-| `DistanceBlur.ts` | The far distance melting into a soft blur, which draws in behind whatever near thing the eyes rest on |
+| `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
@@ -54,7 +54,7 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
 5. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-6. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
+6. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -199,17 +199,25 @@ lit windows over it. Each chunk within two of the player's is seen once, from a 
 - it comes in over two seconds, once the light of its chunk is settled, and before it a surface mirrors three.js's studio. Looking-glasses have no
   texture to spare for it, and show their own capture.
 
-The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
-quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing
-near ever smears into the far. The film grade then mixes it in by depth. The sky stays sharp, so stars keep
-their points.
+What is out of focus blurs as through a lens (`LensBlur.ts`). Each point spreads into a disc, the wider the
+further it is out of focus, so a lamp far behind what you look at becomes a bright disc rather than a haze
+(`lensConfig`):
 
-Eyes resting on something near see what lies well past it blurred, the sky as well. The eye's one texel also
-eases towards how near the thing in the middle of the view is (`focusConfig` in `EyeAdaptation.ts`), and the same
-blur draws in towards the player by that much (`behindFocus` in `DistanceBlur.ts`):
+- the far distance is always a little soft, but for the sky, so the stars keep their points;
+- eyes resting on something near see what lies well past it blurred, the sky as well;
+- things close to the eye blur while it rests on something further off, and spread over the sharp things behind
+  them.
 
-- it adds no pass of its own, and leaves the view as it is for eyes on anything more than about 5 m off;
-- the eye looks past what fills little of the middle, such as a railing or a leaf, so a vista stays clear.
+The eye's one texel eases towards how near the thing in the middle of the view is (`focusConfig` in
+`EyeAdaptation.ts`). It looks past what fills little of the middle, such as a railing or a leaf, so a vista stays
+clear. Eyes on anything more than about 5 m off leave what is behind it as it is.
+
+The blur is gathered at a third of the view's width and height, in four passes, and costs about 0.3 ms a frame at
+1080p more than a plain blur of the distance would:
+
+- the film grade shows the blurred picture alone where a thing is out of focus, never mixed with the sharp one,
+  which would read as fog, and skips its own soft focus there;
+- every pixel of the view goes into the reduced one. Leave any out, and the smallest lamps flicker as you turn.
 
 The blur is nearly full by the rim of the built chunks, so a room built there, and the stand-in giving way
 to it, come in already soft rather than all at once. Past the built chunks, rough stand-ins carry the world

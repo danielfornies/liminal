@@ -44,7 +44,7 @@ import {
     Vector2,
 } from 'three/webgpu';
 import { nodeOf } from '../materials/nodes/nodeOf';
-import { viewDistanceOf } from './DistanceBlur';
+import { viewDistanceOf } from './LensBlur';
 
 /**
  * How corners and the feet of things darken. `radius` is how far, in metres, a surface looks for what closes it in,

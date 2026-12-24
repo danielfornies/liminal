@@ -36,7 +36,7 @@ import {
     type WebGPURenderer,
 } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
-import { viewDistanceOf } from './DistanceBlur';
+import { viewDistanceOf } from './LensBlur';
 
 /**
  * How the eye copes with glare and with the dark. Each place sets its own exposure; where the view is
@@ -65,7 +65,7 @@ export const eyeConfig = {
 
 /**
  * How the eye focuses. It rests on the nearest thing in a small disc in the middle of the view, `radius` of the
- * picture's height across each way, and what lies well past that blurs (`behindFocus` in `DistanceBlur.ts`). It
+ * picture's height across each way, and what lies well past that, or well before it, blurs (`LensBlur.ts`). It
  * looks past what fills little of the disc, such as a railing or a leaf, to the view behind.
  * It settles on something near less quickly than it lets go, so a pillar passed at a turn of the head hardly
  * stirs the view, and looking up from a thing clears the room at once.
