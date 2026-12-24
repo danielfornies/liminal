@@ -1,17 +1,16 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addBurntCabin, addCabin, type CabinState, cabinSize } from '../../construction/elements/cabin';
+import { addBurntCabin, type CabinState, cabinSize } from '../../construction/elements/cabin';
 import { addFrozenLake, addIceWindow } from '../../construction/elements/ice';
 import { addLimb, addLump, wanderingPath } from '../../construction/elements/nature';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addSnowdrift } from '../../construction/elements/snowpack';
 import { addBoughs, addFallenLog, addStones, addStump, addWaymarker } from '../../construction/props/forestProps';
+import { addCrow, addCutWolf, addKill, addWolfLeap, killHalf, leapHalf } from '../../construction/props/frozenBeasts';
 import { addFirePit } from '../../construction/props/hellProps';
 import { addSuitcases } from '../../construction/props/homeProps';
 import { addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
 import { addAnimalSkull } from '../../construction/props/rockProps';
 import {
-    addCarcass,
-    addCrow,
     addFishingHut,
     addFrozenBlock,
     addIceHole,
@@ -21,16 +20,15 @@ import {
     addSnowPerson,
     addSnowshoes,
     addWatchtower,
-    addWolf,
     frozenThings,
 } from '../../construction/props/winterProps';
 import { addForestTent, addReeds, addWoodpile } from '../../construction/props/woodlandProps';
-import { clamp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { besideTrail } from './forest';
 import { leaveLoneLight } from './loneLights';
+import { layRound, standCabin } from './openCabins';
 import { freeSpot, scatterTrees } from './openLand';
 import {
     anyWay,
@@ -165,7 +163,7 @@ const drifts = (context: ChunkContext, count: number): void => {
     }
 };
 
-/** Crows on the ground round `center`, as many as find room, all minding the same thing. */
+/** Stone crows on the ground round `center`, as many as find room, all minding the same thing. */
 const crowsRound = (context: ChunkContext, center: Vec2, count: number, reach: Vec2): void => {
     const { random, size } = context;
     for (let crow = 0; crow < count; crow++) {
@@ -188,12 +186,27 @@ const wolvesWatching = (context: ChunkContext, odds: number, most = 2): void => 
         if (!at) continue;
 
         const yaw = Math.atan2(size / 2 - at[0], size / 2 - at[1]) + random.range(-0.5, 0.5);
-        addWolf(
-            context,
-            { position: at, turns: 0, pose: { yaw } },
-            random.pick(['standing', 'standing', 'sitting', 'calling'] as const),
-        );
+        addCutWolf(context, { position: at, turns: 0, pose: { yaw } });
     }
+};
+
+/** A kill in the open at `center`, the ground under it laid level. */
+const killAt = (context: ChunkContext, center: Vec2, wolves: number): void => {
+    const floor = rectAround(center, killHalf);
+    context.placement.reserve(floor);
+    context.flatten(floor);
+    addKill(context, center, wolves);
+};
+
+/** A kill off the ways through, where there is room for one. */
+const killAside = (context: ChunkContext, wolves: number): boolean => {
+    let at: Vec2 | null = null;
+    for (let attempt = 0; attempt < 6 && !at; attempt++) at = freeSpot(context, killHalf - 0.3, killHalf + 0.1);
+    if (!at) return false;
+
+    context.flatten(rectAround(at, killHalf));
+    addKill(context, at, wolves);
+    return true;
 };
 
 const middleOf = ({ random, size }: ChunkContext, wander: number): Vec2 => [
@@ -201,7 +214,10 @@ const middleOf = ({ random, size }: ChunkContext, wander: number): Vec2 => [
     size / 2 + random.range(-wander, wander),
 ];
 
-/** A dead tree or two and nothing else: poles marking a way across, prints that stop, or one thing lit in all of it. */
+/**
+ * A dead tree or two and nothing else: poles marking a way across, prints that stop, one thing lit in all of it, a kill
+ * with its wolves round it, or one wolf leaping four times over.
+ */
 const snowfield: Archetype = {
     zone: 'winter',
     label: 'Snowfield',
@@ -209,7 +225,7 @@ const snowfield: Archetype = {
     build: (context) => {
         const { random, placement } = context;
         const hub = middleOf(context, 3);
-        const scene = random.weighted({ poles: 3, light: 1.6, chair: 1, camp: 1.4, nothing: 1.5 });
+        const scene = random.weighted({ poles: 3, light: 1.6, chair: 1, camp: 1.4, kill: 1.6, leap: 1, nothing: 1.2 });
         if (scene === 'light') context.flatten(rectAround(hub, 2.1));
         const trails = layTrails(context, hub, 0.8);
         placement.reserve(rectAround(hub, scene === 'light' ? 2.3 : 1.2));
@@ -238,6 +254,12 @@ const snowfield: Archetype = {
                     pose: askew(random, 0.2),
                 });
         }
+        const apart = scene === 'leap' ? freeSpot(context, leapHalf[1], leapHalf[1] + 0.3) : undefined;
+        if (apart) {
+            context.flatten(rectAround(apart, leapHalf[1]));
+            addWolfLeap(context, { position: apart, turns: 0, pose: { yaw: random.range(0, Math.PI * 2) } });
+        }
+        if (scene === 'kill') killAside(context, random.integer(3, 4));
         if (random.chance(0.6)) bootPrints(context, trails[0]);
         scatterTrees(context, {
             attempts: random.integer(3, 14),
@@ -261,6 +283,7 @@ const deadWood: Archetype = {
         const hub = middleOf(context, 3);
         const trails = layTrails(context, hub, 0.8);
         bootPrints(context, random.chance(0.4) ? trails[0] : undefined);
+        const killed = random.chance(0.4) && killAside(context, random.integer(2, 4));
         scatterTrees(context, {
             attempts: 85,
             kinds: { dead: 5, conifer: 0.5, birch: 0.6 },
@@ -269,8 +292,7 @@ const deadWood: Archetype = {
         });
         drifts(context, random.integer(1, 4));
         windfall(context, { rocks: random.integer(1, 4), wood: random.integer(3, 6), grass: random.integer(3, 9) });
-        if (random.chance(0.5)) crowsRound(context, hub, random.integer(3, 6), [0.4, 2.2]);
-        wolvesWatching(context, 0.25);
+        if (!killed) wolvesWatching(context, 0.35);
     },
 };
 
@@ -319,28 +341,9 @@ const trapperCabin: Archetype = {
     label: "Trapper's cabin",
     weight: 2.4,
     build: (context) => {
-        const { random, size, placement } = context;
-        const centre: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
-        const placed = { position: centre, turns: randomTurns(random) };
-        const footprint = footprintOf(placed, cabinSize);
-        context.flatten(expandRect(footprint, 1.3));
-        const ahead: Vec2 = [
-            [0, 1],
-            [1, 0],
-            [0, -1],
-            [-1, 0],
-        ][placed.turns] as Vec2;
-        const across: Vec2 = [ahead[1], -ahead[0]];
-        // The ways meet on the step before its door, which stands left of the middle of its front.
-        const step: Vec2 = [
-            centre[0] + ahead[0] * (cabinSize[1] / 2 + 1.5) - across[0] * 0.45,
-            centre[1] + ahead[1] * (cabinSize[1] / 2 + 1.5) - across[1] * 0.45,
-        ];
-        placement.reserve(expandRect(footprint, 0.4));
-        placement.reserve(rectAround(step, 1.1));
-        const trails = layRound(context, step, expandRect(footprint, 1.1));
+        const { random } = context;
         const state = random.weighted<CabinState>({ kept: 3, empty: 1.4, lost: 1.8 });
-        addCabin(context, placed, state);
+        const trails = standCabin(context, state);
         bootPrints(context, state === 'kept' ? trails[0] : undefined);
         for (const [radius, odds, draw] of [
             [1.3, 0.85, (at: Vec2) => addWoodpile(context, anyWay(random, at), random.range(1.6, 2.4))],
@@ -360,37 +363,6 @@ const trapperCabin: Archetype = {
         windfall(context, { rocks: random.integer(0, 3), wood: random.integer(1, 3), grass: 5 });
         if (state === 'lost') wolvesWatching(context, 0.3);
     },
-};
-
-/** Ways from every opening to `hub` that go round `block` rather than through it: along the ground outside its corners. */
-const layRound = (
-    context: ChunkContext,
-    hub: Vec2,
-    block: { x0: number; z0: number; x1: number; z1: number },
-): Trail[] => {
-    const { size, placement } = context;
-    const corners: Vec2[] = [
-        [block.x0, block.z0],
-        [block.x1, block.z0],
-        [block.x1, block.z1],
-        [block.x0, block.z1],
-    ];
-    const trails = layTrails(context, hub, 0.5);
-    // A ring just outside the walls is kept free, so that whichever way a trail meets the cabin it gets round.
-    corners.forEach((from, index) => {
-        const to = corners[(index + 1) % 4];
-        for (let t = 0; t < 1; t += 0.06)
-            placement.reserve(
-                rectAround(
-                    [
-                        clamp(from[0] + (to[0] - from[0]) * t, 0.8, size - 0.8),
-                        clamp(from[1] + (to[1] - from[1]) * t, 0.8, size - 0.8),
-                    ],
-                    0.55,
-                ),
-            );
-    });
-    return trails;
 };
 
 /** A cabin burnt down to its bottom logs, the chimney left standing over what was in it. */
@@ -698,11 +670,9 @@ const crowTree: Archetype = {
                         random.chance(0.15) ? 'landing' : 'perched',
                     );
         });
-        const carcass = freeSpot(context, 1, 3);
-        if (carcass) {
-            addCarcass(context, anyWay(random, carcass));
-            crowsRound(context, carcass, random.integer(3, 6), [0.7, 1.7]);
-        }
+        const preyed = freeSpot(context, 2.2, 2.8);
+        if (preyed) killAt(context, preyed, 2);
+        else context.callCrows([hub[0], ground, hub[1]]);
         mesh.ellipsoid('winterSnow', [hub[0], ground, hub[1]], [1.1, 0.22, 1]);
         drifts(context, 3);
         windfall(context, { rocks: 2, wood: 2, grass: 9 });

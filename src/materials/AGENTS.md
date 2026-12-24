@@ -169,6 +169,8 @@ and pores come from CC0 photographs of real surfaces from Poly Haven, each liste
   too unless it has a grain (bark), and blended into the next, so the photograph's own repeat never shows;
 - rock, bedded strata, cut stone, setts, concrete, asphalt and soil keep their own generators' stains,
   joints, cracks and puddles, and `overlayPhoto` lays a photograph's pores and fissures over them;
+- crag rock (`cragRockTexture`) lays the photograph of a cliff in patches that are never turned, their borders along
+  its own joints, so its ledges and cracks run on level;
 - a photograph is read as the texture's texels see it (`photo(name, texelMeters)`): it is halved until
   its pixels are no smaller than half a texel, so detail too fine to draw blurs rather than shimmers;
 - `paintPhoto` tones the photograph to the material's `color` and roughness, keeping its variation, and

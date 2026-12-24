@@ -13,6 +13,8 @@ list.
 - `sand/`: "Dense Sand" by Dimitrios Savva, https://polyhaven.com/a/dense_sand, 1.8 m across
 - `soil/`: "Farm Soil" by Amal Kumar, https://polyhaven.com/a/farm_soil, 2 m across
 - `rock/`: "Rock Boulder Dry" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/rock_boulder_dry, 1.8 m across
+- `cliff/`: "Dark Rock" by Amal Kumar, https://polyhaven.com/a/dark_rock, 2.42 m across
+- `dryStone/`: "Stacked Stone Wall" by Dimitrios Savva, https://polyhaven.com/a/stacked_stone_wall, 2 m across
 - `concrete/`: "Concrete Wall 008" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/concrete_wall_008, 2.71 m across
 - `asphalt/`: "Asphalt 01" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/asphalt_01, 2.08 m across
 - `bark/`: "Bark Willow 02" by Charlotte Baglioni, https://polyhaven.com/a/bark_willow_02, 2.15 m across

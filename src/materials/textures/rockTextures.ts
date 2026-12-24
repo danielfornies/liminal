@@ -3,7 +3,7 @@ import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
+import { fittedTo, overlayPhoto, paintPhoto, photo, photoTexel, scatteredPhoto, texelMetersOf } from './surfacePhotos';
 import { TexelCanvas } from './TexelCanvas';
 
 type RockOptions = { seed: number; color: Rgb; size?: number };
@@ -47,6 +47,45 @@ export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits,
             overlayPhoto(texel, rock, u, v);
         })
         .toTextureSet(2.6);
+};
+
+/**
+ * The rock of a crag in the open: split along its joints, its faces flaked and its edges sharp, from a photograph of a
+ * cliff laid the right way up, weathered paler where it stands proud and stained below its cracks. Drawn finer than
+ * most, for it is walked right up to.
+ */
+export const cragRockTexture = ({ seed, color, size = 768, stain, wetness, meters }: Omit<CaveRockOptions, 'pits'>) => {
+    const noise = new PeriodicNoise(seed);
+    const canvas = new TexelCanvas(size);
+    const cliff = scatteredPhoto({ seed, meters, photo: 'cliff', patch: 1.85, turned: false, edge: 16, canvas });
+    return canvas
+        .paint((texel, { u, v }) => {
+            const weather = noise.fractal(u, v, 3, 4);
+            const run = smoothstep(0.56, 0.78, noise.fractal(u, v, 14, 2, 2)) * noise.sample(u, v, 4, 1);
+            const wet = Math.min(1, run * wetness * 1.5 + wetness * 0.15);
+            writeRgb(texel.color, mixRgb(color, stain, run * 0.75), 0.86 + weather * 0.42 - wet * 0.2);
+            texel.relief = weather * 0.8;
+            texel.roughness = 0.88 - wet * 0.45;
+            overlayPhoto(texel, cliff, u, v, 1.15);
+        })
+        .toTextureSet(1.6);
+};
+
+/** Stones laid dry in a wall, thin and long, `color` over all of them. */
+export const dryStoneTexture = ({ seed, color, meters, size = 512 }: RockOptions & { meters: Vec2 }) => {
+    const noise = new PeriodicNoise(seed);
+    const canvas = new TexelCanvas(size);
+    const stones = photo('dryStone', texelMetersOf(canvas, meters));
+    const [fitU, fitV] = meters.map((length) => fittedTo(length, stones));
+    const sample = photoTexel();
+    return canvas
+        .paint((texel, { u, v }) => {
+            stones.sample(u * meters[0] * fitU, v * meters[1] * fitV, sample);
+            const shade = 0.82 + noise.fractal(u, v, 3, 3) * 0.36;
+            paintPhoto(texel, stones, sample, { color, roughness: 0.9, shade });
+            texel.relief = 0.5;
+        })
+        .toTextureSet(1);
 };
 
 /**

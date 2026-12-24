@@ -2,6 +2,7 @@ import type { Object3D, PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
+import type { Vec3 } from '../../types/geometry';
 import { type ParticleKind, particleKinds } from '../../types/zones';
 import type { WeatherNow } from '../../world/WeatherSpells';
 import { AirParticles } from './AirParticles';
@@ -28,6 +29,8 @@ export type WeatherWorld = {
     sunBreaks: number;
     /** The most snow lying anywhere near, from 0 to 1 (`Atmosphere.snowCover`). */
     snowNear: number;
+    /** What crows may wheel over in the chunks around (`ChunkContents.crowSigns`). */
+    crowSigns: () => Vec3[];
     /** The weather over the player now (see `WeatherSpells`). */
     sky: WeatherNow;
     densityNear: (kind: ParticleKind) => number;
@@ -138,7 +141,7 @@ export class WeatherRig {
         };
         const openAir = world.snowNear > 0.001 || openAirKinds.some((kind) => densityNear(kind) > 0.001);
         this.shared.u_snowNear.value = world.snowNear;
-        this.crows.update(deltaSeconds, camera, world.snowNear, traits.snow);
+        this.crows.update(deltaSeconds, camera, world.crowSigns(), traits.snow);
         this.cover.update(world.renderer, this.scene, camera.position, openAir, world.covers(), world.coversVersion);
         const rainNear = world.densityNear('rain') > 0.001;
         this.soak(deltaSeconds, rainNear, rain);

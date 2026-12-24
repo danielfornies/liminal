@@ -23,6 +23,10 @@ export const photoCatalog = {
     soil: { asset: 'farm_soil', meters: 2 },
     /** Weathered rock, pale, pitted and fissured. */
     rock: { asset: 'rock_boulder_dry', meters: 1.8 },
+    /** A cliff of dark rock, split along its joints and flaked. */
+    cliff: { asset: 'dark_rock', meters: 2.42 },
+    /** Thin stones laid dry, one course on another. */
+    dryStone: { asset: 'stacked_stone_wall', meters: 2 },
     /** Smooth cast concrete, its pores and blowholes open. */
     concrete: { asset: 'concrete_wall_008', meters: 2.71 },
     /** Worn asphalt, its stones showing. */

@@ -64,6 +64,8 @@ export type BuiltChunk = ChunkContents & {
     surfaces: SurfaceSums;
     /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
     doorLeaves: LeafParts[][];
+    /** What stands inside its refuges, shown only from near enough to be seen. */
+    indoors: Mesh[];
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -239,13 +241,20 @@ export const meshFrom = (
     return { mesh, animated };
 };
 
-/** Turns drawn triangles into meshes on `group`. */
-const addMeshes = (group: Group, meshes: DrawnMesh[], library: MaterialLibrary, flickerSeed: number): AnimatedGlow[] =>
-    meshes.flatMap((drawn) => {
-        const { mesh, animated } = meshFrom(drawn, library, flickerSeed);
-        group.add(mesh);
-        return animated;
-    });
+/** Turns drawn triangles into meshes on `group`, and says which of them stand indoors. */
+const addMeshes = (
+    group: Group,
+    meshes: DrawnMesh[],
+    library: MaterialLibrary,
+    flickerSeed: number,
+): { animated: AnimatedGlow[]; indoors: Mesh[] } => {
+    const built = meshes.map((drawn) => ({ drawn, ...meshFrom(drawn, library, flickerSeed) }));
+    for (const { mesh } of built) group.add(mesh);
+    return {
+        animated: built.flatMap(({ animated }) => animated),
+        indoors: built.filter(({ drawn }) => drawn.parts[0].slot.indoors).map(({ mesh }) => mesh),
+    };
+};
 
 /** Hangs the leaves of the chunk's doors, given in chunk coordinates, each standing as it does until it is moved. */
 const addDoorLeaves = (
@@ -402,7 +411,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const { contents, terrain, batches, surfaces, flickerSeed } = drawn;
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const animatedGlows = addMeshes(group, drawn.meshes, library, flickerSeed);
+    const { animated: animatedGlows, indoors } = addMeshes(group, drawn.meshes, library, flickerSeed);
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, library, flickerSeed);
     animatedGlows.push(...doors.animated);
     const ownedMaterials = addBeams(group, drawn.beams, library, terrain.origin, contents.elevation);
@@ -417,6 +426,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         batches,
         surfaces,
         doorLeaves: doors.leaves,
+        indoors,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),
     };

@@ -63,7 +63,7 @@ The levels, spells and cutoffs are in `beatConfig`. A new style is an entry in `
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
 `eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is
 only a steady draught (`draught`), whatever blows outside. Outdoors the wind and rain beds follow the weather
-(`weather` in `AudioEngine.ts`):
+(`weather` in `AudioEngine.ts`), muffled in a refuge:
 
 - they swell as each gust front passes, and louder as hard as the weather blows;
 - the rain is heard only as hard as the weather rains: a zone's `rain` bed is its level in a downpour;

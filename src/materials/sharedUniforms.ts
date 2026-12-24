@@ -200,6 +200,8 @@ export const createSharedUniforms = () => ({
      * their distance from the eye, as exponential-squared fog (see `fadeIntoHaze`).
      */
     u_fogDensity: sharedNumber(0.02),
+    /** How many metres round the eye the haze is kept out of, in a cabin with the weather outside (see `world/Shelter.ts`). */
+    u_shelteredReach: sharedNumber(0),
     /** World height the haze thins above: the floor the player has lately stood on, followed slowly. */
     u_hazeBase: sharedNumber(0),
     /**

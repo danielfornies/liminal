@@ -2,7 +2,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
 import type { Door } from './doors';
 import type { DreamEcho, Sight } from './dreamer';
-import type { Rect, Vec2 } from './geometry';
+import type { Rect, Vec2, Vec3 } from './geometry';
 import type { Spot } from './lights';
 import type { SoundEmitter } from './samples';
 import type { GlassPlace } from './statue';
@@ -123,12 +123,23 @@ export type ChunkContents = {
     sights: Sight[];
     /** What may sound in the chunk: sets left playing, statues standing together (`design/samples.ts`). */
     emitters: SoundEmitter[];
+    /** What crows wheel over, high up: something dead, or something that kills (`rendering/weather/CrowFlight.ts`). */
+    crowSigns: Vec3[];
+    /** Small shelters to walk into in open country, where the weather stays outside. */
+    refuges: Refuge[];
     /**
      * For a place sunk between walls, such as a slot canyon, the height above its floor where the sky opens:
      * the sky's fill reaches the floor only faintly and grows towards it.
      */
     skyRim?: number;
 };
+
+/**
+ * A cabin or a hut in the open: the ground its walls stand round, between its floor and its roof. Inside, the wind
+ * drops, the haze stays out of doors and nothing uneasy begins. It is only half a shelter while its `door`, by its
+ * key, stands open.
+ */
+export type Refuge = { rect: Rect; heights: Vec2; door?: string };
 
 /** `through` is square to the doorway, one of the two ways one can walk into it. */
 export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };

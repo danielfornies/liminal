@@ -35,7 +35,7 @@ const wolfShape = (dark: MeshBasicMaterial): Group => {
         limb([x, 0.56, -0.36], [x, 0.04, -0.42], 0.038);
         limb([x * 0.7, 0.9, 0.5], [x * 0.85, 1.01, 0.49], 0.018);
     }
-    const eyes = new MeshBasicMaterial({ color: 0xd8c27a });
+    const eyes = new MeshBasicMaterial({ color: 0xff2a16 });
     for (const x of [-0.035, 0.035]) {
         const eye = new Mesh(new SphereGeometry(0.011, 6, 4), eyes);
         eye.position.set(x, 0.885, 0.625);

@@ -2,20 +2,41 @@ import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import type { ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { addRockingChair, addTrunk } from '../props/homeProps';
-import { addSmallThing, type SmallThing } from '../props/smallThings';
 import { addMapSheet, addSnowshoes } from '../props/winterProps';
+import { type CabinKeeper, cabinKeepers, furnishKept, shelvesOf, standAlong, tableOf } from './cabinKeepers';
+import { hangRoomDoor } from './doors';
 import { addGabledRoof } from './farmBuildings';
 import { addIcicles } from './ice';
 import { addGlow } from './lighting';
-import { addPropDoor, doorwayOnFace } from './paintedDoors';
 import { addSnowBlanket, addSnowdrift } from './snowpack';
 
 /**
- * A trapper's cabin of round logs, small enough for one winter: a door left open on a room with a stove, a bunk and
- * a table, kept by someone who has only just gone out, or left years ago to the snow, or burnt down to its chimney.
+ * A cabin alone in open country, small enough for one winter: behind a door that opens and shuts, a room with a stove,
+ * a bunk, a table and everything its keeper could not part with (`cabinKeepers.ts`), kept warm, or left years ago to
+ * the weather, or burnt down to its chimney.
  */
+
+/** What a cabin is built of: round logs, or stone or earth in thick walls; and whether snow lies on it. */
+type CabinLook = {
+    walls: 'logs' | 'stone';
+    material: MaterialKey;
+    roofs: readonly ('corrugatedRust' | 'plankOld' | 'slate')[];
+    snow?: true;
+};
+
+const logCabin: CabinLook = { walls: 'logs', material: 'cabinLog', roofs: ['plankOld', 'slate'] };
+
+/** How cabins are built in each kind of country; of plain logs where nothing is said. */
+const cabinLooks: Partial<Record<ZoneId, CabinLook>> = {
+    winter: { ...logCabin, roofs: ['corrugatedRust', 'plankOld'], snow: true },
+    field: { walls: 'stone', material: 'fieldStone', roofs: ['slate', 'corrugatedRust'] },
+    desert: { walls: 'stone', material: 'adobeWhite', roofs: ['corrugatedRust'] },
+};
+
+const lookOf = ({ info }: ChunkContext): CabinLook => cabinLooks[info.record.zone] ?? logCabin;
 
 /** The size of a cabin on the ground, along its ridge and across it. */
 export const cabinSize: Vec2 = [6.4, 4.8];
@@ -72,11 +93,31 @@ const solidSpans = (reach: number, openings: readonly Opening[], low: number, hi
     return [...spans, [from, reach]];
 };
 
+/** The stone or earth of a wall, in bands between the heights its openings begin and end at. */
+const addWallSlabs = (context: ChunkContext, wall: LogWall, { material }: CabinLook): void => {
+    const thick = 0.15;
+    const heights = [-0.3, ...wall.openings.flatMap(({ low, high }) => [Math.max(low, -0.3), high]), eaves + 0.06];
+    const bands = [...new Set(heights)].sort((a, b) => a - b);
+    const box = (from: number, to: number, low: number, high: number) =>
+        wall.axis === 'x'
+            ? context.mesh.box(material, [from, low, wall.at - thick], [to, high, wall.at + thick])
+            : context.mesh.box(material, [wall.at - thick, low, from], [wall.at + thick, high, to]);
+    for (const [index, low] of bands.slice(0, -1).entries()) {
+        const high = bands[index + 1];
+        for (const [from, to] of solidSpans(wall.reach, wall.openings, low + 0.001, high - 0.001))
+            if (to - from > 0.02)
+                box(from === -wall.reach ? from - thick : from, to === wall.reach ? to + thick : to, low, high);
+    }
+};
+
 const addWallLogs = (context: ChunkContext, wall: LogWall): void => {
     const { mesh, random } = context;
     const point = (along: number, y: number, off = 0): Vec3 =>
         wall.axis === 'x' ? [along, y, wall.at + off] : [wall.at + off, y, along];
     const notched = wall.axis === 'x' ? 0 : course / 2;
+    // The sill the lowest log is bedded on, down into the ground, so no daylight comes in under it.
+    for (const [from, to] of solidSpans(wall.reach, wall.openings, 0, 0.1))
+        mesh.box('deadwood', point(from, -0.2, -0.09), point(to, 0.1 + notched, 0.09));
     for (let index = 0; index < courses; index++) {
         const y = 0.1 + index * course + notched;
         for (const [from, to] of solidSpans(wall.reach, wall.openings, y - 0.06, y + 0.06)) {
@@ -95,6 +136,13 @@ const addWallLogs = (context: ChunkContext, wall: LogWall): void => {
         for (const [from, to] of solidSpans(wall.reach, wall.openings, y + 0.08, y + 0.17))
             if (to - from > 0.05) mesh.box('cabinChink', point(from, y + 0.04, -0.07), point(to, y + 0.21, 0.07));
     }
+};
+
+/** What stops whoever walks into a wall, and the frames round its openings. */
+const addWallFrames = (context: ChunkContext, wall: LogWall): void => {
+    const { mesh } = context;
+    const point = (along: number, y: number, off = 0): Vec3 =>
+        wall.axis === 'x' ? [along, y, wall.at + off] : [wall.at + off, y, along];
     for (const [from, to] of solidSpans(wall.reach, wall.openings, -0.5, 0.5)) {
         const [a, b] = [point(from, 0, -0.14), point(to, 0, 0.14)];
         context.addBoxCollider({ x0: a[0], z0: a[2], x1: b[0], z1: b[2] });
@@ -133,7 +181,7 @@ const addPanes = (context: ChunkContext, wall: LogWall, lit: boolean): void => {
         if (lit) mesh.quad({ material: 'lampWindow', animation: fire }, [...pane], out);
         else mesh.quad('frostedGlass', [...pane], out);
         mesh.quad('frostedGlass', [...pane], [-out[0], 0, -out[2]]);
-        if (random.chance(0.6)) {
+        if (lookOf(context).snow && random.chance(0.6)) {
             // Snow lodged on the sill.
             const [a, b] = [at(from, low + 0.03, wall.out * 0.16), at(to, low + 0.03, wall.out * 0.16)];
             mesh.ellipsoid(
@@ -153,7 +201,7 @@ const addGables = (context: ChunkContext): void => {
             [deep + 0.1, eaves],
             [0, ridge - 0.05],
         ];
-        context.mesh.extrudeSide('plankOld', outline, [x - 0.06, x + 0.06]);
+        context.mesh.extrudeSide('cabinBoards', outline, [x - 0.06, x + 0.06]);
     }
 };
 
@@ -252,30 +300,17 @@ const addBunk = (context: ChunkContext, placement: PropPlacement, made: boolean)
     });
 
 /** A plank table against the wall behind it, with what a last evening left on it, and a stump to sit on. */
-const addCabinTable = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
+const addCabinTable = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { keeper, lit }: { keeper: CabinKeeper; lit: boolean },
+): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
+        const { mesh } = context;
         for (const x of [-0.52, 0.52])
             for (const z of [-0.26, 0.26]) mesh.box('deadwood', [x - 0.03, 0, z - 0.03], [x + 0.03, 0.72, z + 0.03]);
         for (const z of [-0.22, 0, 0.22]) mesh.box('plankOld', [-0.6, 0.72, z - 0.108], [0.6, 0.755, z + 0.108]);
-        const evenings: readonly SmallThing[][] = [
-            ['openBook', 'mug', 'cards'],
-            ['bowl', 'thermos', 'gloves'],
-            ['can', 'mug', 'notebook'],
-        ];
-        random.pick(evenings).forEach((thing, index) =>
-            addSmallThing(
-                context,
-                {
-                    position: [-0.38 + index * 0.27, random.range(-0.08, 0.16)],
-                    turns: 0,
-                    elevation: 0.756,
-                    pose: { yaw: random.range(-1, 1) },
-                },
-                thing,
-                random,
-            ),
-        );
+        standAlong(context, tableOf(keeper), [-0.57, 0.36], 0.04, 0.756);
         // An oil lamp at the end of the table.
         mesh.cylinder('brass', [0.45, -0.12], 0.07, [0.755, 0.83], { segments: 10, topRadius: 0.035 });
         if (lit)
@@ -286,120 +321,195 @@ const addCabinTable = (context: ChunkContext, placement: PropPlacement, lit: boo
         context.addBoxCollider({ x0: -0.62, z0: -0.34, x1: 0.62, z1: 0.34 });
     });
 
-/** Two shelves on the wall behind, of tins and jars and whatever is worth keeping dry. */
-const addLarder = (context: ChunkContext, placement: PropPlacement, full: boolean): void =>
+/** Shelves on the wall behind, `length` long, full of whatever their keeper could not part with, or nearly bare. */
+const addShelves = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    {
+        keeper,
+        length,
+        heights,
+        full,
+    }: { keeper: CabinKeeper; length: number; heights: readonly number[]; full: boolean },
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        for (const y of [1.25, 1.62]) {
-            mesh.box('plankOld', [-0.6, y, 0], [0.6, y + 0.03, 0.24]);
-            for (const x of [-0.45, 0.45])
+        const half = length / 2;
+        for (const y of heights) {
+            mesh.box('plankOld', [-half, y, 0], [half, y + 0.03, 0.24]);
+            for (const x of [-half + 0.15, half - 0.15])
                 mesh.orientedBox('deadwood', [x, y - 0.09, 0.1], [0.03, 0.03, 0.26], [0.75, 0, 0]);
-            for (let x = -0.5; x < 0.52; x += random.range(0.12, 0.24)) {
-                if (!random.chance(full ? 0.85 : 0.25)) continue;
-
-                const thing = random.weighted({ can: 5, bottle: 1.6, candle: 1, mug: 1, clock: 0.3, book: 0.7 });
-                addSmallThing(
-                    context,
-                    {
-                        position: [x, random.range(0.09, 0.14)],
-                        turns: 0,
-                        elevation: y + 0.03,
-                        pose: { yaw: random.range(-3, 3) },
-                    },
-                    thing,
-                    random,
-                );
-            }
+            const things = shelvesOf(keeper, random);
+            standAlong(
+                context,
+                full ? [...things, ...things] : things.slice(0, 2),
+                [-half + 0.03, half - 0.03],
+                0.12,
+                y + 0.031,
+            );
         }
     });
 
-const addDoorLeaf = (context: ChunkContext, hung: boolean): void => {
+/** The door of a cabin nobody will come back to, off its hinges on the ground outside. */
+const addFallenDoor = (context: ChunkContext): void => {
     const { mesh, random } = context;
-    const leaf = () => {
-        for (let board = 0; board < 5; board++)
-            mesh.box('plankOld', [board * 0.19, 0.03, -0.025], [board * 0.19 + 0.183, 1.96, 0.025]);
-        for (const y of [0.35, 1.55]) mesh.box('deadwood', [0.02, y, 0.025], [0.93, y + 0.12, 0.055]);
-        mesh.orientedBox('deadwood', [0.48, 1, 0.04], [1.35, 0.1, 0.03], [0, 0, 0.88]);
-        mesh.box('stoveIron', [0.82, 0.98, 0.05], [0.86, 1.14, 0.09]);
-    };
-    if (hung) {
-        const front = deep + 0.17;
-        addPropDoor(
+    mesh.withFrame(
+        { position: [doorway.from - 1.4, deep + 1.2], turns: 0, pose: { yaw: random.range(-0.4, 0.4), pitch: -1.5 } },
+        () => {
+            for (let board = 0; board < 5; board++)
+                mesh.box('plankOld', [board * 0.19, 0.03, -0.025], [board * 0.19 + 0.183, 1.96, 0.025]);
+            for (const y of [0.35, 1.55]) mesh.box('deadwood', [0.02, y, 0.025], [0.93, y + 0.12, 0.055]);
+            mesh.orientedBox('deadwood', [0.48, 1, 0.04], [1.35, 0.1, 0.03], [0, 0, 0.88]);
+        },
+        0.1,
+    );
+};
+
+/**
+ * Hangs the real door of a cabin that `placement` set down on a floor at `floor`, shut or left ajar, and makes its room
+ * a refuge from the weather. A room's door may not be hung in a turned frame, so its doorway is found in the chunk's.
+ */
+const hangCabinDoor = (context: ChunkContext, { position, turns }: PropPlacement, floor: number): void => {
+    const [sine, cosine] = [Math.round(Math.sin((turns * Math.PI) / 2)), Math.round(Math.cos((turns * Math.PI) / 2))];
+    const toChunk = ([x, z]: Vec2): Vec2 => [position[0] + x * cosine + z * sine, position[1] - x * sine + z * cosine];
+    const [a, b] = [toChunk([doorway.from + 0.035, deep]), toChunk([doorway.to - 0.035, deep])];
+    const axis = a[1] === b[1] || Math.abs(a[1] - b[1]) < 1e-6 ? 'x' : 'z';
+    const [along, across] = axis === 'x' ? [0, 1] : [1, 0];
+    const inwards = toChunk([0, 0])[across] - a[across];
+    const corners = [toChunk([-half, -deep]), toChunk([half, deep])];
+    const { random } = context;
+    context.withFrame({ position: [0, 0], turns: 0, elevation: floor, decay: 'whole' }, () => {
+        const isHung = hangRoomDoor(
             context,
-            doorwayOnFace([doorway.from, doorway.from + 0.95], [0.03, 1.96], front),
-            { style: 'plank', stands: random.range(1.9, 2.7) },
-            () => mesh.withFrame({ position: [doorway.from, front], turns: 0 }, leaf),
-        );
-    } else
-        mesh.withFrame(
             {
-                position: [doorway.from - 1.4, deep + 1.2],
-                turns: 0,
-                pose: { yaw: random.range(-0.4, 0.4), pitch: -1.5 },
+                axis,
+                at: a[across],
+                span: [Math.min(a[along], b[along]), Math.max(a[along], b[along])],
+                height: doorway.high - 0.035,
+                half: 0.1,
+                into: inwards > 0 ? 1 : -1,
             },
-            leaf,
-            0.1,
+            {
+                style: 'plank',
+                stops: 'cabinBoards',
+                initial: random.chance(0.75) ? 0 : random.range(0.1, 0.25),
+                hingeAtStart: a[along] < b[along],
+            },
         );
+        context.addRefuge(
+            {
+                x0: Math.min(corners[0][0], corners[1][0]),
+                z0: Math.min(corners[0][1], corners[1][1]),
+                x1: Math.max(corners[0][0], corners[1][0]),
+                z1: Math.max(corners[0][1], corners[1][1]),
+            },
+            ridge,
+            isHung ? context.lastDoorKey : undefined,
+        );
+    });
 };
 
 /** How a cabin has been left: with its lamp lit, only just empty, or for good. */
 export type CabinState = 'kept' | 'empty' | 'lost';
 
-/** A cabin to walk into, its ridge along x and its door in the wall to +z. */
-export const addCabin = (context: ChunkContext, placement: PropPlacement, state: CabinState): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
+/** The walls, floor and roof of a cabin, and the snow on it where there is any. */
+const addCabinShell = (context: ChunkContext, state: CabinState): void => {
+    const { mesh, random } = context;
+    const look = lookOf(context);
+    const lost = state === 'lost';
+    mesh.box('deadwood', [-half - 0.05, -0.4, -deep - 0.05], [half + 0.05, 0.005, deep + 0.05]);
+    mesh.level('cabinBoards', { x0: -half, z0: -deep, x1: half, z1: deep }, 0.02);
+    for (const wall of cabinWalls) {
+        if (look.walls === 'logs') addWallLogs(context, wall);
+        else addWallSlabs(context, wall, look);
+        addWallFrames(context, wall);
+        addPanes(context, wall, state === 'kept');
+    }
+    addGables(context);
+    addGabledRoof(context, { half: half + 0.1, deep, eaves, ridge }, random.pick(look.roofs), lost ? 0.3 : 0);
+    for (const x of beams) addLog(context, 'cabinLog', [x, eaves + 0.05, -deep], [x, eaves + 0.05, deep], 0.09);
+    if (!look.snow) return;
+
+    addRoofSnow(context, lost ? 0.2 : random.range(0.26, 0.42), lost ? random.pick([1, -1] as const) : undefined);
+    if (lost) addSnowdrift(context, [-0.4, deep - 1.1], { width: 1.1, reach: 2.4, height: 0.35, yaw: Math.PI });
+    addSnowdrift(context, [half + 0.35, -0.4], { width: 2.3, reach: 2, height: 0.85, yaw: Math.PI / 2 });
+    addSnowdrift(context, [0.8, -deep - 0.35], { width: 3, reach: 1.8, height: 0.75, yaw: Math.PI });
+    addSnowdrift(context, [2, deep + 0.3], { width: 1.1, reach: 1.2, height: 0.4, yaw: 0 });
+};
+
+/** Where the beams run across a cabin, along its ridge. */
+const beams = [-1.6, 1.6] as const;
+
+/** The lantern on its chain from the ridge, and what it throws out over the step. */
+const addCabinLantern = (context: ChunkContext): void => {
+    const { mesh } = context;
+    addGlow(context, 'lanternGlow', { behavior: fire, lightPosition: [0.1, 1.95, 0.2], candela: 7 }, (slot) =>
+        mesh.cylinder(slot, [0.1, 0.2], 0.05, [2, 2.14], { segments: 8 }),
+    );
+    mesh.tube('stoveIron', [0.1, 2.14, 0.2], [0.1, ridge - 0.2, 0.2], 0.008, 4);
+    mesh.cylinder('stoveIron', [0.1, 0.2], 0.09, [2.14, 2.2], { segments: 8, topRadius: 0.03 });
+    mesh.cylinder('stoveIron', [0.1, 0.2], 0.07, [1.98, 2], { segments: 8 });
+    context.addLight([-0.45, 1.5, deep + 1.1], { color: 0xffb35c, candela: 3.5, behavior: fire });
+};
+
+/** A cabin to walk into, its ridge along x and its door in the wall to +z, of what is built with in this country. */
+export const addCabin = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    state: CabinState,
+    keeper: CabinKeeper = context.random.pick(cabinKeepers),
+): void => {
+    const lost = state === 'lost';
+    const floor = context.groundHeight(placement.position);
+    context.withFrame({ ...placement, elevation: floor, decay: 'whole' }, () => {
         const { mesh, random } = context;
         const lit = state === 'kept';
-        const lost = state === 'lost';
-        mesh.box('deadwood', [-half - 0.05, -0.4, -deep - 0.05], [half + 0.05, 0.005, deep + 0.05]);
-        mesh.level('plankOld', { x0: -half, z0: -deep, x1: half, z1: deep }, 0.02);
-        for (const wall of cabinWalls) {
-            addWallLogs(context, wall);
-            addPanes(context, wall, lit);
-        }
-        addGables(context);
-        addGabledRoof(
-            context,
-            { half: half + 0.1, deep, eaves, ridge },
-            random.pick(['corrugatedRust', 'plankOld'] as const),
-            lost ? 0.3 : 0,
-        );
-        addRoofSnow(context, lost ? 0.2 : random.range(0.26, 0.42), lost ? random.pick([1, -1] as const) : undefined);
-        for (const x of [-1.6, 1.6])
-            addLog(context, 'cabinLog', [x, eaves + 0.05, -deep], [x, eaves + 0.05, deep], 0.09);
-        addDoorLeaf(context, !lost || random.chance(0.4));
-
+        addCabinShell(context, state);
+        if (lost && random.chance(0.6)) addFallenDoor(context);
         addCampStove(context, { position: [half - 0.75, -deep + 0.75], turns: 3 }, lit);
-        addBunk(context, { position: [-half + 0.7, -deep + 1.3], turns: 0 }, lit || random.chance(0.4));
-        addCabinTable(context, { position: [1.6, deep - 0.5], turns: 2 }, lit);
-        addLarder(context, { position: [0.5, -deep + 0.13], turns: 0 }, !lost);
-        if (!lost && random.chance(0.6))
+        const furnish = () => {
+            addBunk(context, { position: [-half + 0.7, -deep + 1.3], turns: 0 }, lit || random.chance(0.4));
+            addCabinTable(context, { position: [1.6, deep - 0.5], turns: 2 }, { keeper, lit });
+            addShelves(
+                context,
+                { position: [0.5, -deep + 0.13], turns: 0 },
+                { keeper, length: 1.2, heights: [1.12, 1.47, 1.82], full: !lost },
+            );
+            addTrunk(context, { position: [-half + 0.65, deep - 0.55], turns: 1 });
+            addMapSheet(context, [half - 0.15, 1.75, 1.2], [-1, 0, 0]);
+            if (lookOf(context).snow)
+                addSnowshoes(context, { position: [-half + 0.16, 0.9], turns: 1, elevation: 0.75 }, 'hung');
+            mesh.ellipsoid('furPale', [0.2, 0.025, 0.4], [0.85, 0.018, 0.6], [0, 1, 0], random.range(-0.4, 0.4));
+            context.addSight([0, 0], 2.4, lost ? 'sombre' : 'tender');
+            if (lit) addCabinLantern(context);
+            if (lost) return;
+
             addRockingChair(context, {
-                position: [0.65, -0.55],
+                position: [0.75, -0.5],
                 turns: 0,
                 pose: { yaw: random.range(0.6, 1.2) },
                 decay: 'whole',
             });
-        addTrunk(context, { position: [-half + 0.65, deep - 0.55], turns: 1 });
-        addMapSheet(context, [half - 0.15, 1.75, 1.2], [-1, 0, 0]);
-        addSnowshoes(context, { position: [-half + 0.16, 0.9], turns: 1, elevation: 0.75 }, 'hung');
-        mesh.ellipsoid('furPale', [0.2, 0.025, 0.4], [0.85, 0.018, 0.6], [0, 1, 0], random.range(-0.4, 0.4));
-        context.addSight([0, 0], 2.4);
-        if (lit) {
-            addGlow(context, 'lanternGlow', { behavior: fire, lightPosition: [0.1, 1.95, 0.2], candela: 6 }, (slot) =>
-                mesh.cylinder(slot, [0.1, 0.2], 0.05, [2, 2.14], { segments: 8 }),
+            addShelves(
+                context,
+                { position: [-half + 0.13, -0.85], turns: 1 },
+                { keeper, length: 1.9, heights: [1.5, 1.86], full: true },
             );
-            mesh.tube('stoveIron', [0.1, 2.14, 0.2], [0.1, ridge - 0.2, 0.2], 0.008, 4);
-            mesh.cylinder('stoveIron', [0.1, 0.2], 0.09, [2.14, 2.2], { segments: 8, topRadius: 0.03 });
-            for (const y of [1.98]) mesh.cylinder('stoveIron', [0.1, 0.2], 0.07, [y, y + 0.02], { segments: 8 });
-            // What the lamp throws out over the step.
-            context.addLight([-0.45, 1.5, deep + 1.1], { color: 0xffb35c, candela: 3.5, behavior: fire });
-        }
-        if (lost) addSnowdrift(context, [-0.4, deep - 1.1], { width: 1.1, reach: 2.4, height: 0.35, yaw: Math.PI });
-        addSnowdrift(context, [half + 0.35, -0.4], { width: 2.3, reach: 2, height: 0.85, yaw: Math.PI / 2 });
-        addSnowdrift(context, [0.8, -deep - 0.35], { width: 3, reach: 1.8, height: 0.75, yaw: Math.PI });
-        addSnowdrift(context, [2, deep + 0.3], { width: 1.1, reach: 1.2, height: 0.4, yaw: 0 });
+            furnishKept(context, keeper, {
+                half: [half, deep],
+                beams: { height: eaves - 0.04, at: beams },
+                besideStove: { position: [half - 0.45, 0.1], turns: 3, decay: 'whole' },
+                underWindow: { position: [-0.95, -deep + 0.45], turns: 0, decay: 'whole' },
+                photographs: { at: [half - 0.135, 1.86, -0.95], turns: 3 },
+                candles: [-half + 0.65, 0.52, deep - 0.4],
+            });
+        };
+        // Shut in, it need not be drawn from across the valley.
+        if (lost) furnish();
+        else mesh.indoors(furnish);
     });
+    if (!lost) hangCabinDoor(context, placement, floor);
+};
 
 /** What a fire left of a cabin: black stubs of its walls, the stove where it stood and the chimney of stone over it. */
 export const addBurntCabin = (context: ChunkContext, placement: PropPlacement): void =>
@@ -418,7 +528,14 @@ export const addBurntCabin = (context: ChunkContext, placement: PropPlacement): 
                     [gone + gap, wall.reach + 0.15],
                 ])
                     if (to - from > 0.25)
-                        addLog(context, 'charBlack', point(from, y), point(to, y), logRadius * (0.95 - index * 0.05));
+                        // Eaten away unevenly, each end slumped a little out of its notch.
+                        addLog(
+                            context,
+                            'charBlack',
+                            point(from, y - random.range(0, 0.03) * index),
+                            point(to, y - random.range(0, 0.06) * index),
+                            logRadius * random.range(0.62, 1) * (1 - index * 0.06),
+                        );
             }
             for (const [from, to] of [
                 [-wall.reach, gone - 0.75],
@@ -435,6 +552,18 @@ export const addBurntCabin = (context: ChunkContext, placement: PropPlacement): 
             const [dx, dz] = [Math.cos(turn) * random.range(0.8, 1.7), Math.sin(turn) * random.range(0.6, 1.1)];
             addLog(context, 'charBlack', [x - dx, 0.08, z - dz], [x + dx, random.range(0.1, 0.7), z + dz], 0.09);
         }
+        // Rafters that came down across one another, one end still propped on the wall.
+        for (let rafter = random.integer(3, 5); rafter > 0; rafter--) {
+            const x = random.range(-2.4, 1.4);
+            addLog(
+                context,
+                'charBlack',
+                [x, random.range(0.6, 1.15), -deep + 0.05],
+                [x + random.range(-0.9, 0.9), 0.06, random.range(0.4, 1.7)],
+                random.range(0.045, 0.075),
+            );
+        }
+        mesh.level('charBlack', { x0: -half + 0.15, z0: -deep + 0.15, x1: half - 0.15, z1: deep - 0.15 }, 0.012);
         // The chimney, still standing.
         const at: Vec2 = [half - 0.45, 0];
         for (let ring = 0; ring < 17; ring++) {

@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { hash, SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -8,11 +9,13 @@ import { addGlow } from '../elements/lighting';
 import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addSnowBlanket, addSnowdrift } from '../elements/snowpack';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type AnimalPose, animalHead, drawAnimal } from './animals';
+import { drawAnimal } from './animals';
+import { drawCutStag } from './cubistBeasts';
+import { meshStones, type Stone, stoneOf } from './dreamer/stone';
 import { addFigure } from './figures';
 
 /**
- * What is left out in the far north: sleds and snowshoes, crows, wolves, a fishing hut on the ice, an aeroplane that
+ * What is left out in the far north: sleds and snowshoes, a fishing hut on the ice, an aeroplane that
  * came down, a watchtower, felled timber under snow, and things frozen whole.
  */
 
@@ -107,10 +110,27 @@ export const addMapSheet = (context: ChunkContext, at: Vec3, out: Vec3): void =>
         at[2] + across[2] * u + out[2] * off,
     ];
     mesh.quad('fairCream', [point(-0.34, -0.24), point(0.34, -0.24), point(0.34, 0.24), point(-0.34, 0.24)], out);
-    let from = point(-0.3, random.range(-0.15, 0.15), 0.007);
-    for (let step = 1; step <= 7; step++) {
-        const to = point(-0.3 + step * 0.085, random.range(-0.17, 0.17), 0.007);
-        mesh.tube('charBlack', from, to, 0.0022, 3);
+    // The creases it was folded along, and a pin in each corner.
+    for (const u of [-0.17, 0, 0.17]) mesh.tube('cardboard', point(u, -0.24, 0.005), point(u, 0.24, 0.005), 0.0014, 3);
+    mesh.tube('cardboard', point(-0.34, 0, 0.005), point(0.34, 0, 0.005), 0.0014, 3);
+    for (const u of [-0.32, 0.32]) for (const v of [-0.22, 0.22]) mesh.sphere('fairRed', point(u, v, 0.008), 0.006, 5);
+    // Hills drawn in rings, one inside another, and a river between them.
+    for (let hill = 0; hill < 3; hill++) {
+        const [u, v] = [-0.21 + hill * 0.2, hill % 2 ? -0.1 : 0.1];
+        const wobble = random.range(0, 6);
+        for (let ring = 1; ring < 5; ring++) {
+            const at = (step: number): Vec3 => {
+                const angle = (step / 9) * Math.PI * 2;
+                const reach = ring * 0.021 * (1 + Math.sin(angle * 2 + wobble) * 0.28);
+                return point(u + Math.cos(angle) * reach, v + Math.sin(angle) * reach * 0.8, 0.006);
+            };
+            for (let step = 0; step < 9; step++) mesh.tube('carBrown', at(step), at(step + 1), 0.0011, 3);
+        }
+    }
+    let from = point(-0.33, random.range(-0.05, 0.05), 0.0065);
+    for (let step = 1; step <= 9; step++) {
+        const to = point(-0.33 + step * 0.073, Math.sin(step * 1.3) * 0.045 + random.range(-0.02, 0.02), 0.0065);
+        mesh.tube('fairBlue', from, to, 0.0022, 3);
         from = to;
     }
     for (let cross = 0; cross < 3; cross++) {
@@ -125,95 +145,6 @@ export const addMapSheet = (context: ChunkContext, at: Vec3, out: Vec3): void =>
             );
     }
 };
-
-/** How a crow is seen: standing, pecking at what it stands on, or with its wings half open. */
-export type CrowPose = 'perched' | 'pecking' | 'landing';
-
-/** A crow, its beak to +z and its feet at the origin, as big as life. */
-export const addCrow = (context: ChunkContext, placement: PropPlacement, pose: CrowPose = 'perched'): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh, random } = context;
-        const pitch = pose === 'pecking' ? 0.75 : pose === 'landing' ? -0.15 : -0.35;
-        for (const x of [-0.035, 0.035]) {
-            mesh.tube('charBlack', [x, 0, 0], [x, 0.09, 0], 0.005, 4);
-            mesh.box('charBlack', [x - 0.012, 0, -0.02], [x + 0.012, 0.006, 0.04]);
-        }
-        mesh.withFrame(
-            { position: [0, 0], turns: 0, pose: { pitch } },
-            () => {
-                mesh.ellipsoid('crowBlack', [0, 0, 0], [0.066, 0.068, 0.15], [0, 1, 0], 0, 12);
-                mesh.ellipsoid('crowBlack', [0, 0.05, 0.1], [0.048, 0.06, 0.07], [0, 0.8, 0.6], 0, 10);
-                mesh.taperedTube('crowBlack', [0, 0, -0.1], [0, -0.02, -0.27], [0.045, 0.03], 6);
-                if (pose === 'landing')
-                    for (const side of [-1, 1]) {
-                        const tip: Vec3 = [side * 0.44, 0.17, -0.08];
-                        mesh.smoothTriangle(
-                            'crowBlack',
-                            [[side * 0.05, 0.04, 0.09], tip, [side * 0.05, 0.03, -0.1]],
-                            [
-                                [0, 1, 0],
-                                [0, 1, 0],
-                                [0, 1, 0],
-                            ],
-                        );
-                        mesh.smoothTriangle(
-                            'crowBlack',
-                            [[side * 0.05, 0.035, 0.09], tip, [side * 0.05, 0.025, -0.1]],
-                            [
-                                [0, -1, 0],
-                                [0, -1, 0],
-                                [0, -1, 0],
-                            ],
-                        );
-                    }
-                else
-                    for (const x of [-0.055, 0.055])
-                        mesh.ellipsoid('crowBlack', [x, 0.01, -0.06], [0.022, 0.05, 0.17], [0, 1, 0], 0, 8);
-            },
-            0.16,
-        );
-        const head: Vec3 = pose === 'pecking' ? [0, 0.08, 0.17] : [0, 0.275, 0.085];
-        mesh.withFrame(
-            {
-                position: [head[0], head[2]],
-                turns: 0,
-                pose: { yaw: random.range(-1.1, 1.1), pitch: pose === 'pecking' ? 0.8 : 0 },
-            },
-            () => {
-                mesh.sphere('crowBlack', [0, 0, 0], 0.045, 10);
-                mesh.taperedTube('charBlack', [0, -0.005, 0.03], [0, -0.018, 0.105], [0.017, 0.004], 6);
-                for (const x of [-0.037, 0.037]) mesh.sphere('glass', [x, 0.012, 0.02], 0.007, 5);
-            },
-            head[1],
-        );
-    });
-
-/** The height of a wolf's eye over the middle of its head, how far apart its eyes are and how far forward. */
-const wolfEyes: Vec3 = [0.034, 0.035, 0.075];
-
-/** Both eyes of a wolf in `pose`, at life size. */
-export const wolfEyesIn = (pose: AnimalPose): [Vec3, Vec3] => {
-    const [x, y, z] = animalHead('wolf', pose);
-    const [apart, up, ahead] = wolfEyes;
-    return [
-        [x - apart, y + up, z + ahead],
-        [x + apart, y + up, z + ahead],
-    ];
-};
-
-/** A wolf, watching or lifting its head to call, and its eyes catching what light there is. */
-export const addWolf = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    pose: 'standing' | 'sitting' | 'calling',
-): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh } = context;
-        drawAnimal(mesh, 'wolf', pose, 'wolfGrey');
-        if (pose !== 'calling') for (const eye of wolfEyesIn(pose)) mesh.sphere('wolfEye', eye, 0.009, 5);
-        context.addLesserSight([0, 0], 0.9, 'dreadful');
-        context.addCircleCollider([0, 0], 0.4);
-    });
 
 /** Trunks felled, trimmed and stacked along x for a lorry that never came, snow lying along the top. */
 export const addLogDeck = (context: ChunkContext, placement: PropPlacement, length: number, rows = 4): void =>
@@ -276,6 +207,46 @@ const drawWing = (mesh: MeshBatcher, length: number, tip: MaterialKey): void => 
         mesh.roundedBox(tip, [length * 0.8, -0.065, -0.7], [length, 0.065, 0.7], 0.064, 2);
         mesh.box('charBlack', [length * 0.35, 0.071, -0.52], [length * 0.78, 0.073, -0.5]);
     });
+};
+
+/** The ski of an aeroplane, along z, its tip turned up at +z and the stub of its strut on it. */
+const drawSki = (mesh: MeshBatcher): void => {
+    mesh.box('planeRed', [-0.13, 0, -0.85], [0.13, 0.035, 0.7]);
+    mesh.orientedBox('planeRed', [0, 0.1, 0.86], [0.26, 0.035, 0.4], [-0.5, 0, 0]);
+    mesh.box('stoveIron', [-0.02, 0.035, -0.6], [0.02, 0.09, 0.5]);
+    for (const z of [-0.25, 0.2]) mesh.tube('stoveIron', [0, 0.07, z], [0, 0.42, -0.02], 0.022, 6, true);
+};
+
+/** What makes an aeroplane of a tube: the seams its skin is riveted along, a door gone from its side, and its struts. */
+const drawHullFittings = (mesh: MeshBatcher): void => {
+    const widthAt = (z: number): number => {
+        const next = Math.max(
+            1,
+            hull.findIndex(([, along]) => along >= z),
+        );
+        const [[a, from], [b, to]] = [hull[next - 1], hull[next]];
+        return lerp(a, b, (z - from) / (to - from));
+    };
+    for (const z of [0.45, 0.95, 1.45, 1.95, 3.85, 4.3])
+        mesh.withFrame({ position: [0, z], turns: 0 }, () => {
+            const reach = widthAt(z);
+            const steps = 20;
+            for (let step = 0; step < steps; step++) {
+                const at = (turn: number): Vec3 => {
+                    const angle = (turn / steps) * Math.PI * 2;
+                    return [Math.cos(angle) * (reach + 0.002), Math.sin(angle) * (reach + 0.002) * 1.12, 0];
+                };
+                mesh.tube('stoveIron', at(step), at(step + 1), 0.005, 3);
+            }
+        });
+    // The doorway, dark inside, with its sill bent.
+    mesh.orientedBox('charBlack', [0.62, -0.05, 2.02], [0.09, 0.95, 0.62], [0, -0.1, 0.1], 0.03);
+    mesh.tube('planeRed', [0.67, 0.44, 1.7], [0.67, 0.44, 2.34], 0.018, 5);
+    for (const z of [1.7, 2.34]) mesh.tube('planeRed', [0.67, 0.44, z], [0.66, -0.53, z], 0.018, 5);
+    // The bars of the windscreen.
+    for (const x of [-0.42, -0.14, 0.14, 0.42]) mesh.tube('planeSkin', [x, 0.76, 4.06], [x, 0.49, 4.52], 0.015, 5);
+    mesh.tube('stoveIron', [-0.45, 1.02, 0.7], [0.3, 0.72, 2.9], 0.004, 3);
+    mesh.tube('stoveIron', [-0.45, 0.4, 0.7], [-0.45, 1.05, 0.7], 0.014, 5, true);
 };
 
 /**
@@ -345,6 +316,7 @@ export const addPlaneWreck = (context: ChunkContext, placement: PropPlacement, b
                         0.01,
                     );
                 }
+                drawHullFittings(mesh);
                 // The cabin's glass, crazed and dark, over a stripe of red.
                 for (const side of [-1, 1]) {
                     for (const z of [2.3, 3.0])
@@ -400,6 +372,15 @@ export const addPlaneWreck = (context: ChunkContext, placement: PropPlacement, b
             },
             0.3,
         );
+        // The torn end of the wing: its spars and what is left of the ribs, bent back.
+        for (const z of [-0.35, 0.1, 0.45])
+            mesh.tube('stoveIron', [-1.75, 0.45, -1.4 + z], [-1.2 + z * 0.3, 0.72 + z * 0.2, -1.3 + z * 1.2], 0.022, 5);
+        // The ski it came down on, snapped off.
+        mesh.withFrame(
+            { position: [1.75, 2.75], turns: 0, pose: { yaw: 0.5, pitch: -0.12 } },
+            () => drawSki(mesh),
+            0.08,
+        );
         addSnowBlanket(
             context,
             { a: [0.9, 1.32, 0.35], b: [5.1, 0.32, 0.35], c: [5.1, 0.32, 1.65], d: [0.9, 1.32, 1.65] },
@@ -436,21 +417,69 @@ export const addIceHole = (context: ChunkContext, placement: PropPlacement): voi
         const { mesh, random } = context;
         mesh.disc('charBlack', [0, 0], [0, 0.24], 0.055);
         mesh.disc('streamWater', [0, 0], [0, 0.24], 0.06);
-        for (let lump = 0; lump < 16; lump++) {
-            const angle = (lump / 16) * Math.PI * 2;
-            const size = random.range(0.05, 0.1);
-            mesh.ellipsoid(
-                random.chance(0.6) ? 'winterSnow' : 'fallIce',
-                [Math.cos(angle) * 0.31, 0.05, Math.sin(angle) * 0.31],
-                [size, size * 0.7, size],
-                [0, 1, 0],
-                angle,
-                6,
-            );
+        // Slush thrown out round it and frozen again, and the plates it was cut in.
+        for (let lump = 0; lump < 13; lump++) {
+            const angle = (lump / 13) * Math.PI * 2 + random.range(-0.15, 0.15);
+            const out = random.range(0.28, 0.36);
+            const at: Vec3 = [Math.cos(angle) * out, 0.045, Math.sin(angle) * out];
+            if (lump % 3) addIceChip(context, at, random.range(0.07, 0.13));
+            else mesh.ellipsoid('winterSnow', at, [0.12, 0.05, 0.09], [0, 1, 0], angle, 8);
         }
+        addIceChip(context, [0.52, 0.05, 0.3], 0.24);
         mesh.tube('deadwood', [-0.42, 0.13, 0.05], [0.42, 0.13, -0.04], 0.012, 5);
         mesh.tube('rope', [0, 0.125, 0], [0.02, 0.05, 0], 0.003, 3);
     });
+
+/** What a fishing hut was nailed together with, and what hangs on it: battens, corner boards, window frames, the catch. */
+const addHutFittings = (context: ChunkContext, [half, deep]: Vec2): void => {
+    const { mesh, random } = context;
+    const top = (z: number) => lerp(1.8, 2.15, (z + deep) / (deep * 2));
+    for (const side of [-1, 1]) {
+        const face = side * (half + 0.008);
+        for (const z of [-0.78, -0.5, 0.5, 0.78])
+            mesh.box('deadwood', [face - 0.012, 0.14, z - 0.02], [face + 0.012, top(z) - 0.03, z + 0.02]);
+        for (const z of [-deep, deep])
+            mesh.box('deadwood', [face - 0.03, 0.1, z - 0.045], [face + 0.03, top(z), z + 0.045]);
+        for (const y of [1.08, 1.5])
+            mesh.box('deadwood', [face - 0.02, y - 0.02, -0.25], [face + 0.025, y + 0.02, 0.25]);
+        for (const z of [-0.22, 0, 0.22])
+            mesh.box('deadwood', [face - 0.02, 1.08, z - 0.018], [face + 0.022, 1.5, z + 0.018]);
+    }
+    for (const x of [-0.6, 0, 0.6])
+        mesh.box('deadwood', [x - 0.02, 0.14, -deep - 0.02], [x + 0.02, 1.78, -deep + 0.005]);
+    for (const x of [-0.38, 0.38]) mesh.box('deadwood', [x - 0.03, 0.14, deep - 0.06], [x + 0.03, 1.9, deep + 0.02]);
+    mesh.box('deadwood', [-0.41, 1.84, deep - 0.06], [0.41, 1.9, deep + 0.02]);
+    // A tow rope from the runners, and the pipe's collar and cowl.
+    for (const x of [-0.7, 0.7]) mesh.tube('rope', [x, 0.12, -deep - 0.26], [x * 0.15, 0.05, -deep - 1.05], 0.012, 4);
+    mesh.cylinder('metalRust', [half - 0.25, -deep + 0.6], 0.09, [1.92, 1.96], { segments: 10 });
+    mesh.cylinder('metalRust', [half - 0.25, -deep + 0.6], 0.11, [2.8, 2.9], { segments: 10, topRadius: 0.02 });
+    // The catch, frozen stiff on a line down one side.
+    const side = random.pick([-1, 1]);
+    const x = side * (half + 0.09);
+    for (const z of [-0.95, 0.95])
+        mesh.tube('deadwood', [side * half, 1.66, z], [x + side * 0.03, 1.7, z], 0.014, 5, true);
+    mesh.tube('rope', [x, 1.69, -0.95], [x, 1.66, 0.95], 0.004, 3);
+    for (let fish = 0; fish < 5; fish++)
+        mesh.withFrame(
+            {
+                position: [x, -0.76 + fish * 0.34],
+                turns: 0,
+                pose: { pitch: -Math.PI / 2, scale: random.range(0.3, 0.42) },
+            },
+            () => drawAnimal(mesh, 'carp', 'standing', 'pewter', 'natural'),
+            1.5,
+        );
+};
+
+/** The hut's door of `paint`, shut, its hinge at the origin: ledged and braced on both faces, with a bar to pull. */
+const addHutDoor = (mesh: MeshBatcher, paint: MaterialKey): void => {
+    mesh.box(paint, [0, 0.16, -0.02], [0.7, 1.83, 0.02]);
+    for (const face of [-0.035, 0.02]) {
+        for (const y of [0.35, 1.5]) mesh.box('deadwood', [0.03, y, face], [0.67, y + 0.1, face + 0.015]);
+        mesh.orientedBox('deadwood', [0.35, 0.98, face + 0.0075], [1.2, 0.09, 0.015], [0, 0, 1.05]);
+    }
+    mesh.tube('stoveIron', [0.62, 0.92, 0.05], [0.62, 1.08, 0.05], 0.011, 5, true);
+};
 
 /** A fishing hut dragged out onto the ice on runners, its door to +z, a lamp in it if somebody is still `in`. */
 export const addFishingHut = (context: ChunkContext, placement: PropPlacement, inside: boolean): void =>
@@ -477,8 +506,9 @@ export const addFishingHut = (context: ChunkContext, placement: PropPlacement, i
             context,
             doorwayOnFace([-0.36, 0.34], [0.16, 1.83], deep + 0.02),
             { style: 'plank', stands: random.range(1.2, 2.3) },
-            () => mesh.box(paint, [-0.36, 0.16, deep], [0.34, 1.83, deep + 0.04]),
+            () => mesh.withFrame({ position: [-0.36, deep + 0.02], turns: 0 }, () => addHutDoor(mesh, paint)),
         );
+        addHutFittings(context, [half, deep]);
         mesh.box('deadwood', [-half + 0.05, 0.55, -deep + 0.05], [half - 0.05, 0.6, -deep + 0.4]);
         addSnowBlanket(
             context,
@@ -621,7 +651,7 @@ export type FrozenThing = (typeof frozenThings)[number];
 const frozenHeight: Record<FrozenThing, number> = {
     door: 2.4,
     chair: 1.5,
-    stag: 2.3,
+    stag: 2.35,
     person: 2.15,
     child: 1.6,
     telephone: 2.1,
@@ -649,10 +679,11 @@ const drawFrozen = (context: ChunkContext, thing: FrozenThing): void => {
             for (const y of [0.95, 1.12]) mesh.box('teak', [-0.2, y, -0.21], [0.2, y + 0.06, -0.19]);
             return;
         case 'stag':
+            // Caught with its head up, its antlers just short of the top.
             mesh.withFrame(
-                { position: [0, 0], turns: 1, pose: { pitch: -0.12 } },
-                () => drawAnimal(mesh, 'stag', 'standing', 'wolfGrey'),
-                0.12,
+                { position: [0, 0.05], turns: 1, pose: { scale: 0.86 } },
+                () => drawCutStag(mesh, 'listening'),
+                0.06,
             );
             return;
         case 'person':
@@ -714,57 +745,110 @@ const drawFrozen = (context: ChunkContext, thing: FrozenThing): void => {
     }
 };
 
-/** `thing` standing in a block of clear ice, broken off square long ago and worn since. */
+/** How many ways a block of each size has been broken off. */
+const blockCuts = 3;
+
+/** A block of ice `half` by `deep` by `height`, split off along its flaws: no edge of it square, its corners struck away. */
+const iceStone = ([half, deep, height]: Vec3, cut: number): Stone => {
+    const random = new SeededRandom(hash('iceBlock', cut, half));
+    const lost = Array.from({ length: 4 }, () => random.range(0.12, 0.34));
+    const levels: readonly Vec2[] = [
+        [-0.2, 1.06],
+        [height * random.range(0.3, 0.45), 1.02],
+        [height * random.range(0.8, 0.9), 0.93],
+    ];
+    const corners: readonly Vec2[] = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+    ];
+    const points = levels.flatMap(([y, wide]) =>
+        corners.flatMap(([x, z], index): Vec3[] => {
+            const off = lost[index] * random.range(0.6, 1.2);
+            return [
+                [x * half * wide * (1 - off), y, z * deep * wide],
+                [x * half * wide, y + random.range(-0.08, 0.08), z * deep * wide * (1 - off)],
+            ];
+        }),
+    );
+    const top = corners.map(
+        ([x, z], index): Vec3 => [
+            x * half * (0.8 - lost[index] * 0.5),
+            height + random.range(-0.14, 0.06),
+            z * deep * (0.8 - lost[index] * 0.5),
+        ],
+    );
+    return stoneOf('trunk', [...points, ...top]);
+};
+
+/** `thing` standing in a block of clear ice, split off long ago and worn since, flaws running through it. */
 export const addFrozenBlock = (context: ChunkContext, placement: PropPlacement, thing: FrozenThing): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
-        const height = frozenHeight[thing] + random.range(0, 0.25);
-        const [half, deep] = thing === 'stag' ? [1.15, 0.55] : [random.range(0.62, 0.75), random.range(0.5, 0.62)];
+        const cut = random.integer(0, blockCuts - 1);
+        const height = frozenHeight[thing] + 0.12 + cut * 0.08;
+        const [half, deep] = thing === 'stag' ? [1.2, 0.62] : [0.68 + cut * 0.05, 0.56 + cut * 0.04];
         drawFrozen(context, thing);
-        const lean = (y: number) => 1 - (y / height) * 0.1;
-        const jag = Array.from({ length: 4 }, () => random.range(-0.16, 0.1));
-        const corner = (x: number, z: number, y: number, index: number): Vec3 => [
-            x * half * lean(y),
-            y + (y > 0 ? jag[index] : -0.2),
-            z * deep * lean(y),
-        ];
-        const places: Vec2[] = [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ];
-        places.forEach(([x, z], index) => {
-            const to = (index + 1) % 4;
-            const [nx, nz] = places[to];
-            const out: Vec3 = [(x + nx) / 2, 0.05, (z + nz) / 2];
-            mesh.quad(
-                'clearIce',
-                [
-                    corner(x, z, 0, index),
-                    corner(nx, nz, 0, to),
-                    corner(nx, nz, height, to),
-                    corner(x, z, height, index),
-                ],
-                out,
-            );
-            // White bruised edges where the block was struck.
-            mesh.taperedTube('fallIce', corner(x, z, 0, index), corner(x, z, height, index), [0.012, 0.008], 4);
-            mesh.tube('fallIce', corner(x, z, height, index), corner(nx, nz, height, to), 0.008, 4);
-        });
-        const [a, b, c, d] = places.map(([x, z], index) => corner(x, z, height, index));
-        addSnowBlanket(context, { a, b, c, d }, 0.13);
+        mesh.faceted('clearIce', `iceBlock:${thing}:${cut}`, () => meshStones([iceStone([half, deep, height], cut)]));
+        // Flaws, each a pale sheet that stops partway through.
+        for (let flaw = random.integer(2, 4); flaw > 0; flaw--) {
+            const [x, y, z] = [
+                random.range(-0.6, 0.6) * half,
+                random.range(0.15, 0.8) * height,
+                random.range(-0.5, 0.5) * deep,
+            ];
+            const [turn, reach] = [random.range(0, Math.PI), random.range(0.18, 0.42)];
+            const across: Vec3 = [Math.cos(turn) * reach, random.range(-0.15, 0.15), Math.sin(turn) * reach * 0.6];
+            const sheet: readonly [Vec3, Vec3, Vec3] = [
+                [x - across[0], y - across[1], z - across[2]],
+                [x + across[0], y + across[1], z + across[2]],
+                [x + across[0] * 0.2, y + reach * 1.3, z - across[2] * 0.4],
+            ];
+            for (const side of [-1, 1])
+                mesh.triangle('clearIce', sheet, [-Math.sin(turn) * side, 0, Math.cos(turn) * side]);
+        }
+        const lid = (x: number, z: number): Vec3 => [x * half * 0.7, height - 0.08, z * deep * 0.68];
+        addSnowBlanket(context, { a: lid(-1, -1), b: lid(1, -1), c: lid(1, 1), d: lid(-1, 1) }, 0.17);
         for (let bubble = random.integer(9, 16); bubble > 0; bubble--)
             mesh.sphere(
                 'fallIce',
-                [random.range(-0.8, 0.8) * half, random.range(0.1, 0.9) * height, random.range(0.6, 0.9) * deep],
+                [random.range(-0.7, 0.7) * half, random.range(0.1, 0.85) * height, random.range(0.5, 0.8) * deep],
                 random.range(0.006, 0.018),
                 4,
             );
+        // What came off it, lying where it fell.
+        for (let chip = random.integer(2, 4); chip > 0; chip--) {
+            const angle = random.range(0, Math.PI * 2);
+            addIceChip(
+                context,
+                [Math.cos(angle) * (half + 0.22), 0.04, Math.sin(angle) * (deep + 0.22)],
+                random.range(0.1, 0.2),
+            );
+        }
         addSnowdrift(context, [0, 0], { width: half * 1.7, reach: 1.5, height: 0.35, yaw: random.range(0, 6) });
         context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep });
         context.addLesserSight([0, 0], half, 'dreadful');
     });
+
+/** A piece struck off the ice, `size` across, lying any way up. */
+const addIceChip = ({ mesh, random }: ChunkContext, [x, y, z]: Vec3, size: number): void => {
+    const cut = random.integer(0, 5);
+    mesh.withFrame(
+        {
+            position: [x, z],
+            turns: 0,
+            pose: { yaw: random.range(0, 6), pitch: random.range(-0.5, 0.5), scale: size * 5 },
+        },
+        () =>
+            mesh.faceted('fallIce', `iceChip:${cut}`, () => {
+                const own = new SeededRandom(hash('iceChip', cut));
+                const point = (): Vec3 => [own.range(-0.1, 0.1), own.range(-0.05, 0.06), own.range(-0.1, 0.1)];
+                return meshStones([stoneOf('trunk', Array.from({ length: 9 }, point))]);
+            }),
+        y,
+    );
+};
 
 /** Someone made of snow, life size, in the attitude of a person who was only standing there. */
 export const addSnowPerson = (
@@ -780,35 +864,4 @@ export const addSnowPerson = (
             mesh.orientedBox('woolRed', [0.05, 1.28, 0.13], [0.09, 0.34, 0.025], [-0.1, 0, 0.1], 0.01);
         }
         addSnowdrift(context, [0, 0.1], { width: 0.6, reach: 0.9, height: 0.22, yaw: random.range(0, 6) });
-    });
-
-/** A carcass the wolves and then the crows have been at: ribs standing out of red-brown snow. */
-export const addCarcass = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh, random } = context;
-        mesh.ellipsoid('furPale', [0, 0.1, 0], [0.34, 0.16, 0.75], [0, 1, 0], 0, 12);
-        mesh.tube('bone', [0, 0.36, -0.62], [0, 0.33, 0.6], 0.03, 6);
-        for (let rib = 0; rib < 7; rib++) {
-            const z = -0.4 + rib * 0.13;
-            const wide = 0.27 - Math.abs(rib - 3) * 0.025;
-            for (const side of [-1, 1]) {
-                if (random.chance(0.12)) continue;
-
-                mesh.tube('bone', [0, 0.35, z], [side * wide, 0.5, z + 0.02], 0.013, 5);
-                mesh.taperedTube(
-                    'bone',
-                    [side * wide, 0.5, z + 0.02],
-                    [side * (wide * 0.75), 0.74, z + 0.05],
-                    [0.013, 0.005],
-                    5,
-                );
-            }
-        }
-        for (const [x, z] of [
-            [0.36, 0.55],
-            [-0.32, 0.62],
-            [0.38, -0.5],
-        ])
-            mesh.taperedTube('furPale', [x * 0.6, 0.12, z * 0.8], [x * 2.1, 0.06, z * 1.15], [0.06, 0.025], 6);
-        context.addLesserSight([0, 0], 0.8, 'dreadful');
     });

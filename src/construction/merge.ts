@@ -57,7 +57,7 @@ export const joinedDraws = (draws: readonly DrawnMesh[]): [DrawnMesh, { from: nu
 
 /**
  * As few draws as the batches of one drawing can be made in: those of one paint together, lamps that swing apart
- * from those that do not, and every other by itself. The `batches` come back as views into the draws.
+ * from those that do not and what stands indoors from what does not, and every other by itself. The `batches` come back as views into the draws.
  */
 export const merged = (batches: readonly WeldedGeometry[]): { meshes: DrawnMesh[]; batches: WeldedGeometry[] } => {
     const together = new Map<string, { paint: PaintKind; batches: WeldedGeometry[] }>();
@@ -71,7 +71,7 @@ export const merged = (batches: readonly WeldedGeometry[]): { meshes: DrawnMesh[
             views.push(batch);
             continue;
         }
-        const key = `${paint}:${!!corners.hangs}`;
+        const key = `${paint}:${!!corners.hangs}:${!!slot.indoors}`;
         const group = together.get(key) ?? { paint, batches: [] };
         group.batches.push(batch);
         together.set(key, group);

@@ -2,7 +2,7 @@ import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { iceTexture } from '../textures/iceTextures';
-import { caveRockTexture } from '../textures/rockTextures';
+import { cragRockTexture } from '../textures/rockTextures';
 import { grassTuftTexture } from '../textures/wildTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { fringe, glow, hex, laidAt, plain } from './helpers';
@@ -35,14 +35,14 @@ const textures = {
             contrast: 0.8,
         }),
     ),
-    frostRock: laidAt([4.8, 3.6], (meters) =>
-        caveRockTexture({ seed: 9103, color: hex('#555d68'), stain: hex('#2c333d'), wetness: 0.3, pits: 0.1, meters }),
+    frostRock: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 9103, color: hex('#555d68'), stain: hex('#2c333d'), wetness: 0.3, meters }),
     ),
-    frostRockBlack: laidAt([4.8, 3.6], (meters) =>
-        caveRockTexture({ seed: 9104, color: hex('#33373f'), stain: hex('#1c2026'), wetness: 0.55, pits: 0.3, meters }),
+    frostRockBlack: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 9104, color: hex('#33373f'), stain: hex('#1c2026'), wetness: 0.55, meters }),
     ),
-    frostRockPale: laidAt([4.8, 3.6], (meters) =>
-        caveRockTexture({ seed: 9105, color: hex('#80828a'), stain: hex('#4f4a50'), wetness: 0.2, pits: 0.2, meters }),
+    frostRockPale: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 9105, color: hex('#80828a'), stain: hex('#4f4a50'), wetness: 0.2, meters }),
     ),
     riverIce: laidAt([5, 5], (meters) =>
         iceTexture({ seed: 9106, deep: hex('#1d4250'), pale: hex('#9fc0cc'), meters }),
@@ -167,8 +167,8 @@ export const winterMaterials = {
     snowShade: { ...plain('#8fa3bd', 0.9), snow: 'never' },
     hotSpringWater: { kind: 'water', color: '#3f9c98', clarity: 0.55 },
     charBlack: plain('#17140f', 0.97),
-    wolfGrey: plain('#4d4f54', 0.95),
-    wolfEye: glow('#d8f0a0', 3),
+    /** The eyes of a wolf cut from stone, small and red, as a coal shows through ash. */
+    emberEye: glow('#ff1c10', 7),
     crowBlack: plain('#0d0e12', 0.55),
     bootLeather: plain('#3a2a1c', 0.7),
     woolRed: plain('#7e2a26', 0.98),

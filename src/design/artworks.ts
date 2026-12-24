@@ -23,6 +23,15 @@ import {
     figureHeight,
     figureHeightOf,
 } from '../construction/props/figures';
+import {
+    addCutWolf,
+    addKill,
+    addListeningStag,
+    addWolfLeap,
+    killHalf,
+    leapHalf,
+    stagHeight,
+} from '../construction/props/frozenBeasts';
 import { addDiningTable, addIronBed } from '../construction/props/homeProps';
 import {
     type AbstractKind,
@@ -60,11 +69,11 @@ import { drawScan, isDreamt, type ScanVision, scanVisionOf, visionReach } from '
 import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import { typedKeys } from '../shared/objects';
-import type { SeededRandom } from '../shared/random';
+import { hashUnit, type SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
-import { type Side, sides } from '../types/world';
+import { type Side, sides, type ZoneId } from '../types/world';
 import { claimFreeSpot, type FreeSpotOptions, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
 import { type ScanId, type ScanKind, scanIds, scans } from './scans';
 import { type StatueLook, statueLookOf } from './statueLooks';
@@ -89,6 +98,29 @@ const wildStyle: ArtStyle = {
     stone: ['mossStone', 'mossStone', 'limestone', 'sandstone', 'basalt', 'marbleStatuary', 'alabaster'],
     metal: ['verdigris', 'verdigris', 'bronze', 'metalRust'],
     plinth: ['mossStone', 'limestone', 'basalt'],
+};
+
+/**
+ * The open country, where nothing was put on show. What stands here stands on the ground, sunk in it a little and out of
+ * true, as if it had been alive and walked this far.
+ */
+const wildCountry: ReadonlySet<ZoneId> = new Set([
+    'forest',
+    'winter',
+    'field',
+    'desert',
+    'canyon',
+    'cave',
+    'meadow',
+    'skyway',
+]);
+
+const isWild = ({ info }: ChunkContext): boolean => wildCountry.has(info.record.zone);
+
+/** How high a piece is raised on its plinth, within `range`; in the open country, not at all. */
+const raisedBy = (context: ChunkContext, random: SeededRandom, range: Vec2): number => {
+    const drawn = random.range(...range);
+    return isWild(context) ? 0 : drawn;
 };
 
 /**
@@ -155,7 +187,7 @@ const drawBody = (
 const statue: PieceMaker = (context, random, room, style, surface) => {
     const pose = random.pick(statueLookOf(context).poses);
     const vision = visionOf(random, pose, 0.3);
-    const drawn = random.range(0.4, 1);
+    const drawn = raisedBy(context, random, [0.4, 1]);
     // A plinth whose top met the water's surface would flicker through it: it stays a little under.
     const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
     const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / vision.height);
@@ -170,7 +202,7 @@ const statue: PieceMaker = (context, random, room, style, surface) => {
                 material,
                 style: vision.style,
                 decay: vision.decay,
-                plinth: random.pick(style.plinth),
+                plinth: plinth ? random.pick(style.plinth) : undefined,
                 plinthHeight: plinth,
                 scale,
             }),
@@ -202,7 +234,7 @@ const scanned =
         const vision = scanVisionOf(random, scan, Math.min(1, context.fraying + strangeness));
         const [across, up, along] = visionReach(scan, vision);
         const height = scanBounds(scan)[1][1] * up;
-        const plinth = plinths ? random.range(...plinths) : 0;
+        const plinth = plinths ? raisedBy(context, random, plinths) : 0;
         const [halfX, halfZ] = scanHalf(scan, 1);
         const scale = Math.min(
             random.range(...sizes),
@@ -274,7 +306,7 @@ const metamorphosis: PieceMaker = (context, random, room, style) => {
 
         return { kind: 'morphed', into, amount };
     });
-    const plinth = random.range(0.15, 0.4);
+    const plinth = raisedBy(context, random, [0.15, 0.4]);
     const tall = Math.min(random.range(0.7, 1), room - plinth - 0.3);
     if (tall < 0.6) return undefined;
 
@@ -295,7 +327,7 @@ const metamorphosis: PieceMaker = (context, random, room, style) => {
                 const { mesh } = context;
                 // Dug into open ground, which may slope away under so long a block.
                 const foot = context.isOutdoor ? -0.45 : 0;
-                mesh.roundedBox(base, [-half[0], foot, -half[1]], [half[0], plinth, half[1]], 0.03, 1);
+                if (plinth) mesh.roundedBox(base, [-half[0], foot, -half[1]], [half[0], plinth, half[1]], 0.03, 1);
                 visions.forEach((vision, step) => {
                     const at: Vec2 = [0, (step - (steps - 1) / 2) * pitch];
                     mesh.withFrame(
@@ -315,7 +347,7 @@ const scannedBustShare = 0.75;
 /** A head and shoulders on a plinth: whole, turned to the wall, headless, or under a cloth. */
 const bust: PieceMaker = (context, random, room, style) => {
     if (room < 2) return undefined;
-    if (random.chance(scannedBustShare)) return scannedBust(context, random, room, style);
+    if (random.chance(scannedBustShare) || isWild(context)) return scannedBust(context, random, room, style);
     const material = random.pick([...style.stone, ...style.metal]);
     const plinth = random.pick(style.plinth);
     const variant = random.weighted({ whole: 4, turned: 2, headless: 1.2, veiled: 1.5 });
@@ -404,7 +436,7 @@ const castMemory: PieceMaker = (context, random) => {
     const material = random.chance(0.75)
         ? 'plasterCast'
         : random.pick(['bronze', 'marbleStatuary', 'porcelain', 'celadon'] as const);
-    const dais = random.chance(0.6);
+    const dais = random.chance(0.6) && !isWild(context);
     const draw = {
         rockingHorse: (placement: PropPlacement) => addRockingHorse(context, placement, material),
         pram: (placement: PropPlacement) => addPram(context, placement, material),
@@ -440,18 +472,20 @@ const eggMaterials = [
 ] as const satisfies readonly MaterialKey[];
 
 const abstractForm: PieceMaker = (context, random, room, style) => {
+    // Sculpture for its own sake is left to places that show it: out in the open only what might have been raised there.
+    const shown = isWild(context) ? 0 : 1;
     const kind = random.weighted({
-        egg: 1,
+        egg: shown,
         cairn: 1.2,
         monolith: 1.2,
-        ring: 1,
-        reclining: 1,
+        ring: shown,
+        reclining: shown,
         chairs: room > 2.6 ? 1 : 0,
-        twistedColumn: 1,
-        pearls: 0.9,
-        hollowCube: 0.9,
-        linkedRings: 0.8,
-        spire: 0.9,
+        twistedColumn: shown,
+        pearls: shown * 0.9,
+        hollowCube: shown * 0.9,
+        linkedRings: shown * 0.8,
+        spire: shown * 0.9,
         gate: room > 2.4 ? 0.8 : 0,
         leaningSlab: 0.7,
     });
@@ -536,7 +570,7 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
 const heroicStatue: PieceMaker = (context, random, room, style) => {
     const pose = random.pick(statueLookOf(context).poses);
     const vision = visionOf(random, pose, 0.45);
-    const plinth = random.range(0.6, 1.4);
+    const plinth = raisedBy(context, random, [0.6, 1.4]);
     const scale = Math.min(random.range(1.5, 2.4), (room - plinth - 0.2) / vision.height);
     if (scale < 1.4) return undefined;
     const material = random.chance(0.5) ? random.pick(style.stone) : random.pick(style.metal);
@@ -549,7 +583,7 @@ const heroicStatue: PieceMaker = (context, random, room, style) => {
                 material,
                 style: vision.style,
                 decay: vision.decay,
-                plinth: random.pick(style.plinth),
+                plinth: plinth ? random.pick(style.plinth) : undefined,
                 plinthHeight: plinth,
                 scale,
             }),
@@ -763,12 +797,12 @@ const giants: readonly AnimalSpecies[] = [
 ];
 
 /** One animal of `plan`, fit to the room and, in water, one that can stand in it. */
-const animalOf = (random: SeededRandom, plan: AnimalPlan, room: number, surface?: number) => {
+const animalOf = (context: ChunkContext, random: SeededRandom, plan: AnimalPlan, room: number, surface?: number) => {
     const species = surface !== undefined ? random.pick(waterAnimals) : random.pick(plan.species);
     const wanted = plan.poses?.filter((pose) => animalPoses[species].includes(pose));
     const pose = random.pick(wanted?.length ? wanted : animalPoses[species]);
     const vision = animalVisionOf(random, species, pose, plan.strangeness);
-    const drawn = plan.plinth ? random.range(...plan.plinth) : 0;
+    const drawn = plan.plinth ? raisedBy(context, random, plan.plinth) : 0;
     // A plinth whose top met the water's surface would flicker through it: it stays a little under.
     const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
     const { half } = animalExtent(species, pose, vision.style);
@@ -793,7 +827,7 @@ const animalOf = (random: SeededRandom, plan: AnimalPlan, room: number, surface?
 const animalPiece =
     (plan: AnimalPlan): PieceMaker =>
     (context, random, room, style, surface) => {
-        const animal = animalOf(random, plan, room, surface);
+        const animal = animalOf(context, random, plan, room, surface);
         if (!animal.valid) return undefined;
         const { species, pose, vision, plinth, scale } = animal;
         const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
@@ -822,7 +856,7 @@ const animalPair: PieceMaker = (context, random, room, style) => {
         ['standing', 'sitting', 'lying'].filter((p) => animalPoses[species].includes(p as AnimalPose)) as AnimalPose[],
     );
     const { half, height } = animalExtent(species, pose);
-    const plinth = random.range(0.3, 0.7);
+    const plinth = raisedBy(context, random, [0.3, 0.7]);
     const scale = Math.min(random.range(1.1, 1.7), (room - plinth - 0.15) / height);
     if (scale < 0.9) return undefined;
     const material = random.chance(0.5) ? random.pick(style.stone) : random.pick(style.metal);
@@ -837,7 +871,7 @@ const animalPair: PieceMaker = (context, random, room, style) => {
                     addAnimal(
                         context,
                         { position: [side * gap, 0], turns: 0 },
-                        { species, pose, material, plinth: base, plinthHeight: plinth, scale },
+                        { species, pose, material, plinth: plinth ? base : undefined, plinthHeight: plinth, scale },
                     );
             }),
     };
@@ -999,33 +1033,78 @@ export const pieceOf = (
 const wildStyleOf = (context: ChunkContext): ArtStyle =>
     context.info.record.zone === 'meadow' ? statueLookOf(context) : wildStyle;
 
-/** What stands about in the wild, and its odds: scanned beasts on the ground more than anything raised. */
+/** Where wolves hunt. */
+const wolfCountry: ReadonlySet<ZoneId> = new Set(['forest', 'winter', 'canyon', 'field', 'cemetery', 'ghostPark']);
+
+/** A stag brought down and the wolves round it, crows wheeling a long way over it. */
+const kill: PieceMaker = (context, random) => ({
+    half: [killHalf, killHalf],
+    height: 1.6,
+    draw: ({ position }) => addKill(context, position, random.integer(2, 3)),
+    motif: { kind: 'animal', species: 'stag' },
+});
+
+const wolfLeap: PieceMaker = (context) => ({
+    half: leapHalf,
+    height: 1.6,
+    draw: (placement) => addWolfLeap(context, placement),
+    motif: { kind: 'animal', species: 'wolf' },
+});
+
+const loneWolf: PieceMaker = (context) => ({
+    half: [0.6, 0.6],
+    height: 1.4,
+    draw: (placement) => addCutWolf(context, placement),
+    motif: { kind: 'animal', species: 'wolf' },
+});
+
+const listeningStag: PieceMaker = (context, random) => {
+    // Now and then one as tall as the trees, in the ground to its belly.
+    const giant = random.chance(0.25);
+    const [scale, sunk] = giant ? [random.range(2.2, 3), 0.33] : [random.range(1, 1.15), 0.02];
+    return {
+        half: [0.55 * scale, 0.95 * scale],
+        height: stagHeight * scale * (1 - sunk),
+        draw: (placement) => addListeningStag(context, placement, { scale, sunk }),
+        motif: { kind: 'animal', species: 'stag' },
+    };
+};
+
+/** What stands about in the wild, and its odds: scanned beasts on the ground, and a few cut in hard planes. */
 const wildMakers = {
     atLarge: [toned('wondrous', scannedAnimalAtLarge), 5],
-    onBlock: [toned('wondrous', scannedAnimal), 1.6],
-    pair: [toned('tender', animalPair), 1],
-    modelled: [toned('tender', animalAny), 1.6],
+    pair: [toned('tender', animalPair), 0.8],
+    modelled: [toned('tender', animalAny), 1.2],
     metamorphosis: [toned('wondrous', metamorphosis), 1.2],
-    buried: [toned('dreadful', buriedAnimal([1.2, 3], 0.9)), 1],
+    buried: [toned('dreadful', buriedAnimal([1.2, 3], 0.9)), 1.2],
+    stag: [toned('wondrous', listeningStag), 1.6],
+    kill: [toned('dreadful', kill), 1.8],
+    leap: [toned('dreadful', wolfLeap), 1],
+    wolf: [toned('dreadful', loneWolf), 1.2],
 } satisfies Record<string, [PieceMaker, number]>;
+
+type WildKind = keyof typeof wildMakers;
+
+const wolfKinds: ReadonlySet<WildKind> = new Set<WildKind>(['kill', 'leap', 'wolf']);
 
 /** An animal for the open country; none when what was drawn does not fit. */
 export const wildBeast = (context: ChunkContext, random: SeededRandom): Piece | undefined => {
-    const [maker] =
-        wildMakers[
-            random.weighted(
-                Object.fromEntries(typedKeys(wildMakers).map((id) => [id, wildMakers[id][1]])) as Record<
-                    keyof typeof wildMakers,
-                    number
-                >,
-            )
-        ];
+    const { zone } = context.info.record;
+    const kinds = typedKeys(wildMakers).filter(
+        (kind) =>
+            (wolfCountry.has(zone) || !wolfKinds.has(kind)) && (kind !== 'stag' || !['cave', 'desert'].includes(zone)),
+    );
+    const odds = Object.fromEntries(kinds.map((kind) => [kind, wildMakers[kind][1]])) as Record<WildKind, number>;
+    const [maker] = wildMakers[random.weighted(odds)];
     return maker(context, random, artHeadroom(context), wildStyleOf(context));
 };
 
-/** An animal of the open country small enough for close quarters. */
-export const tuckedBeast = (context: ChunkContext, random: SeededRandom): Piece | undefined =>
-    toned('wondrous', scannedAnimalTucked)(context, random, artHeadroom(context), wildStyleOf(context));
+/** An animal of the open country small enough for close quarters: where there are wolves, one of them as often as not. */
+export const tuckedBeast = (context: ChunkContext, random: SeededRandom): Piece | undefined => {
+    const wolf = wolfCountry.has(context.info.record.zone) && random.chance(0.45);
+    const maker = wolf ? toned('dreadful', loneWolf) : toned('wondrous', scannedAnimalTucked);
+    return maker(context, random, artHeadroom(context), wildStyleOf(context));
+};
 
 /** The highest a piece may stand in this room: under its ceiling, or as high as a building outdoors. */
 export const artHeadroom = (context: ChunkContext): number => (context.isOutdoor ? 24 : context.ceilingHeight - 0.2);
@@ -1045,6 +1124,20 @@ export const pickPiece = (
         if (piece) return piece;
     }
     return undefined;
+};
+
+/** How far something `height` tall has gone down into open ground at `position`, and how it leans for it. */
+const settledInto = (
+    context: ChunkContext,
+    height: number,
+    position: Vec2,
+): Pick<PropPlacement, 'elevation' | 'pose'> => {
+    const settling = (salt: number) => hashUnit(context.info.worldSeed, 'settled', ...position, salt) - 0.5;
+    const lean = 0.09 / Math.max(1, height / 2);
+    return {
+        elevation: context.standingHeight(position) - Math.min(height, 4) * (0.035 + settling(1) * 0.05),
+        pose: { pitch: settling(2) * lean, roll: settling(3) * lean },
+    };
 };
 
 /**
@@ -1072,7 +1165,12 @@ export const placePiece = (
         Math.hypot(...toward) < 1.5 ? turns : turnsToward(options.averted ? [-toward[0], -toward[1]] : toward);
     const square = Math.abs(piece.half[0] - piece.half[1]) < 0.05;
     if (context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
-    piece.draw({ position, turns: square ? facing : turns, elevation: options.elevation });
+    piece.draw({
+        position,
+        turns: square ? facing : turns,
+        elevation: options.elevation,
+        ...(isWild(context) && options.elevation === undefined ? settledInto(context, piece.height, position) : {}),
+    });
     context.addSight(position, Math.max(...piece.half), piece.tone, piece.motif);
     return true;
 };

@@ -29,8 +29,11 @@ import { scanMesh, scanTriangles } from './sculpt/scans';
 import type { Solid } from './sculpt/sdf';
 import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
 
-/** A material plus how its light animates. Animated slots get their own material instance per chunk. */
-export type BatchSlot = { material: MaterialKey; animation?: LightBehavior };
+/**
+ * A material plus how its light animates. Animated slots get their own material instance per chunk. What stands
+ * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest.
+ */
+export type BatchSlot = { material: MaterialKey; animation?: LightBehavior; indoors?: true };
 
 /** A material key, or a full slot when the geometry animates. */
 export type SlotInput = MaterialKey | BatchSlot;
@@ -57,8 +60,10 @@ type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: nu
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
-const slotKey = ({ material, animation }: BatchSlot) =>
-    animation && animation.kind !== 'steady' ? `${material}:${JSON.stringify(animation)}` : material;
+const slotKey = ({ material, animation, indoors }: BatchSlot) =>
+    [material, animation && animation.kind !== 'steady' && JSON.stringify(animation), indoors && 'indoors']
+        .filter(Boolean)
+        .join(':');
 
 const scratchVector = new Vector3();
 const scratchNormalMatrix = new Matrix3();
@@ -315,6 +320,7 @@ export class MeshBatcher {
     private growth = 0;
     /** The hook or the root of what is drawn now, in chunk coordinates, if the wind moves it whole. */
     private hang: Hang | null = null;
+    private isIndoors = false;
 
     /**
      * @param origin The chunk's corner in world metres.
@@ -449,6 +455,17 @@ export class MeshBatcher {
      */
     rooted(root: Vec3, height: number, draw: () => void): void {
         this.carried({ pivot: root, length: -height }, draw);
+    }
+
+    /** Draws `draw` as what stands inside a closed cabin, drawn only from near enough to be seen (`world/Shelter.ts`). */
+    indoors(draw: () => void): void {
+        const previous = this.isIndoors;
+        this.isIndoors = true;
+        try {
+            draw();
+        } finally {
+            this.isIndoors = previous;
+        }
     }
 
     private carried({ pivot, length }: Hang, draw: () => void): void {
@@ -1318,7 +1335,8 @@ export class MeshBatcher {
         return [scratchVector.x, scratchVector.y, scratchVector.z];
     }
 
-    private bucketOf(slot: BatchSlot): Bucket {
+    private bucketOf(given: BatchSlot): Bucket {
+        const slot: BatchSlot = this.isIndoors ? { ...given, indoors: true } : given;
         const key = this.hang ? `${slotKey(slot)}:hanging` : slotKey(slot);
         let bucket = this.buckets.get(key);
         if (!bucket) {

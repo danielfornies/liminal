@@ -136,6 +136,7 @@ import {
     railAhead,
     sittingOn,
 } from './world/restingPlaces';
+import { Shelter, showIndoors } from './world/Shelter';
 import { StandInRing } from './world/StandInRing';
 import { type Staying, StoodPlaces } from './world/StoodPlaces';
 import {
@@ -234,6 +235,8 @@ const playerRadius = 0.3;
 const restHintSeconds = 3;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
+/** How many metres round the eye the haze keeps clear of with the player well inside a cabin: about to its walls. */
+const shelteredReach = 5;
 /** How long the floor's mirror takes to fade out of one floor's height, and again into the next's. */
 const mirrorFadeSeconds = 0.6;
 
@@ -344,6 +347,7 @@ export class App {
     /** The bench whose lamp was last chosen. */
     private dimmedFor?: Standing;
     private soundLeft = 1;
+    private readonly shelter = new Shelter();
     /** The doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -363,6 +367,8 @@ export class App {
     /** Whether the exit is a few rooms off on foot, worked out only for someone due a last meeting with the statue. */
     private nearExit = false;
     private zone: ZoneId = 'spa';
+    /** How often what stands in a cabin has come into sight or gone out of it. */
+    private indoorsShown = 0;
     /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
     private castersVersion = '';
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
@@ -1027,6 +1033,7 @@ export class App {
         const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
+        this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream && !this.holdsUnease);
@@ -1054,10 +1061,27 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.indoorsShown}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
+    }
+
+    /** Keeps the weather out of a cabin the player has stepped into, as far as its door is shut. */
+    private takeShelter(deltaSeconds: number, position: Vec2): void {
+        const chunks = [...this.streamer.chunks].filter(({ refuges }) => refuges.length);
+        const openness = (key: string) => {
+            const door = chunks.flatMap(({ doors }) => doors).find((each) => each.key === key);
+            return door ? this.doors.openness(door) : 1;
+        };
+        this.shelter.update(
+            deltaSeconds,
+            { position, feet: this.player.position.y },
+            chunks.flatMap(({ refuges }) => refuges),
+            openness,
+        );
+        if (showIndoors(chunks, position, openness)) this.indoorsShown++;
+        this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */
@@ -1076,8 +1100,9 @@ export class App {
             renderer: this.renderer,
             covers: () => Array.from(this.streamer.chunks, (chunk) => chunk.group),
             coversVersion: this.streamer.version,
+            crowSigns: () => Array.from(this.streamer.chunks, ({ crowSigns }) => crowSigns).flat(),
         });
-        this.audio.weather({ ...heard, leaves: this.atmosphere.densityNear('leaves') });
+        this.audio.weather({ ...heard, sheltered: this.shelter.amount, leaves: this.atmosphere.densityNear('leaves') });
         if (heard.strike) this.hearThunder(heard.strike);
     }
 
@@ -1864,7 +1889,7 @@ export class App {
         this.statue.update({
             deltaSeconds,
             active: this.outInTheDream,
-            busy: this.unease.playing !== undefined || inGlass,
+            busy: this.unease.playing !== undefined || inGlass || this.shelter.within,
             dark: this.uneaseEffects.dark,
             darkMayCome: this.unease.darkMayCome,
             nearExit: this.nearExit,
@@ -1980,9 +2005,9 @@ export class App {
         return this.repose?.rest.kind === 'hold' && !this.repose.rising;
     }
 
-    /** Whether nothing uneasy may begin, for the statue is with the player, or was until just now. */
+    /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, or they are in a cabin. */
     private get holdsUnease(): boolean {
-        return this.company.holds || this.handInHand.holds;
+        return this.company.holds || this.handInHand.holds || this.shelter.within;
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */

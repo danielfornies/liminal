@@ -10,7 +10,7 @@ import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
-import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo, ExitPortal, Refuge } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -321,6 +321,8 @@ export class ChunkContext {
     private readonly rails: Rail[] = [];
     /** What may sound, in chunk coordinates; statues one by one, until `contents` groups them. */
     private readonly emitters: (SoundEmitter | LoneStatue)[] = [];
+    private readonly crowSigns: Vec3[] = [];
+    private readonly refuges: Refuge[] = [];
     /** Where figures sit, so the seats under them are not offered. */
     private readonly taken: Vec3[] = [];
     /** Where things were left lying on seats. */
@@ -641,6 +643,26 @@ export class ChunkContext {
         );
         draw();
         for (const { list, length } of kept) list.length = length;
+    }
+
+    /** Has crows wheel high over `point`, in the current frame: over the dead, or over what kills. */
+    callCrows(point: Vec3): void {
+        this.crowSigns.push(this.mesh.toChunk(point));
+    }
+
+    /** The key of the door hung last. */
+    get lastDoorKey(): string | undefined {
+        return this.doors.at(-1)?.key;
+    }
+
+    /** Makes a shelter of `rect`, in the current frame, `height` to its roof, shut by the door with key `door`. */
+    addRefuge(rect: Rect, height: number, door?: string): void {
+        const floor = this.mesh.toChunk([0, 0, 0])[1];
+        this.refuges.push({
+            rect: this.mesh.toChunkRect(rect),
+            heights: [floor - 0.5, floor + height],
+            ...(door ? { door } : {}),
+        });
     }
 
     /** The doors hung so far, in chunk coordinates. */
@@ -1582,6 +1604,12 @@ export class ChunkContext {
             emitters: groupStatues(this.emitters).map((emitter) => ({
                 ...emitter,
                 position: [emitter.position[0] + ox, emitter.position[1] + elevation, emitter.position[2] + oz],
+            })),
+            crowSigns: this.crowSigns.map(([x, y, z]) => [x + ox, y + elevation, z + oz]),
+            refuges: this.refuges.map(({ rect, heights, ...refuge }) => ({
+                ...refuge,
+                rect: { x0: rect.x0 + ox, z0: rect.z0 + oz, x1: rect.x1 + ox, z1: rect.z1 + oz },
+                heights: [heights[0] + elevation, heights[1] + elevation],
             })),
             skyRim: this.skyRim,
         };

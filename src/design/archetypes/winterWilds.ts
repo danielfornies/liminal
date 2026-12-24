@@ -11,9 +11,10 @@ import {
 } from '../../construction/elements/relief';
 import { addFissure, discKeepout, trailKeepouts } from '../../construction/elements/rock';
 import { addFallenLog, addHangingLantern } from '../../construction/props/forestProps';
+import { addCutWolf } from '../../construction/props/frozenBeasts';
 import { addBonePile, addFirePit } from '../../construction/props/hellProps';
 import { addMineRails, addMineTimber, addPlankBridge } from '../../construction/props/rockProps';
-import { addSled, addSnowshoes, addWolf } from '../../construction/props/winterProps';
+import { addSled, addSnowshoes } from '../../construction/props/winterProps';
 import { boundsOf } from '../../shared/geometry';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
@@ -412,6 +413,19 @@ const wolfRidge: Archetype = {
         const count = random.integer(3, 6);
         const clear = ([x, z]: Vec2, room: number) =>
             trails.every(({ points }) => points.every((point) => Math.hypot(point[0] - x, point[1] - z) > room));
+        /** A place `away` from the hub, `room` clear of the trails, its floor claimed `half` each way; none where none is. */
+        const stand = (away: Vec2, room: number, half: number): Vec2 | undefined => {
+            for (let attempt = 0; attempt < 30; attempt++) {
+                const at = polar(hub, random.range(0, Math.PI * 2), random.range(...away));
+                if (clear(at, room) && context.placement.claim(rectAround(at, half))) return at;
+            }
+            return undefined;
+        };
+        // The wolves have the hill before the rock does: the great one, twice the size of any, then its pack.
+        const summit = stand([2.6, 4.2], 1.5, 1);
+        const pack = Array.from({ length: random.integer(2, 5) }, () => stand([2.4, 5.2], 1.2, 0.6)).filter(
+            (at) => at !== undefined,
+        );
         const stacks = Array.from({ length: count }, (_, index): Stack => {
             const angle = start + ((index + random.range(-0.25, 0.25)) / count) * Math.PI * 2;
             return {
@@ -419,19 +433,27 @@ const wolfRidge: Archetype = {
                 radius: random.range(0.7, 1.5),
                 height: random.range(2, 8),
             };
-        }).filter(({ center, radius }) => clear(center, radius * 1.3 + 1.1));
+        }).filter(
+            ({ center, radius }) =>
+                clear(center, radius * 1.3 + 1.1) &&
+                [...(summit ? [summit] : []), ...pack].every(
+                    (at) => Math.hypot(at[0] - center[0], at[1] - center[1]) > radius * 1.3 + 1.3,
+                ),
+        );
         const crags = raiseCrags(context, { stacks });
         if (random.chance(0.3)) leaveLoneLight(context, hub);
-        for (let wolf = random.integer(2, 5); wolf > 0; wolf--) {
-            const at = polar(hub, random.range(0, Math.PI * 2), random.range(2.4, 4.6));
-            if (!clear(at, 1.4) || !context.placement.claim(rectAround(at, 0.6))) continue;
-
-            addWolf(
+        // Every one of them is turned to the way over the hill.
+        const facing = (at: Vec2) => Math.atan2(hub[0] - at[0], hub[1] - at[1]);
+        if (summit) {
+            addCutWolf(
                 context,
-                { position: at, turns: 0, pose: { yaw: random.range(-3, 3) } },
-                random.weighted({ standing: 3, calling: 1.6, sitting: 1 }),
+                { position: summit, turns: 0, pose: { yaw: facing(summit), scale: 1.9 } },
+                { pose: random.pick(['howling', 'snarling'] as const), slip: 1, eyes: 'red' },
             );
+            context.callCrows([summit[0], context.groundHeight(summit), summit[1]]);
         }
+        for (const at of pack)
+            addCutWolf(context, { position: at, turns: 0, pose: { yaw: facing(at) + random.range(-0.4, 0.4) } });
         scatterTrees(context, { attempts: 18, kinds: { dead: 3, birch: 0.6 }, height: [3.5, 7], spacing: 0.8 });
         windfall(context, { rocks: random.integer(4, 9), wood: 1, grass: 10 });
         plantCrags(context, crags, thinWood);

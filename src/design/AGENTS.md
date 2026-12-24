@@ -583,6 +583,12 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 
   Whole scans may still come apart as any prop does (see above). A scan with parts too thin for its distance
   field, such as a crab's legs, is marked `slight` and stays whole.
+- **In open country they were never put there.** In the wild zones (`wildCountry` in `artworks.ts`) no piece stands on
+  a plinth or a dais. Each is sunk a little into the ground and leans, as if it had stopped there long ago, and
+  what comes up is a creature, a body half buried or a head in the earth, seldom an abstract form.
+- **Cut beasts** (`props/cubistBeasts.ts`, `props/frozenBeasts.ts`). In the forest and the winter wolves are cut with a
+  saw, all planes and teeth, and nearly half of them have small red eyes that glow. They stand watching a
+  way, in mid leap, or round a stag they brought down, with stone crows on it.
 - **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
   step further on: one beast turning into another, or worn back into the rock it was cut from.
 - **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans or Poly Haven, then run
@@ -770,10 +776,13 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
-  more often a wolf;
+  more often a wolf with red eyes;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows).
 
 Nothing ever happens.
+
+None of it begins while the player is in a refuge, a cabin that still keeps the weather out (`world/Shelter.ts`).
+Nothing knocks there and no statue moves.
 
 They come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):

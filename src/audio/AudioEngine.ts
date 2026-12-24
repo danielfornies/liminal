@@ -52,12 +52,22 @@ const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] 
  * reaches them (both 0 to 1), `wind` how hard the weather blows (1 as usual), `rain` how hard it rains as a
  * share of a downpour, and `leaves` how thick leaves are in the air near them, which rustle as the wind gusts.
  */
-export type HeardWeather = { gust: number; windHere: number; wind: number; rain: number; leaves: number };
+export type HeardWeather = {
+    gust: number;
+    windHere: number;
+    wind: number;
+    rain: number;
+    leaves: number;
+    /** How far the player is out of it in a cabin, from 0 to 1. */
+    sheltered: number;
+};
 
 /** How the weather moves the sound. */
 const weatherVoice = {
     /** The wind bed's level, scaled between a lull and the height of a gust, then by how hard the weather blows. */
     windBed: [0.5, 1.5],
+    /** How much of the weather the walls of a cabin keep out, with its door shut. */
+    keptOut: 0.78,
     /** Indoors the wind bed is a steady draught at this much of its level, whatever blows outside. */
     draught: 0.7,
     /** The loudest the weather makes the wind, against its usual. */
@@ -289,7 +299,7 @@ export class AudioEngine {
      * Lets the wind rise and fall with the gusts the player sees in the trees and as hard as the weather
      * blows, and the rain with the showers. Called every frame; the sound follows a few times a second.
      */
-    weather({ gust, windHere, wind, rain, leaves }: HeardWeather): void {
+    weather({ gust, windHere, wind, rain, leaves, sheltered }: HeardWeather): void {
         const { context, gustVoice } = this;
         this.rain = rain;
         if (!context || !gustVoice) return;
@@ -297,16 +307,21 @@ export class AudioEngine {
         if (now - this.lastWeather < 0.1) return;
 
         this.lastWeather = now;
+        const throughWalls = 1 - sheltered * weatherVoice.keptOut;
         const { windBed, draught, gale, rainBed, rush, rustle, follow } = weatherVoice;
         const blowing = Math.min(gale, Math.sqrt(wind));
         const indoors = this.zone !== undefined && zones[this.zone].enclosure === 'indoor';
-        const windLevel = indoors ? draught : (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing;
+        const windLevel = indoors ? draught : (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing * throughWalls;
         this.bedScales.get('wind')?.gain.setTargetAtTime(windLevel, now, follow);
-        this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain, now, follow * 3);
-        gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing, now, follow);
+        this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain * throughWalls, now, follow * 3);
+        gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing * throughWalls, now, follow);
         gustVoice.band.frequency.setTargetAtTime(rush.hertz[0] + (rush.hertz[1] - rush.hertz[0]) * gust, now, follow);
         const leafy = Math.min(1, leaves / rustle.fullLeaves);
-        gustVoice.rustle.gain.setTargetAtTime(rustle.level * leafy * windHere * gust * gust * gust, now, follow);
+        gustVoice.rustle.gain.setTargetAtTime(
+            rustle.level * leafy * windHere * gust * gust * gust * throughWalls,
+            now,
+            follow,
+        );
     }
 
     /**

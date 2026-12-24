@@ -1130,7 +1130,11 @@ const doNotDisturb = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, key: strin
 export type RoomDoorway = { axis: 'x' | 'z'; at: number; span: Vec2; height: number; half: number; into: 1 | -1 };
 
 /** How a room's door is hung and how it is found: its style, how open, which jamb its hinges are on. */
-export type RoomDoorLook = Pick<Door, 'style' | 'initial' | 'sign' | 'sealed'> & { hingeAtStart: boolean };
+export type RoomDoorLook = Pick<Door, 'style' | 'initial' | 'sign' | 'sealed'> & {
+    hingeAtStart: boolean;
+    /** What the stops it shuts against are cut from; painted wood unless said. */
+    stops?: MaterialKey;
+};
 
 /**
  * A room's door as it was left: shut, ajar or standing open, by the weights in `odds`, hinged on either
@@ -1156,7 +1160,7 @@ export const leftDoor = (
 export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, options: RoomDoorLook): boolean => {
     const { axis, at, height, half, into } = doorway;
     const [start, end] = doorway.span;
-    const { style, initial, hingeAtStart, sign, sealed } = options;
+    const { style, initial, hingeAtStart, sign, sealed, stops = 'doorFrame' } = options;
     const thickness = thicknesses[style];
     const { recess, latchGap, underGap, overGap, stopWidth } = doorLayout;
     const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
@@ -1203,7 +1207,7 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
     if ((behind - far) * into > 0.01) {
         const stop = (alongRange: Vec2, heights: Vec2) => {
             const [a, b] = [point(alongRange[0], behind), point(alongRange[1], far)];
-            context.mesh.box('doorFrame', [a[0], heights[0], a[1]], [b[0], heights[1], b[1]]);
+            context.mesh.box(stops, [a[0], heights[0], a[1]], [b[0], heights[1], b[1]]);
         };
         stop([start, start + stopWidth * 2], [0, height]);
         stop([end - stopWidth * 2, end], [0, height]);

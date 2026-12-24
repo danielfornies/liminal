@@ -414,8 +414,12 @@ and showers come and go with it:
   - Warm vapour hangs in the baths, the sewers and the smoky arcade, and drops fall from the damp ceilings
     of the caves, the sewers, the baths and the car park.
   - Nothing is drawn close enough to the eye to smear across it.
-- **Crows** (`weather/CrowFlight.ts`) wheel a little way off wherever snow lies, one draw of a dozen birds moved in the
-  shader. In a blizzard they are down in the trees.
+- **Crows** (`weather/CrowFlight.ts`) are not quite alive. They turn slowly in a column high over a sign a room
+  called them to, a kill or a wolf of stone, each trailing after-images of itself, and they slow until they hang still
+  in the air as the player comes near. One draw holds them all, moved in the shader. With no sign near there
+  are none.
+- **Shelter**: in a refuge `u_shelteredReach` keeps the haze off for the few metres round the eye, so a cabin is clear
+  inside and the weather stands at its windows (`world/Shelter.ts`).
 - **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a

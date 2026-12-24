@@ -284,19 +284,18 @@ const visionSolid = (id: ScanId, vision: Exclude<ScanVision, { kind: 'whole' | '
 /** Cubes a dreamt figure is meshed with, as a share of its height: about a modelled figure's at life size. */
 const cellShare = 1 / 64;
 
-/** Cubes that would cover the box a dreamt animal fits in: its mesh comes to about twice as many triangles, or fewer. */
-const animalCubes = 9000;
+/** Cubes that would cover the box a dreamt scan fits in: its mesh comes to about twice as many triangles, or fewer. */
+const mostCubes = 9000;
 
 /**
  * The cube scan `id` is meshed with when seen as `vision`. An animal's goes by how much surface it has, as a long
- * low beast has far more of it for its height than a figure.
+ * low beast has far more of it for its height than a figure. So does that of a sleeper or a head lying down.
  */
 const cellOf = (id: ScanId, vision: ScanVision): number => {
-    if (!isAnimal(id)) return heightOf(id) * cellShare;
-
     const [min, max] = scanBounds(id);
     const [across, up, along] = visionReach(id, vision).map((reach, axis) => (max[axis] - min[axis]) * reach);
-    return Math.sqrt((2 * (across * up + up * along + along * across)) / animalCubes);
+    const bySurface = Math.sqrt((2 * (across * up + up * along + along * across)) / mostCubes);
+    return isAnimal(id) ? bySurface : Math.max(heightOf(id) * cellShare, bySurface);
 };
 
 /**

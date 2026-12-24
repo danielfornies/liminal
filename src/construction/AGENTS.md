@@ -60,6 +60,11 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
   however cluttered a room gets.
 - **Root what bends in the wind.** `mesh.rooted(root, height, draw)` draws a tree that leans and rocks as one of that
   height does (`rendering/weather/treeSway.ts`). `addTree` does this itself.
+- **Say what keeps the weather out.** `context.addRefuge(rect, height, door)` marks the inside of a small shelter in the
+  open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
+  Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
+- **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it
+  (`rendering/weather/CrowFlight.ts`).
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
   wind, with the lights and cones it adds. Its parts go into a batch per material of their own, each vertex
   carrying the hook. `addBulb` with a `cableTop` and `addPendant` already hang theirs.

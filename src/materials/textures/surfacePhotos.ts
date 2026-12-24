@@ -225,6 +225,8 @@ export type ScatterOptions = {
     patch?: number;
     /** Whether the patches are turned, as on the ground, or only shifted, for bark whose furrows run along `v`. */
     turned?: boolean;
+    /** How abruptly one patch gives way to the next: high for rock, where a hard edge passes for a joint. */
+    edge?: number;
     /** The canvas the photograph is laid over, to read it as its texels see it. */
     canvas: TexelCanvas;
 };
@@ -234,7 +236,15 @@ export type ScatterOptions = {
  * own way, turned too unless it has a grain, and blended into the next, so its own repeat never shows: `at`
  * says what it shows at a point of the texture, in a sample shared from one call to the next.
  */
-export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned = true, canvas }: ScatterOptions) => {
+export const scatteredPhoto = ({
+    seed,
+    meters,
+    photo: name,
+    patch = 0.8,
+    turned = true,
+    edge = 4,
+    canvas,
+}: ScatterOptions) => {
     const surface = photo(name, texelMetersOf(canvas, meters));
     const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
     const sample = photoTexel();
@@ -246,6 +256,15 @@ export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned 
         blended.roughness += sample.roughness * weight;
         blended.occlusion += sample.occlusion * weight;
     };
+    /** Where in its cell the middle of each patch lies, how far the photograph is shifted there, and its turn. */
+    const patches = Array.from({ length: across * down }, (_, index) => {
+        const draw = (salt: number) => hashUnit(seed, index % across, Math.floor(index / across), salt);
+        return {
+            centre: [0.2 + draw(1) * 0.6, 0.2 + draw(2) * 0.6],
+            shift: [draw(3) * surface.meters, draw(4) * surface.meters],
+            turn: turned ? draw(5) * Math.PI * 2 : 0,
+        };
+    });
     const at = (u: number, v: number): PhotoTexel => {
         const [x, y] = [u * meters[0], v * meters[1]];
         const [column, row] = [Math.floor(u * across), Math.floor(v * down)];
@@ -256,20 +275,16 @@ export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned 
         blended.occlusion = 0;
         for (let dy = -1; dy <= 1; dy++) {
             for (let dx = -1; dx <= 1; dx++) {
-                const cell = [(column + dx + across) % across, (row + dy + down) % down] as const;
-                const centreX = ((column + dx + 0.2 + hashUnit(seed, ...cell, 1) * 0.6) * meters[0]) / across;
-                const centreY = ((row + dy + 0.2 + hashUnit(seed, ...cell, 2) * 0.6) * meters[1]) / down;
+                const cell = patches[((row + dy + down) % down) * across + ((column + dx + across) % across)];
+                const centreX = ((column + dx + cell.centre[0]) * meters[0]) / across;
+                const centreY = ((row + dy + cell.centre[1]) * meters[1]) / down;
                 const reach = 1 - Math.hypot(x - centreX, y - centreY) / (patch * 1.25);
                 if (reach <= 0) continue;
 
-                surface.sample(
-                    x - centreX + hashUnit(seed, ...cell, 3) * surface.meters,
-                    y - centreY + hashUnit(seed, ...cell, 4) * surface.meters,
-                    sample,
-                    turned ? hashUnit(seed, ...cell, 5) * Math.PI * 2 : 0,
-                );
-                add(reach ** 4);
-                total += reach ** 4;
+                surface.sample(x - centreX + cell.shift[0], y - centreY + cell.shift[1], sample, cell.turn);
+                const weight = reach ** edge;
+                add(weight);
+                total += weight;
             }
         }
         for (let channel = 0; channel < 3; channel++) blended.color[channel] /= total;

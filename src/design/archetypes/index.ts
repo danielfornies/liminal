@@ -67,6 +67,7 @@ import { megastructureArchetypes } from './megastructure';
 import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
+import { openCabinArchetypes } from './openCabins';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
@@ -177,6 +178,7 @@ export const archetypes = dressed({
     ...desertArchetypes,
     ...forestArchetypes,
     ...forestWildArchetypes,
+    ...openCabinArchetypes,
     ...winterArchetypes,
     ...winterWildArchetypes,
     ...canyonArchetypes,

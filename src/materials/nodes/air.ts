@@ -120,7 +120,7 @@ const hazeLight = (field: Node<'vec4'>, beyond: Node<'float'>): Node<'float'> =>
  * scene and so are fogged by fading rather than by the haze's own colour.
  */
 export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node<'float'> => {
-    const optical = shared.u_fogDensity.mul(depth);
+    const optical = shared.u_fogDensity.mul(max(depth.sub(shared.u_shelteredReach), 0));
     return exp(optical.mul(optical).negate());
 };
 
@@ -163,7 +163,9 @@ export const applyAtmosphericFog = (
         const fog = atmosphereLayer(shared, point.xz, 3, open).toVar();
         const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
         const density = fog.a.mul(thinning).add(groundMistAt(shared, point, open));
-        opticalDepth.addAssign(density.mul(stepLength));
+        // In a cabin the haze begins outside its walls: only what of this stretch lies past them has any in it.
+        const past = clamp(stepLength.mul(float(i).add(1)).sub(shared.u_shelteredReach), 0, stepLength);
+        opticalDepth.addAssign(density.mul(past));
         const remaining = throughHaze(shared, opticalDepth).toVar();
         const field = sampleLightField(shared, point).toVar();
         const beyond = smoothstep(40, 64, rayLength.mul(along)).toVar();

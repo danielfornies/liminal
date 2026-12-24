@@ -81,18 +81,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     an entry there, within 1.9 m of its middle.
   - `sunThrough` leaves a gap in the crowns, where the sun stands in beams whenever the cloud parts
     (`rendering/AGENTS.md` § Weather).
+  - A cabin among the trees (`woodCabin` in `openCabins.ts`, below).
 - **Barren winter** (`winter.ts`, `winterWilds.ts`, family `frozen`, a pocket of the `land` and the `depths`): snow
   over rock that was never level, in a dusk that never ends. Dead trees and birches stand bare, spruces carry snow,
   and crags close the edges as in the forest. Nothing in it says who left, or why.
   - Open land: a snowfield with poles marking a way across, prints that stop, or one thing lit in all of it; a lake
     of black ice; a line of poles and their wires; a plantation half felled; a hot spring steaming among the stones.
-  - Shelter: a log cabin to walk into (`elements/cabin.ts`), its lamp lit and its stove going, only just empty, or
-    left to the snow; a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
+  - Shelter: a log cabin to walk into, its lamp lit and its stove going, only just empty, or left to the snow
+    (Cabins, below); a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
   - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
-    hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with wolves along it.
+    hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with cut wolves along it, one of them far too big.
   - Stranger things: people made of snow, all pointing at one empty place; a garden of blocks of ice, each with
-    something held in it; a great dead tree black with crows; a plane that did not reach where it was going.
+    something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
   - `windfall` strews what lies about in any of them, and `bootPrints` leaves a line of steps along a trail.
+- **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
+  the forest, a stone `bothy` in the fields and an `adobeRoom` in the desert (`openCabins.ts`).
+  - One that is `kept` or `empty` has a real door to open and shut, and is a refuge: the haze, the wind and the
+    uneasy moments stay outside (`addRefuge`). A `lost` one has its door down and the weather in.
+  - Somebody's life is still inside. A cabin has one of nine keepers, such as a naturalist, a radio operator or a
+    mender of clocks, and the keeper says what lies on the table and the shelves and hangs on the walls. A new
+    keeper is an entry in `cabinKeepers.ts`.
+  - `standCabin` stands one clear of every way through the room, its door in reach.
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;

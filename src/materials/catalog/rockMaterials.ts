@@ -1,7 +1,14 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
-import { caveRockTexture, flowstoneTexture, guanoTexture, pictographTexture } from '../textures/rockTextures';
+import {
+    caveRockTexture,
+    cragRockTexture,
+    dryStoneTexture,
+    flowstoneTexture,
+    guanoTexture,
+    pictographTexture,
+} from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { fringe, glow, hex, laidAt, plain } from './helpers';
@@ -58,14 +65,26 @@ const textures = {
             meters,
         }),
     ),
-    cragRock: laidAt([4.6, 3.4], (meters) =>
-        caveRockTexture({ seed: 771, color: hex('#66675f'), stain: hex('#2f3a26'), wetness: 0.45, pits: 0.1, meters }),
+    fieldStone: laidAt([2, 2], (meters) => dryStoneTexture({ seed: 776, color: hex('#7f7b6e'), meters })),
+    cabinBoards: laidAt([1.3, 2.6], (meters) =>
+        plankTexture({
+            seed: 778,
+            color: hex('#77604a'),
+            boards: 8,
+            gap: 0.035,
+            contrast: 0.3,
+            length: 1.3,
+            meters,
+        }),
     ),
-    cragPale: laidAt([4.6, 3.4], (meters) =>
-        caveRockTexture({ seed: 772, color: hex('#8b8371'), stain: hex('#54492f'), wetness: 0.35, pits: 0.2, meters }),
+    cragRock: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 771, color: hex('#66675f'), stain: hex('#2f3a26'), wetness: 0.45, meters }),
     ),
-    cragDark: laidAt([4.6, 3.4], (meters) =>
-        caveRockTexture({ seed: 773, color: hex('#454b4d'), stain: hex('#22342c'), wetness: 0.7, pits: 0.1, meters }),
+    cragPale: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 772, color: hex('#8b8371'), stain: hex('#54492f'), wetness: 0.35, meters }),
+    ),
+    cragDark: laidAt([3.7, 3.7], (meters) =>
+        cragRockTexture({ seed: 773, color: hex('#454b4d'), stain: hex('#22342c'), wetness: 0.7, meters }),
     ),
     cragMoss: laidAt([1.8, 1.8], (meters) =>
         photoGroundTexture({ seed: 774, color: hex('#3c4a24'), meters, ground: 'grass' }),
@@ -123,6 +142,10 @@ export const rockMaterials = {
         ...textures.caveFloor,
         reflection: { intensity: 0.3 },
     },
+    /** Stones laid dry in the walls of a hut. */
+    fieldStone: { kind: 'standard', ...textures.fieldStone, normalScale: 1.4 },
+    /** The floor and the gables of a cabin, worn by one pair of boots. */
+    cabinBoards: { kind: 'standard', ...textures.cabinBoards },
     /** The crags of the woods: grey and streaked with moss, pale among the birches, blue-black under the ferns. */
     cragRock: {
         kind: 'standard',
