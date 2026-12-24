@@ -27,14 +27,35 @@ export type WayWall = readonly Vec2[];
 /** What was swept, for the room to light and furnish: its walls, and whether a point lies in the open. */
 export type Swept = { walls: WayWall[]; isOpen: (point: Vec2) => boolean };
 
-const cell = 0.2;
-const count = Math.round(worldConfig.chunkSize / cell);
+/** Metres to a cell of the grid a way is sampled on. */
+export const wayCell = 0.2;
+const cell = wayCell;
+/** Cells along a side of the chunk, and corners along a row of them. */
+export const wayCells = Math.round(worldConfig.chunkSize / cell);
+const count = wayCells;
 const row = count + 1;
 
 /** The unit normal of a wall from `a` to `b`, pointing to the side it is seen from. */
 export const wallNormal = ([x0, z0]: Vec2, [x1, z1]: Vec2): Vec2 => {
     const length = Math.hypot(x1 - x0, z1 - z0) || 1;
     return [-(z1 - z0) / length, (x1 - x0) / length];
+};
+
+/**
+ * `field`, remembering what it said at the corners of the grid, so the walls, the floor and whatever is traced
+ * along the way after them ask for each only once.
+ */
+export const rememberedField = (field: WayField): WayField => {
+    const values = new Float64Array(row * row).fill(Number.NaN);
+    return (point) => {
+        const [i, j] = [Math.round(point[0] / cell), Math.round(point[1] / cell)];
+        if (i < 0 || j < 0 || i > count || j > count || i * cell !== point[0] || j * cell !== point[1])
+            return field(point);
+
+        const index = j * row + i;
+        if (Number.isNaN(values[index])) values[index] = field(point);
+        return values[index];
+    };
 };
 
 /** Cells to a block, where the field is first sampled coarsely. */
@@ -46,7 +67,7 @@ const block = 4;
  * inside is only blended between them. A distance changes no faster than the distance moved, and a way
  * that narrows a little faster, so the margin allows half again.
  */
-const sample = (field: WayField): Float32Array => {
+export const sampleWay = (field: WayField): Float32Array => {
     const values = new Float32Array(row * row).fill(Number.NaN);
     const exact = (i: number, j: number): number => {
         const index = j * row + i;
@@ -177,7 +198,7 @@ const trace = (values: Float32Array): Vec2[][] => {
  */
 export const traceField = (field: WayField): Vec2[][] =>
     // A side passing exactly through a corner of the grid would break its line there, so it is nudged off.
-    trace(sample((point) => field(point) || 1e-6)).map((chain) => {
+    trace(sampleWay((point) => field(point) || 1e-6)).map((chain) => {
         const [first, last] = [chain[0], chain[chain.length - 1]];
         if (chain.length < 4 || first[0] !== last[0] || first[1] !== last[1]) return simplifyPath(chain, 0.012);
         // A loop is simplified in two halves, as its ends meet.
@@ -242,7 +263,7 @@ const borderFace = (side: Side, [a, b]: Vec2): Vec2[] => {
 };
 
 /** Cells passing `test`, merged into as few rectangles as rows allow. */
-const mergeCells = (test: (i: number, j: number) => boolean): Rect[] => {
+export const mergeCells = (test: (i: number, j: number) => boolean): Rect[] => {
     const rects: Rect[] = [];
     const taken = new Uint8Array(count * count);
     const free = (i: number, j: number) => !taken[j * count + i] && test(i, j);
@@ -310,13 +331,30 @@ const wallAlong = (context: ChunkContext, piece: readonly Vec2[], finish: SweepF
     mesh.wall(wainscot >= top ? lower : upper, piece, [bottom, top], 1, { smooth: true });
 };
 
+/** Stops a body along `wall`. A coarse line holds it off just as well, and leaves fewer colliders to test. */
+export const stopAlong = (context: ChunkContext, wall: WayWall, [bottom, top]: Vec2): void => {
+    const outline = simplifyPath(wall, 0.05);
+    for (let i = 0; i + 1 < outline.length; i++)
+        context.addSegmentCollider(outline[i], outline[i + 1], 0.06, { bottom, top });
+};
+
+/** Keeps furniture out of the mass, and out of every cell its side passes through. */
+export const reserveMass = (context: ChunkContext, values: Float32Array): void => {
+    const touchesMass = (i: number, j: number) =>
+        isSolid(values[j * row + i]) ||
+        isSolid(values[j * row + i + 1]) ||
+        isSolid(values[(j + 1) * row + i]) ||
+        isSolid(values[(j + 1) * row + i + 1]);
+    for (const rect of mergeCells(touchesMass)) context.placement.reserve(rect);
+};
+
 /**
  * Sweeps the way `field` draws through a mass filling the chunk, up to `height`: its walls and their
  * colliders, the faces it shows across open edges, its roof out of doors, and the mass kept from furniture.
  * The shell adds the floor, the ceiling and the edge walls.
  */
 export const buildSweep = (context: ChunkContext, field: WayField, finish: SweepFinish, height: number): Swept => {
-    const values = sample(field);
+    const values = sampleWay(field);
     // Out of doors the ground may roll, so the mass goes down into it.
     const bottom = context.isOutdoor ? -3 : 0;
     const traced = trace(values).map((chain) => simplifyPath(chain, 0.012));
@@ -326,21 +364,12 @@ export const buildSweep = (context: ChunkContext, field: WayField, finish: Sweep
     const walls = [...traced, ...faces].filter((wall) => wall.length > 1);
     for (const wall of walls) {
         for (const piece of breakAtCorners(wall)) wallAlong(context, piece, finish, [bottom, height]);
-        // A coarser line holds a body off just as well, and leaves fewer colliders for every step to test.
-        const outline = simplifyPath(wall, 0.05);
-        for (let i = 0; i + 1 < outline.length; i++)
-            context.addSegmentCollider(outline[i], outline[i + 1], 0.06, { bottom, top: height });
+        stopAlong(context, wall, [bottom, height]);
     }
     if (context.isOutdoor) roofOver(context, values, finish.upper, height);
-    const touchesMass = (i: number, j: number) =>
-        isSolid(values[j * row + i]) ||
-        isSolid(values[j * row + i + 1]) ||
-        isSolid(values[(j + 1) * row + i]) ||
-        isSolid(values[(j + 1) * row + i + 1]);
-    for (const rect of mergeCells(touchesMass)) context.placement.reserve(rect);
+    reserveMass(context, values);
     return { walls, isOpen: (point) => field(point) < 0 };
 };
-
 /**
  * Windows up the faces of a mass out of doors, `spacing` apart along each wall and a storey apart from
  * `firstFloor` to under the roof: most dark, a few lit by someone still awake.

@@ -428,9 +428,9 @@ Every room is also dressed after it is built (`dressing.ts`), on a random stream
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
 are left on furniture tops by `leftBehind.ts`.
 
-Under the ceilings of the car park, the back-of-house, the concrete halls, the offices and a few other
-indoor zones hang ducts, round ducts, jet fans, cable trays and sprinkler lines (`ceilingPlant.ts`, drawn by
-`construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds, in a stream of its own, and a
+Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
+indoor zones hang ducts, round ducts, jet fans, cable trays, sprinkler lines, bundles of pipes, conduits and loose
+wiring (`ceilingPlant.ts`, drawn by `construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds, in a stream of its own, and a
 run keeps clear of the lamps. A new zone with a ceiling to hang things from adds its entry there.
 
 What hangs on the edge walls comes from a set for each kind of place (`hangings` in `hangings.ts`), and goes

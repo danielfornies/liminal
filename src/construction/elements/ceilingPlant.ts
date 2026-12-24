@@ -3,7 +3,7 @@ import type { Axis, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /**
- * What runs under a ceiling: ducts, jet fans, cable trays and sprinkler lines. Each is a run along `axis` at
+ * What runs under a ceiling: ducts, jet fans, cable trays, sprinkler lines, pipes, conduits and loose wiring. Each is a run along `axis` at
  * `across` metres over the span `[from, to]`, hung from the underside of the ceiling the room shows
  * (`context.headroom`). None of them collides: they hang above head height.
  */
@@ -205,5 +205,104 @@ export const addSprinklerLine = (context: ChunkContext, run: CeilingRun): void =
         context.mesh.tube('brass', [x, y, z], [x, y - 0.1, z], 0.012, 6);
         context.mesh.cylinder('brass', [x, z], 0.035, [y - 0.13, y - 0.1], { segments: 8 });
         context.mesh.sphere('paintRed', [x, y - 0.16, z], 0.014, 5);
+    }
+};
+
+/** Pipes of every gauge side by side on trapeze hangers, each with its joints and now and then a valve's wheel. */
+export const addPipeBundle = (context: ChunkContext, run: CeilingRun): void => {
+    const { mesh, random } = context;
+    const [start, end] = run.span;
+    const pipes = Array.from({ length: random.integer(2, 4) }, () => ({
+        radius: random.pick([0.03, 0.045, 0.06, 0.09]),
+        material: random.pick(['metalPaint', 'metalRust', 'copper', 'metalDark', 'paintRed', 'paintGreen'] as const),
+    }));
+    const width = pipes.reduce((sum, { radius }) => sum + radius * 2 + 0.07, 0);
+    const bed = context.headroom - 0.4;
+    let offset = -width / 2;
+    for (const { radius, material } of pipes) {
+        offset += radius + 0.035;
+        const at = (along: number, y = bed + radius) => pointOf(run, along, offset, y, run.across);
+        mesh.tube(material, at(start), at(end), radius, 9, true);
+        for (let along = start + random.range(0.6, 2); along < end - 0.3; along += random.range(2.4, 3.6)) {
+            mesh.tube(material, at(along - 0.04), at(along + 0.04), radius * 1.25, 9, true);
+            if (!random.chance(0.12)) continue;
+
+            const under = bed - 0.12;
+            mesh.tube('metalDark', at(along), at(along, under), 0.011, 5);
+            mesh.tube('paintRed', at(along, under), at(along, under - 0.018), 0.07, 12, true);
+        }
+        offset += radius + 0.035;
+    }
+    const count = Math.max(1, Math.floor((end - start) / 2.2));
+    for (let index = 1; index <= count; index++) {
+        const along = start + ((end - start) * index) / (count + 1);
+        boxOn(context, run, 'metalDark', [along - 0.02, along + 0.02], [-width / 2, width / 2], [bed - 0.03, bed]);
+    }
+    hangRods(context, run, 2.2, width, bed - 0.03);
+};
+
+/** Thin steel conduits clipped tight to the ceiling, a junction box where one of them ends. */
+export const addConduits = (context: ChunkContext, run: CeilingRun): void => {
+    const { mesh, random } = context;
+    const [start, end] = run.span;
+    const y = context.headroom - 0.035;
+    const count = random.integer(2, 5);
+    for (let conduit = 0; conduit < count; conduit++) {
+        const offset = (conduit - (count - 1) / 2) * 0.065;
+        const stops = random.chance(0.4) ? random.range(start + 2, end - 1) : end;
+        const at = (along: number) => pointOf(run, along, offset, y, run.across);
+        mesh.tube('metalPaint', at(start), at(stops), 0.014, 6);
+        if (stops < end)
+            boxOn(
+                context,
+                run,
+                'metalPaint',
+                [stops - 0.02, stops + 0.14],
+                [offset - 0.07, offset + 0.07],
+                [context.headroom - 0.09, context.headroom],
+            );
+    }
+    const half = (count * 0.065) / 2;
+    for (let along = start + 0.5; along < end; along += 1.3)
+        boxOn(context, run, 'metalDark', [along - 0.012, along + 0.012], [-half, half], [y - 0.02, context.headroom]);
+};
+
+/** Loose black cables strung from hook to hook, each sagging as it likes between them. */
+export const addWiring = (context: ChunkContext, run: CeilingRun): void => {
+    const { mesh, random } = context;
+    const [start, end] = run.span;
+    const bays = Math.max(1, Math.round((end - start) / 1.5));
+    const hook = (index: number) => start + ((end - start) * index) / bays;
+    const y = context.headroom - 0.08;
+    for (let index = 1; index < bays; index++)
+        mesh.tube(
+            'metalDark',
+            pointOf(run, hook(index), 0, y - 0.02, run.across),
+            pointOf(run, hook(index), 0, context.headroom, run.across),
+            0.01,
+            4,
+        );
+    const cables = random.integer(3, 5);
+    for (let cable = 0; cable < cables; cable++) {
+        const radius = random.range(0.008, 0.018);
+        const offset = (cable - (cables - 1) / 2) * 0.03;
+        for (let bay = 0; bay < bays; bay++) {
+            const sag = random.range(0.03, 0.2);
+            const at = (share: number): Vec3 =>
+                pointOf(
+                    run,
+                    hook(bay) + (hook(bay + 1) - hook(bay)) * share,
+                    offset * (1 + 4 * share * (1 - share)),
+                    y - sag * 4 * share * (1 - share),
+                    run.across,
+                );
+            for (const [from, to] of [
+                [0, 0.25],
+                [0.25, 0.5],
+                [0.5, 0.75],
+                [0.75, 1],
+            ])
+                mesh.tube('rubber', at(from), at(to), radius, 5);
+        }
     }
 };

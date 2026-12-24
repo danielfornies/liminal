@@ -336,6 +336,7 @@ const headroom = (context: ChunkContext): number => (context.isOutdoor ? 14 : co
 
 /** Whether nothing hangs from or opens in the ceiling over `rect`, and no gallery runs beneath it. */
 const ceilingClear = (context: ChunkContext, rect: Rect): boolean =>
+    context.liningCrown === undefined &&
     !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
     !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
 
@@ -1898,12 +1899,16 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
 
     const odds: Partial<Record<OddityId, number>> = {};
     const held = (id: OddityId) => (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1);
-    for (const id of oddityIds)
-        odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);
+    context.underLining(() => {
+        for (const id of oddityIds)
+            odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);
+    });
     const count = deadEnd ? oddityConfig.deadEnd : random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
     const rounds = deadEnd ? oddityConfig.deadEndRounds : 1;
-    for (let round = 0; placed.length < count && round < rounds; round++)
-        tryOddities(context, random, odds, placed, { count, attempts: deadEnd ? oddityIds.length : 4 });
+    context.underLining(() => {
+        for (let round = 0; placed.length < count && round < rounds; round++)
+            tryOddities(context, random, odds, placed, { count, attempts: deadEnd ? oddityIds.length : 4 });
+    });
     return placed;
 };
