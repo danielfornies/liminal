@@ -575,7 +575,7 @@ const drawRoofline = (site: FacadeSite, finish: Finish, bay: Bay, face: number):
 };
 
 /** Ivy climbing the front from the ground, thinning as it goes up. */
-const drawIvy = (site: FacadeSite, bay: Bay, face: number): void => {
+export const drawIvy = (site: FacadeSite, bay: Bay, face: number): void => {
     const { mesh, random } = site;
     let [x, y] = [random.range(bay.span[0] + 0.3, bay.span[1] - 0.3), bay.street];
     const height = random.range(2.5, Math.max(3, site.top - bay.street - 0.5));

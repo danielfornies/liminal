@@ -147,7 +147,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
   - The picnic site has a table under a shingled shelter.
-- **Green downs** (`downs.ts`, family `land`): big hills (`shapeGround`), long grass in waves and no walls.
+- **Green downs** (`downs.ts`, family `land`): big hills (`shapeGround`), long grass in waves and no walls but the
+  barns and cottages where a room indoors stands among them (`form.facade: 'farm'`, the corn's too).
   - Over a rise stands something that was never meant to be out there: a window taller than two people, a
     computer on a school desk showing the hill, the one great tree with its swing, a bed inside a sheepfold.
   - A hollow way is sunk and hedged, so nothing shows until a bend is rounded.

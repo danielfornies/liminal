@@ -280,6 +280,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
 
+- `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
+  with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
+  The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
+
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where

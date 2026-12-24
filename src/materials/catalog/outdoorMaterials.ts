@@ -44,7 +44,7 @@ const downsSurface = () =>
 
 const textures = {
     downsTurf: recipe(downsSurface),
-    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#356c0c'), tip: hex('#8cc62a') })),
+    windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
     cornStalk: recipe(() => cornStalkTexture({ seed: 8242, color: hex('#6b7a26'), tip: hex('#e6c25a') })),
     sand: recipe(sandSurface),
     grass: recipe(grassSurface),
@@ -168,6 +168,7 @@ export const outdoorMaterials = {
         textures: textures.windGrass,
         repeatMeters: [1, 1],
         cutout: true,
+        litFromAbove: true,
         wave: 0.3,
         castShadow: false,
     },

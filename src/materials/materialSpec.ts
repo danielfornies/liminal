@@ -87,6 +87,8 @@ export type StandardSpec = Common & {
      * waves of wind run over it, its foot staying put however the land lies.
      */
     wave?: number;
+    /** Cards lit as their normals say from either face, so that grass seen from behind does not turn dark. */
+    litFromAbove?: boolean;
     /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */
     afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */

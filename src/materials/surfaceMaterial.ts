@@ -348,6 +348,7 @@ const programKeyOf = (spec: StandardSpec, motion: Motion): string =>
         !!spec.caustics,
         !!spec.sway,
         !!spec.wave,
+        !!spec.litFromAbove,
         !!spec.afloat,
         !!spec.puddles,
         !!spec.wear,
@@ -484,7 +485,9 @@ class Surface {
             patches: this.patches,
         });
         const grainedRoughness = grain.roughness.toVar();
-        const surfaceNormal = normalWorldGeometry.mul(faceDirection).toVar();
+        // A card lit from above keeps the normal it was given on both faces, undoing three's turning of the back.
+        const facing = spec.litFromAbove ? normalWorldGeometry : normalWorldGeometry.mul(faceDirection);
+        const surfaceNormal = facing.toVar();
         const wet = wetnessOn(shared, {
             position: positionWorld,
             floorPlane: floorPlane,
@@ -514,6 +517,7 @@ class Surface {
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = (snow ? snow.normal : wet.normal).toVar();
+        if (spec.litFromAbove) normal.mulAssign(faceDirection);
         replaceNormal(builder, normal);
         this.finish = {
             normal,

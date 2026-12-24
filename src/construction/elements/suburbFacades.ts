@@ -16,7 +16,7 @@ const roofs = ['slate', 'corrugatedRust', 'corrugatedGrey'] as const satisfies r
 const doorPaints = ['paintGreen', 'metalRust', 'darkPaint'] as const satisfies readonly MaterialKey[];
 
 /** A sash window over `span` from `sill`, `height` high, with its sill and lintel. */
-const drawWindow = (site: FacadeSite, [x0, x1]: Vec2, [sill, height]: Vec2): void => {
+export const drawWindow = (site: FacadeSite, [x0, x1]: Vec2, [sill, height]: Vec2): void => {
     const { mesh, random } = site;
     const head = sill + height;
     if (!site.isClearOfOpening({ span: [x0 - 0.1, x1 + 0.1], heights: [sill - 0.1, head + 0.15] })) return;
@@ -62,14 +62,25 @@ const drawBackDoor = (site: FacadeSite, middle: number, street: number): void =>
         mesh.box('concrete', [middle - 0.6, street - 0.2, 0], [middle + 0.6, street + 0.08, 0.45], ['n', 'bottom']);
 };
 
+/** How a roof is built over a house: its materials, how often it shows a gable, and how far back it runs. */
+export type RoofPlan = {
+    wall: MaterialKey;
+    roof: MaterialKey;
+    chimney: MaterialKey;
+    gables: number;
+    /** How far the roof reaches behind the wall's face. */
+    back: number;
+};
+
 /** The roof over a house `span` wide: a gable end or a slope of tiles, and often a chimney with its pots. */
-const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, wall: MaterialKey, roof: MaterialKey): void => {
+export const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, plan: RoofPlan): void => {
     const { mesh, random } = site;
+    const { wall, roof, chimney, gables, back } = plan;
     const middle = (x0 + x1) / 2;
     const width = x1 - x0;
     const pitch = Math.min(2.2, width * 0.3);
     // A gable end, or a slope of tiles running along the house.
-    if (random.chance(0.45)) {
+    if (random.chance(gables)) {
         site.shape(
             wall,
             [
@@ -92,7 +103,7 @@ const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, wall: Materia
                     [b, (rising ? eaves + pitch : eaves) + 0.14],
                     [a, (rising ? eaves : eaves + pitch) + 0.14],
                 ],
-                [-0.14, 0.24],
+                [-back, 0.24],
             );
         }
     } else
@@ -104,11 +115,11 @@ const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, wall: Materia
                 [x1 - 0.5, eaves + pitch * 0.8],
                 [x0 + 0.5, eaves + pitch * 0.8],
             ],
-            [-0.14, 0.14],
+            [-back, 0.14],
         );
     if (random.chance(0.6)) {
         const x = random.pick([x0 + 0.5, x1 - 1]);
-        mesh.box('fieldBrick', [x, eaves, -0.14], [x + 0.5, eaves + pitch + 0.55, 0.1]);
+        mesh.box(chimney, [x, eaves, -0.14], [x + 0.5, eaves + pitch + 0.55, 0.1]);
         for (const pot of [0.08, 0.28])
             mesh.box('metalRust', [x + pot, eaves + pitch + 0.55, -0.08], [x + pot + 0.14, eaves + pitch + 0.8, 0.06]);
     }
@@ -123,7 +134,7 @@ const drawSuburbBay = (site: FacadeSite, bay: Bay): number => {
     const eaves = Math.max(3.4, site.top - random.range(0, 1.1));
     site.slab(wall, { span: bay.span, heights: [bay.base - 0.5, eaves] }, [0, 0.05]);
     mesh.box('plasticWhite', [x0, eaves - 0.12, 0], [x1, eaves, 0.2], ['n']);
-    drawRoof(site, bay.span, eaves, wall, roof);
+    drawRoof(site, bay.span, eaves, { wall, roof, chimney: 'fieldBrick', gables: 0.45, back: 0.14 });
     const doorLeft = random.chance(0.5);
     const doorAt = doorLeft ? x0 + width * 0.27 : x1 - width * 0.27;
     const windowAt = doorLeft ? x1 - width * 0.3 : x0 + width * 0.3;

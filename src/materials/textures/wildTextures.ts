@@ -238,7 +238,7 @@ export const tuftClumps = 4;
  * blades rise from a tight root in the middle of the foot (v = 0) and splay out as they climb, bowing over,
  * the tallest in the middle, with clear air between them; darker at the root, `tip` towards the ends.
  */
-export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+export const grassTuftTexture = ({ seed, color, tip, foot, size = 256 }: Options & { tip: Rgb; foot?: number }) => {
     const clumps = Array.from({ length: tuftClumps }, (_, clump) =>
         Array.from({ length: 34 }, (_, index) => {
             const random = (salt: number) => hashUnit(seed, clump, index, salt);
@@ -258,6 +258,9 @@ export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { t
     return new TexelCanvas(size * tuftClumps, size)
         .paint((texel, { u, v }) => {
             texel.alpha = 0;
+            // Grass with a bright foot is its own colour between the blades too, so none darkens far off.
+            if (foot !== undefined) writeRgb(texel.color, color, 1);
+
             const clump = Math.min(tuftClumps - 1, Math.floor(u * tuftClumps));
             const across = u * tuftClumps - clump;
             for (const blade of clumps[clump]) {
@@ -271,7 +274,8 @@ export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { t
                 if (offset > half) continue;
 
                 const ridge = 1 - offset / half;
-                writeRgb(texel.color, mixRgb(color, tip, t * 0.75 + blade.tone * 0.3), 0.6 + 0.4 * t + 0.15 * ridge);
+                const shade = (foot ?? 0.6) + (1 - (foot ?? 0.6)) * t + 0.15 * ridge;
+                writeRgb(texel.color, mixRgb(color, tip, t * 0.75 + blade.tone * 0.3), shade);
                 texel.relief = ridge;
                 texel.roughness = 0.75;
                 texel.alpha = 1;

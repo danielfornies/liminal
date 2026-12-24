@@ -7,6 +7,7 @@ import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
+import { farmFacade } from './farmFacades';
 import { plantFacade } from './plantFacades';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
@@ -22,6 +23,7 @@ const facadeBuilders = {
     estate: estateFacade,
     plant: plantFacade,
     suburb: suburbFacade,
+    farm: farmFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -100,7 +102,7 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
 export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPlan): void => {
     const style = context.info.zone.form?.facade;
     if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
-    if (context.builtOver.has(side)) return;
+    if (context.builtOver.has(side) || context.bordered(side)) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);
 };
