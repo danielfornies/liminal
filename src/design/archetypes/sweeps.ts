@@ -890,20 +890,26 @@ export const sweepArchetypes = {
         }),
         holdsOddities: false,
     },
-    cathedralSweep: sweep('cathedral', 'Ambulatory', {
-        forms: { round: 3, angled: 1, curve: 1 },
-        width: [3, 4.4],
-        lamp: 'pendant',
-        spacing: 6,
-        odds: neglected,
-    }),
-    celestialSweep: sweep('celestial', 'Winding gilt passage', {
-        forms: { curve: 3, round: 2 },
-        width: [3.6, 5.4],
-        lamp: 'pendant',
-        spacing: 5,
-        odds: { flickering: 0, dead: 0 },
-    }),
+    cathedralSweep: {
+        ...sweep('cathedral', 'Ambulatory', {
+            forms: { round: 3, angled: 1, curve: 1 },
+            width: [3, 4.4],
+            lamp: 'pendant',
+            spacing: 6,
+            odds: neglected,
+        }),
+        holdsOddities: false,
+    },
+    celestialSweep: {
+        ...sweep('celestial', 'Winding gilt passage', {
+            forms: { curve: 3, round: 2 },
+            width: [3.6, 5.4],
+            lamp: 'pendant',
+            spacing: 5,
+            odds: { flickering: 0, dead: 0 },
+        }),
+        holdsOddities: false,
+    },
     catacombSweep: {
         ...sweep(
             'catacombs',

@@ -23,10 +23,29 @@ import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } fr
 const terrainCellMeters = 0.5;
 const normalStepMeters = 0.25;
 
-const groundNormal = (terrain: TerrainShape, [x, z]: Vec2): Vec3 => {
+/** Ground heights of one chunk as its ground is drawn, each point of its grid worked out once however often it is asked. */
+type Heights = (point: Vec2) => number;
+
+const heightsOf = (terrain: TerrainShape): Heights => {
+    const known = new Map<number, number>();
+    return ([x, z]) => {
+        const [i, j] = [x / normalStepMeters, z / normalStepMeters];
+        if (!Number.isInteger(i) || !Number.isInteger(j)) return groundHeight(terrain, [x, z]);
+
+        const key = (i + 8) * 1024 + j + 8;
+        let height = known.get(key);
+        if (height === undefined) {
+            height = groundHeight(terrain, [x, z]);
+            known.set(key, height);
+        }
+        return height;
+    };
+};
+
+const groundNormal = (heightOf: Heights, [x, z]: Vec2): Vec3 => {
     const step = normalStepMeters;
-    const dx = groundHeight(terrain, [x + step, z]) - groundHeight(terrain, [x - step, z]);
-    const dz = groundHeight(terrain, [x, z + step]) - groundHeight(terrain, [x, z - step]);
+    const dx = heightOf([x + step, z]) - heightOf([x - step, z]);
+    const dz = heightOf([x, z + step]) - heightOf([x, z - step]);
     const length = Math.hypot(dx, step * 2, dz);
     return [-dx / length, (step * 2) / length, -dz / length];
 };
@@ -144,12 +163,21 @@ const fringes = {
     beachSand: 'beachSandFringe',
     blackSand: 'blackSandFringe',
     seaShingle: 'seaShingleFringe',
+    seaRipples: 'seaRipplesFringe',
+    seaSilt: 'seaSiltFringe',
 } as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
 
 type FringedSoil = keyof typeof fringes;
 type Fringe = (typeof fringes)[FringedSoil];
 
 const isFringed = (soil: MaterialKey | undefined): soil is FringedSoil => soil !== undefined && soil in fringes;
+
+/** The grounds of the coast that the water carries, the coarsest first: each settles over those before it. */
+const carried: readonly MaterialKey[] = ['seaShingle', 'blackSand', 'beachSand', 'sand', 'seaRipples', 'seaSilt'];
+
+/** Whether the water lays `soil` over `under`, and not the other way about: what it never carries is always under. */
+const settlesOver = (soil: MaterialKey, under: MaterialKey | undefined): boolean =>
+    carried.indexOf(soil) > (under ? carried.indexOf(under) : -1);
 
 /**
  * The layers of a fringe, widest first, so its patches gather thicker towards the line between the
@@ -169,13 +197,13 @@ const fringeLayers: readonly { reach: number; lift: number; shift: Vec2 }[] = [
  */
 const addGroundPiece = (
     mesh: MeshBatcher,
-    terrain: TerrainShape,
+    heightOf: Heights,
     material: MaterialKey,
     outline: readonly Vec2[],
     { lift = 0, shift = [0, 0] }: { lift?: number; shift?: Vec2 } = {},
 ): void => {
-    const normals = outline.map((point) => groundNormal(terrain, point));
-    const corners = outline.map((point): Vec3 => [point[0], groundHeight(terrain, point) + lift, point[1]]);
+    const normals = outline.map((point) => groundNormal(heightOf, point));
+    const corners = outline.map((point): Vec3 => [point[0], heightOf(point) + lift, point[1]]);
     const uvs = corners.map((corner): Vec2 => {
         const [u, v] = mesh.planarUvOf(material, corner, [0, 1, 0]);
         return [u + shift[0], v + shift[1]];
@@ -196,7 +224,7 @@ const addGroundPiece = (
  */
 const addCutCell = (
     mesh: MeshBatcher,
-    terrain: TerrainShape,
+    heightOf: Heights,
     cell: Rect,
     holes: readonly Rect[],
     heightAt: (point: Vec2) => number,
@@ -210,7 +238,7 @@ const addCutCell = (
             [piece.x0, piece.z1],
         ];
         const [a, b, c, d] = outline.map((point): Vec3 => [point[0], heightAt(point), point[1]]);
-        const [na, nb, nc, nd] = outline.map((point) => groundNormal(terrain, point));
+        const [na, nb, nc, nd] = outline.map((point) => groundNormal(heightOf, point));
         const middle: Vec2 = [(piece.x0 + piece.x1) / 2, (piece.z0 + piece.z1) / 2];
         mesh.smoothQuad(soilOf(middle), [a, b, c, d], [na, nb, nc, nd]);
     }
@@ -297,13 +325,18 @@ type GroundGrid = {
  * Ragged patches of each ground laid over the next where the two run into each other, thicker towards
  * the line, so one gives way to the other over a couple of metres instead of along a cut.
  */
-const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, grid: GroundGrid): void => {
+const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, heightOf: Heights, grid: GroundGrid): void => {
     const { count, pointOf, cornersOf, isCut } = grid;
     const vertices = (count + 1) ** 2;
-    for (const { reach, lift, shift } of fringeLayers) {
+    // On the coast one ground gives way to another everywhere, and the murk hides most of it: one layer will do.
+    const layers = terrain.ground?.coast ? fringeLayers.slice(1, 2) : fringeLayers;
+    for (const { reach, lift, shift } of layers) {
         const kindOf = (point: Vec2): Fringe | undefined => {
             const other = soilBeside(terrain, point, reach);
-            return isFringed(other) ? fringes[other] : undefined;
+            if (!isFringed(other) || (terrain.ground?.coast && !settlesOver(other, soilAt(terrain, point))))
+                return undefined;
+
+            return fringes[other];
         };
         const kinds = Array.from({ length: vertices }, (_, index) => kindOf(pointOf(index)));
         for (let j = 0; j < count; j++) {
@@ -317,7 +350,7 @@ const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, grid: GroundGrid
                     ? [[cornerKinds[0], points] as const]
                     : splitCell(kindOf, points, cornerKinds);
                 for (const [fringe, outline] of pieces)
-                    if (fringe && outline.length >= 3) addGroundPiece(mesh, terrain, fringe, outline, { lift, shift });
+                    if (fringe && outline.length >= 3) addGroundPiece(mesh, heightOf, fringe, outline, { lift, shift });
             }
         }
     }
@@ -419,7 +452,8 @@ export const buildGround = (
     const step = size / count;
     const vertices = (count + 1) ** 2;
     const pointOf = (index: number): Vec2 => [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step];
-    const heights = Array.from({ length: vertices }, (_, index) => groundHeight(terrain, pointOf(index)));
+    const heightOf = heightsOf(terrain);
+    const heights = Array.from({ length: vertices }, (_, index) => heightOf(pointOf(index)));
     const soilOf = (point: Vec2): MaterialKey => soilAt(terrain, point) ?? floor;
     const soils = Array.from({ length: vertices }, (_, index) => soilOf(pointOf(index)));
     const at = (i: number, j: number) => j * (count + 1) + i;
@@ -443,7 +477,7 @@ export const buildGround = (
             const indices = cornersOf(i, j);
             const cornerSoils = indices.map((index) => soils[index]);
             if (isCut(i, j)) {
-                addCutCell(mesh, terrain, cellOf(i, j), holes, heightAt, soilOf);
+                addCutCell(mesh, heightOf, cellOf(i, j), holes, heightAt, soilOf);
                 continue;
             }
             const points = indices.map(pointOf);
@@ -451,16 +485,16 @@ export const buildGround = (
                 const [a, b, c, d] = indices.map(
                     (index, corner): Vec3 => [points[corner][0], heights[index], points[corner][1]],
                 );
-                const [na, nb, nc, nd] = points.map((point) => groundNormal(terrain, point));
+                const [na, nb, nc, nd] = points.map((point) => groundNormal(heightOf, point));
                 mesh.smoothQuad(cornerSoils[0], [a, b, c, d], [na, nb, nc, nd]);
                 continue;
             }
             for (const [soil, outline] of splitCell(soilOf, points, cornerSoils))
-                if (outline.length >= 3) addGroundPiece(mesh, terrain, soil, outline);
+                if (outline.length >= 3) addGroundPiece(mesh, heightOf, soil, outline);
         }
     }
     addHoleBanks(mesh, holes, step, heightAt, soilOf);
-    if (fringed) buildFringes(mesh, terrain, { count, pointOf, cornersOf, isCut });
+    if (fringed) buildFringes(mesh, terrain, heightOf, { count, pointOf, cornersOf, isCut });
     buildSkirts(mesh, terrain, floor, count);
 };
 

@@ -49,7 +49,7 @@ const strandAir: Atmosphere = {
     weather: { wind: 1 },
     hours: true,
     sunBreaks: 0.6,
-    sea: { color: '#2c6e74' },
+    sea: { color: '#2f4f4c' },
 };
 
 const cragged: ZoneForm = { edgeRadius: 0.1, crags: { height: [5, 16] } };
@@ -63,7 +63,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         wallUpper: 'sandstone',
         place: {
             form: { cornerRadius: 1.2, edgeRadius: 0.11, crags: { height: [4, 13] } },
-            atmosphere: overWater(outdoorZones.desert.atmosphere, '#2a8c92', 0.0055),
+            atmosphere: overWater(outdoorZones.desert.atmosphere, '#2b5558', 0.0055),
             soundscape: surf(),
         },
     },
@@ -75,7 +75,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             form: { edgeRadius: 0.1, crags: { height: [6, 17] } },
             footsteps: 'gravel',
-            atmosphere: overWater(wildZones.forest.atmosphere, '#2b5a50', 0.012, {
+            atmosphere: overWater(wildZones.forest.atmosphere, '#2b403e', 0.012, {
                 fog: { color: '#3d4a49', densityPerMeter: 0.012 },
                 sky: { zenithColor: '#26302f', stars: 0, clouds: 1 },
             }),
@@ -90,7 +90,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             form: { edgeRadius: 0.1, crags: { height: [6, 19] } },
             footsteps: 'sand',
-            atmosphere: overWater(northZones.winter.atmosphere, '#2a5460', 0.0075),
+            atmosphere: overWater(northZones.winter.atmosphere, '#243f47', 0.0075),
             soundscape: surf({ wind: 0.95, drone: 0.2 }),
         },
     },
@@ -103,7 +103,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             ceilingHeight: 14,
             form: { edgeRadius: 0.03, facade: 'city' },
             footsteps: 'gravel',
-            atmosphere: overWater(cityZones.street.atmosphere, '#28585c', 0.011),
+            atmosphere: overWater(cityZones.street.atmosphere, '#35524f', 0.011),
             soundscape: surf({ city: 0.4, rain: 0.7 }),
         },
     },
@@ -133,7 +133,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                 },
                 particles: { rain: 1.8, ash: 0.04, veils: 0.1 },
                 sunBreaks: 0,
-                sea: { color: '#4a5c54' },
+                sea: { color: '#3c4a43' },
             },
             soundscape: surf({ drone: 0.35 }),
         },
@@ -171,7 +171,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             ceilingHeight: 5,
             form: { cornerRadius: 1.4, crags: { height: [4, 11] } },
-            atmosphere: overWater(fairZones.fair.atmosphere, '#33666c', 0.008),
+            atmosphere: overWater(fairZones.fair.atmosphere, '#2c4c4c', 0.008),
             soundscape: surf(),
         },
     },
@@ -183,7 +183,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             form: cragged,
             footsteps: 'gravel',
-            atmosphere: overWater(sacredZones.cemetery.atmosphere, '#38605c', 0.013, {
+            atmosphere: overWater(sacredZones.cemetery.atmosphere, '#2f4a45', 0.013, {
                 fog: { color: '#6a737c', densityPerMeter: 0.013 },
             }),
             soundscape: surf({ drone: 0.2 }),

@@ -2,6 +2,7 @@ import { clamp, lerp, smoothstep } from '../shared/math';
 import { valueNoise } from '../shared/random';
 import type { CoastGround } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { bedLift, type ShoreShares, sharesOf } from './seaFloors';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -53,6 +54,9 @@ const bedDepth = (out: number): number => {
     return bed[bed.length - 1][1];
 };
 
+/** The coast at a point of the world: how far offshore it lies, how wild its land is, the sea's level, and its shores. */
+export type CoastPoint = { offshore: number; wild: number; level: number; shores: ShoreShares };
+
 /** Where the water begins, in metres offshore, below land standing at `land` over a sea at `level`. */
 export const waterlineOf = (land: number, level: number): number => {
     const { bends, crest, beach, descent } = coastConfig;
@@ -62,13 +66,10 @@ export const waterlineOf = (land: number, level: number): number => {
 
 /**
  * The world height of the ground on the coast at a world point: `natural` land where it is `wild`, from 0 to 1, or
- * the back of a beach where buildings stand by it, coming down into the sea at `level` the further `offshore` it lies.
+ * the back of a beach where buildings stand by it, coming down into the sea at `level` the further `offshore` it lies,
+ * over a bed shaped as the shores that have a share in it are (`seaFloors.ts`).
  */
-export const coastLand = (
-    natural: number,
-    { offshore, wild, level }: { offshore: number; wild: number; level: number },
-    [x, z]: Vec2,
-): number => {
+export const coastLand = (natural: number, { offshore, wild, level, shores }: CoastPoint, [x, z]: Vec2): number => {
     const { bends, backshore, crest, beach, ripple } = coastConfig;
     const land = lerp(level + backshore, natural, wild);
     if (offshore <= bends) return land;
@@ -78,7 +79,10 @@ export const coastLand = (
     const deep = bedDepth(out);
     const rolling =
         valueNoise(x / ripple.wavelength, z / ripple.wavelength, 7) * Math.min(ripple.amplitude, deep * 0.12);
-    const shore = out < 0 ? level + crest * smoothstep(0, beach, -out) : level - deep + rolling;
+    const shore =
+        out < 0
+            ? level + crest * smoothstep(0, beach, -out)
+            : level - deep + rolling + bedLift(shores, { x, z, out, deep });
     return lerp(land, shore, smoothstep(bends, waterline - beach, offshore));
 };
 
@@ -92,17 +96,23 @@ const bilinear = (values: readonly number[], width: number, u: number, v: number
     return lerp(lerp(values[at], values[at + 1], s), lerp(values[at + width], values[at + width + 1], s), t);
 };
 
-/** How far offshore a world point lies and how wild its land is, as the chunk whose corner is `origin` carries them. */
-export const readCoast = (
-    coast: CoastGround,
-    origin: Vec2,
-    [x, z]: Vec2,
-): { offshore: number; wild: number; level: number } => {
+/** The coast at a world point, as the chunk whose corner is `origin` carries it. */
+export const readCoast = (coast: CoastGround, origin: Vec2, [x, z]: Vec2): CoastPoint => {
     const size = worldConfig.chunkSize;
     const [u, v] = [x - origin[0] + size, z - origin[1] + size];
+    const [column, row] = [clamp(Math.floor(u / size), 0, 2), clamp(Math.floor(v / size), 0, 2)];
+    const corner = row * 4 + column;
+    const corners = [corner, corner + 1, corner + 4, corner + 5].map((at) => coast.shores[at]);
     return {
         offshore: bilinear(coast.offshore, coastSpan, u / coastConfig.lattice, v / coastConfig.lattice),
         wild: bilinear(coast.wild, 4, u / size, v / size),
         level: coast.level,
+        shores: sharesOf(corners, u / size - column, v / size - row),
     };
+};
+
+/** How far out from the waterline a world point lies, and how deep the even bed is there, over `natural` land. */
+export const outAt = (natural: number, { offshore, wild, level }: CoastPoint): { out: number; deep: number } => {
+    const out = offshore - waterlineOf(lerp(level + coastConfig.backshore, natural, wild), level);
+    return { out, deep: bedDepth(out) };
 };

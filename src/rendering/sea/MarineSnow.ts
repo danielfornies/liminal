@@ -18,14 +18,14 @@ import {
     vec4,
 } from 'three/tsl';
 import { InstancedMesh, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { daylightLeft } from '../../materials/nodes/sea';
+import { daylightLeft, surgeUnder } from '../../materials/nodes/sea';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 
 /**
  * What sifts down through the sea for ever, from everything that ever died in it: pale specks in a box `reach` metres
  * either way about the eye, that comes round again on itself, sinking at `sinks` metres a second.
  */
-const snowLook = { count: 700, reach: 8, sinks: 0.07, size: [0.006, 0.02], drift: 0.35, light: 1.5 } as const;
+const snowLook = { count: 1100, reach: 7, sinks: 0.05, size: [0.004, 0.016], drift: 0.35, light: 1.3 } as const;
 
 /** A number of a speck's own, from 0 to 1. */
 const own = (step: number): Node<'float'> => fract(float(instanceIndex).add(1).mul(step));
@@ -59,7 +59,9 @@ export class MarineSnow {
                 .sub(vec3(0, time.mul(d.mul(0.8).add(0.6).mul(sinks)), 0));
             // The box follows the eye, and each speck comes round in it without ever seeming to move with it.
             const about = fract(rest.sub(cameraPosition).div(box)).sub(0.5).mul(box).toVar();
-            const at = cameraPosition.add(about).toVar();
+            const still = cameraPosition.add(about).toVar();
+            const pull = surgeUnder(shared, still).mul(0.3);
+            const at = still.add(vec3(pull.x, 0, pull.y)).toVar();
             const distance = length(about).toVar();
             fade.assign(
                 smoothstep(reach * 0.55, reach, distance)

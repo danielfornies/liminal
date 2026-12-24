@@ -19,6 +19,10 @@ the save, physics, doors and unease.
 | `elevation.ts` | How the world rises and falls |
 | `fairPlan.ts` | The halls standing in the fairs: which fair holds which, their shapes and where each stands |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
+| `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
+| `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
+| `shores.ts` | What the shore is like beside each zone |
+| `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
@@ -264,6 +268,51 @@ they share from the edge alone, so the halves meet.
 
 Every doorway has a sill through the depth of the wall. Wherever a wide opening joins two different floors, a
 thin metal strip marks where one floor ends.
+
+## The sea
+
+One side of the walk, the same all its length, is a coast (`coastBays.ts`). In bays the sea comes up to the band's own
+rooms, whatever they are, and between them headlands hold it off. Beyond the shore there is nothing but sea.
+
+- **Which worlds have one.** Those planned by journey edition 8 (`coast` in `journeyEditions`) or later. Older worlds
+  never gain a sea, and the curated world has one only where its plan says so.
+- **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
+  `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
+  `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
+  waterline, shallows, a bed that falls to 17 m, and at `lip` the abyss. The band's own ground is never touched.
+- **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
+  saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
+- **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
+  and there the water grows heavier with each step until the next does not come (`abyssPace` in
+  `player/wading.ts`). **Never put a wall there.**
+- **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
+  how far the bed rises or sinks there (`lift`) and its ground (`soil`):
+  - bars and rip channels off a strand; drowned dunes with ledges of bared rock between them; a forest floor with the
+    stream that ran through it; ridges of rubble and the furrows ice ploughed;
+  - the streets of a city, with kerbs, cellars and heaps; the broken apron of a sea wall; a resort's terraces and
+    pools; the scour under a pier; the mounds of a graveyard; flows of basalt, split and still hot.
+  - Shores blend where they meet, by the shore at each chunk's corner (`CoastGround.shores`). Every chunk works the
+    floor out alike, so keep it a function of the point alone, and draw nothing.
+  - Keep it so it can be walked: `tests/coast.test.ts` goes down every shore a stride at a time.
+  - The ground is drawn in cells half a metre wide, so a shape or a soil narrower than a metre comes out as teeth.
+- **What is rooted in the bed** stands where the floor says (`archetypes/seaGround.ts`): stumps, headstones at the heads
+  of their mounds, piles down the scour, the paint on the road, stones where it is stony.
+- **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore. Near things are stone,
+  bronze and rust, and keep still. What moves is far off, and turns away (`rendering/sea/DeepShapes.ts`).
+
+`?zone=sea` lays a plain coast to the south, with another shore every five chunks east.
+
+## The hours
+
+Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), about 23 minutes round: a long day, a
+gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morning on the other side of the sky.
+
+- A walk begins by day, so its first evening comes within minutes. The sun sets over the sea where there is one.
+- An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
+- Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
+  rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
+- `?hour=` holds the clock.
 
 ## Levels and land
 

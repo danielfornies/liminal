@@ -93,17 +93,34 @@ export class SeededRandom {
     }
 }
 
+const mixInto = (hashValue: number, part: number): number => {
+    let value = Math.imul(part | 0, 0xcc9e2d51);
+    value = (value << 15) | (value >>> 17);
+    const mixed = hashValue ^ Math.imul(value, 0x1b873593);
+    return (Math.imul((mixed << 13) | (mixed >>> 19), 5) + 0xe6546b64) | 0;
+};
+
+/** The same as `hashUnit(seed, i, j)`, without its lists: noise asks for it a great many times. */
+export const latticeUnit = (seed: number, i: number, j: number): number => {
+    let hashValue = mixInto(mixInto(mixInto(0x811c9dc5 ^ 3, seed), i), j);
+    hashValue ^= hashValue >>> 16;
+    hashValue = Math.imul(hashValue, 0x85ebca6b);
+    hashValue ^= hashValue >>> 13;
+    hashValue = Math.imul(hashValue, 0xc2b2ae35);
+    hashValue ^= hashValue >>> 16;
+    return (hashValue >>> 0) / 4294967296;
+};
+
 /** Smooth value noise in `[-1, 1]` with one lattice point per unit. */
 export const valueNoise = (x: number, z: number, seed: number): number => {
     const xi = Math.floor(x);
     const zi = Math.floor(z);
     const u = smoothFraction(x - xi);
     const v = smoothFraction(z - zi);
-    const corner = (i: number, j: number) => hashUnit(seed, i, j) * 2 - 1;
-    const a = corner(xi, zi);
-    const b = corner(xi + 1, zi);
-    const c = corner(xi, zi + 1);
-    const d = corner(xi + 1, zi + 1);
+    const a = latticeUnit(seed, xi, zi) * 2 - 1;
+    const b = latticeUnit(seed, xi + 1, zi) * 2 - 1;
+    const c = latticeUnit(seed, xi, zi + 1) * 2 - 1;
+    const d = latticeUnit(seed, xi + 1, zi + 1) * 2 - 1;
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 };
 

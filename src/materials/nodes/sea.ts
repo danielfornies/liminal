@@ -19,6 +19,7 @@ import {
     vec3,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { smoothstep as step } from '../../shared/math';
 import type { SharedUniforms } from '../sharedUniforms';
 import { namedLoop } from './namedLoop';
 
@@ -28,14 +29,33 @@ import { namedLoop } from './namedLoop';
  * The water ahead is looked through in `steps`, for the shafts of sun and the glow of lamps in it.
  */
 export const seaLight = {
-    swallows: [0.3, 0.125, 0.105],
-    veils: [0.13, 0.066, 0.06],
+    swallows: [0.3, 0.13, 0.122],
+    veils: [0.2, 0.12, 0.13],
     steps: 5,
     /** How far the eye sees in it at most, in metres: past here there is only the water's own light. */
     sight: 70,
+    /**
+     * This is no tank: the surf stirs the bed up, so close in it is thick with silt and clears going out. `murk` is how
+     * much of the veil there is near the shore and out by the lip, over these metres from the waterline, and `clouds`
+     * how far that swings between a drift of silt and a clear lane in it.
+     */
+    murk: { ashore: 0.85, out: 0.5, from: 18, to: 92, clouds: 0.6 },
     /** Metres out from the waterline over which the bed's own light is lost, and what is left past them. */
     gloom: { from: 62, to: 128, left: 0.1 },
 } as const;
+
+/** How much of a thing's look the water may leave when it is no longer drawn: too little to tell from the water itself. */
+const leastSeen = 0.07;
+
+/** How far off anything can still be made out in the water, in metres, by an eye `out` metres from the waterline. */
+export const seenWithin = (out: number): number => {
+    const { ashore, out: clear, from, to } = seaLight.murk;
+    const murk = ashore + (clear - ashore) * step(from, to, out);
+    return -Math.log(leastSeen) / (Math.min(...seaLight.veils) * murk);
+};
+
+/** The surge under the swell: radians a second and a metre, and how fast it is lost with depth, a metre. */
+export const surge = { rate: 0.95, perMeter: 0.13, fades: 0.09 } as const;
 
 const swallows = vec3(...seaLight.swallows);
 const veils = vec3(...seaLight.veils);
@@ -69,8 +89,29 @@ const shafts = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
         .mul(0.19)
         .add(0.5);
     return pow(clamp(gathered, 0, 1), 3)
-        .mul(4)
-        .add(0.45);
+        .mul(2)
+        .add(0.72);
+};
+
+/** How thick with silt the water is at a point, about 1: drifts of it, metres across, that roll by with the swell. */
+const siltAt = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
+    const time = shared.u_time;
+    const drift = sin(
+        point.x
+            .mul(0.31)
+            .add(sin(point.z.mul(0.23).add(time.mul(0.07))).mul(1.7))
+            .add(time.mul(0.05)),
+    )
+        .add(
+            sin(
+                point.z
+                    .mul(0.37)
+                    .sub(time.mul(0.06))
+                    .add(sin(point.x.mul(0.19).sub(point.y.mul(0.4))).mul(2.1)),
+            ),
+        )
+        .mul(0.5);
+    return drift.mul(seaLight.murk.clouds).add(1);
 };
 
 /** How much more of the sun comes towards the eye looking up at it than away from it. */
@@ -105,9 +146,10 @@ const waterAhead = (
     const seen = min(reach, seaLight.sight).toVar();
     const left = vec3(1).toVar();
     const stride = seen.div(seaLight.steps).toVar();
-    const stepLeft = exp(veils.mul(stride).negate()).toVar();
+    const { ashore, out, from, to } = seaLight.murk;
+    const murk = mix(ashore, out, smoothstep(from, to, shared.u_seaOutward.z)).toVar();
     // Rough down in the dark, where the swell's gathering no longer reaches.
-    const gathering = exp(eyeDepth.mul(-0.09)).toVar();
+    const gathering = exp(eyeDepth.mul(-0.17)).toVar();
     namedLoop('seaStep', { start: 0, end: seaLight.steps }, (i) => {
         const point = cameraPosition.add(direction.mul(stride.mul(float(i).add(0.5)))).toVar();
         const down = max(shared.u_sea.x.sub(point.y), 0).toVar();
@@ -116,6 +158,7 @@ const waterAhead = (
             .mul(mix(1, shafts(shared, point), gathering))
             .toVar();
         lit.mulAssign(bedLight(shared, point));
+        const stepLeft = exp(veils.mul(stride).mul(murk).mul(siltAt(shared, point)).negate()).toVar();
         if (lampsAt) lit.addAssign(lampsAt(point));
         light.addAssign(left.mul(stepLeft.oneMinus()).mul(lit));
         left.mulAssign(stepLeft);
@@ -141,6 +184,19 @@ export const seaWithoutEnd = (shared: SharedUniforms, direction: Node<'vec3'>): 
     // Looking up, only as far as the surface.
     const toSurface = max(shared.u_sea.x.sub(cameraPosition.y), 0).div(max(direction.y, 1e-3));
     return waterAhead(shared, direction, min(toSurface, seaLight.sight), null).light;
+};
+
+/**
+ * How the swell carries everything in the water to and fro as it goes over, in metres along `x` and `z`: in towards the
+ * shore and out again, slowly, and less the deeper it is. The CPU's half, for the eye, is `rock` in `sea/Ocean.ts`.
+ */
+export const surgeUnder = (shared: SharedUniforms, point: Node<'vec3'>): Node<'vec2'> => {
+    const { u_seaOutward, u_sea, u_time } = shared;
+    const along = dot(point.xz, u_seaOutward.xy).mul(surge.perMeter);
+    const swing = sin(u_time.mul(surge.rate).add(along)).add(
+        sin(u_time.mul(surge.rate * 0.61).add(along.mul(1.7))).mul(0.5),
+    );
+    return u_seaOutward.xy.mul(swing.mul(exp(max(u_sea.x.sub(point.y), 0).mul(-surge.fades))));
 };
 
 /** Whether the eye is under the sea. */

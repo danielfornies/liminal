@@ -1,11 +1,12 @@
-import { coastLand, readCoast } from '../design/coastLand';
+import { coastLand, outAt, readCoast } from '../design/coastLand';
 import { landHeight } from '../design/elevation';
+import { bedSoil } from '../design/seaFloors';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment } from '../shared/geometry';
-import { clamp, smoothstep } from '../shared/math';
+import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
-import type { GroundInfo, Soils } from '../types/chunk';
+import type { CoastGround, GroundInfo, Soils } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 
 /** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
@@ -105,22 +106,85 @@ const nudged = (shape: TerrainShape, [x, z]: Vec2): Vec2 => {
     return [x + nudge(0), z + nudge(1)];
 };
 
-/** The ground of whichever of the nine chunks a nudged point falls in. */
-const soilOfNudged = (soils: Soils, [x, z]: Vec2): MaterialKey | undefined => {
+/** Which of the nine chunks a nudged point falls in, as its column and row among them. */
+const chunkOfNudged = ([x, z]: Vec2): Vec2 => {
     const size = worldConfig.chunkSize;
-    const column = clamp(Math.floor(x / size) + 1, 0, 2);
-    const row = clamp(Math.floor(z / size) + 1, 0, 2);
+    return [clamp(Math.floor(x / size) + 1, 0, 2), clamp(Math.floor(z / size) + 1, 0, 2)];
+};
+
+/** The ground of whichever of the nine chunks a nudged point falls in. */
+const soilOfNudged = (soils: Soils, nudgedTo: Vec2): MaterialKey | undefined => {
+    const [column, row] = chunkOfNudged(nudgedTo);
     return soils[column + row * 3] ?? soils[4];
+};
+
+/** Metres between the points of the world the way out from the shore is worked out at to tell the bed's soil by. */
+const outLattice = 2;
+/** How closely a soil looked for beside a point is told, in metres. */
+const besideStep = 0.25;
+
+/** What has been worked out of a chunk's sea bed, since every point of its fringes asks for the soils all round it. */
+type SeaBed = { outs: Map<number, ReturnType<typeof outAt>>; soils: Map<number, MaterialKey | undefined> };
+
+const seaBeds = new WeakMap<GroundInfo, SeaBed>();
+
+const seaBedOf = (ground: GroundInfo): SeaBed => {
+    let bed = seaBeds.get(ground);
+    if (!bed) {
+        bed = { outs: new Map(), soils: new Map() };
+        seaBeds.set(ground, bed);
+    }
+    return bed;
+};
+
+/** Reads `at` by two whole numbers from `known`, working it out the first time. */
+const remembered = <Value>(known: Map<number, Value>, i: number, j: number, at: () => Value): Value => {
+    const key = (i + 4096) * 8192 + j + 4096;
+    const value = known.get(key);
+    if (value !== undefined || known.has(key)) return value as Value;
+
+    const worked = at();
+    known.set(key, worked);
+    return worked;
+};
+
+/** How far out from the waterline a chunk-local point lies and how deep the even bed is there, even between the lattice. */
+const outBy = ({ seed, origin }: TerrainShape, ground: GroundInfo, coast: CoastGround, [x, z]: Vec2) => {
+    const { outs } = seaBedOf(ground);
+    const [u, v] = [x / outLattice, z / outLattice];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const node = (di: number, dj: number) =>
+        remembered(outs, i + di, j + dj, () => {
+            const point: Vec2 = [(i + di) * outLattice + origin[0], (j + dj) * outLattice + origin[1]];
+            return outAt(landHeight(seed, point), readCoast(coast, origin, point));
+        });
+    const [a, b, c, d] = [node(0, 0), node(1, 0), node(0, 1), node(1, 1)];
+    const between = (part: 'out' | 'deep') => lerp(lerp(a[part], b[part], u - i), lerp(c[part], d[part], u - i), v - j);
+    return { out: between('out'), deep: between('deep') };
+};
+
+/** What the bed of the sea is of at a chunk-local point, nudged to `nudgedTo`; undefined on the beach and inland. */
+const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): MaterialKey | undefined => {
+    const { ground, origin } = shape;
+    if (!ground?.coast) return undefined;
+
+    const [column, row] = chunkOfNudged(nudgedTo);
+    const [x, z] = [point[0] + origin[0], point[1] + origin[1]];
+    return bedSoil(ground.coast.shores[column + row * 4], { x, z, ...outBy(shape, ground, ground.coast, point) });
 };
 
 /**
  * What the open ground is at a chunk-local point: the ground of whichever chunk a point nudged by a slow
  * noise falls in, so sand and leaf litter run into one another in tongues and islands, not along the
- * chunk border. Every chunk works it out alike, so the line wanders on unbroken across the seam.
+ * chunk border. Under the sea it is what the bed off that chunk's shore is of there. Every chunk works it out
+ * alike, so the line wanders on unbroken across the seam.
  */
 export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefined => {
     const soils = shape.ground?.soils;
-    return soils && soilOfNudged(soils, nudged(shape, point));
+    if (!soils) return undefined;
+
+    const to = nudged(shape, point);
+    return soilUnderSea(shape, point, to) ?? soilOfNudged(soils, to);
 };
 
 /** The eight ways round a point that another ground is looked for in. */
@@ -128,18 +192,36 @@ const besides: Vec2[] = [-1, 0, 1]
     .flatMap((dz) => [-1, 0, 1].map((dx): Vec2 => [dx, dz]))
     .filter(([dx, dz]) => dx || dz);
 
+/** The soils `distance` metres off `point` in each of the {@link besides}, along the line between chunks. */
+const soilsInland = (shape: TerrainShape, point: Vec2, distance: number, soils: Soils) => {
+    const [x, z] = nudged(shape, point);
+    return ([dx, dz]: Vec2) => soilOfNudged(soils, [x + dx * distance, z + dz * distance]);
+};
+
+/** The same on the coast, where the bed changes within a chunk too. */
+const soilsOnCoast = (shape: TerrainShape, ground: GroundInfo, [x, z]: Vec2, distance: number) => {
+    const { soils } = seaBedOf(ground);
+    return ([dx, dz]: Vec2) => {
+        const i = Math.round((x + dx * distance) / besideStep);
+        const j = Math.round((z + dz * distance) / besideStep);
+        return remembered(soils, i, j, () => soilAt(shape, [i * besideStep, j * besideStep]));
+    };
+};
+
 /**
  * Another ground than the one at `point`, if one runs to within about `distance` metres of it, measured
  * across the same wandering line {@link soilAt} draws, so neighbouring chunks agree.
  */
 export const soilBeside = (shape: TerrainShape, point: Vec2, distance: number): MaterialKey | undefined => {
-    const soils = shape.ground?.soils;
-    if (!soils) return undefined;
+    const { ground } = shape;
+    if (!ground) return undefined;
 
-    const [x, z] = nudged(shape, point);
-    const own = soilOfNudged(soils, [x, z]);
-    for (const [dx, dz] of besides) {
-        const other = soilOfNudged(soils, [x + dx * distance, z + dz * distance]);
+    const soilOn = ground.coast
+        ? soilsOnCoast(shape, ground, point, distance)
+        : soilsInland(shape, point, distance, ground.soils);
+    const own = soilOn([0, 0]);
+    for (const beside of besides) {
+        const other = soilOn(beside);
         if (other !== own) return other;
     }
     return undefined;

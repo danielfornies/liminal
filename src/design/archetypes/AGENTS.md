@@ -612,6 +612,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
+- **The sea** (`seaBed.ts`): each room lies as far out from the waterline as its `offshore` says, in metres, so the
+  coast is always walked in order:
+  - a beach with what the tide left on it; the shallows, their posts and rocks standing out of the water;
+  - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
+  - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
+    bed or an angel; and the abyss, which holds nothing and is never reached.
+  - Every room first gets what is rooted in its shore's floor (`layShoreBed` in `seaGround.ts`, one entry a shore), then
+    whatever of the reefs and kelp forests runs through it (`layWildBed`): both go on from room to room, with bare bed
+    between.
+  - `strewSeaThings` (`seaThings.ts`) lays each thing where its depth and its shore allow. A new thing is an entry in
+    `everywhere` or in its shore's list in `byShore`.
+  - Wrecks are the ribs of wooden ships (`addShipRibs`) or the bow of an iron one, plates gone from her sides
+    (`addIronWreck`). Statues are cut in drowned stone or cast in bronze the sea has had for a century.
+
 ## Rooms between two places
 
 Seven rooms are half one place and half the next (`betweenRooms.ts` under a roof, `betweenLands.ts` in the open). Each

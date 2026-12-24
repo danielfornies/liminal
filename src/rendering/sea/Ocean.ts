@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
+import { seenWithin, surge } from '../../materials/nodes/sea';
 import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
@@ -14,6 +15,18 @@ const meshConfig = { nearest: 0.4, farthest: 6000, growth: 1.062, around: 168 } 
 
 /** How the sea comes into view, in seconds, once a bay of it is charted. */
 const comesInSeconds = 2.5;
+
+/** How much of its own colour the light in the water keeps: the silt that scatters it is grey. */
+const siltGrey = 0.6;
+
+/** The least light there is in the water, however dark the place ashore: enough to make out the bed one walks on. */
+const dimmest = 0.04;
+
+/** How far under the sea's level the eye must be, in metres, for no wave to bring it up again. */
+const wellUnder = 0.6;
+
+/** How far the surge under the swell carries the eye, in metres, and leans it, in radians, at the surface. */
+const rocking = { carries: 0.07, leans: 0.011 } as const;
 
 /** What the sea takes from the air where the eye is. */
 export type SeaAir = {
@@ -100,9 +113,31 @@ export class Ocean {
         return this.shared.u_sea.value.z > 0;
     }
 
+    /** How far off the eye can make anything out, in metres: without end, unless it is well under the sea. */
+    get sight(): number {
+        const isUnder = this.isOverhead && this.shared.u_sea.value.x - this.eye.y > wellUnder;
+        return isUnder ? seenWithin(this.shared.u_seaOutward.value.z) : Number.POSITIVE_INFINITY;
+    }
+
     /** The world height of the sea at rest, while it is in view. */
     get level(): number | undefined {
         return this.mesh.visible ? this.shared.u_sea.value.x : undefined;
+    }
+
+    /** Rocks an eye under the sea as the swell goes over it: it is carried in and out with the rest, and leans. */
+    rock(camera: Camera, seconds: number): void {
+        const { u_sea, u_seaOutward } = this.shared;
+        if (u_sea.value.z === 0) return;
+
+        const { x, y } = u_seaOutward.value;
+        const deep = Math.max(0, u_sea.value.x - camera.position.y);
+        const along = (camera.position.x * x + camera.position.z * y) * surge.perMeter;
+        const swing =
+            Math.sin(seconds * surge.rate + along) + Math.sin(seconds * surge.rate * 0.61 + along * 1.7) * 0.5;
+        const pull = swing * Math.exp(-deep * surge.fades);
+        camera.position.x += x * pull * rocking.carries;
+        camera.position.z += y * pull * rocking.carries;
+        camera.rotation.z += pull * rocking.leans * (x * Math.cos(camera.rotation.y) - y * Math.sin(camera.rotation.y));
     }
 
     /** The plan changed under the player: chart the shore again. */
@@ -146,7 +181,14 @@ export class Ocean {
         }
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.chart.at(point));
         const { color, daylight } = air;
-        if (color) this.light.set(color[0] * daylight[0], color[1] * daylight[1], color[2] * daylight[2]);
+        if (color) {
+            const lit = new Vector3(...color).multiply(new Vector3(...daylight));
+            const grey = (lit.x + lit.y + lit.z) / 3;
+            this.light
+                .setScalar(grey)
+                .lerp(lit, siltGrey)
+                .multiplyScalar(Math.hypot(grey, dimmest) / Math.max(grey, 1e-4));
+        }
         this.shared.u_seaLight.value.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
     }
 

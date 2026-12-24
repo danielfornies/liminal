@@ -40,7 +40,7 @@ import type { SharedUniforms } from './sharedUniforms';
  * metres, how fast they drift and how steep they are.
  */
 const oceanLook = {
-    clears: 0.42,
+    clears: 0.75,
     fades: 3.4,
     ripples: [
         { meters: 7.3, drift: [0.031, 0.019], steepness: 0.34 },

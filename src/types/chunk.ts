@@ -1,3 +1,4 @@
+import type { ShoreStyle } from '../design/shores';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
 import type { Door } from './doors';
@@ -54,9 +55,15 @@ export type GroundInfo = {
 /**
  * The coast round a chunk (`design/coastLand.ts`): how far `offshore` the points of the coast's lattice lie, in
  * metres, from a chunk before it to a chunk past it, row by row from the north-west; how `wild` the land is at the
- * corners of those chunks, from 0 beside buildings to 1 beside open land; and the `level` of the sea.
+ * corners of those chunks, from 0 beside buildings to 1 beside open land, and which of the `shores` each corner is on,
+ * that of the chunk south-east of it; and the `level` of the sea.
  */
-export type CoastGround = { level: number; offshore: readonly number[]; wild: readonly number[] };
+export type CoastGround = {
+    level: number;
+    offshore: readonly number[];
+    wild: readonly number[];
+    shores: readonly ShoreStyle[];
+};
 
 /** An edge beyond a chunk that ends at one of its corners: its length in world metres and the chunks either side. */
 export type CornerEdge = {

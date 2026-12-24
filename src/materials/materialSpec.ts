@@ -100,6 +100,8 @@ export type StandardSpec = Common & {
     iridescence?: { amount: number; thickness: Vec2 };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
     cutout?: boolean;
+    /** A sheet with no back of its own, as a frond is: drawn from both sides. */
+    thin?: boolean;
     castShadow?: boolean;
     /**
      * How a step on it sounds, for floors not listed in `footstepSurfaces.ts`; left out, and not listed

@@ -26,9 +26,9 @@ recorded too (§ The player's body).
 
 ## Sound
 
-Each zone's `soundscape` mixes thirteen looping beds at its own levels, and crossfades as you walk between
+Each zone's `soundscape` mixes fourteen looping beds at its own levels, and crossfades as you walk between
 zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
-`clock`, `techno` and `machines`, the presses and engines of the works (`soundBeds.ts`). **A sound that comes from something is heard from somewhere**, never
+`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). **A sound that comes from something is heard from somewhere**, never
 evenly in both ears (`heard` in `bedVoices`):
 
 - the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the
@@ -37,6 +37,9 @@ evenly in both ears (`heard` in `bedVoices`):
   world while it lasts, so turning the head towards it brings it in front (`PassingSounds`);
 - only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
   spread around the head.
+
+Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
+is only the press of the water, a bubble now and then, and something groaning a long way down.
 
 Beds bring their accents with them:
 

@@ -2,7 +2,8 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { addLastThing, depthAt, strewSeaThings } from './seaThings';
+import { depthAt } from './seaGround';
+import { addLastThing, layWildBed, strewSeaThings } from './seaThings';
 
 const [never, forever] = [-1e6, 1e6];
 
@@ -31,7 +32,10 @@ const seaShallows: Archetype = {
     weight: 1,
     relief: 0.25,
     offshore: [2, 28],
-    build: (context) => strewSeaThings(context, context.random.integer(3, 6)),
+    build: (context) => {
+        layWildBed(context);
+        strewSeaThings(context, context.random.integer(1, 4));
+    },
 };
 
 /** The drowned part of the shore, under water that still has the day in it. */
@@ -39,9 +43,13 @@ const seaBed: Archetype = {
     zone: 'sea',
     label: 'Sea bed',
     weight: 1,
-    relief: 0.45,
+    relief: 0.8,
     offshore: [28, 62],
-    build: (context) => strewSeaThings(context, context.random.integer(5, 9)),
+    build: (context) => {
+        layWildBed(context);
+        // Most of the bed is empty: what lies there is come upon.
+        strewSeaThings(context, Number(context.random.weighted({ 0: 4, 1: 5, 2: 3, 3: 1 })));
+    },
 };
 
 /** Where the light gives out, and only the great things are left. */
@@ -49,9 +57,12 @@ const seaDim: Archetype = {
     zone: 'sea',
     label: 'The dim',
     weight: 1,
-    relief: 0.45,
+    relief: 0.9,
     offshore: [62, 86],
-    build: (context) => strewSeaThings(context, context.random.integer(2, 5)),
+    build: (context) => {
+        layWildBed(context);
+        strewSeaThings(context, Number(context.random.weighted({ 0: 5, 1: 4, 2: 1 })));
+    },
 };
 
 /** The last of the bed before it falls away: bare, but for now and then one thing that stands looking out. */

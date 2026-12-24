@@ -83,7 +83,7 @@ import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
-import { daylightLeft, seaSoaked } from './nodes/sea';
+import { daylightLeft, seaSoaked, surgeUnder } from './nodes/sea';
 import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
@@ -232,10 +232,11 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
-        const { point, open, daylight } = this.ownPlace;
+        const { point, open, drowned, daylight } = this.ownPlace;
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
         irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)).mul(daylight));
+        irradiance.addAssign(litByWater(shared, drowned, daylight));
         iblIrradiance.mulAssign(daylight.mul(airSky.a));
         radiance.mulAssign(daylight.mul(airSky.a));
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
@@ -268,6 +269,16 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         super.indirect(builder);
     }
 }
+
+/**
+ * What the water itself sheds on what lies `drowned` metres under it: light from every side, most of it from above, so
+ * the lie of the bed shows even where little of the day comes down.
+ */
+const litByWater = (shared: SharedUniforms, drowned: Node<'float'>, daylight: Node<'vec3'>): Node<'vec3'> =>
+    shared.u_seaLight
+        .mul(daylight)
+        .mul(smoothstep(0, 0.6, drowned))
+        .mul(pow(normalWorld.y.mul(0.5).add(0.5), 3).mul(11).add(1.2));
 
 /**
  * How the swell overhead gathers the sun on what lies `drowned` metres under the sea, about 1: a bright network that
@@ -619,7 +630,7 @@ class Surface {
  * `sway` is how far, in metres, the highest parts go. They stir about `rest`, where the bough they grow on is.
  */
 const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'> = positionLocal): Node<'vec3'> => {
-    const { u_time, u_weather } = shared;
+    const { u_time, u_weather, u_sea } = shared;
     const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
     const exposure = airChannel(shared, at.xz, channels.wind).toVar();
     const height = at.y.sub(floorPlane).max(0);
@@ -642,7 +653,18 @@ const swaying = (shared: SharedUniforms, sway: Node<'float'>, rest: Node<'vec3'>
     );
     const leaning = vec3(u_weather.x, 0, u_weather.y).mul(reach.mul(lean));
     const moved = rest.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
-    return select(exposure.greaterThan(0.01), moved, rest);
+    // Under the sea there is no wind: the swell leans it in towards the shore and draws it out again.
+    return Fn(() => {
+        const swayed = select(exposure.greaterThan(0.01), moved, rest).toVar();
+        If(u_sea.y.greaterThan(0).and(at.y.lessThan(u_sea.x)), () => {
+            const pull = surgeUnder(shared, at)
+                .mul(sway)
+                .mul(clamp(height.div(5), 0, 1.4));
+            const carried = rest.add(vec3(pull.x, 0, pull.y)).add(flutter.mul(sway.mul(0.04)));
+            swayed.assign(select(airChannel(shared, at.xz, channels.sea).greaterThan(0.5), carried, swayed));
+        });
+        return swayed;
+    })();
 };
 
 /**

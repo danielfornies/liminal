@@ -32,6 +32,8 @@ export type ShoreStyle = (typeof shoreStyles)[number];
 /** The shore each kind of place has where the sea reaches it. */
 export const shoreOf = {
     field: 'strand',
+    downs: 'strand',
+    cornfield: 'strand',
     meadow: 'strand',
     school: 'strand',
     house: 'strand',
@@ -46,6 +48,7 @@ export const shoreOf = {
     winter: 'ice',
     street: 'city',
     alley: 'city',
+    backyards: 'city',
     megablock: 'city',
     arcade: 'city',
     club: 'city',

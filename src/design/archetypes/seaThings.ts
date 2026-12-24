@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDoorToNowhere } from '../../construction/elements/surreal';
 import { addAnimal } from '../../construction/props/animals';
-import { addStrayCar } from '../../construction/props/car';
+import { addCar } from '../../construction/props/car';
 import {
     addBollard,
     addHydrant,
@@ -24,7 +24,7 @@ import {
     addLotChair,
     addSwingSet,
 } from '../../construction/props/outdoorProps';
-import { addBoulder, addDriftwoodJam, addRowBoat } from '../../construction/props/rockProps';
+import { addDriftwoodJam, addRowBoat } from '../../construction/props/rockProps';
 import { addGrandPiano } from '../../construction/props/salonProps';
 import { addColossalHead, addGiantHand, addScannedSculpture } from '../../construction/props/sculptureProps';
 import {
@@ -33,6 +33,7 @@ import {
     addIronWreck,
     addKelp,
     addSeaPost,
+    addSeaweedTuft,
     addShipRibs,
     addTetrapod,
     addWhaleBones,
@@ -41,10 +42,13 @@ import {
 import { addLifeguardChair, addLounger } from '../../construction/props/spaProps';
 import { addPlaneWreck, addSled } from '../../construction/props/winterProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, hashUnit, valueNoise } from '../../shared/random';
+import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { type ShoreStyle, shoreStyles } from '../shores';
+import type { ShoreStyle } from '../shores';
 import { freeSpot } from './openLand';
 import { anyWay, askew, randomTurns } from './recipes';
+import { addSeaRock, depthAt, layShoreBed, shoreOfRoom } from './seaGround';
 
 /**
  * What lies on the shores of the sea and on its bed. Each thing keeps to the depths it belongs to, and most to the
@@ -63,14 +67,6 @@ type Thing = {
     lay: (context: ChunkContext, at: Vec2, depth: number) => void;
 };
 
-/** How deep the sea lies over the ground at a point, in metres; below 0 on dry land. */
-export const depthAt = (context: ChunkContext, point: Vec2): number =>
-    (context.info.seaLevel ?? 0) - (context.info.record.elevation ?? 0) - context.groundHeight(point);
-
-/** The shore a room of the sea belongs to. */
-export const shoreOfRoom = (context: ChunkContext): ShoreStyle =>
-    shoreStyles[context.info.record.finish ?? 0] ?? 'strand';
-
 /** Set down any way round, tipped by up to `tilt` radians and sunk by up to `sink` metres, as the sea left it. */
 const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: number): PropPlacement => ({
     position,
@@ -78,15 +74,6 @@ const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: numb
     elevation: context.groundHeight(position) - context.random.range(0.2, 1) * sink,
     pose: askew(context.random, Math.PI, tilt),
 });
-
-const rocks: Partial<Record<ShoreStyle, MaterialKey>> = {
-    dunes: 'sandstone',
-    ice: 'frostRockBlack',
-    wood: 'cragDark',
-    black: 'hellBasalt',
-    seawall: 'seaConcrete',
-    city: 'seaConcrete',
-};
 
 /** What the sea's statues are of: stone, or bronze, green and bleeding rust, all of them hung with weed. */
 const drowned = (context: ChunkContext): MaterialKey =>
@@ -96,48 +83,35 @@ const boulder = (radius: Vec2, depth: Vec2, odds: number): Thing => ({
     radius: radius[1],
     depth,
     odds,
-    lay: (context, at) =>
-        addBoulder(context, at, context.random.range(...radius), rocks[shoreOfRoom(context)] ?? 'seaRock'),
+    lay: (context, at) => addSeaRock(context, at, context.random.range(...radius)),
 });
 
-const kelp: Thing = {
-    radius: 0.7,
-    depth: [2.2, 13],
-    odds: 5,
-    lay: (context, at, depth) => {
-        const { random } = context;
-        for (let plant = random.integer(2, 5); plant > 0; plant--) {
-            const by: Vec2 = [at[0] + random.range(-1.2, 1.2), at[1] + random.range(-1.2, 1.2)];
-            addKelp(context, by, Math.min(depth * random.range(0.5, 0.95), 7));
-        }
-    },
-};
-
-/** A shark or a ray carved in stone, hanging in the water or driven nose first into the bed. */
+/**
+ * A shark or a ray cast in bronze or cut in stone, toppled off whatever it stood on long ago and half gone into the bed.
+ */
 const stoneSwimmer: Thing = {
-    radius: 2.4,
-    depth: [4.5, 16],
-    odds: 1.6,
+    radius: 3.4,
+    depth: [4.5, 17],
+    odds: 1.1,
     lay: (context, position) => {
         const { random } = context;
-        const hangs = random.chance(0.6);
-        const ground = context.groundHeight(position);
+        const scale = random.range(3, 5.5);
         addScannedSculpture(
             context,
             {
                 position,
                 turns: randomTurns(random),
-                elevation: ground + (hangs ? random.range(1.4, 3.2) : -0.5),
+                elevation: context.groundHeight(position) + scale * random.range(0, 0.12),
                 pose: {
-                    ...askew(random, Math.PI, 0.12),
-                    pitch: hangs ? random.range(-0.2, 0.25) : random.range(0.35, 0.7),
+                    ...askew(random, Math.PI, 0.15),
+                    roll: random.range(1.25, 1.75) * random.pick([-1, 1]),
                 },
             },
             {
                 scan: random.weighted({ bronzeShark: 4, bronzeRay: 1 }),
                 material: drowned(context),
                 vision: { kind: 'whole' },
-                scale: random.range(1.5, 3),
+                scale,
             },
         );
     },
@@ -152,30 +126,30 @@ const stoneWhale: Thing = {
             species: 'whale',
             pose: context.random.pick(['lying', 'curled'] as const),
             material: drowned(context),
-            scale: context.random.range(1.4, 2.2),
-            sunk: context.random.range(0.1, 0.3),
+            scale: context.random.range(1.8, 2.8),
+            sunk: context.random.range(0.2, 0.4),
         }),
 };
 
 const giantHead: Thing = {
-    radius: 3.4,
+    radius: 5,
     depth: [5, 17],
     odds: 1.5,
     lay: (context, position) =>
-        addColossalHead(context, settled(context, position, 0.12, 0.8), {
-            height: context.random.range(3, 6.5),
+        addColossalHead(context, settled(context, position, 0.25, 2), {
+            height: context.random.range(5.5, 10),
             material: drowned(context),
             attitude: context.random.weighted({ upright: 1, onSide: 3, faceUp: 2, sunken: 3 }),
         }),
 };
 
 const giantHand: Thing = {
-    radius: 2.2,
-    depth: [3, 17],
+    radius: 3.2,
+    depth: [5, 17],
     odds: 1,
     lay: (context, position) =>
-        addGiantHand(context, settled(context, position, 0.14, 0.9), {
-            height: context.random.range(2.6, 5.5),
+        addGiantHand(context, settled(context, position, 0.3, 1.8), {
+            height: context.random.range(4.5, 8),
             material: drowned(context),
             gesture: context.random.pick(['reaching', 'grasping', 'pointing'] as const),
         }),
@@ -258,7 +232,16 @@ const lost = (
         tilt = 0.14,
         sink = 0.2,
     }: Pick<Thing, 'radius' | 'depth' | 'odds'> & { tilt?: number; sink?: number },
-): Thing => ({ radius, depth, odds, lay: (context, at) => add(context, settled(context, at, tilt, sink)) });
+): Thing => ({
+    radius,
+    depth,
+    odds,
+    lay: (context, at, under) => {
+        // Under the water it has keeled over, and the bed has begun to take it.
+        const taken = under > 0.8 ? 2 : 1;
+        add(context, settled(context, at, tilt * taken, sink * taken));
+    },
+});
 
 /** Upright as it was built, lit more often than not, however deep it stands. */
 const streetLamp: Thing = {
@@ -296,8 +279,7 @@ const drownedTree: Thing = {
 
 const everywhere: readonly Thing[] = [
     boulder([0.4, 1.2], [-1.6, 5], 1.4),
-    boulder([1.2, 2.6], [3, 17], 2),
-    kelp,
+    boulder([1.2, 2.6], [3, 17], 1),
     stoneSwimmer,
     stoneWhale,
     giantHead,
@@ -400,7 +382,13 @@ const byShore: Record<ShoreStyle, readonly Thing[]> = {
             radius: 2.7,
             depth: [0.4, 15],
             odds: 3,
-            lay: (context, at) => addStrayCar(context, settled(context, at, 0.09, 0.25), context.random),
+            lay: (context, at) =>
+                addCar(
+                    context,
+                    settled(context, at, 0.1, 0.3),
+                    context.random.pick(['wreckTeal', 'wreckOchre', 'wreckBone', 'wreckOxblood'] as const),
+                    { model: context.random.pick(['saloon', 'estate'] as const), state: 'parked', form: 'whole' },
+                ),
         },
         lost(addTrafficSignal, { radius: 0.6, depth: [-1.2, 13], odds: 1.2, tilt: 0.06, sink: 0.05 }),
         lost(addVendingMachine, { radius: 0.9, depth: [0.5, 14], odds: 0.9 }),
@@ -537,6 +525,80 @@ export const strewSeaThings = (context: ChunkContext, count: number, most = Numb
         thing.lay(context, at, depth);
         if (thing.radius >= 3) taken.add(thing);
     }
+};
+
+/**
+ * What grows wild on the bed, in stretches that run on from room to room with bare sand between them: reefs of rock
+ * heaped close under brown weed, and forests of kelp up to the light. `meters` is how broad the stretches are, `over`
+ * how much of the bed they leave bare, from -1 to 1.
+ */
+const stretches = {
+    kelp: { meters: 46, over: 0.2, depth: [3, 13.5] },
+    reef: { meters: 31, over: 0.3, depth: [0.6, 16] },
+} as const;
+
+/** How far into a stretch of `kind` a point of the room lies, from 0 at its edge. */
+const intoStretch = (context: ChunkContext, kind: keyof typeof stretches, [x, z]: Vec2): number => {
+    const { coordinates, worldSeed } = context.info;
+    const { meters, over } = stretches[kind];
+    const [worldX, worldZ] = [coordinates.x * context.size + x, coordinates.z * context.size + z];
+    return valueNoise(worldX / meters, worldZ / meters, hash(worldSeed, 'sea', kind)) - over;
+};
+
+/** The weed of a room: brown in some, nearly black in most, and one colour to each, so it is drawn in one go. */
+const weedOf = ({ info: { coordinates, worldSeed } }: ChunkContext): 'kelp' | 'kelpDark' =>
+    hashUnit(worldSeed, coordinates.x, coordinates.z, 'weed') < 0.35 ? 'kelp' : 'kelpDark';
+
+/** Heaps the rocks of a reef, great ones with small ones fallen against them, and grows the weed over them. */
+const layReef = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const [least, most] = stretches.reef.depth;
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const heart: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        const depth = depthAt(context, heart);
+        const into = intoStretch(context, 'reef', heart);
+        if (into < 0 || depth < least || depth > most) continue;
+
+        const great = Math.min(random.range(0.9, 2.4) * (1 + into), depth * 0.7);
+        if (!context.placement.claim(rectAround(heart, great * 1.15))) continue;
+
+        addSeaRock(context, heart, great);
+        for (let rock = random.integer(3, 6); rock > 0; rock--) {
+            const [turn, away] = [random.range(0, Math.PI * 2), great * random.range(1, 1.9)];
+            const at: Vec2 = [heart[0] + Math.cos(turn) * away, heart[1] + Math.sin(turn) * away];
+            const small = great * random.range(0.2, 0.5);
+            if (!context.placement.claim(rectAround(at, small * 0.8))) continue;
+
+            addSeaRock(context, at, small);
+        }
+        for (let tuft = random.integer(2, 4); tuft > 0; tuft--) {
+            const [turn, away] = [random.range(0, Math.PI * 2), great * random.range(1.1, 2.1)];
+            const at: Vec2 = [heart[0] + Math.cos(turn) * away, heart[1] + Math.sin(turn) * away];
+            if (Math.min(...at) > 0.6 && Math.max(...at) < size - 0.6)
+                addSeaweedTuft(context, at, random.range(0.3, 0.7), weedOf(context));
+        }
+    }
+};
+
+/** Stands kelp close together through whatever of a forest of it lies in the room, thinning out at its edge. */
+const growKelp = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const [least, most] = stretches.kelp.depth;
+    for (let attempt = 0; attempt < 26; attempt++) {
+        const at: Vec2 = [random.range(0.4, size - 0.4), random.range(0.4, size - 0.4)];
+        const depth = depthAt(context, at);
+        const into = intoStretch(context, 'kelp', at);
+        if (depth < least || depth > most || !random.chance(into * 4)) continue;
+
+        addKelp(context, at, Math.min(depth * random.range(0.8, 1.04), 11), weedOf(context));
+    }
+};
+
+/** Lays the wild bed under a room of the sea: call it before anything else is set down there. */
+export const layWildBed = (context: ChunkContext): void => {
+    layShoreBed(context);
+    layReef(context);
+    growKelp(context);
 };
 
 /** What stands at the very edge of the deep, looking out over it. */

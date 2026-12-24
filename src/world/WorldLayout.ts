@@ -56,7 +56,8 @@ import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { returnsAt } from '../design/returning';
-import { finishOfShore, shoreOf, shoreStyles } from '../design/shores';
+import { type ShoreShares, sharesOf } from '../design/seaFloors';
+import { finishOfShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
 import { bridgesLines, isSkyway, skyFeet, skyLineConfig, skyWaysFrom } from '../design/skyLines';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -270,6 +271,7 @@ export class WorldLayout {
     /** The sea's level in each bay as the rules have it, and how wild the land is at each corner of a chunk by it. */
     private readonly seaLevels = new Map<number, number>();
     private readonly wildness = new Map<string, number>();
+    private readonly shoresBy = new Map<string, ShoreStyle>();
     /**
      * The edition of the journey rules this world is laid by: the one its save names; the first for worlds
      * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
@@ -1239,7 +1241,11 @@ export class WorldLayout {
         if (wild === 1 && offshore <= coastConfig.bends) return natural;
 
         const chunk = chunkAt(point[0], point[1], worldConfig.chunkSize);
-        return coastLand(natural, { offshore, wild, level: this.seaLevelBy(chunk) }, point);
+        return coastLand(
+            natural,
+            { offshore, wild, level: this.seaLevelBy(chunk), shores: this.shoresAt(point) },
+            point,
+        );
     }
 
     /**
@@ -1260,6 +1266,26 @@ export class WorldLayout {
         const [s, t] = [u - chunk.x, v - chunk.z];
         const corner = (dx: number, dz: number) => this.wildAt(chunk.x + dx, chunk.z + dz);
         return (corner(0, 0) * (1 - s) + corner(1, 0) * s) * (1 - t) + (corner(0, 1) * (1 - s) + corner(1, 1) * s) * t;
+    }
+
+    /** The shores that have a share in the bed of the sea at a world point. */
+    private shoresAt([x, z]: Vec2): ShoreShares {
+        const [u, v] = [x / worldConfig.chunkSize, z / worldConfig.chunkSize];
+        const chunk = { x: Math.floor(u), z: Math.floor(v) };
+        const corners = [0, 1].flatMap((dz) => [0, 1].map((dx) => this.shoreBy({ x: chunk.x + dx, z: chunk.z + dz })));
+        return sharesOf(corners, u - chunk.x, v - chunk.z);
+    }
+
+    /** The shore a chunk is on, or would be were it the sea's: as built, or as the place inland of it has it. */
+    private shoreBy(chunk: ChunkCoordinates): ShoreStyle {
+        const key = chunkKey(chunk);
+        let shore = this.shoresBy.get(key);
+        if (shore === undefined) {
+            const saved = this.save.chunks[key];
+            shore = shoreOfFinish(saved?.zone === 'sea' ? saved.finish : this.shoreFinish(chunk));
+            this.shoresBy.set(key, shore);
+        }
+        return shore;
     }
 
     /** How wild the land is where four chunks meet: wholly where any of them is open land of the band or beyond it. */
@@ -1293,6 +1319,7 @@ export class WorldLayout {
                     ]),
                 ),
                 wild: grid(4).map(([i, j]) => this.wildAt(x - 1 + i, z - 1 + j)),
+                shores: grid(4).map(([i, j]) => this.shoreBy({ x: x - 1 + i, z: z - 1 + j })),
             },
         };
     }
@@ -2301,6 +2328,7 @@ export class WorldLayout {
         this.landOnBand.clear();
         this.seaLevels.clear();
         this.wildness.clear();
+        this.shoresBy.clear();
     }
 
     private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {

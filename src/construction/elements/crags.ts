@@ -65,6 +65,12 @@ const archOdds = 0.45;
 const stackOdds = 0.3;
 const stackRadius: Vec2 = [0.9, 1.8];
 const stackHeight: Vec2 = [2.5, 11];
+/** In the sea they are few, and tall enough to stand out of it: low ones set about its bed would look laid there. */
+const seaStacks = { odds: 0.09, radius: [1.6, 3], height: [6, 13] } as const satisfies {
+    odds: number;
+    radius: Vec2;
+    height: Vec2;
+};
 /** Half the thickness of a ridge at the ground. */
 const ridgeRadius: Vec2 = [1.35, 2.2];
 /** However the rock is worn, a ridge is at least this thick either side of its edge, so nobody slips through. */
@@ -238,9 +244,15 @@ const cornerStacks = (seed: number, info: ChunkInfo, edges: readonly NearEdge[])
 
             const [cx, cz] = [info.coordinates.x + x / size, info.coordinates.z + z / size];
             const roll = (draw: number) => hashUnit(hash(seed, cx, cz, 'stack'), draw);
-            if (roll(0) > stackOdds) return [];
-            const radius = within(stackRadius, roll(1));
-            return [{ from: [x, z], to: [x, z], radius, height: within(stackHeight, roll(2) ** 1.6), ends: [1, 1] }];
+            const {
+                odds,
+                radius: broad,
+                height,
+            } = info.record.zone === 'sea' ? seaStacks : { odds: stackOdds, radius: stackRadius, height: stackHeight };
+            if (roll(0) > odds) return [];
+
+            const radius = within(broad, roll(1));
+            return [{ from: [x, z], to: [x, z], radius, height: within(height, roll(2) ** 1.6), ends: [1, 1] }];
         }),
     );
 

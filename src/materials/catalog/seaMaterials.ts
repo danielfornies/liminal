@@ -1,10 +1,10 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
-import { photoGroundTexture } from '../textures/groundTextures';
+import { photoGroundTexture, rippledSandTexture } from '../textures/groundTextures';
 import type { PhotoName } from '../textures/photoCatalog';
 import { cragRockTexture } from '../textures/rockTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
-import { fringe, glow, hex, laidAt, plain } from './helpers';
+import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** A shore's ground, painted again for the ragged fringe it lays over the ground beside it. */
 const shoreGround = (seed: number, color: `#${string}`, ground: PhotoName, meters: Vec2, contrast = 0.8) => {
@@ -15,6 +15,10 @@ const shoreGround = (seed: number, color: `#${string}`, ground: PhotoName, meter
 const beach = shoreGround(12201, '#b9ae97', 'sand', [3.2, 3.2]);
 const black = shoreGround(12202, '#34322f', 'sand', [2.8, 2.8], 1.1);
 const shingle = shoreGround(12203, '#6d6c69', 'gravel', [2.4, 2.4], 1.15);
+const silt = shoreGround(12214, '#6a6555', 'soil', [3.4, 3.4], 0.45);
+const ripplesMeters: Vec2 = [3.6, 3.6];
+const ripplesSurface = () =>
+    rippledSandTexture({ seed: 12215, color: hex('#a39a84'), meters: ripplesMeters, crests: 17 });
 
 const beachSand = {
     kind: 'standard',
@@ -38,6 +42,22 @@ const seaShingle = {
     patches: { cover: 0.2, meters: 1.1, amount: 0.45, color: '#3c4038', roughness: -0.15 },
     footstep: 'sand',
 } satisfies StandardSpec;
+const seaRipples = {
+    kind: 'standard',
+    textures: recipe(ripplesSurface),
+    repeatMeters: ripplesMeters,
+    patches: { cover: 0.18, meters: 2.3, amount: 0.4, color: '#5a5a46' },
+    footstep: 'sand',
+} satisfies StandardSpec;
+const seaSilt = {
+    kind: 'standard',
+    textures: silt.textures,
+    repeatMeters: silt.meters,
+    patches: { cover: 0.3, meters: 1.9, amount: 0.45, color: '#3a3b2c' },
+    footstep: 'sand',
+} satisfies StandardSpec;
+
+const frond = { kind: 'standard', roughness: 0.7, sway: 0.9, thin: true, castShadow: false } satisfies StandardSpec;
 
 /** The coast: its beaches, what the sea has eaten at, and what lies under it. */
 export const seaMaterials = {
@@ -47,6 +67,58 @@ export const seaMaterials = {
     blackSandFringe: fringe(blackSand, black.surface, 12212),
     seaShingle,
     seaShingleFringe: fringe(seaShingle, shingle.surface, 12213),
+    /** Sand under the sea, combed into ripples. */
+    seaRipples,
+    seaRipplesFringe: fringe(seaRipples, ripplesSurface, 12216),
+    /** The mud that settles over everything down there. */
+    seaSilt,
+    seaSiltFringe: fringe(seaSilt, silt.surface, 12217),
+    /** The road of a street the sea came up, its stones furred over. */
+    drownedAsphalt: {
+        kind: 'standard',
+        ...laidAt([3.1, 3.1], (meters) =>
+            photoGroundTexture({ seed: 12218, color: hex('#73736e'), meters, ground: 'asphalt', contrast: 1.2 }),
+        ),
+        patches: { cover: 0.34, meters: 1.4, amount: 0.6, color: '#3a3d2a' },
+        footstep: 'concrete',
+    },
+    /** Flagstones under the sea, mud in their joints and weed on their faces. */
+    drownedPaving: {
+        kind: 'standard',
+        textures: tiles({
+            seed: 12219,
+            size: 1024,
+            columns: 4,
+            rows: 6,
+            staggered: true,
+            swatches: swatches(['#7d7b70', 4], ['#6f6e64', 3], ['#8a8677', 2], ['#5c5d53', 1]),
+            groutWidth: 0.05,
+            roughnessRange: [0.7, 0.95],
+            bevelWidth: 0.05,
+            grout: grout('#3d3b30', 0.95),
+        }),
+        repeatMeters: [3.2, 3.2],
+        patches: { cover: 0.36, meters: 1.2, amount: 0.65, color: '#3f432e' },
+        footstep: 'concrete',
+    },
+    /** The tiles of a drowned pool, some of them gone. */
+    drownedTile: {
+        kind: 'standard',
+        textures: tiles({
+            seed: 12220,
+            size: 1024,
+            columns: 12,
+            rows: 12,
+            swatches: swatches(['#8fb0a8', 5], ['#7ea39d', 4], ['#a5bfb4', 3], ['#48483c', 1]),
+            groutWidth: 0.06,
+            roughnessRange: [0.35, 0.8],
+            bevelWidth: 0.03,
+            grout: grout('#4a4a3c', 0.95),
+        }),
+        repeatMeters: [1.8, 1.8],
+        patches: { cover: 0.4, meters: 0.9, amount: 0.7, color: '#454832' },
+        footstep: 'tile',
+    },
     /** The ocean face of a sea wall: cast between boards, streaked down by the rain and stained up by the tide. */
     seaConcrete: {
         kind: 'standard',
@@ -99,8 +171,8 @@ export const seaMaterials = {
         footstep: 'metal',
     },
     /** Ribbons of weed, leaning with the swell. */
-    kelp: { ...plain('#3a4420', 0.6), sway: 0.5 },
-    kelpDark: { ...plain('#232c1a', 0.6), sway: 0.5 },
+    kelp: { ...frond, color: '#3d3a1c' },
+    kelpDark: { ...frond, color: '#241f12' },
     /** Bone, long scoured. */
     seaBone: plain('#b8b4a2', 0.85),
     /** The lure of something that lives without light. */

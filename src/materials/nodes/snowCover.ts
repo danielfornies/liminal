@@ -19,6 +19,7 @@ import { channels } from '../../rendering/atmosphere/atmosphereBlend';
 import { openSkyAt } from '../../rendering/weather/CoverMap';
 import type { SharedUniforms } from '../sharedUniforms';
 import { airChannel } from './air';
+import { seaSoaked } from './sea';
 import { viewToWorld, worldToView } from './wetness';
 
 /**
@@ -91,7 +92,13 @@ export const snowOn = (
     const settled = vec3(normal).toVar();
     const roughness = float(snowConfig.roughness).toVar();
     If(shared.u_snowNear.greaterThan(0.001), () => {
-        const lying = airChannel(shared, position.xz, channels.snowCover).mul(clamp(shared.u_snowNear.mul(8), 0, 1));
+        const lying = airChannel(shared, position.xz, channels.snowCover)
+            .mul(clamp(shared.u_snowNear.mul(8), 0, 1))
+            .toVar();
+        // None lies under the sea, nor where it has just run.
+        If(shared.u_sea.y.greaterThan(0).and(position.y.lessThan(shared.u_sea.x.add(0.6))), () => {
+            lying.mulAssign(seaSoaked(shared, position, airChannel(shared, position.xz, channels.sea)).oneMinus());
+        });
         amount.assign(lying);
         // What faces down or lies under a roof takes none: most of a room or a wood is spared the rest.
         If(lying.greaterThan(0.01).and(surfaceNormal.y.greaterThan(-0.35)), () => {

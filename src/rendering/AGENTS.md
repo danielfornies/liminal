@@ -21,6 +21,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `RoomSheens.ts` | How each room looks to its own glossy surfaces, seen once from a fixed point in it |
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
+| `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
+| `DayClock.ts` | Moves the sun through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
@@ -371,6 +373,32 @@ on a path worked out in the shader.
 The water itself (`materials/waterMaterial.ts`) shows the floor through it bent by its slope, and dims it along
 the refracted ray down to the floor, red first. So the shallows show their floor plainly and the deep end goes
 dark and blue-green. Over that lie the room's mirror, by Fresnel, and the foam.
+
+## The sea
+
+The sea is one disc of water about the eye out to the horizon (`sea/Ocean.ts`, `materials/oceanMaterial.ts`), and a
+medium everything under its level is seen through (`materials/nodes/sea.ts`).
+
+- **The chart** (`SeaChart.ts`) holds how deep the sea is and how far out from the waterline each point lies, in 2 m
+  texels round the player. Only the ocean's own material reads it.
+- **The swell** (`swell.ts`) is worked out alike on the GPU, which draws it, and the CPU, which asks whether the sea has
+  closed over the eye. Change both halves together.
+- **Under the sea** every surface and the sky are seen through `throughSea` in place of the haze: the daylight is
+  swallowed with depth, red first, shafts of sun lean through it, lamps glow in it, and past the lip the bed's own
+  light goes. The water also lights the bed itself, mostly from above (`litByWater`), so its shapes show under any sky,
+  and it is never darker than `dimmest` in `sea/Ocean.ts`. The `sea` channel of the
+  atmosphere map keeps rooms beside the sea dry below its level.
+- **It is no aquarium.** Silt hangs in the water, thick by the shore and clearer further out (`murk` in `seaLight`), and
+  rolls by in drifts. The water's light is greyed by it (`siltGrey`). Keep the bed mostly empty and the far shapes few.
+- **What the water hides is not drawn.** Chunks past `seenWithin` are left out while the eye is well under, and no room is
+  captured for its sheen. That pays for the bed, so keep `murk` and `leastSeen` in step with it.
+- **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
+  `materials/nodes/sea.ts`, `rocking` in `sea/Ocean.ts`).
+- **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.
+- **What swims** (`DeepShapes.ts`) is drawn as a darkness cut out of the water behind it, so it is never paler than
+  that water. Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and leave
+  the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
+- With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 
 ## Weather
 

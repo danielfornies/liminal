@@ -71,6 +71,38 @@ export const photoGroundTexture = ({
 };
 
 /**
+ * Sand the sea has combed: crooked ripples `crests` to a repeat, running into and out of one another, steep on one
+ * side, with coarse dark grit lying between them. `size` is in texels.
+ */
+export const rippledSandTexture = ({
+    seed,
+    color,
+    meters,
+    crests,
+    size = 1024,
+}: GroundOptions & { meters: Vec2; crests: number }) => {
+    const noise = new PeriodicNoise(seed);
+    const canvas = new TexelCanvas(size);
+    const sand = scatteredPhoto({ seed, meters, photo: 'sand', canvas });
+    return canvas
+        .paint((texel, { u, v }) => {
+            const warp = (noise.fractal(u, v, 3, 4) - 0.5) * 3.4 + (noise.fractal(u, v, 9, 2) - 0.5) * 0.7;
+            const phase = v * crests + warp;
+            const t = phase - Math.floor(phase);
+            const ripple = t < 0.68 ? smoothstep(0, 0.68, t) : 1 - smoothstep(0.68, 1, t);
+            // Where the water eddies the ripples are worn away.
+            const kept = smoothstep(0.3, 0.52, noise.fractal(u, v, 4, 3, 4));
+            const height = ripple * (0.25 + 0.75 * kept);
+            const grit = smoothstep(0.22, 0, height) * kept;
+            paintPhoto(texel, sand.photo, sand.at(u, v), { color, roughness: 0.92, contrast: 0.9 });
+            const shade = (0.84 + height * 0.24) * (1 - grit * 0.3);
+            texel.color = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
+            texel.relief = height * 5;
+        })
+        .toTextureSet(1);
+};
+
+/**
  * A ground's own surface torn into ragged patches, for laying over the ground beside it where the two run
  * into each other: `coverage` of it kept, in patches about a sixth of a repeat across, the rest clear.
  */

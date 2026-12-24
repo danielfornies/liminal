@@ -1,0 +1,128 @@
+import type { Vec2 } from '../../types/geometry';
+import type { ChunkCoordinates, Side } from '../../types/world';
+import { edgeKey } from '../../world/chunkKeys';
+import { WorldLayout } from '../../world/WorldLayout';
+import { emptySave } from '../../world/worldSave';
+import { bayConfig, layBays, standoffAt } from '../coastBays';
+import { coastConfig, coastLand, waterlineOf } from '../coastLand';
+import { bedSoil } from '../seaFloors';
+import { shoreStyles } from '../shores';
+import { worldConfig } from '../worldConfig';
+
+const seeds = [7, 11, 23];
+const size = 16;
+
+/** The chunks of the sea within `reach` of the band, sampled along a world's walk. */
+const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
+    const found = new Map<string, ChunkCoordinates>();
+    for (const { x, z } of (layout.journey?.spine ?? []).filter((_, index) => index % 4 === 0))
+        for (let dx = -reach; dx <= reach; dx++)
+            for (let dz = -reach; dz <= reach; dz++) {
+                const chunk = { x: Math.floor(x) + dx, z: Math.floor(z) + dz };
+                if (layout.isSea(chunk)) found.set(`${chunk.x},${chunk.z}`, chunk);
+            }
+    return [...found.values()];
+};
+
+describe('the coast', () => {
+    test('every walk of a drift comes by the sea, some way out from the bedroom', () => {
+        for (let seed = 0; seed < 60; seed++) {
+            const { bays } = layBays(seed, 120, false);
+            expect(bays.length).toBeGreaterThan(0);
+            expect(bays[0].from).toBeGreaterThanOrEqual(bayConfig.from.drift[0]);
+            for (const [index, bay] of bays.entries()) if (index) expect(bay.from).toBeGreaterThan(bays[index - 1].to);
+        }
+    });
+
+    test('headlands hold the sea off between the bays, and in them it comes up to the walk', () => {
+        const bays = layBays(7, 120, false);
+        const [{ from, to }] = bays.bays;
+        expect(standoffAt(7, bays, (from + to) / 2)).toBeLessThan(1.5);
+        expect(standoffAt(7, bays, to + 3)).toBe(bayConfig.headland.reach);
+    });
+
+    test('the land goes down to the water, under it, and off the lip of the abyss', () => {
+        const at = (out: number) => {
+            const offshore = waterlineOf(coastConfig.backshore, 0) + out;
+            return coastLand(3, { offshore, wild: 0, level: 0, shores: [['strand', 1]] }, [40, 40]);
+        };
+        expect(at(-8)).toBeGreaterThan(0.5);
+        expect(at(4)).toBeLessThan(0);
+        for (let out = 4; out < 150; out += 6) expect(at(out + 6)).toBeLessThan(at(out) + 0.5);
+        expect(at(coastConfig.lip - 6)).toBeGreaterThan(-17);
+        expect(at(coastConfig.lip + 40)).toBeLessThan(-60);
+    });
+
+    test.each(shoreStyles)(
+        'the bed off the %s shore can be walked down, stays under water, and is of several grounds',
+        (style) => {
+            const waterline = waterlineOf(coastConfig.backshore, 0);
+            const heightAt = (x: number, out: number) =>
+                coastLand(3, { offshore: waterline + out, wild: 0, level: 0, shores: [[style, 1]] }, [x, out]);
+            const stride = 0.2;
+            const across = 300;
+            // Everywhere on the way down that can be stepped to from the beach, a stride at a time.
+            let reached = Array.from({ length: across }, () => true);
+            for (let step = 0; step * stride < coastConfig.lip - 8; step++) {
+                const out = 2 + step * stride;
+                const [here, next] = [out, out + stride].map((at) => reached.map((_, i) => heightAt(i * stride, at)));
+                if (out > 6) expect(Math.max(...here)).toBeLessThan(-0.1);
+                const down = reached.map((free, i) => free && Math.abs(next[i] - here[i]) <= worldConfig.maximumStep);
+                for (let i = 1; i < across; i++)
+                    down[i] ||= down[i - 1] && Math.abs(next[i] - next[i - 1]) <= worldConfig.maximumStep;
+                for (let i = across - 2; i >= 0; i--)
+                    down[i] ||= down[i + 1] && Math.abs(next[i] - next[i + 1]) <= worldConfig.maximumStep;
+                reached = down;
+            }
+            expect(reached.filter(Boolean).length).toBeGreaterThan(across * 0.7);
+
+            const soils = new Set<string | undefined>();
+            for (let x = 0; x < 120; x += 3)
+                for (let out = 15; out < 85; out += 3) soils.add(bedSoil(style, { x, z: out, out, deep: 6 }));
+            expect(soils.size).toBeGreaterThan(1);
+        },
+    );
+
+    test.each(seeds)('seed %i: the sea takes nothing of the walk, and is one level within a bay', (seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        const levels = new Map<number, number>();
+        for (const chunk of seaAlong(layout)) {
+            expect(layout.chunk(chunk).zone).toBe('sea');
+            const level = layout.seaLevelNear(chunk);
+            expect(level).toBeDefined();
+            levels.set(level ?? 0, (levels.get(level ?? 0) ?? 0) + 1);
+        }
+        expect(levels.size).toBeGreaterThan(0);
+        expect(levels.size).toBeLessThanOrEqual(layout.journey?.bays?.bays.length ?? 0);
+    });
+
+    test.each(seeds)('seed %i: the shore can be walked to from the band', (seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        const beside: [Side, Vec2][] = [
+            ['n', [0, -1]],
+            ['s', [0, 1]],
+            ['w', [-1, 0]],
+            ['e', [1, 0]],
+        ];
+        const ways = seaAlong(layout, 7).flatMap((chunk) =>
+            beside.filter(([side, [dx, dz]]) => {
+                const neighbour = { x: chunk.x + dx, z: chunk.z + dz };
+                return !layout.isSea(neighbour) && layout.edge(edgeKey(chunk, side)).kind !== 'wall';
+            }),
+        );
+        expect(ways.length).toBeGreaterThan(2);
+    });
+
+    test('the water is deep where the ground is far under its level, and nowhere on the band', () => {
+        const layout = new WorldLayout(7, emptySave());
+        for (const chunk of seaAlong(layout).slice(0, 80)) {
+            const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
+            const level = layout.seaLevelNear(chunk) ?? 0;
+            const { depth, out } = layout.seaAt(middle, level);
+            if (out > 20) expect(depth).toBeGreaterThan(1);
+            if (out < -4) expect(depth).toBeLessThan(0);
+        }
+        const [first] = layout.journey?.spine ?? [];
+        expect(layout.seaAt([first.x * size, first.z * size], 0).depth).toBeLessThan(0);
+    });
+});

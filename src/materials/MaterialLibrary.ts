@@ -421,6 +421,7 @@ export class MaterialLibrary {
                 [material.iridescenceThicknessMinimum, material.iridescenceThicknessMaximum] = iridescence.thickness;
             }
         }
+        if (spec.thin) material.side = DoubleSide;
         if (spec.cutout) {
             material.alphaTest = 0.5;
             material.side = DoubleSide;

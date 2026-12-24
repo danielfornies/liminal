@@ -933,12 +933,15 @@ export class App {
 
     /** Rolls the sea on, and once it has closed over the eye, keeps the weather out of the water. */
     private rollSea(deltaSeconds: number, wind: number, whole = false): void {
+        this.ocean.rock(this.camera, this.seconds);
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
         if (this.ocean.isOverhead) {
             this.camera.layers.disable(weatherLayer);
             this.shared.u_fogDensity.value = underSeaHaze;
         } else this.camera.layers.enable(weatherLayer);
+        const { x, z } = this.camera.position;
+        this.streamer.showWithin([x, z], this.ocean.sight);
     }
 
     /** Builds the world in `root`, which it fills and takes away again when disposed of. */
@@ -1419,7 +1422,8 @@ export class App {
     private draw(): void {
         // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
         this.renderer.setRenderTarget(null);
-        this.sheens?.update(this.scene, this.player.position, this.seconds);
+        // Under the sea no floor shines, so no room is captured for its sheen.
+        if (!this.ocean.isOverhead) this.sheens?.update(this.scene, this.player.position, this.seconds);
         this.pointReach.update();
         this.mirrors?.update(
             this.scene,

@@ -30,28 +30,33 @@ import { fishGeometry, leviathanGeometry, sharkGeometry } from './swimmers';
  * in metres a second.
  *
  * - `near` and `far` bound how close one comes and how far it strays before it is let go and another drifts in.
+ * - It `stays` so many seconds before it makes off, and the water is left empty while the next `waits`.
  * - `depth` is the least water one swims in, and `swims` how far down in it, as shares of the depth there.
  */
 export const deepConfig = {
     sharks: {
-        count: 4,
+        count: 2,
         length: [3.6, 6.5],
         speed: 0.85,
-        near: 15,
-        far: 62,
-        depth: 4.5,
+        near: 19,
+        far: 52,
+        depth: 7.5,
         swims: [0.35, 0.75],
+        stays: [25, 60],
+        waits: [20, 80],
         turns: 0.22,
     },
     banks: {
         count: 2,
-        fish: 220,
-        length: 0.34,
+        fish: 260,
+        length: 0.26,
         speed: 0.55,
-        near: 9,
-        far: 50,
+        near: 17,
+        far: 44,
         depth: 3.5,
         swims: [0.3, 0.8],
+        stays: [40, 100],
+        waits: [4, 40],
         turns: 0.3,
     },
     leviathan: {
@@ -66,7 +71,7 @@ export const deepConfig = {
         waits: [35, 110],
     },
     /** How far off half of a thing's darkness is lost in the water between. */
-    fades: 24,
+    fades: 14,
 } as const;
 
 /** What the sea tells whoever swims in it of a point; undefined off the chart. */
@@ -79,6 +84,8 @@ type Cruising = {
     speed: number;
     turns: number;
     swims: readonly [number, number];
+    stays: readonly [number, number];
+    waits: readonly [number, number];
 };
 
 const between = ([from, to]: readonly [number, number]) => lerp(from, to, Math.random());
@@ -99,14 +106,24 @@ class Cruiser {
     private wander = Math.random() * 100;
     private readonly level = Math.random();
     private rate = 0;
+    /** Seconds left before it makes off, or, gone, before another comes. */
+    private left = 0;
 
-    constructor(private readonly ways: Cruising) {}
+    constructor(private readonly ways: Cruising) {
+        this.left = Math.random() * ways.waits[1];
+    }
 
     update(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
         const { near, far, depth, speed, turns, swims } = this.ways;
         const away = Math.hypot(this.position.x - eye.x, this.position.z - eye.z);
-        if (!this.isAbroad || away > far) {
-            this.comeFrom(eye, sea, below);
+        this.left -= deltaSeconds;
+        if (!this.isAbroad) {
+            if (this.left <= 0) this.comeFrom(eye, sea, below);
+            return;
+        }
+        if (away > far) {
+            this.isAbroad = false;
+            this.left = between(this.ways.waits);
             return;
         }
         this.wander += deltaSeconds * 0.13;
@@ -117,7 +134,7 @@ class Cruiser {
         ];
         const there = below(ahead);
         const outward = Math.atan2(eye.x - this.position.x, eye.z - this.position.z) + Math.PI;
-        if (away < near + 6) wanted = outward;
+        if (away < near + 6 || this.left <= 0) wanted = outward;
         else if (away > far * 0.72) wanted = outward + Math.PI + Math.sign(Math.sin(this.wander)) * 0.9;
         if (there && there.depth < depth + 1.5) wanted = Math.atan2(there.outward[0], there.outward[1]);
         const turn = clamp(turnTo(this.heading, wanted), -1, 1) * turns * (away < near ? 2.2 : 1);
@@ -148,6 +165,7 @@ class Cruiser {
         this.position.set(at[0], sea - Math.min(there.depth, 24) * lerp(...swims, this.level), at[1]);
         this.heading = angle + Math.PI + (Math.random() - 0.5) * 2;
         this.rate = 0;
+        this.left = between(this.ways.stays);
     }
 }
 

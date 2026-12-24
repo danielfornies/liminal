@@ -1,48 +1,95 @@
+import { CylinderGeometry, Matrix4 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addRockBlob } from './rockProps';
 
 /**
  * What the sea leaves on its shores and keeps on its bed: weed, the bones of whales, the ribs of ships, the blocks
  * a wall is guarded with, and plates of ice.
  */
 
-/** Kelp rooted at `position`: long ribbons rising towards the light, each `height` metres or a little less. */
-export const addKelp = (context: ChunkContext, position: Vec2, height: number): void => {
+/** A blade of kelp from its float to its tip: how far along, and how much of its breadth it has there. */
+const bladeShape = [
+    [0, 0.25],
+    [0.3, 1],
+    [0.65, 0.85],
+    [1, 0.08],
+] as const;
+
+/**
+ * One plant of giant kelp rooted at `position`, as tall as `height`: a few bare stipes no thicker than a finger, held
+ * straight up by their floats, a ragged blade trailing from each. A plant as tall as the water is deep lies over along
+ * the top of it.
+ */
+export const addKelp = (
+    context: ChunkContext,
+    position: Vec2,
+    height: number,
+    material: 'kelp' | 'kelpDark' = 'kelpDark',
+): void => {
     const { mesh, random } = context;
     const ground = context.groundHeight(position);
-    const material = random.pick(['kelp', 'kelpDark'] as const);
-    for (let strand = random.integer(3, 6); strand > 0; strand--) {
-        const [reach, turn] = [random.range(0.05, 0.5), random.range(0, Math.PI * 2)];
-        const tall = height * random.range(0.6, 1);
-        const width = random.range(0.07, 0.15);
-        const lean = random.range(0, Math.PI * 2);
-        const joints = Math.max(3, Math.round(tall / 1.1));
-        const edge = (side: 1 | -1): Vec3[] =>
-            Array.from({ length: joints + 1 }, (_, joint) => {
-                const t = joint / joints;
-                // It twists as it rises, and streams away the more the higher it gets.
-                const facing = turn + t * 2.4;
-                const breadth = width * (t < 1 ? 0.55 + Math.sin(t * Math.PI) * 0.6 : 0.05) * side;
-                return [
-                    position[0] +
-                        Math.cos(turn) * reach +
-                        Math.cos(lean) * t * t * tall * 0.22 +
-                        Math.cos(facing) * breadth,
-                    ground - 0.05 + t * tall,
-                    position[1] +
-                        Math.sin(turn) * reach +
-                        Math.sin(lean) * t * t * tall * 0.22 +
-                        Math.sin(facing) * breadth,
-                ];
-            });
-        const [left, right] = [edge(-1), edge(1)];
-        const toward: Vec3 = [-Math.sin(turn + 1.2), 0.2, Math.cos(turn + 1.2)];
-        mesh.strip(material, left, right, toward);
-        mesh.strip(material, right, left, [-toward[0], 0.2, -toward[2]]);
+    const streams = random.range(0, Math.PI * 2);
+    for (let stipe = random.integer(1, 3); stipe > 0; stipe--) {
+        const tall = height * random.range(0.65, 1);
+        const [turn, lean] = [random.range(0, Math.PI * 2), random.range(0.05, 0.16)];
+        const at = (t: number): Vec3 => [
+            position[0] + Math.cos(turn) * (0.12 + t * t * tall * lean),
+            ground - 0.05 + t * tall,
+            position[1] + Math.sin(turn) * (0.12 + t * t * tall * lean),
+        ];
+        const joints = Math.max(3, Math.round(tall / 1.6));
+        for (let joint = 0; joint < joints; joint++)
+            mesh.tube(material, at(joint / joints), at((joint + 1) / joints), 0.01, 3);
+        const blades = Math.round(tall * 3);
+        for (let blade = 1; blade <= blades; blade++) {
+            const t = Math.min(1, (blade + random.range(-0.4, 0.4)) / blades);
+            const root = at(t);
+            const heading = streams + random.range(-1.3, 1.3);
+            const [long, wide] = [random.range(0.45, 1.1) * (0.6 + t * 0.5), random.range(0.03, 0.06)];
+            const [x, z] = [Math.cos(heading), Math.sin(heading)];
+            const rise = random.range(-0.45, 0.15);
+            const [twist, curl] = [random.range(-0.8, 0.8), random.range(-0.3, 0.3)];
+            const edge = (side: 1 | -1): Vec3[] =>
+                bladeShape.map(([along, breadth]) => {
+                    const by = side * wide * breadth;
+                    const [out, across] = [along * long, curl * along * along * long + by];
+                    return [
+                        root[0] + x * out - z * across,
+                        root[1] + long * (rise * along * along + 0.13 * Math.sin(along * 3)) + twist * by,
+                        root[2] + z * out + x * across,
+                    ];
+                });
+            const [left, right] = [edge(-1), edge(1)];
+            mesh.strip(material, left, right, [0, 1, 0]);
+        }
     }
-    addRockBlob(context, [position[0], ground + 0.04, position[1]], [0.24, 0.12, 0.2], 'drownedStone', 0.3, 1);
+};
+
+/** Low weed grown over a rock or a patch of the bed `radius` metres across: brown fronds lying over with the water. */
+export const addSeaweedTuft = (
+    context: ChunkContext,
+    position: Vec2,
+    radius: number,
+    material: 'kelp' | 'kelpDark' = 'kelpDark',
+): void => {
+    const { mesh, random } = context;
+    const streams = random.range(0, Math.PI * 2);
+    for (let frond = Math.round(radius * 26); frond > 0; frond--) {
+        const [turn, reach] = [random.range(0, Math.PI * 2), radius * Math.sqrt(random.next())];
+        const foot: Vec2 = [position[0] + Math.cos(turn) * reach, position[1] + Math.sin(turn) * reach];
+        const ground = context.groundHeight(foot) - 0.02;
+        const heading = streams + random.range(-0.9, 0.9);
+        const [x, z] = [Math.cos(heading), Math.sin(heading)];
+        const [long, wide] = [random.range(0.18, 0.5), random.range(0.02, 0.05)];
+        const point = (t: number, side: number): Vec3 => [
+            foot[0] + x * long * t * t - z * wide * side * (1 - t * 0.7),
+            ground + long * 0.75 * Math.sin(t * 1.9),
+            foot[1] + z * long * t * t + x * wide * side * (1 - t * 0.7),
+        ];
+        const [left, right] = [[0, 0.5, 1].map((t) => point(t, -1)), [0, 0.5, 1].map((t) => point(t, 1))];
+        mesh.strip(material, left, right, [0, 1, 0]);
+    }
 };
 
 /** A heap of weed thrown up by the tide, flat and dark, a stick or two in it. */
@@ -302,6 +349,36 @@ export const addBathingCabin = (context: ChunkContext, placement: PropPlacement,
             context.addBoxCollider({ x0: side * half - 0.06, z0: -deep, x1: side * half + 0.06, z1: deep });
         context.addBoxCollider({ x0: -half, z0: -deep - 0.05, x1: half, z1: -deep + 0.08 });
     });
+
+/**
+ * Columns of basalt packed close within `radius` of `position`, the tallest `height` metres over the ground in the
+ * middle, broken off lower and lower towards the edge.
+ */
+export const addBasaltColumns = (context: ChunkContext, position: Vec2, radius: number, height: number): void => {
+    const { mesh, random } = context;
+    const [thick, lean] = [random.range(0.26, 0.36), random.range(-0.12, 0.12)];
+    const [across, along] = [thick * Math.sqrt(3), thick * 1.5];
+    const reach = Math.ceil(radius / along);
+    for (let row = -reach; row <= reach; row++)
+        for (let column = -reach; column <= reach; column++) {
+            const at: Vec2 = [(column + (row & 1) / 2) * across, row * along];
+            const out = Math.hypot(...at) / radius;
+            if (out > random.range(0.75, 1.1)) continue;
+
+            const foot: Vec2 = [position[0] + at[0], position[1] + at[1]];
+            const tall = Math.max(0.12, height * (1 - out ** 1.5) * random.range(0.6, 1.05));
+            const ground = context.groundHeight(foot);
+            mesh.geometry(
+                'hellBasalt',
+                new CylinderGeometry(thick * 0.985, thick * 0.985, tall + 0.6, 6),
+                new Matrix4()
+                    .makeTranslation(foot[0], ground - 0.6 + (tall + 0.6) / 2, foot[1])
+                    .multiply(new Matrix4().makeRotationZ(lean)),
+                'planar',
+            );
+        }
+    context.addCircleCollider(position, radius * 0.8);
+};
 
 /** A post of an old jetty, `height` metres tall, black with weed below and bleached above, leaning a little. */
 export const addSeaPost = (context: ChunkContext, position: Vec2, height: number): void => {

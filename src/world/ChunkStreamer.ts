@@ -106,6 +106,20 @@ export class ChunkStreamer {
         return this.builds;
     }
 
+    /** Draws only the chunks with any part of them within `sight` metres of a point on the floor plane. */
+    showWithin([x, z]: Vec2, sight: number): void {
+        const size = worldConfig.chunkSize;
+        for (const { coordinates, group } of this.loaded.values()) {
+            const [left, top] = [coordinates.x * size, coordinates.z * size];
+            const beside = Math.hypot(Math.max(left - x, 0, x - left - size), Math.max(top - z, 0, z - top - size));
+            // One already drawn is kept a metre longer, so none comes and goes as the swell rocks the eye.
+            const seen = beside <= sight + (group.visible ? 1 : 0);
+            // Come into sight again, it is as if it were just built to whatever was drawn without it.
+            if (seen && !group.visible) this.builds++;
+            group.visible = seen;
+        }
+    }
+
     get chunks(): IterableIterator<LoadedChunk> {
         return this.loaded.values();
     }

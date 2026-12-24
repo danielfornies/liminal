@@ -83,9 +83,9 @@ export type LumpOptions = {
     sag?: number;
     /**
      * 0 for something hidden under something else, 1 for something small or far off, 2 for anything that
-     * fills the eye.
+     * fills the eye, 3 for a rock taller than the eye that is walked up to.
      */
-    detail?: 0 | 1 | 2;
+    detail?: 0 | 1 | 2 | 3;
     /** Which way its own y points, and how far it is spun about that. */
     up?: Vec3;
     spin?: number;
