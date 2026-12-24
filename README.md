@@ -15,7 +15,7 @@ pnpm build
 
 | Key | Action |
 | --- | --- |
-| WASD / Shift | walk / run |
+| WASD / Shift | walk / run, until you tire: walk or stand still to get your strength back |
 | C | crouch, and stand again; under a ceiling too low to stand, you stay down until there is room |
 | E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; take a hand held out to you; get up again (so does walking); at home, go to sleep in the bed, or go out of the front door |
 | M | map |

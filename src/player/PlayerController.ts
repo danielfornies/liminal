@@ -1,23 +1,32 @@
 import { type PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { worldConfig } from '../design/worldConfig';
-import { clamp, dampFactor } from '../shared/math';
+import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import type { WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
-import { Stamina } from './Stamina';
+import { type Effort, Stamina } from './Stamina';
 import { WetFeet } from './WetFeet';
 import { abyssPace, holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
 
 const movement = {
     walkSpeed: 1.45,
     runSpeed: 2.05,
+    /** The run of a body with hardly any strength left (see `Stamina`). */
+    tiredRunSpeed: 1.65,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
     pitchLimit: 1.45,
     gravity: 9.8,
     strideMeters: 0.75,
+    /** Coming to a stop, a foot lifted further than this share of a stride is set down beside the other, this quick. */
+    footLifted: 0.12,
+    settlingRadiansPerSecond: 7,
+    /** How much harder a foot lands for each metre it has come down since the last one, and softer climbing. */
+    landing: { perMeter: 0.8, softest: 0.9, hardest: 1.2 },
+    /** Run out of strength, how far the body stoops to catch its breath, in metres, and how far the head hangs, in radians. */
+    stoop: { drop: 0.12, nod: 0.1 },
     bobHeight: 0.045,
     bobSway: 0.02,
     /** How far each foot lands from the middle of the body, sideways and ahead. */
@@ -92,11 +101,19 @@ export class PlayerController {
     pitch = 0;
     onFootstep?: (event: FootstepEvent) => void;
     onWaterCrossing?: (event: WaterCrossing) => void;
-    /** Breath for running: run too long without a break and the body is winded, and walks until it recovers. */
+    /** The strength to run: tired, the body runs slower, and spent, it stands until it has caught its breath. */
     readonly stamina = new Stamina();
     private readonly velocity = new Vector2();
     private fallSpeed = 0;
     private stridePhase = 0;
+    /** Whether the player asks the body to go somewhere, and it can. */
+    private walking = false;
+    /** Metres a second the body gets over the floor, whatever it pushes against: a wall holds the feet still. */
+    private pace = 0;
+    /** World height of the last footfall. */
+    private lastFootfall = 0;
+    /** How far the body stoops, out of strength, from 0 to 1. */
+    private stoop = 0;
     private standingInWater = false;
     private readonly wetFeet = new WetFeet();
     /** How far down the body is, from 0 (upright) to 1 (crouched). */
@@ -184,6 +201,8 @@ export class PlayerController {
         this.yaw = yaw;
         this.pitch = pitch;
         this.velocity.set(0, 0);
+        this.pace = 0;
+        this.lastFootfall = y;
         this.fallSpeed = 0;
         this.plunge = undefined;
         this.climb = undefined;
@@ -248,14 +267,16 @@ export class PlayerController {
 
     private walk(deltaSeconds: number): void {
         const asked = this.input.movement();
-        // Winded, the body walks however the player asks it to run.
-        const intent = this.stamina.winded ? { ...asked, running: false } : asked;
+        // Spent, the body stands however the player asks it to go on.
+        const intent = this.stamina.spent ? { ...asked, forward: 0, strafe: 0, running: false } : asked;
         this.crouchTowards(intent, deltaSeconds);
         this.noticeLowCeiling(intent);
         const running = intent.running && this.duck < 0.5;
         const moving = intent.forward !== 0 || intent.strafe !== 0;
-        this.stamina.update(running && moving, deltaSeconds);
-        const upright = running ? movement.runSpeed : movement.walkSpeed;
+        this.walking = moving;
+        this.stamina.update(this.effortOf(running && moving), deltaSeconds);
+        const { tiredRunSpeed, runSpeed, walkSpeed } = movement;
+        const upright = running ? lerp(tiredRunSpeed, runSpeed, this.stamina.vigour) : walkSpeed;
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
         const wish = new Vector2(
@@ -283,6 +304,18 @@ export class PlayerController {
         this.advance(deltaSeconds);
     }
 
+    /** What a body asked to run, or not, does with its legs: carried down a slide or held by a wall, it does not run. */
+    private effortOf(running: boolean): Effort {
+        if (running && !this.slope && !this.plunge && !this.isHeld) return 'running';
+
+        return this.pace > 0.3 ? 'walking' : 'still';
+    }
+
+    /** Whether something the body pushes against keeps it where it is. */
+    private get isHeld(): boolean {
+        return this.speed > 0.3 && this.pace < 0.2 * this.speed;
+    }
+
     /** How deep the water a body in it is in stands a stride along `wish`. */
     private depthAhead(wish: Vector2): number {
         const { x, y, z } = this.position;
@@ -291,6 +324,7 @@ export class PlayerController {
 
     /** Moves the body by its velocity, out of whatever stops it and, wading, along the walls of the pool. */
     private advance(deltaSeconds: number): void {
+        const from: Vec2 = [this.position.x, this.position.z];
         const step = this.velocity.clone().multiplyScalar(deltaSeconds);
         const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
         for (let i = 0; i < substeps; i++) {
@@ -299,6 +333,10 @@ export class PlayerController {
             this.position.x = x;
             this.position.z = z;
         }
+        if (deltaSeconds <= 0) return;
+
+        const covered = Math.hypot(this.position.x - from[0], this.position.z - from[1]) / deltaSeconds;
+        this.pace = lerp(this.pace, Math.min(covered, this.speed), dampFactor(25, deltaSeconds));
     }
 
     /** Where a move by `[dx, dz]` leads: wading, no further than an edge that must be climbed, but along it. */
@@ -333,6 +371,7 @@ export class PlayerController {
 
         this.climb = new PoolClimb(from, landing, this.waterSurface);
         this.velocity.set(0, 0);
+        this.pace = 0;
         this.fallSpeed = 0;
         // The legs kick off through the water.
         this.onFootstep?.({
@@ -347,7 +386,7 @@ export class PlayerController {
 
     /** Heaves the body on over the pool's edge, the water running off it. */
     private climbOut(climb: PoolClimb, deltaSeconds: number): void {
-        this.stamina.update(false, deltaSeconds);
+        this.stamina.update('walking', deltaSeconds);
         const wasWet = this.waterDepth > 0;
         const landed = climb.advance(deltaSeconds);
         this.position.set(...climb.pose.position);
@@ -453,13 +492,18 @@ export class PlayerController {
 
     private updateCamera(deltaSeconds: number): void {
         // Sliding, or on the way into a pool, the feet are still.
-        const speed = this.slope || this.plunge ? 0 : this.velocity.length();
+        const afoot = !this.slope && !this.plunge && !this.climb;
+        const speed = afoot ? this.pace : 0;
         const wading = holdOfWater(this.waterDepth);
         const strideMeters = movement.strideMeters * (1 + (movement.wadingStride - 1) * wading);
         const previousStep = Math.floor(this.stridePhase / Math.PI);
-        this.stridePhase += (deltaSeconds * speed * Math.PI) / strideMeters;
+        // Come to a stop, or up against something, with a foot in the air: it is set down beside the other.
+        const halted = afoot && speed < 0.3 && (!this.walking || this.isHeld);
+        const settling = halted && this.stridePhase / Math.PI - previousStep > movement.footLifted;
+        this.stridePhase +=
+            deltaSeconds * (settling ? movement.settlingRadiansPerSecond : (speed * Math.PI) / strideMeters);
         const step = Math.floor(this.stridePhase / Math.PI);
-        if (step !== previousStep && speed > 0.3) this.footstep(step, speed);
+        if (step !== previousStep && (speed > 0.3 || settling)) this.footstep(step, speed);
         // Wading, the water holds the body up and drags at the legs: less bounce, more roll from side to side.
         const bob = clamp(speed / movement.walkSpeed, 0, 1.4);
         // Crouched, the steps are short and the head low and steady, rolling a little from side to side.
@@ -475,6 +519,7 @@ export class PlayerController {
         const limp = this.stamina.hurting * bob * Math.max(0, Math.sin(this.stridePhase));
         const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duckEye;
         const lean = movement.crouchLean * this.duckEye;
+        this.stoop = lerp(this.stoop, this.stamina.spent ? 1 : 0, dampFactor(3, deltaSeconds));
         const roll =
             -swing *
                 bob *
@@ -484,11 +529,16 @@ export class PlayerController {
             movement.limpRoll * limp;
         // Wading, the head dips as each leg shoves through.
         const shove = movement.wadingLean * wading * bob * (1 + 0.5 * Math.cos(this.stridePhase * 2));
-        const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06) + shove;
+        const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06) + shove + movement.stoop.nod * this.stoop;
         const climbing = this.climb?.pose;
         this.camera.position.set(
             this.position.x + Math.cos(this.yaw) * sway - Math.sin(this.yaw) * lean,
-            this.position.y + eye + vertical - movement.limpDip * limp - (climbing?.lower ?? 0),
+            this.position.y +
+                eye +
+                vertical -
+                movement.limpDip * limp -
+                movement.stoop.drop * this.stoop -
+                (climbing?.lower ?? 0),
             this.position.z - Math.sin(this.yaw) * sway - Math.cos(this.yaw) * lean,
         );
         this.camera.rotation.set(
@@ -512,10 +562,14 @@ export class PlayerController {
         const surface = inWater ? 'water' : this.surfaceAt([this.position.x, this.position.z], this.position.y);
         // A slow stride through deep water is as hard a one.
         const effort = inWater ? speed * Math.max(1, 0.55 / wadingPace(this.waterDepth, false)) : speed;
+        const { perMeter, softest, hardest } = movement.landing;
+        const fallen = this.lastFootfall - this.position.y;
+        const landing = inWater ? 1 : clamp(1 + fallen * perMeter, softest, hardest);
+        this.lastFootfall = this.position.y;
         this.onFootstep?.({
             surface,
             intensity:
-                clamp(effort / movement.runSpeed, 0.3, 1) *
+                clamp((effort / movement.runSpeed) * landing, 0.3, 1) *
                 (1 - movement.crouchSoftening * this.duck) *
                 (1 - (side > 0 ? movement.limpSoftening * this.stamina.hurting : 0)),
             position,

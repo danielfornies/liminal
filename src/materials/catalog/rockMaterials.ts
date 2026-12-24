@@ -195,7 +195,7 @@ export const rockMaterials = {
         textures: textures.flowstone,
         repeatMeters: [2.5, 2.5],
         normalScale: 1.2,
-        footstep: 'gravel',
+        footstep: 'concrete',
         translucency: { color: '#e8d4b8', wrap: 0.25 },
     },
     /** Stone painted with ochre and chalk marks. */

@@ -4,7 +4,8 @@ import type { MaterialSpec } from './materialSpec';
 
 /**
  * How a step sounds on each material one can stand on. Materials left out (window glass, lights, walls, cloth
- * hangings) are never taken for the ground: the floor below them is heard instead.
+ * hangings) are never taken for the ground: the floor below them is heard instead. So it is with what only lies on
+ * the ground, such as a tuft of grass or a painted line, which would change the sound of a single step.
  */
 export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = {
     spaFloor: 'tile',
@@ -148,8 +149,6 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     panelConcrete: 'concrete',
     sandstone: 'concrete',
     curb: 'concrete',
-    roadPaint: 'concrete',
-    paintYellow: 'concrete',
     megaConcrete: 'concrete',
     megaPanel: 'concrete',
     megaFloor: 'concrete',
@@ -254,11 +253,8 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     grass: 'grass',
     leaf: 'grass',
     forestFloor: 'grass',
-    fern: 'grass',
     grassFringe: 'grass',
     forestFloorFringe: 'grass',
-    grassTuft: 'grass',
-    dryTuft: 'grass',
     hay: 'grass',
     cropGreen: 'grass',
     cropGold: 'grass',

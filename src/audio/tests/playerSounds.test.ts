@@ -27,7 +27,7 @@ describe('the player’s recorded sounds', () => {
         );
     });
 
-    test('a take runs from just before it sounds to where it dies away, wherever the encoder pushed it', () => {
+    test('takes start as far into their slots, just before the first sounds, and run to where each dies away', () => {
         const samples = set(0.5, 2, [
             { slot: 0, at: 0.02, seconds: 0.2 },
             { slot: 1, at: 0.06, seconds: 0.1 },
@@ -36,7 +36,7 @@ describe('the player’s recorded sounds', () => {
         expect(first.start).toBeGreaterThanOrEqual(16);
         expect(first.start).toBeLessThanOrEqual(20);
         expect(first.end).toBe(220);
-        expect(second.start).toBeGreaterThanOrEqual(556);
+        expect(second.start).toBe(first.start + 500);
         expect(second.end).toBe(660);
     });
 

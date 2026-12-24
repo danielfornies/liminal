@@ -27,16 +27,16 @@ export type PlayerRecording = keyof typeof playerRecordings;
 
 const playerRecordingIds = Object.keys(playerRecordings) as PlayerRecording[];
 
-/** A take starts where it first comes within this many dB of its loudest, and ends where it last does. */
+/** A take sounds from where it first comes within this many dB of its loudest, to where it last does. */
 const onsetBelowPeak = 30;
 const endBelowPeak = 50;
-/** Seconds kept before a take's onset, so its first rise is not cut. */
+/** Seconds kept before the first onset, so its rise is not cut. */
 const leadSeconds = 0.004;
 
 /**
- * Where each take lies in a set's samples, `slotSeconds` apart: from just before it first sounds to where
- * it has died away. The encoder's lead-in shifts every take a little later in its slot, so both are found
- * rather than assumed.
+ * Where each take lies in a set's samples, `slotSeconds` apart, to where it has died away. The encoder's lead-in
+ * shifts every take a little later in its slot, all by as much, so they all start as far in as the first of them
+ * to sound does: the heels the import laid at one moment of their takes stay there, and a walk keeps its beat.
  */
 export const takeRanges = (
     samples: Float32Array,
@@ -44,7 +44,7 @@ export const takeRanges = (
     slotSeconds: number,
 ): { start: number; end: number }[] => {
     const slot = Math.round(slotSeconds * sampleRate);
-    const ranges: { start: number; end: number }[] = [];
+    const sounding: { from: number; onset: number; end: number }[] = [];
     for (let from = 0; from + slot / 2 < samples.length; from += slot) {
         const to = Math.min(samples.length, from + slot);
         let peak = 0;
@@ -57,9 +57,11 @@ export const takeRanges = (
         const quiet = peak * 10 ** (-endBelowPeak / 20);
         let end = to;
         while (Math.abs(samples[end - 1]) < quiet) end--;
-        ranges.push({ start: Math.max(from, onset - Math.round(leadSeconds * sampleRate)), end });
+        sounding.push({ from, onset, end });
     }
-    return ranges;
+    const earliest = Math.min(...sounding.map(({ from, onset }) => onset - from));
+    const start = Math.max(0, earliest - Math.round(leadSeconds * sampleRate));
+    return sounding.map(({ from, end }) => ({ start: from + start, end }));
 };
 
 const split = (context: BaseAudioContext, sprite: AudioBuffer, slotSeconds: number): AudioBuffer[] => {
@@ -80,13 +82,23 @@ export type TakePlayback = {
     reverb: number;
     /** Seconds from now until it sounds. */
     delay?: number;
+    /** Seconds over which it swells to its level, taking the edge off its first knock. */
+    swell?: number;
+    /** From `after` seconds in, what is left of it sinks to `share` of its level over about `seconds`. */
+    sink?: { after: number; share: number; seconds: number };
+    /** How much more, in dB, of its lowest notes is heard. */
+    weight?: number;
 };
+
+/** The notes below which a take's `weight` lies, in hertz. */
+const weightBelow = 170;
 
 /** The recorded takes, loaded once audio starts; until a set arrives, its sounds are silent. */
 export class PlayerSounds {
     private readonly context: AudioContext;
     private readonly takes = new Map<PlayerRecording, AudioBuffer[]>();
-    private readonly lastPicked = new Map<PlayerRecording, number>();
+    /** The takes given lately, the last one last. */
+    private readonly heard = new Map<PlayerRecording, number[]>();
 
     // Not a parameter property: `scripts/sounds/import.ts` reads this file with Node, which only strips types.
     constructor(context: AudioContext) {
@@ -94,15 +106,15 @@ export class PlayerSounds {
         for (const id of playerRecordingIds) void this.load(id);
     }
 
-    /** A take of `id` at random, never the one it gave last; nothing while the set is still loading. */
+    /** A take of `id` at random, none of the half heard most lately; nothing while the set is still loading. */
     pick(id: PlayerRecording): AudioBuffer | undefined {
         const takes = this.takes.get(id);
         if (!takes?.length) return undefined;
 
-        const last = this.lastPicked.get(id) ?? -1;
-        let index = Math.floor(Math.random() * (takes.length - (last >= 0 && takes.length > 1 ? 1 : 0)));
-        if (last >= 0 && takes.length > 1 && index >= last) index++;
-        this.lastPicked.set(id, index);
+        const lately = (this.heard.get(id) ?? []).slice(-Math.floor(takes.length / 2));
+        const rested = [...takes.keys()].filter((index) => !lately.includes(index));
+        const index = rested[Math.floor(Math.random() * rested.length)];
+        this.heard.set(id, [...lately, index]);
         return takes[index];
     }
 
@@ -118,8 +130,15 @@ export class PlayerSounds {
         dull.frequency.value = Math.min(playback.brightness, context.sampleRate / 2);
         dull.Q.value = 0.5;
         const level = context.createGain();
-        level.gain.value = playback.level;
-        source.connect(dull).connect(level);
+        const { swell = 0, sink, weight = 0 } = playback;
+        level.gain.setValueAtTime(swell ? 0 : playback.level, start);
+        if (swell) level.gain.linearRampToValueAtTime(playback.level, start + swell);
+        if (sink) level.gain.setTargetAtTime(playback.level * sink.share, start + sink.after, sink.seconds);
+        const low = context.createBiquadFilter();
+        low.type = 'lowshelf';
+        low.frequency.value = weightBelow;
+        low.gain.value = weight;
+        source.connect(dull).connect(low).connect(level);
         output(level, playback.reverb, playback.pan);
         source.start(start);
     }

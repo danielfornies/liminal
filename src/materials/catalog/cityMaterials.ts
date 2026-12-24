@@ -263,7 +263,7 @@ export const cityMaterials = {
         reflection: { intensity: 0.9 },
         normalScale: 1.2,
         puddles: true,
-        footstep: 'gravel',
+        footstep: 'concrete',
     },
     cobbleAlley: {
         kind: 'standard',
@@ -271,7 +271,7 @@ export const cityMaterials = {
         reflection: { intensity: 1 },
         normalScale: 1.3,
         puddles: true,
-        footstep: 'gravel',
+        footstep: 'concrete',
     },
     herringboneRed: {
         kind: 'standard',

@@ -453,7 +453,7 @@ export const bathMaterials = {
         repeatMeters: [1.4, 1.4],
         normalScale: 1.2,
         condensation: 0.3,
-        footstep: 'gravel',
+        footstep: 'concrete',
     },
     pebblePool: {
         kind: 'standard',
@@ -524,7 +524,7 @@ export const bathMaterials = {
     charFloor: { kind: 'standard', ...textures.charFloor, footstep: 'wood' },
     birchWood: { kind: 'standard', ...textures.birchWood },
     pineWood: { kind: 'standard', ...textures.pineWood },
-    stonePath: { kind: 'standard', textures: textures.stonePath, repeatMeters: [1.8, 1.8], footstep: 'gravel' },
+    stonePath: { kind: 'standard', textures: textures.stonePath, repeatMeters: [1.8, 1.8], footstep: 'concrete' },
     saltGlow: glow('#ffb68a', 2.2),
     lanternGlow: glow('#ffc47a', 3),
     stoveStone: { kind: 'standard', color: '#3b3735', roughness: 0.95 },

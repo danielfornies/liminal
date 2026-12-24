@@ -25,7 +25,7 @@ export const underworldZones = {
             },
         ],
         edges: { wide: 0.45, door: 0.25, open: 0.1, wall: 0.2 },
-        footsteps: 'gravel',
+        footsteps: 'concrete',
         soundscape: { beds: { fire: 0.7, drone: 0.7, wind: 0.2 }, reverb: 0.9, eventsPerMinute: 2 },
         atmosphere: {
             fog: { color: '#2a0a04', densityPerMeter: 0.032 },

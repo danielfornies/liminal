@@ -1,84 +1,98 @@
-import { hurtLimits, Stamina, staminaLimits } from '../Stamina';
+import { type Effort, hurtConfig, Stamina, staminaConfig } from '../Stamina';
 
-const run = (stamina: Stamina, running: boolean, seconds: number) => {
-    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 1 / 60) stamina.update(running, 1 / 60);
+const { runSeconds, tiresBelow, spentSeconds, recoverSeconds } = staminaConfig;
+const frame = 1 / 60;
+
+const spend = (stamina: Stamina, effort: Effort, seconds: number) => {
+    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += frame) stamina.update(effort, frame);
+};
+
+/** Seconds of running, however it is broken up, until the body can go no further. */
+const secondsLeft = (stamina: Stamina): number => {
+    let seconds = 0;
+    while (!stamina.spent && seconds < 120) {
+        stamina.update('running', frame);
+        seconds += frame;
+    }
+    return seconds;
 };
 
 describe('stamina', () => {
-    test('runs freely for the first ten seconds', () => {
+    test('runs at full pace at first, then slower and slower, until it must stop', () => {
         const stamina = new Stamina();
-        run(stamina, true, staminaLimits.runSeconds - 0.1);
-        expect(stamina.winded).toBe(false);
+        spend(stamina, 'running', runSeconds * (1 - tiresBelow) - 0.1);
+        expect(stamina.vigour).toBe(1);
+        spend(stamina, 'running', (runSeconds * tiresBelow) / 2);
+        const tiring = stamina.vigour;
+        expect(tiring).toBeLessThan(0.6);
+        spend(stamina, 'running', (runSeconds * tiresBelow) / 4);
+        expect(stamina.vigour).toBeLessThan(tiring);
+        expect(stamina.spent).toBe(false);
+        spend(stamina, 'running', (runSeconds * tiresBelow) / 4 + 0.2);
+        expect(stamina.spent).toBe(true);
     });
 
-    test('is winded, and fully out of breath, after running over ten seconds straight', () => {
+    test('stands spent for a few seconds, however hard it is asked to run on, and is then still tired', () => {
         const stamina = new Stamina();
-        run(stamina, true, staminaLimits.runSeconds + 0.1);
-        expect(stamina.winded).toBe(true);
-        expect(stamina.breathlessness).toBeCloseTo(1, 1);
+        secondsLeft(stamina);
+        spend(stamina, 'running', spentSeconds - 0.1);
+        expect(stamina.spent).toBe(true);
+        spend(stamina, 'running', 0.2);
+        expect(stamina.spent).toBe(false);
+        expect(stamina.vigour).toBeLessThan(0.5);
+        expect(secondsLeft(stamina)).toBeLessThan(runSeconds / 4);
     });
 
-    test('grows out of breath over a run, and settles once it stops', () => {
+    test('running in bursts gives back next to nothing', () => {
         const stamina = new Stamina();
-        run(stamina, true, staminaLimits.runSeconds / 2);
-        expect(stamina.breathlessness).toBeCloseTo(0.5, 1);
-        run(stamina, false, 1);
-        const settling = stamina.breathlessness;
-        expect(settling).toBeLessThan(0.5);
-        expect(settling).toBeGreaterThan(0);
-        run(stamina, false, 10);
-        expect(stamina.breathlessness).toBe(0);
+        let ran = 0;
+        while (!stamina.spent && ran < 120) {
+            spend(stamina, 'running', 2);
+            spend(stamina, 'walking', 1);
+            ran += 2;
+        }
+        expect(ran).toBeLessThanOrEqual(runSeconds + 2);
     });
 
-    test('a short break leaves the body as out of breath as the run made it', () => {
+    test.each(['walking', 'still'] as const)('comes back fresh in time, %s', (effort) => {
         const stamina = new Stamina();
-        run(stamina, true, 6);
-        run(stamina, false, 0.2);
-        run(stamina, true, 1);
-        expect(stamina.breathlessness).toBeGreaterThan(0.55);
+        secondsLeft(stamina);
+        spend(stamina, effort, recoverSeconds[effort] / 2);
+        expect(secondsLeft(stamina)).toBeLessThan(runSeconds * 0.75);
+        spend(stamina, effort, recoverSeconds[effort] + 3);
+        expect(secondsLeft(stamina)).toBeCloseTo(runSeconds, 0);
     });
 
-    test('breathes easier while it catches its breath, and settles after', () => {
-        const stamina = new Stamina();
-        run(stamina, true, staminaLimits.runSeconds + 0.1);
-        const winded = stamina.breathlessness;
-        run(stamina, false, staminaLimits.recoverSeconds / 2);
-        const recovering = stamina.breathlessness;
-        expect(recovering).toBeLessThan(winded);
-        run(stamina, false, staminaLimits.recoverSeconds);
-        expect(stamina.breathlessness).toBeLessThan(recovering);
-    });
-
-    test('a break in the run starts the count again', () => {
-        const stamina = new Stamina();
-        run(stamina, true, 8);
-        run(stamina, false, 0.2);
-        run(stamina, true, 8);
-        expect(stamina.winded).toBe(false);
-    });
-
-    test('catches its breath after five seconds, then counts from nothing', () => {
-        const stamina = new Stamina();
-        run(stamina, true, staminaLimits.runSeconds + 0.1);
-        run(stamina, true, staminaLimits.recoverSeconds - 0.1);
-        expect(stamina.winded).toBe(true);
-        run(stamina, true, 0.2);
-        expect(stamina.winded).toBe(false);
-        expect(stamina.runningSeconds).toBeLessThan(1);
+    test('comes back sooner standing still than walking', () => {
+        const [walked, stood] = (['walking', 'still'] as const).map((effort) => {
+            const stamina = new Stamina();
+            spend(stamina, 'running', runSeconds * 0.8);
+            spend(stamina, effort, 10);
+            return secondsLeft(stamina);
+        });
+        expect(stood).toBeGreaterThan(walked * 1.4);
     });
 
     test('hurt, runs a shorter while, never breathes quite calmly, and heals', () => {
         const stamina = new Stamina();
-        stamina.hurt(60);
+        stamina.hurt(90);
         expect(stamina.hurting).toBe(1);
-        run(stamina, true, hurtLimits.runSeconds + 0.1);
-        expect(stamina.winded).toBe(true);
-        run(stamina, false, 30);
-        expect(stamina.winded).toBe(false);
-        expect(stamina.breathlessness).toBeCloseTo(hurtLimits.breath, 1);
-        run(stamina, false, 30);
+        expect(secondsLeft(stamina)).toBeCloseTo(runSeconds / hurtConfig.spending, 0);
+        spend(stamina, 'still', 55);
+        expect(stamina.breathlessness).toBeCloseTo(hurtConfig.breath, 1);
+        spend(stamina, 'still', 40);
         expect(stamina.hurting).toBe(0);
-        run(stamina, true, staminaLimits.runSeconds - 0.5);
-        expect(stamina.winded).toBe(false);
+        expect(secondsLeft(stamina)).toBeCloseTo(runSeconds, 0);
+    });
+
+    test('is out of breath as the run tells, gasping when spent, and breathes easier before the legs are fresh', () => {
+        const stamina = new Stamina();
+        spend(stamina, 'running', runSeconds / 2);
+        expect(stamina.breathlessness).toBeCloseTo(0.5, 1);
+        secondsLeft(stamina);
+        expect(stamina.breathlessness).toBeCloseTo(1, 1);
+        spend(stamina, 'still', 15);
+        expect(stamina.breathlessness).toBeLessThan(0.4);
+        expect(secondsLeft(stamina)).toBeLessThan(runSeconds * 0.8);
     });
 });

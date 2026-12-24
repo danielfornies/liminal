@@ -60,7 +60,9 @@ generator or helper they use empties it on the next load, in development too.
    **Bake nothing broad and distinct into a texture that repeats**, such as a stain, a scuff or a worn
    patch: across a floor the same blot comes back on a grid. Give the material `patches` instead.
 3. If one can stand on it, give it a `footstep` (or list it in `footstepSurfaceOf`). If you leave both out,
-   the floor just below it is heard, or, with none within reach, the zone's usual floor.
+   the floor just below it is heard, or, with none within reach, the zone's usual floor. Leave it out of what
+   only lies on the ground, such as a painted line or a tuft. Loose stones are `gravel`; cobbles and other set
+   stones are `concrete`.
 4. A material the zone's shell uses is named in the zone's `materials`, or in one of its `finishes`;
    anything else, by the prop or element that draws it.
 
