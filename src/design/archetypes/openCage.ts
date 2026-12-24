@@ -1,15 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
 import { polar } from '../../construction/elements/organic';
-import { addSkylight } from '../../construction/elements/structure';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { alongHeading, axisFrame, preferredAxis } from './recipes';
-import { palmInTub } from './winterGarden';
+import { alongHeading, axisFrame, palmInTub, preferredAxis } from './recipes';
 
 /** The cage: how far out its bars stand, how high they rise before they curve in, its crown, and how many bars. */
-const cage = { radius: 4.1, spring: 5, crown: 8.7, bars: 44 } as const;
+const cage = { radius: 4.1, spring: 5, crown: 8.4, bars: 44 } as const;
 
 /** Half the angle left open by its door, and by the hole in the bars across from it. */
 const [doorHalf, holeHalf] = [0.2, 0.2];
@@ -129,7 +127,7 @@ const keep = (context: ChunkContext, centre: Vec2, door: number): void => {
  * A birdcage as high as the glass roof, its door standing open on one side and its bars bent outward on the other. A perch
  * still swings in it at twice your height, and what it moulted lies on the floor, each feather as long as you are.
  */
-const openCage: Archetype = {
+export const openCage: Archetype = {
     zone: 'winterGarden',
     label: 'The open cage',
     weight: 1.7,
@@ -137,11 +135,9 @@ const openCage: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { size, random, mesh, placement } = context;
-        context.raiseCeiling(10);
         const centre: Vec2 = [size / 2, size / 2];
         const door = alongHeading(axisFrame(preferredAxis(context))) + (random.chance(0.5) ? Math.PI : 0);
         placement.reserve(rectAround(centre, cage.radius + 0.2));
-        addSkylight(context, rectAround(centre, 3), { mullionSpacing: 1.2 });
         placement.reserve(rectAround(polar(centre, door + 0.3, cage.radius + 1), 1.2));
         mesh.withoutRefinement(() => {
             bars(context, centre, door);
@@ -177,5 +173,3 @@ const openCage: Archetype = {
         context.addSight(centre, 3, 'dreadful');
     },
 };
-
-export const openCageArchetypes = { openCage } satisfies Record<string, Archetype>;

@@ -775,6 +775,12 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     of Goethe's life mask), two knees and four fingers.
   - **The great harp** (`greatHarp.ts`): strung in the colours a harpist finds its strings by. The way on goes under its body.
   - **The picture in the corn** (`cornfield.ts`): a drive-in, still showing somebody in a cornfield with their back to you.
+  - **The lances that stopped** (`stoppedLances.ts`): a terrace of the fallen sky, stuck with lances at one slant, and the rest of them
+    held in the air above it. Those that landed are dark, those still falling burn.
+  - **The ship at anchor** (`skyAnchor.ts`): an anchor fast in a sky terrace and its chain going up to a ship riding overhead.
+  - **A glasshouse in a glasshouse** (`nestedHouses.ts`): four, one in another, their doors never on the same side, and a model of
+    them all on a table in the last. The model is the same drawing, scaled.
+  - **Kites with nobody** (`kiteMeadow.ts`): kites on one wind, their strings ending in loops at the height of a hand.
   - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.

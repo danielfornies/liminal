@@ -1461,7 +1461,7 @@ export const layWays = (context: ChunkContext, options: WayOptions = {}): LaidWa
 };
 
 /** A free spot `radius` across on the round terrace, off the ways across it and clear of its tower, or nothing. */
-const terraceSpot = (context: ChunkContext, ways: Ways, radius: number): Vec2 | undefined => {
+export const terraceSpot = (context: ChunkContext, ways: Ways, radius: number): Vec2 | undefined => {
     const { random } = context;
     const { hub } = ways;
     if (!hub) return undefined;

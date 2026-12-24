@@ -3,6 +3,7 @@ import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../cons
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import { lerp } from '../../shared/math';
 import { hash, hashUnit, type SeededRandom } from '../../shared/random';
@@ -706,4 +707,14 @@ export const standsBare = (context: ChunkContext, position: Vec2): boolean => {
         Math.round(z * 100),
     );
     return roll < blightOf(context);
+};
+
+/** A palm in a terracotta tub at `at`, where the floor there is free. */
+export const palmInTub = (context: ChunkContext, at: Vec2): void => {
+    const { mesh, random } = context;
+    if (!context.placement.claim(rectAround(at, 0.8))) return;
+
+    mesh.cylinder('terracotta', at, 0.55, [0, 0.7], { topRadius: 0.72, segments: 10 });
+    context.addCircleCollider(at, 0.7);
+    addPalm(context, { position: at, turns: randomTurns(random), elevation: 0.65 }, random.range(3.5, 5.5));
 };

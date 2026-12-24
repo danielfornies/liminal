@@ -199,6 +199,9 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'skyAnchor',
+            'kiteMeadow',
+            'nestedHouses',
             'sleepingGiant',
             'greatHarp',
             'openCage',
@@ -243,6 +246,7 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'nestedHouses',
             'doorRing',
             'poisedStones',
             'organWalk',
@@ -279,6 +283,7 @@ export const moodConfig = {
             'exhibitRoom',
         ],
         hopeful: [
+            'skyAnchor',
             'modelVillage',
             'balloonField',
             'campusQuad',
@@ -296,6 +301,7 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'kiteMeadow',
             'hangingZiggurat',
             'buriedChurch',
             'roundSauna',
@@ -382,6 +388,8 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'kiteMeadow',
+            'nestedHouses',
             'openCage',
             'sleepingGiant',
             'cornPicture',
@@ -454,6 +462,7 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
+            'stoppedLances',
             'fallenWings',
             'brokenHalo',
             'waxHill',

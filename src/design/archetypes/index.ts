@@ -89,6 +89,7 @@ import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
 import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
+import { kiteMeadowArchetypes } from './kiteMeadow';
 import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
@@ -106,7 +107,6 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
 import { openCabinArchetypes } from './openCabins';
-import { openCageArchetypes } from './openCage';
 import { organWalkArchetypes } from './organWalk';
 import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
@@ -128,6 +128,7 @@ import { seaBedArchetypes } from './seaBed';
 import { seaDeepArchetypes } from './seaDeep';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
+import { skyAnchorArchetypes } from './skyAnchor';
 import { skySwingsArchetypes } from './skySwings';
 import { skywayArchetypes } from './skyway';
 import { sleepingGiantArchetypes } from './sleepingGiant';
@@ -135,6 +136,7 @@ import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
+import { stoppedLancesArchetypes } from './stoppedLances';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
@@ -240,7 +242,9 @@ export const archetypes = dressed({
     ...greatHarpArchetypes,
     ...sleepingGiantArchetypes,
     ...clawPitArchetypes,
-    ...openCageArchetypes,
+    ...stoppedLancesArchetypes,
+    ...skyAnchorArchetypes,
+    ...kiteMeadowArchetypes,
     ...veiledProcessionArchetypes,
     ...poisedStonesArchetypes,
     ...greatScalesArchetypes,

@@ -16,7 +16,9 @@ import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { dodgems, type FairStyle, festoonPole, lightsOf, litter, stringFestoons } from './fair';
 import { lilyHouse } from './lilyHouse';
-import { footprintOf, randomTurns, turnsToward } from './recipes';
+import { nestedHouses } from './nestedHouses';
+import { openCage } from './openCage';
+import { footprintOf, palmInTub, randomTurns, turnsToward } from './recipes';
 
 /** The fair under glass: its bulbs mostly still warm, its paint kept from the weather. */
 const gardenFair: FairStyle = {
@@ -160,16 +162,6 @@ const palmHouse: Archetype = {
         stringFestoons(context, gardenFair, poles);
         litter(context, random.integer(1, 3));
     },
-};
-
-/** A palm in a terracotta tub at `at`, where the floor there is free. */
-export const palmInTub = (context: ChunkContext, at: Vec2): void => {
-    const { mesh, random } = context;
-    if (!context.placement.claim(rectAround(at, 0.8))) return;
-
-    mesh.cylinder('terracotta', at, 0.55, [0, 0.7], { topRadius: 0.72, segments: 10 });
-    context.addCircleCollider(at, 0.7);
-    addPalm(context, { position: at, turns: randomTurns(random), elevation: 0.65 }, random.range(3.5, 5.5));
 };
 
 /** A carousel under glass, iron ribs rising to a lantern over it and palms in tubs round the edges. */
@@ -367,6 +359,8 @@ const ballroomDodgems: Archetype = {
 export const winterGardenArchetypes = {
     palmHouse: underGlass(palmHouse),
     lilyHouse: underGlass(lilyHouse),
+    openCage: underGlass(openCage),
+    nestedHouses: underGlass(nestedHouses),
     domeCarousel: underGlass(domeCarousel),
     pennyArcade: underGlass(pennyArcade),
     ballroomDodgems: underGlass(ballroomDodgems),

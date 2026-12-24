@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 23:41
+
+Four more places, most of them where the same rooms came round too often.
+
+- In the fallen sky, lances were raining on one of the terraces when everything stopped. They are still up there.
+- Above the clouds, an anchor has gone through somebody's floor. Follow the chain up.
+- In the winter garden there is a glasshouse with a glasshouse in it. Keep going in.
+- In the meadows, a crowd is out flying kites. The kites are there. The crowd is not.
+
 ## 24 December 2026, 23:28
 
 Another five places to come upon.
