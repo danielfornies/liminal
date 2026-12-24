@@ -138,6 +138,10 @@ Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in
 hems brightest, rays shimmering up through them, brightening and dying away stretch by stretch. It
 reads its strength from the sky's map, so it fades in and out at the borders of the place.
 
+That aurora lets go of balls of fire (`Fireballs.ts`), a sky full of them, slow and trailing flame, all falling far off in
+**the direction of the exit**. They are one instanced draw at the far side of the view, added to the sky's light without
+touching its opacity, so the clouds close over them. `fireballConfig` holds how many, how slow and how wide.
+
 The barren winter's aurora is another (`polarAurora`): green curtains hemmed in violet, shown only as brightly as the
 weather's `aurora` (`u_polarAurora`), so it comes and goes with the `northernLights`.
 

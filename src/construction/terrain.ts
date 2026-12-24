@@ -1,5 +1,6 @@
 import { coastLand, outAt, readCoast } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
+import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
 import { landHeight } from '../design/elevation';
 import { bedSoil } from '../design/seaFloors';
 import { worldConfig } from '../design/worldConfig';
@@ -7,7 +8,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
-import type { CoastGround, GroundInfo, Soils } from '../types/chunk';
+import type { CoastGround, CornerAmplitudes, GroundInfo, Soils } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 
 /** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
@@ -187,8 +188,13 @@ const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): Materia
  * alike, so the line wanders on unbroken across the seam.
  */
 export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefined => {
-    const soils = shape.ground?.soils;
+    const { ground, origin } = shape;
+    const soils = ground?.soils;
     if (!soils) return undefined;
+
+    const world: Vec2 = [point[0] + origin[0], point[1] + origin[1]];
+    const laid = woldAt(origin, ground, world) > 0.55 && downlandSoil(shape.seed, world);
+    if (laid) return laid;
 
     const to = nudged(shape, point);
     return soilUnderSea(shape, point, to) ?? soilOfNudged(soils, to);
@@ -240,12 +246,22 @@ const landUnder = (seed: number, origin: Vec2, { coast }: GroundInfo, point: Vec
     return coast ? coastLand(natural, readCoast(coast, origin, point), point) : natural;
 };
 
-/**
- * The world height of the open ground at a world point: the land, bent towards the floors it meets
- * (the further the floor is from the land, the longer the slope to it), with dunes rising on top where
- * nothing holds them down. Every chunk works it out alike, from the anchors around it.
- */
-export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
+/** What `corners` give a point `[u, v]` of the way across the chunk, eased from each to the next. */
+const betweenCorners = ([a, b, c, d]: CornerAmplitudes, u: number, v: number): number =>
+    (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+
+/** How far across the chunk a world point lies, eased towards its sides. */
+const acrossChunk = (origin: Vec2, point: Vec2): Vec2 => {
+    const size = worldConfig.chunkSize;
+    return [smoothstep(0, 1, (point[0] - origin[0]) / size), smoothstep(0, 1, (point[1] - origin[1]) / size)];
+};
+
+/** How far the ground at a world point lies as the downs do, from 0 to 1. */
+const woldAt = (origin: Vec2, { wold }: GroundInfo, point: Vec2): number =>
+    wold.some((share) => share > 0) ? betweenCorners(wold, ...acrossChunk(origin, point)) : 0;
+
+/** The world height of the land at a world point, bent towards the floors it meets, and how `free` of them it lies there. */
+const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): { height: number; free: number } => {
     const natural = landUnder(seed, origin, ground, point);
     let weights = 0;
     let pull = 0;
@@ -261,16 +277,33 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
         weights += weight;
         pull += weight * (anchor.height - natural);
     }
-    const settled = natural + (weights > 1 ? pull / weights : pull);
-    const size = worldConfig.chunkSize;
-    const u = smoothstep(0, 1, (point[0] - origin[0]) / size);
-    const v = smoothstep(0, 1, (point[1] - origin[1]) / size);
-    const [a, b, c, d] = ground.dunes;
-    const amplitude = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-    if (amplitude <= 0) return settled;
+    return { height: natural + (weights > 1 ? pull / weights : pull), free: 1 - Math.min(1, weights) };
+};
 
-    const free = 1 - Math.min(1, weights);
-    return settled + amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain'));
+/**
+ * The world height of the open ground at a world point: the land, bent towards the floors it meets
+ * (the further the floor is from the land, the longer the slope to it), with dunes, or the waves and brooks of
+ * the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ */
+export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
+    const { height, free } = settledLand(seed, origin, ground, point);
+    const amplitude = betweenCorners(ground.dunes, ...acrossChunk(origin, point));
+    const wold = woldAt(origin, ground, point);
+    return (
+        height +
+        (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
+        (wold > 0 ? wold * free * downlandLift(seed, point) : 0)
+    );
+};
+
+/** The height of a brook's water at a chunk-local point, from the chunk's floor plane; none away from any brook. */
+export const brookSurface = ({ seed, ground, origin, elevation }: TerrainShape, [x, z]: Vec2): number | undefined => {
+    if (!ground) return undefined;
+
+    const point: Vec2 = [x + origin[0], z + origin[1]];
+    if (woldAt(origin, ground, point) <= 0 || !inBrook(seed, point)) return undefined;
+
+    return settledLand(seed, origin, ground, point).height - downlandConfig.brook.surface - elevation;
 };
 
 /** How far a chunk's own relief lifts the ground at a chunk-local point. */
@@ -318,3 +351,9 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
 /** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
 export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number =>
     groundHeight(shape, [x - shape.origin[0], z - shape.origin[1]]) + shape.elevation;
+
+/** World height of a brook's water at a world point inside the chunk, where one runs. */
+export const worldBrookSurface = (shape: TerrainShape, [x, z]: Vec2): number | undefined => {
+    const surface = brookSurface(shape, [x - shape.origin[0], z - shape.origin[1]]);
+    return surface === undefined ? undefined : surface + shape.elevation;
+};

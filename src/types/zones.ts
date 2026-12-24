@@ -276,7 +276,11 @@ export type ZoneDefinition = {
     finishes?: readonly ZoneFinish[];
     form?: ZoneForm;
     /** Rolling ground: the highest a dune or hill rises, in metres. Flat when left out. */
-    terrain?: { amplitude: number };
+    terrain?: {
+        amplitude: number;
+        /** Set where the ground lies in the long waves of the downs, with their brooks and paths (`design/downland.ts`). */
+        wold?: true;
+    };
     /** Relative odds of each opening kind on an edge between two chunks of this zone. */
     edges: Partial<Record<EdgeKind, number>>;
     /**

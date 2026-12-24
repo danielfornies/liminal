@@ -178,12 +178,20 @@ export const isLand = (zone: ZoneId): boolean => zones[zone].terrain !== undefin
 const fractal = (x: number, z: number, wavelength: number, seed: number) =>
     valueNoise(x / wavelength, z / wavelength, seed);
 
+/**
+ * 0 along the floors of the land's winding valleys, and further from 0 up either side of them. A slow warp bends
+ * the valleys so they wind instead of running along the noise grid.
+ */
+export const valleyLine = (seed: number, x: number, z: number): number => {
+    const { wavelength } = elevationConfig.land.valleys;
+    const bend = fractal(x, z, wavelength * 0.8, hash(seed, 'land', 'bend')) * 0.35;
+    return fractal(x, z, wavelength, hash(seed, 'land', 'valley')) + bend * 0.5;
+};
+
 /** The land's relief at a world point, before the origin is levelled to 0. */
 const relief = (seed: number, x: number, z: number): number => {
     const { tilt, hills, valleys, detail } = elevationConfig.land;
-    // A slow warp bends the valleys so they wind instead of running along the noise grid.
-    const bend = fractal(x, z, valleys.wavelength * 0.8, hash(seed, 'land', 'bend')) * 0.35;
-    const valley = Math.abs(fractal(x, z, valleys.wavelength, hash(seed, 'land', 'valley')) + bend * 0.5);
+    const valley = Math.abs(valleyLine(seed, x, z));
     return (
         tilt.amplitude * fractal(x, z, tilt.wavelength, hash(seed, 'land', 'tilt')) +
         hills.amplitude * fractal(x, z, hills.wavelength, hash(seed, 'land', 'hills')) -

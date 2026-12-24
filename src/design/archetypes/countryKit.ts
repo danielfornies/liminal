@@ -2,13 +2,12 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { distanceToPath } from '../../construction/elements/caveHollow';
 import { addCornCard, addCornCards } from '../../construction/elements/corn';
-import { addLoneDoorframe } from '../../construction/props/outdoorProps';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 
-/** What the rooms of the open country share: ways in from every opening, corn carved round them, and the great rings. */
+/** What the rooms of the open country share: ways in from every opening, corn carved round them. */
 
 /** Where the way through the opening at `side` comes in, a little inside the chunk, or nothing on a walled side. */
 const gateOf = (context: ChunkContext, side: Side): Vec2 | undefined => {
@@ -195,46 +194,4 @@ export const plantCorn = (context: ChunkContext, opens: readonly Open[], half = 
             const [dx, dz] = [Math.cos(angle) * 0.55, Math.sin(angle) * 0.55];
             addCornCard(context, [spot[0] - dx, spot[1] - dz], [spot[0] + dx, spot[1] + dz], random.range(2.4, 3.05));
         }
-};
-
-/** How the great rings of standing doors lie on the downs: one in some squares of the world `metres` across. */
-const doorRings = { metres: 48, odds: 0.4, radius: 15, doors: 20 } as const;
-
-/**
- * Whatever of the great ring of white doorframes falls in this chunk: a ring wider than two fields, so a
- * walker comes on one door, then its neighbour over the next rise, and only then sees what they are.
- */
-export const addDoorRing = (context: ChunkContext): void => {
-    const { worldSeed } = context.info;
-    const [ox, oz] = context.origin;
-    const { metres, odds, radius, doors } = doorRings;
-    const [px, pz] = [Math.floor((ox + 8) / metres), Math.floor((oz + 8) / metres)];
-    for (const [sx, sz] of [
-        [px, pz],
-        [px - 1, pz],
-        [px, pz - 1],
-        [px + 1, pz],
-        [px, pz + 1],
-        [px - 1, pz - 1],
-    ]) {
-        if (hashUnit(worldSeed, 'doorRing', sx, sz) >= odds) continue;
-
-        for (let door = 0; door < doors; door++) {
-            const angle = (door / doors) * Math.PI * 2;
-            const x = (sx + 0.5) * metres + Math.cos(angle) * radius - ox;
-            const z = (sz + 0.5) * metres + Math.sin(angle) * radius - oz;
-            if (x < 1.2 || z < 1.2 || x > context.size - 1.2 || z > context.size - 1.2) continue;
-            if (!context.placement.claim(rectAround([x, z], 0.75), { borderMargin: 0.3 })) continue;
-
-            // Each turned to face the middle of the ring.
-            context.withRandom(context.random, () =>
-                addLoneDoorframe(context, {
-                    position: [x, z],
-                    turns: 0,
-                    pose: { yaw: Math.atan2(-Math.cos(angle), -Math.sin(angle)) },
-                    decay: 'whole',
-                }),
-            );
-        }
-    }
 };

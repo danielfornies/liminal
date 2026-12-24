@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 00:56
+
+Emptier hills, and fire in the red sky.
+
+- The green downs are just hills now: long green waves of them, one behind another, and nothing standing about. Now and then there is a path. Sometimes a river keeps it company, shallow enough to wade.
+- Under the red sky, the aurora lets go of balls of fire. They fall slowly, with long trails, all of them the same way. It might be worth going that way too.
+- The orchard has moved to the bottom of the back gardens.
+
 ## 25 December 2026, 00:54
 
 There is new music in the dark.

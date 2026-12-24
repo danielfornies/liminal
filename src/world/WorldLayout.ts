@@ -988,9 +988,15 @@ export class WorldLayout {
         return climbsIn(archetype, zone);
     }
 
-    /** Ground amplitude at each corner: the lowest of the four chunks meeting there, so flat zones stay flat. */
-    terrainCorners({ x, z }: ChunkCoordinates): CornerAmplitudes {
-        const amplitudeOf = (coordinates: ChunkCoordinates) => zones[this.zoneOf(coordinates)].terrain?.amplitude ?? 0;
+    /** What each corner of a chunk is given of `amount`: the least of the four chunks meeting there, so flat zones stay flat. */
+    private leastAtCorners(
+        { x, z }: ChunkCoordinates,
+        amount: (terrain: NonNullable<ZoneDefinition['terrain']>) => number,
+    ): CornerAmplitudes {
+        const amplitudeOf = (coordinates: ChunkCoordinates) => {
+            const { terrain }: ZoneDefinition = zones[this.zoneOf(coordinates)];
+            return terrain ? amount(terrain) : 0;
+        };
         const corner = (cornerX: number, cornerZ: number) =>
             Math.min(
                 amplitudeOf({ x: cornerX - 1, z: cornerZ - 1 }),
@@ -999,6 +1005,11 @@ export class WorldLayout {
                 amplitudeOf({ x: cornerX, z: cornerZ }),
             );
         return [corner(x, z), corner(x + 1, z), corner(x, z + 1), corner(x + 1, z + 1)];
+    }
+
+    /** How high the dunes roll at each corner of a chunk. */
+    terrainCorners(coordinates: ChunkCoordinates): CornerAmplitudes {
+        return this.leastAtCorners(coordinates, ({ amplitude }) => amplitude);
     }
 
     /**
@@ -1037,6 +1048,7 @@ export class WorldLayout {
         }
         return {
             dunes: this.terrainCorners(coordinates),
+            wold: this.leastAtCorners(coordinates, ({ wold }) => (wold ? 1 : 0)),
             anchors,
             soils: this.soilsAround(coordinates),
             corners: this.cornerEdges(coordinates),

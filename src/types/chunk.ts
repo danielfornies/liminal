@@ -40,6 +40,8 @@ export type GroundAnchor = { from: Vec2; to: Vec2; height: number };
 export type GroundInfo = {
     /** Rolling dunes on top of the land's relief, as their amplitude at each corner of the chunk. */
     dunes: CornerAmplitudes;
+    /** How far the ground lies as the downs do (`design/downland.ts`) at each corner of the chunk, from 0 to 1. */
+    wold: CornerAmplitudes;
     /** Floors nearby that the ground settles to, around their openings. */
     anchors: GroundAnchor[];
     /**
@@ -137,6 +139,8 @@ export type ChunkContents = {
     elevation: number;
     /** World height of the open ground at a world point inside the chunk; the elevation on a flat floor. */
     ground: (position: Vec2) => number;
+    /** World height of a brook's water at a world point, where one runs. */
+    brook?: (position: Vec2) => number | undefined;
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */
     seaLevel?: number;
     /** Where the player starts, at world height `height`. */

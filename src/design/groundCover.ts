@@ -40,15 +40,14 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
     grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 16, moss: 0 },
-    // The downs: long bright grass, thick enough to run in waves.
+    // The downs: long bright grass, thick enough to run in waves, and nothing in it.
     downsTurf: {
-        grass: 0.3,
+        grass: 0.22,
         edgeGrass: 0.3,
         tuft: 'windGrass',
-        height: [0.35, 0.6],
-        sward: 7,
+        height: [0.28, 0.5],
+        sward: 4,
         moss: 0,
-        flowers: { odds: 0.03, height: [0.35, 0.55] },
     },
     fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 3, moss: 0 },
     // Grass up through the cracks of the park's tarmac, and the birches seeding themselves into it.

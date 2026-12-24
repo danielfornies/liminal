@@ -56,6 +56,7 @@ import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
+import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
@@ -301,6 +302,7 @@ export class App {
     });
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
+    private readonly fireballs: Fireballs;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
@@ -467,6 +469,7 @@ export class App {
         this.player = this.createPlayer();
         this.listenToFeet();
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
+        this.fireballs = new Fireballs(this.scene, this.shared, airLayer);
         this.ocean = this.createOcean();
         this.ocean.shapes.onPassing = () => this.audio.groan();
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
@@ -1386,6 +1389,7 @@ export class App {
         const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
+        this.fireballs.update(deltaSeconds, focus, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);

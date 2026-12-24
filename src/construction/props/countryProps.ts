@@ -2,49 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
-/** What is found out in open country: a window standing alone, a computer on a hill, a combine, a house, a windpump. */
-
-/** A sash window as tall as two people standing on its own in the grass, one casement thrown open. */
-export const addStandingWindow = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const [half, low, high] = [1.7, 0.75, 3.7];
-        const frame: MaterialKey = 'plasticWhite';
-        for (const x of [-half - 0.14, -0.06, half])
-            mesh.box(frame, [x, x === -0.06 ? low : -0.2, -0.09], [x + 0.14, high, 0.09]);
-        for (const y of [low - 0.14, (low + high) / 2, high])
-            mesh.box(frame, [-half - 0.14, y, -0.09], [half + 0.14, y + 0.14, 0.09]);
-        mesh.box(frame, [-half - 0.3, low - 0.22, -0.2], [half + 0.3, low - 0.14, 0.2]);
-        // The open casement, and a curtain stirring out of it.
-        mesh.orientedBox('glass', [0.85 + 0.25, (low + high) / 2, 0.55], [1.5, high - low - 0.2, 0.02], [0, -0.75, 0]);
-        mesh.orientedBox(frame, [1.65, (low + high) / 2, 1.08], [0.09, high - low - 0.15, 0.09], [0, -0.75, 0]);
-        mesh.orientedBox('linen', [-1.15, 2.3, 0.22], [0.7, 2.5, 0.02], [0.14, 0.2, 0.06]);
-        context.addBoxCollider({ x0: -half - 0.14, z0: -0.1, x1: half + 0.14, z1: 0.1 });
-    });
-
-/** A beige computer on a school desk, its screen showing this very hill; a chair pushed back from it. */
-export const addHillDesk = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        mesh.box('bleachedWood', [-0.75, 0.72, -0.38], [0.75, 0.76, 0.38]);
-        for (const x of [-0.7, 0.66])
-            for (const z of [-0.33, 0.29]) mesh.box('metalDark', [x, 0, z], [x + 0.04, 0.72, z + 0.04]);
-        mesh.box('paintCream', [-0.34, 0.76, -0.3], [0.34, 0.8, 0.08]);
-        mesh.box('paintCream', [-0.31, 0.83, -0.33], [0.31, 1.32, 0.05]);
-        mesh.box('paintCream', [-0.22, 0.86, -0.5], [0.22, 1.24, -0.33]);
-        mesh.box('blissSky', [-0.26, 0.9, 0.05], [0.26, 1.27, 0.055], ['n']);
-        for (const [x0, x1, top] of [
-            [-0.26, -0.12, 1.0],
-            [-0.12, 0.02, 1.05],
-            [0.02, 0.14, 1.075],
-            [0.14, 0.26, 1.04],
-        ])
-            mesh.box('blissHill', [x0, 0.9, 0.055], [x1, top, 0.058], ['n']);
-        mesh.box('paintCream', [-0.25, 0.76, 0.17], [0.2, 0.785, 0.34]);
-        mesh.box('paintCream', [0.3, 0.76, 0.2], [0.36, 0.79, 0.3]);
-        mesh.tube('darkPaint', [-0.2, 0.8, -0.5], [-0.9, 0.02, -0.9], 0.012, 4);
-        context.addBoxCollider({ x0: -0.78, z0: -0.4, x1: 0.78, z1: 0.4 }, { top: 0.8 });
-    });
+/** What is found out in open country: a combine, a house, a windpump. */
 
 /** A wheel of radius `radius`, a fat tyre round a yellow hub, standing in the x/y plane at `at`. */
 const addWheel = (context: ChunkContext, [x, z]: Vec2, radius: number, width: number): void => {

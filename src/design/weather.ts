@@ -358,7 +358,6 @@ export const weatherConfig = {
     } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
     /** Rooms that lean the weather over them: each weather's odds there are multiplied by these. */
     rooms: {
-        hayField: { clear: 1.5, gale: 1.5 },
         orchard: { drizzle: 1.5, fog: 1.3 },
         monument: { gale: 1.5, overcast: 1.3 },
         pylonLine: { gale: 1.5, distantStorm: 2.5, storm: 1.5 },

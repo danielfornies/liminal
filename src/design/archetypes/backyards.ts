@@ -9,7 +9,13 @@ import {
     addTrampoline,
     addTreeHouse,
 } from '../../construction/props/backGardenProps';
-import { addCropBed, addFruitTree, addWheelbarrow } from '../../construction/props/farmProps';
+import {
+    addCropBed,
+    addFruitTree,
+    addHaystack,
+    addWheelbarrow,
+    type FruitKind,
+} from '../../construction/props/farmProps';
 import { addDrum, addLotChair, addPicnicTable, addSwingSet, addTyres } from '../../construction/props/outdoorProps';
 import { addDivingBoard, addLounger } from '../../construction/props/spaProps';
 import { addBicycle } from '../../construction/props/streetProps';
@@ -17,7 +23,7 @@ import { expandRect, rectAround, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
-import { anyWay, askew, axisFrame, preferredAxis, randomTurns, turnsToward } from './recipes';
+import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, standsBare, turnsToward } from './recipes';
 
 /**
  * Back gardens behind houses nobody answers: boarded fences with a board or two gone, sheds, washing still out,
@@ -291,7 +297,45 @@ const backLane: Archetype = {
     },
 };
 
+/**
+ * The orchard at the bottom of the gardens: fruit trees in rows pruned low, grass trodden between them, crates and fallen fruit under
+ * the branches, a haystack at one end. Some rows are bare.
+ */
+const orchard: Archetype = {
+    zone: 'backyards',
+    label: 'Orchard',
+    weight: 1.1,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        layTrails(context, [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)], 0.9);
+        const spacing = random.range(3.2, 4.2);
+        const kind: FruitKind = random.pick(['apple', 'apple', 'pear', 'plum']);
+        for (let across = 1.8 + random.range(0, 0.6); across < size - 1.2; across += spacing) {
+            const bareRow = random.chance(0.12);
+            for (let along = 1.6 + random.range(0, 0.6); along < size - 1.2; along += spacing) {
+                const position = frame.point(along + random.range(-0.25, 0.25), across + random.range(-0.25, 0.25));
+                if (random.chance(0.1) || !context.placement.claim(rectAround(position, 0.7), { borderMargin: 0.3 }))
+                    continue;
+
+                addFruitTree(
+                    context,
+                    { position, turns: randomTurns(random), pose: askew(random, Math.PI, 0.04) },
+                    bareRow || random.chance(0.08) || standsBare(context, position) ? 'bare' : kind,
+                );
+            }
+        }
+        for (let each = random.integer(1, 3); each > 0; each--) {
+            const at = freeSpot(context, 0.8, 2);
+            if (at) addWheelbarrow(context, anyWay(random, at));
+        }
+        const stack = freeSpot(context, 1.6, 2.5);
+        if (stack && random.chance(0.6)) addHaystack(context, anyWay(random, stack), random.range(0.9, 1.3));
+    },
+};
+
 export const backyardArchetypes = {
+    orchard,
     gardens,
     greenPool,
     dryGardenPool,

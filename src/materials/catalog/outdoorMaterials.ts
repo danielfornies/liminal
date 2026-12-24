@@ -21,7 +21,7 @@ import {
     strawTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
-import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { fringe, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandMeters: Vec2 = [3, 3];
@@ -44,6 +44,12 @@ const downsSurface = () =>
 
 const textures = {
     downsTurf: recipe(downsSurface),
+    downsPath: laidAt([2, 2], (meters) =>
+        photoGroundTexture({ seed: 8244, color: hex('#cdbf98'), meters, ground: 'gravel', contrast: 0.6 }),
+    ),
+    brookBed: laidAt([2, 2], (meters) =>
+        photoGroundTexture({ seed: 8245, color: hex('#2c5f3c'), meters, ground: 'gravel', contrast: 0.7 }),
+    ),
     windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
     cornStalk: recipe(() => cornStalkTexture({ seed: 8242, color: hex('#6b7a26'), tip: hex('#e6c25a') })),
     sand: recipe(sandSurface),
@@ -162,6 +168,9 @@ export const outdoorMaterials = {
         downsSurface,
         8243,
     ),
+    /** The chalk of the paths over the downs, trodden bare, and the gravel their brooks run over. */
+    downsPath: { kind: 'standard', ...textures.downsPath },
+    brookBed: { kind: 'standard', ...textures.brookBed },
     /** The long grass of the downs, in waves before the wind. */
     windGrass: {
         kind: 'standard',
@@ -184,9 +193,6 @@ export const outdoorMaterials = {
     cornShade: plain('#26280f', 0.95),
     /** A field of corn seen from too far off to tell one stalk from the next. */
     cornFar: plain('#8a7c2c', 0.95),
-    /** The sky and the hill on the screen of a computer left out on the downs. */
-    blissSky: glow('#4f8fe8', 0.9),
-    blissHill: glow('#5fb01c', 0.8),
     combineRed: plain('#a63a22', 0.55),
     sunYellow: plain('#d8a824', 0.55),
     grass,
@@ -312,6 +318,7 @@ export const outdoorMaterials = {
     /** Spring water in an oasis, and the brown water of a bog. */
     oasisWater: { kind: 'water', color: '#2c7a70', clarity: 0.7 },
     bogWater: { kind: 'water', color: '#2a2a18', clarity: 0.3 },
+    brookWater: { kind: 'water', color: '#2f9fb8', clarity: 0.4, sky: '#6fabf0' },
     streamWater: { kind: 'water', color: '#35564f', clarity: 0.75 },
     rustedTank: plain('#7a4a2e', 0.8, 0.3),
     signEnamel: plain('#2f5a7a', 0.45),

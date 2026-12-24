@@ -193,7 +193,7 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
     const look: WaterLook = {
         waterColor: uniform(new Color(spec.color)),
         clarity: uniform(spec.clarity ?? 0.75),
-        sky: uniform(fallbackSky),
+        sky: uniform(spec.sky ? new Color(spec.sky) : fallbackSky),
     };
     const { waterColor, sky } = look;
     const at = positionWorld.xz;

@@ -216,6 +216,10 @@ export class WorldPhysics {
         const sea = this.seaOver(chunk);
         if (sea !== undefined && ground < sea - seaConfig.splash) return { height: ground, water: true, surface: sea };
 
+        const brook = chunk?.brook?.(position);
+        if (brook !== undefined && ground < brook - seaConfig.splash)
+            return { height: ground, water: true, surface: brook };
+
         return { height: ground, water: false, surface };
     }
 }

@@ -149,7 +149,13 @@ export type GlassSpec = {
 };
 
 /** Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. */
-export type WaterSpec = { kind: 'water'; color: string; clarity?: number };
+export type WaterSpec = {
+    kind: 'water';
+    color: string;
+    clarity?: number;
+    /** The sky it shows where the floor's mirror does not reach; the pale light of a hall where left out. */
+    sky?: string;
+};
 
 /**
  * Glowing air: sunbeams through skylights, cones under lamps. Additive, soft at its silhouette and fading

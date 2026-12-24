@@ -147,13 +147,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
   - The picnic site has a table under a shingled shelter.
-- **Green downs** (`downs.ts`, family `land`): big hills (`shapeGround`), long grass in waves and no walls but the
-  barns and cottages where a room indoors stands among them (`form.facade: 'farm'`, the corn's too).
-  - Over a rise stands something that was never meant to be out there: a window taller than two people, a
-    computer on a school desk showing the hill, the one great tree with its swing, a bed inside a sheepfold.
-  - A hollow way is sunk and hedged, so nothing shows until a bend is rounded.
-  - `addDoorRing` (`countryKit.ts`) lays a ring of 20 white doorframes 30 m across in world coordinates, so
-    it runs through several rooms.
+- **Green downs** (`downs.ts`, family `land`): long green waves of hills, long grass before the wind, and **nothing
+  set down on them**. What there is to come upon is the land itself, worked out over the whole world in
+  `design/downland.ts` and laid by the terrain, so it runs on through every chunk alike:
+  - Waves about 50 m from crest to crest and three times as long, all lying one way.
+  - A brook along the floor of each valley, to wade, with a chalk path beside it.
+  - Now and then another path, off over the hills.
+  - One great tree by itself, very rarely (`loneTree`).
+  - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No art, beasts, furniture or flowers.
 - **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
   (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
   a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
@@ -162,7 +163,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
   `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
   a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
-  are the backs of houses (`form.facade: 'suburb'`).
+  are the backs of houses (`form.facade: 'suburb'`). An orchard grows at the bottom of some.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -783,7 +784,6 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
     night, and a lit window where the ladder ends.
   - **The broken halo** (`brokenHalo.ts`): a ring of gold with rays, in four pieces, turning over a terrace of the fallen sky. It
     dips lowest over a corner, where no way leaves.
-  - **Beds over the hill** (`downs.ts`): two rows of iron beds, all made alike (`addIronBed` with `alike`) but the one with a lamp.
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
