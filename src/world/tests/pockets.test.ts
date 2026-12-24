@@ -45,7 +45,8 @@ describe('pockets', () => {
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
                     const place = placeOf(plan, neighbor);
-                    if (!place || place.deadEnd !== undefined) continue;
+                    // The hallway home lies outside the band, and leads to the exit alone.
+                    if (place ? place.deadEnd !== undefined : layout.chunk(neighbor).zone !== 'bedroom') continue;
                     if (layout.edge(edgeKey(chunk, side)).kind !== 'wall') reached.set(chunkKey(neighbor), neighbor);
                 }
             const kinds = new Map<string, boolean>();

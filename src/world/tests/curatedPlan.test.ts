@@ -63,9 +63,13 @@ describe('freezing a plan', () => {
     test('names what the plan leaves to the rules', () => {
         const { rooms, edges } = ruledParts(sketch);
         expect(rooms['0,-1']).toEqual(expect.arrayContaining(['archetype', 'variant']));
-        expect(rooms[chunkKey(curatedWorld.exit)]).toBeUndefined();
+        expect(rooms[chunkKey(curatedWorld.exit)]).not.toContain('archetype');
         expect(edges).toContain(betweenActs);
-        expect(edges).toHaveLength(Object.values(curatedWorld.acts).flatMap(({ edges }) => Object.keys(edges)).length);
+        // A wall, or an edge wholly open, is all said by its kind.
+        const spans = Object.values(curatedWorld.acts)
+            .flatMap(({ edges }) => Object.values(edges))
+            .filter((shape) => typeof shape !== 'string');
+        expect(edges).toHaveLength(spans.length);
     });
 
     test('pins all of it, and lays the same world', () => {
@@ -98,9 +102,9 @@ describe('freezing a plan', () => {
 
 describe('a plan patch', () => {
     const lobby = { x: 0, z: -2 };
-    /** A room beyond the curated world's walls, beside the lobby and the breakfast room. */
-    const beyond = { x: -1, z: -2 };
-    const intoBeyond = edgeKey({ x: 0, z: -2 }, 'w');
+    /** A room beyond the curated world's walls, beside the bar lounge. */
+    const beyond = { x: 2, z: -2 };
+    const intoBeyond = edgeKey({ x: 1, z: -2 }, 'e');
 
     /** The curated world reshaped in architect mode: the lobby rolled again, and a room added beyond its walls. */
     const reshaped = () => {

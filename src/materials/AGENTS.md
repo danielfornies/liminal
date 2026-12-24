@@ -204,7 +204,8 @@ Two options lay more over the grain, in the same pass and counted from the world
   `u_wear` with its broad stains taken out and its loudest marks eased back (`textures/wearTexture.ts`). It is laid in two layers of different
   sizes and turns, one or the other showing in broad stretches, so no mark comes back on a grid.
 - `patches` draws blotches from two layers of the mottling at sizes that never line up. Each material sets
-  how much of it they cover, their size, the colour they turn it towards and the roughness they add.
+  how much of it they cover, their size, the colour they turn it towards and the roughness they add. Two walls
+  that face each other are stained apart, so a corridor never mirrors itself.
 
 ## Node materials
 

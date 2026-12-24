@@ -5,6 +5,7 @@ import { chunksOfEdge } from '../world/chunkKeys';
 import { isDeadEndEntrance } from './journey';
 import { chunkStrangeness } from './strangeness';
 import { kinship, transitionConfig } from './transitions';
+import { bedroomConfig } from './worldConfig';
 import { zones } from './zones';
 
 /**
@@ -184,15 +185,25 @@ export const doorConfig = {
  */
 export type DoorPlan = { owner: 0 | 1; style: DoorStyle; motion: DoorMotion; initial: number; hingeAtStart: boolean };
 
+/** The door of an edge of the player's home: the bedroom's own, or one at an end of its hallways. Always there and shut. */
+const homeDoor = (edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
+    const isHome = [a, b].map((zone) => zone === 'bedroom' || zone === 'realBedroom');
+    if (!isHome[0] && !isHome[1]) return undefined;
+
+    // It swings into the home, and the bedroom's into the bedroom.
+    const { x, z } = bedroomConfig.chunk;
+    const [first] = chunksOfEdge(edgeKey);
+    const isFirst = isHome[0] && (!isHome[1] || (first.x === x && first.z === z));
+    return { owner: isFirst ? 0 : 1, style: 'panel', motion: 'swing', initial: 0, hingeAtStart: false };
+};
+
 /**
  * The door in the doorway between chunks of zones `a` and `b` (in the edge's order, see `chunksOfEdge`),
  * or none. Pure: both chunks work it out alike, and only the owner builds it.
  */
 export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
-    // The bedroom's own door is always there, shut when you wake, and swings into the room.
-    const home = [a, b].findIndex((zone) => zone === 'bedroom' || zone === 'realBedroom');
-    if (home !== -1)
-        return { owner: home === 0 ? 0 : 1, style: 'panel', motion: 'swing', initial: 0, hingeAtStart: false };
+    const home = homeDoor(edgeKey, a, b);
+    if (home) return home;
 
     const random = new SeededRandom(hash(seed, edgeKey, 'door'));
     // A dead end hides behind a plain door, always there and always shut: a gate in the open, steel indoors.

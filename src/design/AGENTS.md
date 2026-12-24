@@ -9,6 +9,7 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
+| `hallways.ts`, `firstRooms.ts` | The hallway of home that leads out of the bedroom and back to the exit, and the large rooms the dream may open with |
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
@@ -137,8 +138,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **The band.** It sets off roughly the way the bedroom door faces, winds from side to side and swells and
   narrows as it goes. Round the bedroom it opens as a disc, and from edition 6 on that disc lies almost wholly
   ahead of the bedroom door (`aheadOfTheBedroom`), so the first rooms lead somewhere. In a dream that starts in the baths the disc
-  holds the spa and its back-of-house. In any other, the bedroom door opens straight into the dream's own
-  first places. Every edge
+  holds the spa and its back-of-house. In any other it holds the dream's own first places. Every edge
   where it meets the world beyond is walled, so the world goes on past its walls (outdoors you see it over
   them) but is never walked into. It is wide enough for many ways through. Walls across the way on are
   rarer than walls between rooms side by side (`forwardWalls`).
@@ -196,8 +196,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   of that ground, and rooms further in step towards it a climb at a time (`landRamp`). So halls sunk deep or
   raised high by the way ahead come back to the land before fields, fairs and woods, and the way never runs
   into a cliff where buildings give way to the land.
-- **The exit.** It stands four times in five at the furthest rooms in reach, otherwise anywhere past the
-  middle of the band, preferring rooms level with their neighbours.
+- **The exit.** From edition 8 on it stands at the end of the hallway home (§ The hallway of home), which leaves
+  the band four times in five from the furthest rooms in reach, otherwise from anywhere past the middle. In
+  older worlds, and where no room has space beside it for the hallway, it stands in a room of the band itself,
+  chosen the same way and preferring rooms level with their neighbours.
 
 Worlds whose exit was chosen before there were journeys (no `journey` in the save) keep no bounds, though
 their unvisited places take the new themes.
@@ -1280,7 +1282,7 @@ at the origin by `worldConfig.bedroomConfig`. It is the same room in every world
 `sameInEveryWorld`, so its random stream leaves out the seed. The layout gives it fixed edges: walls on three
 sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner,
 and the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it. It is hushed:
-no hum, no wind and nothing stirring in the distance, only your own steps, until its door opens on the
+no hum, no wind and nothing stirring in the distance, only your own steps, until the door at the end of its hallway opens on the
 world's sounds.
 
 A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow. The
@@ -1288,10 +1290,40 @@ eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the
 door, and the controls are yours. A world first played before there was a bedroom keeps the hall it started
 in.
 
+## The hallway of home
+
+The dream begins and ends in the same place: the hallway outside the player's own bedroom, gone wrong
+(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the bedroom door,
+and makes the way to the exit a walk home. Worlds of journey edition 8 on have both, and so has the curated world.
+
+- **Out of the bedroom** it starts as the hall of the house does, with the same two doors, painting, runner and
+  light in the same places (`houseHall` in `archetypes/house.ts`), so coming home shows what it was. Then it is
+  too long and turns where no house could, at least twice in three rooms. Each room of it has less than the one
+  before, until walls and boards are bare.
+- **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
+  back-of-house, at the level of the bedroom, and with no higher room beside it where the band has such a spot,
+  so no stair crosses the first sight of the dream.
+- **Home to the exit** it runs the other way, from bare walls back to the runner and the doors, its paper browned
+  with age (`finishes` of the `bedroom` zone). It steps aside once, then runs dead straight for more than two
+  rooms, the light of the exit at its far end.
+- **There is one way through**, and nothing else in it: it is of the `bedroom` zone, so no oddity, dressing,
+  statue, uneasy moment or sound of the dream reaches it. The doors on its walls are locked.
+- **Its door onto the dream** stands in the middle of the wall and is wider than the bedroom's (`dreamDoor`),
+  since rooms with round or thick inner walls leave no way through behind a narrower one, or one off to a side.
+
+The way out follows from the seed alone and lies on the band. The way home lies outside the band, over chunks
+the journey never uses. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
+from (`exitFrom`). `WorldLayout` answers for both before any other rule, and tells the builder which hallway a
+room is of, how far from home and where it crosses its edges (`ChunkInfo.hallway`). In the curated world they are
+the rooms of the `bedroom` zone in the plan (`plannedHallways`).
+
+`world/tests/hallways.test.ts` checks where they lie, and `construction/tests/homeHallways.test.ts` that they, and
+the rooms they open onto, can be walked.
+
 ## The exit and the house
 
-One chunk, most often at the far end of the journey, holds a glowing door marked EXIT (`archetypes/exit.ts`).
-Where it is depends on the seed and is kept in the save. From across the room its doorway is full of light. As you
+One chunk, most often at the far end of the journey, holds a glowing door marked EXIT (`archetypes/exit.ts`), at
+the end of the hallway home. Where it is depends on the seed and is kept in the save. From afar its doorway is full of light. As you
 come near, the light clears and your own bedroom lies beyond it, in daylight, whichever side you look from
 (`bedroomView.ts`, `materials/AGENTS.md` § The bedroom beyond the exit).
 

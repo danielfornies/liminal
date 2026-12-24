@@ -1886,7 +1886,7 @@ const tryOddities = (
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
-    const kept = record.archetype === 'exitDoor' || record.archetype === 'bedroom' || record.archetype === 'house';
+    const kept = record.archetype === 'exitDoor' || context.isHome;
     if (kept || (coordinates.x === 0 && coordinates.z === 0)) return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));

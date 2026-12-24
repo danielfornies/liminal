@@ -368,9 +368,10 @@ const checkOddity = (oddity: OddityId): void => {
 
 /** Every group of rooms checked, each named as its failures are. */
 const roomGroups: { title: string; check: () => void }[] = [
-    // The house stands only beyond the bedroom door, walled in but for it: house.test.ts checks it there.
+    // The house and the hallways stand only where the layout lays them: house.test.ts and homeHallways.test.ts
+    // check them there.
     ...roomsUnderTest
-        .filter((id) => id !== 'house')
+        .filter((id) => id !== 'house' && id !== 'homeHallway')
         .map((id) => ({ title: `archetype ${id}`, check: () => checkRooms(id, () => buildEach(samples(id))) })),
     ...roomsUnderTest
         .filter((id) => climbsIn(id, archetypes[id].zone))

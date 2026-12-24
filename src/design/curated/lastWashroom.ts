@@ -6,13 +6,17 @@ import type { Act } from '../../types/world';
  */
 export const lastWashroom: Act = {
     name: 'The Last Washroom',
-    note: 'Out of the hall of mirrors and back in the hotel for one small room: a lobby shut off by a wall, a washroom to walk through, its glass facing whoever comes in, and someone in it who is not in the room. The exit is beyond.',
+    note: 'Out of the hall of mirrors and back in the hotel for one small room: a lobby shut off by a wall, a washroom to walk through, its glass facing whoever comes in, and someone in it who is not in the room. Beyond it lies the hallway of home again, bare and browned with age, straight to the exit.',
     chunks: {
         '1,-6': { zone: 'hotel', archetype: 'hotelWashroom', variant: 0, elevation: 0, finish: 1, mood: 'eerie' },
-        '1,-7': { zone: 'palace', elevation: 0 },
+        '1,-7': { zone: 'bedroom', archetype: 'homeHallway', variant: 0, elevation: 0, finish: 1, mood: 'serene' },
+        '1,-8': { zone: 'bedroom', archetype: 'homeHallway', variant: 0, elevation: 0, finish: 1, mood: 'serene' },
+        '1,-9': { zone: 'bedroom', elevation: 0, finish: 1 },
     },
     edges: {
         'h:1:-5': { kind: 'door', start: 11.06, end: 12.95 },
-        'h:1:-6': { kind: 'door', start: 10.84, end: 12.55 },
+        'h:1:-6': { kind: 'door', start: 7.3, end: 8.7 },
+        'h:1:-7': 'open',
+        'h:1:-8': 'open',
     },
 };

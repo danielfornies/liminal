@@ -7,11 +7,15 @@ const bedroomMaterials = {
     wallUpper: 'bedroomWallpaper',
 } as const;
 
+/** The hallway home: the same paper, long past its best. */
+const wornMaterials = { ...bedroomMaterials, wallUpper: 'bedroomWallpaperWorn' } as const;
+
 const homeForm = { propEdgeRadius: 0.015, trim: 'timber' } as const;
 
 /**
  * The bedroom every game starts in: a low, quiet room before dawn, the only place in the world that is
- * somebody's home. It never grows anywhere else; the world holds it at the origin. `realBedroom` is the
+ * somebody's home. It never grows by the rules; the world holds it at the origin, and the hallways out of it
+ * and home to the exit are of it too (`design/hallways.ts`), the one home done out in its worn finish. `realBedroom` is the
  * same room as it really is, found on coming home through the exit: broad daylight, the lamp off, and
  * none of the dream's sounds in the distance. `house` is the rest of the home beyond its door, there only
  * once the player is home for real: the same light, birds outside the windows, and a front door out.
@@ -26,10 +30,11 @@ export const homeZones = {
         wainscotHeight: 0.12,
         form: homeForm,
         materials: bedroomMaterials,
+        finishes: [wornMaterials],
         edges: { wall: 1 },
         footsteps: 'wood',
         // Hushed: no hum, no wind, nothing stirring in the distance, only the player's own steps in a small room.
-        // The world's sounds start beyond its door.
+        // The world's sounds start beyond the door at the end of its hallway.
         soundscape: { beds: {}, reverb: 0.03, eventsPerMinute: 0 },
         atmosphere: {
             fog: { color: '#2b2a2c', densityPerMeter: 0.01 },

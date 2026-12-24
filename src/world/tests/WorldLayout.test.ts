@@ -161,30 +161,26 @@ describe('the exit', () => {
     test('each world has one, the same for the same seed, most often at the far end of its journey', () => {
         let atFarEnd = 0;
         for (const seed of seeds) {
-            const exit = new WorldLayout(seed, emptySave()).exit;
+            const { exit, save } = new WorldLayout(seed, emptySave());
             expect(exit).toEqual(new WorldLayout(seed, emptySave()).exit);
-            if (!exit) throw new Error('no exit');
+            if (!save.exitFrom) throw new Error('no hallway home');
             const plan = journeyPlan(seed);
-            const along = placeOf(plan, exit)?.along ?? 0;
+            const along = placeOf(plan, save.exitFrom)?.along ?? 0;
             expect(along).toBeGreaterThanOrEqual(journeyConfig.exit.elsewhereFrom * plan.length - 1);
             if (along >= plan.length - journeyConfig.exit.tipDepth - 1) atFarEnd++;
         }
         expect(atFarEnd / seeds.length).toBeGreaterThan(0.65);
     }, 360_000);
 
-    test('stands in its own room, open to every room of the journey beside it', () => {
+    test('stands at the end of the hallway home, walled off from everything else beside it', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const exit = layout.exit;
             if (!exit) throw new Error('no exit');
             expect(layout.chunk(exit).archetype).toBe('exitDoor');
-            const plan = journeyPlan(seed);
-            for (const side of sides) {
-                const beyond = placeOf(plan, neighborOf(exit, side));
-                const kind = layout.edgesOf(exit)[side].shape.kind;
-                if (beyond && beyond.deadEnd === undefined) expect(kind).not.toBe('wall');
-                if (!beyond) expect(kind).toBe('wall');
-            }
+            const ways = sides.filter((side) => layout.edgesOf(exit)[side].shape.kind !== 'wall');
+            expect(ways).toHaveLength(1);
+            expect(layout.chunk(neighborOf(exit, ways[0])).archetype).toBe('homeHallway');
         }
     }, 180_000);
 
@@ -220,7 +216,8 @@ describe('the exit', () => {
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
                     if (reached.has(chunkKey(neighbor)) || layout.edge(edgeKey(chunk, side)).kind === 'wall') continue;
-                    expect(placeOf(plan, neighbor), `seed ${seed}: ${chunkKey(neighbor)} lies outside`).toBeDefined();
+                    const isInside = placeOf(plan, neighbor) || layout.chunk(neighbor).zone === 'bedroom';
+                    expect(isInside, `seed ${seed}: ${chunkKey(neighbor)} lies outside`).toBeTruthy();
                     reached.add(chunkKey(neighbor));
                     queue.push(neighbor);
                 }

@@ -64,6 +64,12 @@ export type Soils = readonly (MaterialKey | undefined)[];
 /** Height of rolling ground at the chunk's corners, in metres: `[x0z0, x1z0, x0z1, x1z1]`. */
 export type CornerAmplitudes = [number, number, number, number];
 
+/**
+ * A room of a hallway of the player's home: whether the hallway `leads` out of the bedroom or home to the exit,
+ * how many rooms (`step`) it lies from its end at home, and where along each side it is walked into and out of.
+ */
+export type HallwayPart = { leads: 'out' | 'home'; step: number; mouths: { side: Side; along: number }[] };
+
 /** Everything a builder needs to know about the chunk it builds. */
 export type ChunkInfo = {
     coordinates: ChunkCoordinates;
@@ -89,6 +95,8 @@ export type ChunkInfo = {
      * something.
      */
     echo?: DreamEcho;
+    /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
+    hallway?: HallwayPart;
     /**
      * How far nature has turned here, from 0 to 1, in place of what the wing's strangeness and mood say (see
      * `design/overgrowth.ts`): a preview's.

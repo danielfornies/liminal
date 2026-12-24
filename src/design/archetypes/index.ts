@@ -59,6 +59,7 @@ import { ghostParkArchetypes } from './ghostPark';
 import { grandStepArchetypes } from './grandSteps';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
+import { homeHallwayArchetypes } from './homeHallway';
 import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
 import { hotelWellArchetypes } from './hotelWell';
@@ -221,6 +222,7 @@ export const archetypes = dressed({
     ...grandStepArchetypes,
     ...exitArchetypes,
     ...bedroomArchetypes,
+    ...homeHallwayArchetypes,
     ...houseArchetypes,
     ...cathedralArchetypes,
     ...celestialArchetypes,

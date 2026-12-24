@@ -88,11 +88,17 @@ const wearLayer = (shared: SharedUniforms, point: PlanePoint, meters: number, tu
  */
 export type Patches = { edge: Node<'float'>; meters: Node<'float'>; roughness: Node<'float'> };
 
-/** How far into a blotch of `patches` a surface at `point` lies, from 0 outside to 1 within. */
-const patchOf = (shared: SharedUniforms, point: PlanePoint, patches: Patches): Node<'float'> => {
+/** How far the blotches of a surface facing back along its axis lie from those of one facing forward, in repeats. */
+const turnedAwayShift = 0.23;
+
+/**
+ * How far into a blotch of `patches` a surface at `point` lies, from 0 outside to 1 within. `shift` moves them
+ * along, in repeats.
+ */
+const patchOf = (shared: SharedUniforms, point: PlanePoint, patches: Patches, shift: Node<'float'>): Node<'float'> => {
     const [first, second] = patchLayers.map(
         ({ across, turn, offset }) =>
-            shared.u_grain.sample(repeatOf(point, patches.meters.mul(across), turn).add(offset)).a,
+            shared.u_grain.sample(repeatOf(point, patches.meters.mul(across), turn).add(shift.add(offset))).a,
     );
     const field = first.add(second).mul(0.5).sub(grainCentre);
     return smoothstep(patches.edge.sub(patchSoftness), patches.edge.add(patchSoftness), field);
@@ -173,7 +179,14 @@ export const grainOn = (
         tint = tint.mul(scuffs.z.mul(strength).add(1));
         grained = grained.add(scuffs.w.mul(strength));
     }
-    const patch = patches ? patchOf(shared, point, patches).toVar() : null;
+    // Two walls that face each other lie on one plane, and would mirror each other's stains down a hallway.
+    const outward = select(
+        facing.x.greaterThan(max(facing.y, facing.z)),
+        objectNormal.x,
+        select(facing.y.greaterThan(facing.z), objectNormal.y, objectNormal.z),
+    );
+    const shift = select(outward.lessThan(0), turnedAwayShift, 0);
+    const patch = patches ? patchOf(shared, point, patches, shift).toVar() : null;
     if (patch && patches) grained = grained.add(patch.mul(patches.roughness));
 
     return {

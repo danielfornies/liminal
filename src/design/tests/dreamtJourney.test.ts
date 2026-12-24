@@ -24,7 +24,7 @@ const facing = (): Dreamer => ({
     lingering: 200,
 });
 
-/** The rooms reached from `from` through every edge but walls, within the journey's places. */
+/** The rooms reached from `from` through every edge but walls, within the journey's places and the hallway home. */
 const reachedFrom = (layout: WorldLayout, from: ChunkCoordinates): Set<string> => {
     const plan = journeyPlan(layout.seed);
     const reached = new Set([chunkKey(from)]);
@@ -32,8 +32,9 @@ const reachedFrom = (layout: WorldLayout, from: ChunkCoordinates): Set<string> =
     for (let chunk = queue.pop(); chunk; chunk = queue.pop()) {
         for (const side of sides) {
             const neighbor = neighborOf(chunk, side);
-            if (reached.has(chunkKey(neighbor)) || !plan.places.has(chunkKey(neighbor))) continue;
-            if (layout.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+            if (reached.has(chunkKey(neighbor)) || layout.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+            if (!plan.places.has(chunkKey(neighbor)) && layout.chunk(neighbor).zone !== 'bedroom') continue;
+
             reached.add(chunkKey(neighbor));
             queue.push(neighbor);
         }

@@ -1,4 +1,4 @@
-import type { ChunkCoordinates, Side } from '../types/world';
+import { type ChunkCoordinates, type Side, sides } from '../types/world';
 
 /** `"x,z"`, the key chunks are saved and looked up by. */
 export const chunkKey = ({ x, z }: ChunkCoordinates) => `${x},${z}`;
@@ -21,6 +21,10 @@ export const neighborOf = ({ x, z }: ChunkCoordinates, side: Side): ChunkCoordin
             return { x: x + 1, z };
     }
 };
+
+/** The side of `chunk` its neighbour `to` lies on. */
+export const sideToward = (chunk: ChunkCoordinates, to: ChunkCoordinates): Side =>
+    sides.find((side) => chunkKey(neighborOf(chunk, side)) === chunkKey(to)) ?? 'n';
 
 /**
  * The key of the edge on `side` of a chunk, shared by the chunk beyond it.

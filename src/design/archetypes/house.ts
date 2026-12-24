@@ -340,11 +340,23 @@ const furnishEntrance = (context: ChunkContext): void => {
     context.addDaylight(rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2), context.ceilingHeight);
 };
 
+/**
+ * What the hall from the bedroom door has on its walls and overhead, by how far down it lies: the hallway the
+ * dream begins in has it all in the same places (`homeHallway.ts`).
+ */
+export const houseHall = {
+    bathroomDoor: (openings.bath[0] + openings.bath[1]) / 2,
+    kitchenDoor: (openings.kitchen[0] + openings.kitchen[1]) / 2,
+    painting: { along: 13.7, subject: 'house' satisfies PaintingSubject, width: 0.7, bottom: 1.35 },
+    light: 12.9,
+} as const;
+
 /** The hall from the bedroom door, a runner down it. */
 const furnishHall = (context: ChunkContext): void => {
     context.mesh.box('bedroomRug', [4.15, 0, 10.2], [5.05, 0.01, 15.4], ['bottom']);
-    hangPainting(context, [faces.hallEast, 13.7], 3, { subject: 'house', echo: 1 }, 0.7, 1.35);
-    addFlushLight(context, [4.6, 12.9], 0);
+    const { along, subject, width, bottom } = houseHall.painting;
+    hangPainting(context, [faces.hallEast, along], 3, { subject, echo: 1 }, width, bottom);
+    addFlushLight(context, [4.6, houseHall.light], 0);
     const rect = rectOf(faces.hallWest + 0.1, faces.entranceSouth + 0.2, faces.hallEast - 0.1, faces.south - 0.3);
     context.addDaylight(rect, context.ceilingHeight);
 };

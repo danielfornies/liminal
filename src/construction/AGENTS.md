@@ -116,7 +116,7 @@ and no finer than detail 1, so it comes to 20,000 triangles or so at most.
   reachable from one another on foot, and its deepest and highest floors within reach.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
   `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
-  further; `house.test.ts` checks the house and the bedroom.
+  further; `house.test.ts` checks the house and the bedroom, and `homeHallways.test.ts` the hallways of home.
 - **A change to a few recipes builds only their rooms.** `pnpm test:affected` names the recipe files a
   change reaches in `ROOM_FILES` when it reaches nothing all rooms share. The suites that build every
   archetype then take theirs from `tests/roomsUnderTest.ts`, and the oddity checks wait for the full run.

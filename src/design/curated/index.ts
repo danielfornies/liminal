@@ -10,6 +10,6 @@ import { lastWashroom } from './lastWashroom';
 export const curatedWorld: WorldPlan = {
     name: 'First Draft',
     seed: 20261219,
-    exit: { x: 1, z: -7 },
+    exit: { x: 1, z: -9 },
     acts: { arrival, gildedRooms, lastWashroom },
 };

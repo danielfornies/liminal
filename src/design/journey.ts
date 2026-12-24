@@ -3,7 +3,7 @@ import { typedEntries, typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
-import { chunkKey, edgeKey, neighborOf } from '../world/chunkKeys';
+import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
@@ -69,6 +69,8 @@ type JourneyShape = {
     skyLines?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
+    /** Whether the hallway of the player's home runs from the bedroom to the first room, and from the last to the exit (`hallways.ts`). */
+    hallways?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -204,6 +206,19 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the seventh, a hallway of the player's own home before its first room and after its last. */
+    8: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        kindredBands: true,
+        hallways: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -226,8 +241,14 @@ export const laysKindredBands = (edition: JourneyEdition): boolean => {
     return shape.kindredBands === true;
 };
 
+/** Whether worlds planned by `edition` start and end in a hallway of the player's home. */
+export const laysHallways = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.hallways === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 7;
+export const latestJourney: JourneyEdition = 8;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -590,13 +611,7 @@ const growDeadEnds = (
         places.set(chunkKey(terminus), { along: sample.along, deadEnd: index, terminus: true });
         deadEnds.push({
             chunks,
-            entrance: edgeKey(
-                behind,
-                sides.find((side) => {
-                    const beyond = neighborOf(behind, side);
-                    return beyond.x === first.x && beyond.z === first.z;
-                }) ?? 'n',
-            ),
+            entrance: edgeKey(behind, sideToward(behind, first)),
             from: behind,
             terminus,
             glimpse: random.chance(glimpseChance),

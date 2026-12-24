@@ -58,6 +58,14 @@ export const homeMaterials = {
         patches: { cover: 0.05, meters: 0.8, amount: 0.6, color: '#856b3d' },
         repeatMeters: [1.1, 1.1],
     },
+    /** The same paper in the hallway home, which nobody has aired in years: browned and damp in broad patches. */
+    bedroomWallpaperWorn: {
+        kind: 'standard',
+        textures: textures.bedroomWallpaper,
+        color: '#d6c6a6',
+        patches: { cover: 0.4, meters: 1.3, amount: 0.75, color: '#6b5530' },
+        repeatMeters: [1.1, 1.1],
+    },
     bedroomCeiling: { kind: 'standard', textures: textures.bedroomCeiling, repeatMeters: [3, 3] },
     bedroomRug: { kind: 'standard', textures: textures.bedroomRug, repeatMeters: [1.4, 1.4] },
     quilt: plain('#6f8197', 0.92),

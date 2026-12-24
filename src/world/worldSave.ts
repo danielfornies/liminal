@@ -57,6 +57,11 @@ export type WorldSave = {
     /** The chunk holding the way out, chosen the first time the world is played. */
     exit?: ChunkCoordinates;
     /**
+     * The last room of the dream, where the hallway to the exit opens (`design/hallways.ts`): the hallway runs
+     * straight from it to the exit. Worlds whose exit stands in a room of its own have none.
+     */
+    exitFrom?: ChunkCoordinates;
+    /**
      * The edition of the journey rules the exit was chosen by (see `journeyEditions`): the world is a band
      * of places walled off from what lies beyond, as long as that edition lays it. Worlds whose exit was
      * chosen before there were journeys have none, and no bounds.
@@ -410,6 +415,7 @@ export const parseSave = (value: unknown): WorldSave => {
         edges: validEntries(value.edges, isEdgeShape),
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
+        exitFrom: parseCoordinates(value.exitFrom),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
         stretches: parseStretches(value.stretches),

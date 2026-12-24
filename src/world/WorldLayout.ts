@@ -19,6 +19,17 @@ import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
+import { firstRooms } from '../design/firstRooms';
+import {
+    type Hallway,
+    type HallwayMouth,
+    hallwayBetween,
+    hallwayConfig,
+    hallwayHome,
+    hallwayOut,
+    mouthsOf,
+    plannedHallways,
+} from '../design/hallways';
 import {
     endsInWonder,
     familyOddsAt,
@@ -31,6 +42,7 @@ import {
     journeyEditions,
     journeyPlan,
     latestJourney,
+    laysHallways,
     laysSkyLines,
     nextStretch,
     placeOf,
@@ -202,6 +214,12 @@ const alikeOdds = (
     return Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(room)));
 };
 
+/** The hallways of a world: the rooms they run through and where they cross each edge, by key. */
+type LaidHallways = {
+    rooms: Map<string, { hallway: Hallway; step: number }>;
+    mouths: Map<string, HallwayMouth>;
+};
+
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the curated
@@ -234,7 +252,12 @@ export class WorldLayout {
     private readonly plan?: Pick<WorldPlan, 'exit'> & {
         chunks: Record<string, PlannedChunk>;
         edges: Record<string, EdgeKind | EdgeShape>;
+        hallways: Hallway[];
     };
+    /** The hallway out of the bedroom, worked out once: null where the world has none. */
+    private wayOut?: Hallway | null;
+    /** The hallways as last laid, and the exit and the room its hallway opened from then. */
+    private laid?: Pick<WorldSave, 'exit' | 'exitFrom'> & { hallways: LaidHallways };
 
     /** @param plan The plan the curated world is laid by: the game's own, or another in tests. */
     constructor(
@@ -250,7 +273,8 @@ export class WorldLayout {
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
         if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
-            this.plan = { exit: plan.exit, chunks: roomsOf(plan), edges: plannedEdgesOf(plan) };
+            const [chunks, edges] = [roomsOf(plan), plannedEdgesOf(plan)];
+            this.plan = { exit: plan.exit, chunks, edges, hallways: plannedHallways(plan.exit, chunks, edges) };
             this.adoptPlan(planVersion(plan));
         }
         this.discovered = new Set(save.discovered);
@@ -293,6 +317,72 @@ export class WorldLayout {
         if (this.overrides.zone || this.overrides.archetype || this.plan) return undefined;
         if (this.save.exit && !this.save.journey) return undefined;
         return journeyPlan(this.seed);
+    }
+
+    /** The hallway from the bedroom to the first room of the dream, where the world has one. */
+    private get hallwayOut(): Hallway | undefined {
+        if (this.plan) return this.plan.hallways.find(({ leads }) => leads === 'out');
+        if (this.wayOut === undefined) {
+            const plan = this.journey;
+            this.wayOut = (plan && laysHallways(plan.edition) && hallwayOut(this.seed, plan)) || null;
+        }
+        return this.wayOut ?? undefined;
+    }
+
+    /** The hallways of the world as they stand: the one to the exit only once the exit is chosen. */
+    private get hallways(): LaidHallways {
+        const { exit, exitFrom } = this.save;
+        if (this.laid && this.laid.exit === exit && this.laid.exitFrom === exitFrom) return this.laid.hallways;
+
+        const home = exit && exitFrom && !this.plan ? hallwayBetween(exitFrom, exit) : undefined;
+        const out = this.hallwayOut;
+        const standing = this.plan ? this.plan.hallways : [out, home].filter((hallway) => hallway !== undefined);
+        const hallways: LaidHallways = {
+            rooms: new Map(
+                standing.flatMap((hallway) =>
+                    hallway.rooms.map((room, step) => [chunkKey(room), { hallway, step }] as const),
+                ),
+            ),
+            mouths: new Map(
+                standing.flatMap((hallway) => mouthsOf(this.seed, hallway).map((mouth) => [mouth.key, mouth] as const)),
+            ),
+        };
+        this.laid = { exit, exitFrom, hallways };
+        return hallways;
+    }
+
+    /** The hallway a chunk is a room of, and how many rooms from its end at home it lies. */
+    private hallwayAt(coordinates: ChunkCoordinates): { hallway: Hallway; step: number } | undefined {
+        if (this.overrides.zone || this.overrides.archetype) return undefined;
+
+        return this.hallways.rooms.get(chunkKey(coordinates));
+    }
+
+    /**
+     * An edge of a hallway: where the hallway crosses it, or else a wall. Undefined for any other edge, and for one
+     * whose whole shape the curated world's plan gives.
+     */
+    private hallwayEdge(key: string): EdgeShape | undefined {
+        if (this.overrides.zone || this.overrides.archetype || typeof this.plan?.edges[key] === 'object')
+            return undefined;
+
+        const { rooms, mouths } = this.hallways;
+        const mouth = mouths.get(key);
+        if (!mouth) return chunksOfEdge(key).some((chunk) => rooms.has(chunkKey(chunk))) ? { kind: 'wall' } : undefined;
+        if (mouth.kind === 'open') return { kind: 'open' };
+
+        const half = hallwayConfig.dreamDoor.width / 2;
+        return {
+            kind: 'door',
+            start: toCentimetres(mouth.along - half),
+            end: toCentimetres(mouth.along + half),
+        };
+    }
+
+    /** Whether a chunk is the first room of the dream, where the hallway out of the bedroom ends. */
+    private isLanding(coordinates: ChunkCoordinates): boolean {
+        const beyond = this.plan ? undefined : this.hallwayOut?.beyond;
+        return !!beyond && beyond.x === coordinates.x && beyond.z === coordinates.z;
     }
 
     /**
@@ -410,6 +500,8 @@ export class WorldLayout {
         }
         const plan = this.journey;
         if (!plan) return false;
+        const hallway = this.hallwayEdge(key);
+        if (hallway) return hallway.kind === 'wall';
         const [a, b] = chunksOfEdge(key).map((chunk) => placeOf(plan, chunk));
         if (!a && !b) return false;
         if (!a || !b) return true;
@@ -559,6 +651,9 @@ export class WorldLayout {
         const place = journey && placeOf(journey, coordinates);
         const kept = record?.onward;
         if (kept && this.edge(edgeKey(coordinates, kept)).kind !== 'wall') return kept;
+        if (this.hallwayAt(coordinates)?.hallway.leads === 'home')
+            return this.wayTo(coordinates, (chunk) => this.isExit(chunk));
+
         if (!place || place.deadEnd !== undefined) return undefined;
 
         // Rooms along the same stretch make for the same line across the band, so no two point at each other.
@@ -569,7 +664,9 @@ export class WorldLayout {
             return reached && reached.deadEnd === undefined ? reached.along : Number.NEGATIVE_INFINITY;
         };
         const isPast = (chunk: ChunkCoordinates) => alongOf(chunk) >= line;
-        const isNear = !isPast(exit);
+        // The way to the exit leaves the band by the room its hallway opens from.
+        const last = this.save.exitFrom ?? exit;
+        const isNear = !isPast(last);
         // A pocket past the line whose only way on runs back over it leads nowhere: two rooms would point at
         // each other across it.
         const pocketed = new Set<string>();
@@ -577,7 +674,7 @@ export class WorldLayout {
             if (pocketed.has(chunkKey(chunk))) return false;
 
             const beyond = this.roomsWithin(chunk, (each) => alongOf(each) >= line - least);
-            if (beyond.some((each) => this.isExit(each) || alongOf(each) >= line + every)) return true;
+            if (beyond.some((each) => chunkKey(each) === chunkKey(last) || alongOf(each) >= line + every)) return true;
 
             for (const each of beyond) pocketed.add(chunkKey(each));
             return false;
@@ -686,8 +783,27 @@ export class WorldLayout {
             ...((record.archetype === 'house' || record.zone === 'realBedroom') && this.save.echo
                 ? { echo: this.save.echo }
                 : {}),
+            ...this.hallwayInfo(coordinates),
             ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
+    }
+
+    /** What the builder of a room of a hallway needs besides: which hallway it is, and where it crosses its edges. */
+    private hallwayInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'hallway'> {
+        const at = this.hallwayAt(coordinates);
+        if (!at) return {};
+
+        const crossed = (side: Side): number | undefined => {
+            const key = edgeKey(coordinates, side);
+            const shape = this.edge(key);
+            if (shape.kind === 'door' || shape.kind === 'wide') return (shape.start + shape.end) / 2;
+            return shape.kind === 'open' ? this.hallways.mouths.get(key)?.along : undefined;
+        };
+        const mouths = sides.flatMap((side) => {
+            const along = crossed(side);
+            return along === undefined ? [] : [{ side, along }];
+        });
+        return { hallway: { leads: at.hallway.leads, step: at.step, mouths } };
     }
 
     /** World height of a chunk's floor plane: as saved (0 for chunks saved before levels), or by the rules. */
@@ -705,7 +821,9 @@ export class WorldLayout {
         if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
         if (this.overrides.zone) return this.overrides.zone;
 
-        return this.planned(coordinates)?.zone ?? this.ruledZone(coordinates);
+        return (
+            this.planned(coordinates)?.zone ?? (this.hallwayAt(coordinates) ? 'bedroom' : this.ruledZone(coordinates))
+        );
     }
 
     /** What the fixed chunks, or the curated world's plan, pin of a chunk, if either holds it. */
@@ -717,12 +835,19 @@ export class WorldLayout {
     /**
      * The zone the rules give a chunk: its district's. A dead end is one wing of the theme of the room
      * behind its door, so it is walked on one floor, or on the open ground, to its end; and its last room
-     * may be a glimpse of a theme ahead.
+     * may be a glimpse of a theme ahead. The first room of the dream is never back-of-house, but of the
+     * commonest theme the dream starts with.
      */
     private ruledZone(coordinates: ChunkCoordinates): ZoneId {
         const plan = this.journey;
         const index = plan && placeOf(plan, coordinates)?.deadEnd;
-        if (!plan || index === undefined) return proceduralZone(this.seed, coordinates);
+        if (!plan || index === undefined) {
+            const own = proceduralZone(this.seed, coordinates);
+            if (!plan || own !== transitionConfig.buffer || !this.isLanding(coordinates)) return own;
+
+            const [[commonest]] = typedEntries(plan.stretches[0].zones).sort(([, a = 0], [, b = 0]) => b - a);
+            return commonest;
+        }
         const zone = proceduralZone(this.seed, plan.deadEnds[index].chunks[0]);
         return glimpseZone(this.seed, coordinates, zone);
     }
@@ -1086,6 +1211,13 @@ export class WorldLayout {
         span: Span,
         kept?: ChunkCoordinates,
     ): ChunkCoordinates {
+        const { exitFrom } = this.save;
+        if (kept && exitFrom && (reached.has(chunkKey(exitFrom)) || span.most < plan.length)) return kept;
+        if (laysHallways(plan.edition) && (!kept || exitFrom)) {
+            const home = this.chooseHallwayHome(plan, reached, onBand);
+            this.save.exitFrom = home?.beyond;
+            if (home) return home.rooms[0];
+        }
         const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const opensOnto = (candidate: ChunkCoordinates) =>
             sides.some(
@@ -1122,6 +1254,37 @@ export class WorldLayout {
         }
         delete this.save.exit;
         return candidates[0] ?? neighborOf(origin, bedroomConfig.door.side);
+    }
+
+    /**
+     * The hallway to the exit, straight out of the band from one of the rooms `reached`: most often at the far
+     * end, otherwise anywhere in the later part of the band. It crosses nothing of the world, nor anything decided,
+     * and leaves the open sky over the clouds alone where it can. Undefined where no room has space beside it.
+     */
+    private chooseHallwayHome(
+        plan: JourneyPlan,
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+    ): Hallway | undefined {
+        const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
+        const random = new SeededRandom(hash(this.seed, 'exit'));
+        const along = (chunk: ChunkCoordinates) => onBand(chunk)?.along ?? 0;
+        const free = (chunk: ChunkCoordinates) => !placeOf(plan, chunk) && !this.isCommitted(chunk);
+        const hallways = [...reached.values()]
+            .filter((chunk) => onBand(chunk) && !this.isCommitted(chunk) && !this.hallwayAt(chunk))
+            .flatMap((chunk) =>
+                sides
+                    .filter((side) => !(edgeKey(chunk, side) in this.save.edges))
+                    .map((side) => hallwayHome(chunk, side)),
+            )
+            .filter(({ rooms, beyond }) => along(beyond) >= elsewhereFrom * plan.length && rooms.every(free));
+        const tip = Math.max(...[...reached.values()].map(along));
+        const isTip = ({ beyond }: Hallway) => along(beyond) >= tip - tipDepth;
+        const farEnd = hallways.filter(isTip);
+        const elsewhere = hallways.filter((hallway) => !isTip(hallway));
+        const pool = (random.chance(farEndOdds) && farEnd.length) || !elsewhere.length ? farEnd : elsewhere;
+        const grounded = pool.filter(({ beyond }) => !isSkyway(this.zoneOf(beyond)));
+        return pool.length ? random.pick(grounded.length ? grounded : pool) : undefined;
     }
 
     /**
@@ -1204,7 +1367,7 @@ export class WorldLayout {
         const rooms = new Map([...reached].filter(([, chunk]) => onBand(chunk)));
         const along = (key: string) => onBand(rooms.get(key) as ChunkCoordinates)?.along ?? 0;
         const doorsFrom = new Set(plan.deadEnds.map(({ from }) => chunkKey(from)));
-        const ends = new Set([chunkKey(exit), chunkKey(bedroomConfig.chunk)]);
+        const ends = new Set([exit, this.save.exitFrom ?? exit, bedroomConfig.chunk].map(chunkKey));
         const isFixed = (key: string) =>
             ends.has(key) ||
             isSkyway(this.zoneOf(rooms.get(key) as ChunkCoordinates)) ||
@@ -1423,9 +1586,15 @@ export class WorldLayout {
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
 
         const planned = overrides.zone ? undefined : this.plan?.chunks[chunkKey(coordinates)];
+        const hallwayRoom = planned ? undefined : this.hallwayRoom(coordinates);
+        if (hallwayRoom) return hallwayRoom;
+
         const zone = overrides.zone ?? planned?.zone ?? this.ruledZone(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
-        if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0, elevation };
+        const finish = planned?.finish ?? this.ruledFinish(coordinates, zone);
+        const finished = finish ? { finish } : {};
+        if (this.isExit(coordinates))
+            return { zone, archetype: 'exitDoor', variant: 0, elevation, ...(planned ? finished : {}) };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
@@ -1435,25 +1604,61 @@ export class WorldLayout {
         const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
-        const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
         const dreamt = !(overrides.zone || overrides.mood || planned);
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
         const met = suitedOdds === roomOdds ? ruled : this.metRoom(coordinates, zone, suitedOdds, ruled, ruledWing);
-        const archetype = dreamt ? this.dreamtRoom(coordinates, zone, suitedOdds, met, wing) : ruled;
+        const archetype =
+            (dreamt && this.firstRoom(coordinates, zone, elevation)) ||
+            (dreamt ? this.dreamtRoom(coordinates, zone, suitedOdds, met, wing) : ruled);
         const record: ChunkRecord = {
             zone,
             archetype,
             variant: planned?.variant ?? 0,
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
-            ...(finish ? { finish } : {}),
+            ...finished,
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
         return this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
+    }
+
+    /** A room of the hallways the rules lay, the exit's own among them. Undefined for any other. */
+    private hallwayRoom(coordinates: ChunkCoordinates): ChunkRecord | undefined {
+        if (!this.hallwayAt(coordinates)) return undefined;
+
+        const zone = 'bedroom';
+        const finish = this.ruledFinish(coordinates, zone);
+        return {
+            zone,
+            archetype: this.isExit(coordinates) ? 'exitDoor' : 'homeHallway',
+            variant: 0,
+            elevation: this.proceduralElevation(coordinates, zone),
+            ...(finish ? { finish } : {}),
+            mood: this.overrides.mood ?? 'serene',
+        };
+    }
+
+    /** The finish the rules give a chunk: its wing's, but the hallway home is always worn, and the way out never. */
+    private ruledFinish(coordinates: ChunkCoordinates, zone: ZoneId): number {
+        const at = this.hallwayAt(coordinates);
+        if (at) return at.hallway.leads === 'home' ? 1 : 0;
+        return finishOf(this.seed, coordinates, zone);
+    }
+
+    /**
+     * The room the hallway out of the bedroom ends in: one of the large ones of its place (`firstRooms`), where
+     * those are named and a custom dream asks for no other. Undefined for any other room.
+     */
+    private firstRoom(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number): ArchetypeId | undefined {
+        if (!this.isLanding(coordinates) || askedArchetype(this.seed, coordinates, zone)) return undefined;
+
+        const climbs = this.liesBelowNeighbor(coordinates, elevation);
+        const rooms = (firstRooms[zone] ?? []).filter((id) => !climbs || climbsIn(id, zone));
+        return rooms.length ? new SeededRandom(hash(this.seed, 'first room')).pick(rooms) : undefined;
     }
 
     /**
@@ -1658,7 +1863,14 @@ export class WorldLayout {
         if (this.overrides.archetype && !isLand(zone)) return 0;
         const pinned = this.planned(coordinates)?.elevation;
         if (pinned !== undefined) return pinned;
+        const hallway = this.hallwayAt(coordinates)?.hallway;
+        if (hallway)
+            return hallway.leads === 'out'
+                ? 0
+                : this.levelMeeting(hallway.beyond, hallway.rooms[hallway.rooms.length - 1]);
         if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
+        // The first room of the dream is walked into on the level.
+        if (this.isLanding(coordinates)) return 0;
         const level =
             this.deadEndLevel(coordinates) ??
             this.withinReachOfLand(
@@ -1891,8 +2103,8 @@ export class WorldLayout {
     }
 
     private proceduralEdge(key: string): EdgeShape {
-        const bedroom = this.bedroomEdge(key);
-        if (bedroom) return bedroom;
+        const home = this.bedroomEdge(key) ?? this.hallwayEdge(key);
+        if (home) return home;
 
         if (this.sealed(key)) return { kind: 'wall' };
         const [a, b] = chunksOfEdge(key);
