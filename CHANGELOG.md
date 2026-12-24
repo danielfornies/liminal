@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 24 December 2026, 02:58
+
+- Every kind of place now has statues of its own. They are hooded in the cathedral, winged among the graves, rooted in the forest, worn smooth in the desert, half free of their stone in the canyons and built of cubes in the arcade.
+- The people they show belong there too: divers by the night pools, porters in the hotel, jointed lay figures in the furniture store, crash-test dummies in the car park and clowns at the night fair.
+- Out of doors, moss lies on the statues of the forest and the abandoned park, and snow on those of the winter.
+
 ## 24 December 2026, 02:54
 
 - The rain-soaked city under the neon is built anew. Streets are stacked three storeys deep, with shops along walkways over shops, stairs between them, and bridges crossing at every height, some of them slantwise.
