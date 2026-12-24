@@ -40,7 +40,7 @@ const seaShingle = {
     textures: shingle.textures,
     repeatMeters: shingle.meters,
     patches: { cover: 0.2, meters: 1.1, amount: 0.45, color: '#3c4038', roughness: -0.15 },
-    footstep: 'sand',
+    footstep: 'gravel',
 } satisfies StandardSpec;
 const seaRipples = {
     kind: 'standard',

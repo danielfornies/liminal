@@ -74,7 +74,7 @@ export const infernalMaterials = {
         ...textures.floor,
         patches: { cover: 0.06, meters: 1, amount: 0.55, color: '#3a1408' },
         normalScale: 1.5,
-        footstep: 'gravel',
+        footstep: 'concrete',
     },
     hellAsh: { kind: 'standard', ...textures.ash, footstep: 'gravel' },
     /** Iron gone black and scaled in the heat. */

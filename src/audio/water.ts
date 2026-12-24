@@ -216,29 +216,14 @@ const wetSole = (context: AudioContext, output: Output, noise: NoiseBank, step: 
     }
 };
 
-/** Water lying on the floor thrown aside by the foot: a splat, spray, and droplets falling back into it. */
-const puddleSplash = (context: AudioContext, output: Output, noise: NoiseBank, step: WetStep, at: number) => {
+/** Droplets thrown up by a foot in a puddle falling back into it. */
+const puddleDrops = (context: AudioContext, output: Output, step: WetStep, at: number) => {
     const { intensity, pan } = step;
-    const splat = step.puddle * step.level * (0.4 + 0.8 * intensity);
-    rush(
-        context,
-        output,
-        noise,
-        { at, seconds: 0.12 + 0.08 * intensity, attack: 0.003, from: 2000, to: 500, q: 0.6, level: 0.18 * splat },
-        { reverb: 0.8, pan },
-    );
-    const spraySeconds = 0.08 + 0.1 * intensity;
-    const spray = filter(context, 'highpass', 2600);
-    const level = envelope(context, at + 0.006, 0.005, spraySeconds, 0.1 * splat);
-    noiseAt(context, noise.white, at + 0.006, spraySeconds)
-        .connect(spray)
-        .connect(gurgle(context, at + 0.006, spraySeconds, 60))
-        .connect(level);
-    output(level, 0.6, pan);
+    const thrown = step.puddle * step.level * (0.4 + 0.8 * intensity);
     for (let i = 0; i < Math.round(2 + 3 * intensity); i++) {
         bubble(context, output, at + 0.04 + Math.random() ** 1.5 * 0.3, {
             frequency: between(1200, 3200),
-            level: between(0.01, 0.03) * splat,
+            level: between(0.01, 0.03) * thrown,
             pan: pan + between(-0.3, 0.3),
             reverb: 1.1,
         });
@@ -247,7 +232,7 @@ const puddleSplash = (context: AudioContext, output: Output, noise: NoiseBank, s
 
 /**
  * What a wet foot adds to a step: the wet sole meeting the ground (see `wetSole`), drops shed by the foot
- * ticking on the floor around it as it lifts, and in a puddle the water there splashing aside.
+ * ticking on the floor around it as it lifts, and in a puddle the drops it throws up.
  */
 export const wetStep = (context: AudioContext, output: Output, noise: NoiseBank, step: WetStep): void => {
     const at = context.currentTime + step.delay;
@@ -263,7 +248,7 @@ export const wetStep = (context: AudioContext, output: Output, noise: NoiseBank,
             delay: step.delay + step.lift + Math.random() * 0.35,
         });
     }
-    if (step.puddle > 0) puddleSplash(context, output, noise, step, at);
+    if (step.puddle > 0) puddleDrops(context, output, step, at);
 };
 
 /** Something breaking into the water with `strength` from about 0.3 to 1.5: a crash, a deep gulp, spray falling back. */

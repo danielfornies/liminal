@@ -1,22 +1,43 @@
-/** How long the body can run without stopping, and how long it then needs, walking, to get its breath back. */
-export const staminaLimits = { runSeconds: 10, recoverSeconds: 5 } as const;
+import { clamp, dampFactor, lerp } from '../shared/math';
+
+/** What the body does with its legs: a crouched walk is a walk, and sitting is standing still. */
+export type Effort = 'running' | 'walking' | 'still';
+
+/** How long the body can run, and how it gets its strength back. */
+export const staminaConfig = {
+    /** Seconds of running from fresh until the body can go no further. */
+    runSeconds: 22,
+    /** With less than this share of its strength left the body tires, and runs slower and slower. */
+    tiresBelow: 0.5,
+    /** Spent, it stands for this many seconds before it can take another step. */
+    spentSeconds: 4,
+    /** Seconds from spent to fresh, walking or standing still. */
+    recoverSeconds: { walking: 60, still: 25 },
+    /** Nothing comes back in the first seconds after a run, so running in bursts is no rest. */
+    settleSeconds: 1.5,
+} as const;
 
 /**
- * How out of breath the body feels: as winded as it gets when it has caught its breath, and the seconds it
- * then takes to settle from fully winded to calm.
+ * How the breath follows: out of a run it eases to this share of what the strength lacks, and how quickly, a
+ * second, since the breath settles sooner than the legs.
  */
-const breathing = { caught: 0.6, settleSeconds: 8 } as const;
-
-/** Hurt, the body runs for a shorter while, takes longer to get its breath back, and never breathes quite calmly. */
-export const hurtLimits = { runSeconds: 3, recoverSeconds: 8, breath: 0.35, healsOver: 15 } as const;
+const breathing = { atRest: 0.75, easing: 0.35 } as const;
 
 /**
- * Breath for running: after running too long without a break the body is winded, and walks however the
- * player asks to run until it has caught its breath.
+ * Hurt, the body spends its strength so many times as fast, gets it back at only a share of its pace, and never
+ * breathes quite calmly. It heals over its last seconds.
+ */
+export const hurtConfig = { spending: 5, recovering: 0.5, breath: 0.35, healsOver: 15 } as const;
+
+/**
+ * The strength to run. Running spends it, whether in one go or in bursts, and only walking and, sooner, standing
+ * still bring it back. Tired, the body runs slower; spent, it stops where it is until it has caught its breath.
  */
 export class Stamina {
-    private runningFor = 0;
-    private recovering = 0;
+    /** The strength left, from 1 (fresh) to 0. */
+    private strength = 1;
+    private stoppedFor = 0;
+    private sinceRun: number = staminaConfig.settleSeconds;
     private breath = 0;
     /** Seconds until the body is whole again. */
     private hurtFor = 0;
@@ -28,45 +49,45 @@ export class Stamina {
 
     /** How hurt the body is, from 0 to 1: it heals at the last. */
     get hurting(): number {
-        return Math.min(1, this.hurtFor / hurtLimits.healsOver);
+        return Math.min(1, this.hurtFor / hurtConfig.healsOver);
     }
 
-    /** Whether the body is out of breath and cannot run. */
-    get winded(): boolean {
-        return this.recovering > 0;
+    /** Whether the body has run itself out and can only stand and breathe. */
+    get spent(): boolean {
+        return this.stoppedFor > 0;
     }
 
-    /** Seconds of running so far without a break. */
-    get runningSeconds(): number {
-        return this.runningFor;
+    /** How fast the body can still run, from 1 (as fast as it ever does) down to 0 (hardly faster than it walks). */
+    get vigour(): number {
+        return clamp(this.strength / staminaConfig.tiresBelow, 0, 1);
     }
 
-    /**
-     * How out of breath the body is, from 0 to 1: it builds over a run, is 1 the moment the body is winded,
-     * eases while it catches its breath and settles after.
-     */
+    /** How out of breath the body is, from 0 to 1: it builds over a run and eases after, sooner than the strength returns. */
     get breathlessness(): number {
         return this.breath;
     }
 
-    /** Counts `deltaSeconds` of running, or of not running, which breaks the run. */
-    update(running: boolean, deltaSeconds: number): void {
-        const { runSeconds, recoverSeconds } = this.hurtFor > 0 ? hurtLimits : staminaLimits;
+    /** Spends or restores strength over `deltaSeconds` of `effort`; a spent body stands still whatever it is asked. */
+    update(effort: Effort, deltaSeconds: number): void {
+        const { runSeconds, spentSeconds, recoverSeconds, settleSeconds } = staminaConfig;
+        const { hurting } = this;
         this.hurtFor = Math.max(0, this.hurtFor - deltaSeconds);
-        const calm = hurtLimits.breath * this.hurting;
-        if (this.recovering > 0) {
-            this.recovering = Math.max(0, this.recovering - deltaSeconds);
-            this.breath = breathing.caught + (1 - breathing.caught) * (this.recovering / recoverSeconds);
+        const lacking = () => 1 - this.strength;
+        if (effort === 'running' && !this.spent) {
+            this.sinceRun = 0;
+            const spending = lerp(1, hurtConfig.spending, hurting);
+            this.strength = Math.max(0, this.strength - (spending * deltaSeconds) / runSeconds);
+            this.breath = Math.max(this.breath, lacking());
+            if (this.strength === 0) this.stoppedFor = spentSeconds;
             return;
         }
-        this.runningFor = running ? this.runningFor + deltaSeconds : 0;
-        this.breath = running
-            ? Math.max(this.breath, this.runningFor / runSeconds)
-            : Math.max(calm, this.breath - deltaSeconds / breathing.settleSeconds);
-        if (this.runningFor > runSeconds) {
-            this.runningFor = 0;
-            this.recovering = recoverSeconds;
-            this.breath = 1;
-        }
+        this.sinceRun += deltaSeconds;
+        const resting = this.spent || effort === 'still' ? 'still' : 'walking';
+        const recovering = lerp(1, hurtConfig.recovering, hurting);
+        if (this.spent || this.sinceRun > settleSeconds)
+            this.strength = Math.min(1, this.strength + (recovering * deltaSeconds) / recoverSeconds[resting]);
+        this.stoppedFor = Math.max(0, this.stoppedFor - deltaSeconds);
+        const calm = Math.max(breathing.atRest * lacking(), hurtConfig.breath * hurting);
+        this.breath = lerp(this.breath, calm, dampFactor(breathing.easing, deltaSeconds));
     }
 }

@@ -1811,7 +1811,7 @@ export class App {
         else if (this.movementReleased && repose.settled) this.getUp();
         repose.advance(deltaSeconds);
         // Sitting or lying back, the body gets its breath back.
-        this.player.stamina.update(false, deltaSeconds);
+        this.player.stamina.update('still', deltaSeconds);
         if (!repose.done) {
             this.showEye(repose.pose);
             return;

@@ -12,8 +12,8 @@ import { insistenceOf } from './knocking';
  * they feel, so the same world walked the same way is the same dream.
  */
 export const dreamerConfig = {
-    /** Faster than this, in metres a second, the dreamer is running: a walk is 1.55, a run 2.2. */
-    rushingSpeed: 1.85,
+    /** Faster than this, in metres a second, the dreamer is running: a walk is 1.45, a run 2.05, a tired one 1.65. */
+    rushingSpeed: 1.55,
     /** Slower than this, or sitting, they linger. */
     lingeringSpeed: 0.3,
     /**

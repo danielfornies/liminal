@@ -193,7 +193,7 @@ export const sprawlMaterials = {
         ...textures.sewerCobble,
         reflection: { intensity: 0.7 },
         normalScale: 1.3,
-        footstep: 'gravel',
+        footstep: 'concrete',
     },
     sewerSlab: {
         kind: 'standard',

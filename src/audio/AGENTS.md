@@ -100,9 +100,16 @@ stands in.
 
 ## The player's body
 
-Each step is a recorded step on that kind of floor (`footsteps.ts`), a different take from the last:
+Each step is a recorded step on that kind of floor (`footsteps.ts`), none of the half of its takes heard most
+lately:
 
-- a harder step is louder, brighter and a little quicker, and a creeping one soft and dull (`stepTouch`);
+- a harder step is louder, brighter, heavier and a little quicker (`stepTouch`). A walking foot rolls from heel
+  to toe, a running one lands in one thump (`landing`), and a creeping one is set down soft and dull;
+- **one walker walks each floor.** A set's takes all come from one recording and sound alike, their heels at
+  the same moment, or the walk stumbles and seems to change its shoes;
+- the feet follow the body (`PlayerController`): a wall stops them, a foot in the air is set down when the
+  player stops, and a step lands harder going down than climbing;
+- a puddle splashes with a wading foot's recorded splash, small and quick (`puddleSplash`);
 - each foot is heard a little to its own side, the left to the left (`side`);
 - a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
 - someone else's echoing step plays lower and further off, more of it heard through the hall;
@@ -110,19 +117,22 @@ Each step is a recorded step on that kind of floor (`footsteps.ts`), a different
   crossfading by depth (`wadingVoice`), over the made bubbles, spray and water pouring off (`wadeStep`).
 
 The breathing follows how out of breath the body is (`breathlessness` in `player/Stamina.ts`). It builds
-over a run, is full the moment the body is winded and eases while it catches its breath, sitting or walking:
+over a run, is full the moment the body is spent and eases once it stops running. **It is all that tells the
+player how tired they are**, with their pace and a stoop when spent: nothing on screen does.
 
 - it is heard only once a run begins to tell, as slow deep breaths;
-- it quickens into panting as the run goes on, gasping when winded;
+- it quickens into panting as the run goes on, gasping when spent;
 - it is held with the head under water.
 
 How loud each floor is and how much reaches the hall is in `footstepVoices`, and the breathing's levels,
 pace and brightness in `breathingVoice`. **The step levels are set by ear**, and were turned down once for
-being too loud: change them only after someone has listened. The recordings are CC0 from Freesound, credited in
+being too loud: change them only after someone has listened. A set cut from another recording is given the
+level that keeps its floor as loud to the ear (A-weighted) as before. The recordings are CC0 from Freesound, credited in
 `public/sounds/player/CREDITS.md`. `scripts/sounds/import.ts` cuts them:
 
 1. It downloads each source once and finds each step or breath in the stretch used.
-2. It keeps the clearest takes of a typical level, evens their loudness and trims the room behind them.
+2. Of the clear steps it keeps those most like one another in loudness, brightness, weight and shape
+   (`standsOut`), each cut `lead` seconds before its heel lands and before the next one does.
 3. It lays each set's takes `slotSeconds` apart (`playerRecordings`) in one AAC file per set.
 
 `node scripts/sounds/import.ts wading` cuts only the sets it names. The game splits each file back into its
