@@ -965,7 +965,7 @@ export const addWellStair = (context: ChunkContext, rect: Rect, options: WellSta
         }
         // Whatever the flight leaves short of the corner is landing; the corner itself winds.
         const corner = wall.length - width;
-        if (arrived < corner - 0.05) addCornerLanding(context, wall, arrived, to, options, corner);
+        if (arrived < corner - 0.001) addCornerLanding(context, wall, arrived, to, options, corner);
         addWinders(context, {
             pivot: wall.point(corner, width),
             outer: [wall.point(corner, 0), wall.point(wall.length, 0), wall.point(wall.length, width)],
