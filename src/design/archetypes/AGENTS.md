@@ -625,6 +625,28 @@ in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds wha
 or waffle ribs from a soffit, and `dimLights` hangs the troffers.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
+- **Landmarks**, one in each of ten zones, so that a room met behind an ordinary door opens far beyond it.
+  None of them takes stairs, and every opening reaches the others round the sides:
+  - **Well of doors** (`hotelWell.ts`): a lobby under 30 m of galleries with the same numbered doors, a caged lift
+    stopped overhead and chandeliers at three heights. Galleries above the second are drawn coarsely.
+  - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
+    offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
+  - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
+    town cut out round its foot, tablet chairs in rings about the projector.
+  - **Sauna in the round** (`saunaRound.ts`): four quarters of steps (`addRoundTier` in `elements/rotunda.ts`)
+    climbing from one great stove, and a way round behind the last row.
+  - **Stacked showrooms** (`stackedShowrooms.ts`): three storeys of furnished rooms open to one hall like a doll's
+    house. Their furniture is plain solids (`furnishings`), as it is only seen from across the hall.
+  - **The great fan** (`fanShaft.ts`): a plant room open overhead into a round well, a fan as wide as the room driven
+    round in it (`mesh.driven`), its light breathing at the rate the blades pass.
+  - **Hall of frames** (`galleryFrames.ts`): eight empty frames to walk through, each turned further than the last. Their
+    lower edges are sunk in the floor, so no frame may turn past about 24 degrees.
+  - **Pinball table** (`pinballTable.ts`): bumpers, slingshots, flippers and a steel ball on a painted field, a wire ramp
+    overhead and a stuck score over the opening at its head.
+  - **The unfinished game** (`chessHall.ts`): a chessboard for a floor, and what is left of two armies of marble pieces
+    taller than a person, each on a square of its own (`outlines`).
+  - **Car tower** (`carTower.ts`): seven storeys of cars nosed into a ring of berths over a turntable. The cars overhead
+    are a few flat sides each (`berthedCar`), and only the one on the turntable is a real one.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.
 - **Council chamber**: the chair's dais and desk at one end, the clerk's table, a horseshoe with a chair outside each arm,

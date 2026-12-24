@@ -189,6 +189,8 @@ export const moodConfig = {
             'stoneCrown',
         ],
         dreamy: [
+            'chessHall',
+            'frameTunnel',
             'indoorBeach',
             'hangingColonnade',
             'skyBasin',
@@ -217,6 +219,9 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'planetarium',
+            'pinballTable',
+            'stackedShowrooms',
             'nativityHall',
             'stoneForest',
             'scienceLab',
@@ -257,6 +262,7 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'roundSauna',
             'dunes',
             'saltPan',
             'slot',
@@ -278,6 +284,8 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'carTower',
+            'wellOfDoors',
             'lockerCorridor',
             'dinnerHall',
             'sportsHall',
@@ -333,6 +341,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'watchedOffice',
             'passionHall',
             'lockerCorridor',
             'assemblyHall',
@@ -367,6 +376,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'greatFanShaft',
             'infantsClassroom',
             'scienceLab',
             'cageHall',

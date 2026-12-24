@@ -29,15 +29,18 @@ import { betweenRoomArchetypes } from './betweenRooms';
 import { brutalistArchetypes } from './brutalist';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { carTowerArchetypes } from './carTower';
 import { catacombsArchetypes } from './catacombs';
 import { cathedralArchetypes } from './cathedral';
 import { caveArchetypes } from './cave';
 import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
+import { chessHallArchetypes } from './chessHall';
 import { clubArchetypes } from './club';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
+import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
@@ -45,6 +48,7 @@ import { furnitureStoreArchetypes } from './furnitureStore';
 import { galleryArchetypes } from './gallery';
 import { galleryCourtArchetypes } from './galleryCourts';
 import { galleryExtraArchetypes } from './galleryExtra';
+import { galleryFrameArchetypes } from './galleryFrames';
 import { galleryHallArchetypes } from './galleryHalls';
 import { galleryIndustrialArchetypes } from './galleryIndustrial';
 import { galleryModernArchetypes } from './galleryModern';
@@ -57,6 +61,7 @@ import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
+import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megablockArchetypes } from './megablock';
@@ -68,15 +73,19 @@ import { megastructureArchetypes } from './megastructure';
 import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
+import { officeRingArchetypes } from './officeRings';
 import { openCabinArchetypes } from './openCabins';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
+import { pinballArchetypes } from './pinballTable';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
+import { saunaRoundArchetypes } from './saunaRound';
 import { schoolArchetypes } from './school';
 import { schoolHallArchetypes } from './schoolHalls';
 import { schoolLectureArchetypes } from './schoolLectures';
+import { schoolPlanetariumArchetypes } from './schoolPlanetarium';
 import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { serviceArchetypes } from './service';
@@ -84,6 +93,7 @@ import { sewerArchetypes } from './sewer';
 import { skywayArchetypes } from './skyway';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
+import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
@@ -156,17 +166,24 @@ export const archetypes = dressed({
     ...spaArchetypes,
     ...spaSuiteArchetypes,
     ...serviceArchetypes,
+    ...fanShaftArchetypes,
     ...nightPoolArchetypes,
     ...saunaArchetypes,
+    ...saunaRoundArchetypes,
     ...officeArchetypes,
+    ...officeRingArchetypes,
     ...hotelArchetypes,
     ...hotelWashroomArchetypes,
+    ...hotelWellArchetypes,
     ...palaceArchetypes,
+    ...chessHallArchetypes,
     ...brutalistArchetypes,
     ...megastructureArchetypes,
     ...parkingArchetypes,
+    ...carTowerArchetypes,
     ...parkingLevelArchetypes,
     ...arcadeArchetypes,
+    ...pinballArchetypes,
     ...streetArchetypes,
     ...streetFrayingArchetypes,
     ...alleyArchetypes,
@@ -190,6 +207,7 @@ export const archetypes = dressed({
     ...canyonArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
+    ...stackedShowroomArchetypes,
     ...fairArchetypes,
     ...ghostParkArchetypes,
     ...nightFairArchetypes,
@@ -215,9 +233,11 @@ export const archetypes = dressed({
     ...schoolArchetypes,
     ...schoolHallArchetypes,
     ...schoolLectureArchetypes,
+    ...schoolPlanetariumArchetypes,
     ...schoolStairArchetypes,
     ...schoolStudyArchetypes,
     ...galleryArchetypes,
+    ...galleryFrameArchetypes,
     ...galleryCourtArchetypes,
     ...galleryHallArchetypes,
     ...galleryIndustrialArchetypes,

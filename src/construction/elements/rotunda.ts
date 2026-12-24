@@ -278,3 +278,30 @@ export const addDomeRibs = (
         );
     }
 };
+
+/**
+ * One curved step of a round theatre: solid from the floor to `height` between the radii `[inner, outer]`, over
+ * the quarter about `middle`, its ends square to the ways of half width `way` that run between the quarters.
+ */
+export const addRoundTier = (
+    context: ChunkContext,
+    center: Vec2,
+    [inner, outer]: Vec2,
+    middle: number,
+    options: { way: number; height: number; material: MaterialKey; riser?: MaterialKey },
+): void => {
+    const arcAt = (radius: number): Vec2[] => {
+        const half = Math.PI / 4 - Math.asin(options.way / radius);
+        return arcPath(center, radius, middle - half, middle + half, 10);
+    };
+    const [near, far] = [arcAt(inner), arcAt(outer)];
+    context.mesh.prism(options.material, [...near, ...far.reverse()], [0, options.height], {
+        hidden: ['bottom'],
+        sides: options.riser,
+    });
+    far.reverse();
+    for (let step = 0; step < near.length - 1; step++)
+        context.addFloorPolygon(
+            [near[step], far[step], far[step + 1], near[step + 1]].map(([x, z]): Vec3 => [x, options.height, z]),
+        );
+};
