@@ -36,7 +36,11 @@ type EmitterVoice = {
     dull: BiquadFilterNode;
     panner: PannerNode;
     stop: () => void;
+    repertoire?: Repertoire;
 };
+
+/** A carousel's organ going through its tunes: which it last played, when the next is due and how faint this one is. */
+type Repertoire = { kind: SampleKind; bus: AudioNode; last?: SampleId; due: number; playing: boolean; faint: boolean };
 
 /** A bed heard far off: which recording, how loud, and where it is heard from. */
 type DistantBed = { id: SampleId; level: GainNode; somewhere: Somewhere; stop: () => void };
@@ -108,6 +112,12 @@ export class RecordedSounds {
     private playing = 0;
     /** Whether a piece of music is playing, so voices wait (`sampleConfig.heldUnderMusic`). */
     private underMusic = false;
+    /** The mood last heard, for the tunes a carousel takes up. */
+    private mood: Mood = 'serene';
+    /** The share of its level each swelling bed is heard at, and when it next drifts. */
+    private readonly swells = new Map<DistantBedKind, { share: number; until: number }>();
+    /** When the organ last called from far off falls silent, so no two play over one another. */
+    private organEnds = 0;
 
     constructor(
         private readonly context: AudioContext,
@@ -142,6 +152,7 @@ export class RecordedSounds {
      */
     update(zone: ZoneId, mood: Mood, underMusic: boolean): void {
         this.underMusic = underMusic;
+        this.mood = mood;
         const now = this.context.currentTime;
         const perSecond = sampleConfig.moods[mood].whispers / 60;
         if (perSecond <= 0) {
@@ -176,11 +187,17 @@ export class RecordedSounds {
             if (!voice) continue;
 
             const held = this.underMusic && heldUnderMusic(each.programme.kind);
-            if (!held) this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
+            const { repertoire } = voice;
+            if (repertoire) this.takeUpTune(repertoire, held);
+            const faint = repertoire?.faint ? sampleConfig.repertoire.faint : undefined;
+            const silent = repertoire && !repertoire.playing;
+            if (!held && !silent && !faint) this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
             const { level, reach, band } = sampleConfig.emitters[each.kind];
-            voice.near.gain.setTargetAtTime(held ? 0 : level * each.at.level, now, held ? 0.6 : 0.08);
+            const loudness = level * each.at.level * (faint?.level ?? 1);
+            voice.near.gain.setTargetAtTime(held ? 0 : loudness, now, held ? 0.6 : 0.08);
             turnAround(voice.panner, each.at.bearing);
-            voice.dull.frequency.setTargetAtTime(band[1] * clamp(1.2 - each.distance / reach, 0.3, 1), now, 0.2);
+            const open = band[1] * clamp(1.2 - each.distance / reach, 0.3, 1);
+            voice.dull.frequency.setTargetAtTime(Math.min(open, faint?.hertz ?? open), now, 0.2);
         }
     }
 
@@ -255,17 +272,31 @@ export class RecordedSounds {
 
     /** Starts something playing, silent at first; nothing yet if its recording has still to load. */
     private startEmitter({ key, kind, programme, at }: HeardEmitter): EmitterVoice | undefined {
-        const buffer = this.buffer(programme.sample);
-        if (!buffer) return undefined;
+        const takesTurns = programme.kind === 'organ';
+        const buffer = takesTurns ? undefined : this.buffer(programme.sample);
+        if (!takesTurns && !buffer) return undefined;
 
         const { context } = this;
         const { band, hiss } = sampleConfig.emitters[kind];
-        const { source, stop } = this.play(buffer, programme.warp);
         const level = gain(context, 0);
         const near = gain(context, 0);
         const dull = filter(context, 'lowpass', band[1]);
         const panner = aroundTheHead(context, at.bearing);
-        source.connect(filter(context, 'highpass', band[0])).connect(level);
+        const bus = filter(context, 'highpass', band[0]);
+        bus.connect(level);
+        let stop = () => {};
+        let repertoire: Repertoire | undefined;
+        if (buffer) {
+            const played = this.play(buffer, programme.warp);
+            played.source.connect(bus);
+            stop = played.stop;
+        } else {
+            const [soonest, latest] = sampleConfig.repertoire.first;
+            const due = context.currentTime + between(soonest, latest);
+            repertoire = { kind: programme.kind, bus, due, playing: false, faint: false };
+            for (const id of samplesFor(programme.kind, this.mood)) this.buffer(id);
+            stop = () => bus.disconnect();
+        }
         level.connect(near).connect(dull).connect(panner).connect(this.room);
         let surface: AudioBufferSourceNode | undefined;
         if (hiss > 0) {
@@ -286,6 +317,7 @@ export class RecordedSounds {
             near,
             dull,
             panner,
+            repertoire,
             stop: () => {
                 stop();
                 surface?.stop();
@@ -293,6 +325,48 @@ export class RecordedSounds {
         };
         this.voices.set(key, voice);
         return voice;
+    }
+
+    /**
+     * Starts a carousel's next tune once it is due, unless it waits for a piece of music: another than the last,
+     * played through once, and then silence for a while.
+     */
+    private takeUpTune(repertoire: Repertoire, held: boolean): void {
+        const now = this.context.currentTime;
+        if (held || repertoire.playing || now < repertoire.due) return;
+
+        const tunes = samplesFor(repertoire.kind, this.mood);
+        const id = anyOf(tunes.length > 1 ? tunes.filter((tune) => tune !== repertoire.last) : tunes);
+        const buffer = this.buffer(id);
+        if (!buffer) return;
+
+        const source = this.context.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = 1 - sampleConfig.warp.slowest * sampleConfig.moods[this.mood].warp;
+        source.connect(repertoire.bus);
+        source.onended = () => {
+            const [soonest, latest] = sampleConfig.repertoire.rest;
+            repertoire.playing = false;
+            repertoire.due = this.context.currentTime + between(soonest, latest);
+        };
+        source.start();
+        repertoire.last = id;
+        repertoire.playing = true;
+        repertoire.faint = Math.random() < sampleConfig.repertoire.faint.odds;
+    }
+
+    /** The share of its level a bed is heard at now: all of it, unless it swells and falls back. */
+    private swellOf(kind: DistantBedKind): number {
+        const swell = sampleConfig.distant.swells[kind];
+        if (!swell) return 1;
+
+        const now = this.context.currentTime;
+        let held = this.swells.get(kind);
+        if (!held || now >= held.until) {
+            held = { share: anyOf(swell.levels), until: now + between(swell.seconds[0], swell.seconds[1]) };
+            this.swells.set(kind, held);
+        }
+        return held.share;
     }
 
     /** A few seconds of whispering from somewhere close by, coming and going. */
@@ -352,7 +426,8 @@ export class RecordedSounds {
                 this.beds.set(kind, this.startBed(kind, wantedId, wanted));
                 this.bedsWanted.delete(kind);
             }
-            this.beds.get(kind)?.level.gain.setTargetAtTime(loudness, now, 2);
+            const swelling = sampleConfig.distant.swells[kind] ? 6 : 2;
+            this.beds.get(kind)?.level.gain.setTargetAtTime(loudness * this.swellOf(kind), now, swelling);
         }
     }
 
@@ -400,14 +475,19 @@ export class RecordedSounds {
         this.nextCall = now + nextInterval(perSecond);
         const kind = new SeededRandom(randomSeed()).weighted(this.callOdds);
         if (this.underMusic && heldUnderMusic(kind)) return;
+        if (kind === 'organ' && now < this.organEnds) return;
 
-        this.call(anyOf(samplesFor(kind, mood)));
+        const seconds = this.call(anyOf(samplesFor(kind, mood)));
+        if (kind === 'organ') this.organEnds = now + seconds;
     }
 
-    /** One call from somewhere around, at a distance between its nearest and its farthest. */
-    private call(id: SampleId): void {
+    /**
+     * One call from somewhere around, at a distance between its nearest and its farthest. Returns how long it
+     * sounds, in seconds.
+     */
+    private call(id: SampleId): number {
         const buffer = this.buffer(id);
-        if (!buffer) return;
+        if (!buffer) return 0;
 
         const { context } = this;
         const { level, faintest, hertz } = sampleConfig.distant.call;
@@ -422,5 +502,6 @@ export class RecordedSounds {
             .connect(this.passing.place(between(-Math.PI, Math.PI), between(0, 0.2), buffer.duration / speed))
             .connect(this.calls);
         source.start();
+        return buffer.duration / speed;
     }
 }

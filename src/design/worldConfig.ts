@@ -110,13 +110,13 @@ export const regionConfig = {
          */
         overgrown: {
             weight: 0.9,
-            zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8 },
+            zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8, winterGarden: 0.5 },
             pockets: { poolrooms: 0.4 },
         },
         fairground: {
             weight: 1.1,
             zones: { fair: 3, field: 1.2, forest: 1, cornfield: 0.6, downs: 0.6 },
-            pockets: { arcade: 1, poolrooms: 0.4 },
+            pockets: { arcade: 1, poolrooms: 0.4, winterGarden: 0.5 },
         },
         nightFair: {
             weight: 1.1,
@@ -236,6 +236,13 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'field|ghostPark': { open: 0.75, wide: 0.25 },
     'forest|ghostPark': { open: 0.75, wide: 0.2, wall: 0.05 },
     'fair|nightFair': { open: 0.7, wide: 0.25, wall: 0.05 },
+    // The halls stand open to the fair round them, through hangar doors and tent flaps.
+    'fair|fairHall': { wide: 0.88, door: 0.04, wall: 0.08 },
+    'fair|winterGarden': { wide: 0.86, door: 0.06, wall: 0.08 },
+    'fairHall|ghostPark': { wide: 0.88, door: 0.04, wall: 0.08 },
+    'ghostPark|winterGarden': { wide: 0.86, door: 0.06, wall: 0.08 },
+    'fairHall|nightFair': { wide: 0.88, door: 0.04, wall: 0.08 },
+    'fairHall|winterGarden': { wide: 0.7, door: 0.2, wall: 0.1 },
     'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
     'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },

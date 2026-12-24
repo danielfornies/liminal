@@ -454,6 +454,7 @@ const leavings: Record<ZoneId, Leavings> = {
     ghostPark: { tops: fair, seats: fair },
     nightFair: { tops: fair, seats: fair },
     fairHall: { tops: fair, seats: fair },
+    winterGarden: { tops: fair, seats: fair },
     bedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
     realBedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
     house: { tops: homeTop, seats: homeSeat },
@@ -928,6 +929,7 @@ const widenings: Partial<Record<ZoneId, [Things[], Things[]]>> = {
     ghostPark: [[fairCuriosTop], [fairSeatExtra]],
     nightFair: [[fairCuriosTop], [fairSeatExtra]],
     fairHall: [[fairCuriosTop], [fairSeatExtra]],
+    winterGarden: [[fairCuriosTop], [fairSeatExtra]],
 };
 // The bedrooms stay as they are, whatever the world: only the zones of the dream grow wider.
 for (const [zone, [tops, seats]] of Object.entries(widenings) as [ZoneId, [Things[], Things[]]][])

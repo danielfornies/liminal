@@ -80,6 +80,8 @@ export const distantCallKinds = [
     'groan',
     'crane',
     'fallingIron',
+    /** A fairground organ playing a whole tune somewhere far off. */
+    'organ',
 ] as const;
 export type DistantCallKind = (typeof distantCallKinds)[number];
 

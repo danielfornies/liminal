@@ -144,6 +144,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     ghostPark: { brightness: 0.6, depth: 0.45, motion: 0.25, intensity: 0.3, texture: 0.6 },
     nightFair: { brightness: 0.35, depth: 0.6, motion: 0.6, intensity: 0.6, texture: 0.75 },
     fairHall: { brightness: 0.25, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.7 },
+    winterGarden: { brightness: 0.55, depth: 0.55, motion: 0.3, intensity: 0.3, texture: 0.5 },
     bedroom: { brightness: 0.55, depth: 0.4, motion: 0.15, intensity: 0.15, texture: 0.3 },
     realBedroom: { brightness: 0.85, depth: 0.25, motion: 0.15, intensity: 0.1, texture: 0.2 },
     house: { brightness: 0.85, depth: 0.25, motion: 0.2, intensity: 0.1, texture: 0.2 },
@@ -286,7 +287,19 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['hopeful', 'serene', 'solitary'],
     },
     'the-end-of-summer': {
-        zones: ['field', 'downs', 'backyards', 'desert', 'hotel', 'fair', 'ghostPark', 'house', 'cemetery', 'school'],
+        zones: [
+            'field',
+            'downs',
+            'backyards',
+            'desert',
+            'hotel',
+            'fair',
+            'ghostPark',
+            'winterGarden',
+            'house',
+            'cemetery',
+            'school',
+        ],
         moods: ['melancholy', 'hopeful'],
     },
     'the-void': {
@@ -307,7 +320,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair'],
         moods: ['curious', 'eerie', 'dreamy'],
     },
-    us: { zones: ['hotel', 'palace', 'poolrooms'], moods: ['melancholy', 'lonely'] },
+    us: { zones: ['hotel', 'palace', 'poolrooms', 'winterGarden'], moods: ['melancholy', 'lonely'] },
 };
 
 /**

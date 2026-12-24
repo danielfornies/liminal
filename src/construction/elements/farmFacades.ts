@@ -4,6 +4,7 @@ import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeWallHeight } from '../walls';
+import { drawIvy } from './facadeIvy';
 import {
     type Bay,
     drainpipe,
@@ -14,7 +15,6 @@ import {
 } from './facadeSite';
 import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 import { drawRoof, drawWindow } from './suburbFacades';
-import { drawIvy } from './townFacades';
 
 /**
  * The farm buildings that shut open country in: barns and cottages of every height under their pitched roofs,

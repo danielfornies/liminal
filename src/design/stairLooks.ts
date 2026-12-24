@@ -347,6 +347,11 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('trussed', 'megaPlate', railing('metalPaint'), { side: 'metalPaint', trim: 'metalPaint' }),
         made('block', 'concrete', bars('metalDark')),
     ],
+    winterGarden: [
+        made('wrought', 'grating', railing('fairGreen'), { side: 'fairGreen', trim: 'fairGreen' }),
+        made('wrought', 'fairCream', bars('fairGreen'), { side: 'fairGreen', trim: 'brass' }),
+        made('block', 'hallTerrazzo', timber('fairGreen')),
+    ],
     desert: [
         made('sanded', 'sandstone', parapet('sandstone', 0.85), { trim: 'sand' }),
         made('sanded', 'canyonRockPale', parapet('sandstone', 0.85), { side: 'sandstone', trim: 'sand' }),

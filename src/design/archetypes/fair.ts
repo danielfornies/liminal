@@ -75,6 +75,8 @@ export type FairStyle = {
     stripes: readonly FairStripe[];
     deck: MaterialKey;
     rusted: boolean;
+    /** Under a roof, a big wheel is built small enough to clear it. */
+    roofed?: true;
 };
 
 /** The fair left to the weather at dusk: almost every bulb dead, the few that burn warm and flickering. */
@@ -355,10 +357,11 @@ export const bigWheel = (style: FairStyle): Archetype => ({
     zone: style.zone,
     label: 'Big wheel',
     weight: 1.5,
+    standsTall: true,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
-        const radius = random.range(5, 6.2);
+        const radius = random.range(5, 6.2) - (style.roofed ? 1 : 0);
         const wheelAcross = size / 2 + random.range(-1.5, 1.5);
         const facing = wheelAcross < size / 2 ? 1 : -1;
         const center = frame.point(size / 2, wheelAcross);
@@ -571,9 +574,10 @@ export const dodgems = (style: FairStyle): Archetype => ({
         context.placement.reserve(expandRect(rink, 0.3));
         addRink(context, style, rink, heights, random.pick(style.stripes));
         scatterDodgems(context, style, rink, heights);
-        const park = layPark(context, frame.point(middle, middle - halfAcross - 1.2));
+        // Indoors the floor is the ballroom's own, with no paths or planting over it.
+        const park = style.roofed ? undefined : layPark(context, frame.point(middle, middle - halfAcross - 1.2));
         fenceRect(context, rink, 0.45, frame.point(middle, middle - halfAcross - 0.45));
-        clearRingAround(context, rink, 1.1, 1.5);
+        if (park) clearRingAround(context, rink, 1.1, 1.5);
         const booth = frame.point(
             middle + random.pick([-1, 1]) * (halfAlong + 2.9),
             middle + random.pick([-1, 1]) * (halfAcross + 2.9),
@@ -595,7 +599,7 @@ export const dodgems = (style: FairStyle): Archetype => ({
                 ),
             );
         litter(context, random.integer(1, 4));
-        plantPark(context, park);
+        if (park) plantPark(context, park);
     },
 });
 

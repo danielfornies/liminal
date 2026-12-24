@@ -150,6 +150,12 @@ const furniture = {
         chair: { rustic: 1, stacking: 1 },
     },
     fairHall: { ...rustic, bench: { park: 2, slats: 1 }, woods: ['teak'], chair: { stacking: 2, rustic: 1 } },
+    winterGarden: {
+        ...rustic,
+        bench: { park: 2, slats: 1 },
+        woods: ['bleachedWood'],
+        chair: { joinery: 1, rustic: 1 },
+    },
     canyon: { ...rustic, bench: { log: 1, slab: 1 }, woods: ['bleachedWood'] },
     cave: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
     catacombs: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },

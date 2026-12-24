@@ -278,7 +278,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   well** (`rampWell`): five flights between corner landings wind down round a concrete block to the storey
   below, the way out running under the second flight. Ducts, jet fans, cable trays and sprinkler lines hang
   from its ceilings (`design/ceilingPlant.ts`).
-- **Fairs**, one set of rides in four places. Each room in `fair.ts` is a factory over a `FairStyle`: the
+- **Fairs**, one set of rides in three open places and two halls that stand among them. Each room in `fair.ts` is a factory over a `FairStyle`: the
   zone, its odds of lit bulbs, its kind of light, its stripes, its rink deck and whether its iron has rusted.
   Every fair is laid out as a theme park gone to seed (`fairPark.ts`):
   - Paved promenades wind from every opening to a hub, kerbed, branching now and then into a dead-end spur
@@ -289,7 +289,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,
     which draws them and fills the ground left over.
 
-  The four places:
+  - Behind the rides the sky is crossed by a scenic railway (`addCoasterLine`): some rows of chunks, by the
+    seed alone, carry its track on from one chunk to the next. A recipe whose own structure reaches that high
+    says `standsTall` and takes none.
+  - `fairWonders.ts` adds the sights found round a corner, each with its night and park takes: a great wheel
+    walked under, a helter-skelter climbed by its spiral stair to a deck and ridden down, a coaster yard, a
+    big top with its ring and bleachers, a mirror maze that opens on a carousel and a dark ride's black flats.
+
+  The open places:
   - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
     decades ago in pale daylight, shut in by the blocks of the town it was built for, after Pripyat. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
     roof, birches grown up through it all (`grownOver`).
@@ -302,10 +309,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     megastructure): the same rides lit up at night, with a carnival gate of bulb letters, a fun house behind
     a clown's mouth, a freak show and a waltzer under an arch. In an eerie, creepy, menacing or melancholy wing it
     burns warm bulbs, a carnival; in any other, neon (`carnivalMoods`).
-  - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair inside a hall 24 m high, met
-    from the arcade and the megastructure. Spotlights on a truss far overhead throw cones of coloured air
-    down on each ride (`underTheRoof`). Its centre rides fill the floor, so they take no stairs.
   - The walk runs from day to night through them, never straight from the park to the night fair.
+
+  The halls (`design/fairPlan.ts` places them):
+  - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair under striped canvas on
+    trusses of bulbs, painted flats seen from behind round its walls, and spotlights throwing cones of
+    coloured air down on each ride (`underTheRoof`). It is also met from the arcade and the megastructure.
+  - **Winter garden** (`winterGarden.ts`, zone `winterGarden`): a glasshouse of iron by late sun, with a
+    palm house, a carousel under the dome, a penny arcade with its orchestrion and dodgems in an old
+    ballroom. Its rides are those of `fair.ts`, built with a `roofed` `FairStyle`, which takes no wheel.
 
 - **Cathedral** (`cathedral.ts`, `cathedralGrown.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
   Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts

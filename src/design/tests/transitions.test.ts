@@ -92,6 +92,7 @@ describe('the bands between unrelated places', () => {
             );
         const kinds = new Set<string>();
         for (const seed of [4242, 7, 99]) {
+            useJourneyEdition(seed, 7);
             const latest = zonesOf(seed);
             useJourneyEdition(seed, 6);
             const before = zonesOf(seed);

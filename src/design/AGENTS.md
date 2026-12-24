@@ -17,6 +17,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
+| `fairPlan.ts` | The halls standing in the fairs: which fair holds which, their shapes and where each stands |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
@@ -153,6 +154,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   and themes both share come up most. `weight` sets which relative comes next most often. A preset
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
+- **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
+  and most hold a hall two rooms square, long or wide (`fairPlan.ts`): the winter garden in the overgrown
+  park and at dusk, the fair under the roof at dusk and by night. Open fair is always left between two, so
+  a walk goes off the midway under a roof and out again several times. Wide ways join a hall to its fair.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -264,6 +269,8 @@ thin metal strip marks where one floor ends.
 
 The world is not one floor. `elevation.ts` gives every chunk the world height of its floor:
 
+- **A hall in a fair stands on the fair's land**, at the height of the ground where its precinct begins, so
+  its chunks share one floor and the midway runs in through its openings.
 - **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and
   each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
   the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own), and the neon
@@ -312,15 +319,14 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered doors with a glass slit in the offices and the school;
-- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store and the gallery,
+- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the winter garden,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves and the barren winter;
-- iron gates in the streets, the sewers, the canyons, the desert, the fairs out of doors, the cemetery, the
-  catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest;
-- blast doors in the fair under the roof, as in the megastructure round it.
+- iron gates in the streets, the sewers, the canyons, the desert, the fairs, the cemetery, the
+  catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest.
 
 Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see
 `construction/AGENTS.md` § Each place builds in its own idiom).

@@ -67,6 +67,8 @@ type JourneyShape = {
     asWalked?: true;
     /** Whether the ways over the clouds run on in lines that never come to a dead end (`skyLines.ts`). */
     skyLines?: true;
+    /** Whether the fairs have halls standing in them (`fairPlan.ts`). */
+    fairHalls?: boolean;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /** Whether the hallway of the player's home runs from the bedroom to the first room, and from the last to the exit (`hallways.ts`). */
@@ -219,6 +221,20 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the eighth, halls, glasshouses and pavilions standing in the fairs. */
+    9: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        kindredBands: true,
+        hallways: true,
+        fairHalls: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -247,8 +263,14 @@ export const laysHallways = (edition: JourneyEdition): boolean => {
     return shape.hallways === true;
 };
 
+/** Whether the fairs of worlds planned by `edition` have halls standing in them. */
+export const laysFairHalls = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.fairHalls === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 8;
+export const latestJourney: JourneyEdition = 9;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

@@ -301,6 +301,8 @@ export class ChunkContext {
     /** Where each stair cut into the walls to a raised opening, by the opening's side, is stepped onto. */
     readonly stairFeet: Partial<Record<Side, Vec2>> = {};
     readonly ceilingHoles: Rect[] = [];
+    /** Set where the ceiling's holes are roofed with glass, so the floor under them is as good as any. */
+    glazed = false;
     /** The crown of the tunnel bored through the chunk, under which whatever goes into the room later must fit. */
     liningCrown?: number;
     /** Set by a room that runs pipes and cables along its own ceiling, so no straight runs are hung across it. */
@@ -485,7 +487,8 @@ export class ChunkContext {
     }
 
     isClear(rect: Rect): boolean {
-        return !this.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) && this.isUnoccupied(rect);
+        const open = !this.glazed && this.ceilingHoles.some((hole) => rectsOverlap(hole, rect));
+        return !open && this.isUnoccupied(rect);
     }
 
     /** As {@link isClear}, for something that stands on the floor whatever is open above it. */

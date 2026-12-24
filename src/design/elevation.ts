@@ -3,7 +3,8 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { worldKey } from './journey';
+import { hallBlockAt } from './fairPlan';
+import { journeyEditionOf, laysFairHalls, worldKey } from './journey';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
@@ -144,6 +145,7 @@ export const elevationConfig = {
         ghostPark: { perChunk: 0, limit: 0, jitter: 0 },
         nightFair: { perChunk: 0, limit: 0, jitter: 0 },
         fairHall: { perChunk: 0, limit: 0, jitter: 0.4 },
+        winterGarden: { perChunk: 0, limit: 0, jitter: 0 },
         bedroom: { perChunk: 0, limit: 0, jitter: 0 },
         realBedroom: { perChunk: 0, limit: 0, jitter: 0 },
         house: { perChunk: 0, limit: 0, jitter: 0 },
@@ -165,6 +167,9 @@ export const elevationConfig = {
     /** Chunks this close to the origin hall, in chunks, stand at its level. */
     originRadius: 1,
 } as const;
+
+/** The zones a hall standing in a fair may be. */
+const fairZonesUnderRoof: ReadonlySet<ZoneId> = new Set(['fairHall', 'winterGarden']);
 
 /** Whether a zone's floor is the land itself, rolling with it, instead of a built floor at one level. */
 export const isLand = (zone: ZoneId): boolean => zones[zone].terrain !== undefined;
@@ -260,6 +265,10 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+    // A hall standing in a fair stands on the land of the fair, at one level from end to end.
+    const block =
+        laysFairHalls(journeyEditionOf(seed)) && fairZonesUnderRoof.has(zone) && hallBlockAt(seed, coordinates);
+    if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
 
     const { wing }: LevelProfile = elevationConfig.profiles[zone];
     if (wing) {

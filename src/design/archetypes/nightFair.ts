@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addBulbTruss, addCanvasRoof, addFlatBracing, canvases } from '../../construction/elements/fairStructures';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addBannerLine, addClownHead, addMarqueeGate, addWaltzer } from '../../construction/props/carnivalProps';
 import {
@@ -12,6 +13,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Mood } from '../../types/moods';
+import { type Side, sides } from '../../types/world';
 import { moodOf } from '../moods';
 import type { Archetype } from './archetype';
 import {
@@ -39,6 +41,7 @@ import {
     teaCups,
 } from './fair';
 import { layPark, plantPark, railOffRide } from './fairPark';
+import { bigTop, coasterYard, darkRide, greatWheel, helterClimb, mirrorMaze } from './fairWonders';
 import { axisFrame, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 /** Moods in which the fair at night burns old warm bulbs, a carnival out of an old film. Elsewhere it runs in neon. */
@@ -54,37 +57,81 @@ const nightFair: FairStyle = {
     rusted: false,
 };
 
-/** The same fair indoors, in a hall whose roof is lost in the dark overhead. */
-const hallFair: FairStyle = { ...nightFair, zone: 'fairHall' };
+/** The same fair indoors, under a great roof of striped canvas. */
+const hallFair: FairStyle = { ...nightFair, zone: 'fairHall', glow: () => 'bulbs', roofed: true };
 
 /** The coloured air a spotlight over a neon ride may throw. */
 const spotNeons = ['spotMagenta', 'spotCyan'] as const satisfies readonly MaterialKey[];
 
-/** How high the truss of spotlights hangs over a ride in the fair under the roof, in metres. */
-const trussHeight = 12;
+/** How high the trusses hang over a ride in the fair under the roof, and the eaves and peak of its canvas. */
+const hallRoof = { truss: 8.2, eaves: 6.4, peak: 13.6 } as const;
+
+/** Painted flats seen from behind, their timbers bare, along every closed side of a hall. */
+const flats = (context: ChunkContext): void => {
+    const { size } = context;
+    const inset = 0.2;
+    const lines: Record<Side, readonly [Vec2, Vec2]> = {
+        n: [
+            [0.6, inset],
+            [size - 0.6, inset],
+        ],
+        s: [
+            [0.6, size - inset],
+            [size - 0.6, size - inset],
+        ],
+        w: [
+            [inset, 0.6],
+            [inset, size - 0.6],
+        ],
+        e: [
+            [size - inset, 0.6],
+            [size - inset, size - 0.6],
+        ],
+    };
+    for (const side of sides)
+        if (context.info.edges[side].shape.kind === 'wall') addFlatBracing(context, ...lines[side], 3.2);
+};
 
 /**
- * A room of the fair under the roof: a truss hung across it far overhead, two spotlights on it throwing
- * cones of coloured air down on the ride below, warm over a carnival.
+ * A room of the fair under the roof: a big top's striped canvas going up to its peak overhead, two trusses
+ * hung with bulbs across it, spotlights on them throwing cones of coloured air down on the ride, and the
+ * painted flats of the sideshows seen from behind along its closed sides.
  */
 const underTheRoof = (archetype: Archetype): Archetype => ({
     ...archetype,
+    worksWalls: true,
     build: (context) => {
         archetype.build(context);
-        const { mesh, random, size } = context;
+        const { random, size } = context;
+        const canvas = random.pick(canvases);
+        flats(context);
         const lights = lightsOf(context, hallFair);
-        if (lights === 'dark') return;
-
         const across = random.chance(0.5);
         const at = (along: number, offset: number): Vec3 =>
-            across ? [along, trussHeight, size / 2 + offset] : [size / 2 + offset, trussHeight, along];
-        mesh.tube('metalDark', at(0.4, 0), at(size - 0.4, 0), 0.12, 6);
-        for (const offset of [-3.2, 3.2]) {
-            const apex = at(size / 2 + offset, 0);
-            mesh.cylinder('metalDark', [apex[0], apex[2]], 0.28, [apex[1] - 0.55, apex[1] - 0.1], { segments: 10 });
-            const material = lights === 'neon' ? random.pick(spotNeons) : 'spotAmber';
-            addLightCone(context, [apex[0], apex[1] - 0.6, apex[2]], 2.8, { material, topRadius: 0.24, candela: 14 });
+            across ? [along, hallRoof.truss, size / 2 + offset] : [size / 2 + offset, hallRoof.truss, along];
+        for (const offset of [-3.6, 3.6]) {
+            addBulbTruss(context, at(0.2, offset), at(size - 0.2, offset), lights);
+            if (lights === 'dark') continue;
+
+            const apex = at(size / 2 + offset, offset);
+            const material = random.pick(spotNeons);
+            addLightCone(context, [apex[0], apex[1] - 0.6, apex[2]], 2.6, { material, topRadius: 0.24, candela: 14 });
         }
+        // A way climbing high to a neighbour would go through the canvas, so such a hall keeps its bare roof.
+        if (sides.some((side) => context.info.edges[side].level > 1)) return;
+
+        const corners: Vec2[] = [
+            [0.14, 0.14],
+            [size - 0.14, 0.14],
+            [size - 0.14, size - 0.14],
+            [0.14, size - 0.14],
+        ];
+        addCanvasRoof(context, {
+            canvas,
+            heights: [hallRoof.eaves, hallRoof.peak],
+            eaves: corners,
+            peak: [size / 2, size / 2],
+        });
     },
 });
 
@@ -281,6 +328,12 @@ export const nightFairArchetypes = {
     funHouse: funHouse(nightFair),
     freakShow: freakShow(nightFair),
     waltzer: waltzer(nightFair),
+    nightGreatWheel: greatWheel(nightFair),
+    nightHelterClimb: helterClimb(nightFair),
+    nightCoasterYard: coasterYard(nightFair),
+    nightBigTop: bigTop(nightFair),
+    nightMirrorMaze: mirrorMaze(nightFair),
+    nightDarkRide: darkRide(nightFair),
 } satisfies Record<string, Archetype>;
 
 /**
@@ -301,4 +354,6 @@ export const fairHallArchetypes = {
     hallFunHouse: { ...underTheRoof(funHouse(hallFair)), weight: 1, takesStairs: false },
     hallFreakShow: { ...underTheRoof(freakShow(hallFair)), weight: 1, takesStairs: false },
     hallWaltzer: { ...underTheRoof(waltzer(hallFair)), weight: 2, takesStairs: false },
+    hallMirrorMaze: { ...underTheRoof(mirrorMaze(hallFair)), weight: 1.8 },
+    hallDarkRide: { ...underTheRoof(darkRide(hallFair)), weight: 1.6 },
 } satisfies Record<string, Archetype>;

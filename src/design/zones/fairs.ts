@@ -3,8 +3,8 @@ import type { ZoneDefinition } from '../../types/zones';
 /**
  * Fairgrounds, from day into night. A park left for decades in pale spring daylight, its rides rusted among
  * the birches grown up through it; a fair left to the weather at dusk, its rides stopped and its bulbs dead;
- * a fair still running at night, every bulb lit and no one there; and the same fair indoors, in a hall so
- * vast its roof is lost overhead. The families keep them in that order (`regionConfig.families`), so the day
+ * a fair still running at night, every bulb lit and no one there; and, standing in all three, halls of striped canvas and
+ * glasshouses of iron (`design/fairPlan.ts`). The families keep them in that order (`regionConfig.families`), so the day
  * never gives way straight to the night.
  */
 export const fairZones = {
@@ -57,7 +57,7 @@ export const fairZones = {
         enclosure: 'outdoor',
         ceilingHeight: 6,
         wainscotHeight: 0,
-        form: { cornerRadius: 1.4, facade: 'town' },
+        form: { cornerRadius: 1.4, facade: 'fair' },
         materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairFence', wallUpper: 'fairFence' },
         // Hoardings in chalky paint, gone a faded rose in the dusk, or in teal and rusted tin, gone teal. The
         // fair's own shadows are lilac.
@@ -107,7 +107,7 @@ export const fairZones = {
         enclosure: 'outdoor',
         ceilingHeight: 6,
         wainscotHeight: 0,
-        form: { cornerRadius: 1.4, facade: 'town' },
+        form: { cornerRadius: 1.4, facade: 'fair' },
         // Hoardings in red under a warm night, or black lacquer and tin, gone magenta.
         materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairBoards', wallUpper: 'fairBoards' },
         finishes: [
@@ -151,46 +151,80 @@ export const fairZones = {
         label: 'Fair Under the Roof',
         mapColor: '#8a2f8f',
         enclosure: 'indoor',
-        ceilingHeight: 24,
+        ceilingHeight: 14,
         wainscotHeight: 3,
-        // Concrete walls rake in from far overhead, held by buttresses, as the megastructure's do.
-        form: { lean: { shape: 'straight', rise: 16, reach: 3.5 }, order: 'buttressed' },
-        materials: {
-            floor: 'polishedConcrete',
-            ceiling: 'megaConcrete',
-            wallLower: 'megaPanel',
-            wallUpper: 'megaConcrete',
-        },
-        // Riveted plate under a stained roof, its shadows violet.
+        // Painted hoarding under canvas walls, over the boards of a travelling floor.
+        materials: { floor: 'floorboards', ceiling: 'fairCanvas', wallLower: 'fairBoards', wallUpper: 'fairCanvas' },
+        // The same in teal under red.
         finishes: [
             {
-                floor: 'polishedConcrete',
-                ceiling: 'megaStained',
-                wallLower: 'megaRivetedPlate',
-                wallUpper: 'megaFluted',
-                grade: { tint: [1, 0.96, 1.05], shade: [0.9, 0.82, 1.05] },
+                floor: 'floorboards',
+                ceiling: 'fairCanvasRed',
+                wallLower: 'fairBoardsTeal',
+                wallUpper: 'fairCanvasRed',
+                grade: { tint: [1, 0.97, 1.03], shade: [0.9, 0.86, 1.02] },
             },
         ],
         edges: { open: 0.5, wide: 0.35, door: 0.08, wall: 0.07 },
-        footsteps: 'concrete',
-        soundscape: { beds: { hum: 0.35, buzz: 0.3, drone: 0.45 }, reverb: 0.95, eventsPerMinute: 1.3 },
+        footsteps: 'wood',
+        soundscape: { beds: { hum: 0.3, buzz: 0.25, drone: 0.35 }, reverb: 0.6, eventsPerMinute: 1.3 },
         atmosphere: {
-            fog: { color: '#1c1222', densityPerMeter: 0.014 },
+            fog: { color: '#2a161c', densityPerMeter: 0.012 },
             sky: { zenithColor: '#0a0610', stars: 0, clouds: 0 },
-            hemisphere: { skyColor: '#4a3660', groundColor: '#100a0c', intensity: 0.4 },
+            hemisphere: { skyColor: '#7a5058', groundColor: '#1c100c', intensity: 0.55 },
             sun: { intensity: 0, color: '#c8b8ff' },
             environment: { intensity: 0.08 },
             exposure: 1.2,
-            darkness: 0.75,
-            reflection: { intensity: 0.7 },
+            darkness: 0.65,
+            reflection: { intensity: 0 },
             grade: {
-                tint: [1.03, 0.95, 1.06],
-                shade: [0.92, 0.8, 1.05],
+                tint: [1.05, 0.97, 0.98],
+                shade: [0.94, 0.82, 0.98],
                 saturation: 1.15,
-                contrast: 1.14,
-                vignette: 0.7,
+                contrast: 1.12,
+                vignette: 0.65,
             },
             particles: { dust: 0.1, vapour: 0.06 },
+        },
+    },
+    winterGarden: {
+        label: 'Winter Garden',
+        mapColor: '#5f9a82',
+        enclosure: 'indoor',
+        ceilingHeight: 9,
+        wainscotHeight: 1.1,
+        materials: { floor: 'checkerFloor', ceiling: 'creamPaint', wallLower: 'emeraldTile', wallUpper: 'creamPaint' },
+        // Green glazed brick under sage plaster, over old terrazzo.
+        finishes: [
+            {
+                floor: 'hallTerrazzo',
+                ceiling: 'creamPaint',
+                wallLower: 'emeraldTile',
+                wallUpper: 'seaPlaster',
+                grade: { tint: [1.03, 1, 0.94], shade: [0.9, 0.96, 0.92] },
+            },
+        ],
+        edges: { open: 0.62, wide: 0.3, wall: 0.08 },
+        footsteps: 'tile',
+        soundscape: { beds: { rain: 0.35, wind: 0.2, drone: 0.12 }, reverb: 0.62, eventsPerMinute: 1 },
+        // The late sun through a roof of glass.
+        atmosphere: {
+            fog: { color: '#b9a68f', densityPerMeter: 0.012 },
+            sky: { zenithColor: '#7d8fb8', stars: 0, clouds: 0.45 },
+            hemisphere: { skyColor: '#f2dcc0', groundColor: '#4a5240', intensity: 0.95 },
+            sun: { intensity: 1.2, color: '#ffd7a0' },
+            environment: { intensity: 0.2 },
+            exposure: 1.05,
+            darkness: 0.2,
+            reflection: { intensity: 0 },
+            grade: {
+                tint: [1.03, 1, 0.95],
+                shade: [0.92, 0.94, 0.9],
+                saturation: 0.9,
+                contrast: 1.06,
+                vignette: 0.45,
+            },
+            particles: { dust: 0.12 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

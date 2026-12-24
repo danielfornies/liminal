@@ -888,15 +888,22 @@ export const addFerrisWheel = (
     context: ChunkContext,
     placement: PropPlacement,
     radius: number,
-    options: { stripe: FairStripe; lights: FairLights; rusted: boolean },
+    options: {
+        stripe: FairStripe;
+        lights: FairLights;
+        rusted: boolean;
+        /** How far a great wheel is raised over the ground, to be walked under: none boards at its foot. */
+        lift?: number;
+    },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const [paint, trim] = options.stripe;
+        const lift = options.lift ?? 0;
         const wheel: WheelShape = {
             radius,
-            hub: radius + 2.1,
-            spokes: random.pick([8, 10, 12, 12, 14]),
+            hub: radius + 2.1 + lift,
+            spokes: lift ? 16 : random.pick([8, 10, 12, 12, 14]),
             turn: random.range(0, Math.PI * 2),
         };
         const frame = random.pick(['metalPaint', 'metalPaint', 'plasticWhite', 'fairCream'] as const);
@@ -912,6 +919,8 @@ export const addFerrisWheel = (
             wheelPoint(wheel, wheel.turn + (index / (wheel.spokes * 4)) * Math.PI * 2, radius + 0.1, 0.82),
         ).filter(() => !random.chance(0.12));
         bulbFringe(context, bulbs, 0.05, options.lights, [0, wheel.hub, 1.6], 6);
+        if (lift) return;
+
         // The boarding deck, one step up, with a rail at either end.
         mesh.box('woodPanel', [-1.5, 0, 1.05], [1.5, 0.18, 2], ['bottom']);
         mesh.box('metalDark', [-1.55, -0.1, 1.02], [1.55, 0.16, 1.07]);

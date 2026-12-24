@@ -50,6 +50,7 @@ import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
+import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
 import { fallenBellArchetypes } from './fallenBell';
 import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
 import { fanShaftArchetypes } from './fanShaft';
@@ -128,6 +129,7 @@ import { tunnelArchetypes } from './tunnels';
 import { umbrellaRoofArchetypes } from './umbrellaRoof';
 import { wedgedCarriageArchetypes } from './wedgedCarriage';
 import { winterArchetypes } from './winter';
+import { winterGardenArchetypes } from './winterGarden';
 import { winterWildArchetypes } from './winterWilds';
 import { worksHallArchetypes } from './worksHalls';
 import { worksRoomArchetypes } from './worksRooms';
@@ -165,6 +167,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                         climbToRaisedOpenings(context, archetype.windingStairs);
                     const crags = raiseWoods(context, archetype);
                     archetype.build(context);
+                    if (!archetype.standsTall) addCoasterLine(context);
                     if (crags) plantCrags(context, crags, crownWood);
                     buildUnmelded(context);
                     if (!archetype.worksWalls) raiseWallOrder(context);
@@ -266,6 +269,8 @@ export const archetypes = dressed({
     ...ghostParkArchetypes,
     ...nightFairArchetypes,
     ...fairHallArchetypes,
+    ...fairWonderArchetypes,
+    ...winterGardenArchetypes,
     ...poolroomArchetypes,
     ...divingWellArchetypes,
     ...surrealArchetypes,

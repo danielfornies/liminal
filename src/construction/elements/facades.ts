@@ -1,5 +1,5 @@
 import type { Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import type { Side, ZoneId } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
 import type { CornerPlan } from '../perimeter';
@@ -7,16 +7,19 @@ import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
+import { fairFacade } from './fairFacades';
 import { farmFacade } from './farmFacades';
 import { plantFacade } from './plantFacades';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
-import { townFacade } from './townFacades';
+
+/** The halls that stand in a fair. */
+const hallZones: ReadonlySet<ZoneId> = new Set(['fairHall', 'winterGarden']);
 
 const facadeBuilders = {
     souk: soukFacade,
-    town: townFacade,
+    fair: fairFacade,
     city: cityFacade,
     backs: backsFacade,
     slab: slabFacade,
@@ -100,7 +103,10 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
  * whatever the room has put along the wall.
  */
 export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPlan): void => {
-    const style = context.info.zone.form?.facade;
+    // Whatever a fair's own sides are, a hall standing in it shows the fair's front.
+    const hallBeyond =
+        context.info.zone.form?.facade === 'estate' && hallZones.has(context.info.edges[side].neighbor.zone);
+    const style = hallBeyond ? 'fair' : context.info.zone.form?.facade;
     if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
     if (context.builtOver.has(side) || context.bordered(side)) return;
 

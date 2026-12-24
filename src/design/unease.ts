@@ -87,6 +87,7 @@ export const uneaseConfig = {
         ghostPark: 0.7,
         nightFair: 1,
         fairHall: 1.05,
+        winterGarden: 0.95,
         bedroom: 0,
         realBedroom: 0,
         house: 0,

@@ -96,6 +96,7 @@ export const moodConfig = {
         ghostPark: { melancholy: 3, solitary: 2.5, lonely: 2, eerie: 1.5, serene: 1, hopeful: 0.6 },
         nightFair: { creepy: 2.5, curious: 2, dreamy: 2, eerie: 1.8, lonely: 1.5, menacing: 1, hopeful: 0.6 },
         fairHall: { dreamy: 2.5, curious: 2, creepy: 2, eerie: 2, lonely: 1.5, menacing: 1.2 },
+        winterGarden: { dreamy: 2.5, serene: 1.5, curious: 2, melancholy: 2, lonely: 1.5, eerie: 1, creepy: 0.6 },
         bedroom: { serene: 1 },
         realBedroom: { serene: 1 },
         house: { hopeful: 1 },

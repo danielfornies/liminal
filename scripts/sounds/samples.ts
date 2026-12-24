@@ -67,6 +67,11 @@ const cuts = {
         fades: [0.3, 2],
     },
     // Six tick-tocks of 1.1745 s past the crossfade, so the loop keeps the pendulum's beat.
+    'organ-fairground': { uploader: '1757921', rate: clear, from: 1, to: 61, shape: 'once', fades: [1.5, 4] },
+    'organ-band': { uploader: '18412227', rate: clear, from: 34, to: 99, shape: 'once', fades: [1.5, 4] },
+    'organ-dutch': { uploader: '6454997', rate: clear, from: 1, to: 93, shape: 'once', fades: [1.5, 3] },
+    'organ-calliope': { uploader: '1085560', rate: clear, from: 101, to: 165, shape: 'once', fades: [1.5, 4] },
+    'organ-musicbox': { uploader: '6812364', rate: clear, from: 0, to: 58, shape: 'once', fades: [0.3, 1.5] },
     'ticking-longcase': { uploader: '981397', rate: bright, from: 5.88, to: 14.427, shape: 'loop' },
     'machinery-boiler': { uploader: '2978883', rate: clear, from: 0, to: 20, shape: 'loop' },
     'servers-room': { uploader: '9250976', rate: bright, from: 0, to: 20, shape: 'loop' },

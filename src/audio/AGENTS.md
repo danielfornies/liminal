@@ -132,16 +132,21 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   pendulum swings ticks, bees hum at their hives, frogs call from the reeds and bats chitter at their roost.
   A food stall sizzles. An arcade cabinet that is lit plays its tune or hums with its own electricity, and
   is all the buzz the arcade has.
-- **Swayed by the mood.** A carousel's organ plays a tune and pauses, and a telephone rings three times and
-  falls quiet, as often as a set would play.
+- **Swayed by the mood.** A telephone rings three times and falls quiet, as often as a set would play.
+- **Organs.** A carousel's organ takes up one tune at a time, never the same twice running, and rests for a
+  long while after. More often than not it plays faintly and dulled, and then the music does not give way to
+  it (`repertoire`).
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
   anywhere around the head, behind as often as in front (`PassingSounds`).
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
-  through the megastructure, a slow pounding under the works and its yards, the office beyond the partitions, the fair beyond the dark rides, birds in the
-  open and never indoors. Each comes from somewhere, as a zone's hum does. Now and then a call comes from
-  somewhere around: a siren, a dog, a train's horn, a lift arriving, a telephone ringing on another floor,
-  iron groaning, falling or craned about over the works, a clock striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock
-  falling in the catacombs and hell. Crows take over from the songbirds where the mood darkens.
+  through the megastructure, a slow pounding under the works and its yards, the office beyond the
+  partitions, the fair beyond the dark rides, birds in the open and never indoors. Each comes from
+  somewhere, as a zone's hum does. The fair's bed swells and sinks away over tens of seconds
+  (`distant.swells`). Now and then a call comes from somewhere around: a siren, a dog, a train's horn, a
+  lift arriving, a telephone ringing on another floor, a fairground organ, a band organ or a calliope
+  somewhere across the fair, one at a time, iron groaning, falling or craned about over the works, a clock
+  striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock falling in
+  the catacombs and hell. Crows take over from the songbirds where the mood darkens.
 
 The darker the mood, the more of a set, a statue group or a carousel is worn: it plays slowed and
 wavering, and may whisper instead of playing. A thing that runs on its own sounds true in any mood. No more
@@ -161,7 +166,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 85 files and about 10 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 90 files and about 11 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

@@ -130,7 +130,7 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
-export const facadeStyles = ['souk', 'town', 'city', 'backs', 'slab', 'estate', 'plant', 'suburb', 'farm'] as const;
+export const facadeStyles = ['souk', 'fair', 'city', 'backs', 'slab', 'estate', 'plant', 'suburb', 'farm'] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
  * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, a

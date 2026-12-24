@@ -164,6 +164,12 @@ export const sampleConfig = {
         bats: { chance: 0.6, plays: { bats: 1 }, level: 0.22, reach: 10, band: [400, 9000], hiss: 0, presence: 0 },
         stall: { chance: 0.6, plays: { sizzle: 1 }, level: 0.26, reach: 8, band: [200, 8000], hiss: 0, presence: 0 },
     } satisfies Record<EmitterKind, EmitterVoice>,
+    /**
+     * How a carousel's organ goes through its tunes, one at a time and never the same twice running: the seconds
+     * it may stand silent before the first and between one and the next, and how often a tune comes faintly, as
+     * from across the fair, this share as loud and dulled above `hertz`.
+     */
+    repertoire: { first: [0, 25] as const, rest: [40, 130] as const, faint: { odds: 0.6, level: 0.3, hertz: 1100 } },
     /** Statues that stand together murmur as one: at least `least` of them, each within `reach` metres of another. */
     statueGroup: { least: 2, reach: 5 },
     /** How many things are heard sounding at once, the nearest first, and how many of them of one kind. */
@@ -208,6 +214,13 @@ export const sampleConfig = {
             pounding: 900,
         } satisfies Record<DistantBedKind, number>,
         call: { level: 0.2, faintest: 0.3, hertz: [6500, 1400] as const },
+        /**
+         * The beds that come and go rather than hold: each drifts to another of its `levels`, a share of the
+         * zone's, after so many seconds, so the fair swells, falls back and now and then is hardly there.
+         */
+        swells: { funfair: { seconds: [18, 55] as const, levels: [0.05, 0.25, 0.5, 1] as const } } as Partial<
+            Record<DistantBedKind, { seconds: readonly [number, number]; levels: readonly number[] }>
+        >,
         zones: {
             spa: { beds: {}, calls: { splash: 2, laughter: 1 }, callsPerMinute: 0.6 },
             service: { beds: { industry: 0.4 }, calls: { lift: 1, ringing: 1, vacuum: 1 }, callsPerMinute: 0.5 },
@@ -303,18 +316,31 @@ export const sampleConfig = {
                 callsPerMinute: 1.3,
             },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
-            fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },
+            fair: {
+                beds: { funfair: 0.5, birds: 0.6 },
+                calls: { organ: 1, laughter: 1, bell: 1 },
+                callsPerMinute: 0.6,
+            },
             ghostPark: {
                 beds: { birds: 1, insects: 0.4 },
-                calls: { crow: 2, woodpecker: 1, dog: 1 },
+                calls: { crow: 2, woodpecker: 1, dog: 1, organ: 0.6 },
                 callsPerMinute: 0.6,
             },
             nightFair: {
                 beds: { funfair: 0.8, traffic: 0.3 },
-                calls: { laughter: 2, siren: 1, dog: 1 },
-                callsPerMinute: 0.7,
+                calls: { organ: 2, laughter: 2, siren: 1, dog: 1 },
+                callsPerMinute: 0.8,
             },
-            fairHall: { beds: { funfair: 0.6, industry: 0.3 }, calls: { laughter: 1, slam: 1 }, callsPerMinute: 0.4 },
+            fairHall: {
+                beds: { funfair: 0.6, industry: 0.3 },
+                calls: { organ: 1.5, laughter: 1, slam: 1 },
+                callsPerMinute: 0.5,
+            },
+            winterGarden: {
+                beds: { funfair: 0.35 },
+                calls: { organ: 2, laughter: 0.5, crow: 0.5 },
+                callsPerMinute: 0.6,
+            },
             bedroom: { beds: {}, calls: { train: 1, dog: 1, car: 1 }, callsPerMinute: 0.25 },
             realBedroom: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },
             house: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },

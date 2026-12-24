@@ -449,6 +449,17 @@ export const statueLooks = {
         poses: [...performing, 'dancingUp', 'crouching'],
         plinths: { round: 1 },
     },
+    // Weathered figures among the palms.
+    winterGarden: {
+        stone: ['marbleStatuary', 'alabaster', 'celadon'],
+        metal: ['verdigris', 'bronze'],
+        plinth: ['marbleWhite', 'coping'],
+        cast: 'marbleStatuary',
+        manners: { plain: 3, winged: 1 },
+        poses: ['standing', 'bowing', 'reaching', 'dancingUp', 'armsOpen'],
+        plinths: { round: 2, moulded: 1 },
+        scans: ['puck', 'panAndCubs'],
+    },
     bedroom: domestic,
     realBedroom: domestic,
     house: domestic,

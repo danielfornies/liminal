@@ -587,6 +587,28 @@ const nightForms = {
     },
     /** A stage's stair: steel plate on lattice girders. */
     trussed: { body: 'skeletal', flight: (context, frame) => addTruss(context, frame, 0.5) },
+    /** A conservatory's cast iron: each tread carried on a scroll at either end, between two slim strings. */
+    wrought: {
+        body: 'skeletal',
+        step: (context, { half, trim, tread }, { top, near }) => {
+            const [turns, radius] = [8, 0.085];
+            for (const sign of ends) {
+                const x = sign * (half - 0.05);
+                const point = (turn: number): Vec3 => {
+                    const angle = (turn / turns) * Math.PI * 2;
+                    const reach = radius * (1 - (turn / turns) * 0.55);
+                    return [x, top - 0.14 + Math.sin(angle) * reach, near + tread / 2 + Math.cos(angle) * reach];
+                };
+                for (let turn = 0; turn < turns; turn++)
+                    context.mesh.tube(trim, point(turn), point(turn + 1), 0.011, 4);
+            }
+        },
+        flight: (context, frame) =>
+            onBothSides(context, frame.trim, alongNosings(frame, -0.3, -0.24), [
+                frame.half - 0.065,
+                frame.half - 0.035,
+            ]),
+    },
     /** Fairground boards with a bulb burning at each end of every step. */
     bulbed: {
         body: 'skeletal',

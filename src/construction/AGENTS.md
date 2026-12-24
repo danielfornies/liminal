@@ -248,8 +248,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `souk` (desert): whitewashed and mud-rendered houses, arched doors in rings of alternating stone, shutters,
   grilles and mashrabiyas, crenellated or beamed parapets, and domes or towers where a roof lies beyond.
-- `town` (the fair and the night fair): shopfronts with blank signs and torn awnings, sash windows, timber
-  frames, gables and slate eaves, chimneys, drainpipes and ivy.
+- `fair` (the fair and the night fair, and the park where it meets a hall): the backs of booths, big-top
+  flanks, a scenic railway's trestle, ghost-train fronts, painted scenery and gateways (`fairFacades.ts`).
+  Only the night fair's bulbs burn, on one beat, and in the park ivy
+  (`facadeIvy.ts`) has taken some of them.
 - `city` (night streets): blocks of flats over shops (`cityFacades.ts`): brick tenements dressed in stone
   with iron fire escapes, rendered fronts with balconies and shutters, and post-war blocks of ribbon windows.
   Their shops are lit, dark or shuttered, a sign of glyphs over each and a neon blade sign here and there.
@@ -287,7 +289,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
-The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
+The souk's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
 the floor in front is free and the wall is not taken (`mountOnWall`). Nothing it adds collides.
@@ -549,6 +551,10 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 
 - Every open fire and candle is drawn with `mesh.flame`, one card for each flame, in a `flame` material
   (`src/materials/AGENTS.md` § Fire). A great fire is three flames set round one another over a bed of `ember`.
+
+The fairs have roofs and structures of their own (`elements/fairStructures.ts`): striped canvas peaked over
+a room, walls of canvas with flaps, trusses of bulbs, a glazed iron roof with daylight through it, and the
+coaster's track on its timber bents.
 
 ## Ruins and graves
 

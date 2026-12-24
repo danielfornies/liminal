@@ -347,6 +347,13 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         left('popcornCart', 'beachBall', 'crates', 'trafficCones'),
         dropped('plush', 'mask', 'takeawayCup'),
     ],
+    winterGarden: [
+        drifted('parkGroundFringe'),
+        { by: 'puddles', odds: 0.6 },
+        tiles,
+        left('popcornCart', 'beachBall', 'crates'),
+        dropped('plush', 'mask', 'takeawayCup'),
+    ],
     cathedral: [
         tiles,
         dado,
