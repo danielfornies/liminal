@@ -4,6 +4,10 @@ What changed in the game with each update of the live site, newest first.
 
 ## 24 December 2026, 21:08
 
+- The stairs in the baths come down onto dry floor. Where a stair stands in the way, the pool turns, moves over towards a wall or stops short, so there is always a way round the water. You will see it most in the swim halls, the lap lanes by night and the vaulted baths.
+
+## 24 December 2026, 21:08
+
 - Something new stands among the damned in the caves of hell: a goat of black stone, reared up on its hind legs, one horn curled and the other snapped. Walk past it and it may wake and come after you on all fours, up and down the stairs too, chanting in two voices, each hoof a low thump. Stare at it and it slows to a stop. Stare for long enough from near and it is stone again. Let it come close, and it leaps.
 - Standing with your back to a rock no longer keeps you safe from the stone wolf.
 
