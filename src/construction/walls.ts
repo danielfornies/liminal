@@ -481,7 +481,8 @@ const isLevelEdge = (context: ChunkContext, side: Side): boolean => {
 /**
  * How high the opening at `side` reaches above its floor: never above the lower of the two ceilings it
  * joins. A room that climbs to a raised opening lifts its own ceiling to clear it, so only the other
- * room's ceiling counts there.
+ * room's ceiling counts there. Where all of an edge lies open between two chunks under the sky, it clears
+ * both façades, so no strip of either is left hanging over a drop.
  */
 export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
     const { shape, neighbor, level, rise } = context.info.edges[side];
@@ -497,7 +498,9 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
         case 'wall':
             return 0;
         case 'open':
-            return lowerCeiling;
+            return context.isOutdoor && neighborZone.enclosure === 'outdoor'
+                ? Math.max(lowerCeiling, context.ceilingHeight - level, neighborZone.ceilingHeight - neighborLevel)
+                : lowerCeiling;
         default:
             return Math.min(openingConfig[shape.kind].height, lowerCeiling - 0.3);
     }
