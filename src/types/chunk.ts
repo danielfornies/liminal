@@ -135,6 +135,8 @@ export type ChunkContents = {
     crowSigns: Vec3[];
     /** Small shelters to walk into in open country, where the weather stays outside. */
     refuges: Refuge[];
+    /** The stone wolves that may wake and leave their places. */
+    wolves: StandingWolf[];
     /**
      * For a place sunk between walls, such as a slot canyon, the height above its floor where the sky opens:
      * the sky's fill reaches the floor only faintly and grows towards it.
@@ -148,6 +150,15 @@ export type ChunkContents = {
  * key, stands open.
  */
 export type Refuge = { rect: Rect; heights: Vec2; door?: string };
+
+/** What a wolf that may wake is cut from. */
+export type WolfStone = 'honedSlate' | 'basalt' | 'mossStone';
+
+/**
+ * A stone wolf that may wake once the player has passed it (`design/huntingWolf.ts`): where it stands, how far it is
+ * turned from +z, and which of the chunk's colliders is its own.
+ */
+export type StandingWolf = { feet: Vec3; turn: number; stone: WolfStone; collider: number };
 
 /** `through` is square to the doorway, one of the two ways one can walk into it. */
 export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };

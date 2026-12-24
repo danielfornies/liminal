@@ -1,7 +1,9 @@
 import { archetypes } from '../../design/archetypes';
+import { colliderBounds } from '../../shared/geometry';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { buffersOf, drawChunk, drawStatue, transferablesOf } from '../buildChunk';
+import { drawHuntingWolf } from '../props/huntingWolf';
 import { roomsUnderTest } from './roomsUnderTest';
 
 /**
@@ -20,6 +22,21 @@ describe('drawing a chunk in a worker', () => {
         expect(buffers.length).toBeGreaterThan(0);
         expect(new Set(buffers).size).toBe(buffers.length);
     });
+
+    test('draws the wolves that may wake apart, each with the collider where it stands', () => {
+        const layout = new WorldLayout(7, emptySave(), { zone: 'winter' });
+        const places = Array.from({ length: 36 }, (_, index) => ({ x: index % 6, z: Math.floor(index / 6) }));
+        const drawn = places.map((place) => drawChunk(layout.commitInfo(place)));
+        const wolves = drawn.flatMap(({ contents }) =>
+            contents.wolves.map(({ feet, collider }) => ({ feet, collider: contents.colliders[collider] })),
+        );
+        expect(wolves.length).toBeGreaterThan(2);
+        for (const { feet, collider } of wolves) {
+            const { x0, x1, z0, z1 } = colliderBounds(collider);
+            expect(Math.hypot((x0 + x1) / 2 - feet[0], (z0 + z1) / 2 - feet[2])).toBeLessThan(0.05);
+        }
+        for (const { contents, wolves: pieces } of drawn) expect(pieces).toHaveLength(contents.wolves.length);
+    });
 });
 
 describe('carving the statue in a worker', () => {
@@ -28,5 +45,15 @@ describe('carving the statue in a worker', () => {
         expect(structuredClone(statue)).toStrictEqual(statue);
         expect(buffersOf([statue]).length).toBe(4);
         expect(drawStatue('waiting', 0.5).indices.length).toBeLessThan(statue.indices.length / 2);
+    });
+});
+
+describe('carving the wolf that hunts in a worker', () => {
+    test('crosses between threads unchanged, a piece at a time', () => {
+        const wolf = drawHuntingWolf('basalt');
+        expect(structuredClone(wolf)).toStrictEqual(wolf);
+        expect(new Set(wolf.map(({ piece }) => piece))).toContain('jaw');
+        const buffers = buffersOf(wolf.map(({ mesh }) => mesh));
+        expect(new Set(buffers).size).toBe(buffers.length);
     });
 });

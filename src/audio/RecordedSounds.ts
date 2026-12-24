@@ -214,7 +214,7 @@ export class RecordedSounds {
     }
 
     /** The sound of `id`, once it has loaded; the first asking starts the load. */
-    private buffer(id: SampleId): AudioBuffer | undefined {
+    buffer(id: SampleId): AudioBuffer | undefined {
         if (!this.asked.has(id)) {
             this.asked.add(id);
             fetch(sourceOf(id))

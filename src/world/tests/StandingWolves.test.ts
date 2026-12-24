@@ -1,0 +1,94 @@
+import { describe, expect, test } from 'vitest';
+import type { BuiltWolf } from '../../construction/buildChunk';
+import { wolfConfig } from '../../design/huntingWolf';
+import type { Vec3 } from '../../types/geometry';
+import type { Collider } from '../../types/world';
+import { StandingWolves } from '../StandingWolves';
+
+const collider: Collider = { shape: 'circle', center: [0, 0], radius: 0.3 };
+const key = '0,0:0';
+const near: Vec3 = [0, 0, wolfConfig.wakes.met - 1];
+const past: Vec3 = [0, 0, wolfConfig.wakes.from + 1];
+
+/** One wolf at the origin, in a chunk that can be built again, and a player who sees it or not. */
+const one = (gone: string[] = []) => {
+    const view = { sees: true, shown: true };
+    const built = () => {
+        const wolf: BuiltWolf = {
+            feet: [0, 0, 0],
+            turn: 0,
+            stone: 'basalt',
+            collider,
+            show: (isThere) => {
+                view.shown = isThere;
+            },
+        };
+        view.shown = true;
+        return { coordinates: { x: 0, z: 0 }, colliders: [collider], wolfStatues: [wolf] };
+    };
+    const chunks = [built()];
+    const wolves = new StandingWolves(
+        { around: () => chunks, couldBeSeen: () => view.sees, sees: () => view.sees },
+        gone,
+    );
+    const rebuild = () => chunks.splice(0, 1, built());
+    const pass = () => {
+        view.sees = true;
+        wolves.update(near);
+        view.sees = false;
+        wolves.update(past);
+    };
+    return { wolves, view, chunks, rebuild, pass, gone };
+};
+
+describe('the wolves that stand in the wild', () => {
+    test('wake only behind someone who has looked at them from near', () => {
+        const { wolves, view, pass } = one();
+        view.sees = false;
+        wolves.update(past);
+        expect(wolves.behind).toEqual([]);
+        pass();
+        expect(wolves.behind).toEqual([key]);
+        view.sees = true;
+        wolves.update(past);
+        expect(wolves.behind).toEqual([]);
+        view.sees = false;
+        wolves.update([0, 0, wolfConfig.wakes.to + 1]);
+        expect(wolves.behind).toEqual([]);
+    });
+
+    test('leave their place empty as they hunt, and are back once nobody sees it', () => {
+        const { wolves, view, chunks, rebuild, pass } = one();
+        pass();
+        expect(wolves.take(key, past)?.stone).toBe('basalt');
+        expect(wolves.take(key, past)).toBeUndefined();
+        expect(view.shown).toBe(false);
+        expect(chunks[0].colliders).toEqual([]);
+        rebuild();
+        wolves.update(past);
+        expect(view.shown).toBe(false);
+        view.sees = true;
+        wolves.giveBack(key);
+        wolves.update(past);
+        expect(view.shown).toBe(false);
+        view.sees = false;
+        wolves.update(past);
+        expect(view.shown).toBe(true);
+        expect(chunks[0].colliders).toEqual([collider]);
+    });
+
+    test('are gone for good once they have caught the player', () => {
+        const { wolves, view, rebuild, pass, gone } = one();
+        pass();
+        wolves.take(key, past);
+        wolves.lose(key);
+        expect(gone).toEqual([key]);
+        rebuild();
+        wolves.update(past);
+        expect(view.shown).toBe(false);
+        const later = one(gone);
+        later.pass();
+        expect(later.view.shown).toBe(false);
+        expect(later.wolves.behind).toEqual([]);
+    });
+});

@@ -30,7 +30,7 @@ export type WolfWanted = { pose?: CutWolfPose; slip?: CutWolfSlip; material?: Ma
 export const addCutWolf = (context: ChunkContext, placement: PropPlacement, wanted: WolfWanted = {}): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
-        const wolf: CutWolf = {
+        const wolf: CutWolf & { material: MaterialKey } = {
             pose:
                 wanted.pose ??
                 random.weighted<CutWolfPose>({ stalking: 3, snarling: 3, watching: 2, howling: 1.2, lunging: 1 }),
@@ -38,10 +38,12 @@ export const addCutWolf = (context: ChunkContext, placement: PropPlacement, want
             material: wanted.material ?? beastStone(context, random),
             ...((wanted.eyes ? wanted.eyes === 'red' : random.chance(redEyed)) ? { eyes: 'red' as const } : {}),
         };
-        mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawCutWolf(mesh, wolf), -0.03);
         if (context.info.record.zone === 'winter')
             addSnowdrift(context, [0, -0.1], { width: 0.5, reach: 0.9, height: 0.16, yaw: random.range(0, 6) });
         context.addSegmentCollider([0, -0.62], [0, 0.62], 0.24);
+        context.standWolf(wolf.material, () =>
+            mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawCutWolf(mesh, wolf), -0.03),
+        );
         context.addLesserSight([0, 0], 1.1, 'dreadful');
     });
 

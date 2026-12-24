@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
+import { huntBegun, overAfter, wolfConfig } from '../../design/huntingWolf';
 import { moodConfig } from '../../design/moods';
 import type { LearntReactions } from '../../design/reactions';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
@@ -9,7 +10,9 @@ import { moods } from '../../types/moods';
 import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '../Unease';
 
 /** Hooks that write down what the director asks for. */
-const recorder = (options: { doors?: boolean; glimpses?: boolean; muffled?: boolean; doorDistance?: number } = {}) => {
+const recorder = (
+    options: { doors?: boolean; glimpses?: boolean; muffled?: boolean; wolves?: boolean; doorDistance?: number } = {},
+) => {
     const log = {
         sounds: [] as UneasySound[],
         hushes: [] as number[],
@@ -19,6 +22,9 @@ const recorder = (options: { doors?: boolean; glimpses?: boolean; muffled?: bool
         glimpses: 0,
         tries: 0,
         lookedAt: false,
+        hunts: 0,
+        calledOff: 0,
+        wolf: undefined as ReturnType<UneaseHooks['hunting']>,
     };
     const hooks: UneaseHooks = {
         sound: (sound) => {
@@ -38,6 +44,12 @@ const recorder = (options: { doors?: boolean; glimpses?: boolean; muffled?: bool
             return !!options.glimpses;
         },
         glimpseLookedAt: () => log.lookedAt,
+        hunt: () => {
+            if (options.wolves) log.hunts++;
+            return !!options.wolves;
+        },
+        hunting: () => log.wolf,
+        callOff: () => log.calledOff++,
     };
     return { hooks, log };
 };
@@ -57,6 +69,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     position: [0, 0],
     velocity: [0, -1.5],
     roofed: true,
+    wolvesBehind: [],
     fleeing: 0,
     warned: false,
     ...state,
@@ -113,8 +126,10 @@ describe('uneaseConfig', () => {
         const uneasy = moods.filter((mood) => moodConfig.traits[mood].unease > 0);
         for (const mood of uneasy)
             expect(Object.values(uneaseConfig.kinds).some((kind) => kind.moods.includes(mood))).toBe(true);
-        for (const kind of Object.values(uneaseConfig.kinds))
-            expect(kind.moods.some((mood) => uneasy.includes(mood))).toBe(true);
+        // The wolf comes in any mood, to whoever has walked past it.
+        const { wolf, ...drawn } = uneaseConfig.kinds;
+        expect(wolf.weight).toBe(0);
+        for (const kind of Object.values(drawn)) expect(kind.moods.some((mood) => uneasy.includes(mood))).toBe(true);
     });
 });
 
@@ -410,5 +425,86 @@ describe('what the dream learns', () => {
         expect(held).toBeGreaterThan(shortest + longestHold - 20);
         expect(held).toBeLessThan(longest + longestHold + 5);
         expect(nextMoment(false)).toBeLessThan(longest + 5);
+    });
+});
+
+describe('the wolf that hunts', () => {
+    const past = { wolvesBehind: ['0,0:0'] };
+    const { leaps, shuts, dark } = wolfConfig.caught;
+    const hunting = (distance: number) => ({ hunt: huntBegun(), distance });
+
+    test('comes only to someone who has walked past one, and only so often', () => {
+        const alone = recorder({ wolves: true });
+        expect(run(new Unease(alone.hooks), 3600, { pressure: 50 })).not.toContain('wolf');
+        const { hooks, log } = recorder({ wolves: true });
+        const counts: UneaseCounts = {};
+        const unease = new Unease(hooks, { counts });
+        for (let passed = 0; passed < 200; passed++) run(unease, 60, { wolvesBehind: [`0,0:${passed}`] });
+        expect(log.hunts).toBe(uneaseConfig.kinds.wolf.times);
+        expect(counts.wolf).toBe(uneaseConfig.kinds.wolf.times);
+    });
+
+    test('wakes for certain the first time, in any mood, once the player has settled in', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        const unease = new Unease(hooks);
+        const serene = { ...past, mood: 'serene' as const };
+        run(unease, wolfConfig.wakes.settles - 1, serene);
+        expect(log.hunts).toBe(0);
+        run(unease, 2, serene);
+        expect(log.hunts).toBe(1);
+    });
+
+    test('sleeps on beside someone standing still, and keeps trying where it cannot come yet', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        run(new Unease(hooks, { only: 'wolf' }), 30, { ...past, moving: false });
+        expect(log.hunts).toBe(0);
+        const shut = recorder();
+        const tries: string[] = [];
+        const unease = new Unease({ ...shut.hooks, hunt: (_, key) => tries.push(key) > 3 }, { only: 'wolf' });
+        run(unease, 12, past);
+        expect(tries).toEqual(['0,0:0', '0,0:0', '0,0:0', '0,0:0']);
+    });
+
+    test('quietens the place as it nears, and gives it back once it is stone', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        const unease = new Unease(hooks, { only: 'wolf' });
+        log.wolf = hunting(14);
+        run(unease, 7, past);
+        expect(unease.playing).toBe('wolf');
+        expect(log.hushes).toEqual([]);
+        log.wolf = hunting(2);
+        expect(unease.update(frame(past)).dread).toBeGreaterThan(0.2);
+        expect(log.hushes.at(-1)).toBeLessThan(0.6);
+        log.wolf = { hunt: { ...huntBegun(), state: 'stone' }, distance: 2 };
+        unease.update(frame(past));
+        expect(unease.playing).toBeUndefined();
+        expect(log.hushes.at(-1)).toBe(1);
+    });
+
+    test('shuts their eyes on catching them, and opens them again', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        const unease = new Unease(hooks, { only: 'wolf' });
+        log.wolf = hunting(2);
+        run(unease, 7, past);
+        const eyesAt = (seconds: number) => {
+            log.wolf = { hunt: { ...huntBegun(), state: 'caught', seconds }, distance: 1 };
+            return unease.update(frame(past)).eyesOpen;
+        };
+        expect(eyesAt(0)).toBe(1);
+        expect(eyesAt(leaps + shuts)).toBe(0);
+        expect(eyesAt(leaps + shuts + dark * 0.9)).toBe(0);
+        expect(eyesAt(overAfter - 0.05)).toBeGreaterThan(0.9);
+        log.wolf = undefined;
+        expect(unease.update(frame(past)).eyesOpen).toBeUndefined();
+        expect(unease.playing).toBeUndefined();
+    });
+
+    test('is called off when the player pauses', () => {
+        const { hooks, log } = recorder({ wolves: true });
+        const unease = new Unease(hooks, { only: 'wolf' });
+        log.wolf = hunting(8);
+        run(unease, 7, past);
+        unease.update(frame({ ...past, active: false }));
+        expect(log.calledOff).toBe(1);
     });
 });

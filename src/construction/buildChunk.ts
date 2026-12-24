@@ -24,9 +24,10 @@ import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces'
 import { hangAttribute } from '../rendering/weather/swing';
 import { drivenRadius, driveStride } from '../shared/drives';
 import { hash } from '../shared/random';
-import type { Beam, ChunkContents, ChunkInfo, SunBeam, WindowBeam } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo, StandingWolf, SunBeam, WindowBeam } from '../types/chunk';
 import type { Door, DoorHandle } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
+import type { Collider } from '../types/world';
 import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
@@ -59,11 +60,18 @@ export type DrawnChunk = {
     /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
     surfaces: SurfaceSums;
     leaves: DrawnLeaf[][];
+    /** Each wolf that may wake, drawn about its feet, in the order of `contents.wolves`. */
+    wolves: DrawnLeaf[];
     flickerSeed: number;
 };
 
+/** A wolf that may wake, the collider that is its own, and what takes it out of the picture and puts it back. */
+export type BuiltWolf = Omit<StandingWolf, 'collider'> & { collider: Collider; show: (isThere: boolean) => void };
+
 /** A chunk ready for the scene. Flickering lights and flickering panels share `flickerSeed`. */
 export type BuiltChunk = ChunkContents & {
+    /** The wolves of `wolves`, as they stand. */
+    wolfStatues: BuiltWolf[];
     group: Group;
     animatedGlows: AnimatedGlow[];
     /** Materials made for this chunk alone, such as each beam's, disposed of with it. */
@@ -300,6 +308,32 @@ const addDoorLeaves = (
     return { leaves: hung.map((leaves) => leaves.map(({ parts }) => parts)), animated };
 };
 
+/** Stands the chunk's wolves, all in as few draws as its doors are, each of which can be taken out of them. */
+const addWolves = (
+    group: Group,
+    { contents: { wolves, colliders }, wolves: drawnWolves, flickerSeed }: DrawnChunk,
+    library: MaterialLibrary,
+): { statues: BuiltWolf[]; animated: AnimatedGlow[] } => {
+    const stood = drawnWolves.map((drawn, index) => ({
+        drawn,
+        parts: partsOf(drawn, new Vector3(...wolves[index].feet).sub(group.position)),
+    }));
+    const { meshes, animated } = hangLeaves(stood, library, (drawn) => meshFrom(drawn, library, flickerSeed));
+    for (const mesh of meshes) group.add(mesh);
+    return {
+        animated,
+        statues: wolves.map((wolf, index) => ({
+            ...wolf,
+            collider: colliders[wolf.collider],
+            show: (isThere) => {
+                const { parts } = stood[index];
+                parts.turn.scale.setScalar(isThere ? 1 : 0);
+                parts.follow?.();
+            },
+        })),
+    };
+};
+
 /**
  * Lays out everything in a chunk, short of meshes: runs its archetype, lets in whatever oddity it holds and
  * wraps it in its shell. What it lays out comes from `info` alone, so a chunk is the same each time it is built.
@@ -383,6 +417,11 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         ...merged(loose.map(welded)),
         surfaces: surfaceSums(loose),
         leaves,
+        wolves: context.wolves.map(({ drawn: { parts, aboutFeet } }): DrawnLeaf => {
+            const mesh = new MeshBatcher([0, 0], detail);
+            mesh.put(parts, aboutFeet);
+            return { meshes: merged(mesh.entries().map(welded)).meshes, handles: [] };
+        }),
         flickerSeed: hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker'),
     };
 };
@@ -414,19 +453,22 @@ export const buffersOf = (meshes: readonly DrawnMesh[], ...others: ArrayBufferVi
     ),
 ];
 
-/** Every draw a drawn chunk's doors are made of. */
-const leafMeshesOf = (leaves: DrawnLeaf[][]): DrawnMesh[] =>
-    leaves.flat().flatMap(({ meshes, handles }) => [...meshes, ...handles.flatMap((part) => part.meshes)]);
+/** Every draw a drawn chunk's doors and wolves are made of. */
+const leafMeshesOf = ({ leaves, wolves }: DrawnChunk): DrawnMesh[] =>
+    [...leaves.flat(), ...wolves].flatMap(({ meshes, handles }) => [
+        ...meshes,
+        ...handles.flatMap((part) => part.meshes),
+    ]);
 
 /** The arrays of a drawn chunk's geometry. */
-export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): ArrayBuffer[] =>
-    buffersOf([...meshes, ...leafMeshesOf(leaves)], surfaces.records);
+export const transferablesOf = (drawn: DrawnChunk): ArrayBuffer[] =>
+    buffersOf([...drawn.meshes, ...leafMeshesOf(drawn)], drawn.surfaces.records);
 
 /** Every material a drawn chunk shows. */
-export const materialsOf = ({ beams, meshes, leaves }: DrawnChunk): Set<MaterialKey> =>
+export const materialsOf = (drawn: DrawnChunk): Set<MaterialKey> =>
     new Set([
-        ...[...meshes, ...leafMeshesOf(leaves)].flatMap(({ parts }) => parts.map(({ slot }) => slot.material)),
-        ...beams.map((beam) => beam.material),
+        ...[...drawn.meshes, ...leafMeshesOf(drawn)].flatMap(({ parts }) => parts.map(({ slot }) => slot.material)),
+        ...drawn.beams.map((beam) => beam.material),
     ]);
 
 /** Turns a drawn chunk's batches into meshes. */
@@ -436,7 +478,8 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
     const { animated: animatedGlows, indoors } = addMeshes(group, drawn.meshes, library, flickerSeed);
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, library, flickerSeed);
-    animatedGlows.push(...doors.animated);
+    const { statues: wolfStatues, animated: wolfGlows } = addWolves(group, drawn, library);
+    animatedGlows.push(...doors.animated, ...wolfGlows);
     const ownedMaterials = addBeams(group, drawn.beams, library, terrain.origin, contents.elevation);
     group.updateMatrixWorld(true);
     const footing = new FootingIndex(batches, worldConfig.chunkSize);
@@ -450,6 +493,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         surfaces,
         doorLeaves: doors.leaves,
         indoors,
+        wolfStatues,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),
     };

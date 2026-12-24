@@ -111,6 +111,8 @@ export type WorldSave = {
     unease?: Partial<Record<UneaseKind, number>>;
     /** How the player met each kind of uneasy moment lately (see `design/reactions.ts`). */
     reactions?: LearntReactions;
+    /** The stone wolves that caught the player and are gone from where they stood, by key (`world/StandingWolves.ts`). */
+    wolvesGone?: string[];
     /** What the statue of the dreamer remembers of how it was met (see `design/dreamerStatue.ts`). */
     statue?: StatueMemory;
     /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
@@ -432,6 +434,7 @@ export const parseSave = (value: unknown): WorldSave => {
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
         reactions: parseReactions(value.reactions),
+        wolvesGone: strings(value.wolvesGone),
         statue: parseStatue(value.statue),
         dreamer: parseDreamer(value.dreamer),
         echo: parseEcho(value.echo),

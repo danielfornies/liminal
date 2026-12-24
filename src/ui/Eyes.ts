@@ -27,6 +27,12 @@ export class Eyes {
         this.lids.style.setProperty('--openness', String(Math.min(1, Math.max(0, value))));
     }
 
+    /** How far open the eyes are after a blow: shut they are black, with none of the light that wakes a sleeper. */
+    set opennessAfterBlow(value: number) {
+        this.lids.classList.toggle('struck', value < 1);
+        this.openness = value;
+    }
+
     dazzle(): void {
         this.whiteout.classList.remove('flash');
         void this.whiteout.offsetWidth;

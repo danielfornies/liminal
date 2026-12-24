@@ -1073,6 +1073,15 @@ img {
     animation: pulse 5s ease-in-out infinite;
 }
 
+/* Knocked out rather than asleep: black, and no light comes through. */
+.eyelids.struck {
+    --lid: #020101;
+}
+
+.eyelids.struck::after {
+    display: none;
+}
+
 /*
  * The lids, seen from behind: no edges, only the dark closing in, softly, as something too near to focus on.
  * The view between them is an almond, widest in the middle, that opens from a slit low in the view, since

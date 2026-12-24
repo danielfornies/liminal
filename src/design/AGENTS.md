@@ -40,6 +40,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
+| `huntingWolf.ts` | How the wolf that hunts comes on, stops when stared at, turns to stone and catches the player |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
@@ -780,16 +781,17 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
   off dead;
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
   more often a wolf with red eyes;
-- the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows).
+- the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
+- in the forest and the snow, a stone wolf you walked past comes growling after you (§ The wolf that hunts).
 
-Nothing ever happens.
+Nothing ever happens, save that the wolf can reach you, and even that leaves no mark.
 
 None of it begins while the player is in a refuge, a cabin that still keeps the weather out (`world/Shelter.ts`).
 Nothing knocks there and no statue moves.
 
-They come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
+Save for the wolf, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
-the far-off runner and the swell once, the dark twice, the figure and the hush three times. The save counts them (`unease`).
+the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf six. The save counts them (`unease`).
 The dark counts once it has come `near`. One turned back before that was hardly noticed, and counts only after
 `uneaseConfig.dark.unnoticed` of them.
 
@@ -819,6 +821,30 @@ If it catches them, all goes black for a few seconds with only their own breathi
 returns to the same room, and they can walk and open doors all the while. It swings round behind them as they
 turn a corner, and leaves by itself after `longest`. It comes only to someone walking under a roof, and draws off
 where they come out under the sky. It leaves nothing in the world.
+
+### The wolf that hunts
+
+A stone wolf the player has walked past wakes behind their back and comes slowly after them (`huntingWolf.ts`, tuned
+in `wolfConfig`; played out by `world/WolfHunt.ts`). It is the only stone they see move. One hunts at a time.
+
+- **It sleeps** until they have seen it from near and left it out of view (`wakes`), so no stare harms or wakes one that
+  stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
+- **Its place stands empty** while it hunts (`world/StandingWolves.ts`). Those that may wake are the ones `addCutWolf`
+  stands in the forest and the winter, a kill's among them (`ChunkContext.standWolf`), never one stopped in a leap.
+- **Look away**, and it stalks nearer, faster than they walk and slower than they run. Far off and unseen it keeps up
+  with a run too (`arriving`), so running wins room, not safety.
+- **Stare at it**, and it slows until it stops in the middle of a step. It still covers ground as it slows, so a late
+  look can be too late. Only the middle of the view counts (`middle`).
+- **Keep staring** for `holds` seconds once it has stopped, from within `holdsWithin` metres, and its eyes go out. It is
+  stone for good. Left well behind, it is back in its place once nobody sees either. From further off a stare only
+  stops it.
+- **Let it reach them**, and it leaps with a snarl. The dark cuts the snarl off, and there is only their own breath.
+  Their eyes open on the same place, and the wolf is gone, from where it once stood too. The save keeps which
+  (`wolvesGone`), and how many have hunted (`unease`).
+
+It sets out straight for them or for the way they walked past it, and follows that, cutting corners. It never leaves
+the wild, enters water or comes within `fromRefuge` metres of a cabin. Held up by any of these, or by something it
+cannot get round, for `patience` seconds, it turns to stone where it stands.
 
 ### The statue behind you
 
