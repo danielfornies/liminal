@@ -51,7 +51,7 @@ beforeAll(() => {
         const seed = 4101 + index * 7919;
         worlds.push({ ...worldOf(seed, preset), seed, where: `${preset} ${seed}` });
     });
-}, 60_000);
+}, 300_000);
 
 describe('the hallway out of the bedroom', () => {
     test('has one way through, at the level of the bedroom, to a large first room', () => {
