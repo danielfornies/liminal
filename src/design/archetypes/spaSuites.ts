@@ -378,7 +378,6 @@ const treatmentWing: Archetype = {
     takesStairs: false,
     weight: 2.5,
     build: (context) => {
-        const { random } = context;
         const plan = layFloorPlan(context, treatmentPlan);
         buildFloorPlan(context, plan, bathDoors);
         const ceiling = 3.5;
@@ -388,11 +387,6 @@ const treatmentWing: Archetype = {
             furnishBathRoom(context, room, { steam: 2, showers: 2.5, whirlpool: 1.5, plunge: 1, rest: 3, bare: 0.8 });
         lightRooms(context, openRooms(plan), ceiling);
         lightCorridors(context, plan, ceiling);
-        for (const alcove of plan.alcoves) {
-            const centre = rectCenter(alcove);
-            if (random.chance(0.5) && context.placement.claim(rectAround(centre, 0.3)))
-                addPlant(context, { position: centre, turns: randomTurns(random) }, random.range(0.8, 1.4));
-        }
     },
 };
 
@@ -572,11 +566,14 @@ const fitReception = (context: ChunkContext, frame: AxisFrame, along: Vec2, acro
         const position = frame.point(at, middle + offset);
         if (context.placement.claim(rectAround(position, 0.7))) addTurnstile(context, { position, turns });
     }
-    const desk = frame.point(at, across[0] + 1.9);
-    if (context.placement.claim(frame.rect([at - 0.5, at + 0.5], [across[0] + 0.7, across[0] + 3.1])))
+    // Past the turnstiles, so whoever comes through them is at the desk.
+    const beyond = at + 1.4;
+    const desk = frame.point(beyond, across[0] + 1.9);
+    if (context.placement.claim(frame.rect([beyond - 0.5, beyond + 0.5], [across[0] + 0.7, across[0] + 3.1])))
         addTicketDesk(context, { position: desk, turns: frame.axis === 'x' ? 1 : 0 }, 2.4);
     const end = frame.point(along[0] + 0.4, middle);
-    if (context.placement.claim(rectAround(end, 0.4, 0.9))) addShoeCubbies(context, { position: end, turns }, 1.6);
+    if (context.placement.claim(rectAround(end, 0.4, 0.9), { borderMargin: 0 }))
+        addShoeCubbies(context, { position: end, turns }, 1.6);
     for (const side of [across[0] + 0.8, across[1] - 0.8])
         if (random.chance(0.6) && context.placement.claim(rectAround(frame.point(along[1] - 1.2, side), 0.4)))
             addPlant(context, { position: frame.point(along[1] - 1.2, side), turns: 0 }, random.range(1, 1.7));
@@ -669,7 +666,7 @@ const coldSuite: Archetype = {
 
 /**
  * A long gallery to lie in after the water: loungers down both walls under a laylight, a massage table in an
- * alcove, plants, towels, hourglass-quiet.
+ * alcove, hourglass-quiet.
  */
 const restGallery: Archetype = {
     zone: 'spa',

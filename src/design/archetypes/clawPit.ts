@@ -79,7 +79,13 @@ const claw = (context: ChunkContext, frame: AxisFrame): void => {
 /** The mouth the prizes go down, in a corner: a plastic box round a hole, and an arrow of light over it. */
 const chute = (context: ChunkContext, at: Vec2, look: MaterialKey): void => {
     const [half, thick, height] = [1.05, 0.12, 1];
-    if (!context.placement.claim(rectAround(at, half + 0.1), { borderMargin: 0.2 })) return;
+    if (
+        !context.placement.claim(rectAround(at, half + 0.1), {
+            borderMargin: 0.2,
+            ignoreCorners: true,
+        })
+    )
+        return;
 
     const { mesh } = context;
     const [x, z] = at;

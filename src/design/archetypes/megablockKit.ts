@@ -255,7 +255,7 @@ export const foodStall = (context: ChunkContext, elevations: Elevation[]): void 
         const { side, depth } = elevation.face;
         const [x, , z] = wallFacePoint(side, along, 0, depth + 1.6);
         const alongX = side === 'n' || side === 's';
-        const footprint = alongX ? rectAround([x, z], 2, 1.9) : rectAround([x, z], 1.9, 2);
+        const footprint = alongX ? rectAround([x, z], 2, 1.5) : rectAround([x, z], 1.5, 2);
         if (!isBacked(context, elevation.face, along, 2.2) || !context.placement.claim(footprint)) continue;
 
         const [nx, , nz] = wallFaceNormal(side);

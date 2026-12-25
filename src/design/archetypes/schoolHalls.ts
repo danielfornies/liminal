@@ -442,7 +442,7 @@ const campusQuad: Archetype = {
             },
         );
         for (const { arm, side } of quadBenches) {
-            const position: Vec2 = [middle + arm[0] * 4.2 + side[0] * 1.9, middle + arm[1] * 4.2 + side[1] * 1.9];
+            const position: Vec2 = [middle + arm[0] * 4.2 + side[0] * 2.1, middle + arm[1] * 4.2 + side[1] * 2.1];
             if (random.chance(0.75) && context.placement.claim(rectAround(position, 1, 1), { borderMargin: 0.1 }))
                 addParkBench(context, { position, turns: turnsToward([-side[0], -side[1]]) }, 1.8);
         }

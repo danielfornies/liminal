@@ -4,17 +4,16 @@ import { addLump } from '../../construction/elements/nature';
 import { addPathWall, addSlab, arcPath, offsetPath, orientedRect } from '../../construction/elements/organic';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addTree, type TreeKind } from '../../construction/props/forestProps';
-import { addParkBench } from '../../construction/props/outdoorProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf, distanceBetween, distanceToSegment } from '../../shared/geometry';
+import { distanceBetween, distanceToSegment } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type AxisFrame, layTrails, standsBare, type Trail, turnsToward } from './recipes';
+import { layTrails, standsBare, type Trail } from './recipes';
 
 /**
- * The layout of a fairground as a park: paved promenades that curve and branch between kerbs, beds gone
- * to seed, hedges and a few trees on the ground between, a hub where the paths meet, a pond with a
+ * The layout of a fairground as a park: paved promenades that curve between kerbs, beds gone to
+ * seed and a few trees on the ground between, a hub where the paths meet, a pond with a
  * footbridge, a terrace a step or two up, and rides set back behind low railings. Every fair room calls
  * {@link layPark} first, so the paths are clear before it places anything, and {@link plantPark} last, which
  * draws the paths and fills what ground is left.
@@ -120,8 +119,6 @@ export type ParkLane = { from: Vec2; to: Vec2; halfWidth: number };
 export type PlantOptions = {
     /** Straight lanes to pave besides the trails. */
     lanes?: readonly ParkLane[];
-    /** How many dead-end spurs may branch off the trails, ending in a bench. */
-    spurs?: number;
     /** Beds, from the least to the most. */
     beds?: [number, number];
     /** Odds of a pond with a footbridge. */
@@ -129,67 +126,14 @@ export type PlantOptions = {
     trees?: [number, number];
 };
 
-type Spur = { points: Vec2[]; start: Vec2 };
-
-/** A path leaving a trail at its side, curving off as far as the ground is free, and ending where it stopped. */
-const planSpur = (context: ChunkContext, park: Park): Spur | undefined => {
-    const { random, placement } = context;
-    if (!park.trails.length) return undefined;
-
-    const { points } = random.pick(park.trails);
-    if (points.length < 12) return undefined;
-
-    const index = random.integer(Math.floor(points.length * 0.3), Math.floor(points.length * 0.7));
-    const [before, at, after] = [points[index - 2], points[index], points[index + 2]];
-    const tangent: Vec2 = [after[0] - before[0], after[1] - before[1]];
-    const length = Math.hypot(...tangent) || 1;
-    const side = random.pick([-1, 1]);
-    const [tx, tz] = [tangent[0] / length, tangent[1] / length];
-    const normal: Vec2 = [-tz * side, tx * side];
-    const reach = random.range(4, 7);
-    const bend = random.range(-1.8, 1.8);
-    const spur: Vec2[] = [at];
-    for (let along = 0.6; along <= reach; along += 0.6) {
-        const sway = bend * Math.sin((along / reach) * Math.PI);
-        const point: Vec2 = [at[0] + normal[0] * along + tx * sway, at[1] + normal[1] * along + tz * sway];
-        if (
-            along > park.halfWidth + pathMargin + 0.3 &&
-            !placement.claim(rectAround(point, 0.9), { borderMargin: 0.5 })
-        )
-            break;
-
-        spur.push(point);
-    }
-    return spur.length > 7 ? { points: spur, start: at } : undefined;
-};
-
-const addSpur = (context: ChunkContext, { points, start }: Spur): void => {
-    paveWay(context, thinned(points, 1), 0.75, (point) => distanceBetween(point, start) > 1.9);
-    const end = points[points.length - 1];
-    const tail = points[Math.max(0, points.length - 4)];
-    if (!context.placement.claim(rectAround(end, 1.2), { borderMargin: 0.5 })) return;
-
-    context.mesh.disc(paving, end, [0, 1.3], context.groundHeight(end) + pavingLift - 0.005);
-    addKerb(
-        context,
-        arcPath(end, 1.3, 0, Math.PI * 2, 18),
-        arcPath(end, 1.3 + kerbWidth, 0, Math.PI * 2, 18),
-        (point) => distanceBetween(point, tail) > 1.5,
-    );
-    const away: Vec2 = [end[0] - tail[0], end[1] - tail[1]];
-    const bench: Vec2 = [end[0] + away[0] * 0.2, end[1] + away[1] * 0.2];
-    addParkBench(context, { position: bench, turns: turnsToward([-away[0], -away[1]]) }, 1.7);
-};
-
 /**
- * The trails' paving and kerbs. No kerb crosses other paving: it stops where a spur leaves, where the plaza begins
- * and wherever another trail or a lane runs over the same ground.
+ * The trails' paving and kerbs. No kerb crosses other paving: it stops where the plaza begins and wherever another
+ * trail or a lane runs over the same ground.
  */
-const paveTrails = (context: ChunkContext, park: Park, spurs: readonly Spur[], lanes: readonly ParkLane[]): void => {
+const paveTrails = (context: ChunkContext, park: Park, lanes: readonly ParkLane[]): void => {
     const junction = Math.max(park.plaza + 0.25, park.halfWidth * 1.7);
     const clearOfWays = (point: Vec2) =>
         distanceBetween(point, park.hub) > junction &&
-        spurs.every((spur) => distanceBetween(point, spur.start) > park.halfWidth + 0.9) &&
         lanes.every((lane) => distanceToSegment(point, lane.from, lane.to) > lane.halfWidth);
     for (const trail of park.trails) {
         const others = park.trails.filter((other) => other !== trail);
@@ -366,29 +310,6 @@ const plantBeds = (context: ChunkContext, park: Park, [least, most]: [number, nu
     }
 };
 
-/** A clipped hedge a few metres long beside a trail, following its curve, where the ground is free. */
-const plantHedgeRow = (context: ChunkContext, park: Park): void => {
-    const { random, placement } = context;
-    if (!park.trails.length) return;
-
-    const { points } = random.pick(park.trails);
-    if (points.length < 24) return;
-
-    const from = random.integer(6, points.length - 18);
-    const side = random.pick([-1, 1]);
-    const line = offsetPath(thinned(points.slice(from, from + 12), 2), side * (park.halfWidth + pathMargin + 0.5));
-    const bounds = expandRect(boundsOf(line), 0.35);
-    if (!placement.claim(bounds, { borderMargin: 0.4 })) return;
-
-    addPathWall(context, line, {
-        height: random.range(0.8, 1),
-        bottom: context.groundHeight(line[0]) - 0.1,
-        thickness: 0.5,
-        material: 'foliageOlive',
-        smooth: true,
-    });
-};
-
 /** A point `distance` out to one side of a random stretch of `trail`. */
 const beside = (trail: Trail, random: ChunkContext['random'], distance: number): Vec2 => {
     const index = random.integer(2, trail.points.length - 3);
@@ -402,23 +323,16 @@ const beside = (trail: Trail, random: ChunkContext['random'], distance: number):
 };
 
 /**
- * Draws the park: the paths and the plaza, the spurs, a pond or a terrace now and then, beds with hedges and a few
+ * Draws the park: the paths and the plaza, a pond or a terrace now and then, beds and a few
  * trees. It takes only what ground the room has left, so call it after the rides and stalls are placed.
  */
 export const plantPark = (context: ChunkContext, park: Park, options: PlantOptions = {}): void => {
     const { random } = context;
-    const spurs: Spur[] = [];
-    for (let each = random.integer(0, options.spurs ?? 1); each > 0; each--) {
-        const spur = planSpur(context, park);
-        if (spur) spurs.push(spur);
-    }
-    paveTrails(context, park, spurs, options.lanes ?? []);
+    paveTrails(context, park, options.lanes ?? []);
     if (park.plaza > 0) paveRound(context, park);
     paveLanes(context, park, options.lanes ?? []);
-    for (const spur of spurs) addSpur(context, spur);
     if (random.chance(options.pond ?? 0)) addPond(context);
     plantBeds(context, park, options.beds ?? [2, 4]);
-    for (let row = random.integer(0, 2); row > 0; row--) plantHedgeRow(context, park);
     const [fewest, most] = options.trees ?? [0, 2];
     for (let tree = random.integer(fewest, most); tree > 0; tree--)
         plantTree(context, [random.range(2, context.size - 2), random.range(2, context.size - 2)], true);
@@ -522,34 +436,6 @@ const gatesOf = (park: Park, radius: number, count = 2): Vec2[] =>
 export const railOffRide = (context: ChunkContext, park: Park, radius: number): void => {
     fenceRing(context, park.hub, radius, gatesOf(park, radius));
     reserveDisc(context, park.hub, radius + 0.9);
-};
-
-/**
- * A queue of rails doubling back across the ground `along` by `across` of `frame`: `lanes` rails, each
- * stopping short of one end so the line zigzags. Returns whether the ground was free.
- */
-export const zigzagQueue = (
-    context: ChunkContext,
-    frame: AxisFrame,
-    [from, to]: Vec2,
-    [first, last]: Vec2,
-    lanes: number,
-    gap = 0.9,
-): boolean => {
-    if (!context.placement.claim(frame.rect([from, to], [first, last]), { borderMargin: 0.4 })) return false;
-
-    const spacing = (last - first) / Math.max(1, lanes - 1);
-    for (let lane = 0; lane < lanes; lane++) {
-        const across = first + lane * spacing;
-        const [start, end] = lane % 2 ? [from + gap, to] : [from, to - gap];
-        const [a, b] = [frame.point(start, across), frame.point(end, across)];
-        addRailing(context, a, b, context.groundHeight(a), {
-            height: 0.95,
-            material: railingMaterial,
-            postSpacing: 1.3,
-        });
-    }
-    return true;
 };
 
 /**

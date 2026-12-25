@@ -55,16 +55,20 @@ const addLightBoxes = (context: ChunkContext, side: Side): void => {
 
 /**
  * A ledge a body's height up the wall of `across`, in from the side, and a long gentle ramp sloping down from
- * its end to the floor, a rail along its edge. Nothing is built where an opening or something else is in the way.
+ * its end to the floor, a rail along its edge. Nothing is built where a door or something else is in the way. Returns
+ * whether it stands.
  */
-const addDockAndRamp = (context: ChunkContext, frame: AxisFrame, low: boolean): void => {
+const addDockAndRamp = (context: ChunkContext, frame: AxisFrame, low: boolean): boolean => {
     const { size } = context;
+    if (context.info.edges[frame.acrossSides[low ? 0 : 1]].shape.kind !== 'wall') return false;
+
     const height = 0.9;
     const depth = 3.2;
     const [ledgeEnd, rampEnd] = [7.4, 15.4];
     const edge = (across: number) => (low ? 0.3 + across : size - 0.3 - across);
     const footprint = frame.rect([0.3, rampEnd], [low ? 0.3 : size - 0.3 - depth, low ? 0.3 + depth : size - 0.3]);
-    if (!context.placement.claim(footprint, { borderMargin: 0 })) return;
+    if (!context.placement.claim(footprint, { borderMargin: 0, ignoreOpenEdges: true, ignoreCorners: true }))
+        return false;
 
     const [a, b] = [frame.point(0.3, edge(0)), frame.point(ledgeEnd, edge(depth))];
     context.mesh.box(
@@ -106,6 +110,7 @@ const addDockAndRamp = (context: ChunkContext, frame: AxisFrame, low: boolean): 
     addRailing(context, [fx, fz], [gx, gz], height, { collides: true });
     const rampSide = frame.point(rampEnd, edge(depth));
     context.addSegmentCollider(frame.point(ledgeEnd, edge(depth)), rampSide, 0.05, { top: 1.2 });
+    return true;
 };
 
 /** The one work that takes the hall: a disc of light as high as the hall's middle, a crack the length of the floor, or a huge piece. */
@@ -197,7 +202,8 @@ const turbineHall: Archetype = {
                     strength: 3,
                 });
         addLightBoxes(context, boxSide);
-        addDockAndRamp(context, frame, rampSide === frame.acrossSides[0]);
+        const low = rampSide === frame.acrossSides[0];
+        if (!addDockAndRamp(context, frame, low)) addDockAndRamp(context, frame, !low);
         const bridge = ceiling - 5;
         const [a, b] = [frame.point(middle - 0.6, 0.4), frame.point(middle + 0.6, size - 0.4)];
         context.mesh.box(

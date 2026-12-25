@@ -64,6 +64,7 @@ import {
     frameTowards,
     nudged,
     preferredAxis,
+    spotsApart,
     turnsToward,
     twinsIn,
 } from './recipes';
@@ -191,17 +192,6 @@ const lightsOutBaths: Archetype = {
     },
 };
 
-/** Where bones and tombs may stand in the crypt under a sacristy: everywhere but the stair and its foot. */
-const cryptFloor = (basement: Basement) => {
-    const taken: Rect[] = [expandRect(basement.well, 0.5), expandRect(basement.foot, 0.9)];
-    return (spot: Rect): boolean => {
-        if (taken.some((rect) => rectsOverlap(rect, spot))) return false;
-
-        taken.push(spot);
-        return true;
-    };
-};
-
 /** What the crypt under the sacristy keeps, which decides what stands between its piers. */
 type CryptKind = 'ossuary' | 'tombs' | 'fallen';
 
@@ -211,7 +201,7 @@ type CryptKind = 'ossuary' | 'tombs' | 'fallen';
  */
 const fillCrypt = (context: ChunkContext, basement: Basement, height: number): void => {
     const { random, size } = context;
-    const claim = cryptFloor(basement);
+    const claim = spotsApart([expandRect(basement.well, 0.5), expandRect(basement.foot, 0.9)]);
     const foot: Vec2 = [(basement.foot.x0 + basement.foot.x1) / 2, (basement.foot.z0 + basement.foot.z1) / 2];
     const depthIn = ([x, z]: Vec2): number => givenWay(Math.hypot(x - foot[0], z - foot[1]), [2.5, 9.5]);
     for (const x of [4, 8, 12])
@@ -386,7 +376,7 @@ const lastCabinets: Archetype = {
         clubEnds[random.pick(['floor', 'lasers', 'heads', 'leds'] as const)](context, frame, floor);
         for (const across of [1.5, size - 1.5]) {
             const position = frame.point(14.6, across);
-            if (random.chance(0.75) && context.placement.claim(rectAround(position, 0.6)))
+            if (random.chance(0.75) && context.placement.claim(rectAround(position, 0.6), { ignoreCorners: true }))
                 addSpeakerStack(context, { position, turns: frame.facingAlong(-1) }, random.integer(2, 3));
         }
         dancersIn(context, floor, random.integer(1, 5), { focus: frame.point(8, 8), watching: 0.4 });

@@ -13,7 +13,7 @@ import {
 } from '../../construction/elements/rotunda';
 import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
-import { addBench, addLounger, addPoolsideTable, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
+import { addBench, addLounger, addPoolsideTable, addSpaStool } from '../../construction/props/spaProps';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
@@ -92,10 +92,6 @@ const grandPool: Archetype = {
         const lounging = vaulted ? 5.4 : width / 2 + 2.1;
         loungerRow(context, frame, across - lounging, 1, [2.4, size - 2.4]);
         if (random.chance(0.85)) loungerRow(context, frame, across + lounging, -1, [2.4, size - 2.4]);
-        // By the steps: a towel stand, and a stool for whoever sat to dry their feet.
-        const steps = frame.point(site.along[0] - 0.9, across + random.pick([-1, 1]) * (width / 2 + 0.1));
-        if (random.chance(0.6) && context.placement.claim(rectAround(steps, 0.5)))
-            addTowelStand(context, { position: steps, turns: frame.facingAcross(1) });
         decorateWalls(context);
         furnishWalls(context);
         context.setSpawn(frame.point(site.along[0] - 1.6, across), yawToward(frame.point(1, 0)));

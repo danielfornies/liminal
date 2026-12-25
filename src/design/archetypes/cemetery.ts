@@ -26,7 +26,8 @@ import {
     stoneEras,
     yewAvenue,
 } from './cemeteryKit';
-import { askew, axisFrame, footprintOf, forwardOf, layTrails, randomTurns, turnsToward } from './recipes';
+import { layRound } from './openCabins';
+import { askew, axisFrame, footprintOf, forwardOf, layTrails, turnsToward } from './recipes';
 
 /**
  * Rows of graves on the rolling ground as a Victorian cemetery lays them out: sections of three rows, every stone
@@ -155,7 +156,7 @@ const familyPlots: Archetype = {
                 [plot.x1, plot.z1],
                 [plot.x0, plot.z1],
             ] as const) {
-                const position: Vec2 = [cx + Math.sign(cx - middle[0]) * 0.8, cz + Math.sign(cz - middle[1]) * 0.8];
+                const position: Vec2 = [cx + Math.sign(cx - middle[0]) * 1.15, cz + Math.sign(cz - middle[1]) * 1.15];
                 if (random.chance(0.5) && placement.claim(rectAround(position, 0.5), { borderMargin: 0.2 }))
                     addYew(
                         context,
@@ -271,58 +272,48 @@ const openGrave: Archetype = {
     weight: 1,
     build: (context) => {
         const { random, size, placement } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        const trails = layTrails(context, hub, 0.95);
-        placement.reserve(rectAround(hub, 1.2));
-        const turns = randomTurns(random);
-        const alongX = turns % 2 === 1;
-        for (let attempt = 0; attempt < 30; attempt++) {
-            const middle: Vec2 = [random.range(4.5, size - 4.5), random.range(4.5, size - 4.5)];
-            if (!placement.claim(rectAround(middle, 3.4), { borderMargin: 0.3 })) continue;
-
-            const [half, narrow] = [1.2, 0.45];
-            const pit = alongX ? rectAround(middle, half, narrow) : rectAround(middle, narrow, half);
-            addSunkenFloor(context, pit, { depth: 1.8, floor: 'plotSoil', wall: 'plotSoil' });
-            context.addBoxCollider(expandRect(pit, 0.02));
-            const ground = context.groundHeight(middle);
-            for (const sign of [-1, 1]) {
-                const offset = narrow + 0.3;
-                const bearer = alongX
-                    ? rectOf(
-                          middle[0] - half - 0.6,
-                          middle[1] + sign * offset - 0.1,
-                          middle[0] + half + 0.6,
-                          middle[1] + sign * offset + 0.1,
-                      )
-                    : rectOf(
-                          middle[0] + sign * offset - 0.1,
-                          middle[1] - half - 0.6,
-                          middle[0] + sign * offset + 0.1,
-                          middle[1] + half + 0.6,
-                      );
-                context.mesh.box(
-                    'oakBeam',
-                    [bearer.x0, ground - 0.02, bearer.z0],
-                    [bearer.x1, ground + 0.1, bearer.z1],
-                );
-            }
-            for (let board = 0; board < 4; board++) {
-                const reach = half + 0.9 + board * 0.45;
-                const planks = alongX
-                    ? rectOf(middle[0] + reach, middle[1] - 0.5, middle[0] + reach + 0.38, middle[1] + 0.5)
-                    : rectOf(middle[0] - 0.5, middle[1] + reach, middle[0] + 0.5, middle[1] + reach + 0.38);
-                context.mesh.box(
-                    'oakBeam',
-                    [planks.x0, ground - 0.02, planks.z0],
-                    [planks.x1, ground + 0.05, planks.z1],
-                );
-            }
-            const spoil: Vec2 = alongX
-                ? [middle[0] - 0.3, middle[1] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1)]
-                : [middle[0] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1), middle[1] - 0.3];
-            addSpadeAndSpoil(context, { position: spoil, turns: alongX ? 0 : 1 }, 2.4);
-            break;
+        const alongX = random.chance(0.5);
+        const middle: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        placement.reserve(rectAround(middle, 3.2));
+        // The ways meet at the foot of the grave, where the boards run up to it.
+        const trails = layRound(
+            context,
+            alongX ? [middle[0] + 4, middle[1]] : [middle[0], middle[1] + 4],
+            rectAround(middle, 3.8),
+        );
+        const [half, narrow] = [1.2, 0.45];
+        const pit = alongX ? rectAround(middle, half, narrow) : rectAround(middle, narrow, half);
+        addSunkenFloor(context, pit, { depth: 1.8, floor: 'plotSoil', wall: 'plotSoil' });
+        context.addBoxCollider(expandRect(pit, 0.02));
+        const ground = context.groundHeight(middle);
+        for (const sign of [-1, 1]) {
+            const offset = narrow + 0.3;
+            const bearer = alongX
+                ? rectOf(
+                      middle[0] - half - 0.6,
+                      middle[1] + sign * offset - 0.1,
+                      middle[0] + half + 0.6,
+                      middle[1] + sign * offset + 0.1,
+                  )
+                : rectOf(
+                      middle[0] + sign * offset - 0.1,
+                      middle[1] - half - 0.6,
+                      middle[0] + sign * offset + 0.1,
+                      middle[1] + half + 0.6,
+                  );
+            context.mesh.box('oakBeam', [bearer.x0, ground - 0.02, bearer.z0], [bearer.x1, ground + 0.1, bearer.z1]);
         }
+        for (let board = 0; board < 4; board++) {
+            const reach = half + 0.9 + board * 0.45;
+            const planks = alongX
+                ? rectOf(middle[0] + reach, middle[1] - 0.5, middle[0] + reach + 0.38, middle[1] + 0.5)
+                : rectOf(middle[0] - 0.5, middle[1] + reach, middle[0] + 0.5, middle[1] + reach + 0.38);
+            context.mesh.box('oakBeam', [planks.x0, ground - 0.02, planks.z0], [planks.x1, ground + 0.05, planks.z1]);
+        }
+        const spoil: Vec2 = alongX
+            ? [middle[0] - 0.3, middle[1] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1)]
+            : [middle[0] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1), middle[1] - 0.3];
+        addSpadeAndSpoil(context, { position: spoil, turns: alongX ? 0 : 1 }, 2.4);
         const era = random.weighted({ old: 3, victorian: 2 } satisfies Partial<Record<keyof typeof stoneEras, number>>);
         for (const across of [1.6, 5, 8.3, 11.5, 14.4])
             layRow(context, {

@@ -14,8 +14,8 @@ import {
 import { addBulb } from '../../construction/elements/lighting';
 import { addTank } from '../../construction/props/basementProps';
 import { addBoneHeap, drawCandle } from '../../construction/props/catacombProps';
-import { addCableDrum, addCrateStack, addMattress } from '../../construction/props/sculptureProps';
-import { addMopBucket, addServiceDrum } from '../../construction/props/serviceProps';
+import { addCableDrum, addCrateStack } from '../../construction/props/sculptureProps';
+import { addServiceDrum } from '../../construction/props/serviceProps';
 import { addSmallThing } from '../../construction/props/smallThings';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { edgeOpeningTop } from '../../construction/walls';
@@ -414,13 +414,11 @@ const crawlDucts: Archetype = {
             dressChamber(context, layout, { kinds: { drum: 2 } });
             wallBulbs(context, layout, 3.2, 5);
             hallBulb(context, layout, layout.chamber, { flickering: 0.25, dead: 0.2 });
-            const [tank, bucket] = random.shuffle(chamberCorners(layout));
-            if (context.placement.claim(rectAround(tank, 0.4))) {
+            const tank = chamberCorners(layout).find((each) => context.placement.claim(rectAround(each, 0.4)));
+            if (tank) {
                 if (random.chance(0.5)) addTank(context, tank, 0.32, random.range(1.2, 1.8));
                 else addServiceDrum(context, { position: tank, turns: randomTurns(random) });
             }
-            if (random.chance(0.5) && context.placement.claim(rectAround(bucket, 0.3)))
-                addMopBucket(context, { position: bucket, turns: randomTurns(random) });
         },
     ),
 };
@@ -478,7 +476,7 @@ const servantsPassages: Archetype = {
         () => ({ width: [0.96, 1.04], roof: 'flat', spring: [2.05, 2.2], hallHeight: 2.6 }),
         (context) => zoneFinish(context, { passage: 'plasterWall', roof: 'plaster', basin: 'woodPanel' }),
         (context, layout) => {
-            dressChamber(context, layout, { daylit: 0.25, kinds: { cot: 2 } });
+            dressChamber(context, layout, { daylit: 0.25, kinds: { dropped: 2.4 } });
             wallBulbs(context, layout, 3.5, 4);
             hallBulb(context, layout, layout.chamber, { flickering: 0.25, dead: 0.35 });
         },
@@ -495,7 +493,7 @@ const wallPassages: Archetype = {
         () => ({ width: [0.96, 1.14], roof: 'vault', spring: [1.6, 1.75], hallHeight: 3.6 }),
         (context) => zoneFinish(context, { passage: 'plasterWall', roof: 'plaster', basin: 'marbleWhite' }),
         (context, layout) => {
-            dressChamber(context, layout, { kinds: { cot: 2 } });
+            dressChamber(context, layout, { kinds: { dropped: 2.4 } });
             wallBulbs(context, layout, 4, 3);
             hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.4 }, 'bulbWarm');
         },
@@ -520,11 +518,11 @@ const ginnels: Archetype = {
     ),
 };
 
-/** What a burrow's chamber holds besides its light: nothing, a cache of crates, a cot, a drum, or a dropped thing. */
-type ChamberKind = 'empty' | 'cache' | 'cot' | 'drum' | 'dropped';
+/** What a burrow's chamber holds besides its light: nothing, a cache of crates, a drum, or a dropped thing. */
+type ChamberKind = 'empty' | 'cache' | 'drum' | 'dropped';
 
 /**
- * Dresses one corner of the chamber with a kind of leavings, now and then with the dream got at the thing, and
+ * Dresses one corner of a dry chamber with a kind of leavings, now and then with the dream got at the thing, and
  * lets a pane of day in through the roof over it with odds `daylit`.
  */
 const dressChamber = (
@@ -542,22 +540,23 @@ const dressChamber = (
     const kind = random.weighted<ChamberKind>({
         empty: 2,
         cache: 2,
-        cot: 1.2,
         drum: 1.4,
         dropped: 1.6,
         ...options.kinds,
     });
-    if (kind === 'empty') return;
+    if (kind === 'empty' || layout.burrow.pits.length) return;
 
-    const corner = random.pick(chamberCorners(layout));
-    if (!context.placement.claim(rectAround(corner, 0.5))) return;
+    // Something dropped may lie in the way through; the rest needs a corner the ways leave free.
+    const corners = random.shuffle(chamberCorners(layout));
+    const corner =
+        kind === 'dropped' ? corners[0] : corners.find((each) => context.placement.claim(rectAround(each, 0.4)));
+    if (!corner) return;
 
     const placement = {
         ...anyWay(random, corner),
         ...(random.chance(0.25) ? { decay: randomPropDecay(random) } : {}),
     };
     if (kind === 'cache') addCrateStack(context, placement);
-    else if (kind === 'cot') addMattress(context, placement);
     else if (kind === 'drum' && random.chance(0.5)) addServiceDrum(context, placement);
     else if (kind === 'drum') addCableDrum(context, placement, random.range(0.22, 0.32));
     else
@@ -576,7 +575,7 @@ const cableRuns = (context: ChunkContext, layout: BurrowLayout): void => {
 
 /**
  * The cable crawl behind the office walls: a duct under a tiled soffit a stooped back wide, bundles of cable
- * along it, and a stop at a chamber with a cot and a flask where someone once waited out a shift.
+ * along it, and a stop at a chamber with a flask in it where someone once waited out a shift.
  */
 const officeCableCrawl: Archetype = {
     zone: 'office',
@@ -592,7 +591,7 @@ const officeCableCrawl: Archetype = {
                 basin: 'carpet',
             }),
         (context, layout) => {
-            dressChamber(context, layout, { daylit: 0.35, kinds: { cot: 2.4 } });
+            dressChamber(context, layout, { daylit: 0.35, kinds: { dropped: 3 } });
             cableRuns(context, layout);
             wallBulbs(context, layout, 3.6, 4);
             hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.3 });
@@ -635,7 +634,7 @@ const priestHoles: Archetype = {
         () => ({ width: [0.96, 1.04], roof: 'vault', spring: [0.8, 0.95], hallHeight: 2.9 }),
         (context) => zoneFinish(context, { passage: 'plaster', roof: 'plaster', basin: 'woodPanel' }),
         (context, layout) => {
-            dressChamber(context, layout, { kinds: { cot: 3, dropped: 2.4 } });
+            dressChamber(context, layout, { kinds: { dropped: 4 } });
             wallBulbs(context, layout, 5, 2.5);
             hallBulb(context, layout, layout.chamber, { flickering: 0.4, dead: 0.2 }, 'bulbWarm');
         },
@@ -830,7 +829,7 @@ const ratRuns: Archetype = {
         () => ({ width: [0.96, 1.06], roof: 'vault', spring: [0.85, 1], hallHeight: 2.8 }),
         (context) => zoneFinish(context, { passage: 'brickDark', roof: 'brickDark', basin: 'alleyAsphalt' }),
         (context, layout) => {
-            dressChamber(context, layout, { kinds: { dropped: 2.4, cot: 1.6 } });
+            dressChamber(context, layout, { kinds: { dropped: 3 } });
             wallBulbs(context, layout, 6, 3);
         },
     ),

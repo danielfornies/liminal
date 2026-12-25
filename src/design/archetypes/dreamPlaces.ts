@@ -252,8 +252,6 @@ const diveHall: Archetype = {
         for (const [index, height] of [1, 3, 5].entries()) {
             const across = middle + (index - 1) * 2.4;
             const base = frame.point(4.1, across);
-            if (!context.placement.claim(rectAround(base, 0.8))) continue;
-
             const tower: [Vec2, Vec2] = [
                 [base[0] - 0.6, base[1] - 0.6],
                 [base[0] + 0.6, base[1] + 0.6],
@@ -313,8 +311,7 @@ const guardRow: Archetype = {
 
                 const decay = random.chance(0.18) ? randomPropDecay(random, ceilingHeight) : undefined;
                 const at: Vec2 = [x, z];
-                if (context.placement.claim(rectAround(at, 0.8)))
-                    addLifeguardChair(context, { position: at, turns, elevation: -depth, decay });
+                addLifeguardChair(context, { position: at, turns, elevation: -depth, decay });
             }
         addMosaicMedallion(context, { position: [1.1, 1.1], turns: 0 }, 0.9);
         if (random.chance(0.5)) addPoolsideTable(context, { position: [size - 1.1, size - 1.1], turns: 0 });

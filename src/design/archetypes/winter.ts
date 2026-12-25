@@ -33,6 +33,7 @@ import {
     anyWay,
     askew,
     axisFrame,
+    claimAcrossWays,
     footprintOf,
     layTrails,
     preferredAxis,
@@ -479,7 +480,7 @@ const loggingCamp: Archetype = {
             const footprint = turned
                 ? rectAround(position, 1.4, length / 2 + 0.3)
                 : rectAround(position, length / 2 + 0.3, 1.4);
-            if (!context.placement.claim(footprint)) continue;
+            if (!claimAcrossWays(context, footprint)) continue;
 
             context.flatten(footprint);
             addLogDeck(context, { position, turns: turned ? 1 : 0 }, length, random.integer(2, 4));

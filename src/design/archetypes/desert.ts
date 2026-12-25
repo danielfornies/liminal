@@ -20,7 +20,6 @@ import {
     addMotelSign,
     addObelisk,
     addPalm,
-    addPetrolPump,
     addRibcage,
     addSaltHeap,
     addWaterTower,
@@ -61,6 +60,7 @@ import {
     askew,
     axisFrame,
     axisFrameTowards,
+    claimAcrossWays,
     footprintOf,
     layTrails,
     preferredAxis,
@@ -186,7 +186,7 @@ const drainedPool: Archetype = {
             });
         // Whatever was left in the deep end when the water went.
         const deep = frame.point(middle + random.range(1.5, 3.4), middle + random.range(-1.2, 1.2));
-        if (random.chance(0.6) && context.placement.claim(rectAround(deep, 0.6)))
+        if (random.chance(0.6))
             (random.chance(0.5) ? addTyres : addDrum)(context, {
                 position: deep,
                 turns: randomTurns(random),
@@ -520,11 +520,9 @@ const motel: Archetype = {
                 { position: sign, turns: frame.facingAcross(-1), pose: askew(random, 0.05, 0.02) },
                 false,
             );
-        const pump = frame.point(random.range(2, size - 2), across + 6.8);
-        if (random.chance(0.6) && context.placement.claim(rectAround(pump, 0.9)))
-            addPetrolPump(context, anyWay(random, pump));
-        const car = frame.point(random.range(4, size - 4), across + 4.2);
-        if (random.chance(0.6) && context.placement.claim(rectAround(car, 1.5, 2.4)))
+        const car = frame.point(random.range(4, size - 4), across + 7.4);
+        const parked = footprintOf({ position: car, turns: frame.facingAcross(1) }, [2.2, 4.6]);
+        if (random.chance(0.6) && claimAcrossWays(context, parked, { round: 0.7 }))
             addStrayCar(
                 context,
                 { position: car, turns: frame.facingAcross(random.chance(0.5) ? 1 : -1), pose: askew(random, 0.15) },

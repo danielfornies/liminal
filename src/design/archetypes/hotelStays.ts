@@ -141,7 +141,7 @@ const furnishLiving = (context: ChunkContext, site: StaySite, sheeted: boolean):
     if (kitchenette) addKitchenette(context, kitchenette, 2.4);
     const sofa = againstAnyWall(context, frame, walls, [2, 0.9], 0.45, site.avoid);
     const table = frame.point(frame.width * random.range(0.4, 0.6), frame.depth * random.range(0.45, 0.65));
-    const tableTaken = context.placement.claim(rectAround(table, 1.1, 1.25), { borderMargin: 0.05 });
+    const tableTaken = context.placement.claim(rectAround(table, 0.85, 1), { borderMargin: 0.05 });
     if (sheeted) {
         if (sofa) addDustSheet(context, sofa, [2, 0.95], 0.95);
         if (tableTaken) addDustSheet(context, { position: table, turns: 0 }, [1.3, 1.3], 0.8);
@@ -303,7 +303,7 @@ const furnishCommon = (context: ChunkContext, room: PlanRoom): void => {
     const sofa = claimAgainstRoomWall(context, room.rect, sides.long[1], [2, 0.9], 0.45, random.range(-0.4, 0.4));
     if (sofa) addSofa(context, sofa, 'fabricDark', 2);
     const centre = roomCentre(room);
-    if (context.placement.claim(rectAround(centre, 1.1, 1.25), { borderMargin: 0.05 }))
+    if (context.placement.claim(rectAround(centre, 0.85, 1), { borderMargin: 0.05 }))
         addDiningTable(
             context,
             { position: centre, turns: roomShape(room).axis === 'x' ? 0 : 1 },
@@ -437,7 +437,7 @@ const penthouse: Archetype = {
                 wall: 'woodPanel',
                 stairs: [random.pick(['n', 's', 'e', 'w'] as const)],
             });
-            context.placement.claim(expandRect(pit, 0.4), { borderMargin: 0.05 });
+            context.placement.reserve(expandRect(pit, 0.4));
             const cover = random.pick(['velvet', 'grandVelvetBlue', 'grandLeather', 'plumVelvet'] as const);
             for (const [at, turns] of [
                 [[middle[0], pit.z0 + 0.5], 0],

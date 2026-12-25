@@ -166,7 +166,7 @@ const typingPool: Archetype = {
         }
         // The supervisor's desk at the end of the room looks back along the rows.
         const head = frame.point(size - 1.3, size / 2);
-        if (context.placement.claim(rectAround(head, 1.2, 1.2)))
+        if (context.placement.claim(rectAround(head, 1.1), { borderMargin: 0.1 }))
             addDesk(context, { position: head, turns: frame.facingAlong(-1) }, 1.8);
         ceilingLightGrid(context, troffersOf(context));
         leftInOffice(context);

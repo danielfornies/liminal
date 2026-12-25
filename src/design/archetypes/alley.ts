@@ -518,8 +518,13 @@ const subwayStairs: Archetype = {
         const alike = twinsIn(context);
         for (const across of [1, -1] as const)
             for (const along of [4.5, size - 4.5]) {
-                const position = frame.point(along, across > 0 ? 0.9 : size - 0.9);
-                if (context.placement.claim(rectAround(position, 0.8)))
+                const edge = across > 0 ? 0.9 : size - 0.9;
+                const position = frame.point(along, edge);
+                if (
+                    context.placement.claim(frame.rect([along - 0.8, along + 0.8], [edge - 0.35, edge + 0.35]), {
+                        borderMargin: 0.1,
+                    })
+                )
                     alike(() => addStreetBench(context, { position, turns: frame.facingAcross(across) }, 1.5));
             }
     },
@@ -661,8 +666,7 @@ const loadingBay: Archetype = {
         const alike = twinsIn(context);
         for (let gap = 0; gap <= doors; gap++) {
             const position = pointOnSide(context, side, 1.6 + ((size - 7) / doors) * gap, 0.75);
-            if (context.placement.claim(rectAround(position, 0.45), { borderMargin: 0.05 }))
-                alike(() => addCrateStack(context, { position, turns: facingInto(side), elevation: 1.0 }));
+            alike(() => addCrateStack(context, { position, turns: facingInto(side), elevation: 1.0 }));
         }
         const skip = pointOnSide(context, side, size / 2, size - 4);
         if (context.placement.claim(rectAround(skip, 1.3)))

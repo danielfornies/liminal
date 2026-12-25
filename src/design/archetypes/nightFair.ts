@@ -161,7 +161,7 @@ const carnivalGate = (style: FairStyle): Archetype => ({
             );
         stallRows(context, style, lane);
         festoonLane(context, style, lane, 4.2);
-        plantPark(context, lane.park, { lanes: lane.ways, spurs: 0 });
+        plantPark(context, lane.park, { lanes: lane.ways });
     },
 });
 

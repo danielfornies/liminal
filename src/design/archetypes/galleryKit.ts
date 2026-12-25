@@ -198,7 +198,7 @@ export const addRoofTruss = (
 
     for (const across of [0.5, size - 0.5]) {
         const at = frame.point(along, across);
-        if (!context.placement.claim(rectAround(at, 0.45))) continue;
+        if (!context.placement.claim(rectAround(at, 0.3), { borderMargin: 0.1, ignoreCorners: true })) continue;
 
         mesh.box('metalDark', [at[0] - 0.25, 0, at[1] - 0.25], [at[0] + 0.25, top - depth, at[1] + 0.25]);
         mesh.box('metalPaint', [at[0] - 0.3, 0, at[1] - 0.3], [at[0] + 0.3, 0.3, at[1] + 0.3]);

@@ -77,7 +77,7 @@ const moonCistern: Archetype = {
             [1.6, 1.6],
             [size - 1.6, size - 1.6],
         ] as Vec2[])
-            if (random.chance(0.5) && context.placement.claim(rectAround([x, z], 0.8)))
+            if (random.chance(0.5) && context.placement.claim(rectAround([x, z], 0.8), { ignoreCorners: true }))
                 addBench(
                     context,
                     nudged(random, { position: [x, z], ...facingAlong([center[0] - x, center[1] - z]) }, 0.1),
@@ -116,7 +116,7 @@ const lanternBath: Archetype = {
         }
         for (const sign of [-1, 1] as const)
             for (const along of gridCenters(size, 5.3)) {
-                const at = frame.point(along, across + sign * (width / 2 + 1.1));
+                const at = frame.point(along, across + sign * (width / 2 + 1.3));
                 if (
                     random.chance(0.7) &&
                     context.isClear(rectAround(at, 0.5)) &&
@@ -211,7 +211,7 @@ const nightLanes: Archetype = {
         if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rack = frame.point(size - 2.2, 0.5);
-        if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
+        if (context.placement.claim(rectAround(rack, 0.8, 0.4), { borderMargin: 0.05 }))
             addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
         loungersAlong(context, frame, across - width / 2 - 1.8, 1);
         furnishPoolside(context);

@@ -253,7 +253,11 @@ export const placeAnimal = (context: ChunkContext, at: Vec2, kind: 'animal' | 'a
 
     const [halfX, halfZ] = piece.half;
     const reach = Math.max(halfX, halfZ) + 0.25;
-    if (!context.isClear(rectAround(at, reach)) || !context.placement.claim(rectAround(at, reach))) return false;
+    if (
+        !context.isClear(rectAround(at, reach)) ||
+        !context.placement.claim(rectAround(at, reach), { ignoreCorners: true })
+    )
+        return false;
 
     piece.draw({ position: at, turns: randomTurns(context.random) });
     return true;
@@ -381,7 +385,8 @@ export const addWashRow = (context: ChunkContext, side: Side, spacing = 1.1): nu
     let stations = 0;
     for (let along = 1.6; along <= size - 1.6; along += spacing) {
         const [x, , z] = wallFacePoint(side, along, 0, 0.55);
-        if (!context.placement.claim(rectAround([x, z], nx ? 0.5 : 0.45, nz ? 0.5 : 0.45))) continue;
+        if (!context.placement.claim(rectAround([x, z], nx ? 0.5 : 0.45, nz ? 0.5 : 0.45), { borderMargin: 0 }))
+            continue;
 
         const tap = wallMount(context, side, along, [0.55, 1.2]);
         if (tap) addWallSpout(context, tap, 0.9);

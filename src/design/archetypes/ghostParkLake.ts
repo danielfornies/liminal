@@ -143,6 +143,15 @@ export const swanLake: Archetype = {
         const towards = random.pick([-1, 1]);
         const centre = frame.point(size / 2 - towards * 0.4, size / 2 + random.range(-0.6, 0.6));
         const radii: Vec2 = frame.axis === 'x' ? [5.9, 5.1] : [5.1, 5.9];
+        // Before the lake, whose rim takes the floor of all four corners round it.
+        const booth = frame.point(size / 2 + towards * 5.9, size / 2 - 5.7);
+        if (placement.claim(rectAround(booth, 0.95), { ignoreCorners: true }))
+            addTicketBooth(
+                context,
+                { position: booth, turns: turnsToward([centre[0] - booth[0], centre[1] - booth[1]]) },
+                random.pick(rustStripes),
+                'dark',
+            );
         const shore = ragged(context, centre, radii, { rough: 0.06, corners: 22 });
         addRockPool(context, shore, { depth: 0.4, rim: 'concrete', water: 'bogWater', bed: 'caveSand' });
         const bank = frame.point(size / 2 + towards * 6.4, size / 2);
@@ -166,14 +175,6 @@ export const swanLake: Archetype = {
             float(context, at, end, afloat === 2 ? 0.5 : 0, afloat === 4);
             afloat++;
         }
-        const booth = frame.point(size / 2 + towards * 6.9, size / 2 - 2.6);
-        if (placement.claim(rectAround(booth, 0.95)))
-            addTicketBooth(
-                context,
-                { position: booth, turns: turnsToward([centre[0] - booth[0], centre[1] - booth[1]]) },
-                random.pick(rustStripes),
-                'dark',
-            );
         context.addSight(end, 2.4, 'nostalgic');
     },
 };

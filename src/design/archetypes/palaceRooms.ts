@@ -42,11 +42,21 @@ import {
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { oppositeSide } from '../../types/world';
 import { addArtwork, hangPaintings, linePlinths } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { alongSolidWalls, buildNave, fullRect, maybeDaylight, rankOf } from './grandKit';
-import { askew, axisFrame, claimAgainstRoomWall, gridCenters, preferredAxis, solidSides, turnsToward } from './recipes';
+import {
+    askew,
+    axisFrame,
+    axisFrameTowards,
+    claimAgainstRoomWall,
+    gridCenters,
+    preferredAxis,
+    solidSides,
+    turnsToward,
+} from './recipes';
 
 /** Chandeliers down the room's length, hung `drop` under the ceiling, unless the day lights it. */
 const chandeliersAlong = (
@@ -214,12 +224,13 @@ const chapel: Archetype = {
                     guard: { style: 'balustrade', material: 'marbleWhite' },
                 },
             });
-        const altarAt = toEnd === 1 ? size - 2.2 : 2.2;
+        // Far enough in that a doorway in the end wall opens behind it.
+        const altarAt = toEnd === 1 ? size - 3.4 : 3.4;
         const altar = frame.point(altarAt, size / 2);
-        if (context.placement.claim(rectAround(altar, 1.4))) {
+        if (context.placement.claim(frame.rect([altarAt - 0.6, altarAt + 0.6], [size / 2 - 1.3, size / 2 + 1.3]))) {
             addConsoleTable(context, { position: altar, turns: frame.facingAlong(-toEnd as 1 | -1) }, 2.4);
             addLectern(context, {
-                position: frame.point(altarAt + (toEnd === 1 ? -0.2 : 0.2), size / 2 + 2.5),
+                position: frame.point(altarAt + (toEnd === 1 ? -0.2 : 0.2), size / 2 + 2),
                 turns: frame.facingAlong(-toEnd as 1 | -1),
             });
         }
@@ -456,10 +467,13 @@ const stateBedroom: Archetype = {
             layout: 'tall',
             frame: 'gold',
         });
-        const frame = axisFrame(preferredAxis(context));
-        // The bed stands in an alcove under a lowered ceiling, a step up from the room and railed off from it.
-        const alcove = frame.rect([0.3, 5.4], [3.6, size - 3.6]);
-        const bedAt = frame.point(2.9, size / 2);
+        const [behind] = solidSides(context);
+        const frame = behind ? axisFrameTowards(oppositeSide[behind]) : axisFrame(preferredAxis(context));
+        // The bed stands in an alcove under a lowered ceiling, a step up from the room and railed off from it: against a
+        // wall, or with a walk behind it to the doorway there.
+        const [back, front] = behind ? [0.3, 5.4] : [2.7, 7.4];
+        const alcove = frame.rect([back, front], [3.6, size - 3.6]);
+        const bedAt = frame.point(back + 2.6, size / 2);
         if (context.placement.claim(alcove)) {
             addDropCeiling(context, alcove, 4.2, 'palaceWall');
             context.mesh.box('marbleWhite', [alcove.x0, 0, alcove.z0], [alcove.x1, 0.3, alcove.z1], ['bottom']);
@@ -472,9 +486,13 @@ const stateBedroom: Archetype = {
                 [3.6, size / 2 - 1.3],
                 [size / 2 + 1.3, size - 3.6],
             ])
-                addEdgeGuard(context, frame.point(5.4, from), frame.point(5.4, to), 0.3, rail);
+                addEdgeGuard(context, frame.point(front, from), frame.point(front, to), 0.3, rail);
             for (const across of [3.6, size - 3.6])
-                addColumn(context, frame.point(5.4, across), { style: 'round', radius: 0.22, material: 'marbleWhite' });
+                addColumn(context, frame.point(front, across), {
+                    style: 'round',
+                    radius: 0.22,
+                    material: 'marbleWhite',
+                });
         }
         rankOf(context, 1, [1.1, 0.5], (placement) => addSofa(context, placement, 'grandSilkRose', 1.8));
         alongSolidWalls(context, 3.2, [1.4, 0.6], (position, turns) => {

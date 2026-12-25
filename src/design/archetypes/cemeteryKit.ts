@@ -71,7 +71,7 @@ export const lanternBeside = (context: ChunkContext, trails: readonly Trail[], l
 
     const index = random.integer(6, trail.points.length - 5);
     const position = besideTrail(trail, index, random.chance(0.5) ? 1.3 : -1.3);
-    if (!position || !placement.claim(rectAround(position, 0.3), { borderMargin: 0.5 })) return;
+    if (!position || !placement.claim(rectAround(position, 0.3), { borderMargin: 0.5, ignoreWays: true })) return;
 
     const toward = trail.points[index];
     addGraveLantern(context, { position, turns: turnsToward([toward[0] - position[0], toward[1] - position[1]]) }, lit);

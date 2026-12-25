@@ -17,7 +17,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { deadTrees, lanternBeside, layRow, plantYews } from './cemeteryKit';
-import { type AxisFrame, askew, axisFrame, layTrails } from './recipes';
+import { type AxisFrame, askew, axisFrame, claimAcrossWays, layTrails } from './recipes';
 
 /** A stretch of wall that stands, for hanging ivy on. */
 type Standing = { position: Vec2; width: number };
@@ -123,14 +123,18 @@ const layArcade = (context: ChunkContext, frame: AxisFrame, across: number, alon
 const pavingLeft = (context: ChunkContext, floor: Rect): void => {
     const { random, placement } = context;
     const middle = rectCenter(floor);
-    if (random.chance(0.4) && placement.claim(rectAround(middle, 0.8), { borderMargin: 0.2 }))
+    if (random.chance(0.4) && claimAcrossWays(context, rectAround(middle, 0.4)))
         addTree(context, { position: middle, turns: 0 }, { kind: 'birch', girth: 0.16, height: 5.5 });
     const alongX = floor.x1 - floor.x0 > floor.z1 - floor.z0;
     const reach = (alongX ? floor.x1 - floor.x0 : floor.z1 - floor.z0) / 2 - 1.1;
     for (let along = -Math.floor(reach / 2.1) * 2.1; along <= reach; along += 2.1) {
         const position: Vec2 = alongX ? [middle[0] + along, middle[1]] : [middle[0], middle[1] + along];
         const half: Vec2 = alongX ? [1, 0.6] : [0.6, 1];
-        if (random.chance(0.2) || !placement.claim(rectAround(position, ...half), { borderMargin: 0.2 })) continue;
+        if (
+            random.chance(0.2) ||
+            !placement.claim(rectAround(position, ...half), { borderMargin: 0.2, ignoreWays: true })
+        )
+            continue;
 
         addFloorSlab(context, { position, turns: alongX ? 1 : 0, pose: askew(random, 0.03) }, random);
     }
@@ -181,7 +185,7 @@ const ruinedAbbey: Archetype = {
         hangIvy(context, endWall, crossing, east ? -1 : 1);
         const altar = frame.point(east ? size - 2.6 : 2.6, size / 2);
         const altarTurns = frame.facingAlong(east ? -1 : 1);
-        if (placement.claim(rectAround(altar, 1.3, 0.7), { borderMargin: 0.1 }))
+        if (claimAcrossWays(context, rectAround(altar, 0.7), { round: 0.6 }))
             addRuinedAltar(context, { position: altar, turns: altarTurns === 0 ? 1 : altarTurns }, random.chance(0.5));
         pavingLeft(context, frame.rect([2.4, size - 2.4], [north + 1, south - 1]));
         layRow(context, { from: [1, 1.2], to: [size - 1, 1.2], gap: 1.6, turns: 0, era: 'old', skip: 0.3, ruin: 0.3 });
@@ -241,7 +245,7 @@ const abbeyCloister: Archetype = {
         for (const across of [middle - garth, middle + garth])
             layArcade(context, crossing, across, [middle - garth + 2, middle + garth - 2], 2);
         const lavabo: Vec2 = frame.point(middle + random.pick([-1, 1]) * 0.4, middle + 1.9);
-        if (placement.claim(rectAround(lavabo, 0.95), { borderMargin: 0.1 }))
+        if (claimAcrossWays(context, rectAround(lavabo, 0.95), { round: 0.7 }))
             addLavabo(context, { position: lavabo, turns: 0 });
         pavingLeft(
             context,
@@ -331,7 +335,7 @@ const crumblingChapel: Archetype = {
             }
         }
         const altar = frame.point(a2 - 0.9, side);
-        if (placement.claim(rectAround(altar, 1.3, 0.7), { borderMargin: 0.1 }))
+        if (claimAcrossWays(context, rectAround(altar, 0.7), { round: 0.6 }))
             addRuinedAltar(context, { position: altar, turns: frame.facingAcross(1) }, random.chance(0.6));
         pavingLeft(context, frame.rect([a0 + 0.8, a2 - 0.8], [d0 + 0.8, d1 - 0.8]));
         layRow(context, { from: [1, 1.3], to: [size - 1, 1.3], gap: 1.55, turns: 0, era: 'old', skip: 0.25 });

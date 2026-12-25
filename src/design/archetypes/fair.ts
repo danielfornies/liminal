@@ -49,9 +49,17 @@ import {
     plantPark,
     railOffRide,
     reserveDisc,
-    zigzagQueue,
 } from './fairPark';
-import { type AxisFrame, axisFrame, footprintOf, preferredAxis, randomTurns, turnsToward, twinsIn } from './recipes';
+import {
+    type AxisFrame,
+    axisFrame,
+    claimAcrossWays,
+    footprintOf,
+    preferredAxis,
+    randomTurns,
+    turnsToward,
+    twinsIn,
+} from './recipes';
 
 /**
  * How a fair stands, for the rooms every fair shares: the zone it is in, how its lights burn, the paint on
@@ -315,7 +323,7 @@ export const midway = (style: FairStyle): Archetype => ({
         }
         stallRows(context, style, lane);
         festoonLane(context, style, lane, 4.2);
-        plantPark(context, lane.park, { lanes: lane.ways, spurs: 0 });
+        plantPark(context, lane.park, { lanes: lane.ways });
     },
 });
 
@@ -380,17 +388,9 @@ export const bigWheel = (style: FairStyle): Archetype => ({
         });
         const front = wheelAcross + facing * 1.5;
         const park = layPark(context, frame.point(size / 2, front + facing * 2));
-        // The ride behind a railing with a gate at its front, and the queue doubling back before the gate.
+        // The ride behind a railing with a gate at its front.
         const gate = frame.point(size / 2, front + facing * 1.4);
         fenceRect(context, footprintOf(placement, [radius * 1.2, 4]), 0.9, gate);
-        if (random.chance(0.8))
-            zigzagQueue(
-                context,
-                frame,
-                [size / 2 - 2.6, size / 2 + 2.6],
-                facing > 0 ? [front + 2.6, front + 4.2] : [front - 4.2, front - 2.6],
-                4,
-            );
         const side = random.pick([-4.2, 4.2]);
         boothFacing(context, style, frame.point(size / 2 + side, front + facing * 2.2), center);
         // Benches in a line for the ones waiting their turn, looking up at it.
@@ -870,7 +870,7 @@ export const mirrorHall = (style: FairStyle): Archetype => ({
                 },
             );
         }
-        if (context.placement.claim(rectAround(hub, 0.9)))
+        if (claimAcrossWays(context, rectAround(hub, 0.7)))
             addMirrorScreen(
                 context,
                 { position: hub, turns: randomTurns(random) },
@@ -934,7 +934,7 @@ export const sideshowAlley = (style: FairStyle): Archetype => ({
             );
         stallRows(context, style, lane, { coconuts: 2, hoopla: 1.6, shooting: 1.6 });
         festoonLane(context, style, lane, 4);
-        plantPark(context, lane.park, { lanes: lane.ways, spurs: 0 });
+        plantPark(context, lane.park, { lanes: lane.ways });
     },
 });
 
@@ -1035,7 +1035,7 @@ export const horseRing = (style: FairStyle): Archetype => ({
 
 /**
  * The fair's plaza: a wide round of paving where the paths meet, a fountain, a clock or a bandstand in the middle of
- * it, benches facing in and festoons strung round, beds and hedges in the wedges between the paths.
+ * it, benches facing in and festoons strung round, beds of soil in the wedges between the paths.
  */
 const parkPlaza: Archetype = {
     zone: 'fair',
@@ -1054,7 +1054,7 @@ const parkPlaza: Archetype = {
         reserveDisc(context, hub, feature === 'bandstand' ? 2.8 : 2.2);
         benchRing(context, park, radius - 0.9);
         festoonRing(context, abandonedFair, hub, { radius: radius + 0.8, height: 3.8 });
-        plantPark(context, park, { beds: [3, 5], spurs: 2 });
+        plantPark(context, park, { beds: [3, 5] });
     },
 };
 
@@ -1103,7 +1103,7 @@ const lakeside: Archetype = {
             lake = true;
             break;
         }
-        plantPark(context, park, { beds: [2, 4], spurs: 1, pond: lake ? 0 : 0.8 });
+        plantPark(context, park, { beds: [2, 4], pond: lake ? 0 : 0.8 });
     },
 };
 
@@ -1138,7 +1138,7 @@ const parkGate: Archetype = {
             festoonPole(context, frame.point(size / 2 + side * 3, line - inside * 0.2), 4.4, stripe[0]),
         );
         stringFestoons(context, abandonedFair, poles);
-        plantPark(context, park, { beds: [2, 3], spurs: 1 });
+        plantPark(context, park, { beds: [2, 3] });
     },
 };
 

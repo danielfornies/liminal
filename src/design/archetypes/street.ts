@@ -279,7 +279,6 @@ const crossroads: Archetype = {
                 turns: reach[0] ? (reach[0] > 0 ? 1 : 3) : reach[1] > 0 ? 0 : 2,
                 elevation: curbHeight,
             } as const;
-            context.placement.claim(rectAround(position, 0.3));
             if ((index === 0 || index === 3) === (signals === 0))
                 alikeInWing(context, 'signal', () => addTrafficSignal(context, placement));
             else addStreetLamp(context, placement, { state: lampState(context) });
@@ -494,7 +493,7 @@ const overpass: Archetype = {
     weight: 1.5,
     streetPlace: 'way',
     build: (context) => {
-        const { size, random } = context;
+        const { size } = context;
         const frame = axisFrame(preferredAxis(context));
         const curb: Vec2 = [4.4, size - 4.4];
         sidewalk(context, frame.rect([0, size], [0, curb[0]]));
@@ -521,7 +520,7 @@ const deckAccess: Archetype = {
     weight: 2,
     streetPlace: 'way',
     build: (context) => {
-        const { size, random } = context;
+        const { size } = context;
         const [depth, deck] = [3.2, 1.9];
         const [side] = deckBlockSides(context, depth);
         if (!side) {
@@ -572,8 +571,8 @@ const roundIsland = (context: ChunkContext, centre: Vec2, radius: number, height
 
 /**
  * A roundabout: a raised island at the crossing with a dry fountain of stacked bowls on it, bollards round
- * its kerb, and four corner pavements with lamps and a bench or kiosk. Now and then the fountain has come
- * apart the way dreams take things.
+ * its kerb, and four corner pavements with a bench or kiosk and a lamp each, every one of them gone out. Now and
+ * then the fountain has come apart the way dreams take things.
  */
 const roundabout: Archetype = {
     zone: 'street',
@@ -609,16 +608,15 @@ const roundabout: Archetype = {
             const rect = rectOf(x, z, x + block, z + block);
             roundedPavement(context, rect, kerbRadius.roundabout);
             const corner = kerbPost(context, rect, kerbRadius.roundabout, 0.6);
-            if (context.placement.claim(rectAround(corner, 0.3)))
-                addStreetLamp(
-                    context,
-                    {
-                        position: corner,
-                        turns: turnsToward([size / 2 - corner[0], size / 2 - corner[1]]),
-                        elevation: curbHeight,
-                    },
-                    { state: lampState(context) },
-                );
+            addStreetLamp(
+                context,
+                {
+                    position: corner,
+                    turns: turnsToward([size / 2 - corner[0], size / 2 - corner[1]]),
+                    elevation: curbHeight,
+                },
+                { state: 'dead' },
+            );
         }
         for (let index = 0; index < 10; index++) {
             const angle = (index / 10) * Math.PI * 2 + 0.3;
@@ -904,7 +902,7 @@ const petrolStation: Archetype = {
     weight: 1.6,
     streetPlace: 'way',
     build: (context) => {
-        const { size, random } = context;
+        const { size } = context;
         const frame = axisFrame(preferredAxis(context));
         const roofHeight = 5.2;
         const area = frame.rect([3.2, 12.8], [3.4, 9.4]);
@@ -948,10 +946,10 @@ const petrolStation: Archetype = {
             });
             addPetrolPump(context, { position, turns: frame.facingAcross(1), elevation: 0.2 });
         }
-        const booth = frame.rect([13.2, 15.4], [5, 8]);
+        const booth = frame.rect([11.6, 13.6], [5, 8]);
         if (context.placement.claim(booth, { borderMargin: 0.3 })) {
             const [bx0, bz0, bx1, bz1] = [booth.x0, booth.z0, booth.x1, booth.z1];
-            const boothLight = frame.point(12.8, 6.5);
+            const boothLight = frame.point(11.2, 6.5);
             context.mesh.box('paintCream', [bx0, 0, bz0], [bx1, 2.8, bz1]);
             context.mesh.box('metalDark', [bx0 - 0.1, 2.8, bz0 - 0.1], [bx1 + 0.1, 3.0, bz1 + 0.1]);
             addGlow(context, 'litWindow', { lightPosition: [boothLight[0], 1.9, boothLight[1]], candela: 6 }, (slot) =>

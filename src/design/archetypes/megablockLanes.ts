@@ -3,14 +3,7 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addVendingMachine, addWheelieBin } from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
-import {
-    addAirConditioner,
-    addPipeRiser,
-    addSteamVent,
-    faceBox,
-    facePoint,
-    faceQuad,
-} from '../../construction/props/sprawlProps';
+import { addAirConditioner, addPipeRiser, faceBox, facePoint, faceQuad } from '../../construction/props/sprawlProps';
 import { rectAround, rectCenter, rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -342,10 +335,6 @@ const neonLanes: Archetype = {
                     : rectOf(rectCenter(leg)[0] - 0.45, leg.z0, rectCenter(leg)[0] + 0.45, leg.z1),
             );
         lineWalls(context, elevations);
-        if (court) {
-            const vent: Vec2 = [court.x0 + random.range(1.5, 5), court.z0 + random.range(1.5, 5)];
-            if (context.placement.claim(rectAround(vent, 0.5))) addSteamVent(context, vent);
-        }
         wetStreet(context, 0, random.integer(4, 7));
     },
 };

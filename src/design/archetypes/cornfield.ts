@@ -7,7 +7,7 @@ import { addCar } from '../../construction/props/car';
 import { addCombine, addFarmHouse, addWindPump } from '../../construction/props/countryProps';
 import { addHayBales, addScarecrow, addWheelbarrow } from '../../construction/props/farmProps';
 import { addRockingChair } from '../../construction/props/homeProps';
-import { addLoneDoorframe, addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
+import { addLoneDoorframe, addLotChair } from '../../construction/props/outdoorProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
@@ -106,9 +106,9 @@ const combineSwath: Archetype = {
                 const [x, z] = frame.point(at + random.range(-0.1, 0.1), line + random.range(-0.08, 0.08));
                 mesh.box('hay', [x - 0.03, 0, z - 0.03], [x + 0.03, random.range(0.08, 0.2), z + 0.03], ['bottom']);
             }
-        const bales = frame.point(random.range(2, 3.5), across + random.pick([-1.6, 1.6]));
+        const bales = frame.point(random.range(2.4, 3.6), across + random.pick([-0.9, 0.9]));
         if (context.placement.claim(rectAround(bales, 1.9), { borderMargin: 0.3 }))
-            addHayBales(context, anyWay(random, bales));
+            addHayBales(context, { position: bales, turns: 0 });
     },
 };
 
@@ -356,11 +356,6 @@ const windPumpClearing: Archetype = {
         plantCorn(context, [around(centre, 5), along(waysTo(context, centre), 1)]);
         context.placement.reserve(rectAround(centre, 1.8));
         addWindPump(context, { position: centre, turns }, random.range(10.5, 13));
-        const poles = [-1, 1].map((side): Vec2 => [centre[0] + side * 4.4, centre[1] - 3]);
-        if (poles.every((position) => context.placement.claim(rectAround(position, 0.3), { borderMargin: 0.3 }))) {
-            const [a, b] = poles.map((position) => addUtilityPole(context, { position, turns: 1 }, 6));
-            addWires(context, a, b, 0.6);
-        }
     },
 };
 

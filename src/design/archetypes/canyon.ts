@@ -44,7 +44,7 @@ import { sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
-import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, type Trail } from './recipes';
+import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, spotsApart, type Trail } from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
 const companion: Partial<Record<MaterialKey, MaterialKey>> = {
@@ -565,6 +565,7 @@ const ladderSlot: Archetype = {
             gaps: gapsAlong(context, trails),
         });
         const dreamy = random.chance(0.25);
+        const stands = spotsApart();
         for (let ladder = random.integer(2, 4); ladder > 0 && trails.length; ladder--) {
             const trail = random.pick(trails);
             if (trail.points.length < 10) continue;
@@ -576,7 +577,7 @@ const ladderSlot: Archetype = {
             const [x, z] = trail.points[index];
             const foot: Vec2 = [x + nx * (reach - 0.4), z + nz * (reach - 0.4)];
             if (foot[0] < 1.2 || foot[1] < 1.2 || foot[0] > size - 1.2 || foot[1] > size - 1.2) continue;
-            if (!context.placement.claim(rectAround(foot, 0.4))) continue;
+            if (!stands(rectAround(foot, 0.4))) continue;
 
             const height = random.range(3, 7.5);
             addLadder(
@@ -686,7 +687,7 @@ const pictographWall: Archetype = {
             const point = trail.points[random.integer(6, trail.points.length - 7)];
             const [ux, uz] = unitBetween(trail.points[0], trail.points[trail.points.length - 1]);
             const at: Vec2 = [point[0] - uz * (half + 0.15), point[1] + ux * (half + 0.15)];
-            if (placement.claim(rectAround(at, 0.4)))
+            if (placement.claim(rectAround(at, 0.4), { ignoreWays: true }))
                 addCairn(
                     context,
                     { position: at, turns: 0, pose: askew(random, Math.PI) },

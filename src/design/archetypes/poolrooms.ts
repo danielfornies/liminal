@@ -27,7 +27,7 @@ import type { Archetype } from './archetype';
 import { addCubicleRow, addPaceClockOn, addRaceFittings, furnishPoolside, municipalSides } from './bathRecipes';
 import { dreamPlaceArchetypes } from './dreamPlaces';
 import { addLightPanel, addPillar, dreamFinishOf } from './dreamRecipes';
-import { axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
+import { axisFrame, isSolidAt, nudged, preferredAxis, randomTurns } from './recipes';
 
 /**
  * A white hall flooded to the knee from wall to wall but for a walk round its edge, square pillars
@@ -108,7 +108,7 @@ const skyBasin: Archetype = {
         // Loungers in the corners, looking out over the pool and the door standing in it.
         for (const [position] of corners) {
             const facing = facingAlong([center[0] - position[0], center[1] - position[1]]);
-            if (!random.chance(0.55) || !context.placement.claim(rectAround(position, 1.1))) continue;
+            if (!random.chance(0.55)) continue;
 
             if (random.chance(0.7)) addLounger(context, nudged(random, { position, ...facing }, 0.35, 0.2));
             else addBench(context, nudged(random, { position, ...facing }, 0.35, 0.2), random.range(1.4, 2));
@@ -270,7 +270,7 @@ const competitionHall: Archetype = {
             break;
         }
         const rack = frame.point(size - 2.2, 0.5);
-        if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
+        if (context.placement.claim(rectAround(rack, 0.8, 0.4), { borderMargin: 0.05 }))
             addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
     },
 };
@@ -304,7 +304,7 @@ const cubicleBath: Archetype = {
                 mullionSpacing: 0.8,
             });
         const board = frame.point(size - 1.2, middle);
-        if (random.chance(0.6) && context.placement.claim(rectAround(board, 0.5)))
+        if (isSolidAt(context, frame.endSide, middle, 1) && random.chance(0.6))
             addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) }, 1.4);
         // Each row backs on a walk of its own, 2.2 m off the wall, and stops short of a doorway's line.
         for (const facing of [1, -1] as const) {

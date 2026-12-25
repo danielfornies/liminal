@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 09:30
+
+Some things were missing. They are back.
+
+- There is a cave in hell where the lava comes down the wall in one sheet, into a pool at its foot.
+- The water in the caves is black now, and in the sewers. So is the water in the flooded crypt, and there are tombs standing in it.
+- In the wood the paths lead to the rangers' hut again. Further on a giant of a tree lies where it fell, and they go round it.
+- In the palace there is a bed in the state bedroom and an altar in the chapel.
+- All four lamps round the roundabout have gone out.
+- One of the graves is open. You have to walk round it.
+- At the empty petrol station there is somebody's booth again, and nobody in it.
+- The paths at the fair no longer wander off to a bench. They go where you were going.
+
 ## 25 December 2026, 08:40
 
 The fires in hell are lit.

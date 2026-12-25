@@ -3,7 +3,7 @@ import { addBoneHeap, drawLongBone, drawSkull } from '../../construction/props/c
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { edgeWallPoints, hangLedges, strewRubble } from './catacombKit';
+import { edgeWallPoints, hangLedges } from './catacombKit';
 import { layTrails, randomTurns } from './recipes';
 
 const height = 7.4;
@@ -156,7 +156,6 @@ const boneTree: Archetype = {
             });
         const points = edgeWallPoints(context, 3.6);
         hangLedges(context, points, 2, 0.5);
-        strewRubble(context, points, 0.25);
         context.addSight(foot, 3, 'dreadful');
     },
 };

@@ -61,6 +61,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { burrowArchetypes } from './burrows';
 import { climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
+import { layRound } from './openCabins';
 import {
     type AxisFrame,
     alongHeading,
@@ -1217,7 +1218,7 @@ const mineGallery: Archetype = {
             const [ux, uz] = headingAt(points, index);
             const side = random.chance(0.5) ? 1 : -1;
             const at: Vec2 = [points[index][0] - uz * side * (half - 0.5), points[index][1] + ux * side * (half - 0.5)];
-            if (context.placement.claim(rectAround(at, 0.4)))
+            if (context.placement.claim(rectAround(at, 0.4), { ignoreWays: true }))
                 addLeaningTools(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
         }
         lampString(context, cave, long, random.integer(4, 6));
@@ -1241,43 +1242,42 @@ const mineGallery: Archetype = {
 const lakeShore: Archetype = {
     zone: 'cave',
     label: 'Lake shore',
+    takesStairs: false,
     weight: 1.6,
     build: (context) => {
         const { random, size, placement } = context;
         const roof = random.range(5.5, 7.5);
         context.raiseCeiling(roof + 1.2);
-        const hub = hubOf(context, 2);
-        const trails = layTrails(context, hub, 0.9);
-        const radii: Vec2 = [random.range(3.6, 4.6), random.range(2.4, 3.2)];
-        const kept: Keepout[] = [];
+        const center: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
+        const radii: Vec2 = [random.range(3.4, 4.1), random.range(2.3, 2.9)];
         const turn = random.range(0, Math.PI);
-        let center: Vec2 | undefined;
-        for (let attempt = 0; attempt < 16 && !center; attempt++) {
-            const at: Vec2 = [random.range(5.5, size - 5.5), random.range(5.5, size - 5.5)];
-            if (placement.claim(rectAround(at, radii[0] + 1.3))) center = at;
-        }
-        if (center) {
-            const outline = ragged(context, center, radii, { turn });
-            const shore = ragged(context, center, [radii[0] * 1.4, radii[1] * 1.5], { turn, rough: 0.08 });
-            addRockPool(context, outline, { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' });
-            context.mesh.polygon('caveSand', shore, 0.014, 'up', [outline]);
-            kept.push(rectKeepout(boundsOf(outline), 0.2));
-            const [ux, uz] = [Math.cos(turn), Math.sin(turn)];
-            for (let step = -3; step <= 3; step++)
-                addSteppingSlab(
-                    context,
-                    [center[0] + ux * step * radii[0] * 0.3, center[1] + uz * step * radii[0] * 0.3],
-                    0.3,
-                );
-            if (random.chance(0.55)) {
-                const side = random.chance(0.5) ? 1 : -1;
-                const at: Vec2 = [center[0] - uz * side * (radii[1] * 1.15), center[1] + ux * side * (radii[1] * 1.15)];
-                addRowBoat(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
-            }
+        const outline = ragged(context, center, radii, { turn });
+        const water = boundsOf(outline);
+        placement.reserve(expandRect(water, 0.3));
+        // The ways run round the water and meet on its near bank, across from its long side.
+        const [ux, uz] = [Math.cos(turn), Math.sin(turn)];
+        const side = random.chance(0.5) ? 1 : -1;
+        const hub: Vec2 =
+            Math.abs(ux) > Math.abs(uz)
+                ? [center[0], side > 0 ? water.z1 + 1.1 : water.z0 - 1.1]
+                : [side > 0 ? water.x1 + 1.1 : water.x0 - 1.1, center[1]];
+        const trails = layRound(context, hub, expandRect(water, 0.8));
+        const shore = ragged(context, center, [radii[0] * 1.4, radii[1] * 1.5], { turn, rough: 0.08 });
+        addRockPool(context, outline, { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' });
+        context.mesh.polygon('caveSand', shore, 0.014, 'up', [outline]);
+        for (let step = -3; step <= 3; step++)
+            addSteppingSlab(
+                context,
+                [center[0] + ux * step * radii[0] * 0.3, center[1] + uz * step * radii[0] * 0.3],
+                0.3,
+            );
+        if (random.chance(0.55)) {
+            const at: Vec2 = [center[0] - uz * side * (radii[1] * 1.15), center[1] + ux * side * (radii[1] * 1.15)];
+            addRowBoat(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
         }
         const cave = hollow(context, [
-            ...chamberWithPassages(context, { hub: center ?? hub, trails, roof, inset: 2 }),
-            ...clearings(kept, 3),
+            ...chamberWithPassages(context, { hub: center, trails, roof, inset: 2 }),
+            ...clearings([rectKeepout(water, 1.4)], 3.4),
         ]);
         for (let straws = random.integer(2, 4); straws > 0; straws--) {
             const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];

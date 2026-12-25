@@ -196,8 +196,7 @@ const plazaCentre = (context: ChunkContext): void => {
         const angle = start + (index / benches) * Math.PI * 2 + random.range(-0.2, 0.2);
         const position: Vec2 = [center[0] + Math.cos(angle) * 4.2, center[1] + Math.sin(angle) * 4.2];
         if (position[0] < 1.4 || position[0] > size - 1.4 || position[1] < 1.4 || position[1] > size - 1.4) continue;
-        if (!context.placement.claim(rectAround(position, 1.1))) continue;
-
+        context.placement.reserve(rectAround(position, 0.9));
         addBench(context, { position, turns: turnsToward([center[0] - position[0], center[1] - position[1]]) }, 2);
     }
 };
@@ -351,11 +350,11 @@ const arcadeKiosks = (context: ChunkContext, { frame, reach, near, sign }: Arcad
     const { random } = context;
     const middle = near + sign * reach * 0.7;
     let kiosks = 0;
-    for (const along of random.chance(0.5) ? [4.8, 11.2] : [5.5, 10.5]) {
+    for (const along of random.chance(0.5) ? [5.1, 10.9] : [5.3, 10.7]) {
         if (kiosks >= 2) break;
 
         const rect = frame.rect([along - 1.4, along + 1.4], [middle - 0.9, middle + 0.9].sort((p, q) => p - q) as Vec2);
-        if (!context.placement.claim(expandRect(rect, 0.7))) continue;
+        if (!context.placement.claim(expandRect(rect, 0.3))) continue;
 
         shutteredKiosk(context, rect, frame, kiosks === 0 && random.chance(0.6));
         kiosks++;

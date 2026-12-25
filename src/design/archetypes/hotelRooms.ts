@@ -162,14 +162,6 @@ const breakfastRoom: Archetype = {
                     { seats: random.pick([2, 4]), material: wood },
                 );
             }
-        for (const corner of [
-            [1.2, 1.2],
-            [size - 1.2, 1.2],
-            [1.2, size - 1.2],
-            [size - 1.2, size - 1.2],
-        ] as Vec2[])
-            if (random.chance(0.5) && context.placement.claim(rectAround(corner, 0.5)))
-                addPlant(context, { position: corner, turns: 0 }, random.range(1.3, 1.9));
         for (const at of gridCenters(size, 5.4))
             if (!context.lampsOffAt([at, 8]) && !daylit) addFlushLight(context, [at, 8], 5);
         if (!daylit) hangChandelier(context, [8, 8], 0.9, 0.6, false);

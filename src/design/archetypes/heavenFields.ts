@@ -15,7 +15,7 @@ import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { axisFrame, layTrails, preferredAxis, type Trail, turnsToward } from './recipes';
+import { axisFrame, claimAcrossWays, layTrails, preferredAxis, type Trail, turnsToward } from './recipes';
 
 /**
  * The Flower Hills: rolling grass thick with flowers, pale paths winding over the hills from one chunk to the
@@ -109,8 +109,8 @@ const benchBy = (context: ChunkContext, hub: Vec2): void => {
     const { random } = context;
     for (let attempt = 0; attempt < 6; attempt++) {
         const angle = random.range(0, Math.PI * 2);
-        const position: Vec2 = [hub[0] + Math.cos(angle) * 2.6, hub[1] + Math.sin(angle) * 2.6];
-        if (!context.placement.claim(rectAround(position, 1.1), { borderMargin: 0.6 })) continue;
+        const position: Vec2 = [hub[0] + Math.cos(angle) * 3.4, hub[1] + Math.sin(angle) * 3.4];
+        if (!claimAcrossWays(context, rectAround(position, 0.9), { borderMargin: 0.6, round: 0.7 })) continue;
         addWhiteBench(context, { position, turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]) });
         return;
     }

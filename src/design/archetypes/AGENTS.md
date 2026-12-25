@@ -61,8 +61,17 @@ every opening to a hub with `layTrails`. The trail is kept clear, so no tree or 
 from another. A room that asks for joined trails meets each open side where its neighbour does
 (`crossingOf`), so paths run on from one chunk into the next. A trail to a raised opening starts at the foot
 of the stair cut up to it (`context.stairFeet`).
-**Whatever stands where the trails meet is claimed before `layTrails`**, which reserves its hub: a claim made
-there afterwards is refused, and the room ships without it. Something too big to stand between the trails, such
+**What a room is named for must really stand in it.** A plain claim on a trail is refused without a word, and the
+room ships without it. So:
+
+- What stands beside a way or in the middle of one is claimed with `claimAcrossWays`, which also claims the floor
+  to walk round it, or with `layRound`, which bends the trails about it.
+- What stands in a pool or on a dais is not claimed, since `addPool`, `addPlatform`, `addSunkenFloor` and
+  `raiseFloor` have already taken their whole floor. `spotsApart` keeps such things off one another.
+- What belongs in a corner passes `ignoreCorners`, and what stands flat against a wall a smaller `borderMargin`.
+- What runs in under carved rock, such as the pool of a lava fall, tests only the floor that shows.
+
+Something too big to stand between the trails, such
 as a ghost train or a big top, is set in the middle first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
 
 ## Some places at the edges of the map
@@ -945,7 +954,7 @@ switched off but one cabinet in each row (`switchedOff`).
 - **Food court**: stalls along the walls, each a `serviceCounter` under a lit menu, a grid of tables between, a tray
   return by a wall. **Karaoke booths**: four ranks of booths back to back on three corridors, a reception desk at
   one end and a drinks machine at the other. **Games annex**: two rows of claw
-  machines, air hockey between them, medal pushers and a dance machine at the end.
+  machines, air hockey between them and a dance machine at the end.
 
 The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
 rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,

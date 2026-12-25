@@ -655,13 +655,6 @@ const bedDepartment: Archetype = {
                         shade: 'plasticWhite',
                         lit: random.chance(0.25),
                     });
-                // A bedside table where the bed's head is, if the next bed has left room.
-                const head = frame.point(along - 1.25, across + 1.1);
-                if (random.chance(0.25) && context.placement.claim(rectAround(head, 0.3))) {
-                    const table: PropPlacement = { position: head, turns: base.turns, pose: askew(random, 0.3) };
-                    if (random.chance(0.5)) addSideTable(context, table);
-                    else addLampTable(context, table, random.chance(0.3));
-                }
             }
         }
         for (const side of solidSides(context))

@@ -1,10 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addBoneHeap, addCandleLedge, addFallenSlab } from '../../construction/props/catacombProps';
-import { expandRect } from '../../shared/rect';
+import { addCandleLedge } from '../../construction/props/catacombProps';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { askew, fixtureState, footprintOf, turnsToward } from './recipes';
+import { fixtureState, turnsToward } from './recipes';
 
 /** The most candles that give light in one chunk: the rest are stubs that have long since burned out. */
 const litCandleBudget = 11;
@@ -65,21 +64,5 @@ export const hangLedges = (context: ChunkContext, points: readonly WallPoint[], 
         if (!random.chance(1 / every)) continue;
 
         addCandleLedge(context, { position, turns }, candleBurns(context, position, odds), random.range(1.25, 1.65));
-    }
-};
-
-/** A heap of bones or a fallen slab at the foot of the walls that `points` mark, here and there. */
-export const strewRubble = (context: ChunkContext, points: readonly WallPoint[], odds: number): void => {
-    const { random, placement } = context;
-    for (const { position, turns } of points) {
-        if (!random.chance(odds)) continue;
-
-        const footprint = footprintOf({ position, turns }, [1, 0.6]);
-        const out = expandRect(footprint, 0.2);
-        if (!placement.claim(out, { borderMargin: 0.2 })) continue;
-
-        const wall: QuarterTurns = turns;
-        if (random.chance(0.5)) addFallenSlab(context, { position, turns: wall, pose: askew(random, 0.2) });
-        else addBoneHeap(context, { position, turns: wall }, random.range(0.3, 0.55));
     }
 };

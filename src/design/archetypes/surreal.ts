@@ -449,16 +449,6 @@ const dormitory: Archetype = {
                             pose: { yaw: random.range(-0.5, 0.5) },
                         });
                 }
-                if (!missing && random.chance(0.1)) {
-                    // A kitchen chair drawn up at the foot of the bed, or knocked over beside it.
-                    const seat = frame.point(along - 0.2, across + 1.45);
-                    if (context.placement.claim(rectAround(seat, 0.3)))
-                        (random.chance(0.7) ? addPlainChair : addToppledChair)(context, {
-                            position: seat,
-                            turns: randomTurns(random),
-                            pose: { yaw: random.range(-0.8, 0.8) },
-                        });
-                }
             }
         }
     },

@@ -237,7 +237,7 @@ const slitGallery: Archetype = {
                     const span = openSpanOf(context.info.edges[finSide].shape);
                     return !span || point < span[0] - 0.9 || point > span[1] + 0.9;
                 });
-            if (!solid || !context.placement.claim(fin)) continue;
+            if (!solid || !context.placement.claim(fin, { borderMargin: 0.1 })) continue;
 
             context.mesh.box('amberStone', [fin.x0, 0, fin.z0], [fin.x1, ceilingHeight, fin.z1], ['top']);
             context.addBoxCollider(fin);

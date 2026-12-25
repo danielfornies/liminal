@@ -149,7 +149,7 @@ const sunChapel: Archetype = {
 
 /**
  * A terrace of stone basins: shallow steps up the room in three tiers, each tier a row of wide basins of
- * still water on stems, a well-head at the top, brazier bowls gone cold between.
+ * still water on stems, a well-head at the top.
  */
 const basinTerrace: Archetype = {
     zone: 'amberHalls',
@@ -173,12 +173,12 @@ const basinTerrace: Archetype = {
 
             for (const by of [4.8, size / 2, size - 4.8]) {
                 const position = frame.point((along[0] + along[1]) / 2, by);
-                if (random.chance(0.8))
+                // The well-head stands in the middle of the topmost tier, a basin either side of it.
+                if (tier === 2 && by === size / 2) addWellHead(context, { position, turns: 0, elevation: height });
+                else if (random.chance(0.8))
                     addStoneBasin(context, { position, turns: 0, elevation: height }, random.range(0.6, 0.95));
             }
         }
-        const top = frame.point(size - 2.2, size / 2);
-        if (context.placement.claim(rectAround(top, 1))) addWellHead(context, { position: top, turns: 0 });
         rankOf(context, random.integer(1, 3), [0.5, 0.5], (placement) => addBrazier(context, placement));
     },
 };

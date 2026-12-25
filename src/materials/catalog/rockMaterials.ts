@@ -227,7 +227,7 @@ export const rockMaterials = {
     /** Wood bleached white by years of sun. */
     bleachedWood: plain('#cfc3ad', 0.9),
     /** Water pooled in the dark, still and black, clear only close to. */
-    caveWater: { kind: 'water', color: '#12232a', clarity: 0.6 },
+    caveWater: { kind: 'water', color: '#12232a', clarity: 0.6, sky: '#1d2b30' },
     /** Faint blue-green glow of something living on the rock. */
     glowMoss: glow('#6fffd0', 0.9),
     /** A miner's caged work lamp. */

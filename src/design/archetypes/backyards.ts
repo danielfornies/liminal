@@ -173,8 +173,7 @@ const poolGarden =
         });
         for (const strip of subtractRects(deck, [expandRect(pool, 0.45)])) mesh.level('stonePath', strip, 0.012);
         const board = frame.point(ends[1] + 1.15, middle);
-        if (context.placement.claim(rectAround(board, 0.5)))
-            addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) });
+        addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) });
         for (let along = ends[0] + 1.2; along < ends[1] - 1; along += 1.9) {
             const at = frame.point(along, across[0] - 1.8);
             if (context.placement.claim(rectAround(at, 0.7)))

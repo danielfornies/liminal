@@ -805,7 +805,7 @@ const pumpingStation: Archetype = {
             }
         }
         const cabinet = pointOnSide(context, random.pick(sides), size / 2, 0.5);
-        if (context.placement.claim(rectAround(cabinet, 0.6))) addCabinet(context, cabinet);
+        if (context.placement.claim(rectAround(cabinet, 0.4), { borderMargin: 0.05 })) addCabinet(context, cabinet);
         wallPipes(context, sides, [2.6, 3.6]);
         workLamps(context, sides, [3, 8, 13], 3);
         lineWalkway(context, frame, [[0.8, 3.2]]);

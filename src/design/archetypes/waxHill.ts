@@ -9,7 +9,7 @@ import { smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { candleBurns, edgeWallPoints, hangLedges, strewRubble } from './catacombKit';
+import { candleBurns, edgeWallPoints, hangLedges } from './catacombKit';
 import { layTrails, randomTurns } from './recipes';
 
 /** The hill: how high it stands, how far it reaches, and how tall the steps are that the wax set in, in metres. */
@@ -141,7 +141,6 @@ const waxHill: Archetype = {
                 addCandelabra(context, { position: corner, turns: 0 }, candleBurns(context, corner, 0.2));
         const points = edgeWallPoints(context, 3.4);
         hangLedges(context, points, 2, 0.15);
-        strewRubble(context, points, 0.25);
         context.addSight(hub, 3.4, 'sombre');
     },
 };

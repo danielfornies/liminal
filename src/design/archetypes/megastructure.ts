@@ -361,7 +361,7 @@ const groundDuct = (context: ChunkContext, frame: AxisFrame, across: number, rad
         [2.8, size - 2.8],
     ] as Vec2[]) {
         const footprint = frame.rect(range, [across - radius - 0.1, across + radius + 0.1]);
-        if (!context.placement.claim(footprint, { borderMargin: 0.1 })) continue;
+        if (!context.placement.claim(footprint, { borderMargin: 0.1, ignoreOpenEdges: true })) continue;
 
         const [a, b] = [frame.point(range[0], across), frame.point(range[1], across)];
         mesh.tube('metalRust', [a[0], axle, a[1]], [b[0], axle, b[1]], radius, 14, true);

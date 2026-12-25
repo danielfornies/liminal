@@ -19,9 +19,7 @@ import {
     addDanceMachine,
     addFoodCourtTable,
     addKaraokeBooth,
-    addMedalPusher,
     addPachinkoMachine,
-    addPhotoBooth,
     addPrizeCase,
     addTrayReturn,
 } from '../../construction/props/arcadeProps';
@@ -762,7 +760,7 @@ const neonStrip = (context: ChunkContext, side: Side): void => {
 /**
  * A karaoke floor as the real ones are planned: ranks of booths back to back, each rank's doors on a carpeted
  * corridor of its own, a neon strip over every corridor, reception at one end and a drinks machine at the
- * other, a photo booth at the end of the middle way with its curtain drawn and two feet beneath it.
+ * other.
  */
 const karaokeRow: Archetype = {
     zone: 'arcade',
@@ -797,9 +795,6 @@ const karaokeRow: Archetype = {
                         }),
                     );
             }
-        const end = frame.point(size - 1.6, middle);
-        if (context.placement.claim(rectAround(end, 0.7)))
-            addPhotoBooth(context, { position: end, turns: frame.facingAlong(-1) });
         const room = rectOf(0, 0, size, size);
         const desk = claimAgainstRoomWall(context, room, frame.startSide, [2.6, 0.6], 1.3, random.range(-3, 3));
         if (desk) serviceCounter(context, desk, 2.6, 'till');
@@ -814,14 +809,15 @@ const karaokeRow: Archetype = {
 
 /**
  * A games annex: two rows of one claw machine with the same plush heaped inside, air hockey tables between
- * them, medal pushers, and a dance machine at the end of the middle way, carpet gone grey where feet have been. A strip of glass block lets in the day.
+ * them and a dance machine at the end of the middle way, carpet gone grey where feet have been. A strip of glass
+ * block lets in the day.
  */
 const gamesAnnex: Archetype = {
     zone: 'arcade',
     label: 'Games annex',
     weight: 2,
     build: (context) => {
-        const { random, size } = context;
+        const { size } = context;
         lowerCeiling(context, context.ceilingHeight, crushingOdds);
         blockLight(context, 0.5);
         const frame = axisFrame(preferredAxis(context));
@@ -842,11 +838,6 @@ const gamesAnnex: Archetype = {
                 })
             )
                 alike(() => addAirHockeyTable(context, { position, turns: frame.facingAcross(1) }));
-        }
-        for (const along of [3.4, 12.6]) {
-            const position = frame.point(along, size / 2 + 3.4);
-            if (context.placement.claim(rectAround(position, 0.9)))
-                alike(() => addMedalPusher(context, { position, turns: frame.facingAcross(-1) }));
         }
         const stage = frame.point(13.8, size / 2);
         if (context.placement.claim(rectAround(stage, 1.1)))

@@ -4,7 +4,7 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { deadTrees, layRow, plantYews } from './cemeteryKit';
-import { layTrails } from './recipes';
+import { claimAcrossWays, layTrails } from './recipes';
 
 /** The bell from its lip up: radius and height, as a founder draws it. */
 const profile: readonly Vec2[] = [
@@ -149,8 +149,8 @@ const fallenBell: Archetype = {
         layTrails(context, hub, 0.95);
         greatBell(context, centre, crack);
         underTheBell(context, centre, crack);
-        const clapper = polar(centre, crack + 0.75, 4.7);
-        if (placement.claim(rectAround(clapper, 0.8), { borderMargin: 0.3 })) {
+        const clapper = polar(centre, crack + 0.75, 5.3);
+        if (claimAcrossWays(context, rectAround(clapper, 0.62), { round: 0.6 })) {
             const end = polar(clapper, crack + 1.9, 1.5);
             mesh.sphere('rustDeep', [clapper[0], 0.3, clapper[1]], 0.62, 18);
             mesh.taperedTube('rustDeep', [clapper[0], 0.35, clapper[1]], [end[0], 0.12, end[1]], [0.2, 0.12], 10);

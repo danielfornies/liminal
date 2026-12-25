@@ -3,6 +3,7 @@ import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../cons
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import { lerp } from '../../shared/math';
@@ -617,6 +618,36 @@ export const claimFreeSpot = (
     return undefined;
 };
 
+/**
+ * Claims `rect` for what the room is named for, even where a way through crosses it, and keeps a walk `round` wide free
+ * all about it for the way to go round by. Claims nothing where something built stands in that walk.
+ */
+export const claimAcrossWays = (
+    context: ChunkContext,
+    rect: Rect,
+    { round = 0.9, ...options }: PlacementOptions & { round?: number } = {},
+): boolean => {
+    const walk = expandRect(rect, round);
+    if (!context.isUnoccupied(walk) || !context.placement.claim(rect, { ...options, ignoreWays: true })) return false;
+
+    context.placement.reserve(walk);
+    return true;
+};
+
+/**
+ * Tells things apart on a floor the room's own claims know nothing of, such as a crypt below it or the bed of a pool:
+ * takes a spot, unless it overlaps one taken before or one of `taken`.
+ */
+export const spotsApart = (taken: Rect[] = []): ((spot: Rect) => boolean) => {
+    const all = [...taken];
+    return (spot) => {
+        if (all.some((rect) => rectsOverlap(rect, spot))) return false;
+
+        all.push(spot);
+        return true;
+    };
+};
+
 /** A trail: points from where it enters the chunk to where it ends, about `step` metres apart. */
 export type Trail = { side: Side; points: Vec2[] };
 
@@ -694,7 +725,7 @@ export const layTrails = (
             }
         }
         points.push(hub);
-        for (const point of points) context.placement.reserve(rectAround(point, halfWidth));
+        for (const point of points) context.placement.reserveWay(rectAround(point, halfWidth));
         return [{ side, points }];
     });
 };

@@ -214,7 +214,8 @@ const childrensDepartment: Archetype = {
         letStoreDay(context, 0.35, 'ribbon');
         const mats = ['toyRed', 'toyBlue', 'toyYellow', 'toyTeal'] as const;
         const mat = rectAround([size / 2, size / 2], random.range(3, 4.5), random.range(3, 4.5));
-        if (context.placement.claim(mat)) {
+        const matted = context.placement.claim(mat);
+        if (matted) {
             const cells = 4;
             const [w, d] = [(mat.x1 - mat.x0) / cells, (mat.z1 - mat.z0) / cells];
             for (let i = 0; i < cells; i++)
@@ -247,11 +248,14 @@ const childrensDepartment: Archetype = {
                 addRockingHorse(context, placement, random.pick(['storePine', 'birch', 'woodPanel'] as const));
             else addTricycle(context, placement, random.pick(['plasticRed', 'toyBlue', 'toyYellow'] as const));
         }
-        for (let stool = 0; stool < 4; stool++) {
-            const position: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-            if (context.placement.claim(rectAround(position, 0.35)))
-                addFootstool(context, { position, turns: randomTurns(random) });
-        }
+        // Four stools round the middle of the mat, as if for a story.
+        for (const [x, z] of [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+        ])
+            if (matted) addFootstool(context, { position: [size / 2 + x * 1.1, size / 2 + z * 1.1], turns: 0 });
         storeLights(context, frame);
     },
 };

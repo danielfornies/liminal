@@ -52,6 +52,7 @@ import { sideStrip } from './cityRecipes';
 import {
     axisFrame,
     gridCenters,
+    isSolidAt,
     nudged,
     poolSite,
     preferredAxis,
@@ -297,8 +298,7 @@ const mosaicBath: Archetype = {
             [2.2, size - 2.2],
             [size - 2.2, size - 2.2],
         ] as Vec2[])
-            if (context.placement.claim(rectAround([x, z], 1.2)))
-                addMosaicMedallion(context, { position: [x, z], turns: 0 }, 1.2);
+            addMosaicMedallion(context, { position: [x, z], turns: 0 }, 1.2);
         for (let i = 0; i < 10; i++) {
             const angle = ((i + 0.5) / 10) * Math.PI * 2;
             columnAt(context, polar(center, angle, radius + 1.9), 0.32);
@@ -536,20 +536,22 @@ const swimHall: Archetype = {
                 end - start - 1.4,
             );
         }
+        // Nothing stands at either end of the water where a doorway opens onto it.
+        const unopened = (side: Side) => isSolidAt(context, side, center, width / 2);
         for (let lane = 0; lane < lanes; lane++) {
             const across = center - width / 2 + ((lane + 0.5) * width) / lanes;
             const position = frame.point(start - 1.1, across);
-            if (random.chance(0.8) && context.placement.claim(rectAround(position, 0.45)))
+            if (unopened(frame.startSide) && random.chance(0.8))
                 addStartingBlock(context, { position, turns: frame.facingAlong(1) });
         }
         const board = frame.point(end + 1.2, center);
-        if (random.chance(0.6) && context.placement.claim(rectAround(board, 0.5, 0.5)))
+        if (unopened(frame.endSide) && random.chance(0.6))
             addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) }, 1.4);
-        const chair = frame.point((start + end) / 2, center + width / 2 + 1.4);
-        if (context.placement.claim(rectAround(chair, 0.8)))
+        const chair = frame.point((start + end) / 2, center + width / 2 + 1.6);
+        if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rack = frame.point(size - 2.6, 0.4);
-        if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
+        if (context.placement.claim(rectAround(rack, 0.8, 0.4), { borderMargin: 0 }))
             addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
         municipalSides(context, frame);
         decorateWalls(context);
@@ -568,7 +570,7 @@ const spoutsAlongWalls = (context: ChunkContext): void => {
             const [x, , z] = wallFacePoint(side, along, 0);
             const height = random.range(1.2, 1.5);
             if (
-                context.placement.claim(rectAround([x + nx * 0.4, z + nz * 0.4], 0.5)) &&
+                context.placement.claim(rectAround([x + nx * 0.5, z + nz * 0.5], 0.45), { borderMargin: 0 }) &&
                 context.mountOnWall(side, [along - 0.35, along + 0.35], [height - 0.3, height + 0.35])
             )
                 addWallSpout(context, { position: [x, z], turns: turnsToward([nx, nz]) }, height);

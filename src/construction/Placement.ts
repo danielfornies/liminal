@@ -22,6 +22,8 @@ export type PlacementOptions = {
      * the corner then rounds tighter or stays sharp (see `softening.ts`).
      */
     ignoreCorners?: boolean;
+    /** Allow standing on a way through the room: for what stands beside one, or what the way goes round. */
+    ignoreWays?: boolean;
 };
 
 type Doorway = { side: Side; rect: Rect; isOpenEdge: boolean };
@@ -46,6 +48,8 @@ const doorwayRect = (side: Side, [start, end]: [number, number], depth: number):
 /** Tracks floor space taken by furniture and keeps doorways walkable. */
 export class Placement {
     private readonly claimed: Rect[] = [];
+    /** The floor the ways through the room run over. */
+    private readonly ways: Rect[] = [];
     /** The floor the room's rounded corners will take, unless structure stands there first. */
     private readonly corners: Rect[] = [];
     private readonly doorways: Doorway[];
@@ -68,6 +72,7 @@ export class Placement {
         const size = worldConfig.chunkSize;
         if (rect.x0 < margin || rect.z0 < margin || rect.x1 > size - margin || rect.z1 > size - margin) return false;
         if (this.claimed.some((other) => rectsOverlap(rect, other))) return false;
+        if (!options.ignoreWays && this.ways.some((other) => rectsOverlap(rect, other))) return false;
         if (!options.ignoreCorners && this.corners.some((other) => rectsOverlap(rect, other))) return false;
         if (options.ignoreDoorways) return true;
 
@@ -100,6 +105,11 @@ export class Placement {
     /** Takes `rect` unconditionally, for structure that was decided before furniture. */
     reserve(rect: Rect): void {
         this.claimed.push(rect);
+    }
+
+    /** Keeps furniture off a way through the room. */
+    reserveWay(rect: Rect): void {
+        this.ways.push(rect);
     }
 
     /** Keeps furniture off the floor a rounded corner will take. */
