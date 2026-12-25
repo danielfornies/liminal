@@ -1,7 +1,5 @@
-import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
 import { addLeafClump, type Foliage } from '../elements/nature';
@@ -431,6 +429,13 @@ const drawTinyChair = (mesh: MeshBatcher, position: Vec2, turns: 0 | 1 | 2 | 3, 
             for (const z of [-0.12, 0.12]) mesh.tube('metalPaint', [x, 0, z], [x, 0.26, z], 0.01, 4);
     });
 
+/** A small child's chair on its own, facing +z, in `shell`. */
+export const addTinyChair = (context: ChunkContext, placement: PropPlacement, shell: MaterialKey): void =>
+    context.withFrame(placement, () => {
+        drawTinyChair(context.mesh, [0, 0], 0, shell);
+        context.addCircleCollider([0, 0], 0.17, { top: 0.52 });
+    });
+
 /**
  * A low table for small children with `seats` tiny chairs round it, each pushed in or out and in a bright
  * colour of its own; the top is birch or a primary colour.
@@ -554,17 +559,6 @@ export const addBasketballHoop = (context: ChunkContext, placement: PropPlacemen
                 3,
             );
         }
-    });
-
-/** Wall bars `length` wide fixed to the wall, facing +z: two wooden uprights and rungs the height of a child's reach. */
-export const addWallBars = (context: ChunkContext, placement: PropPlacement, length = 3): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const half = length / 2;
-        for (const x of [-half, 0, half - 0.06]) mesh.box('woodPanel', [x, 0, 0], [x + 0.06, 2.7, 0.06]);
-        for (let rung = 0; rung < 17; rung++)
-            mesh.tube('birch', [-half, 0.14 + rung * 0.15, 0.1], [half, 0.14 + rung * 0.15, 0.1], 0.016, 5);
-        context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.14 });
     });
 
 /** A knotted rope hung from the gym ceiling, its tail a hand's breadth off the floor. */
@@ -695,87 +689,6 @@ export const addCanteenTable = (
         context.withDetail('canteen table', () => drawCanteenFittings(context, half, []));
     });
 
-/**
- * A serving line `length` along the wall, its back on it, facing +z: a kitchen hatch with its steel shutter part
- * down, a stainless counter of hot cabinets with lidded wells and a glass sneeze guard over them, a tray rail
- * along the front, a stack of trays and a bin of cutlery at its start, and a till at its end.
- */
-export const addServingCounter = (context: ChunkContext, placement: PropPlacement, length = 4): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const half = length / 2;
-        mesh.box('darkPaint', [-half + 0.2, 0.95, 0], [half - 0.2, 2.05, 0.02]);
-        const shutter = random.range(0.2, 1);
-        mesh.box('shutterSteel', [-half + 0.2, 2.05 - shutter, 0.02], [half - 0.2, 2.05, 0.06]);
-        mesh.box('chrome', [-half + 0.15, 2.05, 0], [half - 0.15, 2.09, 0.08]);
-        mesh.box('chrome', [-half + 0.15, 0.91, 0], [half - 0.15, 0.95, 0.08]);
-        mesh.box('metalPaint', [-half, 0, 0.04], [half, 0.86, 0.7], ['bottom']);
-        mesh.roundedBox('chrome', [-half - 0.02, 0.86, 0.02], [half + 0.02, 0.9, 0.74], 0.01, 1);
-        const cabinets = Math.max(2, Math.floor((length - 1.2) / 0.8));
-        for (let cabinet = 0; cabinet < cabinets; cabinet++) {
-            const x = -half + 0.7 + cabinet * ((length - 1.4) / cabinets);
-            mesh.box('chrome', [x, 0.9, 0.12], [x + (length - 1.4) / cabinets - 0.06, 0.96, 0.62]);
-            if (random.chance(0.6))
-                mesh.box('metalDark', [x + 0.04, 0.96, 0.18], [x + (length - 1.4) / cabinets - 0.1, 0.99, 0.56]);
-        }
-        mesh.box('chrome', [-half, 0.7, 0.7], [half, 0.72, 0.9]);
-        mesh.box('chrome', [-half, 0.42, 0.7], [half, 0.44, 0.9]);
-        for (const x of [-half + 0.1, 0, half - 0.1]) mesh.tube('chrome', [x, 0.72, 0.9], [x, 0.0, 0.9], 0.015, 4);
-        mesh.orientedBox('glass', [0.0, 1.22, 0.5], [length - 1.3, 0.012, 0.5], [0.5, 0, 0]);
-        for (const x of [-half + 0.65, half - 0.65]) mesh.tube('chrome', [x, 0.96, 0.3], [x, 1.4, 0.3], 0.012, 4);
-        for (let stack = 0; stack < 2; stack++) {
-            const x = -half + 0.3 + stack * 0.5;
-            for (let tray = 0; tray < random.integer(3, 9); tray++)
-                mesh.box('plasticBeige', [x - 0.2, 0.9 + tray * 0.02, 0.15], [x + 0.2, 0.92 + tray * 0.02, 0.45]);
-        }
-        mesh.box('metalPaint', [half - 0.5, 0.9, 0.2], [half - 0.15, 1.1, 0.5]);
-        mesh.box('ledGreen', [half - 0.45, 1.0, 0.495], [half - 0.3, 1.04, 0.5]);
-        context.withDetail('serving-line', () => {
-            for (let bin = 0; bin < 3; bin++)
-                mesh.box('chrome', [-half + 0.05 + bin * 0.14, 0.9, 0.55], [-half + 0.17 + bin * 0.14, 0.99, 0.65]);
-            for (let pan = 0; pan < cabinets; pan++)
-                mesh.box(
-                    random.pick(['paintYellow', 'paintRed', 'plasticBeige'] as const),
-                    [-half + 0.8 + pan * ((length - 1.4) / cabinets), 0.97, 0.3],
-                    [-half + 1.1 + pan * ((length - 1.4) / cabinets), 0.99, 0.5],
-                );
-        });
-        context.addBoxCollider({ x0: -half - 0.02, z0: 0, x1: half + 0.02, z1: 0.92 });
-        context.addSurface({ x0: -half, z0: 0.1, x1: half, z1: 0.7 }, 0.9, 'counter');
-    });
-
-/**
- * Curtains for the stage in `stage` (chunk coordinates), hung from a pelmet under the ceiling along the
- * wall at `backSide`: folds of velvet across the back and a wing at each end, with a gap between them.
- */
-export const addStageCurtains = (context: ChunkContext, stage: Rect, backSide: Side, floor: number): void => {
-    const { mesh, random } = context;
-    const velvet = random.pick(['plumVelvet', 'tealVelvet', 'grandVelvetBlue', 'velvet'] as const);
-    const alongZ = backSide === 'w' || backSide === 'e';
-    const [start, end] = alongZ ? [stage.z0, stage.z1] : [stage.x0, stage.x1];
-    const wall = { n: stage.z0, s: stage.z1, w: stage.x0, e: stage.x1 }[backSide];
-    const inward = backSide === 'n' || backSide === 'w' ? 1 : -1;
-    // The stage may reach the wall's middle, so the curtains start at its face.
-    const flush = worldConfig.wallHalfThickness;
-    const top = Math.min(context.ceilingHeight - 0.5, 4.4);
-    const fold = (along: number, depth: number, drop: number) => {
-        const [near, far] = [wall + inward * (flush + 0.05), wall + inward * (flush + 0.05 + depth)].sort(
-            (a, b) => a - b,
-        );
-        const [a0, a1] = [along, along + 0.22];
-        const [low, high] = [floor + drop, top];
-        if (alongZ) mesh.box(velvet, [near, low, a0], [far, high, a1], ['bottom']);
-        else mesh.box(velvet, [a0, low, near], [a1, high, far], ['bottom']);
-    };
-    for (let along = start + 0.1; along < end - 0.3; along += 0.3) {
-        const edge = along < start + 1.3 || along > end - 1.6;
-        fold(along, edge ? 0.35 + random.range(0, 0.1) : 0.12 + random.range(0, 0.08), 0);
-    }
-    const [near, far] = [wall + inward * (flush + 0.02), wall + inward * (flush + 0.42)].sort((a, b) => a - b);
-    if (alongZ) mesh.box('velvet', [near, top, start], [far, top + 0.4, end]);
-    else mesh.box('velvet', [start, top, near], [end, top + 0.4, far]);
-};
-
 /** A school's wheeled fume cupboard against the wall, facing +z: a white hood with its glass sash raised part-way. */
 export const addFumeCupboard = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -884,22 +797,6 @@ export const addLowShelf = (context: ChunkContext, placement: PropPlacement, len
             context.addSurface({ x0: -half + 0.05, z0: -0.13, x1: half - 0.05, z1: 0.13 }, 1.0, 'shelf');
         }),
     );
-
-/** A study carrel: a desk with a lamp, hemmed in at both sides and the back by a screen of grey fabric panel. */
-export const addStudyCarrel = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.roundedBox('laminate', [-0.45, 0.72, -0.3], [0.45, 0.76, 0.3], 0.01, 1);
-        for (const x of [-0.43, 0.43]) mesh.box('metalPaint', [x - 0.015, 0, -0.28], [x + 0.015, 0.72, 0.28]);
-        for (const x of [-0.47, 0.45]) mesh.box('officeFabricPanel', [x, 0.72, -0.32], [x + 0.02, 1.4, 0.3]);
-        mesh.box('officeFabricPanel', [-0.47, 0.72, -0.34], [0.47, 1.4, -0.31]);
-        if (random.chance(0.7)) {
-            mesh.tube('metalDark', [0.3, 0.76, -0.2], [0.3, 1.0, -0.15], 0.008, 4);
-            mesh.cylinder('brass', [0.3, -0.12], 0.07, [0.98, 1.04], { segments: 6, topRadius: 0.02 });
-        }
-        context.addBoxCollider({ x0: -0.47, z0: -0.34, x1: 0.47, z1: 0.32 });
-        context.addSurface({ x0: -0.4, z0: -0.25, x1: 0.4, z1: 0.25 }, 0.76, 'desk');
-    });
 
 /**
  * A big projection screen rolled down over a wall's middle, facing +z, its case above and a pull-cord to one side. Its

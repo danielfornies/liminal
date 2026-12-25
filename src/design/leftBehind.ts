@@ -4,6 +4,8 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
+import { evenedOdds, fullnessTraitsOf } from './fullness';
+import { wingRandom, wingStrangeness } from './moods';
 
 /**
  * What people left behind on the tops of things: a mug by a keyboard, a coat across a chair, a towel
@@ -1000,15 +1002,37 @@ const leaveOn = (
     return placed.length;
 };
 
-/** Leaves things on the tops of a finished room's furniture, as its zone would. Draws from its own stream. */
+/**
+ * The few kinds of `things` a wing leaves about, the same in all its rooms, so a stretch of rooms is one of teapots
+ * and gloves rather than of everything. The rarest are as likely as the plainest where the dream has frayed.
+ */
+const handful = (context: ChunkContext, things: Things, kinds: number, kind: SurfaceKind): Things => {
+    const random = wingRandom(context.info, `leftBehind ${kind}`);
+    const odds = evenedOdds<SmallThing>(things, wingStrangeness(context.info));
+    const chosen: Things = {};
+    for (let index = 0; index < kinds && Object.keys(odds).length; index++) {
+        const thing = random.weighted<SmallThing>(odds);
+        chosen[thing] = things[thing];
+        delete odds[thing];
+    }
+    return chosen;
+};
+
+/**
+ * Leaves things on the tops of a finished room's furniture, as its zone would and as its wing is full
+ * (`fullness.ts`). Draws from its own stream.
+ */
 export const leaveThingsBehind = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     const leaving = leavings[record.zone];
     if (coordinates.x === 0 && coordinates.z === 0) return;
-    if (!leaving || !context.surfaces.length) return;
+    if (!leaving || !context.surfaces.length || context.standsAlone) return;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'leftBehind'));
+    const { leftBehind, kinds } = fullnessTraitsOf(context.info);
+    if (!leftBehind) return;
     // Every room its own mood: some tidied away, some left in a hurry.
-    const mood = random.range(0.35, 1.5);
+    const mood = random.range(0.35, 1.5) * leftBehind;
+    const things = (kind: SurfaceKind) => handful(context, thingsFor(leaving, kind), kinds, kind);
     let left = 0;
     // A room already near its triangle budget keeps fewer of them.
     const triangles = context.mesh.layoutTriangles;
@@ -1020,6 +1044,6 @@ export const leaveThingsBehind = (context: ChunkContext): void => {
         if (surface.kind === 'seat' && context.isSeatTaken(surface.center)) continue;
         const area = 4 * surface.half[0] * surface.half[1];
         const most = Math.max(1, Math.min(odds.most, Math.round(area * odds.density * mood)));
-        left += leaveOn(context, random, surface, thingsFor(leaving, surface.kind), random.integer(1, most));
+        left += leaveOn(context, random, surface, things(surface.kind), random.integer(1, most));
     }
 };

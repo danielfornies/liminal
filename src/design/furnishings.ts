@@ -896,7 +896,8 @@ const alsoTurningUp: Partial<Record<FurnishingPool, Partial<Record<FurnishingId,
 for (const [pool, extras] of Object.entries(alsoTurningUp) as [FurnishingPool, Partial<Record<FurnishingId, number>>][])
     furnishingPools[pool] = { ...extras, ...furnishingPools[pool] } as never;
 
-const pickFrom = (random: SeededRandom, pool: FurnishingPool): FurnishingId =>
+/** A piece of furniture from `pool`, by its odds. */
+export const furnishingFrom = (random: SeededRandom, pool: FurnishingPool): FurnishingId =>
     random.weighted<FurnishingId>(furnishingPools[pool]);
 
 /** A piece of `size` anywhere on free floor, turned roughly towards the middle of the room. */
@@ -968,17 +969,17 @@ const besideSeat = (context: ChunkContext, random: SeededRandom, seat: PropPlace
  * One piece from `pool` where it belongs: a cabinet or a bed against a wall, a seat looking at the water, a
  * statue, a television or into the room from a wall, anything else on free floor. Where `count` asks for more, it is
  * a row of that one piece, one longer than `count`, never a mixture. Indoors an easy chair may get a lamp beside it.
- * Listing a little when `neglected`. Returns whether anything went in.
+ * Listing a little when `neglected`. With `only`, it is that piece or nothing. Returns whether anything went in.
  */
 export const furnishFreely = (
     context: ChunkContext,
     random: SeededRandom,
     pool: FurnishingPool,
     count: number,
-    { neglected = false, clearance = 0.6 }: { neglected?: boolean; clearance?: number } = {},
+    { neglected = false, clearance = 0.6, only }: { neglected?: boolean; clearance?: number; only?: FurnishingId } = {},
 ): boolean => {
     for (let attempt = 0; attempt < count + 1; attempt++) {
-        const id = pickFrom(random, pool);
+        const id = only ?? furnishingFrom(random, pool);
         if (count > 1 && furnishingRow(context, random, id, count + 1, { clearance })) return true;
 
         const piece = pieces[id];
@@ -1010,7 +1011,7 @@ export const furnishSpot = (
     room: number,
 ): boolean => {
     for (let attempt = 0; attempt < 6; attempt++) {
-        const id = pickFrom(random, pool);
+        const id = furnishingFrom(random, pool);
         if (Math.hypot(...pieces[id].size) > room) continue;
 
         drawPiece(context, id, {
@@ -1035,7 +1036,7 @@ export const furnishAgainstWall = (
     pool: FurnishingPool,
     offset = 0,
 ): boolean => {
-    const id = pickFrom(random, pool);
+    const id = furnishingFrom(random, pool);
     const piece = pieces[id];
     const placement = claimAgainstRoomWall(context, room, side, piece.size, piece.size[1] / 2, offset);
     if (!placement) return false;

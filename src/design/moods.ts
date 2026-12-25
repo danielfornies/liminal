@@ -684,6 +684,10 @@ const wingOf = (seed: number, coordinates: ChunkCoordinates) => {
     return { cell, strangeness: strangenessAt(seed, [point.x * size, point.z * size]) };
 };
 
+/** How strange the world is at the heart of the wing a room lies in, from 0 to 1, for a choice the whole wing makes alike. */
+export const wingStrangeness = ({ worldSeed, coordinates }: Pick<ChunkInfo, 'worldSeed' | 'coordinates'>): number =>
+    wingOf(worldSeed, coordinates).strangeness;
+
 /** Whether two chunks lie in the same wing. */
 export const sameWing = (seed: number, a: ChunkCoordinates, b: ChunkCoordinates): boolean => {
     const [first, second] = [wingOf(seed, a).cell, wingOf(seed, b).cell];

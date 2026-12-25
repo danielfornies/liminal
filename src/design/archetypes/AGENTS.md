@@ -582,7 +582,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     one plunged in head first on top, a mound of flesh with bodies surfacing, one pair of legs carrying three
     bodies, and chains of dancers sunk into one another's backs. The hall of the fused holds little else.
 - **School** (`school.ts`, `schoolPlan.ts`, `schoolRooms.ts`, `schoolHalls.ts`, `schoolLectures.ts`, `schoolStairs.ts`,
-  `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
+  `schoolSets.ts`, `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
   bell. A wing takes one of seven finishes, and the finish is its era (`schoolEraOf` in `schoolRooms.ts`): a 1970s
   secondary in green tile (finish 0), an infants' wing in sky blue, an old grammar school of parquet and
   panelling, a university of terrazzo and concrete, and three modern primaries (finishes 4 to 6) of smooth
@@ -608,16 +608,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tables for six on red or blue shell chairs, rings of six trapezoid tables with white shells on orange
     seats, wave tables in orange and green on mushroom stools, or tables for two with sled-base chairs.
     Modern wings glaze only the corridor's long sides, so boards and friezes keep the front and back walls;
-  - a locker corridor: a wide hall of lockers, benches, a fountain and a trophy cabinet;
-  - an infants' open-plan classroom: tables in groups, a story rug with a rocking horse, cubbies, an easel;
+  - **the halls each made of one thing** (`schoolSets.ts`, props in `props/schoolHallProps.ts`), every one of them set out
+    in lines or in rings with one of its things not like the rest:
+    - streets of lockers two storeys high, one standing open with the light of the lane coming out of it;
+    - story time: three rings of tiny chairs looking in at one three times too big;
+    - a dinner hall with the same yellow tray at every place;
+    - an assembly hall where rows of chairs face a red curtain the height of the room and one lit chair before it, and
+      where a door behind the curtain lets you in at the back of it;
+    - an exam under a clock three metres across, with one desk turned to face the others;
+    - a refectory of one table that goes the whole way round, and a chair in the middle;
+    - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
     and rails, tall windows, noticeboards, an extinguisher and exit signs;
-  - a sports hall, a dinner hall (tables with benches or fixed stools, a serving line with hot cabinets, a sneeze
-    guard and a tray rail, a trolley, vending machines), an assembly hall, a science lab, a library;
+  - a sports hall of thirty-six climbing ropes in line, a science lab, a library (`schoolStudies.ts`) of low shelves in two
+    rings or of steel stacks in line;
   - a lecture theatre (`schoolLectures.ts`): straight tiers of tablet-arm chairs raised from the lecturer's floor,
     two aisles of steps with lit nosings, side aisles and a back walkway at floor level, a panelled back wall;
   - a lecture amphitheatre: nine curved terrazzo tiers of tablet-arm chairs fanning from the lecturer's floor;
-  - an exam hall of single desks in rows, a refectory of round tables, a great hall with a high table on a dais;
   - a campus quad.
 
 - **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryVaults.ts`, `galleryExtra.ts`,

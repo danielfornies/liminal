@@ -121,43 +121,70 @@ export const addQueueBelt = (context: ChunkContext, placement: PropPlacement, le
         context.addSegmentCollider([-half, 0], [half, 0], 0.06, { top: 1 });
     });
 
-/** The black dial of a clock flat on its wall, facing +z. */
-const drawDial = (context: ChunkContext, radius: number): void => {
+/** What a clock is painted: its face, and the hands and hours on it. */
+type ClockPaint = { face: MaterialKey; hands: MaterialKey };
+
+/** The dial of a clock flat on its wall, facing +z, black or as it is painted. */
+const drawDial = (context: ChunkContext, radius: number, face: MaterialKey): void => {
     const { mesh } = context;
     mesh.withFrame({ position: [0, 0], turns: 0, pose: { pitch: Math.PI / 2 } }, () => {
-        mesh.cylinder('chrome', [0, 0], radius, [0, 0.05], { segments: 18, capped: false });
-        mesh.cylinder('inkBlack', [0, 0], radius - 0.008, [0.03, 0.036], { segments: 18 });
+        const segments = radius > 1 ? 48 : 18;
+        mesh.cylinder('chrome', [0, 0], radius, [0, 0.05], { segments, capped: false });
+        mesh.cylinder(face, [0, 0], radius - 0.008, [0.03, 0.036], { segments });
     });
 };
 
 /** One hand of a clock `length` long, pointing up at twelve, `out` from the wall. */
-const drawHand = ({ mesh }: ChunkContext, wide: number, length: number, out: number, angle: number): void =>
+const drawHand = ({ mesh }: ChunkContext, paint: MaterialKey, [wide, length]: Vec2, out: number, angle: number): void =>
     mesh.orientedBox(
-        'plasticWhite',
+        paint,
         [Math.sin(angle) * length * 0.42, Math.cos(angle) * length * 0.42, out],
         [wide, length, 0.004],
         [0, 0, -angle],
     );
 
-/** A wall clock of `radius` stopped at `hour`, a number from 0 to 12, or `running`, its hands going round. */
+/** The twelve hours of a clock of `radius`, a stroke to each, the quarters' longer. */
+const drawHours = ({ mesh }: ChunkContext, radius: number, paint: MaterialKey): void => {
+    for (let hour = 0; hour < 12; hour++) {
+        const angle = (hour / 12) * Math.PI * 2;
+        const long = radius * (hour % 3 ? 0.1 : 0.2);
+        const out = radius * 0.94 - long / 2;
+        mesh.orientedBox(
+            paint,
+            [Math.sin(angle) * out, Math.cos(angle) * out, 0.038],
+            [radius * 0.035, long, 0.004],
+            [0, 0, -angle],
+        );
+    }
+};
+
+/** How many times wider than a small clock's the hands of one of `radius` are. */
+const handWidth = (radius: number): number => Math.max(1, radius * 2.6);
+
+/** A wall clock of `radius` stopped at `hour`, a number from 0 to 12, or `running`, its hands going round. With `paint` its hours are marked. */
 export const addStoreClock = (
     context: ChunkContext,
     placement: PropPlacement,
     height: number,
-    { radius, hour, running = false }: { radius: number; hour: number; running?: boolean },
+    { radius, hour, running = false, paint }: { radius: number; hour: number; running?: boolean; paint?: ClockPaint },
 ): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
         const minute = (hour % 1) * Math.PI * 2;
+        const { face, hands } = paint ?? { face: 'inkBlack', hands: 'plasticWhite' };
+        const wide = handWidth(radius);
+        const minuteHand = () => drawHand(context, hands, [0.014 * wide, radius * 0.86], 0.047, minute);
         mesh.withFrame(
             { position: [0, 0], turns: 0 },
             () => {
-                drawDial(context, radius);
-                drawHand(context, 0.02, radius * 0.6, 0.042, (hour / 12) * Math.PI * 2);
-                if (!running) drawHand(context, 0.014, radius * 0.86, 0.047, minute);
+                drawDial(context, radius, face);
+                if (paint) drawHours(context, radius, hands);
+                drawHand(context, hands, [0.02 * wide, radius * 0.6], 0.042, (hour / 12) * Math.PI * 2);
+                if (!running) minuteHand();
                 else
-                    mesh.driven({ kind: 'turn', pivot: [0, 0, 0.047], axis: [0, 0, -1], rate: 1 / 20, phase: 0 }, () =>
-                        drawHand(context, 0.014, radius * 0.86, 0.047, minute),
+                    mesh.driven(
+                        { kind: 'turn', pivot: [0, 0, 0.047], axis: [0, 0, -1], rate: 1 / 20, phase: 0 },
+                        minuteHand,
                     );
             },
             height,

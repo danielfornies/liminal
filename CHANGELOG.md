@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 18:00
+
+We have been tidying. You will notice that there is less.
+
+- Some parts have nothing in them now. That is how they are meant to be.
+- In others somebody has kept the same thing in every room. We did not ask why.
+- The further in you are, the stranger what they kept, and the weather with it.
+- School is open. Please find your place in the great hall. There is one board with room on it.
+- Dinner is on every table. It is all the same dinner.
+- There is one locker you may use.
+- At story time, wait until they have sat down. Do not take the big chair.
+- Assembly has started. If you come in by the other door you will be behind the curtain.
+- You may turn over your papers now. The clock is right.
+
 ## 25 December 2026, nearer the water
 
 The sea has moved closer. It was always there. You kept walking past it.

@@ -1385,7 +1385,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood });
+        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood, strangeness });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
         this.takeShelter(deltaSeconds, focus);

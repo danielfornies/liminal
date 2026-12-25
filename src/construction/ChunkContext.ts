@@ -1114,11 +1114,16 @@ export class ChunkContext {
     private isOneThing = false;
 
     /**
-     * For a hall made of one thing: nothing is dressed, raised or strayed into it beside that. A dead end still ends in
+     * For a hall made of one thing: nothing is dressed, raised, strayed or left lying in it beside that. A dead end still ends in
      * something strange.
      */
     standAlone(): void {
         this.isOneThing = true;
+    }
+
+    /** Whether the room is a hall made of one thing (see {@link standAlone}). */
+    get standsAlone(): boolean {
+        return this.isOneThing;
     }
 
     /**

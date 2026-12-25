@@ -109,6 +109,7 @@ import {
 } from './artworks';
 import { indoorStyle } from './doors';
 import { dreamerConfig } from './dreamer';
+import { fullnessTraitsOf } from './fullness';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
@@ -1900,7 +1901,7 @@ const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs']);
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
  * and only takes floor the room left free, so every opening stays reachable. A dreamy room lets more in, a
- * hopeful one fewer (see `design/moods.ts`), and the way the dream was walked turns both how often and which
+ * hopeful one fewer (see `design/moods.ts`), a bare wing fewer still (`fullness.ts`), and the way the dream was walked turns both how often and which
  * (`strangeningOf` in `design/dreamer.ts`). Returns what it let in.
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
@@ -1911,10 +1912,12 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;
     const moodFactor = record.mood ? moodConfig.traits[record.mood].strangeness : 1;
     const stranger = record.stranger ?? 1;
+    const fullness = fullnessTraitsOf(context.info);
     const chance =
         (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) *
         moodFactor *
         stranger *
+        fullness.oddities *
         (context.isOutdoor ? oddityConfig.underSky : 1);
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
@@ -1928,7 +1931,7 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
         for (const id of oddityIds)
             odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);
     });
-    const count = deadEnd ? oddityConfig.deadEnd : random.chance(oddityConfig.another) ? 2 : 1;
+    const count = deadEnd ? oddityConfig.deadEnd : fullness.seconds && random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
     const rounds = deadEnd ? oddityConfig.deadEndRounds : 1;
     context.underLining(() => {

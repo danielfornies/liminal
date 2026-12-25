@@ -132,7 +132,7 @@ export const raiseDais = (context: ChunkContext): void => {
                 sides: paving ?? wallLower,
             },
         );
-        const pool = furniturePoolOf(record.zone);
+        const pool = furniturePoolOf(context.info);
         const inner = 2 * Math.min(...radii) * (1 - lobes.depth);
         if (pool && random.chance(daisConfig.furnished)) furnishSpot(context, random, pool, center, inner * 0.85);
         return;

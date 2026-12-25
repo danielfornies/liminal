@@ -9,32 +9,32 @@ import type { ChunkContext } from '../ChunkContext';
 /** One filing drawer, front on: how wide, and how high. */
 export const drawerFace: Vec2 = [0.48, 0.32];
 
-/** The plinth a block of drawers stands on. */
-const plinth = 0.1;
+/** The plinth a block of cabinets stands on. */
+export const cabinetPlinth = 0.1;
 
 /**
- * A block of filing drawers over the whole of `rect`, `rows` of them up every face from a plinth, with a steel lid. The
- * fronts are painted, so that ten thousand of them cost what a wall does.
+ * A block of steel cabinets over the whole of `rect` and `high`, `front` painted up every face of it from a plinth, with a
+ * steel lid: however many doors and drawers there are, they cost what a wall does.
  */
-export const addDrawerBlock = (context: ChunkContext, rect: Rect, rows: number): void => {
+export const addCabinetBlock = (context: ChunkContext, rect: Rect, high: number, front: MaterialKey): void => {
     context.withFrame({ position: [rect.x0, rect.z0], turns: 0, decay: 'whole' }, () => {
         const { mesh } = context;
-        const [wide, deep, high] = [rect.x1 - rect.x0, rect.z1 - rect.z0, rows * drawerFace[1]];
+        const [wide, deep] = [rect.x1 - rect.x0, rect.z1 - rect.z0];
         mesh.withFrame(
             { position: [0, 0], turns: 0 },
-            () => mesh.box('drawerWall', [0, 0, 0], [wide, high, deep], ['top', 'bottom']),
-            plinth,
+            () => mesh.box(front, [0, 0, 0], [wide, high, deep], ['top', 'bottom']),
+            cabinetPlinth,
         );
-        mesh.box('metalDark', [0.04, 0, 0.04], [wide - 0.04, plinth, deep - 0.04], ['top', 'bottom']);
-        mesh.box(
-            'metalPaint',
-            [-0.02, plinth + high, -0.02],
-            [wide + 0.02, plinth + high + 0.05, deep + 0.02],
-            ['bottom'],
-        );
+        mesh.box('metalDark', [0.04, 0, 0.04], [wide - 0.04, cabinetPlinth, deep - 0.04], ['top', 'bottom']);
+        const top = cabinetPlinth + high;
+        mesh.box('metalPaint', [-0.02, top, -0.02], [wide + 0.02, top + 0.05, deep + 0.02], ['bottom']);
     });
     context.addBoxCollider(rect);
 };
+
+/** A block of filing drawers over the whole of `rect`, `rows` of them up every face. */
+export const addDrawerBlock = (context: ChunkContext, rect: Rect, rows: number): void =>
+    addCabinetBlock(context, rect, rows * drawerFace[1], 'drawerWall');
 
 /**
  * One drawer drawn right out of a block, `length` along +z from the face at the origin and `row` rows up, a run of
@@ -44,7 +44,7 @@ export const addOpenDrawer = (context: ChunkContext, placement: PropPlacement, r
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
         const [half, high] = [drawerFace[0] / 2 - 0.02, drawerFace[1] - 0.04];
-        const foot = plinth + row * drawerFace[1] + 0.02;
+        const foot = cabinetPlinth + row * drawerFace[1] + 0.02;
         mesh.box('metalPaint', [-half, foot, 0], [half, foot + 0.02, length]);
         for (const side of [-1, 1])
             mesh.box('metalPaint', [side * half - 0.01, foot, 0], [side * half + 0.01, foot + high * 0.7, length]);

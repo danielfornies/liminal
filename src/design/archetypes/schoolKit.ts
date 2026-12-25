@@ -5,9 +5,16 @@ import type { Side } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import { againstRoomWall, interiorWallHalfThickness, isSolidAt, turnsToward } from './recipes';
 
-/** Takes `rect` of floor unless a stairwell, a doorway's approach or something already there is on it. */
-export const claimClear = (context: ChunkContext, rect: Rect, borderMargin?: number): boolean =>
-    context.clearOfStairs(rect) && context.placement.claim(rect, { borderMargin });
+/**
+ * Takes `rect` of floor unless a stairwell, a doorway's approach or something already there is on it. With `ignoreCorners`
+ * it may stand in a corner of the room, which then stays square: for what is set out in lines from wall to wall.
+ */
+export const claimClear = (
+    context: ChunkContext,
+    rect: Rect,
+    borderMargin?: number,
+    { ignoreCorners }: { ignoreCorners?: boolean } = {},
+): boolean => context.clearOfStairs(rect) && context.placement.claim(rect, { borderMargin, ignoreCorners });
 
 /**
  * Where something fixed to the chunk's edge wall at `side` goes, `along` it: its back on the wall, facing

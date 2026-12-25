@@ -35,6 +35,7 @@ the save, physics, doors and unease.
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `turnedAway.ts`, `turnedCrowd.ts` | The halls of statues found with every back, or every face, to the way in, and the crowd that stands in them |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
+| `fullness.ts` | How much a wing holds: bare, spare or lived in, by its mood and its zone |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `wallWorks.ts` | What each place's walls are worked with: borders, stripes, murals, posters, sprayed names, glass onto other rooms, and the rare arrow |
 | `daises.ts` | The low platform a step or two up raised in the rooms where one belongs |
@@ -537,10 +538,24 @@ random stream, so they never disturb the rooms they visit. Each oddity has a `we
 where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
-Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
-its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. A room is
-furnished once: with one piece where it belongs, or a row of that same piece, never a mixture. Things
-are left on furniture tops by `leftBehind.ts`.
+Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. **One wing, one thing, and
+in many wings nothing:**
+
+- **How full a wing is** (`fullnessOf` in `fullness.ts`) is one draw for the whole wing. A `bare` one holds what its
+  recipes build and nothing else, a `spare` one a thing here and there, a `livedIn` one more. Solitary, lonely and eerie
+  wings are bare more often than not, curious and melancholy ones are full. `fullnessConfig.zones` makes a shop fuller
+  than most and a plain barer.
+- **What a wing is dressed with** (`wingTheme`) is one draw too: art, a statue in the water, toys afloat, a tableau,
+  things on the walls, a rug, or furniture from one pool of `furnishings.ts`. Every room of the wing that is dressed has
+  the same work of art, turned its own way, or the same piece of furniture. The dreamt themes come up more the stranger the
+  wing is.
+- **What is left on furniture tops** (`leftBehind.ts`) is the same few kinds all through a wing: two in a spare one, six in
+  a lived-in one. The stranger the wing, the likelier the rarest are (`evenedOdds`).
+- Oddities come seldomer in a bare wing, never two at once but in a lived-in one, and no animal stands in it. The end of a
+  dead end keeps its two whatever its wing.
+
+A room is furnished once: with one piece where it belongs, or a row of that same piece, never a mixture. A new zone adds
+its themes to `dressings` in `dressing.ts`, and the odds of all of them together say how often its rooms are dressed.
 
 Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
 indoor zones hang ducts, round ducts, jet fans, cable trays, sprinkler lines, bundles of pipes, conduits and loose
@@ -879,7 +894,8 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
   fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
   rains on the megablocks. Some rooms lean it (`rooms`): fog over the bog, storms at the pylon line. The mood
-  leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing.
+  leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing. The stranger the
+  place, the more its rarest weathers come (`evenedOdds` in `fullness.ts`).
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.

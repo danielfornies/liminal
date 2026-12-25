@@ -1,28 +1,20 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import { addBulb } from '../../construction/elements/lighting';
 import { addBookcase } from '../../construction/props/homeProps';
 import { addModelSkeleton } from '../../construction/props/modelSkeleton';
-import { addDesk, addRoundTable } from '../../construction/props/officeProps';
 import {
-    addChildTable,
     addClassroomBoard,
     addFumeCupboard,
     addLabBench,
     addLowShelf,
-    addPlayRug,
     addSchoolCupboard,
-    addStudyCarrel,
+    addTinyChair,
 } from '../../construction/props/schoolProps';
 import { rectAround } from '../../shared/rect';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
-import {
-    axisFrame,
-    axisFrameTowards,
-    ceilingLightGrid,
-    claimAgainstRoomWall,
-    claimFreeSpot,
-    preferredAxis,
-} from './recipes';
+import { axisFrame, axisFrameTowards, ceilingLightGrid, claimAgainstRoomWall, preferredAxis } from './recipes';
 import { claimClear, hangOnWall } from './schoolKit';
 
 /**
@@ -88,110 +80,73 @@ const scienceLab: Archetype = {
     },
 };
 
+/** The rings of low shelves in the children's library: how far out, how many shelves round, and which are left out as ways in. */
+const shelfRings = [
+    { radius: 2.7, shelves: 12, isGap: (shelf: number) => shelf % 6 === 1 },
+    { radius: 5.3, shelves: 24, isGap: (shelf: number) => shelf % 6 === 0 || shelf % 6 === 5 },
+] as const;
+
+/** Picture books on shelves no higher than a child, in two rings one inside the other, and a small chair at the heart of them. */
+const ringShelves = (context: ChunkContext): void => {
+    const middle = context.size / 2;
+    context.placement.reserve(rectAround([middle, middle], 5.6));
+    context.mesh.disc('schoolCarpetPurple', [middle, middle], [0, 2.2], 0.012);
+    for (const { radius, shelves, isGap } of shelfRings)
+        for (let shelf = 0; shelf < shelves; shelf++) {
+            if (isGap(shelf)) continue;
+
+            const angle = ((shelf + 0.5) / shelves) * Math.PI * 2;
+            const [out, off] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+            const pose = { yaw: Math.atan2(-out, -off) };
+            addLowShelf(context, { position: [middle + out, middle + off], turns: 0, pose }, 1.3);
+        }
+    addTinyChair(context, { position: [middle, middle], turns: context.random.pick([0, 1, 2, 3]) }, 'toyRed');
+    addBulb(context, [middle, 2, middle], { cableTop: context.ceilingHeight });
+};
+
+/** Steel stacks back to back in line both ways, from the floor to over your head. */
+const straightStacks = (context: ChunkContext): void => {
+    const frame = axisFrame(preferredAxis(context));
+    for (const along of [2.6, 4.7, 6.8, 9.6, 11.7, 13.8])
+        for (const across of [2.8, 5.3, 10.7, 13.2]) {
+            if (!claimClear(context, frame.rect([along - 0.5, along + 0.5], [across - 1.2, across + 1.2]), 0.1))
+                continue;
+
+            for (const sign of [1, -1] as const)
+                addBookcase(
+                    context,
+                    { position: frame.point(along + sign * 0.16, across), turns: frame.facingAlong(sign) },
+                    2.4,
+                    'metalPaint',
+                );
+        }
+};
+
 /**
- * A library, of one of two kinds. A children's: low shelves of picture books round the walls and in islands
- * back to back, a rug to read on and tiny chairs. A university's: tall stacks in pairs back to back with an aisle
- * between, study carrels with lamps along the walls and a round table or two.
+ * A library, of one of two kinds. A children's: low shelves of picture books in two rings, one inside the other, and a
+ * small chair under a lamp in the middle. A university's: steel stacks, back to back and in line both ways, and nobody at
+ * them.
  */
 const schoolLibrary: Archetype = {
     zone: 'school',
     label: 'Library',
     weight: 1.5,
+    takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
+        context.standAlone();
         const daylit = maybeDaylight(context, 0.5, {
             walls: 2,
             glass: 'backlitPanes',
             layout: 'tall',
             frame: 'metalPaint',
         });
-        const frame = axisFrame(preferredAxis(context));
-        const children = random.chance(0.5);
-        if (children) {
-            alongSolidWalls(
-                context,
-                1.5,
-                [1.4, 0.3],
-                (position, turns) => {
-                    if (random.chance(0.75)) addLowShelf(context, { position, turns }, 1.4);
-                },
-                sides,
-                0,
-            );
-            for (const along of [5, 11])
-                for (const across of [4.4, 5.85, 10.15, 11.6]) {
-                    if (
-                        !random.chance(0.8) ||
-                        !claimClear(
-                            context,
-                            frame.rect([along - 0.5, along + 0.5], [across - 0.75, across + 0.75]),
-                            0.1,
-                        )
-                    )
-                        continue;
-
-                    addLowShelf(context, { position: frame.point(along, across), turns: frame.facingAlong(1) }, 1.4);
-                    addLowShelf(
-                        context,
-                        { position: frame.point(along - 0.3, across), turns: frame.facingAlong(-1) },
-                        1.4,
-                    );
-                }
-            const rug = frame.point(8, size / 2);
-            if (claimClear(context, rectAround(rug, 2.2), 0.1)) {
-                addPlayRug(context, { position: rug, turns: frame.axis === 'x' ? 0 : 1 }, [3.2, 2.6]);
-                for (const offset of [-1.7, 1.7]) {
-                    const at = frame.point(8, size / 2 + offset);
-                    if (claimClear(context, rectAround(at, 0.9), 0.1))
-                        addChildTable(context, { position: at, turns: 0 }, 4);
-                }
-            }
-        } else {
-            for (const along of [4.6, 8.2, 11.8])
-                for (const across of [3.4, 5.9, 10.1, 12.6]) {
-                    if (
-                        !random.chance(0.88) ||
-                        !claimClear(context, frame.rect([along - 0.55, along + 0.4], [across - 1.2, across + 1.2]), 0.1)
-                    )
-                        continue;
-
-                    addBookcase(
-                        context,
-                        { position: frame.point(along, across), turns: frame.facingAlong(1) },
-                        2.4,
-                        'metalPaint',
-                    );
-                    addBookcase(
-                        context,
-                        { position: frame.point(along - 0.32, across), turns: frame.facingAlong(-1) },
-                        2.4,
-                        'metalPaint',
-                    );
-                }
-            alongSolidWalls(
-                context,
-                0.1,
-                [1, 0.75],
-                (position, turns) => {
-                    if (random.chance(0.35)) addStudyCarrel(context, { position, turns });
-                },
-                frame.acrossSides,
-            );
-            rankOf(
-                context,
-                random.integer(1, 2),
-                [0.8, 0.8],
-                (placement) => addRoundTable(context, placement, 0.8, 4),
-                0.8,
-            );
-        }
-        const desk = claimFreeSpot(context, random, [0.8, 0.4], { clearance: 0.6 });
-        if (desk) addDesk(context, { position: desk, turns: random.pick([0, 1, 2, 3]) }, 1.6, 0.8);
+        if (context.random.chance(0.6)) ringShelves(context);
+        else straightStacks(context);
         ceilingLightGrid(context, {
             kind: 'troffer',
-            spacing: 4,
-            axis: frame.axis,
-            odds: { flickering: 0.08, dead: daylit ? 0.4 : 0.15 },
+            spacing: context.size / 3,
+            axis: preferredAxis(context),
+            odds: { flickering: 0, dead: daylit ? 0.6 : 0.3 },
         });
     },
 };
