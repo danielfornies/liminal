@@ -136,6 +136,8 @@ export type VaultOptions = {
     material?: MaterialKey;
     segments?: number;
     capEnds?: boolean;
+    /** How far the crown rises over the springing: half the span, a half circle, unless given. */
+    rise?: number;
     /** Half the width of a slot left open along the crown, for a skylight to be set over. */
     slot?: number;
 };
@@ -152,6 +154,13 @@ const vaultArcs = (segments: number, radius: number, slot = 0): { from: number; 
     ];
 };
 
+/** The way the underside of a vault faces at `angle` round it, as `[up, across]`: `radius` half its span, `rise` its height. */
+const vaultNormal = (angle: number, radius: number, rise: number): Vec2 => {
+    const [up, across] = [-Math.sin(angle) / rise, Math.cos(angle) / radius];
+    const length = Math.hypot(up, across);
+    return [up / length, across / length];
+};
+
 /**
  * A barrel vault over `rect`, its length along `axis` and its half-circle across the other side, seen from
  * below. With `capEnds`, the lunettes at both ends close the gap up to the ceiling.
@@ -164,8 +173,8 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
     const center = acrossStart + radius;
     const material = options.material ?? context.info.zone.materials.ceiling;
     const segments = options.segments ?? 18;
-    const { springHeight } = options;
-    const arc = (angle: number): Vec2 => [center - Math.cos(angle) * radius, springHeight + Math.sin(angle) * radius];
+    const { springHeight, rise = radius } = options;
+    const arc = (angle: number): Vec2 => [center - Math.cos(angle) * radius, springHeight + Math.sin(angle) * rise];
     // The texture runs round the curve by arc length, so it lies evenly from the springing to the crown.
     const [repeatAlong, repeatRound] = repeatMetersOf(material);
     for (const { from, to, steps } of vaultArcs(segments, radius, options.slot)) {
@@ -181,7 +190,7 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
                 point(alongEnd, h1, c1),
                 point(alongEnd, h0, c0),
             ];
-            context.mesh.quad(material, quad, frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)), [
+            context.mesh.quad(material, quad, frameNormal(axis, 0, ...vaultNormal(middle, radius, rise)), [
                 [u0, v0],
                 [u0, v1],
                 [u1, v1],
@@ -211,6 +220,8 @@ export type RibOptions = {
     /** The vault's springing height and the half of its span: the arc the rib follows. */
     springHeight: number;
     radius: number;
+    /** How far the vault's crown rises over its springing: `radius` unless given. */
+    rise?: number;
     /** Where the rib's middle crosses the vault, along `axis`, and how wide it is. */
     along: number;
     width: number;
@@ -230,9 +241,10 @@ export const addVaultRib = (context: ChunkContext, axis: Axis, options: RibOptio
     const { radius, drop, springHeight, centre, material } = options;
     const [a0, a1] = [options.along - options.width / 2, options.along + options.width / 2];
     const inner = radius - drop;
+    const rise = options.rise ?? radius;
     const circle = (angle: number, round: number): Vec2 => [
         centre - Math.cos(angle) * round,
-        springHeight + Math.sin(angle) * round,
+        springHeight + Math.sin(angle) * (rise - (radius - round)),
     ];
     for (const { from, to, steps } of vaultArcs(options.segments ?? 18, radius, options.slot)) {
         for (let segment = 0; segment < steps; segment++) {
@@ -243,7 +255,7 @@ export const addVaultRib = (context: ChunkContext, axis: Axis, options: RibOptio
             context.mesh.quad(
                 material,
                 [point(a0, h0, c0), point(a0, h1, c1), point(a1, h1, c1), point(a1, h0, c0)],
-                frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)),
+                frameNormal(axis, 0, ...vaultNormal(middle, radius, rise)),
             );
             for (const [along, sign] of [
                 [a0, -1],

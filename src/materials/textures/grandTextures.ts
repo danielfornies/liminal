@@ -303,3 +303,83 @@ export const bookWallTexture = (seed: number, size = 512): TextureSet => {
         })
         .toTextureSet(1.2);
 };
+
+/** Carpet of fans laid like scales, four across a repeat: ribs opening from each foot, a border and a rim in a second ink. */
+export const fanCarpetTexture = ({
+    seed,
+    ground,
+    rib,
+    rim,
+    size = 512,
+}: {
+    seed: number;
+    ground: Rgb;
+    rib: Rgb;
+    rim: Rgb;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const [across, up] = [u * 4, v * 4];
+            // The scale on top is the lowest one that reaches here, since each row covers the feet of the row above it.
+            let row = Math.floor(up / 0.25) - 2;
+            let [dx, dy] = [0, 0];
+            for (; row * 0.25 <= up; row++) {
+                const offset = row % 2 ? 0.5 : 0;
+                dx = across - offset - Math.round(across - offset);
+                dy = up - row * 0.25;
+                if (Math.hypot(dx, dy) < 0.5) break;
+            }
+            const out = Math.hypot(dx, dy) * 2;
+            const fold = (Math.atan2(dy, dx) / Math.PI) * 11;
+            const ribbed = Math.abs(fold - Math.round(fold)) < 0.09 / Math.max(out, 0.2);
+            const ink =
+                out > 0.92 || Math.abs(out - 0.74) < 0.025
+                    ? rim
+                    : ribbed && out < 0.72
+                      ? rib
+                      : scaleRgb(ground, 0.72 + out * 0.4);
+            const fibre = hashUnit(seed, x, y);
+            writeRgb(texel.color, ink, 0.8 + fibre * 0.22 + noise.fractal(u, v, 2, 4) * 0.08);
+            texel.relief = fibre;
+            texel.roughness = 0.96;
+        })
+        .toTextureSet(1.2);
+};
+
+/**
+ * The pigeonholes behind a hotel's desk, eight by eight to a repeat: dark boxes in a wooden rack, a brass number under
+ * each, a key on its tasselled fob hanging in most and a letter leaning in a few.
+ */
+export const keyRackTexture = (seed: number, size = 512): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    const count = 8;
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const [column, row] = [Math.floor(u * count), Math.floor(v * count)];
+            const [across, up] = [u * count - column, 1 - (v * count - row)];
+            const isRack = across < 0.07 || across > 0.93 || up < 0.2 || up > 0.95;
+            texel.roughness = 0.6;
+            if (isRack) {
+                const isPlate = Math.abs(across - 0.5) < 0.16 && up > 0.05 && up < 0.15;
+                const grain = 0.8 + noise.sample(u, v * 4, 64) * 0.35;
+                writeRgb(texel.color, isPlate ? [0.8, 0.64, 0.32] : [0.52, 0.31, 0.18], isPlate ? 1 : grain);
+                texel.relief = isPlate ? 1 : 0.85;
+                return;
+            }
+            const hung = hashUnit(seed, column, row, 1);
+            const sway = (hashUnit(seed, column, row, 2) - 0.5) * 0.14;
+            const center = 0.5 + sway * (0.95 - up);
+            const isKey = hung < 0.72 && up > 0.6 && up < 0.88 && Math.abs(across - center) < (up > 0.78 ? 0.07 : 0.03);
+            const isFob = hung < 0.72 && up > 0.28 && up < 0.6 && Math.abs(across - center) < 0.05 + (0.6 - up) * 0.16;
+            const isLetter = hung > 0.86 && up < 0.62 + across * 0.12 && across > 0.18 && across < 0.8;
+            const depth = 0.35 + 0.65 * smoothstep(0, 0.5, Math.min(across, 1 - across) + 0.1) * (1 - up * 0.6);
+            if (isKey) writeRgb(texel.color, [0.82, 0.66, 0.34], 1);
+            else if (isFob) writeRgb(texel.color, [0.68, 0.1, 0.11], 0.85 + across * 0.3);
+            else if (isLetter) writeRgb(texel.color, [0.78, 0.72, 0.6], 0.9);
+            else writeRgb(texel.color, [0.17, 0.095, 0.06], depth);
+            texel.relief = isKey || isFob ? 0.7 : isLetter ? 0.4 : 0;
+        })
+        .toTextureSet(1.4);
+};

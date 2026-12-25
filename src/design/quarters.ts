@@ -91,6 +91,11 @@ export const quarterConfig = {
             ['assemblyLines', 'robotLine', 'endlessWarehouse', 'controlRoom'],
             ['machineWarren', 'smelter', 'collapsedFloor', 'switchHall'],
         ],
+        sewer: [
+            ['sewerTube', 'sewerTrunk', 'eggJunction', 'sewerChannel'],
+            ['sewerChannel', 'outfallGrille', 'weirGallery', 'sewerTrunk'],
+            ['sewerJunction', 'siphonChamber', 'pumpingStation', 'sewerTube'],
+        ],
         gallery: [
             ['salonHang', 'longGallery', 'gildedGallery', 'cabinetEnfilade', 'panelRoom', 'printRoom', 'museumLibrary'],
             ['sculptureHall', 'castCourt', 'sculptureCourt', 'rotunda', 'stoneHall', 'sculptureSteps'],
@@ -110,6 +115,7 @@ export const quarterConfig = {
         hotel: [
             ['hotelWing', 'hotelCorridor', 'guestRooms', 'apartmentFloor', 'grandSuite', 'penthouse'],
             ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
+            ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
         ],
         palace: [
@@ -241,6 +247,7 @@ export const greatSights = [
     'foldedStreet',
     'hologramCarp',
     'umbrellaRoof',
+    'chandelierHall',
 ] as const satisfies readonly ArchetypeId[];
 
 const sights: ReadonlySet<ArchetypeId> = new Set(greatSights);
