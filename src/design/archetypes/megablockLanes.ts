@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
-import { addTrashBags, addVendingMachine, addWheelieBin } from '../../construction/props/cityProps';
+import { addVendingMachine, addWheelieBin } from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
 import {
     addAirConditioner,
@@ -14,8 +14,9 @@ import {
 import { rectAround, rectCenter, rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { facingInto } from './cityRecipes';
+import { alikeInWing, facingInto } from './cityRecipes';
 import {
     addMass,
     alongOfRect,
@@ -232,22 +233,24 @@ const hangOut = (context: ChunkContext, elevations: readonly Elevation[], reach:
     }
 };
 
-/** Bins, bags and machines along the feet of the walls, the middle of every lane left clear. */
-const clutter = (context: ChunkContext, elevations: readonly Elevation[], count: number): void => {
-    const { random } = context;
-    for (let item = 0; item < count; item++) {
-        const { face, along } = random.pick(elevations);
-        if (along[1] - along[0] < 1.4) continue;
+/** The same bins or the same vending machines along the feet of the walls, one kind to a wing, every lane left clear. */
+const lineWalls = (context: ChunkContext, elevations: readonly Elevation[]): void => {
+    const kind = wingRandom(context.info, 'laneWalls').weighted({ nothing: 1.5, bins: 1.2, machines: 1.5 });
+    if (kind === 'nothing') return;
 
-        const [x, , z] = facePoint(face, random.range(along[0] + 0.6, along[1] - 0.6), 0, 0.55);
-        if (!context.placement.claim(rectAround([x, z], 0.45))) continue;
+    let placed = 0;
+    for (const { face, along } of elevations)
+        for (let at = along[0] + 0.8; at <= along[1] - 0.8 && placed < 9; at += 1.3) {
+            const [x, , z] = facePoint(face, at, 0, 0.55);
+            if (!context.placement.claim(rectAround([x, z], 0.45))) continue;
 
-        const placement = { position: [x, z] as Vec2, turns: facingInto(face.side) };
-        const kind = random.weighted({ bin: 3, bags: 2, vending: 2 });
-        if (kind === 'bin') addWheelieBin(context, placement);
-        else if (kind === 'bags') addTrashBags(context, placement);
-        else addVendingMachine(context, placement);
-    }
+            const placement = { position: [x, z] as Vec2, turns: facingInto(face.side) };
+            placed++;
+            alikeInWing(context, kind, () => {
+                if (kind === 'bins') addWheelieBin(context, placement, { standing: true });
+                else addVendingMachine(context, placement);
+            });
+        }
 };
 
 /**
@@ -338,7 +341,7 @@ const neonLanes: Archetype = {
                     ? rectOf(leg.x0, rectCenter(leg)[1] - 0.45, leg.x1, rectCenter(leg)[1] + 0.45)
                     : rectOf(rectCenter(leg)[0] - 0.45, leg.z0, rectCenter(leg)[0] + 0.45, leg.z1),
             );
-        clutter(context, elevations, random.integer(7, 11));
+        lineWalls(context, elevations);
         if (court) {
             const vent: Vec2 = [court.x0 + random.range(1.5, 5), court.z0 + random.range(1.5, 5)];
             if (context.placement.claim(rectAround(vent, 0.5))) addSteamVent(context, vent);

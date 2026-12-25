@@ -11,7 +11,9 @@ import { addChangingCabin } from '../../construction/props/serviceProps';
 import {
     addBackstrokeFlags,
     addBench,
+    addFootBath,
     addLaneRope,
+    addLifeguardChair,
     addLounger,
     addPaceClock,
     addPlant,
@@ -29,6 +31,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { oppositeSide, sides } from '../../types/world';
 import { pieceOf } from '../artworks';
+import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
 import { sideStrip } from './cityRecipes';
 import { backWallOf, doorSidesOf, roomShape } from './planRecipes';
@@ -41,6 +44,7 @@ import {
     randomTurns,
     solidSides,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /** The glasses a bath hall lets the day through: block, reeds, milk and frosted panes. */
@@ -87,65 +91,99 @@ export const decorateWalls = (context: ChunkContext): void => {
     }
 };
 
+/** What stands along the walls of a stretch of baths, `half` as wide and deep as half of it, facing in. */
+const wallThings = {
+    benches: { half: 1, add: (context, placement) => addBench(context, placement, 1.8) },
+    stools: { half: 0.35, add: addSpaStool },
+    towels: { half: 0.6, add: addTowelStand },
+    plants: { half: 0.4, add: (context, placement) => addPlant(context, placement, 1.5) },
+    slippers: { half: 0.6, add: addSlipperRack },
+    showers: { half: 0.5, add: addShowerColumn },
+} as const satisfies Record<string, { half: number; add: (context: ChunkContext, placement: PropPlacement) => void }>;
+
 /**
- * Something at one wall face, facing in: a stool, a towel stand, a little table, a plant or a bench a step out
- * from it, or a spout on the wall itself where `mount` takes a stretch of it at the spout's height.
+ * The same thing all round a flooded hall, two to a side of its dry walk and turned to the water: lifeguards' chairs,
+ * tall plants, benches, foot baths or showers, alike all over a wing. In as many wings the walk is bare.
  */
-const addWallLitter = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    mount: (heights: Vec2) => PropPlacement | null,
-): void => {
-    const { random } = context;
-    const kind = random.weighted({
-        stool: 2,
-        stand: 2,
-        table: 1.5,
-        plant: 1.5,
-        bench: 2,
-        slippers: 0.8,
-        spout: 0.8,
-        shower: 0.6,
+export const furnishPoolside = (context: ChunkContext): void => {
+    const kind = wingRandom(context.info, 'poolside').weighted({
+        nothing: 4,
+        lifeguards: 1.5,
+        plants: 1.5,
+        benches: 1.2,
+        footBaths: 0.7,
+        showers: 0.8,
     });
-    const spoutHeight = kind === 'spout' ? random.range(1.05, 1.25) : 0;
-    // The spout's plate covers the wall from a little under its mouth to a little over it.
-    const onWall = kind === 'spout' ? mount([spoutHeight - 0.3, spoutHeight + 0.35]) : null;
-    if (kind === 'stool') addSpaStool(context, nudged(random, placement, 0.5));
-    else if (kind === 'stand') addTowelStand(context, nudged(random, placement, 0.05));
-    else if (kind === 'table') addPoolsideTable(context, nudged(random, placement, 0.4));
-    else if (kind === 'slippers') addSlipperRack(context, nudged(random, placement, 0.04));
-    else if (onWall) addWallSpout(context, onWall, spoutHeight);
-    else if (kind === 'shower') addShowerColumn(context, placement);
-    else if (kind === 'plant') addPlant(context, { ...placement, turns: randomTurns(random) }, random.range(0.8, 1.8));
-    else addBench(context, nudged(random, placement, 0.05), random.range(1.3, 2));
+    if (kind === 'nothing') return;
+
+    const alike = twinsIn(context);
+    for (const side of sides)
+        for (const along of [context.size / 4, (context.size * 3) / 4]) {
+            const [nx, , nz] = wallFaceNormal(side);
+            const [x, , z] = wallFacePoint(side, along, 0, 0.8);
+            if (!context.placement.claim(rectAround([x, z], nx ? 0.6 : 0.85, nz ? 0.6 : 0.85))) continue;
+
+            const placement: PropPlacement = { position: [x, z], turns: turnsToward([nx, nz]) };
+            alike(() => {
+                if (kind === 'lifeguards') addLifeguardChair(context, placement);
+                else if (kind === 'plants') addPlant(context, placement, 1.6);
+                else if (kind === 'benches') addBench(context, placement, 1.7);
+                else if (kind === 'footBaths') addFootBath(context, placement, 1.6);
+                else addShowerColumn(context, placement);
+            });
+        }
 };
 
-/** Props against the walls: benches under the windows, stools and towel stands, plants in the corners. */
+/** Spouts along the wall at `side`, two metres apart and all running, wherever it is solid and bare. */
+const lineSpouts = (context: ChunkContext, side: Side): void => {
+    const height = 1.15;
+    const [nx, , nz] = wallFaceNormal(side);
+    const span = openSpanOf(context.info.edges[side].shape);
+    for (const along of gridCenters(context.size, 2)) {
+        const stretch: Vec2 = [along - 0.35, along + 0.35];
+        if (span && stretch[1] >= span[0] && stretch[0] <= span[1]) continue;
+
+        const [x, , z] = wallFacePoint(side, along, 0, 0.45);
+        // The spout's plate covers the wall from a little under its mouth to a little over it.
+        if (!context.placement.claim(rectAround([x, z], 0.3))) continue;
+        if (!context.mountOnWall(side, stretch, [height - 0.3, height + 0.35])) continue;
+
+        const [wallX, , wallZ] = wallFacePoint(side, along, 0);
+        addWallSpout(context, { position: [wallX, wallZ], turns: turnsToward([nx, nz]) }, height);
+    }
+};
+
+/**
+ * One thing along the walls, evenly spaced and all alike, the same all over a wing: benches, stools, towel stands,
+ * plants, slipper racks, showers, or spouts all running from the wall. In as many wings the walls are bare.
+ */
 export const furnishWalls = (context: ChunkContext): void => {
-    const { random, size } = context;
+    const kind = wingRandom(context.info, 'bathWalls').weighted({
+        nothing: 3,
+        benches: 2,
+        stools: 1,
+        towels: 1.2,
+        plants: 1.2,
+        slippers: 0.6,
+        showers: 0.6,
+        spouts: 1.4,
+    });
+    if (kind === 'nothing') return;
+
+    if (kind === 'spouts') {
+        for (const side of sides) lineSpouts(context, side);
+        return;
+    }
+    const { half, add } = wallThings[kind];
+    const alike = twinsIn(context);
     for (const side of sides) {
         const [nx, , nz] = wallFaceNormal(side);
-        const turns = turnsToward([nx, nz]);
-        const span = openSpanOf(context.info.edges[side].shape);
-        for (const along of gridCenters(size, 4)) {
-            if (!random.chance(0.45)) continue;
+        for (const along of gridCenters(context.size, 4)) {
+            const [x, , z] = wallFacePoint(side, along, 0, 0.45);
+            if (!context.placement.claim(rectAround([x, z], nx ? 0.3 : half, nz ? 0.3 : half))) continue;
 
-            const at = along + random.range(-0.4, 0.4);
-            const [x, , z] = wallFacePoint(side, at, 0, 0.45);
-            const footprint = rectAround([x, z], nx ? 0.3 : 1, nz ? 0.3 : 1);
-            const stretch: Vec2 = [at - 0.35, at + 0.35];
-            const mount = (heights: Vec2): PropPlacement | null => {
-                const solid = !span || stretch[1] < span[0] || stretch[0] > span[1];
-                if (!solid || !context.mountOnWall(side, stretch, heights)) return null;
-
-                const [wallX, , wallZ] = wallFacePoint(side, at, 0);
-                return { position: [wallX, wallZ], turns };
-            };
-            if (context.placement.claim(footprint)) addWallLitter(context, { position: [x, z], turns }, mount);
+            alike(() => add(context, { position: [x, z], turns: turnsToward([nx, nz]) }));
         }
-        const [x, , z] = wallFacePoint(side, 1.1, 0, 0.6);
-        if (random.chance(0.3) && context.placement.claim(rectAround([x, z], 0.35)))
-            addPlant(context, { position: [x, z], turns: randomTurns(random) }, random.range(0.9, 1.8));
     }
 };
 

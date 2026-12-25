@@ -763,6 +763,9 @@ same in every hall of the stretch (chairs, blocks, plinths, mattresses, a fallen
 The megastructure and the surreal rooms use it too. The megastructure's bridges and landings carry a line of one thing
 down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps, cable reels or drums.
 
+- **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
+  sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
+
 **Behind every door of a service wing is the same room.** `furnishServiceRoom` in `service.ts` draws once to a wing what
 stands along the back walls, lockers, workbenches, shelves, drums, laundry carts, showers, boxes or nothing, and leaves
 a quarter of the rooms empty. `leaveCleaning` does the same for what the cleaners left.
@@ -770,8 +773,16 @@ a quarter of the rooms empty. `leaveCleaning` does the same for what the cleaner
 **Things set down on a floor go in ranks.** `rankOf` in `grandKit.ts` stands up to `count` of one thing one behind
 another or side by side, all alike and all facing one way, wherever the room has the floor for it. The palace, hotel,
 school, church, gallery and concrete recipes all place their loose furniture with it, so nothing stands anyhow.
-- **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
-  sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
+
+**What is left about is one idea to a wing**, drawn by `wingRandom`, and in many wings nothing:
+- `leftInOffice` (`officeKit.ts`) leaves a rank of chairs, water coolers, cabinets, boxes, coat stands, televisions or
+  photocopiers on an office floor.
+- `furnishWalls` (`bathRecipes.ts`) lines the walls of the baths with one thing, or with spouts all running, and
+  `furnishPoolside` sets one thing two to a side round a flooded hall. A room's corners hold nothing: its rounding takes
+  their floor.
+- The hotel lobby has plants, urns or luggage carts down both long sides, the furniture store one thing at the end of
+  every rack (`leaveFlatPacks`), and the neon lanes bins or vending machines along their walls (`lineWalls`).
+
 - **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.
   Lights and sheets of glass are what they cost most in, so each keeps to a few:

@@ -4,14 +4,12 @@ import { addTroffer } from '../../construction/elements/lighting';
 import { addColumn } from '../../construction/elements/structure';
 import { roomCentre } from '../../construction/floorPlan';
 import { addCardCatalogue, addShelving, addStorageCage } from '../../construction/props/basementProps';
-import { addCoatStand } from '../../construction/props/homeProps';
 import {
     addBoxStack,
     addCableTray,
     addCallBay,
     addConferenceTable,
     addDesk,
-    addFilingCabinet,
     addGlassScreen,
     addKitchenette,
     addLockerBank,
@@ -19,8 +17,6 @@ import {
     addMovingBoxes,
     addOfficeChair,
     addOfficeTree,
-    addPaperSpill,
-    addPhotocopier,
     addPigeonholes,
     addPlanter,
     addReceptionCounter,
@@ -34,7 +30,6 @@ import {
     addWaterCooler,
 } from '../../construction/props/officeProps';
 import { addAirHandler } from '../../construction/props/plantProps';
-import { addPlant } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { buildInteriorWall } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
@@ -43,7 +38,8 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
-import { addGlassRoom, roomOnFloor } from './officeKit';
+import { rankOf } from './grandKit';
+import { addGlassRoom, leftInOffice, roomOnFloor } from './officeKit';
 import { addRoomWallPanel, alongRoomWall, doorApproaches } from './planRecipes';
 import {
     type AxisFrame,
@@ -57,6 +53,7 @@ import {
     preferredAxis,
     randomTurns,
     solidSides,
+    twinsIn,
 } from './recipes';
 
 /** The whole chunk as a room, for props that stand against its walls. */
@@ -101,24 +98,6 @@ const seatAt = (frame: AxisFrame, along: number, across: number, sign: 1 | -1, d
     turns: frame.facingAcross(sign > 0 ? -1 : 1),
 });
 
-/** A few things left about, wherever they fit clear of the walls. */
-const strew = (
-    context: ChunkContext,
-    wanted: number,
-    kinds: readonly ((c: ChunkContext, p: PropPlacement) => void)[],
-): void => {
-    const { random, size } = context;
-    let placed = 0;
-    for (let attempt = 0; attempt < wanted * 4 && placed < wanted; attempt++) {
-        const position: Vec2 = [random.range(1.4, size - 1.4), random.range(1.4, size - 1.4)];
-        if (!context.isClear(rectAround(position, 1.1)) || !context.placement.claim(rectAround(position, 0.5)))
-            continue;
-
-        random.pick(kinds)(context, { position, turns: randomTurns(random), pose: { yaw: random.range(-0.7, 0.7) } });
-        placed++;
-    }
-};
-
 /**
  * Rows of bays back to back under headsets and fabric panels, an aisle between each pair, a gap through
  * every row, light from a ribbon of frosted glass down one wall.
@@ -152,7 +131,7 @@ const callCentre: Archetype = {
             }
         }
         ceilingLightGrid(context, troffersOf(context, { flickering: 0.1, dead: 0.12 }));
-        strew(context, random.integer(1, 3), [addWaterCooler, addWasteBin, (c, p) => addPlant(c, p)]);
+        leftInOffice(context);
     },
 };
 
@@ -190,7 +169,7 @@ const typingPool: Archetype = {
         if (context.placement.claim(rectAround(head, 1.2, 1.2)))
             addDesk(context, { position: head, turns: frame.facingAlong(-1) }, 1.8);
         ceilingLightGrid(context, troffersOf(context));
-        strew(context, 1, [addFilingCabinet, addCoatStand]);
+        leftInOffice(context);
     },
 };
 
@@ -477,7 +456,7 @@ const recordsHall: Archetype = {
             const catalogue = hug(context, side, [1.2, 0.42], 0.22, random.range(-3, 3));
             if (catalogue) addCardCatalogue(context, catalogue, random.integer(5, 8), random.integer(6, 10));
         }
-        strew(context, random.integer(2, 4), [addFilingCabinet, addBoxStack, addPaperSpill, addMailTrolley]);
+        leftInOffice(context);
         ceilingLightGrid(context, troffersOf(context, { flickering: 0.1, dead: 0.18 }));
     },
 };
@@ -678,25 +657,14 @@ const moveOut: Archetype = {
                         0.005,
                     );
         // What is going is ranged along the walls to be fetched: stacks of chairs, boxes, desks stood on end to end.
+        const alike = twinsIn(context);
         for (const side of solidSides(context))
             for (let offset = -6; offset <= 6; offset += 1.5) {
-                const spot = random.chance(0.75) && hug(context, side, [1.2, 0.9], 0.5, offset);
-                if (spot)
-                    random.pick([
-                        (c: ChunkContext, p: PropPlacement) => addStackedChairs(c, p, random.integer(3, 8)),
-                        addMovingBoxes,
-                        addMovingBoxes,
-                        addFilingCabinet,
-                    ] as const)(context, nudged(random, spot, 0.15));
+                const spot = hug(context, side, [1.2, 0.9], 0.5, offset);
+                if (spot) alike(() => addMovingBoxes(context, spot));
             }
-        strew(context, random.integer(4, 7), [
-            (c, p) => addStackedChairs(c, p, random.integer(3, 8)),
-            addMovingBoxes,
-            addMovingBoxes,
-            addBoxStack,
-            addWasteBin,
-            addPaperSpill,
-        ]);
+        const stacks = random.integer(3, 8);
+        rankOf(context, 6, [0.4, 0.45], (placement) => addStackedChairs(context, placement, stacks));
         for (const side of solidSides(context).slice(0, 2)) {
             const lockers = hug(context, side, [1.6, 0.5], 0.26, random.range(-4, 4));
             if (lockers && random.chance(0.6)) addLockerBank(context, lockers, 4);
@@ -761,7 +729,6 @@ const gardenFloor: Archetype = {
             for (const across of spots) {
                 if (random.chance(0.1)) continue;
 
-                const centre = frame.point(along, across);
                 if (!context.placement.claim(frame.rect([along - 1.4, along + 1.4], [across - 1.75, across + 1.75])))
                     continue;
 
@@ -812,7 +779,7 @@ const gardenFloor: Archetype = {
                         }
                 }
             }
-        strew(context, random.integer(1, 3), [(c, p) => addOfficeTree(c, p, 2.2), addWaterCooler, addPhotocopier]);
+        leftInOffice(context);
         ceilingLightGrid(context, troffersOf(context));
     },
 };
@@ -840,7 +807,7 @@ const cageStore: Archetype = {
                 radius: 0.25,
                 material: 'concrete',
             });
-        strew(context, 2, [addMovingBoxes, addMailTrolley]);
+        leftInOffice(context);
         ceilingLightGrid(context, {
             kind: 'tube',
             spacing: 4,

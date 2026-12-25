@@ -43,6 +43,7 @@ import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { furnitureStoreHallArchetypes } from './furnitureStoreHalls';
 import {
@@ -469,16 +470,25 @@ const partitionBays = (context: ChunkContext, doorway: Vec2 | undefined): Vec2[]
     return spans;
 };
 
-/** Something left in a cross aisle: a flat-pack leaning on a rack's end, a dropped pallet, a mattress on its edge, a step. */
+/** The one thing left at the end of every rack in a cross aisle, all over a wing: a flat-pack stood up, a pallet, a mattress, a step. */
 const leaveFlatPacks = (context: ChunkContext, frame: AxisFrame): void => {
-    const { random, mesh } = context;
-    for (let pack = random.integer(0, 3); pack > 0; pack--) {
-        const position = frame.point(random.range(7, 9), random.pick([3, 8, 13]) + random.pick([-0.5, 0.5]));
+    const { mesh } = context;
+    const kind = wingRandom(context.info, 'rackEnds').weighted({
+        nothing: 4,
+        pack: 2,
+        pallet: 1,
+        mattress: 1.2,
+        step: 1,
+        cartons: 1.2,
+    });
+    if (kind === 'nothing') return;
+
+    for (const across of [3, 8, 13]) {
+        const position = frame.point(8, across + 0.5);
         if (!context.placement.claim(rectAround(position, 0.6))) continue;
 
-        const turns = random.pick([0, 1, 2, 3] as const);
-        context.withFrame({ position, turns, pose: askew(random, 0.5) }, () => {
-            const kind = random.weighted({ pack: 3, pallet: 2, mattress: 1.2, step: 1.2, cartons: 1.5 });
+        const random = wingRandom(context.info, 'rackEndLook');
+        context.withFrame({ position, turns: frame.facingAcross(1) }, () => {
             if (kind === 'pack')
                 mesh.orientedBox('cardboard', [0, 0.95, 0], [0.18, 1.8, 1.2], [random.range(0.08, 0.14), 0, 0]);
             else if (kind === 'mattress')

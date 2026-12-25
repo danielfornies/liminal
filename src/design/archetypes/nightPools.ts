@@ -15,9 +15,9 @@ import {
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { addCubicleRow } from './bathRecipes';
+import { addCubicleRow, furnishPoolside } from './bathRecipes';
 import { nightPlaceArchetypes } from './nightPlaces';
-import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
+import { addPiers, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
 import { axisFrame, gridCenters, nudged, poolSite, preferredAxis } from './recipes';
 
 /**
@@ -56,7 +56,7 @@ const nightLagoon: Archetype = {
         loungersAlong(context, frame, across - width / 2 - 1.7, 1);
         loungersAlong(context, frame, across + width / 2 + 1.7, -1);
         if (random.chance(0.5)) addPendant(context, frame.point(1.6, 1.6), 2.6);
-        cornerLitter(context);
+        furnishPoolside(context);
     },
 };
 

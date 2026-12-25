@@ -14,7 +14,7 @@ import {
     roomCentre,
     spaces,
 } from '../../construction/floorPlan';
-import { addDiningTable } from '../../construction/props/homeProps';
+import { addCoatStand, addDiningTable, addTelevision } from '../../construction/props/homeProps';
 import {
     addBoxStack,
     addConferenceTable,
@@ -41,6 +41,8 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { paintingSubjects } from '../artworks';
+import { wingRandom } from '../moods';
+import { rankOf } from './grandKit';
 import {
     addRoomWallPanel,
     alongRoomWall,
@@ -500,4 +502,40 @@ export const addGlassRoom = (context: ChunkContext, rect: Rect, front: Side): vo
             bar(pane, [1.1, 1.5], 0.022, 'frostedGlass');
         }
     }
+};
+
+type OfficeLeaving = { count: number; half: Vec2; add: (context: ChunkContext, placement: PropPlacement) => void };
+
+/** What was left standing on the floors of a stretch of offices when everyone went. */
+const officeLeavings = {
+    chairs: { count: 7, half: [0.4, 0.4], add: (context, placement) => addOfficeChair(context, placement) },
+    coolers: { count: 5, half: [0.35, 0.35], add: addWaterCooler },
+    cabinets: { count: 6, half: [0.35, 0.4], add: addFilingCabinet },
+    boxes: { count: 5, half: [0.4, 0.4], add: (context, placement) => addBoxStack(context, placement, false) },
+    coatStands: { count: 5, half: [0.35, 0.35], add: addCoatStand },
+    televisions: { count: 4, half: [0.45, 0.4], add: (context, placement) => addTelevision(context, placement, true) },
+    photocopiers: { count: 3, half: [0.65, 0.5], add: addPhotocopier },
+} as const satisfies Record<string, OfficeLeaving>;
+
+/**
+ * The one thing left standing on an office floor, in a line and all alike, the same on every floor of the stretch:
+ * chairs, water coolers, filing cabinets, boxes, coat stands, televisions left on, or photocopiers. In as many
+ * stretches there is nothing at all.
+ */
+export const leftInOffice = (context: ChunkContext): void => {
+    const idea = wingRandom(context.info, 'leftInOffice').weighted({
+        nothing: 6,
+        chairs: 1.5,
+        coolers: 1,
+        cabinets: 1,
+        boxes: 1,
+        coatStands: 0.8,
+        televisions: 0.8,
+        photocopiers: 0.7,
+    });
+    if (idea === 'nothing' || context.isSpokenFor) return;
+
+    const { count, half, add } = officeLeavings[idea];
+    if (rankOf(context, count, half, (placement) => add(context, placement), 0.7))
+        context.addSight([context.size / 2, context.size / 2], 2);
 };

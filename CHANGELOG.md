@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 08:00
+
+Somebody is still tidying.
+
+- In one stretch of offices the water coolers have been put in line, down the middle of the floor. In another it is the
+  televisions, and they are on.
+- At the night pools there are lifeguards' chairs all the way round. Nobody is in them.
+- Along some walls in the baths every spout has been left running.
+- The ballrooms have been cleared, and the chairs put back against the wall. Now and then there is one left, in the exact
+  middle, facing the others.
+- In the ruined abbeys the paving still goes down the nave, one slab at a time, under a birch.
+
 ## 25 December 2026, 07:10
 
 Behind every door, the same room.

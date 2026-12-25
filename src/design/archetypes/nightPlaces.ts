@@ -18,8 +18,8 @@ import type { Vec2 } from '../../types/geometry';
 import { facingAlong } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { addPaceClockOn, addRaceFittings, placeAnimal } from './bathRecipes';
-import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
+import { addPaceClockOn, addRaceFittings, furnishPoolside, placeAnimal } from './bathRecipes';
+import { addPiers, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
 import { gridCenters, nudged, poolSite, preferredAxis, randomTurns } from './recipes';
 
 /** A hall flooded to the shin from wall to wall, piers standing in it in rows, moonlight in long slants. */
@@ -50,7 +50,7 @@ const pierHall: Archetype = {
         ])
             addSkylight(context, rectAround([x, z], 0.8), { mullionSpacing: 0.7, beam: 'moonShaft' });
         glowFromBelow(context, rectOf(inset, inset, size - inset, size - inset), 3);
-        cornerLitter(context);
+        furnishPoolside(context);
     },
 };
 
@@ -125,7 +125,7 @@ const lanternBath: Archetype = {
                     addStoneLantern(context, { position: at, turns: 0 });
             }
         loungersAlong(context, frame, across - width / 2 - 2.3, 1);
-        cornerLitter(context);
+        furnishPoolside(context);
     },
 };
 
@@ -214,7 +214,7 @@ const nightLanes: Archetype = {
         if (context.placement.claim(rectAround(rack, 0.8, 0.4)))
             addKickboardRack(context, { position: rack, turns: frame.facingAcross(1) });
         loungersAlong(context, frame, across - width / 2 - 1.8, 1);
-        cornerLitter(context);
+        furnishPoolside(context);
     },
 };
 
