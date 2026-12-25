@@ -1085,56 +1085,6 @@ const detailFenceRun = (
     );
 };
 
-/** A road sign on a post, bent over, rusted, its face to nobody: square, round, a diamond, or an arrow board. */
-export const addBentSign = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const face: MaterialKey = random.pick([
-            'plasticYellow',
-            'plasticRed',
-            'metalRust',
-            'plasticWhite',
-            'fairBlue',
-            'signOrange',
-        ] as const);
-        const post: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalDark', 'deadwood'] as const);
-        const height = random.range(1.7, 2.5);
-        const bend = random.range(0.1, 0.5);
-        mesh.tube(post, [0, -0.2, 0], [0, height * 0.6, 0], 0.025, 5);
-        mesh.tube(post, [0, height * 0.6, 0], [0, height, bend], 0.025, 5);
-        const center: Vec3 = [0, height - 0.1, bend + 0.04];
-        const shape = random.weighted({ square: 2, round: 1.5, diamond: 1, arrow: 1 });
-        if (shape === 'round') {
-            mesh.ellipsoid(face, center, [0.3, 0.3, 0.01], [0, bend * 0.4, 1], 0, 10);
-        } else if (shape === 'arrow') {
-            mesh.orientedBox(face, center, [0.8, 0.28, 0.015], [-bend, 0, random.range(-0.3, 0.3)], 0.01);
-        } else {
-            const roll = shape === 'diamond' ? Math.PI / 4 + random.range(-0.2, 0.2) : random.range(-0.3, 0.3);
-            mesh.orientedBox(face, center, [0.55, 0.55, 0.015], [-bend, 0, roll], 0.01);
-        }
-        // A second small plate under the first, and a bullet hole's worth of rust.
-        if (random.chance(0.3))
-            mesh.orientedBox('plasticWhite', [0, height - 0.5, bend + 0.04], [0.4, 0.14, 0.012], [-bend, 0, 0]);
-        detailBentSign(context, post, height, bend);
-        context.addCircleCollider([0, 0], 0.08);
-    });
-
-/** A road sign's post cap, mounting brackets and bolts, a rolled rim of its face and a footing plate. */
-const detailBentSign = (context: ChunkContext, post: MaterialKey, height: number, bend: number): void => {
-    const { mesh } = context;
-    mesh.cylinder(post, [0, 0], 0.045, [-0.02, 0.04], { segments: 8 });
-    stud(mesh, post, [0, height * 0.6, 0], 0.048);
-    mesh.tube('metalDark', [0, height - 0.25, bend * 0.8], [0, height + 0.05, bend + 0.01], 0.012, 4);
-    mesh.tube('metalDark', [0, height - 0.55, bend * 0.55], [0, height - 0.2, bend + 0.01], 0.012, 4);
-    context.withDetail(
-        'bentsign',
-        () => {
-            for (const y of [height - 0.02, height - 0.2]) stud(mesh, 'chrome', [0, y, bend + 0.05], 0.0224);
-        },
-        true,
-    );
-};
-
 /** A park bench of planks on iron or concrete ends, one cast in a single slab, or one of wire mesh. */
 export type ParkBenchStyle = 'planks' | 'slab' | 'mesh';
 

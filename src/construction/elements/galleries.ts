@@ -1,10 +1,11 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeOpeningTop } from '../walls';
+import { wallFrame } from './levels';
 import { addEdgeGuard, type GuardOptions } from './organic';
 import { addSwitchback, type StairFinish } from './stairs';
 
@@ -252,13 +253,16 @@ export const addGallery = (context: ChunkContext, options: GalleryOptions): Gall
 };
 
 /**
- * The walls a gallery at `height` can run along: solid ones whose openings stay under its slab, and those
- * whose raised opening stands at its height, where the gallery is the way to it.
+ * The walls a gallery `depth` deep at `height` can run along: solid ones whose openings stay under its slab,
+ * and those whose raised opening stands at its height, where the gallery is the way to it. Never one a
+ * stair already climbs, which the gallery would run through.
  */
-export const gallerySides = (context: ChunkContext, height: number, thickness: number): Side[] =>
+export const gallerySides = (context: ChunkContext, height: number, thickness: number, depth: number): Side[] =>
     sides.filter((side) => {
         const { shape, level } = context.info.edges[side];
         if (shape.kind === 'open') return false;
+        const strip = wallFrame(side).rect([0, context.size], [0, depth + 0.4]);
+        if (context.stairwells.some((stairwell) => rectsOverlap(stairwell, strip))) return false;
         return (
             edgeOpeningTop(context, side) < height - thickness - 0.25 ||
             (shape.kind !== 'wall' && Math.abs(level - height) < 0.05)

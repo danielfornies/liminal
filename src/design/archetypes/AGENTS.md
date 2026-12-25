@@ -44,7 +44,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
-turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
+turning to face things, `twinsIn` for things in rows that must all be exactly alike, and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
 
 A wing of a hotel, office, service or changing suite hangs a suspended soffit over its corridors, while its
 rooms keep their height (`lowerCorridors`). The corridor's lights, pipes and bulbs hang from the soffit
@@ -147,7 +147,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A playground sunk in a hollow, so it shows only from its lip.
   - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
-  - The picnic site has a table under a shingled shelter.
+  - Each lot is one thing and the grass round it, with nothing dumped beside it: a block of flats that stopped at its
+    concrete frame and runs on into the next lot (`panelRuins`), long glasshouses of one glass side by side, tables
+    all alike round one fire, a bus stop under its lamp, a line of pylons.
 - **Green downs** (`downs.ts`, family `land`): long green waves of hills, long grass before the wind, and **nothing
   set down on them**. What there is to come upon is the land itself, worked out over the whole world in
   `design/downland.ts` and laid by the terrain, so it runs on through every chunk alike:

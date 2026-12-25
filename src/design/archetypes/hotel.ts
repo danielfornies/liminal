@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addLockedDoor, hangRoomDoor, leftDoor } from '../../construction/elements/doors';
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
-import type { RaisedOpening } from '../../construction/elements/levels';
+import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -519,7 +519,8 @@ const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: 
 /**
  * A lobby two storeys high, where a spiral stair winds round a brass post up to a bridge and a gallery
  * along one wall, armchairs waiting at the top beside a doorway to the floor above. It stands only below
- * a floor a storey up, which its gallery meets; any other it reaches by stairs on the walls.
+ * a floor a storey up, which its gallery meets; another across the hall it reaches by stairs on the walls,
+ * and one round the corner leaves no floor for them beside the gallery, so there it is a stair hall.
  */
 const spiralGallery: Archetype = {
     zone: 'hotel',
@@ -529,7 +530,10 @@ const spiralGallery: Archetype = {
     build: (context) => {
         const { size } = context;
         const target = raisedOpeningWithin(context, [3.6, 5.4]);
-        if (!target) {
+        const beside = raisedOpenings(context).some(
+            ({ side }) => target && side !== target.side && side !== oppositeSide[target.side],
+        );
+        if (!target || beside) {
             buildStairHall(context);
             return;
         }

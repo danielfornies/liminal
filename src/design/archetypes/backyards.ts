@@ -33,6 +33,7 @@ import {
     randomTurns,
     standsBare,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -129,12 +130,15 @@ const gardens: Archetype = {
         const wide = size / 3;
         for (const fence of [wide, wide * 2])
             fenceAlong(context, frame, fence, [gapIn(context, 1.2, 6), gapIn(context, 8, size - 1.6)]);
+        const alike = twinsIn(context);
         for (let garden = 0; garden < 3; garden++)
-            layGarden(context, frame, {
-                ...kind,
-                along: [0.6, size - 0.6],
-                across: [garden * wide, (garden + 1) * wide],
-            });
+            alike(() =>
+                layGarden(context, frame, {
+                    ...kind,
+                    along: [0.6, size - 0.6],
+                    across: [garden * wide, (garden + 1) * wide],
+                }),
+            );
     },
 };
 
@@ -236,11 +240,12 @@ const playGarden: Archetype = {
     build: (context) => {
         const { size } = context;
         const frame = axisFrame(preferredAxis(context));
+        const alike = twinsIn(context);
         for (const along of [size * 0.2, size * 0.5, size * 0.8])
             for (const across of [size * 0.18, size * 0.5, size * 0.82]) {
                 const position = frame.point(along, across);
                 if (context.placement.claim(rectAround(position, 1.6), { borderMargin: 0.3 }))
-                    addSwingSet(context, { position, turns: frame.facingAlong(1) });
+                    alike(() => addSwingSet(context, { position, turns: frame.facingAlong(1) }));
             }
         context.addSight([size / 2, size / 2], 3, 'sombre');
     },
@@ -274,11 +279,12 @@ const backLane: Archetype = {
         context.placement.reserve(lane);
         mesh.level('gravel', frame.rect([0.1, size - 0.1], [across - 1.2, across + 1.2]), 0.012);
         const kind = drawGardenKind(context);
+        const alike = twinsIn(context);
         for (const side of [-1, 1]) {
             const at = across + side * 1.5;
             fenceAlong(context, frame, at, [gapIn(context, 1, 6), gapIn(context, 8.5, 14)]);
             const ground: Vec2 = side < 0 ? [Math.max(0, at - size / 3), at] : [at, Math.min(size, at + size / 3)];
-            layGarden(context, frame, { ...kind, along: [0.6, size - 0.6], across: ground });
+            alike(() => layGarden(context, frame, { ...kind, along: [0.6, size - 0.6], across: ground }));
         }
         for (let bin = random.integer(2, 5); bin > 0; bin--) {
             const [x, z] = frame.point(random.range(1.5, size - 1.5), across + random.pick([-1.05, 1.05]));

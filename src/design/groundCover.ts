@@ -39,7 +39,7 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         moss: 0.14,
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
-    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 16, moss: 0 },
+    grass: { grass: 0.28, edgeGrass: 0.4, tuft: 'grassTuft', height: [0.2, 0.45], sward: 11, moss: 0 },
     // The downs: long bright grass, thick enough to run in waves, and nothing in it.
     downsTurf: {
         grass: 0.22,

@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 02:30
+
+The empty lots have been emptied.
+
+- Nobody dumps anything there any more. Each lot is one thing, and the grass round it.
+- A block of flats stopped at its concrete, floors and columns and nothing else, and it goes on into the haze. There is
+  one bulb lit under the first floor.
+- The glasshouses stand in rows now, all alike and all lit.
+- Somebody has set out picnic tables in a ring round a fire. Every one of them is the same.
+
 ## 25 December 2026, 02:05
 
 Nine more places, and every place holds together.
@@ -26,10 +36,6 @@ Nine more places, and every place holds together.
 - The back gardens run in rows. Every garden in a row is the same as the next: the same shed, the same trees, the same
   chair at the head of the same table.
 - Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
-
-
-
-
 
 ## 25 December 2026, 01:45
 

@@ -313,7 +313,7 @@ const castCourt: Archetype = {
         const { random, size } = context;
         context.raiseCeiling(random.pick([9, 11]));
         // The upper storey is a gallery on piers round two or three walls, looking down into the court.
-        const upper = random.shuffle(gallerySides(context, 4.6, 0.4)).slice(0, random.integer(2, 3));
+        const upper = random.shuffle(gallerySides(context, 4.6, 0.4, 2.4)).slice(0, random.integer(2, 3));
         const balustrade = { style: 'balustrade', material: 'plasterCast' } as const;
         if (upper.length)
             addGallery(context, {

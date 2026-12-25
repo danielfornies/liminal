@@ -42,7 +42,7 @@ const museumLibrary: Archetype = {
         }
         const height = 5.2;
         const thickness = 0.4;
-        const sides = random.shuffle(gallerySides(context, height, thickness)).slice(0, random.integer(2, 3));
+        const sides = random.shuffle(gallerySides(context, height, thickness, 2.2)).slice(0, random.integer(2, 3));
         const balcony = { style: 'balusters', material: 'woodPanel' } as const;
         const gallery =
             sides.length > 0 &&
