@@ -10,6 +10,8 @@ export const seaLockConfig = {
     /** Half its inner width and length, and how high it is inside. */
     half: [1.5, 2.1] as Vec2,
     height: 2.5,
+    /** Its walls bend over into its ceiling, as any hull's do against the weight of the water, in an arc of this radius. */
+    bend: 0.85,
     /** The doorway in each end: half its width, and how high it is. */
     doorway: { half: 0.52, high: 2.06 },
     /** How thick its ends are, the doors hung in them. */
@@ -23,6 +25,22 @@ export const seaLockConfig = {
         [1.5, 2.05, -0.5],
     ],
 } as const;
+
+/** How long the warning lamp under its ceiling takes to turn once round, in seconds, and where it hangs. */
+export const seaLockWarning = { at: [0, 2.37, -0.1], turns: 2.6 } as const;
+
+/** The lights up the end wall that say how high the water stands: where the lowest is, and how many there are how far apart. */
+export const seaLockGauge = { x: 0.95, from: 0.22, count: 10, apart: 0.2 } as const;
+
+/** One side of its hull from the floor to where the ceiling runs level, as points across it: `[x, y]`, for x above 0. */
+export const lockHull = (steps = 6): Vec2[] => {
+    const { half, height, bend } = seaLockConfig;
+    const bent = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
+        const angle = (step / steps) * (Math.PI / 2);
+        return [half[0] - bend + Math.cos(angle) * bend, height - bend + Math.sin(angle) * bend];
+    });
+    return [[half[0], 0], ...bent];
+};
 
 /** The places so far down that a door in them may let out onto the bed of the sea, off the shore of somewhere else. */
 export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer'];

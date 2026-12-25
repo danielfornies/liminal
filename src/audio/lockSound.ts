@@ -1,6 +1,7 @@
 import type { SampleId } from '../design/sampleLibrary';
 import { clamp } from '../shared/math';
 import type { BasinFlow } from '../world/LockBasin';
+import type { LockPhase } from '../world/SeaLock';
 import { filter, gain, recordedLoop } from './soundBeds';
 import type { Output } from './soundEvents';
 import { between } from './water';
@@ -22,15 +23,32 @@ const once = {
     bolts: 'bolt-strong-door',
     clang: 'clang-hatch',
     gurgle: 'gurgle-bath',
+    buzzer: 'buzzer-factory',
+    steam: 'steam-release',
 } as const satisfies Record<string, SampleId>;
 
 const lockSounds = {
-    levels: { pump: 0.5, draining: 0.6, filling: 0.45, bolts: 0.55, clang: 0.5, gurgle: 0.6 } satisfies Record<
-        Running | keyof typeof once,
-        number
-    >,
+    levels: {
+        pump: 0.5,
+        draining: 0.6,
+        filling: 0.45,
+        bolts: 0.55,
+        clang: 0.5,
+        gurgle: 0.6,
+        buzzer: 0.3,
+        steam: 0.26,
+    } satisfies Record<Running | keyof typeof once, number>,
     /** Recordings of small things are slowed until they are as big as these: a door's lock, a bath's tap and plughole. */
-    rates: { pump: 0.9, draining: 0.8, filling: 0.72, bolts: 0.68, clang: 0.85, gurgle: 0.9 },
+    rates: {
+        pump: 0.9,
+        draining: 0.8,
+        filling: 0.72,
+        bolts: 0.68,
+        clang: 0.85,
+        gurgle: 0.9,
+        buzzer: 0.74,
+        steam: 0.85,
+    },
     /** The bolts are thrown this long after the door is home, and the last of them strikes this long after that. */
     boltsAfter: 0.2,
     strikesAfter: 1,
@@ -45,15 +63,14 @@ export type LockHeard = {
     flow: BasinFlow;
     /** How deep its water stands, in metres. */
     depth: number;
-    /** Whether its bolts are being thrown. */
-    isBolting: boolean;
+    phase: LockPhase;
 };
 
 type Voice = { source: AudioBufferSourceNode; level: GainNode; dull: BiquadFilterNode };
 
 export class LockSound {
     private readonly voices = new Map<Running, Voice>();
-    private wasBolting = false;
+    private phase: LockPhase = 'open';
     private hasGurgled = false;
     private gurgle?: GainNode;
 
@@ -71,9 +88,8 @@ export class LockSound {
             return;
         }
         for (const id of Object.values(once)) this.recording(id);
-        const { flow, depth, isBolting } = lock;
-        if (isBolting && !this.wasBolting) this.throwBolts();
-        this.wasBolting = isBolting;
+        const { flow, depth, phase } = lock;
+        if (phase !== this.phase) this.enter(phase);
 
         const { levels } = lockSounds;
         const runsOut = clamp(depth / 0.5, 0.12, 1);
@@ -111,6 +127,14 @@ export class LockSound {
         return voice;
     }
 
+    /** What is heard once as it comes to a phase: a buzzer as it takes someone in, its bolts, and the pipes blown clear. */
+    private enter(phase: LockPhase): void {
+        if (this.phase === 'open') this.play('buzzer', 0, 0.1);
+        if (phase === 'bolting') this.throwBolts();
+        if (phase === 'dripping') this.play('steam', 0, 0);
+        this.phase = phase;
+    }
+
     /** The bolts run home in the iron one after another, and the last of them rings through the whole drum. */
     private throwBolts(): void {
         const { boltsAfter, strikesAfter } = lockSounds;
@@ -135,7 +159,7 @@ export class LockSound {
 
     /** Out of the lock, what ran in it dies away and is let go of. */
     private fallSilent(): void {
-        this.wasBolting = false;
+        this.phase = 'open';
         this.hasGurgled = false;
         const now = this.context.currentTime;
         this.gurgle?.gain.setTargetAtTime(0, now, 0.3);

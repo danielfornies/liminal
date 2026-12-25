@@ -33,6 +33,7 @@ import { type Dream, defaultDream } from './design/presets';
 import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
+import { seaLockConfig } from './design/seaLock';
 import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
@@ -40,6 +41,7 @@ import { answerWays } from './design/wandering';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
+import { createLockSigns } from './materials/lockSignsMaterial';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
 import { Drowsiness } from './player/Drowsiness';
@@ -85,6 +87,7 @@ import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { LockSigns } from './rendering/sea/LockSigns';
 import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
@@ -325,6 +328,7 @@ export class App {
     /** The way through the locks between the bottom of the sea and the dry, and the water in the one the player is in. */
     private readonly locks: LockPassage;
     private readonly lockWater: LockWater;
+    private readonly lockSigns: LockSigns;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
@@ -505,8 +509,15 @@ export class App {
             layout: this.layout,
             arrive: (position, turned) => this.comeThroughLock(position, turned),
         });
-        this.lockWater = new LockWater(this.scene, this.shared, this.locks.lock.basin, airLayer, (at, level) =>
-            this.spray.burst(at, level, this.seconds, 0.4),
+        const lockSigns = createLockSigns();
+        this.lockSigns = new LockSigns(this.scene, this.shared, lockSigns, airLayer);
+        this.lockWater = new LockWater(
+            this.scene,
+            this.shared,
+            this.locks.lock.basin,
+            airLayer,
+            lockSigns,
+            (at, level) => this.spray.burst(at, level, this.seconds, 0.4),
         );
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
@@ -1245,7 +1256,7 @@ export class App {
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
         // A walk that starts far from any sea has its shaders ready by the time it comes to one.
         if (this.layout.hasSea)
-            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes])
+            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes, ...this.lockSigns.meshes])
                 if (!mesh.visible) void this.shaders.warm(mesh);
         // Nor does the first rain, or the first of anything else in the air, freeze the frame it comes in.
         for (const mesh of this.weather.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
@@ -1607,7 +1618,7 @@ export class App {
      * dimmed where an uneasy moment cuts the power.
      */
     private lightLamps(focus: Vec2, sky: WeatherNow): void {
-        const { fixtures, spots } = this.lampsAround(focus);
+        const { fixtures, spots } = this.lampsShining(focus);
         const weather = {
             seconds: this.seconds,
             veer: sky.veer,
@@ -1630,13 +1641,32 @@ export class App {
         this.lightSpots();
     }
 
+    /** The lamps the player may see by: shut in a lock its own alone, which spares every surface in it all the others. */
+    private lampsShining(focus: Vec2): { fixtures: SeededFixture[]; spots: SeededSpot[] } {
+        const around = this.lampsAround(focus);
+        const { lock, place } = this.locks;
+        if (!place || !lock.isSealed) return around;
+
+        const [x, floor, z] = place.middle;
+        const { half, height } = seaLockConfig;
+        const isWithin = ([lampX, lampY, lampZ]: Vec3) =>
+            Math.hypot(lampX - x, lampZ - z) < Math.hypot(...half) && lampY > floor && lampY < floor + height;
+        return {
+            fixtures: around.fixtures.filter(({ fixture }) => isWithin(fixture.position)),
+            spots: [...this.lockSigns.spots],
+        };
+    }
+
     private lampsAround(focus: Vec2): { fixtures: SeededFixture[]; spots: SeededSpot[] } {
         const around = this.streamer.around(focus);
         return {
             fixtures: around.flatMap((chunk) =>
                 chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
             ),
-            spots: around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
+            spots: [
+                ...this.lockSigns.spots,
+                ...around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
+            ],
         };
     }
 
@@ -2265,7 +2295,8 @@ export class App {
         if (place && depth !== undefined)
             this.lockWater.update(deltaSeconds, { place, basin: lock.basin, flow: lock.flow });
         else this.lockWater.hide();
-        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, isBolting: lock.phase === 'bolting' });
+        this.lockSigns.update(deltaSeconds, lock, place);
+        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, phase: lock.phase });
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

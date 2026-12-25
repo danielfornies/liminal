@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, please wait for the green light
+
+- The iron rooms on the sea bed now tell you what they are doing. There is a lamp that turns, a buzzer, and a column of lights that counts the water down. When only the green one is left, you may breathe out.
+- Somebody has set small lamps down the slope to the door. They are the colour of wherever it goes.
+- Something has come up through the drain. It is black and it is holding on to the wall. It has a few lights of its own, and they are not on the column.
+
 ## 25 December 2026, heard through iron
 
 - The iron rooms on the sea bed now make the sound they were always making. It is mostly bath.

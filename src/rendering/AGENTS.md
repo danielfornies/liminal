@@ -464,6 +464,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   drawn. The surface is a real one: shallow water on a 7 cm grid, worked out on the CPU (`world/LockBasin.ts`, under 1 ms a
   frame), which finds the drain, turns, opens a whirl over it and slaps against the walls. Its ripples and foam are
   carried along by its flow. Keep the foam thin: more of it, and it reads as paint.
+- **What a lock does shows on it** (`LockSigns.ts`, `materials/lockSignsMaterial.ts`): an amber lamp sweeps the walls while it
+  works, a column of lights by the door goes out from the top as the water falls and leaves one green, the walls run
+  wet and the pipes blow steam. All of it is drawn only from within a lock's chunk.
+- **Sealed, a lock is lit by its own lamps alone** (`lampsShining` in `App.ts`), so none of its surfaces weighs those outside.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 - **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
   are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never

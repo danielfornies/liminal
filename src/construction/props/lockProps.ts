@@ -1,18 +1,23 @@
-import { Color } from 'three';
-import { seaLockConfig } from '../../design/seaLock';
+import { Color, Vector3 } from 'three';
+import { lockHull, seaLockConfig, seaLockGauge, seaLockWarning } from '../../design/seaLock';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addPropDoor, type PaintedDoorway } from '../elements/paintedDoors';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /** The lock on the bed of the sea, and the same lock at the end of the walk it lets out onto (`design/seaLock.ts`). */
 
-const { half, height, doorway, wall, drum, drain, inlets } = seaLockConfig;
+const { half, height, bend, doorway, wall, drum, drain, inlets } = seaLockConfig;
 const [wide, deep] = half;
 const outer = deep + wall;
+
+/** The ribs its plates are riveted to: how far they stand in from them, and half how wide they are. */
+const ribs = { deep: 0.07, half: 0.04 } as const;
 
 /** Which way along z an end of the chamber lies. */
 type End = 1 | -1;
@@ -129,17 +134,22 @@ const addShell = (context: ChunkContext, skin: (typeof skins)[LockEnd]): void =>
     mesh.tube(skin.drum, [0, middle, -outer], [0, middle, outer], radius, 30);
     for (const z of [-outer + 0.06, -1.15, 0, 1.15, outer - 0.06])
         mesh.torus(skin.ribs, [0, middle, z], radius + 0.012, 0.055, { axis: 'z' });
-    for (const x of [-1, 1])
-        mesh.quad(
-            plate,
-            [
-                [x * wide, 0, -deep],
-                [x * wide, 0, deep],
-                [x * wide, height, deep],
-                [x * wide, height, -deep],
-            ],
-            [-x, 0, 0],
-        );
+    const section = lockHull(10);
+    const across = (inset: number, side: number, z: number): Vec3[] =>
+        section.map(([x, y], index) => {
+            // Inwards from the wall is sideways, and round the bend towards its middle.
+            const isBent = index > 0;
+            const [dx, dy] = isBent ? [x - (wide - bend), y - (height - bend)] : [bend, 0];
+            return [side * (x - (dx / bend) * inset), y - (dy / bend) * inset, z];
+        });
+    for (const side of [-1, 1])
+        for (const [z0, z1] of [
+            [-deep, -1.4],
+            [-1.4, 0],
+            [0, 1.4],
+            [1.4, deep],
+        ])
+            mesh.strip(plate, across(0, side, z0), across(0, side, z1), [-side, -0.2, 0]);
     for (const end of [-1, 1]) {
         const z = deep * end;
         const panel = (x0: number, x1: number, y0: number, y1: number) =>
@@ -157,15 +167,16 @@ const addShell = (context: ChunkContext, skin: (typeof skins)[LockEnd]): void =>
         panel(doorway.half, wide, 0, height);
         panel(-doorway.half, doorway.half, doorway.high, height);
     }
-    mesh.level('worksPlate', { x0: -wide, x1: wide, z0: -deep, z1: deep }, height, 'down');
+    const crown = wide - bend;
+    mesh.level(plate, { x0: -crown, x1: crown, z0: -deep, z1: deep }, height, 'down');
     for (const z of [-1.4, 0, 1.4]) {
-        for (const x of [-1, 1])
-            mesh.box(
-                frame,
-                [Math.min(x * wide, x * (wide - 0.07)), 0, z - 0.04],
-                [Math.max(x * wide, x * (wide - 0.07)), height, z + 0.04],
-            );
-        mesh.box(frame, [-wide, height - 0.08, z - 0.04], [wide, height, z + 0.04], ['top']);
+        for (const side of [-1, 1]) {
+            const [near, far] = [across(ribs.deep, side, z - ribs.half), across(ribs.deep, side, z + ribs.half)];
+            mesh.strip(frame, near, far, [-side, -0.2, 0]);
+            mesh.strip(frame, across(0, side, z - ribs.half), near, [0, 0, -1]);
+            mesh.strip(frame, across(0, side, z + ribs.half), far, [0, 0, 1]);
+        }
+        mesh.box(frame, [-crown, height - ribs.deep, z - ribs.half], [crown, height, z + ribs.half], ['top', 'w', 'e']);
     }
 };
 
@@ -198,27 +209,144 @@ const addFloor = (context: ChunkContext): void => {
     }
 };
 
-/** The marks up a wall that say how deep the water stands, a long one every half metre. */
-const addDepthMarks = (context: ChunkContext, z: number): void => {
-    const { mesh } = context;
-    const x = wide - 0.012;
-    mesh.box('plasticWhite', [x, 0.1, z - 0.07], [wide - 0.002, 2.3, z + 0.07]);
-    for (let mark = 1; mark <= 22; mark++) {
-        const long = mark % 5 === 0 ? 0.13 : 0.06;
-        mesh.box(
-            mark % 5 === 0 ? 'paintRed' : 'darkPaint',
-            [x - 0.002, mark * 0.1 - 0.005, z + 0.07 - long],
-            [x, mark * 0.1 + 0.005, z + 0.07],
-        );
+/** The dead glasses of the lights up the end wall that say how high the water stands (`rendering/sea/LockSigns.ts` lights them). */
+const addGauge = ({ mesh }: ChunkContext): void => {
+    const { x, from, count, apart } = seaLockGauge;
+    const top = from + (count - 1) * apart;
+    const face = -deep + 0.045;
+    mesh.box(frame, [x - 0.1, from - 0.14, -deep], [x + 0.1, top + 0.14, face], ['n']);
+    for (let light = 0; light < count; light++) {
+        const y = from + light * apart;
+        mesh.box('darkPaint', [x - 0.062, y - 0.05, face], [x + 0.062, y + 0.05, face + 0.006], ['n']);
+        // Every other one has its mark, worn to nothing where hands have been.
+        if (light % 2 === 1)
+            mesh.box('plasticWhite', [x + 0.075, y - 0.004, face], [x + 0.095, y + 0.004, face + 0.002]);
     }
 };
 
-/** A caged lamp under the ceiling at `z`, burning a tired yellow. */
+/** The glass and the cage of the lamp that turns while the lock works, over the middle of it. */
+const addWarningLamp = ({ mesh }: ChunkContext): void => {
+    const [x, y, z] = seaLockWarning.at;
+    mesh.cylinder(frame, [x, z], 0.15, [height - 0.05, height], { segments: 16 });
+    mesh.cylinder('greasyIron', [x, z], 0.12, [y + 0.055, height - 0.05], { segments: 16 });
+    for (let bar = 0; bar < 4; bar++) {
+        const turn = (bar / 4) * Math.PI * 2 + 0.4;
+        const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+        mesh.tube(frame, [x + dx * 0.13, y + 0.06, z + dz * 0.13], [x + dx * 0.1, y - 0.1, z + dz * 0.1], 0.005, 5);
+    }
+    mesh.torus(frame, [x, y - 0.1, z], 0.1, 0.006, { axis: 'y' });
+};
+
+/** The odds at each joint of what grows in a lock that a light shows in it, and that it forks there. */
+const growth = { eyes: 0.03, forks: 0.07 } as const;
+
+/** A point laid out flat on a surface put onto it, `lift` metres off it. */
+type Onto = (at: Vec2, lift?: number) => Vec3;
+
+/** One length of what grows in a lock: where on a surface it runs from and to, how thick it starts, and how often it forks. */
+type Creeper = { from: Vec2; to: Vec2; thick: number; sprouts: number; onto: Onto };
+
+/** The hull on one side, laid out flat: along z, and up the wall, round the bend and in along the ceiling. */
+const ontoHull =
+    (side: End): Onto =>
+    ([z, up], lift = 0) => {
+        const straight = height - bend;
+        const angle = Math.min(Math.PI / 2, Math.max(0, (up - straight) / bend));
+        const over = Math.max(0, up - straight - (bend * Math.PI) / 2);
+        const reach = bend - lift;
+        const x = wide - bend + Math.cos(angle) * reach - over;
+        return [side * x, Math.min(up, straight) + Math.sin(angle) * reach, Math.max(-deep, Math.min(deep, z))];
+    };
+
+/** The drum's outside, laid out flat: along z, and round it from its foot on the side of -x. */
+const ontoDrum: Onto = ([z, round], lift = 0) => {
+    const angle = -Math.PI + 0.75 + round / drum.radius;
+    const reach = drum.radius + lift;
+    return [Math.sin(angle) * reach, drum.middle + Math.cos(angle) * reach, Math.max(-outer, Math.min(outer, z))];
+};
+
+/** Where a strand of it bends, and how thick it is there. */
+type Joint = { at: Vec2; radius: number };
+
+/** The angles round a strand its skin is drawn at: over the side of it that shows, and just into what it lies on. */
+const skinAngles = [-0.3, 0.55, 1.2, Math.PI - 1.2, Math.PI - 0.55, Math.PI + 0.3];
+
+/** The skin of one strand along its `joints`, closed to a blunt tip. */
+const addSkin = (mesh: MeshBatcher, joints: readonly Joint[], onto: Onto): void => {
+    const rings = joints.map(({ at, radius }, index) => {
+        const middle = new Vector3(...onto(at));
+        const out = new Vector3(...onto(at, 0.01)).sub(middle).normalize();
+        const [before, after] = [joints[Math.max(0, index - 1)], joints[Math.min(joints.length - 1, index + 1)]];
+        const ahead = new Vector3(...onto(after.at)).sub(new Vector3(...onto(before.at)));
+        const across = ahead.cross(out).normalize();
+        return skinAngles.map((angle) => {
+            const normal = across.clone().multiplyScalar(Math.cos(angle)).addScaledVector(out, Math.sin(angle));
+            return { normal: normal.toArray(), at: normal.clone().multiplyScalar(radius).add(middle).toArray() };
+        });
+    });
+    const last = joints[joints.length - 1];
+    const before = joints[joints.length - 2];
+    const beyond = last.radius / Math.max(0.01, Math.hypot(last.at[0] - before.at[0], last.at[1] - before.at[1]));
+    const tip = onto([
+        last.at[0] + (last.at[0] - before.at[0]) * beyond,
+        last.at[1] + (last.at[1] - before.at[1]) * beyond,
+    ]);
+    for (const [index, ring] of rings.entries()) {
+        const next = rings[index + 1] ?? ring.map(({ normal }) => ({ normal, at: tip }));
+        for (let facet = 0; facet < ring.length - 1; facet++) {
+            const [a, b, c, d] = [ring[facet], ring[facet + 1], next[facet + 1], next[facet]];
+            mesh.smoothQuad('blackGrowth', [a.at, b.at, c.at, d.at], [a.normal, b.normal, c.normal, d.normal]);
+        }
+    }
+};
+
+/**
+ * What has come up through the drains of these locks and taken hold of them: black, wet and still, thick as a wrist where
+ * it starts, with a cold point of light here and there in it. It `creeps` from foot to foot, from the thick of it to its
+ * tips, over whatever `onto` lays it on.
+ */
+const addGrowth = (mesh: MeshBatcher, random: SeededRandom, { from, to, thick, sprouts, onto }: Creeper): void => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const long = Math.hypot(dx, dy);
+    const steps = Math.max(5, Math.round(long / Math.max(0.06, thick * 1.8)));
+    const joints: Joint[] = [{ at: from, radius: thick }];
+    let [aside, drift] = [0, 0];
+    for (let step = 1; step <= steps; step++) {
+        const along = step / steps;
+        drift = drift * 0.86 + random.range(-0.016, 0.016);
+        aside += drift;
+        const at: Vec2 = [from[0] + dx * along - (dy / long) * aside, from[1] + dy * along + (dx / long) * aside];
+        // It is never one thickness for long, as something is that has oozed.
+        const radius = thick * (1 - along * 0.92) ** 0.5 * random.range(0.78, 1.22);
+        joints.push({ at, radius });
+        if (along < 0.6 && random.chance(growth.eyes)) {
+            const eye = radius * 0.34 + 0.004;
+            // Two rhythms between them all, since each is a draw of its own.
+            const animation = { kind: 'pulse', periodSeconds: random.pick([5.5, 7]), minimum: 0.2 } as const;
+            const shown = onto(at, radius * 0.9);
+            mesh.ellipsoid({ material: 'abyssGlow', animation }, shown, [eye, eye, eye], [0, 1, 0], 0, 7);
+        }
+        if (sprouts > 0 && along < 0.8 && random.chance(growth.forks)) {
+            const turn = Math.atan2(dy, dx) + random.pick([-1, 1]) * random.range(0.16, 0.42);
+            const reach = long * (1 - along) * random.range(0.45, 0.85) + 0.1;
+            addGrowth(mesh, random, {
+                from: at,
+                to: [at[0] + Math.cos(turn) * reach, at[1] + Math.sin(turn) * reach],
+                thick: radius * 0.8,
+                sprouts: sprouts - 1,
+                onto,
+            });
+        }
+    }
+    addSkin(mesh, joints, onto);
+};
+
+/** A caged lamp under the ceiling at `z`, burning cold and not very bright. */
 const addLamp = (context: ChunkContext, [x, z]: Vec2): void => {
     const { mesh } = context;
     const y = height - 0.03;
     mesh.cylinder(frame, [x, z], 0.13, [y - 0.03, y + 0.03], { segments: 14 });
-    addGlow(context, 'lanternGlow', { lightPosition: [x, y - 0.32, z], candela: 5.5 }, (slot) =>
+    addGlow(context, 'stripLight', { lightPosition: [x, y - 0.32, z], candela: 3.4 }, (slot) =>
         mesh.ellipsoid(slot, [x, y - 0.1, z], [0.075, 0.095, 0.075], [0, 1, 0], 0, 12),
     );
     for (let bar = 0; bar < 4; bar++) {
@@ -239,7 +367,7 @@ const addPipes = (context: ChunkContext): void => {
         const mouth: Vec3 = [x + inward * 0.26, y, z];
         mesh.tube('rustDeep', [x, y, z], mouth, 0.085, 12);
         mesh.taperedTube('rustDeep', mouth, [mouth[0] + inward * 0.1, y - 0.05, z], [0.085, 0.13], 14);
-        mesh.tube(frame, [x + inward * 0.03, y, z], [x + inward * 0.06, y, z], 0.13, 14, true);
+        mesh.tube(frame, [x + inward * 0.09, y, z], [x + inward * 0.14, y, z], 0.13, 14, true);
         mesh.tube('rustDeep', [x + inward * 0.11, y, z], [x + inward * 0.11, height, z], 0.05, 10);
     }
     const [x, z] = [-wide + 0.1, -1.05];
@@ -254,6 +382,52 @@ const addPipes = (context: ChunkContext): void => {
         const rail = side * (wide - 0.1);
         mesh.tube('wornSteel', [rail, 0.98, -0.6], [rail, 0.98, 1.7], 0.018, 8, true);
         for (const at of [-0.5, 0.55, 1.6]) mesh.tube('wornSteel', [rail, 0.98, at], [side * wide, 0.94, at], 0.012, 6);
+    }
+};
+
+/** What grows inside the chamber, the same in every one of them: out of the drain, into a corner, and up and over from there. */
+const addGrowthWithin = ({ mesh }: ChunkContext): void => {
+    const random = new SeededRandom(hash('lock growth'));
+    const onFloor: Onto = ([x, z], lift = 0) => [x, 0.012 + lift * 0.4, z];
+    const onEnd: Onto = ([x, y], lift = 0) => [Math.max(-wide, x), Math.max(0, y), -deep + lift];
+    const [x, z] = drain.at;
+    addGrowth(mesh, random, { from: [x, z], to: [-wide + 0.05, -deep + 0.1], thick: 0.03, sprouts: 1, onto: onFloor });
+    // Many strands of it side by side, run together into one mass at the foot of the corner.
+    for (let strand = 0; strand < 7; strand++) {
+        const foot = -deep + 0.04 + strand * 0.07;
+        const to: Vec2 = [
+            foot + strand * 0.13 + random.range(-0.1, 0.1),
+            3.1 - strand * 0.36 + random.range(-0.3, 0.3),
+        ];
+        addGrowth(mesh, random, { from: [foot, 0], to, thick: 0.062 - strand * 0.005, sprouts: 1, onto: ontoHull(-1) });
+    }
+    // The corner itself is swollen with it.
+    for (let swelling = 0; swelling < 34; swelling++) {
+        const up = random.range(0, 1) ** 1.6 * 0.6;
+        const size = (1 - up) * random.range(0.05, 0.11);
+        const at: Vec3 = [-wide + random.range(0, 0.2) * (1 - up), up, -deep + random.range(0, 0.28) * (1 - up)];
+        mesh.ellipsoid('blackGrowth', at, [size, size * random.range(1.1, 1.8), size], [0, 1, 0], 0, 12);
+    }
+    for (let strand = 0; strand < 4; strand++) {
+        const foot = -wide + 0.03 + strand * 0.07;
+        const to: Vec2 = [foot + strand * 0.1, 2.2 - strand * 0.5 + random.range(-0.2, 0.2)];
+        addGrowth(mesh, random, { from: [foot, 0], to, thick: 0.055 - strand * 0.007, sprouts: 1, onto: onEnd });
+    }
+};
+
+/** The same thing on the outside of the drum, thicker, up out of the bed and over the top of it. */
+const addGrowthOver = ({ mesh, random }: ChunkContext): void => {
+    const thickest = random.range(-outer + 0.4, outer - 1);
+    for (let swelling = 0; swelling < 12; swelling++) {
+        const up = random.range(0, 1) ** 1.5 * 2.6;
+        const size = (1 - up / 3.6) * random.range(0.16, 0.34);
+        const at = ontoDrum([thickest + random.range(-0.8, 0.8), up], -size * 0.35);
+        mesh.ellipsoid('blackGrowth', at, [size, size, size * random.range(1, 1.6)], [0, 1, 0], 0, 12);
+    }
+    for (let strand = random.integer(8, 11); strand > 0; strand--) {
+        const from: Vec2 = [thickest + random.range(-0.7, 0.7), 0];
+        const to: Vec2 = [from[0] + random.range(-1.3, 1.3), random.range(2, 6.2)];
+        addGrowth(mesh, random, { from, to, thick: random.range(0.07, 0.15), sprouts: 1, onto: ontoDrum });
     }
 };
 
@@ -336,6 +510,45 @@ const addBeacon = (context: ChunkContext, into: ZoneId | undefined): void => {
     }
 };
 
+/**
+ * A line laid up the slope for whoever has to find the lock in the murk: an iron stake at each of `stakes`, those that stand
+ * in the chunk, with a small lamp on it in the colour of the place the lock lets out into, and a rope from one to the next.
+ */
+export const addGuideLights = (context: ChunkContext, stakes: readonly Vec2[], into?: ZoneId): void => {
+    const { mesh, random, size } = context;
+    const color = new Color(into ? zones[into].mapColor : '#ffc47a').getHex();
+    const eyes = stakes
+        .filter((stake) => Math.min(...stake) > 0.3 && Math.max(...stake) < size - 0.3)
+        .map((stake): Vec3 => {
+            const foot = context.groundHeight(stake);
+            const lean: Vec2 = [random.range(-0.07, 0.07), random.range(-0.07, 0.07)];
+            const eye: Vec3 = [stake[0] + lean[0], foot + 0.78, stake[1] + lean[1]];
+            mesh.tube('seaRust', [stake[0], foot - 0.2, stake[1]], eye, 0.022, 7);
+            const lamp: Vec3 = [eye[0], eye[1] + 0.09, eye[2]];
+            addGlow(
+                context,
+                'lanternGlow',
+                {
+                    lightPosition: [lamp[0], lamp[1] + 0.12, lamp[2]],
+                    candela: 2.6,
+                    behavior: { kind: 'cycle', periodSeconds: 60, colors: [color] },
+                },
+                (slot) => mesh.ellipsoid(slot, lamp, [0.045, 0.06, 0.045], [0, 1, 0], 0, 9),
+            );
+            mesh.cylinder('seaRust', [lamp[0], lamp[2]], 0.06, [lamp[1] + 0.055, lamp[1] + 0.085], { segments: 9 });
+            return eye;
+        });
+    for (const [index, to] of eyes.slice(1).entries()) {
+        const from = eyes[index];
+        const hung = (t: number): Vec3 => [
+            from[0] + (to[0] - from[0]) * t,
+            from[1] + (to[1] - from[1]) * t - 0.08 - Math.sin(Math.PI * t) * 0.24,
+            from[2] + (to[2] - from[2]) * t,
+        ];
+        for (let part = 0; part < 7; part++) mesh.tube('kelpDark', hung(part / 7), hung((part + 1) / 7), 0.012, 5);
+    }
+};
+
 /** Bullseye lamps let into the drum's sides, one at each end of either, small and yellow in the murk. */
 const addBullseyes = ({ mesh }: ChunkContext): void => {
     for (const side of [-1, 1])
@@ -389,7 +602,9 @@ export const addSeaLock = (
         for (const side of [1, -1] as const) addEnd(context, side, skin);
         addFloor(context);
         addPipes(context);
-        addDepthMarks(context, 1.62);
+        addGauge(context);
+        addWarningLamp(context);
+        addGrowthWithin(context);
         for (const z of [1.05, -1.25]) addLamp(context, [0, z]);
         addColliders(context, end);
         const doors = {
@@ -401,5 +616,6 @@ export const addSeaLock = (
         if (end === 'sea') {
             addBeacon(context, into);
             addBullseyes(context);
+            addGrowthOver(context);
         }
     });

@@ -832,7 +832,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).
   - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore, comes out in a pump room of
-    a place under a roof (`lockRoom`, laid only by the layout). See `design/AGENTS.md` § The sea.
+    a place under a roof (`lockRoom`, laid only by the layout). Small lamps on stakes lead down to it, in the colour of the
+    place it lets out into. See `design/AGENTS.md` § The sea.
+  - Something black has come up through the drain of every lock and taken hold of it (`addGrowth` in `props/lockProps.ts`).
+    **Inside, it grows alike at both ends**, since the one becomes the other in the dark; outside, each has its own.
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water

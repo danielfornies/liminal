@@ -108,7 +108,7 @@ export const distantCallKinds = [
 export type DistantCallKind = (typeof distantCallKinds)[number];
 
 /** What a lock at the bottom of the sea is heard by at its work (`audio/lockSound.ts`). */
-export const lockKinds = ['pumping', 'draining', 'filling', 'gurgle', 'bolt'] as const;
+export const lockKinds = ['pumping', 'draining', 'filling', 'gurgle', 'bolt', 'buzzer', 'release'] as const;
 
 /** A kind of recorded sound, against the procedural ones. A telephone ringing is heard both near and far. */
 export type SampleKind = (typeof nearKinds)[number] | DistantBedKind | DistantCallKind | (typeof lockKinds)[number];
