@@ -1,5 +1,5 @@
 import { Color, DoubleSide } from 'three';
-import { Fn, float, max, mix, positionWorld, smoothstep, uv, vec3, vec4 } from 'three/tsl';
+import { Fn, float, max, min, mix, positionWorld, smoothstep, uv, vec3, vec4 } from 'three/tsl';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { FallsSpec } from './materialSpec';
 import { applyAtmosphericFog, atmosphereLayer, sampleLightField } from './nodes/air';
@@ -26,9 +26,12 @@ export const createFallsMaterial = (spec: FallsSpec, shared: SharedUniforms): Me
     material.colorNode = Fn(() => {
         const across = positionWorld.xz.mul(falls.strands);
         const run = positionWorld.y.mul(falls.stretch).add(shared.u_time.mul(falls.speed * falls.stretch));
-        const strands = smoothstep(0.34, 0.62, solidFbm(vec3(across.x, run, across.y))).toVar();
+        const drawn = solidFbm(vec3(across.x, run, across.y)).toVar();
+        const strands = smoothstep(0.34, 0.62, drawn).toVar();
         const broken = smoothstep(0.22, 0, uv().y).mul(0.5);
-        const edges = smoothstep(0, 0.06, uv().x).mul(smoothstep(1, 0.94, uv().x));
+        // Its sides fray where the strands thin out, rather than running down in a line.
+        const inFromSide = min(uv().x, uv().x.oneMinus());
+        const edges = smoothstep(0.02, 0.18, inFromSide.add(drawn.sub(0.5).mul(0.3)).min(inFromSide.mul(3)));
         const cover = max(strands, broken).mul(0.72).add(0.14).mul(edges).mul(spec.opacity).toVar();
 
         const sky = atmosphereLayer(shared, positionWorld.xz, 0).toVar();
@@ -37,7 +40,7 @@ export const createFallsMaterial = (spec: FallsSpec, shared: SharedUniforms): Me
         const color = tint
             .mul(light)
             .mul(mix(float(0.55), float(1.25), strands))
-            .mul(1 / Math.PI);
+            .mul((spec.whiteness ?? 1) / Math.PI);
         return vec4(applyAtmosphericFog(shared, color, positionWorld), cover);
     })();
     return material;

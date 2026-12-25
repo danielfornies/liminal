@@ -68,6 +68,7 @@ generator or helper they use empties it on the next load, in development too.
 
 Falling water (`fallsMaterial.ts`) is a `falls`, drawn on the sheets of `construction/elements/fallingWater.ts`. It gives no light
 of its own: the light field and the sky of its place light it, so a fall in the dark needs a lamp near it.
+`whiteness` is for water broken white by a long drop (`riverFall`). A fall is drawn after the pools, or they would hide its foot.
 
 Lava (`catalog/infernalMaterials.ts`) is emissive with a `lava` flow, `pool` or `fall`: `nodes/lava.ts` draws
 veins of fire wandering through a dark crust, from the surface's position in the world, so the pattern runs on

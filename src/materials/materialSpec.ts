@@ -186,8 +186,11 @@ export type PlumeSpec = { kind: 'plume' } & (
     | { substance: 'fire'; color: string; luminance: number }
 );
 
-/** A sheet of falling water, `opacity` where it is thickest, lit by its place (see `fallsMaterial.ts`). */
-export type FallsSpec = { kind: 'falls'; color: string; opacity: number };
+/**
+ * A sheet of falling water, `opacity` where it is thickest, lit by its place (see `fallsMaterial.ts`). `whiteness` is how many
+ * times more of that light it throws back than a plain sheet, for water broken white by a long drop; 1 if omitted.
+ */
+export type FallsSpec = { kind: 'falls'; color: string; opacity: number; whiteness?: number };
 
 export type MaterialSpec =
     StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | FallsSpec | VolumeSpec | FlameSpec | PlumeSpec;

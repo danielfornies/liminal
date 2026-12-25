@@ -257,6 +257,8 @@ export const sprawlMaterials = {
     sewerFall: { kind: 'falls', color: '#c4cbb4', opacity: 0.85 },
     /** Clean water falling a long way in a bath house, pale blue against the light. */
     bathFall: { kind: 'falls', color: '#cfeaf0', opacity: 0.8 },
+    /** A river coming over a cliff, broken white by the drop. */
+    riverFall: { kind: 'falls', color: '#c4ebfb', opacity: 1, whiteness: 3 },
     /** Clean water falling from a shower or a tap. */
     tapFall: { kind: 'falls', color: '#dcebf2', opacity: 0.6 },
     /** Stained plastic sheeting over a stall, lit from under. */

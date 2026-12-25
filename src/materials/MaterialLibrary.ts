@@ -39,7 +39,14 @@ export type AnimatedGlow = {
 };
 
 /** How a material's meshes take part in rendering. `air` is glowing air or fire, not a surface. */
-export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean; mirror: boolean };
+export type MaterialRole = {
+    castShadow: boolean;
+    reflective: boolean;
+    air: boolean;
+    mirror: boolean;
+    /** Drawn after the pools, which would otherwise be laid over what falls into them. */
+    overWater?: true;
+};
 
 /** Something that dims with the day: its full glow, and how to show it another. */
 type DaylightGlow = { base: Color; show: (color: Color) => void };
@@ -196,6 +203,8 @@ export class MaterialLibrary {
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             case 'plume':
                 return { castShadow: false, reflective: false, air: true, mirror: false };
+            case 'falls':
+                return { castShadow: false, reflective: false, air: false, mirror: false, overWater: true };
             default:
                 return {
                     castShadow: false,

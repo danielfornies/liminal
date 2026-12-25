@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the canyon and under it
+
+- Somewhere in the canyon there is still a river. It comes over the edge, and there is a light on behind it.
+- Somewhere in the caves there is another one. It has come a long way down and does not say where it is going.
+- Falling water now lands on the water below it. It used to stop just short, which nobody liked to mention.
+
 ## 25 December 2026, at the baths
 
 - It is raining in one of the baths, in a circle. There is a dry place in the middle with room for one.

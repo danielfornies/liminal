@@ -271,6 +271,7 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     if (role.reflective) mesh.layers.set(reflectiveLayer);
     if (role.air) mesh.layers.set(airLayer);
     if (role.mirror) mesh.layers.set(mirrorLayer);
+    if (role.overWater) mesh.renderOrder = 1;
     mesh.matrixAutoUpdate = false;
     return { mesh, animated };
 };

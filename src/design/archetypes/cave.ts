@@ -471,7 +471,7 @@ export const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
     );
 
 /** Moss glowing at the foot of each mouth, where a cave keeps no lamps. */
-const mossyMouths = (context: ChunkContext, cave: Cave, trails: readonly Trail[]): void =>
+export const mossyMouths = (context: ChunkContext, cave: Cave, trails: readonly Trail[]): void =>
     mouthLamps(context, cave, trails, ({ position, normal }) =>
         addMossPatch(
             context,

@@ -178,6 +178,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     dark but one;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead;
+  - a blue fall (`canyonFalls.ts`), where the river still comes over the cliff in one drop into a jade pool, a lantern
+    showing through it from the dry hollow behind;
   - a tomb front cut in the cliff over a court, after Petra (`addRockCutTomb` in
     `construction/elements/rockCutTomb.ts`), its door open on a bare chamber.
 
@@ -258,6 +260,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a roof pierced by chimneys, each letting down a shaft of day;
   - a mine gallery shored with timber, its carts left in bays cut into the rock;
   - a lake under a low roof, one lantern out on it, in the bow of an empty boat or on a stepping stone;
+  - a river fall (`caveFalls.ts`), a river coming down a shaft from the open sky into a black lake, the day that falls with
+    it the only light;
   - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
   - a sinkhole whose stair winds down to the level below, lighting its dome from under the floor;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
