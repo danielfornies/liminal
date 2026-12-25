@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 04:00
+
+The machines that broke down have not all stayed down.
+
+- In the works and the burning yards, machines lie on their faces where they stopped. They have mended themselves with
+  whatever they could reach, over and over. Walk past one and listen. It is slow, and one leg drags. It does not stop
+  for doors, and it is not always the only one.
+- You can go into the factories from the yards now, and come out on the other side of them into the smoke.
+- The smoke has nowhere left to go. It hangs over the yards like a ceiling, and the tallest chimneys, crowded together
+  like the towers of a cathedral, go up into it and are not seen again.
+- Every yard has been buried in something of its own: slag, burst drums, cut plate. Cables run between the machines
+  as thick as your body, and over the ground like roots.
+
 ## 25 December 2026, 03:35
 
 Somebody has put the fairs in order.
