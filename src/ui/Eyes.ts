@@ -3,7 +3,7 @@ import { element } from './dom';
 /**
  * The player's eyes, over the view: two lids, shut while they sleep and parting as they wake, the view
  * between them coming into focus as they open; a dazzle of overexposed light that floods the view all at
- * once and clears slowly, as stepping through the exit does; and the morning, rising to fill the view
+ * once and clears slowly, as stepping out of the light does; and the morning, rising to fill the view
  * for good, as going out through the front door does.
  */
 export class Eyes {
@@ -39,9 +39,10 @@ export class Eyes {
         this.whiteout.classList.add('flash');
     }
 
-    /** Lets the daylight rise until it fills the view, and keeps it there. */
-    fillWithDay(): void {
+    /** Lets the daylight rise until it fills the view, over `seconds`, and keeps it there. */
+    fillWithDay(seconds: number): void {
         this.whiteout.classList.remove('flash');
+        this.whiteout.style.setProperty('--rises', `${seconds}s`);
         this.whiteout.classList.add('day');
     }
 }

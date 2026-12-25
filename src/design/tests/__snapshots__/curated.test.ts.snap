@@ -108,9 +108,9 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "1,-9": {
     "archetype": "exitDoor",
-    "fingerprint": "ef09aa30172bd7cd",
-    "lights": 3,
-    "triangles": 4494,
+    "fingerprint": "db860f9559bb9695",
+    "lights": 2,
+    "triangles": 1942,
     "variant": 0,
     "zone": "bedroom",
   },

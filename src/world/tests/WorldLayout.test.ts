@@ -61,7 +61,7 @@ describe('WorldLayout', () => {
         expect(layout.wakeHome()).toBe(false);
     });
 
-    test('finds the house beyond the bedroom door on coming home, walled off from the dream', () => {
+    test('finds the house beyond the bedroom door on waking at home, walled off from all else', () => {
         for (const seed of [7, 41, 977]) {
             const layout = new WorldLayout(seed, emptySave());
             const { house, door } = bedroomConfig;
@@ -77,6 +77,35 @@ describe('WorldLayout', () => {
                 );
             }
         }
+    });
+
+    test('lets the player back into the house at night, by no other way than the bedroom door', () => {
+        for (const seed of [7, 41, 977]) {
+            const layout = new WorldLayout(seed, emptySave());
+            const { chunk, house, door, frontDoor } = bedroomConfig;
+            const outside = neighborOf(house, frontDoor.side);
+            layout.commitInfo(house);
+            layout.save.escaped = { seconds: 0, places: 0 };
+            layout.returnHome();
+            expect(layout.chunk(chunk).zone).toBe('bedroom');
+            expect(layout.chunk(house)).toMatchObject({ zone: 'bedroom', archetype: 'house' });
+            expect(layout.commitInfo(house).returned).toBe(true);
+            for (const side of sides) {
+                const toBedroom = edgeKey(house, side) === edgeKey(chunk, door.side);
+                expect(layout.edgesOf(house)[side].shape.kind).toBe(toBedroom ? 'door' : 'wall');
+            }
+            expect(layout.isGone(house)).toBe(false);
+            expect(layout.isGone(outside)).toBe(true);
+            layout.wakeHome();
+            expect(layout.commitInfo(house).returned).toBeUndefined();
+            expect([chunk, house].map((each) => layout.isGone(each))).toEqual([false, false]);
+            expect([outside, { x: 5, z: -20 }].map((each) => layout.isGone(each))).toEqual([true, true]);
+        }
+    });
+
+    test('loses none of the dream before the player is home', () => {
+        const layout = new WorldLayout(41, emptySave());
+        for (const chunk of area) expect(layout.isGone(chunk)).toBe(false);
     });
 
     test('gives every place a mood, and a room its own where it brings one', () => {

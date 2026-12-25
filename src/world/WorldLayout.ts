@@ -31,6 +31,7 @@ import {
     hallwayBetween,
     hallwayHome,
     hallwayOut,
+    landingZone,
     mouthsOf,
     plannedHallways,
 } from '../design/hallways';
@@ -1081,9 +1082,10 @@ export class WorldLayout {
             worldSeed: this.seed,
             stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
-            ...((record.archetype === 'house' || record.zone === 'realBedroom') && this.save.echo
+            ...((record.zone === 'house' || record.zone === 'realBedroom') && this.save.echo
                 ? { echo: this.save.echo }
                 : {}),
+            ...(record.archetype === 'house' && this.isBackAtNight ? { returned: true as const } : {}),
             ...this.hallwayInfo(coordinates),
             ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
@@ -1144,19 +1146,16 @@ export class WorldLayout {
     /**
      * The zone the rules give a chunk: its district's. A dead end is one wing of the theme of the room
      * behind its door, so it is walked on one floor, or on the open ground, to its end; and its last room
-     * may be a glimpse of a theme ahead. The first room of the dream is never back-of-house, but of the
-     * commonest theme the dream starts with.
+     * may be a glimpse of a theme ahead.
      */
     private ruledZone(coordinates: ChunkCoordinates): ZoneId {
         if (this.isSea(coordinates)) return 'sea';
         const plan = this.journey;
         const index = plan && placeOf(plan, coordinates)?.deadEnd;
         if (!plan || index === undefined) {
-            const own = proceduralZone(this.seed, coordinates);
-            if (!plan || own !== transitionConfig.buffer || !this.isLanding(coordinates)) return own;
-
-            const [[commonest]] = typedEntries(plan.stretches[0].zones).sort(([, a = 0], [, b = 0]) => b - a);
-            return commonest;
+            return plan && this.isLanding(coordinates)
+                ? landingZone(this.seed, plan, coordinates)
+                : proceduralZone(this.seed, coordinates);
         }
         const zone = proceduralZone(this.seed, plan.deadEnds[index].chunks[0]);
         return glimpseZone(this.seed, coordinates, zone);
@@ -1401,41 +1400,82 @@ export class WorldLayout {
         if (!edits[part].includes(key)) edits[part].push(key);
     }
 
+    /** Whether the bedroom the dream began in stands at the origin, and not what an old world held there before there was one. */
+    get hasHome(): boolean {
+        return this.chunk(bedroomConfig.chunk).archetype === 'bedroom';
+    }
+
+    /** Whether the player is home from the dream and has yet to sleep. */
+    private get isBackAtNight(): boolean {
+        return !!this.save.escaped && this.save.awake === false;
+    }
+
     /**
-     * Makes the home real, as found on coming home through the exit: the bedroom the real one, and beyond
-     * its door, in place of the dream, the rest of the house, walled off from the dream on every other side,
-     * with what the dream left in it (`echoOf`).
-     * Returns whether anything changed: not where it already is, nor where the origin holds something other
-     * than the bedroom, as in a world first played before there was one.
+     * Whether nothing stands at a chunk any more, not even far off: once the player is home, the dream is gone, and
+     * only the home is left.
+     */
+    isGone(coordinates: ChunkCoordinates): boolean {
+        if (!this.save.escaped || !this.hasHome) return false;
+
+        const isAt = ({ x, z }: ChunkCoordinates) => coordinates.x === x && coordinates.z === z;
+        return ![bedroomConfig.chunk, bedroomConfig.house].some(isAt);
+    }
+
+    /**
+     * Lays the home as the player comes back to it through the exit: the house still in the night they left it in,
+     * walled off from the dream on every side. Returns whether anything changed: not where it already is so, nor in a
+     * world without a home.
+     */
+    returnHome(): boolean {
+        if (!this.hasHome) return false;
+
+        const { chunk, house } = bedroomConfig;
+        const isLaid = this.save.awake === false && this.save.chunks[chunkKey(house)]?.archetype === 'house';
+        if (isLaid && this.chunk(house).zone === 'bedroom' && this.chunk(chunk).zone === 'bedroom') return false;
+
+        this.save.awake = false;
+        this.update(chunk, { zone: 'bedroom' });
+        this.layHouse({ zone: 'bedroom', archetype: 'house', variant: 0, elevation: 0 });
+        return true;
+    }
+
+    /**
+     * Makes the home real, as the player wakes in it: the bedroom by day, beyond its door the house, with what the dream
+     * left in it (`echoOf`). Returns whether anything changed: not where it already is so, nor in a world without a home.
      */
     wakeHome(): boolean {
-        const { chunk, door, house } = bedroomConfig;
-        const record = this.chunk(chunk);
-        if (record.archetype !== 'bedroom') return false;
+        if (!this.hasHome) return false;
 
-        let changed = false;
-        if (record.zone !== 'realBedroom') {
-            this.update(chunk, { zone: 'realBedroom' });
-            changed = true;
-        }
+        const { chunk, house } = bedroomConfig;
+        const isAwake = this.save.awake !== false && this.chunk(chunk).zone === 'realBedroom';
+        if (isAwake && this.chunk(house).zone === 'house') return false;
+
+        this.save.awake = true;
+        this.update(chunk, { zone: 'realBedroom' });
         if (this.chunk(house).zone !== 'house') {
-            const bedroomDoor = edgeKey(chunk, door.side);
-            this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
-            this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
+            this.layHouse({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
             const { dreamer = freshDreamer(), statue } = this.save;
             this.save.echo = {
                 ...echoOf(dreamer),
                 ...(statue && isEstranged(statue) ? estrangedEcho(statue) : {}),
             };
-            this.forgetGround();
-            for (const side of sides) {
-                const key = edgeKey(house, side);
-                if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
-            }
-            this.dirty = true;
-            changed = true;
         }
-        return changed;
+        this.dirty = true;
+        return true;
+    }
+
+    /** Lays the house as `record`, open to nothing but the bedroom. */
+    private layHouse(record: ChunkRecord): void {
+        const { chunk, door, house } = bedroomConfig;
+        const bedroomDoor = edgeKey(chunk, door.side);
+        this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
+        this.save.chunks[chunkKey(house)] = record;
+        this.forgetGround();
+        for (const side of sides) {
+            const key = edgeKey(house, side);
+            if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
+        }
+        this.dirty = true;
     }
 
     /**

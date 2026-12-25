@@ -83,11 +83,16 @@ const textures = {
     ),
     stainedBlue: recipe(() => stainedGlassTexture(9411, { sapphire: 5, ruby: 1.5, amber: 1, clear: 0.4 })),
     stainedRuby: recipe(() => stainedGlassTexture(9412, { ruby: 5, amber: 1.5, violet: 1.5, sapphire: 1 })),
+    stainedGreen: recipe(() => stainedGlassTexture(9429, { emerald: 5, clear: 1.4, amber: 1 })),
+    stainedPearl: recipe(() => stainedGlassTexture(9430, { clear: 6, amber: 0.5 })),
     stainedAmber: recipe(() => stainedGlassTexture(9413, { amber: 5, emerald: 1.2, ruby: 1.2, clear: 1 })),
     glassEmber: recipe(() => greatGlassTexture(9420, 'ember')),
     glassJewel: recipe(() => greatGlassTexture(9421, 'jewel')),
     glassSunset: recipe(() => greatGlassTexture(9422, 'sunset')),
     glassTide: recipe(() => greatGlassTexture(9423, 'tide')),
+    glassPearl: recipe(() => greatGlassTexture(9426, 'pearl')),
+    glassNight: recipe(() => greatGlassTexture(9427, 'night')),
+    glassVerdant: recipe(() => greatGlassTexture(9428, 'verdant')),
     grownStone: recipe(() => plasterTexture({ seed: 9424, color: hex('#a5835c') })),
     grownStoneAsh: recipe(() => plasterTexture({ seed: 9425, color: hex('#81776f') })),
     spireMarble: recipe(() => marbleTexture({ seed: 9415, base: hex('#f7f2e8'), vein: hex('#dcb860') })),
@@ -133,6 +138,8 @@ export const sacredMaterials = {
     },
     gothicFloorRuin: { kind: 'standard', textures: textures.gothicFloorRuin, repeatMeters: [3, 3], footstep: 'tile' },
     /** A grave slab let into the floor. */
+    /** The pale stone a labyrinth's way is laid in. */
+    labyrinthStone: { ...plain('#b9ae98', 0.5), footstep: 'tile' },
     ledger: { kind: 'standard', textures: textures.ledger, repeatMeters: [1.4, 2.4], footstep: 'tile' },
     /** Heavy oak for doors, and the darker oak of pews and stalls. */
     oakDoor: { kind: 'standard', ...textures.oakDoor, footstep: 'wood' },
@@ -141,7 +148,7 @@ export const sacredMaterials = {
     candleWax: plain('#e9dfc4', 0.6),
     candleFlame: glow('#ffb45a', 7),
     charredWood: plain('#17120f', 0.93),
-    /** Coloured glass the day shines through: a blue window, a red one, an amber one, and the rose. */
+    /** Coloured glass the day shines through: a blue window, a red one, an amber one, a green one, and one of clear glass. */
     stainedBlue: {
         kind: 'emissive',
         color: '#ffffff',
@@ -163,11 +170,28 @@ export const sacredMaterials = {
         textures: textures.stainedAmber,
         repeatMeters: [1.5, 4],
     },
+    stainedGreen: {
+        kind: 'emissive',
+        color: '#ffffff',
+        luminance: 2.2,
+        textures: textures.stainedGreen,
+        repeatMeters: [1.5, 4],
+    },
+    stainedPearl: {
+        kind: 'emissive',
+        color: '#e4ecf4',
+        luminance: 1.5,
+        textures: textures.stainedPearl,
+        repeatMeters: [1.5, 4],
+    },
     /** The great windows' glass, each lit from sill to head in the colours of its palette (`shared/windowDesign.ts`). */
     glassEmber: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassEmber },
     glassJewel: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassJewel },
     glassSunset: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassSunset },
     glassTide: { kind: 'emissive', color: '#ffffff', luminance: 2.6, textures: textures.glassTide },
+    glassPearl: { kind: 'emissive', color: '#ffffff', luminance: 1.6, textures: textures.glassPearl },
+    glassNight: { kind: 'emissive', color: '#ffffff', luminance: 3.4, textures: textures.glassNight },
+    glassVerdant: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassVerdant },
     /** The air the great windows' light falls through; the glass gives it its colour. */
     windowShaft: { kind: 'volume', color: '#ffffff', intensity: 0.54, daylight: true },
     /** Smooth stone that grew rather than was laid: honey-coloured trunks, vaults and the bodies in them, and an ashen kind. */
@@ -195,6 +219,8 @@ export const sacredMaterials = {
     shaftBlue: { kind: 'volume', color: '#6a8cff', intensity: 0.3, daylight: true },
     shaftRuby: { kind: 'volume', color: '#ff5a5a', intensity: 0.28, daylight: true },
     shaftAmber: { kind: 'volume', color: '#ffc46a', intensity: 0.3, daylight: true },
+    shaftGreen: { kind: 'volume', color: '#a8dc70', intensity: 0.28, daylight: true },
+    shaftPearl: { kind: 'volume', color: '#e8eef2', intensity: 0.26, daylight: true },
     /** White marble shot with gold, the spires' floors and vaults, and the gold that fills every gap. */
     spireMarble: { kind: 'standard', textures: textures.spireMarble, repeatMeters: [2.4, 2.4], normalScale: 0.3 },
     spireFloor: {

@@ -1555,7 +1555,7 @@ The choices go into the save, in order (`save.stretches`). Nothing built ever ch
 
 ### The house woken to
 
-Home through the exit, the bedroom and the house beyond its door hold something of the dream (`echoOf`,
+In the morning, the bedroom and the house beyond its door hold something of the dream (`echoOf`,
 saved as `save.echo` once the house is made, read by `archetypes/house.ts` and `archetypes/bedroom.ts`):
 
 - **Its three paintings** take the tones of what held the eye longest over the whole walk (`beheld`), the
@@ -1621,9 +1621,13 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
 - **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
   back-of-house, at the level of the bedroom, and with no higher room beside it where the band has such a spot,
   so no stair crosses the first sight of the dream.
+- **It never ends at a wall.** Over the clouds only air lies between two rooms no lane crosses between (`skyLanes.ts`).
+  A dream that begins there takes a hallway that ends where a lane does, one that runs on clear of the home
+  (`leadsOn`), turning only once if it must. A save laid before this, with its exit in the hallway itself, begins
+  again (`isShutIn` in `world/worldSave.ts`).
 - **Home to the exit** it runs the other way, from bare walls back to the runner and the doors, its paper browned
   with age (`finishes` of the `bedroom` zone). It steps aside once, then runs dead straight for more than two
-  rooms, the light of the exit at its far end.
+  rooms, the lamp over your own front door at its far end.
 - **There is one way through**, and nothing else in it: it is of the `bedroom` zone, so no oddity, dressing,
   statue, uneasy moment or sound of the dream reaches it. The doors on its walls are locked.
 - **Its door onto the dream** stands in the middle of the wall and is wider than the bedroom's (`dreamDoor`),
@@ -1640,29 +1644,42 @@ the rooms they open onto, can be walked.
 
 ## The exit and the house
 
-One chunk, most often at the far end of the journey, holds a glowing door marked EXIT (`archetypes/exit.ts`), at
-the end of the hallway home. Where it is depends on the seed and is kept in the save. From afar its doorway is full of light. As you
-come near, the light clears and your own bedroom lies beyond it, in daylight, whichever side you look from
-(`bedroomView.ts`, `materials/AGENTS.md` § The bedroom beyond the exit).
+One chunk, most often at the far end of the journey, holds the way out of the dream (`archetypes/exit.ts`). Where it is
+depends on the seed and is kept in the save. It is your own front door, at the end of the hallway home, with a lamp on
+over it and a mat before it. It opens on the dark, and in the dark behind it you are home.
 
-Walking through it takes you home. A low, ominous stretch of music breaks in (`homecomingMusic` in `music.ts`),
-the view whites out, and it clears on you standing just inside your bedroom door, looking on the way you looked as
-you walked in. This time it is the real bedroom, in daylight
-with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream
-behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in
-the real world. Then the card shows how long it took, how many places you dreamed through, and what the
-dream made of how you walked it (§ The house woken to).
+**Coming in.** A low, ominous stretch of music breaks in (`homecomingMusic` in `music.ts`), the door falls shut behind
+you, and your eyes open on your own house (`comingIn` in `player/sleep.ts`). It is still the night you left it in, its
+lamps out and its front door locked (`WorldLayout.returnHome`, `ChunkInfo.returned`). The dream is gone: from now on
+nothing stands but the bedroom and the house (`WorldLayout.isGone`).
 
-Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the
-dream. It has a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same
-daylight, birds outside every window. It is built on reaching the exit (`WorldLayout.wakeHome`), in the
-chunk beyond the bedroom door (`bedroomConfig.house`), in place of the house at night, or whatever of the dream stood
-there, and
-walled off from the dream on every side. A world whose exit was reached before the house existed finds it
-there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
+**Going to bed.** Nothing says what to do. Two things tell it:
+
+- the only light in the house is the lamp by your bed, through the open bedroom door;
+- your eyes grow heavy and the house falls quiet, more so the longer you stay up (`player/Drowsiness.ts`).
+
+Look at the bed and press **E** to sleep. After some two minutes you drop off wherever you are, and wake in bed all
+the same.
+
+**The morning.** You wake for real (`WorldLayout.wakeHome`): the bedroom in daylight with the lamp off, the alarm clock
+ticking, birds outside every window, and the same house beyond the door (zone `house`), with what the dream left in it
+(§ The house woken to). Like the bedroom, it is the same in every world, and no oddity reaches it.
+
+**Going out.** The front door opens on the light of the morning and nothing else. Step up to it and you go on into the
+light, which fills the view (`App.goOut`, `goingOut` in `player/sleep.ts`). Then the last card shows how long it took,
+how many places you dreamed through, and what the dream made of how you walked it, with only a new world to follow.
+**Never show what is out there**: where the player lives is theirs to say.
+
+Where you are in this ending is kept in the save (`escaped`, `awake`, `wentOut`), and a world that has ended shows its
+last card again. `?home=night` opens the coming in, and saves nothing. Two kinds of older world differ:
+
+- where the exit was laid before there were hallways it stands by itself, a doorway of light marked EXIT with your
+  bedroom beyond it (`bedroomView.ts`, `materials/AGENTS.md` § The bedroom beyond the exit), and the view whites out on
+  the way through;
+- a world without a bedroom ends at the exit, with the last card.
 
 The house ends one of two ways, by how the dreamer took the statue (`isEstranged` in `dreamerStatue.ts`). It
-is settled once, on coming home, and kept as `save.echo.estranged`. Neither the house nor the card says a word
+is settled once, on waking at home, and kept as `save.echo.estranged`. Neither the house nor the card says a word
 of it.
 
 - **Trusted, or hardly met:** the coat the statue wears hangs on the stand by the front door, dark and plain,
@@ -1687,7 +1704,3 @@ edge:
 
 **Keep everything out there lower than the ceiling, and leave the window without a pane**: a lamp's glint on
 one gives the garden away.
-
-Its front door, at the end of the entrance hall, is the end of the game. When you open it, the morning rises
-to fill the view, then the last card shows, with only a new world to follow. Reloading that world shows the
-card again. Where you are in this ending is kept in the save (`escaped`, `awake`, `wentOut`).

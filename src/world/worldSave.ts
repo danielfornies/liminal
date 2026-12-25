@@ -1,9 +1,10 @@
 import { dreamerPoses } from '../construction/props/dreamer/poses';
 import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
-import { type Homecoming, homecomings } from '../design/dreamerStatue';
+import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
-import { type DreamtStretch, isJourneyEdition, type JourneyEdition } from '../design/journey';
+import { hallwayConfig } from '../design/hallways';
+import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
     curatedDream,
     type Dream,
@@ -19,6 +20,7 @@ import { type LearntReactions, reactions } from '../design/reactions';
 import { isMotif } from '../design/returning';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
+import { typedKeys } from '../shared/objects';
 import { hash } from '../shared/random';
 import {
     type DreamEcho,
@@ -105,11 +107,11 @@ export type WorldSave = {
     /** When the exit was first reached: after how long, and how many places had been walked through. */
     escaped?: { seconds: number; places: number };
     /**
-     * Whether, home through the exit, the player has slept in the real bedroom and woken. Until they have,
-     * its door stays locked on the dream.
+     * Whether, home through the exit, the player has slept and woken. Until they have, it is night in the house, and its
+     * front door is locked.
      */
     awake?: boolean;
-    /** Set once the player, awake, has gone out through the front door of their home: the game is over for good. */
+    /** Set once the player, awake, has gone out into the morning: the game is over for good. */
     wentOut?: true;
     /**
      * The chunks and edges reshaped in architect mode, by key, apart from those the rules decided as the
@@ -151,12 +153,16 @@ export type WorldSave = {
  */
 export const planVersion = (plan: WorldPlan): number => hash(JSON.stringify(plan));
 
-/** A world to look at the house in, awake at home already, its exit reached by someone who took the statue so. */
-export const homeSave = (homecoming: Homecoming): WorldSave => ({
+/** The moments of the ending a world can be opened at: coming in at night, or waking as someone who took the statue so. */
+export const homeMoments = ['night', ...typedKeys(homecomings)] as const;
+
+export type HomeMoment = (typeof homeMoments)[number];
+
+/** A world to look at its ending in, the exit reached. */
+export const homeSave = (moment: HomeMoment): WorldSave => ({
     ...emptySave(),
     escaped: { seconds: 0, places: 0 },
-    awake: true,
-    statue: { ...homecomings[homecoming] },
+    ...(moment === 'night' ? { awake: false } : { awake: true, statue: { ...homecomings[moment] } }),
 });
 
 /** A world as exported to a file: its seed and its save. */
@@ -446,8 +452,39 @@ const parseLeft = (value: unknown): WorldSave['left'] => {
     return { at, ...(typeof picture === 'string' && picture.startsWith(picturePrefix) ? { picture } : {}) };
 };
 
-/** Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. */
+/**
+ * Whether a world never opened past the hallway out of the home, its last door walled up and the exit laid in the
+ * hallway itself: `hallwayOut` led to rooms over the clouds no way crossed to.
+ */
+const isShutIn = ({ exit, exitFrom, journey, escaped }: WorldSave): boolean =>
+    !!exit &&
+    !exitFrom &&
+    !escaped &&
+    !!journey &&
+    !!hallwaysFrom(journey) &&
+    Math.abs(exit.x) + Math.abs(exit.z) <= hallwayConfig.rooms + 1;
+
+/** The same dream from its start, keeping what is known of the dreamer: a world shut in held nothing past the hallway. */
+const begunAgain = ({ preset, steps, playSeconds, reactions, dreamer, left }: WorldSave): WorldSave => ({
+    ...emptySave(),
+    preset,
+    steps,
+    playSeconds,
+    reactions,
+    dreamer,
+    left,
+});
+
+/**
+ * Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. A world shut in
+ * begins again.
+ */
 export const parseSave = (value: unknown): WorldSave => {
+    const save = readSave(value);
+    return isShutIn(save) ? begunAgain(save) : save;
+};
+
+const readSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
 
     const steps = Array.isArray(value.steps) ? value.steps.flatMap((step) => readStep(step) ?? []) : [];

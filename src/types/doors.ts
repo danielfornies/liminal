@@ -94,6 +94,4 @@ export type Door = {
     ofProp?: true;
     /** What its body is painted, on a style that is painted, in place of the style's own. */
     paint?: MaterialKey;
-    /** The front door of the player's real home: opening it is going out, and the end of the game. */
-    leadsOut?: true;
 };

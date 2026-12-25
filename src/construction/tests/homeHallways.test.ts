@@ -1,3 +1,4 @@
+import { parseSteps } from '../../design/dreamSteps';
 import { bedroomConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
@@ -40,9 +41,10 @@ const hallways = () =>
     });
 
 /** The rooms the hallways open onto: the first of the dream and its last. */
-const roomsBeyond = (seeds: readonly number[]) => () =>
+const roomsBeyond = (seeds: readonly number[], dream?: string) => () =>
     seeds.flatMap((seed) => {
-        const layout = new WorldLayout(seed, emptySave());
+        const steps = dream ? { steps: parseSteps(dream).steps } : {};
+        const layout = new WorldLayout(seed, { ...emptySave(), ...steps });
         const { exit = outside } = layout;
         return [outside, exit].flatMap((first) => {
             const last = roomsFrom(layout, first).at(-1) ?? first;
@@ -97,4 +99,6 @@ describe('the hallways of home', () => {
 
 describe('the rooms the hallways of home open onto', () => {
     checkRooms('beyond a hallway', roomsBeyond([3, 41, 977]));
+    checkRooms('over the clouds beyond a hallway', roomsBeyond([8, 9, 61], 'skyway'));
+    checkRooms('over the burning clouds beyond a hallway', roomsBeyond([8, 9, 61], 'fallenSky'));
 });

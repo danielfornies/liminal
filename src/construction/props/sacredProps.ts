@@ -51,12 +51,12 @@ const drawPewCarving = (context: ChunkContext, wood: MaterialKey, half: number):
     });
 };
 
-/** A pew `length` long, its back to -z and its kneeler at +z, ends topped by finials; `wood` may be charred. */
+/** A pew `length` long, its back to -z and its kneeler at +z, ends topped by finials; `wood` may be charred, and nobody sits down in one `drowned`. */
 export const addNavePew = (
     context: ChunkContext,
     placement: PropPlacement,
     length = 2.8,
-    wood: MaterialKey = 'pewOak',
+    { wood = 'pewOak', drowned = false }: { wood?: MaterialKey; drowned?: boolean } = {},
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -71,7 +71,7 @@ export const addNavePew = (
         mesh.box(wood, [-half, 0.08, 0.3], [half, 0.12, 0.45]);
         context.addBoxCollider({ x0: -half, z0: -0.34, x1: half, z1: 0.46 });
         const seats = Math.max(2, Math.round(length / 0.9));
-        for (let seat = 0; seat < seats; seat++)
+        for (let seat = 0; seat < seats && !drowned; seat++)
             context.addSeat([-half + (length * (seat + 0.5)) / seats, 0.46, 0], { span: 0 });
         context.withDetail('pew carving', () => drawPewCarving(context, wood, half));
     });
@@ -242,6 +242,22 @@ export const addCandelabrum = (context: ChunkContext, placement: PropPlacement, 
         context.addLight([0, height + 0.3, 0], { color: candleLight, candela: 5, behavior: { kind: 'fire' } });
         context.addCircleCollider([0, 0], 0.22);
     });
+
+/** A candle afloat: a stub of wax in a saucer of dark wood, on water at `level`. */
+export const addFloatingCandle = (context: ChunkContext, [x, z]: Vec2, level: number): void => {
+    context.mesh.cylinder('pewOak', [x, z], 0.1, [level - 0.02, level + 0.035], { segments: 10, topRadius: 0.13 });
+    drawCandle(context, [x, level + 0.035, z], 0.09);
+};
+
+/** A great candle standing on the floor by itself, a metre and more of wax as thick as an arm, on a round of stone. */
+export const addPaschalCandle = (context: ChunkContext, at: Vec2, height = 1.3): void => {
+    const { mesh } = context;
+    mesh.cylinder('gothicStone', at, 0.36, [0, 0.1], { segments: 20 });
+    mesh.cylinder('candleWax', at, 0.075, [0.1, height], { segments: 12 });
+    mesh.flame(flame, [at[0], height, at[1]], 0.15, 16);
+    context.addLight([at[0], height + 0.35, at[1]], { color: candleLight, candela: 15, behavior: { kind: 'fire' } });
+    context.addCircleCollider(at, 0.36, { top: height });
+};
 
 /** A rack of votive candles on an iron frame, three tiers of them, each in its own cup, facing +z. */
 export const addVotiveRack = (context: ChunkContext, placement: PropPlacement): void =>

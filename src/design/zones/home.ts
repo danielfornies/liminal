@@ -18,7 +18,7 @@ const homeForm = { propEdgeRadius: 0.015, trim: 'timber' } as const;
  * and home to the exit are of it too (`design/hallways.ts`), the one home done out in its worn finish. `realBedroom` is the
  * same room as it really is, found on coming home through the exit: broad daylight, the lamp off, and
  * none of the dream's sounds in the distance. `house` is the rest of the home beyond its door, there only
- * once the player is home for real: the same light, birds outside the windows, and a front door out.
+ * once the player has slept and woken: the same light, birds outside the windows, and a front door out.
  * Before dawn the bedroom's shadows are blue-grey; once home for real, they are the honey of a morning.
  */
 export const homeZones = {

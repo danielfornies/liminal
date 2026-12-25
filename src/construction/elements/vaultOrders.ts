@@ -1,5 +1,5 @@
+import { churchGlassOf } from '../../design/churchGlass';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { hash } from '../../shared/random';
 import type { WindowPalette } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -301,28 +301,6 @@ const gothicBays = (style: GothicStyle): OrderBays => ({
     drawJoint: (site, x) => drawShaftCluster(site, x, style),
 });
 
-/** The glass a church wall is most often filled with, by the mood the wing was given. */
-const palettesOf = (site: OrderSite): readonly WindowPalette[] => {
-    switch (site.context.info.record.mood) {
-        case 'menacing':
-        case 'creepy':
-            return ['sunset', 'sunset', 'ember'];
-        case 'eerie':
-        case 'melancholy':
-        case 'lonely':
-            return ['tide', 'jewel', 'ember'];
-        default:
-            return ['ember', 'jewel', 'sunset', 'tide'];
-    }
-};
-
-/** One wall's glass, all of a kind along it, so each side of a room throws a colour of its own. */
-const paletteOf = (site: OrderSite): WindowPalette => {
-    const { coordinates, worldSeed } = site.context.info;
-    const palettes = palettesOf(site);
-    return palettes[hash(worldSeed, coordinates.x, coordinates.z, site.side, 'glass') % palettes.length];
-};
-
 /** The least a great window of the cathedral is tall and wide, and the stone left over it. */
 const greatWindow = { height: 3.2, width: 1.5, over: 0.75, sill: 2.7 } as const;
 
@@ -363,7 +341,7 @@ const gothicOrder: OrderBays = {
     even: true,
     gatewayReach: 2,
     drawBay: (site, bay) => {
-        drawGreatWindow(site, bay, paletteOf(site));
+        drawGreatWindow(site, bay, churchGlassOf(site.context.info)[site.side]);
         return 0;
     },
     drawJoint: (site, x) => drawShaftCluster(site, x, gothicStyle),

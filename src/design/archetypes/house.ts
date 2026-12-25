@@ -23,6 +23,7 @@ import { type PaintingSubject, paintingAspect } from '../../materials/textures/p
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import { subjectsOfTone } from '../artworks';
 import { bedroomConfig } from '../worldConfig';
@@ -74,11 +75,11 @@ export const houseWindows: Vec2[] = windows.map(({ side, span }) => {
     return side === 'n' ? [middle, 0] : side === 's' ? [middle, 16] : side === 'w' ? [0, middle] : [16, middle];
 });
 
-/**
- * Whether this is the house at night, as the player leaves it for the dream, rather than by day, as they come home to
- * it: dark but for the lights left on, its front door a way out like any other.
- */
+/** Whether this is the house at night, as the player leaves it for the dream and comes back to it, rather than by day, as they wake in it. */
 const isNight = (context: ChunkContext): boolean => context.info.record.zone !== 'house';
+
+/** Whether a light the player left on when they set off is still on: until they come back, and go up to bed. */
+const isLeftOn = (context: ChunkContext): boolean => isNight(context) && !context.info.returned;
 
 /** Lets daylight into a room of the house over `rect`, by day. */
 const letDaylightIn = (context: ChunkContext, rect: Rect): void => {
@@ -312,7 +313,7 @@ const furnishLivingRoom = (context: ChunkContext): void => {
     addSofa(context, { position: [4.7, 4.75], turns: 2 }, 'fabric', 2.2);
     addCoffeeTable(context, [4.7, 3.05], [1.1, 0.6]);
     addArmchair(context, { position: [7.3, 3.2], turns: 3 }, 'velvet');
-    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, isNight(context));
+    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, isLeftOn(context));
     addBookcase(context, { position: [faces.east - 0.16, 5.6], turns: 3 }, 1.2);
     addFloorLamp(context, { position: [9.05, 0.6], turns: 3 }, false);
     addPlant(context, { position: [0.6, 0.65], turns: 0 }, 1.2);
@@ -335,9 +336,10 @@ const furnishLivingRoom = (context: ChunkContext): void => {
 const furnishEntrance = (context: ChunkContext): void => {
     const { along } = frontDoor;
     const { echo } = context.info;
-    // At night it hangs on the edge, onto the dream.
-    if (!isNight(context))
-        addFalseDoor(context, frontDoor.side, along, { style: 'panel', behind: 'sky', leadsOut: true });
+    // Before the dream it hangs on the edge, and opens on it. By day there is only the morning's light behind it.
+    const door = { style: 'panel', hingeAtStart: false } as const;
+    if (context.info.returned) addFalseDoor(context, frontDoor.side, along, { ...door, behind: 'dark', sealed: true });
+    else if (!isNight(context)) addFalseDoor(context, frontDoor.side, along, { ...door, behind: 'morning' });
     context.mesh.box('fabricDark', [faces.edge + 0.02, 0, along - 0.4], [0.8, 0.008, along + 0.4], ['bottom']);
     if (echo?.pace === 'rushing') {
         addShoes(context, [1.1, 8.35], 1, 'rubber');
@@ -376,7 +378,10 @@ const furnishHall = (context: ChunkContext): void => {
     context.mesh.box('bedroomRug', [4.15, 0, 10.2], [5.05, 0.01, 15.4], ['bottom']);
     const { along, subject, width, bottom } = houseHall.painting;
     hangPainting(context, [faces.hallEast, 16 - along], 3, { subject, echo: 1 }, width, bottom);
-    addFlushLight(context, [4.6, 16 - houseHall.light], isNight(context) ? houseHall.candela : 0);
+    addFlushLight(context, [4.6, 16 - houseHall.light], isLeftOn(context) ? houseHall.candela : 0);
+    // The bedside lamp, through the open bedroom door: all that shows the way to bed.
+    if (context.info.returned)
+        context.addLight([4.6, 1.3, 15.3], { color: 0xffd9a0, candela: 5, behavior: steadyLight });
     const rect = rectOf(faces.hallWest + 0.1, faces.entranceSouth + 0.2, faces.hallEast - 0.1, faces.south - 0.3);
     letDaylightIn(context, rect);
 };
@@ -420,10 +425,14 @@ const furnishKitchen = (context: ChunkContext): void => {
  * for breakfast, a living room, and the front door.
  *
  * Built in the `bedroom` zone it is the house at night, which the player crosses to answer the knock at its front
- * door: dark but for a light left on in the hall and a lamp in the living room, the dream waiting outside. Built in
- * the `house` zone it is the same house by day, once they have come home, walled off on every side: the dream is over. What the dream left (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the
- * eye longest, and small things tell how the dream was walked. Opening the front door is going out into
- * the morning, and the end of the game.
+ * door: dark but for a light left on in the hall and a lamp in the living room, the dream waiting outside. Once they are
+ * back from it (`ChunkInfo.returned`) it is still night, and even those are out: the only light in the house is the lamp
+ * by the bed, through the open bedroom door, and the front door is locked behind them.
+ *
+ * Built in the `house` zone it is the same house by day, once they have slept and woken. What the dream left
+ * (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the eye longest, and small things tell how
+ * the dream was walked. Its front door opens on the light of the morning and nothing else: where the player
+ * lives is not told, and going out into it ends the game.
  */
 const house: Archetype = {
     zone: 'house',

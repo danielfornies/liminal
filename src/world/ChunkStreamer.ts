@@ -49,8 +49,6 @@ export class ChunkStreamer {
     private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
-    /** Near chunks that may take their time (see {@link leaveToWorkers}). */
-    private readonly unhurried = new Set<string>();
     private readonly drawers = new WorkerPool<DrawRequest, Drawing>(
         () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
         spareCores(3),
@@ -143,8 +141,10 @@ export class ChunkStreamer {
         const centers = this.ahead ? [center, this.ahead] : [center];
         const awayFrom = (from: ChunkCoordinates, { x, z }: ChunkCoordinates) => Math.hypot(x - from.x, z - from.z);
         this.pending = centers.flatMap((each) => this.missingRound(each));
-        for (const [key, { coordinates }] of this.loaded)
-            if (centers.every((each) => awayFrom(each, coordinates) > radius + 1.5)) this.unload(key);
+        for (const [key, { coordinates }] of this.loaded) {
+            const isFar = centers.every((each) => awayFrom(each, coordinates) > radius + 1.5);
+            if (isFar || this.layout.isGone(coordinates)) this.unload(key);
+        }
         const inPlace = !Number.isFinite(budgetMilliseconds) || !this.drawers.size;
         const deadline = performance.now() + budgetMilliseconds;
         for (const coordinates of this.pending) {
@@ -166,8 +166,8 @@ export class ChunkStreamer {
             for (let dz = -radius; dz <= radius; dz++) {
                 const coordinates = { x: center.x + dx, z: center.z + dz };
                 const away = Math.hypot(dx, dz);
-                if (away <= radius + 0.5 && !this.loaded.has(chunkKey(coordinates)))
-                    missing.push({ coordinates, away });
+                if (away > radius + 0.5 || this.loaded.has(chunkKey(coordinates))) continue;
+                if (!this.layout.isGone(coordinates)) missing.push({ coordinates, away });
             }
         return missing.sort((a, b) => a.away - b.away).map(({ coordinates }) => coordinates);
     }
@@ -231,19 +231,6 @@ export class ChunkStreamer {
         }
     }
 
-    /**
-     * Leaves the drawing of a chunk nobody can see or enter yet to the workers, however near it is: the house, while
-     * the bedroom door is locked on it.
-     */
-    leaveToWorkers(coordinates: ChunkCoordinates): void {
-        this.unhurried.add(chunkKey(coordinates));
-    }
-
-    /** Ends that wait: whatever is near and still missing is built at once again. */
-    hurry(): void {
-        this.unhurried.clear();
-    }
-
     rebuildAll(): void {
         this.held.clear();
         this.drawing.clear();
@@ -268,7 +255,7 @@ export class ChunkStreamer {
     private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
         const key = chunkKey(coordinates);
         const away = Math.hypot(coordinates.x - center.x, coordinates.z - center.z);
-        const urgent = away === 0 || (away <= urgentRadius && !this.unhurried.has(key));
+        const urgent = away <= urgentRadius;
         const warming = this.warming.get(key);
         if (warming) {
             if (urgent || inPlace) this.show(key, warming);

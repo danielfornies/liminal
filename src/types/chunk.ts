@@ -135,6 +135,8 @@ export type ChunkInfo = {
      * something.
      */
     echo?: DreamEcho;
+    /** The house someone has come back to in the night: its lamps out, and its front door locked behind them. */
+    returned?: true;
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
     hallway?: HallwayPart;
     /**
@@ -161,8 +163,11 @@ export type ChunkContents = {
     seaLevel?: number;
     /** Where the player starts, at world height `height`. */
     spawn?: Spawn & { height: number };
-    /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */
-    exit?: ExitPortal;
+    /**
+     * The way out of the dream, if this chunk holds it: reaching within `radius` of `position` takes the player home,
+     * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.
+     */
+    exit?: ExitPortal & { from: 'dark' | 'light' };
     /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
     toShore?: ExitPortal;
     /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */

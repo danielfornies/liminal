@@ -1,4 +1,5 @@
 import { archetypes } from '../../design/archetypes';
+import { parseSteps } from '../../design/dreamSteps';
 import { firstRooms } from '../../design/firstRooms';
 import { hallwayConfig } from '../../design/hallways';
 import { journeyPlan, placeOf } from '../../design/journey';
@@ -75,13 +76,14 @@ describe('the house at night', () => {
         }
     });
 
-    test('gives way to the house by day on coming home, its front door no way back into the dream', () => {
+    test('gives way to the house by day on waking at home, its front door no way back into the dream', () => {
         const layout = new WorldLayout(4101, { ...emptySave(), preset: defaultPreset });
         layout.commitInfo(bedroomConfig.house);
         layout.commitInfo(outside);
         expect(layout.wakeHome()).toBe(true);
         expect(layout.chunk(bedroomConfig.house)).toMatchObject({ zone: 'house', archetype: 'house' });
         expect(layout.edge(edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side))).toEqual({ kind: 'wall' });
+        expect(layout.isGone(outside)).toBe(false);
         expect(layout.wakeHome()).toBe(false);
     });
 
@@ -123,6 +125,29 @@ describe('the hallway out of the house', () => {
             for (const id of rooms) expect(archetypes[id].zone, id).toBe(zone);
         for (const zone of Object.keys(regionConfig.families.baths.zones).filter((id) => id === 'spa'))
             expect(firstRooms).toHaveProperty(zone);
+    });
+});
+
+describe('custom dreams that begin over the clouds', () => {
+    const dreams = ['skyway', 'fallenSky', 'skyway,forest', 'meadow,skyway,fallenSky,forest'];
+    // The first three seeds had no way crossing to the hallway's last door, the others one that ran back into the home.
+    const seeds = [8, 9, 10, 1, 61, 118];
+
+    test.each(dreams)('lead out of the hallway and on to an exit far from home: %s', (dream) => {
+        for (const seed of seeds) {
+            const save = { ...emptySave(), steps: parseSteps(dream).steps };
+            const layout = new WorldLayout(seed, save);
+            const { exit } = layout;
+            const where = `${dream} ${seed}`;
+            if (!exit) throw new Error(`no exit in ${where}`);
+            const { rooms, beyond } = walkHallway(layout, bedroomConfig.house, outside);
+            expect(rooms, where).toHaveLength(hallwayConfig.rooms);
+            const plan = journeyPlan(seed);
+            expect(homeOf(layout, exit).beyond, where).toEqual(layout.save.exitFrom);
+            expect(placeOf(plan, homeOf(layout, exit).beyond)?.along, where).toBeGreaterThan(plan.length * 0.5);
+            const onward = sides.filter((side) => layout.edge(edgeKey(beyond, side)).kind !== 'wall');
+            expect(onward.length, where).toBeGreaterThan(1);
+        }
     });
 });
 

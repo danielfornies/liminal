@@ -47,6 +47,8 @@ const textures = {
 export const homeMaterials = {
     /** The exit's doorway: daylight from across a room, and near by the real bedroom beyond it. */
     bedroomDoorway: { kind: 'emissive', color: '#fff1dc', luminance: 6, ontoBedroom: true },
+    /** What the front door opens on in the morning. */
+    morningLight: { kind: 'emissive', color: '#fff3df', luminance: 9, daylight: true },
     floorboards: {
         kind: 'standard',
         ...textures.floorboards,
