@@ -13,6 +13,7 @@ the save, physics, doors and unease.
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
+| `skyLanes.ts` | Where the two lanes over the clouds run, cross from room to room and join, and how high they lie |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
@@ -197,6 +198,14 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     now and then (`bridgeOdds`), and hardly any comes to a dead end. No blind way hangs off them.
   - They hang `altitude` metres over their own level. Where they meet open land, a room stands on it at the foot
     of the sky, level with the ground, and climbs `lift` metres in one go to a single room beyond (`isAscent`).
+- **Lanes over the clouds.** From edition 13 on, those lines are two lanes far apart (`skyLanes.ts`), so nobody has to
+  choose between five bridges side by side:
+  - Each lane follows the band's middle line a set way to one side (`apart`), and a room opens wherever a lane crosses its
+    border (`skyCrossing`). So a lane never comes to a dead end by itself, and runs smoothly at any angle to the grid.
+  - A bridge joins the two every `bridgeEvery` rooms. Every other room is open air, never walked (`isOpenAir`).
+  - Both lanes keep one level for `levelFor` rooms, then step together (`laneLevel`). A move of the floors ahead lifts a
+    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two.
+  - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach

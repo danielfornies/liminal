@@ -67,8 +67,11 @@ type JourneyShape = {
     stepLength: number;
     /** Whether the families of the stretches ahead are chosen as the dream is walked (`dreamtJourney.ts`). */
     asWalked?: true;
-    /** Whether the ways over the clouds run on in lines that never come to a dead end (`skyLines.ts`). */
-    skyLines?: true;
+    /**
+     * Whether the ways over the clouds run on in long lines, every room there on one (`rooms`, see `skyLines.ts`), or
+     * along two lanes far apart with open air between them (`lanes`, see `skyLanes.ts`).
+     */
+    skyLines?: 'rooms' | 'lanes';
     /** Whether the fairs have halls standing in them (`precincts.ts`). */
     fairHalls?: boolean;
     /** Whether factories stand in the burning yards, and yards open up in the works (`precincts.ts`). */
@@ -187,7 +190,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         start: roundTheBedroom,
         blindWays: deepBlindWays,
     },
@@ -198,7 +201,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -209,7 +212,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         kindredBands: true,
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
@@ -221,7 +224,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         kindredBands: true,
         hallways: true,
         start: aheadOfTheBedroom,
@@ -234,7 +237,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         kindredBands: true,
         hallways: true,
         fairHalls: true,
@@ -248,7 +251,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         kindredBands: true,
         hallways: true,
         fairHalls: true,
@@ -263,7 +266,7 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
         kindredBands: true,
         hallways: true,
         fairHalls: true,
@@ -278,7 +281,23 @@ export const journeyEditions = {
         blend: 2.5,
         stepLength: 12,
         asWalked: true,
-        skyLines: true,
+        skyLines: 'rooms',
+        kindredBands: true,
+        hallways: true,
+        fairHalls: true,
+        factories: true,
+        coast: 'deep',
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the twelfth, the ways over the clouds two lanes far apart, straight on along the walk. */
+    13: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
         kindredBands: true,
         hallways: true,
         fairHalls: true,
@@ -291,10 +310,10 @@ export const journeyEditions = {
 
 export type JourneyEdition = keyof typeof journeyEditions;
 
-/** Whether the ways over the clouds run on in lines in worlds planned by `edition`. */
-export const laysSkyLines = (edition: JourneyEdition): boolean => {
+/** How the ways over the clouds run on in worlds planned by `edition`, or undefined where they run any way. */
+export const skyLinesOf = (edition: JourneyEdition): 'rooms' | 'lanes' | undefined => {
     const shape: JourneyShape = journeyEditions[edition];
-    return shape.skyLines === true;
+    return shape.skyLines;
 };
 
 /** Whether the dead ends of worlds planned by `edition` end in the rooms built to be strange. */
@@ -334,7 +353,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 12;
+export const latestJourney: JourneyEdition = 13;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -839,6 +858,23 @@ export const isDeadEndEntrance = (seed: number, key: string): boolean => journey
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
 export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/**
+ * How far along the band a point lies and how far to the right of its middle line, both in chunks, looking the way
+ * the walk goes.
+ */
+export const bandPointAt = (seed: number, { x, z }: { x: number; z: number }): { along: number; across: number } => {
+    const nearest = nearestSample(journeyPlan(seed).spine, x, z);
+    const [dx, dz] = [x - nearest.x, z - nearest.z];
+    const [tx, tz] = nearest.tangent;
+    return { along: nearest.along + dx * tx + dz * tz, across: dz * tx - dx * tz };
+};
+
+/** The point of the band's middle line `along` it, in chunks, at its end past either end of it. */
+export const middleAt = (seed: number, along: number): { x: number; z: number } => {
+    const { spine } = journeyPlan(seed);
+    return spine[clamp(Math.round(along / spineStep), 0, spine.length - 1)];
+};
 
 /** The way the band runs at a point, in chunks: the walk's way on there, on the floor plane. */
 export const headingAt = (seed: number, point: { x: number; z: number }): Vec2 =>

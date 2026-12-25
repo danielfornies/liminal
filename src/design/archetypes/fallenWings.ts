@@ -85,7 +85,7 @@ const wing = (context: ChunkContext, centre: Vec2, radius: number, facing: numbe
 const fallenWings: Archetype = {
     zone: 'fallenSky',
     label: 'What fell here',
-    weight: 2.2,
+    weight: 0,
     holdsOddities: false,
     build: (context) => {
         const { random } = context;

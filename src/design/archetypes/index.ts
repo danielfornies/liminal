@@ -450,7 +450,7 @@ export const climbsIn = (id: ArchetypeId, zone: ZoneId): boolean =>
 export const descenderWeights = (zone: ZoneId): ({ id: ArchetypeId } & Descender)[] =>
     ownArchetypes(zone).flatMap((id) => {
         const { descender } = archetypes[id];
-        return descender ? [{ id, ...descender }] : [];
+        return descender?.weight ? [{ id, ...descender }] : [];
     });
 
 /** The rooms of `zone` with their front on the sea, for where it meets a beach. */

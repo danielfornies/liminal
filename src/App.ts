@@ -1408,7 +1408,7 @@ export class App {
         const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
-        this.fireballs.update(deltaSeconds, focus, this.layout.exit);
+        this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);

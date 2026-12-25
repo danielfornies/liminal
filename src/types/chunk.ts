@@ -22,13 +22,24 @@ import type {
 } from './world';
 import type { ZoneDefinition } from './zones';
 
+/** Where a way over the clouds crosses the border between two rooms, in metres from its lower end, and the way it runs there. */
+export type SkyCrossing = { along: number; heading: Vec2 };
+
 /**
  * One side of a chunk as its builder sees it: what the edge is and what lies beyond. Heights are in the
  * chunk's own frame, metres above its floor plane: `rise` is how far the neighbour's floor plane stands
  * above this one (negative below), and `level` is where you walk through the opening, if there is one.
  * Between two built floors the opening is at the higher of them; the lower chunk climbs to it.
  */
-export type ChunkEdge = { key: string; shape: EdgeShape; neighbor: ChunkRecord; rise: number; level: number };
+export type ChunkEdge = {
+    key: string;
+    shape: EdgeShape;
+    neighbor: ChunkRecord;
+    rise: number;
+    level: number;
+    /** Where the way over the clouds crosses it, in the worlds that lay those in lanes. */
+    crossing?: SkyCrossing;
+};
 
 /**
  * Where open ground must meet a built floor: a stretch of chunk border, in world metres, along which the

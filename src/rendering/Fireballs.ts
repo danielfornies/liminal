@@ -25,30 +25,35 @@ import {
 import { InstancedMesh, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { dampFactor } from '../shared/math';
+import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { skyAir } from './skyAir';
 
 /** How the fire comes down out of the blood-red aurora. Metres are those of the sky, far past anything drawn. */
 export const fireballConfig = {
-    count: 34,
+    count: 150,
     /** How long one takes from the aurora to the horizon, at the least and the most. */
     seconds: [75, 130],
     /** Where one starts and ends along the way to the exit, from behind the eye to beyond the clouds. */
-    ahead: [-1300, 5600],
+    ahead: [4200, 13000],
     /** How far to either side of that way they pass. */
-    aside: 2600,
+    aside: 7000,
     /** How high the aurora lets them go, and how far under the eye they end. */
-    heights: [1000, 1900],
-    sinks: 420,
+    heights: [2300, 4200],
+    sinks: 500,
     /** How wide the fire round one is, and how much of its flight its tail is long. */
-    size: [42, 135],
-    tail: 0.18,
+    size: [34, 105],
+    tail: 0.13,
     /** Pieces each tail is drawn in, so that it bends along the way it came. */
-    bends: 14,
+    bends: 7,
     /** How quickly they come round when the exit turns out to be elsewhere, a second. */
     veer: 0.04,
+    /**
+     * How long someone walks under the aurora before the first is let go, how long after that until all of them fall,
+     * and how many times sooner than they gathered they are gone once it is left behind, in seconds.
+     */
+    gathers: { after: 50, over: 170, leaves: 4 },
     /** Metres from the eye they are drawn at: inside the far plane, behind everything solid. */
     drawnAt: 130,
 } as const;
@@ -77,6 +82,10 @@ export class Fireballs {
     /** The way to the exit over the floor plane, a unit vector. */
     private readonly way = uniform(new Vector2(0, -1));
     private aimed = false;
+    /** How long someone has walked under the aurora. */
+    private under = 0;
+    /** The share of them falling, from 0 to 1. */
+    private readonly falling = uniform(0);
 
     constructor(
         scene: Scene,
@@ -102,10 +111,16 @@ export class Fireballs {
         scene.add(this.mesh);
     }
 
-    /** Aims them from the eye at world point `[x, z]` to the exit's chunk, if there is one. */
-    update(deltaSeconds: number, [x, z]: Vec2, exit: ChunkCoordinates | undefined): void {
+    /**
+     * Lets more of them go the longer someone walks under such an aurora (`isUnder`), and aims them from the eye at world
+     * point `[x, z]` to the exit's chunk, if there is one.
+     */
+    update(deltaSeconds: number, [x, z]: Vec2, isUnder: boolean, exit: ChunkCoordinates | undefined): void {
+        const { after, over, leaves } = fireballConfig.gathers;
+        this.under = clamp(this.under + deltaSeconds * (isUnder ? 1 : -leaves), 0, after + over);
+        this.falling.value = Math.max(0, this.under - after) / over;
         // Such an aurora only ever burns over a sea of cloud.
-        this.mesh.visible = this.shared.u_cloudSeaNear.value > 0;
+        this.mesh.visible = this.falling.value > 0 && this.shared.u_cloudSeaNear.value > 0;
         if (!exit) return;
 
         const { chunkSize } = worldConfig;
@@ -144,7 +159,11 @@ export class Fireballs {
             const high = mix(top, -sinks, pow(share, 1.7));
             return vec3(way.x.mul(along).sub(way.y.mul(off)), high, way.y.mul(along).add(way.x.mul(off)));
         };
-        const strength = skyAir(shared, cameraPosition.xz, 4).r;
+        // They set out one after another, so the sky fills slowly.
+        const order = index.add(0.5).div(count);
+        const strength = skyAir(shared, cameraPosition.xz, 4).r.mul(
+            smoothstep(order.mul(0.95), order.mul(0.95).add(0.05), this.falling),
+        );
         const corner = attribute<'vec3'>('position', 'vec3');
         /** Of the whole fireball: how long its tail is in widths of its fire, how wide that is as drawn, and how far it has kindled. */
         const measures = Fn(() => {

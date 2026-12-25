@@ -419,15 +419,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
 - **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and railed ways of
   glass and white stone cross the air very high over the land. **There are no right angles and no mazes**: a
-  way runs long and straight, or sweeps in a long curve, from opening to opening, and the rooms join in long
-  lines (`design/skyLines.ts`, see `design/AGENTS.md` § The journey).
+  way runs long and straight, or sweeps in a long curve, from opening to opening, along one of two lanes about 45 m
+  apart (`design/skyLanes.ts`, see `design/AGENTS.md` § The journey). Most rooms hold no way at all and are open air
+  (`openSky`), with nothing in them. **Leave them empty**: the emptiness is what makes the bridges look high.
+  - **The bridge is the variety** (`construction/elements/skyBridges.ts`). One kind carries the ways for a stretch of
+    five rooms or so (`bridgeOf`). In heaven it is an arcade, a suspension bridge, a pointed nave with no walls, a bare
+    deck on a deep keel, or a colonnade. Over hell on earth it is a ribcage, black masts leaning away, a basalt
+    viaduct, a knife of a keel, or a nave with its ribs broken. All of it stands outside the rails, under the deck or
+    well overhead. A new kind crosses each border at one height, and says whether its deck is of glass and how it is railed.
+  - Where a lane comes to a built place far below, it ends in a tower (`skyChute`, `stormChute`): slides fall round it to
+    the door, and a stair inside climbs back up.
   - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
     neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
     (`swing`), so a way runs on through many rooms as one long curve.
   - The ways are one distance field, and one slab is traced round it and railed along its sides
     (`traceField` in `construction/elements/sweep.ts`). A line of the field that lies exactly on the tracing
     grid breaks the outline, so keep cuts off it.
-  - Most ways are paved in glossy glass (`glass.odds`), in panes with gilt joints (`addPaneJoints`). Its colour
+  - Where its bridge is glazed, a way is paved in glossy glass, in panes with gilt joints (`addPaneJoints`). Its colour
     holds for a stretch of rooms (`glassTints`): clear, rose, amber or violet, and ruby or smoke in hell on earth.
   - **They are climbed to from the ground in one great climb** at the foot of the sky (`skyFoot`), wherever a
     room over the clouds lies beside open land. The hill carries on under it (`standsOnLand`), and in the
@@ -442,14 +450,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains below
     are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
-  - **The rails and the air are dreamt** (`dreamRound`), on a stream of its own. Along a stretch of rail hang
-    melted clocks, gripping hands, owls, eyes, candles or keepsakes (`props/railDreams.ts`). Once in a long
-    while something drifts out of reach in the air: a whale, a shoal, jellyfish, a door of light, a swing, rows of
-    chairs, an upside-down house (`props/adriftDreams.ts`). Neither can be touched (`ChunkContext.outOfReach`).
+  - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
+    swims by in the open air (`swimsBy`, `props/adriftDreams.ts`).
   - **Things that float stay rare over the clouds and in the flower hills**: too many and heaven looks cheap. The rooms
     built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.3 or 0.4, and the
     `floatingThing` oddity never comes there. Give these places wonders that stand on something.
-  - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench. The
+  - The cloud walk is the plain way, now and then with a bench on its terrace. The
     stair into the sky climbs to its raised openings, and is built only where there is one.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
@@ -460,11 +466,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
     stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
     (`fallenGate`), with no rainbow. Where a way meets a place it cannot open onto, the wall is a black cliff.
-  - Its rails and air are dreamt darker: more hands and eyes, cages on chains, falling figures, people turned
-    away, claws and ribs.
-  - Its lamps and gates burn the red of blood (`skyGlows`, `bloodGlow`). Over it hangs a blood-red aurora
-    (`Atmosphere.aurora`), and a storm is nearly always rolling in the cloud below, flashing through the sea
-    of cloud, its thunder coming from under your feet.
+  - **The aurora is its only light.** No lamp burns there, and the light on the ways is the aurora's red
+    (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
+    the sea of cloud, its thunder coming from under your feet. Balls of fire fall far off, only once somebody has walked
+    there for a while (`rendering/Fireballs.ts`).
   - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): straight slides, their
     rims lit red, fall side after side round a hollow black tower, from 13.5 m to 90 m into the earth, to a
     floor at the door to hell. A stair winds up inside the tower, so the way back is on foot.
@@ -940,8 +945,8 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   - **Swings from nowhere** (`skySwings.ts`): swings hung from a height you cannot see, over a terrace in the sky.
   - **The weighing** (`greatScales.ts`): scales as tall as the hall, a lit house in one pan and a feather in the other.
   - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under a ring of iron ribs in the winter garden.
-  - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. They keep to its
-    corners, where no way leaves it.
+  - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. It weighs 0, for
+    worlds that hold one already: spikes by a way read as litter in the way.
   - **The hill of candles** (`waxHill.ts`): one skin of wax over a height worked out point by point (`waxAt`), people sunk in
     it and two hundred candles on it. Three lights standing off it do for all the flames.
   - **The veiled procession** (`veiledProcession.ts`): hooded mourners (`props/mourners.ts`) in two files to an open tomb,
@@ -953,7 +958,7 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   - **The ladder to the moon** (`nearMoon.ts`): a moon as big as a house over a corner of a sky terrace, the same craters every
     night, and a lit window where the ladder ends.
   - **The broken halo** (`brokenHalo.ts`): a ring of gold with rays, in four pieces, turning over a terrace of the fallen sky. It
-    dips lowest over a corner, where no way leaves.
+    weighs 0 too.
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.

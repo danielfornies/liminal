@@ -368,6 +368,7 @@ levels:
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
   Its walls stop a body in short stretches, so a way may cross over or under a long slide.
+- `skyBridges.ts`: the kinds of bridge that carry the ways over the clouds, fair and fallen, each with its deck and rails.
 - `roundTower.ts`: a round tower with a stair winding up against the inside of its wall, from a doorway at its
   foot to a gap at its head where a bridge leaves it, tall windows between its piers.
 - `rotunda.ts`: round rooms, or polygons of `sides` faces, with gaps facing the chunk's openings, and domes with an oculus.

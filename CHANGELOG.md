@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 16:00
+
+We have cleared the sky. There was far too much in it.
+
+- There are two ways over the clouds now, a long way apart. Between them there is nothing.
+- The bridges are new. Every so often you will find yourself on another one.
+- One of them has ribs. It is not breathing. We checked.
+- The lamps have been taken down in the red sky. You will see perfectly well by the other thing.
+- For the first minute nothing falls. Then, very far away, it starts.
+- When a way over the clouds ends above a cathedral, take the slide.
+- These are for new dreams. If you are in one already, its sky stays where you left it.
+
 ## 25 December 2026
 
 The sun has been asked to keep moving. It used to stop when it thought you were not looking.

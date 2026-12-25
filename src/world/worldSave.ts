@@ -47,7 +47,12 @@ import {
 } from '../types/world';
 
 /** A step in the height of the band's built floors, from a point along it on (see `WorldSave.rises`). */
-export type Rise = { along: number; by: number };
+export type Rise = {
+    along: number;
+    by: number;
+    /** Where the stretch over the clouds it lifts begins, if it lifts one: the whole of it moves at once. */
+    aloft?: number;
+};
 
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
 export type WorldSave = {
@@ -362,7 +367,10 @@ const parseRises = (value: unknown): Rise[] | undefined => {
 
               const along = finiteOrUndefined(rise.along);
               const by = finiteOrUndefined(rise.by);
-              return along === undefined || by === undefined ? [] : [{ along, by }];
+              const aloft = finiteOrUndefined(rise.aloft);
+              if (along === undefined || by === undefined) return [];
+
+              return [{ along, by, ...(aloft === undefined ? {} : { aloft }) }];
           })
         : [];
     return rises.length ? rises : undefined;

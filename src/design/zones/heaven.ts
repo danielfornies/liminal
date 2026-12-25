@@ -92,9 +92,10 @@ export const heavenZones = {
         atmosphere: {
             fog: { color: '#1e0507', densityPerMeter: 0.0024 },
             sky: { zenithColor: '#050102', stars: 0.4, clouds: 0.08 },
-            hemisphere: { skyColor: '#4a1214', groundColor: '#120304', intensity: 0.06 },
-            sun: { intensity: 0.15, color: '#ff4a30' },
-            environment: { intensity: 0.08 },
+            // Nothing lights the ways but the aurora over them.
+            hemisphere: { skyColor: '#ff5a58', groundColor: '#2a0814', intensity: 0.42 },
+            sun: { intensity: 0.3, color: '#ff4038' },
+            environment: { intensity: 0.2 },
             exposure: 0.75,
             darkness: 0.75,
             reflection: { intensity: 0.35 },

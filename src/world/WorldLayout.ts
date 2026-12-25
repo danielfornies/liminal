@@ -48,10 +48,10 @@ import {
     journeyPlan,
     latestJourney,
     laysHallways,
-    laysSkyLines,
     nextStretch,
     placeOf,
     seaProfileOf,
+    skyLinesOf,
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
@@ -62,6 +62,7 @@ import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { finishOfShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
+import { alongTheWay, laneChutes, laneLevel, openSkies, skyCrossing } from '../design/skyLanes';
 import { bridgesLines, isSkyway, skyFeet, skyLineConfig, skyWaysFrom } from '../design/skyLines';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -282,6 +283,8 @@ export class WorldLayout {
      * Whether each chunk asked about is open ground on the band, by key: built floors near it step towards
      * it. Only an edit of a chunk's zone changes it, which forgets it all.
      */
+    /** How far along the band each stretch over the clouds begins, by the key of each room of it. */
+    private readonly skyStarts = new Map<string, number>();
     private readonly landOnBand = new Map<string, boolean>();
     /** Where the sea lies, once asked for; null where the world has none. */
     private laidCoast?: Coast | null;
@@ -643,12 +646,15 @@ export class WorldLayout {
             const key = edgeKey(coordinates, side);
             const neighbor = neighborOf(coordinates, side);
             const crossing = this.crossing(coordinates, neighbor);
+            const isAloft = [coordinates, neighbor].some((chunk) => isSkyway(this.zoneOf(chunk)));
+            const lane = this.laned && isAloft ? skyCrossing(this.seed, coordinates, neighbor) : undefined;
             return {
                 key,
                 shape: this.edge(key),
                 neighbor: this.chunk(neighbor),
                 rise: this.elevation(neighbor) - elevation,
                 level: crossing ? crossing.level - elevation : 0,
+                ...(lane ? { crossing: lane } : {}),
             };
         });
     }
@@ -919,6 +925,8 @@ export class WorldLayout {
      * floors cannot meet: different levels, unless the lower room climbs and the rise is not too great.
      */
     crossing(a: ChunkCoordinates, b: ChunkCoordinates): Crossing | undefined {
+        if (this.isOpenAir(a, b)) return undefined;
+
         const [landA, landB] = [isLand(this.zoneOf(a)), isLand(this.zoneOf(b))];
         const [from, to] = edgeSegment(a, b);
         if (landA && landB) {
@@ -949,10 +957,10 @@ export class WorldLayout {
         const [low, high] = levelA < levelB ? [a, b] : [b, a];
         const feet = [a, b].filter((chunk) => this.isFoot(chunk));
         // Rooms at the foot of the sky at two heights do not meet: each has its own great climb to make.
-        if (feet.length === 2) return undefined;
+        if (feet.length === 2 && !this.laned) return undefined;
         const [foot] = feet;
         const beyond = foot === a ? b : a;
-        const ascends = !!foot && isSkyway(this.zoneOf(beyond));
+        const ascends = feet.length === 1 && isSkyway(this.zoneOf(beyond));
         if (foot && ascends && !this.isAscent(foot, beyond)) return undefined;
         const climbed = Math.abs(levelA - levelB) <= (ascends ? skyLineConfig.ascent : maximumRise) && this.climbs(low);
         // A room already built to climb keeps its stair; otherwise a shaft above that descends to it wins.
@@ -985,6 +993,8 @@ export class WorldLayout {
             const neighbor = neighborOf(coordinates, side);
             const zone = this.zoneOf(neighbor);
             if (this.sealed(edgeKey(coordinates, side)) || isLand(zone) || (into && !into.includes(zone))) return false;
+            if (isSkyway(zone) || this.isOpenAir(coordinates, neighbor)) return false;
+
             const drop = elevation - this.elevation(neighbor);
             return drop > least - 0.05 && drop < most + 0.05;
         });
@@ -1943,6 +1953,7 @@ export class WorldLayout {
                 if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
                 const key = edgeKey(chunk, side);
                 if (this.sealed(key) || this.isCommitted(to) || isLand(this.zoneOf(to))) continue;
+                if (this.isOpenAir(chunk, to)) continue;
                 if (!allows(chunk, to, place.along)) continue;
 
                 best = { key, from: chunk, to, along: place.along };
@@ -1983,10 +1994,15 @@ export class WorldLayout {
         const by = this.levelMeeting(cliff.from, cliff.to) - this.elevation(cliff.to);
         if (Math.abs(by) < 0.05) return undefined;
 
-        this.save.rises = [...(this.save.rises ?? []), { along: cliff.along, by }];
+        const aloft = this.laned && isSkyway(this.zoneOf(cliff.to)) ? this.skyFrom(cliff.to) : undefined;
+        this.save.rises = [
+            ...(this.save.rises ?? []),
+            { along: cliff.along, by, ...(aloft === undefined ? {} : { aloft }) },
+        ];
         this.forgetGround();
-        this.forgetFrom(cliff.along);
-        return cliff.along;
+        const from = Math.min(cliff.along, aloft ?? cliff.along);
+        this.forgetFrom(from);
+        return from;
     }
 
     /**
@@ -2347,13 +2363,20 @@ export class WorldLayout {
         const strangeness = chunkStrangeness(this.seed, coordinates);
         const plausible = plausibleOdds(archetypeWeights(zone), strangeness);
         // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
-        const rooms = deadEnd ? plausible : quarterOdds(this.seed, coordinates, zone, plausible, mood);
+        const kept = deadEnd ? plausible : quarterOdds(this.seed, coordinates, zone, plausible, mood);
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
-        if (this.landAtFoot(coordinates, zone).length)
-            return { [skyFeet[zone === 'fallenSky' ? 'fallenSky' : 'skyway']]: 1 };
+        const sky = zone === 'fallenSky' ? 'fallenSky' : 'skyway';
+        if (this.landAtFoot(coordinates, zone).length) return { [skyFeet[sky]]: 1 };
+        const lanes = this.laned && isSkyway(zone) && !deadEnd ? this.laneSidesOf(coordinates) : undefined;
+        if (lanes && !lanes.length) return { [openSkies[sky]]: 1 };
+        // A lane is plain nearly everywhere, whichever quarter its wing keeps to.
+        const rooms = lanes && lanes.length <= 2 ? alongTheWay(plausible) : kept;
         if (!below) {
+            const { descender: chute } = archetypes[laneChutes[sky]];
+            if (lanes && chute && this.sideDropping(coordinates, elevation, chute)) return { [laneChutes[sky]]: 1 };
+
             const descending = isLand(zone)
                 ? []
                 : descenderWeights(zone).filter((descender) => this.sideDropping(coordinates, elevation, descender));
@@ -2374,7 +2397,7 @@ export class WorldLayout {
                 { strangeness, mood },
             );
         }
-        if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
+        if (lanes || hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);
 
         const climbing = typedEntries(rooms).filter(([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone));
@@ -2429,7 +2452,7 @@ export class WorldLayout {
         const place = plan && placeOf(plan, coordinates);
         if (!place || place.deadEnd !== undefined) return level;
 
-        if (isSkyway(zone) && laysSkyLines(this.journeyEdition)) return this.skyLevel(plan, coordinates, zone, level);
+        if (isSkyway(zone) && skyLinesOf(this.journeyEdition)) return this.skyLevel(plan, coordinates, zone, level);
 
         const { maximumRise, groundReach, storey } = elevationConfig;
         const window = (ground: number, slack: number): [number, number] => [
@@ -2469,6 +2492,7 @@ export class WorldLayout {
         const grounds = this.landAtFoot(coordinates, zone);
         if (grounds.length)
             return Math.round(grounds.reduce((sum, ground) => sum + ground, 0) / grounds.length / storey) * storey;
+        if (this.laned) return this.laneLevelOf(plan, coordinates);
 
         const { least, most, lower, higher } = skyLineConfig.lift;
         let [lowest, highest] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
@@ -2487,13 +2511,29 @@ export class WorldLayout {
         return raised > highest ? Math.floor(highest / storey) * storey : raised;
     }
 
+    /** The level of a room on a lane: the lanes' own, brought within one climb of the ground at the foot of the sky beside it. */
+    private laneLevelOf(plan: JourneyPlan, coordinates: ChunkCoordinates): number {
+        const { storey } = elevationConfig;
+        const own = laneLevel(this.seed, placeOf(plan, coordinates)?.along ?? 0) + this.riseAt(coordinates);
+        const grounds = sides
+            .map((side) => neighborOf(coordinates, side))
+            .flatMap((beside) => (this.onBand(beside) ? this.landAtFoot(beside, this.zoneOf(beside)) : []));
+        if (!grounds.length) return own;
+
+        const { ascent } = skyLineConfig;
+        const { least } = skyLineConfig.lift;
+        const [lowest, highest] = [Math.max(...grounds) + least, Math.min(...grounds) + ascent];
+        const raised = own < lowest ? Math.ceil(lowest / storey) * storey : own;
+        return raised > highest ? Math.floor(highest / storey) * storey : raised;
+    }
+
     /**
      * The height of the open ground along each side of a room over the clouds that it could open onto, on the
      * band: the ground the room stands on, at the foot of the sky. None for any other room.
      */
     private landAtFoot(coordinates: ChunkCoordinates, zone: ZoneId): number[] {
         const plan = this.journey;
-        if (!plan || !isSkyway(zone) || !laysSkyLines(this.journeyEdition) || !this.onBand(coordinates)) return [];
+        if (!plan || !isSkyway(zone) || !skyLinesOf(this.journeyEdition) || !this.onBand(coordinates)) return [];
 
         return sides.flatMap((side) => {
             const neighbor = neighborOf(coordinates, side);
@@ -2514,9 +2554,30 @@ export class WorldLayout {
         const along = ({ x, z }: ChunkCoordinates) => Math.abs((x - foot.x) * hx + (z - foot.z) * hz);
         const waysOut = (chunk: ChunkCoordinates) => Math.min(this.skyRoomsBeside(chunk).length, 3);
         const [best] = this.skyRoomsBeside(foot)
-            .filter((neighbor) => !this.isFoot(neighbor))
+            .filter((neighbor) => !this.isFoot(neighbor) && (!this.laned || skyCrossing(this.seed, foot, neighbor)))
             .sort((p, q) => waysOut(p) - waysOut(q) || along(q) - along(p));
         return !!best && best.x === beyond.x && best.z === beyond.z;
+    }
+
+    /** Whether the ways over the clouds are lanes with open air between them (`design/skyLanes.ts`). */
+    private get laned(): boolean {
+        return skyLinesOf(this.journeyEdition) === 'lanes' && this.journey !== undefined;
+    }
+
+    /** Whether only air lies between two rooms of the band, one of them over the clouds, as no lane crosses there. */
+    private isOpenAir(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
+        if (!this.laned || ![a, b].some((chunk) => isSkyway(this.zoneOf(chunk)))) return false;
+        if (![a, b].every((chunk) => this.onBand(chunk)) || [a, b].some((chunk) => this.isExit(chunk))) return false;
+
+        return skyCrossing(this.seed, a, b) === undefined;
+    }
+
+    /** The sides a lane or a bridge between the lanes crosses a room over the clouds by. */
+    private laneSidesOf(coordinates: ChunkCoordinates): Side[] {
+        return sides.filter((side) => {
+            const neighbor = neighborOf(coordinates, side);
+            return this.onBand(neighbor) && skyCrossing(this.seed, coordinates, neighbor) !== undefined;
+        });
     }
 
     /** Whether a room over the clouds stands on the land, at the foot of the sky. */
@@ -2541,12 +2602,39 @@ export class WorldLayout {
         const place = placeOf(plan, coordinates);
         if (!place || place.deadEnd !== undefined) return 0;
 
+        if (this.laned && isSkyway(this.zoneOf(coordinates))) {
+            const from = this.skyFrom(coordinates);
+            return rises.reduce((sum, rise) => (from >= (rise.aloft ?? rise.along) ? sum + rise.by : sum), 0);
+        }
         return rises.reduce((sum, rise) => (place.along >= rise.along ? sum + rise.by : sum), 0);
+    }
+
+    /**
+     * How far along the band the stretch of rooms over the clouds that holds a room begins. Lanes keep one height the
+     * whole of it, so a move of the floors lifts all of it or none.
+     */
+    private skyFrom(coordinates: ChunkCoordinates): number {
+        const known = this.skyStarts.get(chunkKey(coordinates));
+        if (known !== undefined) return known;
+
+        const stretch = [coordinates];
+        const seen = new Set([chunkKey(coordinates)]);
+        for (const room of stretch)
+            for (const beside of this.skyRoomsBeside(room)) {
+                if (seen.has(chunkKey(beside))) continue;
+                seen.add(chunkKey(beside));
+                stretch.push(beside);
+            }
+        const plan = this.journey;
+        const from = Math.min(...stretch.map((room) => (plan && placeOf(plan, room)?.along) ?? 0));
+        for (const key of seen) this.skyStarts.set(key, from);
+        return from;
     }
 
     /** Forgets what was worked out about the lie of the land, once zones or floors changed. */
     private forgetGround(): void {
         this.landOnBand.clear();
+        this.skyStarts.clear();
         this.seaLevels.clear();
         this.wildness.clear();
         this.shoresBy.clear();
@@ -2633,6 +2721,7 @@ export class WorldLayout {
         return sides.some((side) => {
             const neighbor = neighborOf(coordinates, side);
             if (this.sealed(edgeKey(coordinates, side))) return false;
+            if (this.laned && isSkyway(zone) && !skyCrossing(this.seed, coordinates, neighbor)) return false;
             if (backOntoBlock(this.seed, [zone, this.zoneOf(neighbor)], [coordinates, neighbor])) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
@@ -2679,9 +2768,8 @@ export class WorldLayout {
         // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
         // stair leads somewhere. Nor does a dead end wall itself off halfway; and on the band, walls across
         // the way on are rarer, so there are many ways forward.
-        const opens = typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
         const rules =
-            (crossing.raised || inDeadEnd) && opens
+            (crossing.raised || inDeadEnd) && this.mayOpen(a, b)
                 ? { ...odds, wall: 0 }
                 : onTheWay
                   ? { ...odds, wall: (odds.wall ?? 0) * journeyConfig.forwardWalls }
@@ -2700,7 +2788,7 @@ export class WorldLayout {
      * where either room chose it, a bridge joins two lines, or the exit stands beyond it. Undefined for any other edge.
      */
     private skyLine(key: string, crossing: Crossing): boolean | undefined {
-        if (!laysSkyLines(this.journeyEdition)) return undefined;
+        if (!skyLinesOf(this.journeyEdition)) return undefined;
 
         const chunks = chunksOfEdge(key);
         const aloft = chunks.filter((chunk) => isSkyway(this.zoneOf(chunk)));
@@ -2708,6 +2796,7 @@ export class WorldLayout {
         if (this.journey?.entrances.has(key) && aloft.some((chunk) => this.onBand(chunk))) return false;
         if (!aloft.length || chunks.some((chunk) => this.journey && !this.onBand(chunk))) return undefined;
         if (chunks.some((chunk) => this.isExit(chunk))) return true;
+        if (this.laned) return this.mayOpen(...chunks) && skyCrossing(this.seed, ...chunks) !== undefined;
         if (aloft.length === 2 && !crossing.raised && bridgesLines(this.seed, key)) return true;
 
         return aloft.some((chunk) => this.skyWaysOf(chunk).some((side) => edgeKey(chunk, side) === key));
@@ -2721,9 +2810,7 @@ export class WorldLayout {
             if (this.sealed(edgeKey(coordinates, side))) return [];
 
             const crossing = this.crossing(coordinates, neighbor);
-            const odds = this.edgeOdds(this.zoneOf(coordinates), this.zoneOf(neighbor), [coordinates, neighbor]);
-            const opens = typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
-            if (!crossing || !opens) return [];
+            if (!crossing || !this.mayOpen(coordinates, neighbor)) return [];
 
             return [{ side, rise: this.elevation(neighbor) - this.elevation(coordinates) }];
         });

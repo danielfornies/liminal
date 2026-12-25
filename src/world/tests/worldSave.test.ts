@@ -245,7 +245,10 @@ describe('worldSave', () => {
     });
 
     test('keeps where planning the journey moved the floors ahead, less anything but numbers', () => {
-        const rises = [{ along: 88, by: -36 }];
+        const rises = [
+            { along: 88, by: -36 },
+            { along: 120, by: 9, aloft: 116 },
+        ];
         expect(parseSave(JSON.parse(JSON.stringify({ ...emptySave(), rises }))).rises).toEqual(rises);
         expect(parseSave({ ...emptySave(), rises: [{ along: 'far', by: 9 }] }).rises).toBeUndefined();
     });
