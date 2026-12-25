@@ -13,8 +13,18 @@ type WeatherOdds = Partial<Record<WeatherState, number>>;
  */
 export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number };
 
-/** A spell of weather: what it is, and the turn of the wind's heading it brings. */
-type Spell = { state: WeatherState; veer: number };
+/** A spell of weather: what it is, the turn of the wind's heading it brings, and how `thick` its haze lies, 1 as usual. */
+type Spell = { state: WeatherState; veer: number; thick: number };
+
+/** What the weather of a spell does, its fog as thick as this one's. */
+const traitsOf = ({ state, thick }: Spell): WeatherTraits => {
+    const traits = weatherConfig.states[state];
+    return {
+        ...traits,
+        hazeFloor: traits.hazeFloor * thick,
+        groundMist: Math.min(1, traits.groundMist * thick),
+    };
+};
 
 const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): WeatherTraits => {
     const mix = (key: Exclude<keyof WeatherTraits, 'hazeTint' | 'strikeMeters'>) => lerp(from[key], to[key], t);
@@ -33,10 +43,12 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
         wind: mix('wind'),
         gustiness: mix('gustiness'),
         banks: mix('banks'),
+        walls: mix('walls'),
         dust: mix('dust'),
         rain: mix('rain'),
         snow: mix('snow'),
         aurora: mix('aurora'),
+        thunderheads: mix('thunderheads'),
         strikesPerMinute: mix('strikesPerMinute'),
         strikeMeters: [lerp(strikeFrom[0], strikeTo[0], t), lerp(strikeFrom[1], strikeTo[1], t)],
     };
@@ -49,8 +61,8 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
  * storm) ends the spell soon after. Nothing of it is saved.
  */
 export class WeatherSpells {
-    private from: Spell = { state: 'clear', veer: 0 };
-    private to: Spell = { state: 'clear', veer: 0 };
+    private from: Spell = { state: 'clear', veer: 0, thick: 1 };
+    private to: Spell = { state: 'clear', veer: 0, thick: 1 };
     /** How far the sky has turned from `from` to `to`, from 0 to 1. */
     private turned = 1;
     /** Seconds left of the spell, at the usual pace. */
@@ -65,7 +77,7 @@ export class WeatherSpells {
         private readonly random: SeededRandom,
         private readonly forced?: WeatherState,
     ) {
-        if (forced) this.from = this.to = { state: forced, veer: 0 };
+        if (forced) this.from = this.to = { state: forced, veer: 0, thick: 1 };
     }
 
     /** Follows the weather on by `deltaSeconds` over the player standing in `place`. */
@@ -73,10 +85,9 @@ export class WeatherSpells {
         if (!this.forced) this.follow(deltaSeconds, place);
 
         const t = smoothFraction(this.turned);
-        const { states } = weatherConfig;
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
-            traits: blendTraits(states[this.from.state], states[this.to.state], t),
+            traits: blendTraits(traitsOf(this.from), traitsOf(this.to), t),
             veer: lerp(this.from.veer, this.to.veer, t),
         };
     }
@@ -125,7 +136,8 @@ export class WeatherSpells {
 
     private draw(odds: WeatherOdds): Spell {
         const state = Object.values(odds).some((weight) => (weight ?? 0) > 0) ? this.random.weighted(odds) : 'clear';
-        return { state, veer: this.random.range(-weatherConfig.veer, weatherConfig.veer) };
+        const { veer, thickness } = weatherConfig;
+        return { state, veer: this.random.range(-veer, veer), thick: this.random.range(...thickness) };
     }
 
     private spellSeconds(): number {

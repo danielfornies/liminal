@@ -60,6 +60,7 @@ import {
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
+import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
 import { Fireballs } from './rendering/Fireballs';
@@ -320,6 +321,8 @@ export class App {
     private readonly fixtureLights: FixtureLights;
     private readonly spotLights: SpotLights;
     /** The wind, the showers, and what hangs in the air around the player. */
+    /** What every cloud marched through is made of. */
+    private readonly cloudNoise = new CloudNoise();
     private readonly weather: WeatherRig;
     /** Which weather is over the open air, and how it turns as the player walks. */
     private readonly weatherSpells: WeatherSpells;
@@ -487,7 +490,15 @@ export class App {
         this.ocean.shapes.onPassing = () => this.audio.groan();
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
-        this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles, [0, reflectiveLayer]);
+        this.weather = new WeatherRig(
+            this.scene,
+            this.shared,
+            weatherLayer,
+            preset.particles,
+            [0, reflectiveLayer],
+            this.renderer,
+            this.cloudNoise,
+        );
         this.weatherSpells = new WeatherSpells(new SeededRandom(hash(options.seed, 'weather')), options.weather);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
@@ -522,7 +533,7 @@ export class App {
             : undefined;
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, this.shared);
+        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, this.shared, this.cloudNoise);
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [
             this.post.scene,
             this.reflection.pass,
@@ -1501,6 +1512,7 @@ export class App {
             camera: this.camera,
             pixelHeight: this.renderer.domElement.height,
             windHere: this.atmosphere.wind,
+            open: this.atmosphere.open,
             sunBreaks: this.atmosphere.sunBreaks,
             snowNear: this.atmosphere.snow,
             sky,

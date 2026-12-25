@@ -1,9 +1,17 @@
 import { clamp, lerp, smoothstep } from '../../shared/math';
+import type { Vec2 } from '../../types/geometry';
 import type { WeatherTraits } from '../../types/weather';
+import type { StrikableCloud } from './Thunderheads';
 import type { WeatherAirState } from './weatherAir';
 
 /** A strike of lightning: how far off it fell, in metres, and the unit vector `[x, z]` towards it. */
-export type Strike = { meters: number; toward: [number, number] };
+export type Strike = { meters: number; toward: Vec2 };
+
+/**
+ * The bolt a strike shows as, if it shows as one: from where to where, in radians beside the way to the strike and above
+ * the horizon, how bright against the flash, how wide, and what tells its shape from every other.
+ */
+export type Bolt = { from: Vec2; to: Vec2; level: number; width: number; seed: number };
 
 export const lightningConfig = {
     /** Closer than the first, a strike lights everything open round the player; past the second, only the far sky. */
@@ -15,42 +23,106 @@ export const lightningConfig = {
     seconds: [0.2, 0.7],
     /** Seconds each flicker takes to fade. */
     fadeSeconds: 0.07,
+    /** The share of strikes seen as a bolt rather than as light in the cloud alone. */
+    bolts: 0.6,
+    /** The height of the cloud a strike falls from where no storm cloud stands, in metres. */
+    cloudMeters: 620,
+    /** How many of the strikes in a storm cloud reach the ground, the rest going about inside it. */
+    grounded: 0.45,
+    /** Strikes inside a storm cloud flicker more often, for longer. */
+    inside: { flickers: [4, 9], seconds: [0.6, 1.7] },
+    /** How much of the light of a strike in a storm cloud reaches the land under the eye, like a near one's. */
+    fromCloud: 0.1,
+    /** The width of a bolt a kilometre off, in radians, and the least and most there is. */
+    width: { kilometreOff: 0.0021, least: 0.0011, most: 0.005 },
 } as const;
 
 type Flicker = { at: number; level: number };
 
+const either = () => (Math.random() < 0.5 ? -1 : 1);
+const within = ([least, most]: readonly [number, number]) => lerp(least, most, Math.random());
+
+/** The bolt of a strike `meters` off, out of the low cloud to the ground. */
+const boltToGround = (meters: number): Pick<Bolt, 'from' | 'to'> => {
+    const top = Math.atan2(lightningConfig.cloudMeters, meters);
+    return { from: [either() * within([0.02, 0.35]) * top, top], to: [0, -0.01] };
+};
+
+/** The bolt of a strike in a storm cloud: down through it to the ground, or about inside it. */
+const boltInCloud = ({ base, top, halfWidth }: StrikableCloud, grounded: boolean): Pick<Bolt, 'from' | 'to'> => {
+    const start = lerp(base, top, within([0.35, 0.85]));
+    const from: Vec2 = [either() * within([0, 0.5]) * halfWidth, start];
+    if (grounded) return { from, to: [within([-0.4, 0.4]) * halfWidth, -0.01] };
+
+    return { from, to: [-from[0] + either() * within([0.6, 1.3]) * halfWidth, lerp(base, top, within([0.15, 1]))] };
+};
+
 /**
- * Lightning in a storm: strikes at the weather's rate, each a few flickers, near or far. A passing moment,
- * so it draws on `Math.random`.
+ * Lightning in a storm: strikes at the weather's rate, each a few flickers, near or far, some of them bolts. Where storm
+ * clouds stand over the land it goes through them. A passing moment, so it draws on `Math.random`.
  */
 export class Lightning {
     private flickers: Flicker[] = [];
-    private toward: [number, number] = [1, 0];
+    private toward: Vec2 = [1, 0];
     private near = 0;
+    private bolt: Bolt | undefined;
+    /** How high over the horizon the last strike lit the sky, in radians. */
+    private height = 0.1;
     /** Strikes due, counted up at the weather's rate until a strike falls at `due`. */
     private count = 0;
     private due = -Math.log(1 - Math.random());
 
-    /** Follows the storm on to `seconds`; returns the strike that fell, if one did. */
-    update(seconds: number, deltaSeconds: number, traits: WeatherTraits): Strike | undefined {
+    /** Follows the storm on to `seconds`, among the storm `clouds` there are; returns the strike that fell, if one did. */
+    update(
+        seconds: number,
+        deltaSeconds: number,
+        traits: WeatherTraits,
+        clouds: readonly StrikableCloud[] = [],
+    ): Strike | undefined {
         this.count += (traits.strikesPerMinute / 60) * deltaSeconds;
         if (this.count < this.due) return undefined;
 
         this.count = 0;
         this.due = -Math.log(1 - Math.random());
-        const [least, most] = traits.strikeMeters;
-        const meters = lerp(least, most, Math.random());
-        const heading = Math.random() * Math.PI * 2;
-        this.toward = [Math.cos(heading), Math.sin(heading)];
-        this.near = 1 - smoothstep(lightningConfig.nearMeters[0], lightningConfig.nearMeters[1], meters);
-        const [fewest, mostFlickers] = lightningConfig.flickers;
-        const count = fewest + Math.floor(Math.random() * (mostFlickers - fewest + 1));
-        const span = lerp(lightningConfig.seconds[0], lightningConfig.seconds[1], Math.random());
+        return this.strike(seconds, traits, clouds);
+    }
+
+    /** Lets lightning strike at `seconds`. */
+    strike(seconds: number, traits: WeatherTraits, clouds: readonly StrikableCloud[] = []): Strike {
+        const { nearMeters, width, bolts, grounded, inside, fromCloud } = lightningConfig;
+        // The greatest of the clouds comes first, and takes most of the strikes.
+        const cloud = clouds.length ? clouds[Math.floor(Math.random() ** 2.2 * clouds.length)] : undefined;
+        const meters = cloud?.meters ?? within(traits.strikeMeters);
+        const reachesGround = Math.random() < (cloud ? grounded : 1);
+        const isBolt = Math.random() < bolts;
+        if (cloud) this.toward = cloud.toward;
+        else {
+            const heading = Math.random() * Math.PI * 2;
+            this.toward = [Math.cos(heading), Math.sin(heading)];
+        }
+        const way = cloud ? boltInCloud(cloud, reachesGround) : boltToGround(meters);
+        this.height = cloud ? (way.from[1] + Math.max(way.to[1], cloud.base)) / 2 : way.from[1] * 0.8;
+        this.bolt = {
+            ...way,
+            level: isBolt ? 1 : 0,
+            width: clamp(width.kilometreOff * (1000 / meters), width.least, width.most),
+            seed: Math.random(),
+        };
+        this.near = cloud ? fromCloud : 1 - smoothstep(nearMeters[0], nearMeters[1], meters);
+        this.flicker(seconds, cloud && !reachesGround ? inside : lightningConfig);
+        return { meters, toward: this.toward };
+    }
+
+    private flicker(
+        seconds: number,
+        { flickers, seconds: spans }: { flickers: readonly [number, number]; seconds: readonly [number, number] },
+    ): void {
+        const count = Math.round(within(flickers));
+        const span = within(spans);
         this.flickers = Array.from({ length: count }, (_, index) => ({
             at: seconds + (index === 0 ? 0 : Math.random() * span),
             level: index === 0 ? 1 : lerp(0.4, 1, Math.random()),
         }));
-        return { meters, toward: this.toward };
     }
 
     /** The lightning as the shaders see it at `seconds`. */
@@ -64,7 +136,9 @@ export class Lightning {
         return {
             toward: this.toward,
             near: this.near,
+            height: this.height,
             brightness: clamp(brightness, 0, 1) * lightningConfig.brightness,
+            ...(this.bolt && { bolt: this.bolt }),
         };
     }
 }

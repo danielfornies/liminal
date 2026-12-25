@@ -16,23 +16,3 @@ export const periodicNoise = (lattice: Float32Array, period: number, [x, y, z]: 
         w,
     );
 };
-
-/** Rounded lumps from 0 to 1 that repeat every `period` cells: 1 at a scattered point, falling away from it. */
-export const periodicLumps = (points: Float32Array, period: number, [x, y, z]: readonly number[]): number => {
-    const cell = [Math.floor(x), Math.floor(y), Math.floor(z)];
-    let nearest = Number.POSITIVE_INFINITY;
-    for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++)
-            for (let k = -1; k <= 1; k++) {
-                const [a, b, c] = [cell[0] + i, cell[1] + j, cell[2] + k];
-                const index =
-                    (((a % period) + period) % period) +
-                    (((b % period) + period) % period) * period +
-                    (((c % period) + period) % period) * period * period;
-                const dx = a + points[index * 3] - x;
-                const dy = b + points[index * 3 + 1] - y;
-                const dz = c + points[index * 3 + 2] - z;
-                nearest = Math.min(nearest, dx * dx + dy * dy + dz * dz);
-            }
-    return Math.max(0, 1 - Math.sqrt(nearest));
-};

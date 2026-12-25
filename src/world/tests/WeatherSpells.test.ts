@@ -20,7 +20,8 @@ describe('weather spells', () => {
         for (let seed = 0; seed < 20; seed++) {
             const now = new WeatherSpells(new SeededRandom(seed)).update(0.1, megablock);
             expect(canHave(megablock, now.state)).toBe(true);
-            expect(now.traits).toEqual(weatherConfig.states[now.state]);
+            const { hazeFloor, groundMist, ...rest } = weatherConfig.states[now.state];
+            expect(now.traits).toMatchObject(rest);
         }
     });
 
@@ -35,6 +36,20 @@ describe('weather spells', () => {
         // Halfway through a turn, the sky is neither the one weather nor the other.
         const turning = later.slice(Math.max(0, changed - 3), changed + 3).map((now) => now.traits.fill);
         expect(new Set(turning).size).toBeGreaterThan(2);
+    });
+
+    test('the fog of one spell lies thicker than that of another, within bounds', () => {
+        const usual = weatherConfig.states.fog.hazeFloor;
+        const thickness = Array.from({ length: 60 }, (_, seed) =>
+            new WeatherSpells(new SeededRandom(seed)).update(0.1, field('eerie')),
+        )
+            .filter(({ state }) => state === 'fog')
+            .map(({ traits }) => traits.hazeFloor / usual);
+        expect(thickness.length).toBeGreaterThan(4);
+        const [thinnest, thickest] = weatherConfig.thickness;
+        expect(Math.min(...thickness)).toBeGreaterThanOrEqual(thinnest);
+        expect(Math.max(...thickness)).toBeLessThanOrEqual(thickest);
+        expect(Math.max(...thickness) - Math.min(...thickness)).toBeGreaterThan((thickest - thinnest) / 3);
     });
 
     test('a weather the place cannot have gives way soon after the player walks into it', () => {

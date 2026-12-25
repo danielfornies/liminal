@@ -11,19 +11,8 @@ import {
     textureLayers,
     vectorLength,
 } from './atmosphereBlend';
-
-export const atmosphereMapConfig = {
-    /** One texel per metre, so walls between unlike places stay sharp. */
-    texelMeters: 1,
-    /** Chunks covered either side of the player's: past the far plane. */
-    radiusChunks: 8,
-    /** Haze thins above head height by this fraction per metre, so the sky shows overhead. */
-    hazeFalloffPerMeter: 1 / 22,
-    /** Fine texels averaged into each texel of the sky's map: walls far out never draw lines across the sky. */
-    skyTexelsPerCell: 8,
-    /** Passes of a [1 2 1] blur over the sky's map, softening its cells into gradients. */
-    skyBlurPasses: 3,
-} as const;
+import { atmosphereMapConfig, atmosphereTexels } from './atmosphereMapConfig';
+import { fogNoiseLayer, fogNoiseTexels } from './fogNoise';
 
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
@@ -38,6 +27,8 @@ const skyChannels = [
     [channels.aurora, channels.polarAurora, undefined, undefined],
 ] as const;
 const skyLayers = skyChannels.length;
+/** The layers of the map itself: those of the air, and one of how the fog lies in it (`fogNoise.ts`). */
+const mapLayers = textureLayers + 1;
 /** Where in the sky's map the world height of the land lies, read from the land under each cell. */
 const landComponent = { layer: 3, component: 2 } as const;
 
@@ -64,7 +55,8 @@ const sameChunk = (a: ChunkCoordinates, b: ChunkCoordinates) => a.x === b.x && a
  */
 export class AtmosphereMap {
     private readonly texture: DataArrayTexture;
-    private readonly texels: number;
+    private readonly texels = atmosphereTexels;
+    private readonly fogNoise = fogNoiseTexels();
     /** The sky's coarse, blurred copy of the air: see {@link blurSky}. */
     private readonly skyTexture: DataArrayTexture;
     private readonly skyTexels: number;
@@ -89,9 +81,7 @@ export class AtmosphereMap {
             edgeOf: (coordinates, side) =>
                 memo(this.edgeMemo, `${coordinates.x},${coordinates.z},${side}`, () => plan.edgeOf(coordinates, side)),
         };
-        const { radiusChunks, texelMeters } = atmosphereMapConfig;
-        this.texels = Math.round(((radiusChunks * 2 + 1) * worldConfig.chunkSize) / texelMeters);
-        this.texture = halfFloatArray(this.newData(), this.texels, textureLayers);
+        this.texture = halfFloatArray(this.newData(), this.texels, mapLayers);
         this.skyTexels = Math.ceil(this.texels / atmosphereMapConfig.skyTexelsPerCell);
         this.skyTexture = halfFloatArray(
             new Uint16Array(this.skyTexels * this.skyTexels * skyLayers * 4),
@@ -151,7 +141,10 @@ export class AtmosphereMap {
     }
 
     private newData(): Uint16Array {
-        return new Uint16Array(this.texels * this.texels * textureLayers * 4);
+        const layer = this.texels * this.texels * 4;
+        const data = new Uint16Array(layer * mapLayers);
+        data.set(this.fogNoise, layer * fogNoiseLayer);
+        return data;
     }
 
     private originOf(grid: AtmosphereGrid): Vec2 {

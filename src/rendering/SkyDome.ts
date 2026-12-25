@@ -1,5 +1,6 @@
 import { BackSide, Mesh, PerspectiveCamera, type Scene, SphereGeometry } from 'three';
 import {
+    Break,
     cameraPosition,
     clamp,
     dot,
@@ -14,7 +15,6 @@ import {
     max,
     min,
     mix,
-    mod,
     normalize,
     positionLocal,
     pow,
@@ -34,8 +34,11 @@ import { throughSmog } from '../materials/nodes/smog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
+import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
-import { afterglow, lightningInSky } from './weather/weatherAir';
+import { boltIn } from './weather/bolts';
+import { thunderheadsIn } from './weather/Thunderheads';
+import { afterglow, lightningColor, lightningInSky, towardStrike } from './weather/weatherAir';
 
 /**
  * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
@@ -55,33 +58,12 @@ const moonLook = { radius: 0.036, sunFrom: [0.62, 0.3, 0.72], shines: 1.5, halo:
 const faintSun = { from: 0.65, to: 0.35 } as const;
 const skyHazeSteps = 6;
 
-const skyHash = Fn(
-    ([point]: [Node<'vec2'>]) => {
-        const p = fract(point.mul(vec2(123.34, 456.21))).toVar();
-        p.addAssign(dot(p, p.add(45.32)));
-        return fract(p.x.mul(p.y));
-    },
-    { point: 'vec2', return: 'float' },
-);
-
 const skyHash3 = Fn(
     ([point]: [Node<'vec3'>]) => {
         const p = fract(point.mul(0.3183099).add(0.1)).mul(17).toVar();
         return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
     },
     { point: 'vec3', return: 'float' },
-);
-
-/** Cells repeat every 256, so the hash stays exact however far the clouds have drifted. */
-const valueNoise = Fn(
-    ([p]: [Node<'vec2'>]) => {
-        const cell = mod(floor(p), 256).toVar();
-        const f = fract(p).toVar();
-        const u = f.mul(f).mul(f.mul(-2).add(3)).toVar();
-        const corner = (x: number, y: number) => skyHash(mod(cell.add(vec2(x, y)), 256));
-        return mix(mix(corner(0, 0), corner(1, 0), u.x), mix(corner(0, 1), corner(1, 1), u.x), u.y);
-    },
-    { p: 'vec2', return: 'float' },
 );
 
 /** The point turned by the cloud octaves' rotation, a little under 37 degrees. */
@@ -94,22 +76,19 @@ const veer = (p: Node<'vec2'>): Node<'vec2'> =>
  * Billowing noise from 0 to 1 that reshapes as `churn` grows: every octave above the first slides its own way by
  * `churn`, so the billows part, merge and reform rather than only sliding past.
  */
-const cloudNoise = Fn(
-    ([point, churn]: [Node<'vec2'>, Node<'float'>]) => {
-        const p = vec2(point).toVar();
-        const sum = valueNoise(p).mul(0.5).toVar();
-        const amplitude = float(0.25).toVar();
-        const slide = vec2(churn, 0).toVar();
-        Loop(4, () => {
-            p.assign(turn(p).mul(2.03).add(17.1));
-            slide.assign(veer(slide).mul(2.03));
-            sum.addAssign(amplitude.mul(valueNoise(p.add(slide))));
-            amplitude.mulAssign(0.5);
-        });
-        return sum.div(0.96875);
-    },
-    { point: 'vec2', churn: 'float', return: 'float' },
-);
+const cloudNoise = Fn(([point, churn]: [Node<'vec2'>, Node<'float'>]) => {
+    const p = vec2(point).toVar();
+    const sum = skyNoise(p).mul(0.5).toVar();
+    const amplitude = float(0.25).toVar();
+    const slide = vec2(churn, 0).toVar();
+    Loop(4, () => {
+        p.assign(turn(p).mul(2.03).add(17.1));
+        slide.assign(veer(slide).mul(2.03));
+        sum.addAssign(amplitude.mul(skyNoise(p.add(slide))));
+        amplitude.mulAssign(0.5);
+    });
+    return sum.div(0.96875);
+});
 
 /** Stars as soft points, one at most in each cell of a grid around the eye. */
 const starField = Fn(
@@ -197,34 +176,31 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
  * `y` how near their hems, the lower, brighter edges. The folds are carried about by a slow noise that is itself
  * carried by another, so they part, double back and close again as they go.
  */
-const auroraSheet = Fn(
-    ([sheet, time]: [Node<'vec2'>, Node<'float'>]) => {
-        const slow = vec2(
-            valueNoise(sheet.mul(0.16).add(vec2(time.mul(0.021), 40.3))),
-            valueNoise(sheet.mul(0.16).add(vec2(12.7, time.mul(-0.026)))),
-        )
-            .sub(0.5)
-            .mul(5)
-            .toVar();
-        const writhe = valueNoise(
-            sheet
-                .mul(0.34)
-                .add(slow)
-                .add(vec2(time.mul(-0.045), time.mul(0.034))),
-        )
-            .sub(0.5)
-            .toVar();
-        const fold = sheet.y.add(slow.y).add(writhe.mul(4.2)).toVar();
-        const band = sin(fold.mul(1.05)).mul(0.5).add(0.5).toVar();
-        // Whole curtains kindle and die away along their length.
-        const kindled = smoothstep(0.25, 0.7, valueNoise(sheet.mul(0.2).add(slow.mul(0.5)).add(time.mul(0.03))));
-        const shimmer = valueNoise(vec2(sheet.x.mul(4.5).add(fold.mul(1.7)).add(slow.x.mul(3)), time.mul(0.55)));
-        const rays = shimmer.mul(shimmer).mul(1.1).add(0.22);
-        const hem = pow(band, 20);
-        return vec2(pow(band, 4).mul(rays).add(hem.mul(0.55)).mul(kindled), hem);
-    },
-    { sheet: 'vec2', time: 'float', return: 'vec2' },
-);
+const auroraSheet = Fn(([sheet, time]: [Node<'vec2'>, Node<'float'>]) => {
+    const slow = vec2(
+        skyNoise(sheet.mul(0.16).add(vec2(time.mul(0.021), 40.3))),
+        skyNoise(sheet.mul(0.16).add(vec2(12.7, time.mul(-0.026)))),
+    )
+        .sub(0.5)
+        .mul(5)
+        .toVar();
+    const writhe = skyNoise(
+        sheet
+            .mul(0.34)
+            .add(slow)
+            .add(vec2(time.mul(-0.045), time.mul(0.034))),
+    )
+        .sub(0.5)
+        .toVar();
+    const fold = sheet.y.add(slow.y).add(writhe.mul(4.2)).toVar();
+    const band = sin(fold.mul(1.05)).mul(0.5).add(0.5).toVar();
+    // Whole curtains kindle and die away along their length.
+    const kindled = smoothstep(0.25, 0.7, skyNoise(sheet.mul(0.2).add(slow.mul(0.5)).add(time.mul(0.03))));
+    const shimmer = skyNoise(vec2(sheet.x.mul(4.5).add(fold.mul(1.7)).add(slow.x.mul(3)), time.mul(0.55)));
+    const rays = shimmer.mul(shimmer).mul(1.1).add(0.22);
+    const hem = pow(band, 20);
+    return vec2(pow(band, 4).mul(rays).add(hem.mul(0.55)).mul(kindled), hem);
+});
 
 /**
  * An aurora: two sheets of curtains, one high over the other, folding across the sky and reshaping as they go,
@@ -242,7 +218,7 @@ const auroraOver = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
         const sheet = direction.xz.div(height.add(0.12)).mul(2.5).toVar();
         const near = auroraSheet(sheet, time).toVar();
         const far = auroraSheet(vec2(sheet.y, sheet.x.negate()).mul(0.62).add(71.3), time.mul(0.7).add(90)).toVar();
-        const wander = valueNoise(sheet.mul(0.12).add(vec2(time.mul(0.018), time.mul(-0.013)))).toVar();
+        const wander = skyNoise(sheet.mul(0.12).add(vec2(time.mul(0.018), time.mul(-0.013)))).toVar();
         const polar = polarAurora.greaterThan(aurora);
         const violet = smoothstep(0.4, 0.75, wander).toVar();
         const veil = select(
@@ -288,7 +264,7 @@ const moonOver = (shared: SharedUniforms, { direction, sunLight, sunStrength, to
         const facing = max(out.mul(out).oneMinus(), 0).sqrt();
         const lit = smoothstep(-0.05, 0.5, dot(vec3(on, facing), normalize(vec3(...sunFrom))));
         const seas = smoothstep(0.44, 0.62, cloudNoise(turn(on).mul(1.1).add(21.4), 0)).toVar();
-        const rough = valueNoise(on.mul(11).add(133.1)).mul(0.14).add(0.93);
+        const rough = skyNoise(on.mul(11).add(133.1)).mul(0.14).add(0.93);
         const disc = smoothstep(0.95, 1.02, out).oneMinus();
         const glow = exp(max(out.sub(1), 0).mul(-0.45))
             .mul(halo)
@@ -346,13 +322,13 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
     // Each part of the deck is drawn out its own way, and the way it is drawn wanders.
     const drawn = deck.mul(0.55).toVar();
     deck.addAssign(
-        vec2(valueNoise(drawn.add(vec2(churn, 5.2))), valueNoise(drawn.add(vec2(19.1, churn.negate()))))
+        vec2(skyNoise(drawn.add(vec2(churn, 5.2))), skyNoise(drawn.add(vec2(19.1, churn.negate()))))
             .sub(0.5)
             .mul(0.9),
     );
     const shape = cloudNoise(deck, churn);
     const detail = cloudNoise(deck.sub(u_cloudDrift.xy.mul(0.15)).mul(2.7).add(4.3), churn.mul(3));
-    const swell = valueNoise(
+    const swell = skyNoise(
         deck
             .mul(0.35)
             .add(vec2(churn.mul(0.3), churn.mul(-0.2)))
@@ -374,11 +350,48 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         .add(afterglow(shared, direction).mul(0.8))
         .toVar();
     const thickness = smoothstep(0.35, 1, billow).toVar();
+    // Under a storm the bellies hang low and nearly black, and tatters of paler cloud show between them.
+    const brooding = smoothstep(0.75, 1, shared.u_weatherHaze.a).toVar();
     const lit = ambient.add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)));
-    const cloudColor = mix(lit.mul(1.25), ambient.mul(0.45), thickness.mul(0.85)).add(
-        sunLight.mul(pow(toSun, 12)).mul(thickness.oneMinus()).mul(0.8),
-    );
+    const cloudColor = mix(
+        lit.mul(brooding.mul(-0.3).add(1.25)),
+        ambient.mul(brooding.mul(-0.29).add(0.45)),
+        mix(thickness.mul(0.85), smoothstep(0.32, 0.62, billow), brooding),
+    ).add(sunLight.mul(pow(toSun, 12)).mul(thickness.oneMinus()).mul(0.8));
     return mix(sky, cloudColor, cloud);
+};
+
+/**
+ * The storm clouds towering over the horizon before the clear `sky`, and in `a` how far they hide it. The sun, or the
+ * moon, lights their heaped sides and the sky their hollows, they pale a little into the air so far off, and lightning
+ * lights them from within, round where it goes.
+ */
+const thunderheadsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec4'> => {
+    const { direction, up, height, zenith, haze, sunLight, toSun } = view;
+    const seen = vec4(sky, 0).toVar();
+    const { x: amount } = shared.u_thunder;
+    If(amount.greaterThan(0.002).and(up.greaterThan(-0.05)), () => {
+        // Their edges fray finer than the picture they are drawn in.
+        const fine = direction.xz.div(height.add(0.35)).mul(42).toVar();
+        const frays = vec3(skyNoise(fine), skyNoise(fine.mul(1.7).add(9.2)), skyNoise(fine.add(31.4))).sub(0.5);
+        const cloud = thunderheadsIn(shared, normalize(direction.add(frays.mul(0.007)))).toVar();
+        const shows = smoothstep(0, 0.4, amount).toVar();
+        const skylight = zenith.rgb.mul(0.38).add(haze.rgb.mul(0.24)).add(afterglow(shared, direction).mul(0.7));
+        const facing = pow(toSun, 6).mul(0.5).add(1);
+        const flash = towardStrike(shared, direction).toVar();
+        // Wide rather than bright, or the glow drowns the creases it shows and the bolt before them.
+        const within = pow(flash, 60).mul(0.85).add(pow(flash, 9).mul(0.55)).mul(shared.u_weatherFlash.w);
+        const creased = cloud.b.mul(cloud.b).div(max(cloud.a, 0.05)).mul(1.7);
+        const lit = sunLight
+            .mul(cloud.r)
+            .mul(facing)
+            .mul(1.35)
+            .add(skylight.mul(cloud.g))
+            .add(lightningColor.mul(creased).mul(within));
+        const paled = mix(lit, haze.rgb.mul(cloud.a), exp(height.mul(-4)).mul(0.27));
+        seen.assign(vec4(sky.mul(cloud.a.mul(shows).oneMinus()).add(paled.mul(shows)), cloud.a.mul(shows)));
+    });
+    return seen;
 };
 
 /**
@@ -394,6 +407,9 @@ const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
     const scattered = vec3(0).toVar();
     const thinningRate = shared.u_atmosphereWindow.w.mul(cover.mul(1.8).add(1)).mul(clearness.mul(2.5).add(1)).toVar();
     namedLoop('hazeStep', { start: 0, end: skyHazeSteps }, (i) => {
+        If(transmittance.lessThan(0.008), () => {
+            Break();
+        });
         const point = cameraPosition.add(direction.mul(float(i).add(0.5).mul(stepLength))).toVar();
         const fog = skyAir(shared, point.xz, 0).toVar();
         const thinning = exp(max(point.y.sub(4), 0).negate().mul(thinningRate));
@@ -440,11 +456,20 @@ const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): 
 const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
     Fn(() => {
         const view = skyViewOf(shared);
-        const clouded = cloudsOver(shared, view, clearSky(shared, view)).toVar();
+        const stormy = thunderheadsOver(shared, view, clearSky(shared, view)).toVar();
+        const clouded = cloudsOver(shared, view, stormy.rgb).toVar();
+        // Within a storm cloud a bolt shows only where the cloud is thin before it.
+        const through = smoothstep(0.3, 0.6, skyNoise(view.direction.xz.mul(19).add(view.up.mul(23))));
+        const bolt = boltIn(shared, view.direction)
+            .mul(mix(1, through.mul(0.8).add(0.08), stormy.a))
+            .toVar();
+        clouded.addAssign(lightningColor.mul(bolt));
         const smoggy = throughSmog(shared, clouded, cameraPosition.add(view.direction.mul(skyDistance)), () =>
             float(1),
         );
         const hazed = hazeBefore(shared, view, smoggy).toVar();
+        // A bolt close by burns through any haze.
+        hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();
@@ -454,8 +479,8 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
 
 /**
  * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,
- * drifting cloud as heavy as the place's sky asks, stars where the night is clear, and the haze of the places a
- * ray crosses, settling into mist along the horizon. Where a place has one, an endless structure stands in it
+ * storm clouds towering over the horizon, drifting cloud as heavy as the place's sky asks, stars where the night is
+ * clear, and the haze of the places a ray crosses, settling into mist along the horizon. Where a place has one, an endless structure stands in it
  * (`structureBeyond.ts`). It reads the air's soft copy, so the borders between places never draw lines across
  * it. It is drawn after every solid surface, just inside the far plane, so only the pixels it shows in pay for it.
  */
