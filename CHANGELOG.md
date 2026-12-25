@@ -10,6 +10,27 @@ Some of you stepped out of your front door and found the way home at the end of 
 - If one of yours ended before it started, it will start from your bed. There was nothing past the hall to lose.
 - You will have to go the long way round now. Everyone does.
 
+## 25 December 2026, in the cathedral
+
+The windows have been sorted. They had all been wearing everything at once.
+
+- Each part of the church now keeps to one glass: gold, crimson, sea, clear, leaf green, or a night with stars in it. You will be that colour while you are there. It comes off.
+- In one part the sun comes up on one side and goes down on the other, and the two meet in the middle of the floor. They are being civil about it.
+- Water has come up in a nave and stayed for the service. The pews have not moved. Someone lit candles and let them go.
+- There is a hall with nothing in it but a path laid seven times round the floor to a candle. You could walk straight across. People do. Nothing has been said.
+- The pews are back in their rows, or gone altogether. There was one that would not join in. It has been spoken to.
+
+## 25 December 2026, in the caves
+
+Some of the lamps in the caves have been taken away. You will find you can see better.
+
+- There is a cave with stars in it. They are not stars. They will show you the way out, or a way.
+- The crystals have been asked to do their own lighting. They have made an effort.
+- Somebody has rowed out on the lake with a lantern and not come back for the boat.
+- A fire is burning in front of the old paintings. The stones round it are warm.
+- One cave used to be open to visitors. The pink light is still on. There is nobody at the desk.
+- There is light at the bottom of the crack in the floor. It was not there before, and it is breathing.
+
 ## 25 December 2026, very late
 
 You are nearly home. It is the door at the end of the hall.

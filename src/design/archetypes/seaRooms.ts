@@ -129,7 +129,7 @@ const furnishNave = (context: ChunkContext): void => {
                     pose: askew(random, random.chance(0.3) ? 0.5 : 0.08, 0.05),
                 },
                 1.75,
-                'bleachedWood',
+                { wood: 'bleachedWood' },
             );
         }
     addFallenMasonry(context, { position: [random.pick([-1, 1]) * 4.7, random.range(-2, 2)], turns: 0 }, 2);
