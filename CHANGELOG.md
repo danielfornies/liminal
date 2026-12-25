@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, behind the houses
+
+- Most of the back gardens have been let go. The grass is up to your waist by the fences and has started on the path.
+- The swings are still in there. You can see the tops of them.
+- The houses have been put back into terraces, each street with one roof and one paint. Residents were not consulted, there being none.
+
 ## 25 December 2026, one flight up
 
 - The way up in the arcade is now a keyboard. It is lit, and it does not play. Several people have tried hopping.

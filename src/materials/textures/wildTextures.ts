@@ -233,6 +233,9 @@ export const furrowTexture = ({ seed, color, meters, size = 512 }: LaidOptions) 
 /** How many clumps of grass stand side by side across a tuft texture, each one card's worth. */
 export const tuftClumps = 4;
 
+/** How many shades of blade lie side by side across a sheet of them, and how many of those are green. */
+export const bladeTones = { all: 16, green: 12 } as const;
+
 /**
  * Clumps of grass seen side on, `tuftClumps` side by side, for crossed cards that each show one: in each,
  * blades rise from a tight root in the middle of the foot (v = 0) and splay out as they climb, bowing over,
@@ -283,6 +286,28 @@ export const grassTuftTexture = ({ seed, color, tip, foot, size = 256 }: Options
         })
         .toTextureSet(1.2);
 };
+
+/**
+ * Blades of long grass cut one by one from a sheet: root to tip up it, green to its `tip`, and in the last quarter across it
+ * straw, `dry` to `dryTip`, each strip a shade of its own.
+ */
+export const grassBladeTexture = ({
+    seed,
+    color,
+    tip,
+    dry,
+    dryTip,
+    size = 64,
+}: Options & { tip: Rgb; dry: Rgb; dryTip: Rgb }) =>
+    new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const strip = Math.floor(u * bladeTones.all);
+            const isStraw = strip >= bladeTones.green;
+            const share = clamp(v * 0.75 + hashUnit(seed, strip) * 0.3, 0, 1);
+            writeRgb(texel.color, isStraw ? mixRgb(dry, dryTip, share) : mixRgb(color, tip, share), 0.62 + 0.45 * v);
+            texel.roughness = 0.75;
+        })
+        .toTextureSet(1);
 
 /**
  * A spray of leaves seen from outside a crown: pointed leaves radiating from the middle of the card, each

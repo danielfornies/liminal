@@ -10,6 +10,7 @@ import {
     clippedHedgeTexture,
     frondTexture,
     furrowTexture,
+    grassBladeTexture,
     grassTuftTexture,
     hedgeFringeAspect,
     hedgeFringeTexture,
@@ -110,6 +111,15 @@ const textures = {
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: laidAt([2, 2], (meters) => furrowTexture({ seed: 8211, color: hex('#4a3626'), meters })),
     grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#8c9850') })),
+    grassBlade: recipe(() =>
+        grassBladeTexture({
+            seed: 8212,
+            color: hex('#46592a'),
+            tip: hex('#8c9850'),
+            dry: hex('#8a7448'),
+            dryTip: hex('#d6c08a'),
+        }),
+    ),
     dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#8a7448'), tip: hex('#d6c08a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
     clippedHedge: recipe(() => clippedHedgeTexture({ seed: 8221, ...hedgeLeaf })),
@@ -315,11 +325,25 @@ export const outdoorMaterials = {
         sway: 0.14,
         castShadow: false,
     },
+    /**
+     * Long grass and straw cut blade by blade, for where it stands to the waist, since cards of it that high show for what
+     * they are.
+     */
+    grassBlade: {
+        kind: 'standard',
+        textures: textures.grassBlade,
+        repeatMeters: [1, 1],
+        thin: true,
+        litFromAbove: true,
+        sway: 0.14,
+        castShadow: false,
+    },
     dryTuft: {
         kind: 'standard',
         textures: textures.dryTuft,
         repeatMeters: [1, 1],
         cutout: true,
+        litFromAbove: true,
         sway: 0.14,
         castShadow: false,
     },

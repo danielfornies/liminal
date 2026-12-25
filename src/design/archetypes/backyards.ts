@@ -95,6 +95,8 @@ const layLawn = (context: ChunkContext, frame: AxisFrame, { along, across, kind,
 const layGarden = (context: ChunkContext, frame: AxisFrame, garden: Garden): void => {
     const { along, across } = garden;
     const path = across[0] + 1.05;
+    // The one line anybody still walks, which the grass leaves open.
+    context.keptClear.push(frame.rect([along[0], along[1] - 2.4], [path - 0.35, path + 0.35]));
     for (let slab = along[0] + 0.5; slab < along[1] - 0.6; slab += 0.85) {
         const rect = frame.rect([slab - 0.34, slab + 0.34], [path - 0.3, path + 0.3]);
         if (context.clearOfStairs(rect)) context.mesh.level('stonePath', rect, 0.012);
@@ -157,6 +159,7 @@ const poolGarden =
         const pool = frame.rect(ends, across);
         const deck = expandRect(pool, 1.6);
         context.flatten(expandRect(deck, 0.6));
+        context.keptClear.push(deck);
         const depth = dry ? random.range(1.4, 1.9) : random.range(1.5, 2);
         const finish = dry
             ? ({ tile: 'poolTile', coping: 'coping' } as const)
@@ -276,6 +279,7 @@ const backLane: Archetype = {
         const lane = frame.rect([0, size], [across - 1.3, across + 1.3]);
         context.flatten(lane);
         context.placement.reserve(lane);
+        context.keptClear.push(lane);
         mesh.level('gravel', frame.rect([0.1, size - 0.1], [across - 1.2, across + 1.2]), 0.012);
         const kind = drawGardenKind(context);
         const alike = twinsIn(context);

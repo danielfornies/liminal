@@ -239,7 +239,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
   garden, a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
-  are the backs of houses (`form.facade: 'suburb'`). An orchard grows at the bottom of some.
+  are the backs of houses (`form.facade: 'suburb'`), one terrace to a wing: two walls, one roof and one paint on its doors.
+  An orchard grows at the bottom of some. **In most wings nobody came back** (`letGo` in `design/groundCover.ts`): long
+  grass stands to the waist along the fences, the walls and the path, and thins out over the middle of the lawn. Whatever is
+  still walked goes in `context.keptClear`, and the grass leaves it open.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the

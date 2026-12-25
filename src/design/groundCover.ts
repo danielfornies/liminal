@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { addFern, addTree, type TreeKind } from '../construction/props/forestProps';
-import { addGrassTuft, addMossCushion } from '../construction/props/groundCover';
+import { addBladeTuft, addGrassTuft, addMossCushion } from '../construction/props/groundCover';
 import { soilAt } from '../construction/terrain';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { smoothstep } from '../shared/math';
@@ -10,6 +10,7 @@ import type { Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
 import { askew, standsBare } from './archetypes/recipes';
 import { flowerAt } from './flowerFields';
+import { wingRandom } from './moods';
 
 /**
  * What grows out of one kind of open ground, as odds per spot (spots stand about `coverConfig.spacing`
@@ -218,6 +219,46 @@ const addStray = (context: ChunkContext, random: SeededRandom, point: Vec2, stra
 };
 
 /**
+ * A garden nobody came back to: the share of the wings of back gardens let go so, and their lawns, grown to the waist and gone
+ * to seed. A tuft stands about every `spacing` metres within `shelter` of anything solid, and `trodden` of them at most
+ * out on the lawn. The straw among them is the tallest.
+ */
+const letGo = {
+    share: 0.7,
+    spacing: 0.36,
+    shelter: 0.75,
+    trodden: 0.3,
+    height: [0.6, 1.05],
+    straw: 0.25,
+    strawHeight: 1.25,
+} as const;
+
+/** What a blade must find free over the ground. It grows up through the swings and under the table. */
+const bladeSpan = { bottom: 0.05, top: 0.6 };
+
+/** Long grass in every garden of a wing let go, off the ways still walked. */
+const growLong = (context: ChunkContext): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    if (record.zone !== 'backyards' || !wingRandom(context.info, 'let go').chance(letGo.share)) return;
+
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'long grass'));
+    const { spacing, height, straw, strawHeight } = letGo;
+    const steps = Math.floor(context.size / spacing);
+    for (let row = 0; row < steps; row++)
+        for (let column = 0; column < steps; column++) {
+            const point: Vec2 = [(column + random.next()) * spacing, (row + random.next()) * spacing];
+            // Nobody treads close to a fence, a wall or a shed, so there it is thick and at its tallest.
+            const isSheltered = !context.isFloorClear(point, letGo.shelter, bladeSpan);
+            const thickness = isSheltered ? 1 : letGo.trodden * driftAt(context, point);
+            const isStraw = random.chance(straw);
+            const tall = random.range(...height) * (0.5 + 0.5 * thickness) * (isStraw ? strawHeight : 1);
+            if (!random.chance(thickness) || !context.isFloorClear(point, 0.08, bladeSpan)) continue;
+
+            addBladeTuft(context, random, point, tall, isStraw);
+        }
+};
+
+/**
  * Lets the open ground grow what it grows, once the room on it is built and dressed: grass in tussocks
  * over a low sward where it drifts, moss in cushions, and where one ground runs into a place of another
  * kind, the young trees and ferns it carries with it. Draws from its own random stream, so the room itself
@@ -225,7 +266,10 @@ const addStray = (context: ChunkContext, random: SeededRandom, point: Vec2, stra
  */
 export const coverGround = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
-    if (!context.info.ground) return;
+    if (!context.info.ground) {
+        growLong(context);
+        return;
+    }
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'cover'));
     const own = context.info.zone.materials.floor;
