@@ -471,12 +471,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     octagon with a window of lancets under tracery in every face, ribs fanning from one pier, and stone seats round it.
   - The cloister walks round a mossy garth with a well, and the crypt is an undercroft of groin vaults ribbed
     over squat piers on a square grid, running on past the walls into the next crypt (`addCrossVaults`, in
-    `construction/elements/vaults.ts`). The bell tower is a spiral stair up to a bell frame.
+    `construction/elements/vaults.ts`), without a window, lit by its candles alone. The bell tower is a spiral stair up to a bell frame.
   - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
-    burnt chapel holds charred pews, fallen beams and embers.
+    burnt chapel holds charred pews and fallen beams, dark but for embers all the way up its aisle.
   - **A stretch of the church has one glass** (`design/churchGlass.ts`): gold, crimson, sea blue, clear grey, starry night or
     leaf green on every wall of every room, or the sunrise and sunset of the Sagrada Família, cool on the walls the sun comes
     up behind and burning where it goes down. The mood leans it. Small panes follow it (`smallGlassOf` in `sacredKit.ts`).
+  - **A room with a story of its own breaks from its stretch** (`roomGlazings` and `windowless` in the same file). The chapels
+    stand in starry night, the drowned nave in sea blue, the Nativity in leaf green and the ruined nave in clear grey,
+    while the crypt, the burnt chapel and the Passion have no window at all. Give a new room its own light there.
   - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
     has the whole floor, candles adrift down the aisle; and a labyrinth, a bare hall with a way of pale stone laid seven
     times round its floor to one candle.

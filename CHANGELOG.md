@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the cathedral
+
+- The crypt no longer has windows. It is under the ground, and somebody finally noticed.
+- The aisle of the burnt chapel is still warm. Please keep to the pews.
+- The chantry chapels have been moved to the middle of the night, and the Nativity to a wood in spring.
+
 ## 25 December 2026, at the gallery
 
 - The rooms on show have been hung properly. There is one of everything, or a great many of one thing. Please do not touch the ferns.

@@ -1,4 +1,4 @@
-import { churchGlassOf } from '../../design/churchGlass';
+import { churchGlassOf, isWindowless } from '../../design/churchGlass';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { WindowPalette } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
@@ -306,11 +306,14 @@ const greatWindow = { height: 3.2, width: 1.5, over: 0.75, sill: 2.7 } as const;
 
 /**
  * The great window of a bay: traceried lancets as tall as the wall lets them be, from above the way through, or
- * from over a man's head, up to where the vault springs. A bay too low for one keeps its plain surround.
+ * from over a man's head, up to where the vault springs. A bay too low for one, or in a room
+ * without windows, keeps its plain surround.
  */
 const drawGreatWindow = (site: OrderSite, bay: Bay, palette: WindowPalette) => {
     const { passage } = bay;
     if (passage) drawBrickArch(site, bay, ['gothicStone', 'gothicStone']);
+    if (isWindowless(site.context.info)) return;
+
     const sill = passage ? passage.heights[1] + Math.max(0.9, site.casing.rise + 0.6) : greatWindow.sill;
     const height = Math.min(site.springing - greatWindow.over - sill, 14);
     if (height < greatWindow.height) return;

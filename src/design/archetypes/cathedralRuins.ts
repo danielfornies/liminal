@@ -144,8 +144,8 @@ const dropBeam = (context: ChunkContext): void => {
 
 /**
  * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the floor
- * with its fellows still smouldering, a rent in the burnt roof where the day comes in, and embers glowing
- * among heaps of blackened stone.
+ * among heaps of blackened stone. It has no windows left: a rent in the burnt roof lets in one shaft of day,
+ * and embers smoulder all the way up the aisle.
  */
 const burntChapel: Archetype = {
     zone: 'cathedral',
@@ -186,12 +186,11 @@ const burntChapel: Archetype = {
             const spot = claimFreeSpot(context, random, [1.3, 1.3], { clearance: 0.9 });
             if (spot) addRubbleHeap(context, spot, random.range(0.9, 1.3), 'gothicSoot');
         }
-        for (let ember = 0; ember < 2; ember++) {
-            const spot = claimFreeSpot(context, random, [0.6, 0.6], { clearance: 0.6 });
-            if (!spot) continue;
-
-            addEmbers(context, spot);
-            context.addLight([spot[0], 0.5, spot[1]], { color: 0xff7a30, candela: 5, behavior: { kind: 'fire' } });
+        // The aisle still smoulders from the doors to the altar, so the ribs of the pews stand black against it.
+        for (const along of [4.4, 8, 11.6]) {
+            const [x, z] = frame.point(along, middle + random.range(-0.3, 0.3));
+            addEmbers(context, [x, z]);
+            context.addLight([x, 0.6, z], { color: 0xff7a30, candela: 16, behavior: { kind: 'fire' } });
         }
     },
 };
