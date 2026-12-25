@@ -285,6 +285,12 @@ export const createSharedUniforms = () => ({
     u_thunderheadsNext: texture(placeholder([0, 0, 0, 0])),
     /** How plainly those clouds show, from 0 to 1, and how far the sky has passed from the one picture to the next. */
     u_thunder: sharedVector4(new Vector4()),
+    /**
+     * The front the next weather comes on behind (`weather/fronts.ts`): the unit vector `[x, z]` towards it, how far it has
+     * come, from 0 on the horizon to 1 here, and how plainly it shows. Then its colour against the haze's.
+     */
+    u_front: sharedVector4(new Vector4()),
+    u_frontTint: sharedVector3(new Vector3(1, 1, 1)),
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: sharedNumber(0),
     /** The works' smog round the eye (see `nodes/smog.ts`): how much of it hangs there, from 0 to 1, and the height of the land it hangs over. */

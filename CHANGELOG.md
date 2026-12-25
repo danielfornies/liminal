@@ -12,6 +12,8 @@ There is something on the horizon. It has been there a while. It is taller than 
 - The fog has started going places. Something you could see is gone, and something else is there instead. It was there before.
 - Some fog is thicker than other fog. We do not decide which.
 - The sky in a storm has gone darker. It was being brave.
+- In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
+- Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
 
 ## 25 December 2026, in the catacombs
 

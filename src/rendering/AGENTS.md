@@ -499,6 +499,10 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
   open round the player and the whole cloud deck, and many a strike shows as a forked bolt from the cloud to the ground
   (`weather/bolts.ts`). Far off it shows only as a glow low in the sky towards it, and the thunder comes long after
   (`audio/AGENTS.md`). Under a heavy storm the bellies of the clouds go nearly black (`brooding` in `SkyDome.ts`);
+- the front of a dust storm or a blizzard (`weather/fronts.ts`) is a wall drawn in the sky alone, before anything of the
+  storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise;
+- the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
+  haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
 - **storm clouds** tower over the horizon where the weather has `thunderheads` (`weather/Thunderheads.ts`):
   - they are marched as volumes, but only one tile a frame of a picture of the whole sky, which takes about a second. The
     sky passes from each picture to the next, so they boil and grow without a step, and cost it two reads a pixel;

@@ -1,5 +1,5 @@
 import { type WeatherPlace, weatherConfig, weatherOdds, weatherPace } from '../design/weather';
-import { lerp, smoothFraction } from '../shared/math';
+import { lerp, smoothFraction, smoothstep } from '../shared/math';
 import type { SeededRandom } from '../shared/random';
 import type { Vec3 } from '../types/geometry';
 import type { WeatherState, WeatherTraits } from '../types/weather';
@@ -11,7 +11,16 @@ type WeatherOdds = Partial<Record<WeatherState, number>>;
  * between the weather it is turning from and the one it turns into, and how far the wind's heading is
  * turned off its usual line, in radians.
  */
-export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number };
+export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number; front?: WeatherFront };
+
+/**
+ * The front a weather comes on behind: how far it has come, from 0 on the horizon to 1 here, how plainly it still shows,
+ * and the colour of the haze it brings, as a factor.
+ */
+export type WeatherFront = { comes: number; shows: number; tint: Vec3 };
+
+/** What runs ahead of a front, while the air before it is still clear: the wind, and the dust it lifts. */
+const aheadOfFront = ['wind', 'gustiness', 'dust'] as const satisfies readonly (keyof WeatherTraits)[];
 
 /** A spell of weather: what it is, the turn of the wind's heading it brings, and how `thick` its haze lies, 1 as usual. */
 type Spell = { state: WeatherState; veer: number; thick: number };
@@ -84,12 +93,30 @@ export class WeatherSpells {
     update(deltaSeconds: number, place: WeatherPlace): WeatherNow {
         if (!this.forced) this.follow(deltaSeconds, place);
 
-        const t = smoothFraction(this.turned);
+        const { here } = weatherConfig.fronts;
+        const isFront = this.behindFront();
+        const turned = smoothFraction(this.turned);
+        const t = isFront ? smoothstep(here * 0.9, 1, this.turned) : turned;
+        const [from, to] = [traitsOf(this.from), traitsOf(this.to)];
+        const traits = blendTraits(from, to, t);
+        if (isFront) for (const key of aheadOfFront) traits[key] = lerp(from[key], to[key], turned);
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
-            traits: blendTraits(traitsOf(this.from), traitsOf(this.to), t),
-            veer: lerp(this.from.veer, this.to.veer, t),
+            traits,
+            veer: lerp(this.from.veer, this.to.veer, turned),
+            ...(isFront && {
+                front: {
+                    comes: Math.min(1, this.turned / here),
+                    shows: smoothstep(0, 0.12, this.turned) * (1 - smoothstep(0.86, 1, this.turned)),
+                    tint: to.hazeTint,
+                },
+            }),
         };
+    }
+
+    /** Whether the weather now turning comes on behind a front. */
+    private behindFront(): boolean {
+        return this.turned < 1 && weatherConfig.fronts.states.includes(this.to.state);
     }
 
     private follow(deltaSeconds: number, place: WeatherPlace): void {
@@ -107,7 +134,8 @@ export class WeatherSpells {
         if (!this.odds) return;
 
         if (this.turned < 1) {
-            this.turned = Math.min(1, this.turned + (deltaSeconds * this.pace) / weatherConfig.turnSeconds);
+            const seconds = this.behindFront() ? weatherConfig.fronts.turnSeconds : weatherConfig.turnSeconds;
+            this.turned = Math.min(1, this.turned + (deltaSeconds * this.pace) / seconds);
             return;
         }
         const fits = (this.odds[this.to.state] ?? 0) > 0;

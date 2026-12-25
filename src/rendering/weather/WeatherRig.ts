@@ -4,7 +4,7 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor, lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type ParticleKind, particleKinds } from '../../types/zones';
-import type { WeatherNow } from '../../world/WeatherSpells';
+import type { WeatherFront, WeatherNow } from '../../world/WeatherSpells';
 import { fogPeriods, fogWallAt } from '../atmosphere/fogNoise';
 import type { CloudNoise } from '../CloudNoise';
 import { AirParticles } from './AirParticles';
@@ -16,7 +16,7 @@ import { particleLooks } from './particleLooks';
 import { RainSplashes } from './RainSplashes';
 import { sunBreakAt } from './sunBreaks';
 import { Thunderheads } from './Thunderheads';
-import { showWeatherAir, thickenedByWall } from './weatherAir';
+import { showWeatherAir, squallAt, thickenedByWall } from './weatherAir';
 import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
 
 /** What the weather reads of the world each frame. */
@@ -133,9 +133,11 @@ export class WeatherRig {
         const { seconds, deltaSeconds, camera, sky } = world;
         const { traits, veer } = sky;
         const windDirection = windDirectionAt(seconds, veer);
-        const rain = traits.rain * showerAt(seconds);
-        this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
         const { x, z } = camera.position;
+        const wall = fogWallAt([x, z], this.wallDrift);
+        const squall = squallAt(wall, traits);
+        const rain = Math.min(1, traits.rain * showerAt(seconds) * squall);
+        this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
         // The gust front where the eye is, as the trees there sway with it and the ears hear it.
         const gust = gustAtPoint(seconds, [x, z], veer, traits.gustiness);
         const windSpeed = windSpeedOf(gust) * traits.wind;
@@ -146,15 +148,12 @@ export class WeatherRig {
         const flash = this.lightning.flashAt(seconds);
         showWeatherAir(this.shared, { traits, drift: this.drift, wallDrift: this.wallDrift, flash });
         // What glows fades by the haze where the eye is, so by the wall of fog it stands in.
-        this.shared.u_fogDensity.value *= lerp(
-            1,
-            thickenedByWall(fogWallAt([x, z], this.wallDrift), traits),
-            world.open,
-        );
+        this.shared.u_fogDensity.value *= lerp(1, thickenedByWall(wall, traits), world.open);
+        this.showFront(windDirection, sky.front);
         const out = sunBreakAt(seconds, traits) * world.sunBreaks;
         this.shared.u_sunBreak.value = out < 0.004 ? 0 : out;
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
-        const weather = { rain, dust: traits.dust, wind: traits.wind, snow: traits.snow };
+        const weather = { rain, dust: traits.dust * squall, wind: traits.wind, snow: traits.snow * squall };
         const densityNear = (kind: ParticleKind) => {
             const { follows } = particleLooks[kind];
             return world.densityNear(kind) * (follows ? weather[follows] : 1);
@@ -182,6 +181,12 @@ export class WeatherRig {
             this.mist.show(world.pools());
         }
         return { gust, windHere: world.windHere, wind: traits.wind, rain, ...(strike ? { strike } : {}) };
+    }
+
+    /** Stands the front the next weather comes behind upwind, where there is one. */
+    private showFront([x, z]: Vec2, front: WeatherFront | undefined): void {
+        this.shared.u_front.value.set(-x, -z, front?.comes ?? 0, front?.shows ?? 0);
+        if (front) this.shared.u_frontTint.value.set(...front.tint);
     }
 
     /** Carries the haze's banks and walls along the wind, never quite still, however calm it is. */

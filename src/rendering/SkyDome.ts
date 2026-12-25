@@ -37,6 +37,7 @@ import { skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
 import { boltIn } from './weather/bolts';
+import { frontOver } from './weather/fronts';
 import { thunderheadsIn } from './weather/Thunderheads';
 import {
     afterglow,
@@ -360,7 +361,7 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         .toVar();
     const thickness = smoothstep(0.35, 1, billow).toVar();
     // Under a storm the bellies hang low and nearly black, and tatters of paler cloud show between them.
-    const brooding = smoothstep(0.75, 1, shared.u_weatherHaze.a).toVar();
+    const brooding = smoothstep(0.62, 1, shared.u_weatherHaze.a).toVar();
     const lit = ambient.add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)));
     const cloudColor = mix(
         lit.mul(brooding.mul(-0.3).add(1.25)),
@@ -484,6 +485,7 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         const hazed = hazeBefore(shared, view, smoggy).toVar();
         // A bolt close by burns through any haze.
         hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
+        hazed.assign(frontOver(shared, view.direction, view.haze.rgb, hazed));
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();

@@ -94,3 +94,33 @@ describe('weather spells', () => {
         expect(run()).toEqual(run());
     });
 });
+
+describe('fronts', () => {
+    /** Every second of a long walk over the desert, whose dust storms come on behind a front. */
+    const seconds = () => walk(new WeatherSpells(new SeededRandom(4)), desert, 6 * 3600);
+    const fronts = () => seconds().filter(({ front }) => front);
+
+    test('a wall of dust stands over clear air before it is here, the wind running ahead of it', () => {
+        const coming = fronts();
+        expect(coming.length).toBeGreaterThan(60);
+        const { dustStorm } = weatherConfig.states;
+        for (const { front, traits } of coming)
+            if (front && front.comes < 0.85) expect(traits.hazeFloor).toBeLessThan(dustStorm.hazeFloor / 4);
+        const near = coming.filter(({ front }) => front && front.comes > 0.8 && front.comes < 0.9);
+        for (const { traits } of near) expect(traits.wind).toBeGreaterThan(1);
+    });
+
+    test('it comes nearer all the while, and is gone once the storm is here', () => {
+        const walked = seconds();
+        for (const [index, { front, state }] of walked.entries()) {
+            const next = walked[index + 1];
+            if (!front || !next) continue;
+
+            if (next.front) expect(next.front.comes).toBeGreaterThanOrEqual(front.comes);
+            else {
+                expect(state).toBe('dustStorm');
+                expect(front.shows).toBeLessThan(0.1);
+            }
+        }
+    });
+});

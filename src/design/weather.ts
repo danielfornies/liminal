@@ -136,7 +136,7 @@ export const weatherConfig = {
             wind: 0.9,
             gustiness: 0.8,
             banks: 0.35,
-            walls: 0.35,
+            walls: 0.5,
             dust: 0.4,
             rain: 0.35,
             snow: 0,
@@ -157,7 +157,7 @@ export const weatherConfig = {
             wind: 1.3,
             gustiness: 1.1,
             banks: 0.35,
-            walls: 0.35,
+            walls: 0.7,
             dust: 0.2,
             rain: 0.85,
             snow: 0,
@@ -178,7 +178,7 @@ export const weatherConfig = {
             wind: 2.6,
             gustiness: 1.4,
             banks: 0.75,
-            walls: 0.55,
+            walls: 0.9,
             dust: 3,
             rain: 0,
             snow: 0,
@@ -243,7 +243,7 @@ export const weatherConfig = {
             wind: 2.2,
             gustiness: 1.6,
             banks: 0.4,
-            walls: 0.35,
+            walls: 0.8,
             dust: 0.3,
             rain: 1,
             snow: 0,
@@ -265,7 +265,7 @@ export const weatherConfig = {
             wind: 0.4,
             gustiness: 0.6,
             banks: 0.3,
-            walls: 0.35,
+            walls: 0.4,
             dust: 0.3,
             rain: 0,
             aurora: 0,
@@ -287,7 +287,7 @@ export const weatherConfig = {
             wind: 2.8,
             gustiness: 1.5,
             banks: 0.7,
-            walls: 0.5,
+            walls: 0.85,
             dust: 3,
             rain: 0,
             aurora: 0,
@@ -527,6 +527,11 @@ export const weatherConfig = {
     spellSeconds: [100, 260],
     /** Seconds one weather takes to turn into the next, before the mood's pace. */
     turnSeconds: 40,
+    /**
+     * The weathers that come on behind a front, a wall of them that stands on the horizon and climbs the sky under the old
+     * weather's clear air. How many seconds they take to turn, and how far into that the front is here.
+     */
+    fronts: { states: ['dustStorm', 'blizzard'] as readonly WeatherState[], turnSeconds: 85, here: 0.68 },
     /**
      * How thick the haze of a spell lies against its weather's own, at the least and the most: one fog hangs as a pale
      * veil over the land, and the next shuts out everything past a few steps.
