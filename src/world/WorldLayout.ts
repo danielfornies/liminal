@@ -63,7 +63,7 @@ import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { finishOfShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
-import { alongTheWay, laneChutes, laneLevel, openSkies, skyCrossing } from '../design/skyLanes';
+import { alongTheWay, laneChutes, laneLevel, laneStepAt, openSkies, skyCrossing } from '../design/skyLanes';
 import { bridgesLines, isSkyway, skyFeet, skyLineConfig, skyWaysFrom } from '../design/skyLines';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -115,9 +115,9 @@ import {
     zoneIds,
 } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
-import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf, sideToward } from './chunkKeys';
 import { pocketsOf } from './pockets';
-import { planVersion, savedDream, type WorldSave } from './worldSave';
+import { planVersion, type Rise, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
 /** What the house keeps of a statue that stays outside it: how it had come apart. */
@@ -1861,8 +1861,8 @@ export class WorldLayout {
     /**
      * The hallway to the exit, straight out of the band from one of the rooms `reached`: most often at the far
      * end, otherwise anywhere in the later part of the band. It crosses nothing of the world, nor the sea, nor
-     * anything decided, and leaves the open sky over the clouds alone where it can. Undefined where no room has
-     * space beside it.
+     * anything decided, and leaves the open sky over the clouds alone where it can. Where no room has space beside
+     * it out there, it runs through the open air between the lanes. Undefined where there is none of that either.
      */
     private chooseHallwayHome(
         plan: JourneyPlan,
@@ -1874,14 +1874,26 @@ export class WorldLayout {
         const along = (chunk: ChunkCoordinates) => onBand(chunk)?.along ?? 0;
         const free = (chunk: ChunkCoordinates) =>
             !placeOf(plan, chunk) && !this.isSea(chunk) && !this.isCommitted(chunk);
-        const hallways = [...reached.values()]
+        const isAir = (chunk: ChunkCoordinates) =>
+            this.laned &&
+            !!onBand(chunk) &&
+            !reached.has(chunkKey(chunk)) &&
+            !this.isCommitted(chunk) &&
+            !this.hallwayAt(chunk) &&
+            isSkyway(this.zoneOf(chunk)) &&
+            !this.laneSidesOf(chunk).length;
+        const straight = [...reached.values()]
             .filter((chunk) => onBand(chunk) && !this.isCommitted(chunk) && !this.hallwayAt(chunk))
             .flatMap((chunk) =>
                 sides
                     .filter((side) => !(edgeKey(chunk, side) in this.save.edges))
                     .map((side) => hallwayHome(chunk, side)),
             )
-            .filter(({ rooms, beyond }) => along(beyond) >= elsewhereFrom * plan.length && rooms.every(free));
+            .filter(({ beyond }) => along(beyond) >= elsewhereFrom * plan.length);
+        const outside = straight.filter(({ rooms }) => rooms.every(free));
+        const hallways = outside.length
+            ? outside
+            : straight.filter(({ rooms }) => rooms.every((room) => free(room) || isAir(room)));
         const tip = Math.max(...[...reached.values()].map(along));
         const isTip = ({ beyond }: Hallway) => along(beyond) >= tip - tipDepth;
         const farEnd = hallways.filter(isTip);
@@ -2107,6 +2119,14 @@ export class WorldLayout {
         const by = this.levelMeeting(cliff.from, cliff.to) - this.elevation(cliff.to);
         if (Math.abs(by) < 0.05) return undefined;
 
+        if (this.isLaneStep(cliff.from, cliff.to)) {
+            const eased = by - Math.sign(by) * elevationConfig.maximumRise;
+            const step = laneStepAt(cliff.along);
+            this.save.rises = [...(this.save.rises ?? []), { along: step, by: eased, step: true }];
+            this.forgetGround();
+            this.forgetFrom(step);
+            return step;
+        }
         const aloft = this.laned && isSkyway(this.zoneOf(cliff.to)) ? this.skyFrom(cliff.to) : undefined;
         this.save.rises = [
             ...(this.save.rises ?? []),
@@ -2116,6 +2136,16 @@ export class WorldLayout {
         const from = Math.min(cliff.along, aloft ?? cliff.along);
         this.forgetFrom(from);
         return from;
+    }
+
+    /** Whether the lanes over the clouds step up or down between two rooms by more than a room climbs. */
+    private isLaneStep(from: ChunkCoordinates, to: ChunkCoordinates): boolean {
+        const { journey: plan } = this;
+        if (!plan || !this.laned) return false;
+        if ([from, to].some((chunk) => !isSkyway(this.zoneOf(chunk)) || this.isFoot(chunk))) return false;
+
+        const [before, after] = [from, to].map((chunk) => laneStepAt(placeOf(plan, chunk)?.along ?? 0));
+        return before < after && Math.abs(this.elevation(from) - this.elevation(to)) > elevationConfig.maximumRise;
     }
 
     /**
@@ -2683,10 +2713,16 @@ export class WorldLayout {
         return skyLinesOf(this.journeyEdition) === 'lanes' && this.journey !== undefined;
     }
 
+    /** Whether a hallway of the home crosses between two neighbouring chunks. */
+    private isHallwayMouth(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
+        return this.hallways.mouths.has(edgeKey(a, sideToward(a, b)));
+    }
+
     /** Whether only air lies between two rooms of the band, one of them over the clouds, as no lane crosses there. */
     private isOpenAir(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
         if (!this.laned || ![a, b].some((chunk) => isSkyway(this.zoneOf(chunk)))) return false;
         if (![a, b].every((chunk) => this.onBand(chunk)) || [a, b].some((chunk) => this.isExit(chunk))) return false;
+        if (this.isHallwayMouth(a, b)) return false;
 
         return skyCrossing(this.seed, a, b) === undefined;
     }
@@ -2723,7 +2759,9 @@ export class WorldLayout {
 
         if (this.laned && isSkyway(this.zoneOf(coordinates))) {
             const from = this.skyFrom(coordinates);
-            return rises.reduce((sum, rise) => (from >= (rise.aloft ?? rise.along) ? sum + rise.by : sum), 0);
+            const step = laneStepAt(place.along);
+            const lifts = (rise: Rise) => (rise.step ? step : from) >= (rise.aloft ?? rise.along);
+            return rises.reduce((sum, rise) => (lifts(rise) ? sum + rise.by : sum), 0);
         }
         return rises.reduce((sum, rise) => (place.along >= rise.along ? sum + rise.by : sum), 0);
     }

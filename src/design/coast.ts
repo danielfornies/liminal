@@ -4,7 +4,7 @@ import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
 import { type Bays, bayNear, seawardWidthAt, standoffAt } from './coastBays';
 import { coastConfig, waterlineOf } from './coastLand';
-import { bandHalfWidthAt, bandHeading, type JourneyPlan, placeOf } from './journey';
+import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, placeOf } from './journey';
 import { worldConfig } from './worldConfig';
 
 /** Where the sea lies in a world: how far out any point is, and which chunks are its own. */
@@ -113,17 +113,7 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
                 // Infinitely far where no stretch of the walk is within `nearestWithin`, as far behind its start.
                 if (!Number.isFinite(distance)) return undefined;
 
-                let found: ChunkCoordinates | undefined;
-                for (let from = 0; from <= distance && !found; from += 0.5) {
-                    const t = from / Math.max(distance, 0.5);
-                    const at = {
-                        x: Math.floor(chunk.x + 0.5 + (sample.x - chunk.x - 0.5) * t),
-                        z: Math.floor(chunk.z + 0.5 + (sample.z - chunk.z - 0.5) * t),
-                    };
-                    const place = placeOf(plan, at);
-                    if (place && place.deadEnd === undefined) found = at;
-                }
-                inland.set(key, found);
+                inland.set(key, bandRoomToward(plan, chunk, sample));
             }
             return inland.get(key);
         },

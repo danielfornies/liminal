@@ -98,10 +98,14 @@ export const skyCrossing = (seed: number, a: ChunkCoordinates, b: ChunkCoordinat
     return between > 0 && between < 1 ? { along: alongOf(bridge.at), heading: [-hz, hx] } : undefined;
 };
 
+/** How far along the walk the level both lanes have at `along` begins. */
+export const laneStepAt = (along: number): number =>
+    Math.floor(along / skyLaneConfig.levelFor) * skyLaneConfig.levelFor;
+
 /** The level both lanes keep `along` the walk: well over the land under its middle, and one level for many rooms at a time. */
 export const laneLevel = (seed: number, along: number): number => {
     const { levelFor, apart } = skyLaneConfig;
-    const from = Math.floor(along / levelFor) * levelFor;
+    const from = laneStepAt(along);
     const heights = [0, 0.5, 1].flatMap((share) => {
         const { x, z } = middleAt(seed, from + share * levelFor);
         const [hx, hz] = headingAt(seed, { x, z });

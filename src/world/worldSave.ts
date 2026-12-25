@@ -54,6 +54,8 @@ export type Rise = {
     by: number;
     /** Where the stretch over the clouds it lifts begins, if it lifts one: the whole of it moves at once. */
     aloft?: number;
+    /** Set where it eases a step of the lanes over the clouds: it lifts them only from that step on, not the whole stretch. */
+    step?: true;
 };
 
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
@@ -384,7 +386,14 @@ const parseRises = (value: unknown): Rise[] | undefined => {
               const aloft = finiteOrUndefined(rise.aloft);
               if (along === undefined || by === undefined) return [];
 
-              return [{ along, by, ...(aloft === undefined ? {} : { aloft }) }];
+              return [
+                  {
+                      along,
+                      by,
+                      ...(aloft === undefined ? {} : { aloft }),
+                      ...(rise.step === true ? { step: true as const } : {}),
+                  },
+              ];
           })
         : [];
     return rises.length ? rises : undefined;

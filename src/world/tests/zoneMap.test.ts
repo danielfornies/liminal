@@ -1,7 +1,11 @@
+import { parseSteps } from '../../design/dreamSteps';
+import { bandRoomBeside, journeyPlan, placeOf } from '../../design/journey';
 import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import { type ZoneId, zoneIds } from '../../types/world';
+import { WorldLayout } from '../WorldLayout';
+import { emptySave } from '../worldSave';
 import { districtOf, nearestCell, proceduralZone } from '../zoneMap';
 
 describe('proceduralZone', () => {
@@ -80,6 +84,26 @@ describe('theme areas', () => {
             for (const zone of [...Object.keys(family.zones), ...Object.keys(family.pockets)])
                 expect(zoneIds).toContain(zone as ZoneId);
         }
+    });
+});
+
+describe('the sky off the band', () => {
+    test('is as fair or as dark as the room of the band beside it', () => {
+        const seed = 8;
+        new WorldLayout(seed, { ...emptySave(), steps: parseSteps('skyway').steps });
+        const plan = journeyPlan(seed);
+        const found = { fair: 0, dark: 0 };
+        for (let x = -30; x <= 30; x++) {
+            for (let z = -30; z <= 30; z++) {
+                const room = bandRoomBeside(seed, { x, z });
+                if (placeOf(plan, { x, z }) || !room) continue;
+
+                const zone = proceduralZone(seed, { x, z });
+                expect(zone, `${x},${z}`).toBe(proceduralZone(seed, room));
+                found[zone === 'fallenSky' ? 'dark' : 'fair']++;
+            }
+        }
+        expect(found.fair).toBeGreaterThan(100);
     });
 });
 

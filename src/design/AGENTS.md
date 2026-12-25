@@ -225,7 +225,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     border (`skyCrossing`). So a lane never comes to a dead end by itself, and runs smoothly at any angle to the grid.
   - A bridge joins the two every `bridgeEvery` rooms. Every other room is open air, never walked (`isOpenAir`).
   - Both lanes keep one level for `levelFor` rooms, then step together (`laneLevel`). A move of the floors ahead lifts a
-    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two.
+    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two. Only a step of
+    more than a room climbs is eased where it stands, the lanes past it moving with it (`step` on a `Rise`).
   - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
@@ -914,7 +915,8 @@ of offices is lonely and the next eerie. The mood and the place shape each other
   secret passages are creepy, rooms gone wrong eerie, and the night fair's ghost trains and fun houses
   creepy. A zone of one mood keeps it wherever it lies, as hell on earth stays menacing.
 - **A mood can change the place.** A wing of the ways above the clouds whose mood is menacing is laid as hell
-  on earth (`fallen` in `world/zoneMap.ts`, `archetypes/AGENTS.md`).
+  on earth (`fallen` in `world/zoneMap.ts`, `archetypes/AGENTS.md`). The sky off the band takes after the band's room
+  beside it, so no storm that nobody can walk to stands as a dark stripe in a fair sky.
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
@@ -1616,7 +1618,8 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
   since rooms with round or thick inner walls leave no way through behind a narrower one, or one off to a side.
 
 The way out follows from the seed alone and lies on the band. The way home lies outside the band, over chunks
-the journey never uses. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
+the journey never uses, or through the open air between the lanes over the clouds where no room has space beside
+it out there. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
 from (`exitFrom`). `WorldLayout` answers for both before any other rule, and tells the builder which hallway a
 room is of, how far from home and where it crosses its edges (`ChunkInfo.hallway`). In the curated world they are
 the rooms of the `bedroom` zone in the plan but for the house (`plannedHallways`).

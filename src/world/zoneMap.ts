@@ -1,5 +1,14 @@
 import type { ArchetypeId } from '../design/archetypes';
-import { drawTheme, journeyEditionOf, laysKindredBands, type Stretch, stretchMixAt, worldKey } from '../design/journey';
+import {
+    bandRoomBeside,
+    drawTheme,
+    journeyEditionOf,
+    laysKindredBands,
+    type Stretch,
+    skyLinesOf,
+    stretchMixAt,
+    worldKey,
+} from '../design/journey';
 import { wingMood } from '../design/moods';
 import { blockAt, heldIn, precinctsOf } from '../design/precincts';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
@@ -238,9 +247,18 @@ const blockHeldAt = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): 
     return block && heldIn(seed, block, districtAt(seed, warped(seed, block)).zone, precincts);
 };
 
-/** A wing of the ways above the clouds whose mood is menacing is hell on earth: the same ways, gone dark. */
-const fallen = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId =>
-    zone === 'skyway' && wingMood(seed, coordinates, zone, false) === 'menacing' ? 'fallenSky' : zone;
+/**
+ * A wing of the ways above the clouds whose mood is menacing is hell on earth: the same ways, gone dark. The sky off the
+ * band, where nobody walks, is as the band's own room beside it, or a storm out there would stand in a fair sky as a dark
+ * stripe.
+ */
+const fallen = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId => {
+    if (zone !== 'skyway') return zone;
+
+    const isLaned = skyLinesOf(journeyEditionOf(seed)) === 'lanes';
+    const room = (isLaned && bandRoomBeside(seed, coordinates)) || coordinates;
+    return wingMood(seed, room, zone, false) === 'menacing' ? 'fallenSky' : zone;
+};
 
 /** The zone after stray single chunks are smoothed away: a chunk alone joins the theme most neighbours share. */
 const settledZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {

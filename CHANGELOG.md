@@ -9,6 +9,8 @@ We have tidied up under the sky. Some of the ground had been following you.
 - Your house does not stand on anything, when the dream begins over the clouds. It was standing on a hill. We have spoken to the hill.
 - There was a piece of the sea up there, cut square, with trees on it. It has been put back with the rest of the sea.
 - If you look down now there is a long way to look.
+- There was a dark stripe down one side of a perfectly nice sky. It was a storm nobody could get to. It has been let go.
+- Some of you crossed all of the clouds and found a door standing by itself with no hall behind it. The hall is there now. It is the same hall.
 
 ## 25 December 2026, later still
 

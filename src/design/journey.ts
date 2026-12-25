@@ -923,6 +923,29 @@ export const bandPointAt = (seed: number, { x, z }: { x: number; z: number }): {
     return { along: nearest.along + dx * tx + dz * tz, across: dz * tx - dx * tz };
 };
 
+/** The first room of the band on the way from a chunk straight to a point of the band's line, in chunks, if there is one. */
+export const bandRoomToward = (
+    plan: Pick<JourneyPlan, 'places'>,
+    chunk: ChunkCoordinates,
+    to: { x: number; z: number },
+): ChunkCoordinates | undefined => {
+    const [fromX, fromZ] = [chunk.x + 0.5, chunk.z + 0.5];
+    const distance = Math.hypot(to.x - fromX, to.z - fromZ);
+    for (let from = 0; from <= distance; from += 0.5) {
+        const t = from / Math.max(distance, 0.5);
+        const at = { x: Math.floor(fromX + (to.x - fromX) * t), z: Math.floor(fromZ + (to.z - fromZ) * t) };
+        const place = plan.places.get(chunkKey(at));
+        if (place && place.deadEnd === undefined) return at;
+    }
+    return undefined;
+};
+
+/** The room of the band a chunk off it lies beside; the chunk itself where it is one. */
+export const bandRoomBeside = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates | undefined => {
+    const plan = journeyPlan(seed);
+    return bandRoomToward(plan, chunk, nearestSample(plan.spine, chunk.x + 0.5, chunk.z + 0.5));
+};
+
 /** The point of the band's middle line `along` it, in chunks, at its end past either end of it. */
 export const middleAt = (seed: number, along: number): { x: number; z: number } => {
     const { spine } = journeyPlan(seed);
