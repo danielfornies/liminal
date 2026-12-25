@@ -71,7 +71,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   `eastus2` and `westus2`. `westeurope` has refused new apps with `RequestDisallowedByAzure`, so the default
   is `eastus2`. The region places only the unused functions backend, since files are served from the edge.
 - **The Free plan holds 250 MB, and the build nearly fills it**: 262,144,000 bytes by plain file size, of
-  which about 250 million are used. A larger build is refused with `BadRequest`, and the site stays as it was. It is
+  which about 246 million are used. A larger build is refused with `BadRequest`, and the site stays as it was. It is
   mostly music, 176.8 MiB of clips as AAC at 112 kbps, about 0.8 MiB a minute. Measure `dist/`
   after an import, before uploading the music: more of it needs other clips shortened or left out, or a lower
   bit rate.

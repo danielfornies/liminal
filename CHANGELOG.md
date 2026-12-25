@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, a little lighter
+
+- The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.
+
 ## 26 December 2026, held outside
 
 This applies to dreams you have not started yet.
