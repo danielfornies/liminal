@@ -1,3 +1,4 @@
+import { parseSteps } from '../../design/dreamSteps';
 import { zones } from '../../design/zones';
 import { zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
@@ -26,6 +27,25 @@ describe('stand-ins', () => {
             // A chunk in the air may have nothing under it in reach: its land has fallen far out of sight.
             if (!zones[zone].aloft) expect(triangles).toBeGreaterThan(0);
             expect(triangles).toBeLessThanOrEqual(mostTriangles);
+        }
+    });
+
+    test('no land climbs through the clouds to the hallway a dream over them is walked into from', () => {
+        const layout = new WorldLayout(8, { ...emptySave(), steps: parseSteps('skyway').steps });
+        void layout.exit;
+        const hallway = { x: -2, z: -2 };
+        expect(layout.chunk(hallway).archetype).toBe('homeHallway');
+        for (const beside of [
+            { x: -2, z: -3 },
+            { x: -3, z: -2 },
+        ]) {
+            const info = layout.plannedInfo(beside);
+            expect(info.zone.aloft).toBeDefined();
+            const land = drawn(layout, beside)
+                .entries()
+                .filter(({ slot }) => slot.material === info.zone.aloft?.land);
+            for (const { positions } of land)
+                for (let at = 1; at < positions.length; at += 3) expect(positions[at]).toBeLessThan(-20);
         }
     });
 

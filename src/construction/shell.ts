@@ -368,7 +368,7 @@ const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, heightOf: Height
 /**
  * How far the land under a chunk in the air (`ZoneDefinition.aloft`) falls away below where it would lie at
  * `point`: none under a room that stands on the land itself, nor at a side shared with one, all of the zone's
- * `depth` a chunk in from it.
+ * `depth` a chunk in from it. The rooms of the home hang in the air beside it, so no land climbs to them.
  */
 const fallAt = (info: ChunkInfo, depth: number, [x, z]: Vec2): number => {
     if (standsOnLand(info.record)) return 0;
@@ -377,7 +377,12 @@ const fallAt = (info: ChunkInfo, depth: number, [x, z]: Vec2): number => {
     const toSide = { n: z, s: size - z, w: x, e: size - x } as const;
     const nearest = Math.min(
         size,
-        ...sides.filter((side) => standsOnLand(info.edges[side].neighbor)).map((side) => toSide[side]),
+        ...sides
+            .filter((side) => {
+                const { neighbor } = info.edges[side];
+                return standsOnLand(neighbor) && neighbor.zone !== 'bedroom';
+            })
+            .map((side) => toSide[side]),
     );
     return depth * smoothstep(0, size, nearest);
 };

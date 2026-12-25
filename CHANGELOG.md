@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, above the clouds
+
+We have tidied up under the sky. Some of the ground had been following you.
+
+- Your house does not stand on anything, when the dream begins over the clouds. It was standing on a hill. We have spoken to the hill.
+- There was a piece of the sea up there, cut square, with trees on it. It has been put back with the rest of the sea.
+- If you look down now there is a long way to look.
+
 ## 25 December 2026, later still
 
 Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.

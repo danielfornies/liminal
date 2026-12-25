@@ -317,6 +317,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   over the clouds, which has no way down to a beach. In a custom
   dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
   of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
+- **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
+  from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.

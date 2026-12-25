@@ -296,6 +296,8 @@ export class WorldLayout {
     private readonly seaLevels = new Map<number, number>();
     private readonly wildness = new Map<string, number>();
     private readonly shoresBy = new Map<string, ShoreStyle>();
+    /** Whether the room of the band inland of each chunk off the coast lies over the clouds, by key. */
+    private readonly aloftInland = new Map<string, boolean>();
     /**
      * The edition of the journey rules this world is laid by: the one its save names; the first for worlds
      * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
@@ -1400,9 +1402,23 @@ export class WorldLayout {
         return seaProfileOf(this.journeyEdition);
     }
 
-    /** Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. */
+    /**
+     * Whether a chunk is the sea's: its water, its bed, or the shore between it and the band. No sea lies beside the
+     * ways over the clouds, but where it was built already: nothing leads down to it, and it would hang there cut off.
+     */
     isSea(chunk: ChunkCoordinates): boolean {
-        return this.coast?.isSea(chunk) ?? false;
+        const { coast } = this;
+        if (!coast?.isSea(chunk)) return false;
+        if (this.save.chunks[chunkKey(chunk)]?.zone === 'sea') return true;
+
+        const key = chunkKey(chunk);
+        let isAloft = this.aloftInland.get(key);
+        if (isAloft === undefined) {
+            const inland = coast.inlandOf(chunk);
+            isAloft = !!inland && isSkyway(this.zoneOf(inland));
+            this.aloftInland.set(key, isAloft);
+        }
+        return !isAloft;
     }
 
     /** Whether a great wave stands off the bay a chunk is nearest: always in a preview of the sea. */
@@ -1470,7 +1486,8 @@ export class WorldLayout {
         const wanted = -coastConfig.beach / 2;
         const { bends, descent, beach } = coastConfig;
         const offshore = coast?.offshoreAt([x, z]) ?? 0;
-        if (!coast?.isSea(chunk) || offshore < bends || offshore > bends + descent.most + beach * 2) return undefined;
+        if (!coast || !this.isSea(chunk) || offshore < bends || offshore > bends + descent.most + beach * 2)
+            return undefined;
 
         const level = this.seaLevelBy(chunk);
         const slope = (dx: number, dz: number) =>
@@ -1514,8 +1531,11 @@ export class WorldLayout {
      * sea has no business to be, and how far `out` from the waterline the point lies.
      */
     seaAt(point: Vec2, level: number): { depth: number; out: number } {
-        const offshore = this.coast?.offshoreAt(point) ?? Number.NEGATIVE_INFINITY;
-        const wet = offshore > coastConfig.bends;
+        const { coast } = this;
+        const offshore = coast?.offshoreAt(point) ?? Number.NEGATIVE_INFINITY;
+        const chunk = chunkAt(point[0], point[1], worldConfig.chunkSize);
+        // The coast runs on beside the ways over the clouds, but no sea lies there.
+        const wet = offshore > coastConfig.bends && (this.isSea(chunk) || !coast?.isSea(chunk));
         const land = lerp(level + coastConfig.backshore, landHeight(this.seed, point), this.wildnessAt(point));
         return { depth: wet ? level - this.landAt(point) : -2, out: offshore - waterlineOf(land, level) };
     }
@@ -1563,8 +1583,7 @@ export class WorldLayout {
 
     /** Whether any of the sea is in a chunk or beside it, corners and all. */
     private isBySea({ x, z }: ChunkCoordinates): boolean {
-        const { coast } = this;
-        return coast !== undefined && decidedAround.some(([dx, dz]) => coast.isSea({ x: x + dx, z: z + dz }));
+        return decidedAround.some(([dx, dz]) => this.isSea({ x: x + dx, z: z + dz }));
     }
 
     /** The coast round a chunk of open ground, for whoever builds it, where any of the sea is beside it. */
@@ -1627,7 +1646,7 @@ export class WorldLayout {
 
             for (const side of sides) {
                 const beyond = neighborOf({ x, z }, side);
-                if (!coast.isSea(beyond)) continue;
+                if (!this.isSea(beyond)) continue;
 
                 const [from, to] = edgeSegment({ x, z }, beyond);
                 floors.push(
@@ -2738,6 +2757,7 @@ export class WorldLayout {
         this.seaLevels.clear();
         this.wildness.clear();
         this.shoresBy.clear();
+        this.aloftInland.clear();
     }
 
     private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
