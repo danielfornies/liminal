@@ -14,6 +14,7 @@ import {
     addFallenSlab,
     addSarcophagus,
     addSkullShelf,
+    type CoffinLid,
 } from '../../construction/props/catacombProps';
 import { neonColors } from '../../construction/props/cityProps';
 import {
@@ -246,10 +247,8 @@ const fillCrypt = (context: ChunkContext, basement: Basement, height: number): v
 };
 
 /** A tomb's lid: the dead carved on it, or plain and pushed a little aside. */
-const sarcophagusOf = (random: ChunkContext['random']): Parameters<typeof addSarcophagus>[2] => ({
-    effigy: random.chance(0.5),
-    ajar: random.chance(0.35),
-});
+const sarcophagusOf = (random: ChunkContext['random']): CoffinLid =>
+    random.weighted({ ajar: 1, praying: 1, crossed: 1, plain: 0.5 });
 
 /** How a sacristy is furnished: vestments pressed flat, hung on rails, or cleared out for good. */
 const sacristyFurniture = {

@@ -14,6 +14,18 @@ There is low ground now. Please do not stand still on it.
 - One of the hills is asleep.
 - You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
 
+## 25 December 2026, in the catacombs
+
+Somebody has been round with a lamp. It has not made it any less of a catacomb.
+
+- There is always one light on now. You will see it before you see what it is for.
+- One room goes up a good deal further than the hill it is under. There are people in the walls all the way, and most of them have kept a light on. A ladder has been left out. The bed is made. No one is saying whose it is.
+- In another they were never laid down at all. They stand along the walls in their robes and look at the floor. One place is free. One of them is not looking at the floor.
+- The stone people on the tombs have been carved again, by someone who had seen a person. Some of them are under a sheet.
+- The skulls in the walls are no longer all the same skull. We apologise to the skull.
+- In the well of bones they have let the chandelier down the hole. The light comes from under you now. Mind the edge.
+- The candles in the flooded crypt have got away from the walls and are holding a meeting.
+
 ## 25 December 2026, on the night shift
 
 The works have been made more efficient. There is less light and more machine.

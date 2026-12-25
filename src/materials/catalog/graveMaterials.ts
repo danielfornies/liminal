@@ -104,6 +104,12 @@ export const graveMaterials = {
     /** A bone, an old one, the colour of the stairs' dust. */
     bone: plain('#cfc3a0', 0.62),
     candleWax: plain('#d8cdb0', 0.5),
+    /** What the dead were dressed in to be stood up: brown sacking, a grey habit, and linen gone yellow. */
+    shroudBrown: plain('#2f2117', 0.97),
+    shroudGrey: plain('#343330', 0.97),
+    shroudLinen: plain('#6f6146', 0.95),
+    /** The close pale stone the dead are carved in, and the tombs' own lids. */
+    effigyStone: { ...plain('#b5a98f', 0.62), translucency: { color: '#8c8068', wrap: 0.12 } },
     /** What burns inside a lantern, seen as a flickering lump of light. */
     candleFlame: glow('#ffbd66', 6),
     /** The bare flame of a candle. */
