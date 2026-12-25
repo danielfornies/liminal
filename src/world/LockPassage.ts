@@ -3,6 +3,7 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import type { LoadedChunk } from './ChunkStreamer';
 import type { DoorSystem } from './DoorSystem';
+import type { LockBasin } from './LockBasin';
 import { SeaLock } from './SeaLock';
 import type { WorldLayout } from './WorldLayout';
 
@@ -53,8 +54,11 @@ export class LockPassage {
     private at: Vec2 = [0, 0];
     private isOccupied = false;
 
-    constructor(private readonly around: Surroundings) {
-        this.lock = new SeaLock({ work: (open) => this.work(open), cross: () => this.cross() });
+    constructor(
+        private readonly around: Surroundings,
+        basin?: LockBasin,
+    ) {
+        this.lock = new SeaLock({ work: (open) => this.work(open), cross: () => this.cross() }, basin);
     }
 
     /** Whether the lock has the player in its hands. */

@@ -3,10 +3,19 @@ import type { LockPlace } from '../../types/chunk';
 import type { Door } from '../../types/doors';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { DoorSystem, shuttingSeconds } from '../DoorSystem';
+import { type BasinFlow, LockBasin } from '../LockBasin';
 import { type LockChunk, LockPassage } from '../LockPassage';
 import type { LockPhase } from '../SeaLock';
 
 const frame = 1 / 30;
+
+/** Water that only comes and goes, a metre in four seconds: how it really runs is `LockBasin`'s own to show. */
+class PlainWater extends LockBasin {
+    override update(deltaSeconds: number, flow: BasinFlow): void {
+        const change = flow === 'filling' ? 0.25 : flow === 'draining' ? -0.25 : 0;
+        this.fill(Math.max(0, Math.min(seaLockConfig.height, this.level + change * deltaSeconds)));
+    }
+}
 
 const doorOf = (key: string, stands: 0 | 1): Door => ({
     key,
@@ -41,21 +50,24 @@ const lockedIn = (start: LockPlace['end'], { leads = true, builtAfter = 0 } = {}
     const body = { position: [...middleOf(start === 'sea' ? sea : land)] as Vec2, turned: 0, feet: 0 };
     let seconds = 0;
     const chunkAt = ([x]: Vec2) => (x < 16 ? sea : x >= 80 ? land : undefined);
-    const passage = new LockPassage({
-        chunkAt,
-        ensure: ({ x }) => (x === 0 ? sea : land),
-        isBuilt: () => seconds >= builtAfter,
-        doors,
-        layout: {
-            lockRoomOf: () => (leads ? land.coordinates : undefined),
-            lockSeaOf: () => (leads ? sea.coordinates : undefined),
+    const passage = new LockPassage(
+        {
+            chunkAt,
+            ensure: ({ x }) => (x === 0 ? sea : land),
+            isBuilt: () => seconds >= builtAfter,
+            doors,
+            layout: {
+                lockRoomOf: () => (leads ? land.coordinates : undefined),
+                lockSeaOf: () => (leads ? sea.coordinates : undefined),
+            },
+            arrive: ([x, y, z], turned) => {
+                body.position = [x, z];
+                body.feet = y;
+                body.turned = turned;
+            },
         },
-        arrive: ([x, y, z], turned) => {
-            body.position = [x, z];
-            body.feet = y;
-            body.turned = turned;
-        },
-    });
+        new PlainWater(),
+    );
     const phases: LockPhase[] = [];
     const run = (until: () => boolean, most = 60): number => {
         const from = seconds;

@@ -63,7 +63,6 @@ const isWithin = ([x, z]: Vec2, spare: number): boolean =>
  * once they have stepped into it from the sea, or shut its door on themselves at the dry end.
  */
 export class SeaLock {
-    readonly basin = new LockBasin();
     phase: LockPhase = 'open';
     private seconds = 0;
     /** Whether it goes about its work as soon as someone is in it: not when they have just come through. */
@@ -125,7 +124,10 @@ export class SeaLock {
         },
     };
 
-    constructor(private readonly deeds: LockDeeds) {}
+    constructor(
+        private readonly deeds: LockDeeds,
+        readonly basin = new LockBasin(),
+    ) {}
 
     /** Whether it is about its work, and its doors answer nobody. */
     get isWorking(): boolean {
