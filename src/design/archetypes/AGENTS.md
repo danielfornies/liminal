@@ -197,6 +197,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
     well, a dome and a windcatcher on its roof.
+  - The house the dunes came into (`sandHouse.ts`) is three painted rooms with their doors in line, after Kolmanskop. Its
+    sand is the ground itself, shaped by `duneOver` and brought level under the boards by `levelUnder`.
 
   Every other place in the desert is one thing in bare sand, with no scrub or rubble set round it:
   - Yardangs are keels of rock the wind has carved (`addWindKeel` in `rockProps.ts`), their prows all to one wind across

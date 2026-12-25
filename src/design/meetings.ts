@@ -280,6 +280,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     mineGallery: ['catacombs', 'service', 'megastructure', 'sewer', 'works'],
     caveSqueeze: ['hell', 'catacombs'],
     chasm: ['hell', 'canyon'],
+    sandHouse: ['house', 'canyon', 'sea'],
     riverFall: ['canyon', 'forest', 'sewer'],
     blueFall: ['forest', 'cave', 'sea'],
     batDome: ['cathedral', 'catacombs'],

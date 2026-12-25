@@ -160,6 +160,23 @@ const cornSheet = {
 } satisfies StandardSpec;
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
+/** Distemper that has had the desert blowing at it, down to the plaster in blotches. */
+const sandblown = (color: string): StandardSpec => ({
+    ...plain(color, 0.92),
+    patches: { cover: 0.16, meters: 1.5, amount: 0.5, color: '#d8c9a6' },
+});
+
+/** The rooms of a good house left to the dunes, darker below the rail than above it. */
+const housePaints = {
+    houseTeal: sandblown('#3f7f7c'),
+    houseMint: sandblown('#a9cdbb'),
+    houseOchre: sandblown('#b9762c'),
+    houseCream: sandblown('#e6cf96'),
+    houseRose: sandblown('#9c4a44'),
+    houseBlush: sandblown('#dcaa98'),
+    houseTrim: sandblown('#e9e4d6'),
+} as const satisfies Record<string, StandardSpec>;
+
 export const outdoorMaterials = {
     sand,
     sandFringe: fringe(sand, sandSurface, 8230),
@@ -230,6 +247,7 @@ export const outdoorMaterials = {
     forestFloor,
     forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
     bark: { kind: 'standard', ...textures.bark },
+    ...housePaints,
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
     /** Undergrowth too dense to see into, where a wall of the woods rises. */

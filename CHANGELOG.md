@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at a house in the desert
+
+- There is a house out there with three rooms, each a different colour. The desert has moved in and seems to like it.
+- You may use the doors or the windows. The sand uses both.
+
 ## 25 December 2026, in the canyon and under it
 
 - Somewhere in the canyon there is still a river. It comes over the edge, and there is a light on behind it.

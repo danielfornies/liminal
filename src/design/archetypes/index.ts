@@ -128,6 +128,7 @@ import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
 import { poisedStonesArchetypes } from './poisedStones';
 import { poolroomArchetypes } from './poolrooms';
+import { sandHouseArchetypes } from './sandHouse';
 import { saunaArchetypes } from './sauna';
 import { saunaRoundArchetypes } from './saunaRound';
 import { schoolArchetypes } from './school';
@@ -337,6 +338,7 @@ export const archetypes = dressed({
     ...gasworksArchetypes,
     ...canyonArchetypes,
     ...canyonFallArchetypes,
+    ...sandHouseArchetypes,
     ...caveFallArchetypes,
     ...canyonWayArchetypes,
     ...caveArchetypes,
