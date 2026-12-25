@@ -100,7 +100,7 @@ export class Ocean {
     ) {
         this.chart = new SeaChart(shared, world);
         this.shapes = new DeepShapes(scene, shared, layer);
-        this.tsunami = new Tsunami(scene, shared, layer);
+        this.tsunami = new Tsunami(scene, shared, layer, world.outToSea);
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = seaProfiles[world.profile].lip;
         this.snow = new MarineSnow(shared, layer);

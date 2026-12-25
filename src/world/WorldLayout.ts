@@ -1255,14 +1255,21 @@ export class WorldLayout {
         return this.coast !== undefined;
     }
 
+    /** The way out to the open sea, as a unit vector: every bay of a walk lies on the one side of its band. */
+    get outToSea(): Vec2 {
+        const bays = this.journey?.bays;
+        if (!bays) return [0, 1];
+
+        const [x, z] = bandHeading(this.seed);
+        return [-z * bays.side, x * bays.side];
+    }
+
     /** The way the sun goes down, as a unit vector: over the sea, a little to one side, where the world has one. */
     get sunsetWay(): Vec2 {
         const lean = hashUnit(this.seed, 'hours', 'sunset') - 0.5;
         const bays = this.journey?.bays;
-        const [x, z] = bays ? bandHeading(this.seed) : [1, 0];
-        const [out, turn] = bays
-            ? [[-z * bays.side, x * bays.side], lean * 0.8]
-            : [[0, 1], this.coast ? 0.25 : lean * 2 * Math.PI];
+        const turn = bays ? lean * 0.8 : this.coast ? 0.25 : lean * 2 * Math.PI;
+        const out = this.outToSea;
         return [out[0] * Math.cos(turn) - out[1] * Math.sin(turn), out[0] * Math.sin(turn) + out[1] * Math.cos(turn)];
     }
 

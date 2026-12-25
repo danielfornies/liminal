@@ -38,6 +38,24 @@ describe('the coast', () => {
         }
     });
 
+    test('the open sea lies the one way from every beach of a walk', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, emptySave());
+            const [x, z] = layout.outToSea;
+            expect(Math.hypot(x, z)).toBeCloseTo(1);
+            const ways = seaAlong(layout)
+                .filter((chunk) => layout.chunk(chunk).archetype === 'seaBeach')
+                .map((chunk) => {
+                    const level = layout.seaLevelNear(chunk) ?? 0;
+                    const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
+                    const further: Vec2 = [middle[0] + x * 60, middle[1] + z * 60];
+                    return layout.seaAt(further, level).out - layout.seaAt(middle, level).out;
+                });
+            expect(ways.length).toBeGreaterThan(10);
+            expect(ways.filter((gained) => gained > 10).length / ways.length).toBeGreaterThan(0.9);
+        }
+    });
+
     test('every walk of a drift comes by the sea, some way out from the bedroom', () => {
         for (let seed = 0; seed < 60; seed++) {
             const { bays } = layBays(seed, 120, false);

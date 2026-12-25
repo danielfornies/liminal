@@ -27,7 +27,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { normalOf, type SeaPoint, type Surge, surgeAt } from '../rendering/sea/swell';
-import { skyAir } from '../rendering/skyAir';
+import { horizonAir, skyAir } from '../rendering/skyAir';
 import { afterglow } from '../rendering/weather/weatherAir';
 import { atmosphereLayer, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
@@ -58,9 +58,13 @@ const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
 };
 
 /** The sky one way from the sea, plainly: its haze low down, its zenith overhead, its cloud over both, and its sun. */
-const skyIn = (shared: SharedUniforms, direction: Node<'vec3'>, gloss: Node<'float'>): Node<'vec3'> => {
+const skyIn = (
+    shared: SharedUniforms,
+    direction: Node<'vec3'>,
+    gloss: Node<'float'>,
+    haze: Node<'vec3'>,
+): Node<'vec3'> => {
     const eye = cameraPosition.xz;
-    const haze = skyAir(shared, eye.add(direction.xz.mul(60)), 0).rgb.toVar();
     const zenith = skyAir(shared, eye, 1).rgb.toVar();
     const sun = skyAir(shared, eye, 2).toVar();
     const up = max(direction.y, 0);
@@ -123,7 +127,8 @@ const fromUnder = (shared: SharedUniforms, look: Node<'vec3'>, normal: Node<'vec
     const window = smoothstep(0.6, 0.74, facing).toVar();
     // Light bends flat at the surface, so the whole sky is gathered in the window.
     const bent = normalize(vec3(look.x.mul(1.33), look.y, look.z.mul(1.33)).add(vec3(normal.x, 0, normal.z).mul(0.5)));
-    const day = skyIn(shared, bent, float(0.4)).mul(1.15);
+    const haze = skyAir(shared, cameraPosition.xz.add(bent.xz.mul(60)), 0).rgb.toVar();
+    const day = skyIn(shared, bent, float(0.4), haze).mul(1.15);
     const lampsAt = lampsInSea(shared);
     const deep = seaWithoutEnd(shared, vec3(look.x, look.y.negate(), look.z), lampsAt).add(shared.u_seaLight.mul(0.12));
     return vec4(throughSea(shared, mix(deep, day, window), positionWorld, lampsAt), mix(0.97, 0.82, window));
@@ -137,10 +142,12 @@ type Seen = {
     look: Node<'vec3'>;
     slope: Node<'vec2'>;
     at: Node<'vec2'>;
+    /** The air its far reaches are lost in: see `horizonAir`. */
+    haze: Node<'vec4'>;
 };
 
 /** The surface from over it, `rgb` its light and `a` how much it hides of the bed. */
-const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, at }: Seen): Node<'vec4'> => {
+const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, at, haze }: Seen): Node<'vec4'> => {
     const normal = normalOf(slope).toVar();
     // At a glancing look only the faces turned to the eye are seen, which mirror less than level water would.
     const facing = max(dot(normal, look.negate()), 0).add(0.055).toVar();
@@ -154,6 +161,7 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
         shared,
         normalize(vec3(bounce.x, abs(bounce.y).add(smoothstep(10, 160, distance).mul(0.2).add(0.03)), bounce.z)),
         gloss,
+        haze.rgb,
     );
     const water = max(point.depth.add(wave.height), 0).toVar();
     const down = max(look.y.negate(), 0.05);
@@ -172,14 +180,14 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
         .mul(shown.oneMinus());
     const fill = atmosphereLayer(shared, at, 0).rgb.add(atmosphereLayer(shared, at, 2).rgb.mul(0.35));
     const white = foamAt(shared, at, point, wave);
-    const froth = fill.mul(0.27).add(lamps.mul(0.3));
+    // Far off it is never darker than the sky over it, or foam by a darker shore would lie on the sea as holes.
+    const froth = max(fill.mul(0.27), sky.mul(smoothstep(16, 56, distance).mul(0.45))).add(lamps.mul(0.3));
     const covered = mix(mirrored.add(shown.oneMinus().mul(mirrored.oneMinus())), 1, white.mul(0.92)).toVar();
     const added = mix(
         body.mul(mirrored.oneMinus()).add(sky.mul(mirrored)).add(lamps.mul(mirrored).mul(0.15)),
         froth,
         white.mul(0.92),
     );
-    const haze = skyAir(shared, cameraPosition.xz.add(look.xz.mul(60)), 0).toVar();
     const veil = exp(pow(distance.mul(haze.a).div(oceanLook.fades), 0.9).negate())
         .oneMinus()
         .toVar();
@@ -204,6 +212,7 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         fog: false,
     });
     const rest = varying(positionLocal.xz.add(cameraPosition.xz), 'v_seaAt');
+    const horizon = varying(horizonAir(shared, normalize(positionLocal.xz.add(1e-4))), 'v_seaHorizon');
     material.positionNode = Fn(() => {
         const at = positionLocal.xz.add(cameraPosition.xz).toVar();
         const { height } = surgeAt(at, chartAt(shared, at), u_time, u_sea.w);
@@ -229,7 +238,7 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         If(isEyeUnderSea(shared), () => {
             seen.assign(fromUnder(shared, look, normalOf(slope, 0.7)));
         }).Else(() => {
-            seen.assign(fromOver(shared, { point, wave, distance, look, slope, at: rest }));
+            seen.assign(fromOver(shared, { point, wave, distance, look, slope, at: rest, haze: horizon }));
         });
         return vec4(seen.rgb.mul(leftByDark(shared, rest)), seen.a.mul(u_sea.y));
     })();

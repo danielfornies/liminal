@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 01:45
+
+The great wave stands still, which is worse.
+
+- It no longer swings round the horizon as you follow the bends of the beach. It stays out to sea, where it was, and you walk along it.
+- It looks more like water: one ragged crest, foam running down a dark face, and no end to it on either side.
+- Where the sea meets the sky in fog, there is no dark band any more.
+
 ## 25 December 2026, 01:11
 
 Calmer music, from the top of a mountain.

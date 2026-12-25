@@ -10,7 +10,7 @@ const shore = () => {
     const shared = createSharedUniforms();
     shared.u_sea.value.set(0, 1, 0, 1);
     shared.u_seaOutward.value.set(0, 1, 0, 0);
-    const wave = new Tsunami(new Scene(), shared, 0);
+    const wave = new Tsunami(new Scene(), shared, 0, [0, 1]);
     const camera = new PerspectiveCamera();
     const look = (seconds: number, way: 'out' | 'inland', isDue = true) => {
         camera.lookAt(0, 0, way === 'out' ? 1 : -1);
@@ -43,6 +43,19 @@ describe('the wave that never comes', () => {
         }
         look(3600, 'out');
         expect(wave.dread).toBeLessThanOrEqual(1);
+    });
+
+    test('holds its place whichever way the shore bends, so only the player turning loses sight of it', () => {
+        const { wave, look, shared } = shore();
+        look(tsunamiConfig.after + 1, 'inland');
+        look(1, 'out');
+        const before = wave.dread;
+        // The beach underfoot now faces the other way, as round the end of a spit.
+        shared.u_seaOutward.value.set(0, -1, 0, 0);
+        look(tsunamiConfig.unseen + 1, 'out');
+        expect(wave.dread).toBeCloseTo(before, 2);
+        look(tsunamiConfig.unseen + 1, 'inland');
+        expect(wave.dread).toBeGreaterThan(before + 0.05);
     });
 
     test('stands off no other shore, and is not seen from under the sea', () => {

@@ -12,6 +12,8 @@ export type SeaWorld = {
     levelAt: (point: Vec2) => number | undefined;
     /** How deep a sea at `level` is at a point, below 0 where it is dry, and how far out from the waterline that lies. */
     seaAt: (point: Vec2, level: number) => { depth: number; out: number };
+    /** The way out to the open sea from every bay, a unit vector. */
+    outToSea: Vec2;
     /** Whether the bay by a point is one a great wave stands off (`Tsunami.ts`). */
     hasWaveAt: (point: Vec2) => boolean;
 };
