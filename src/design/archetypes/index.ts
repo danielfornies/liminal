@@ -37,6 +37,7 @@ import { brutalistArchetypes } from './brutalist';
 import { buriedChurchArchetypes } from './buriedChurch';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { canyonWayArchetypes } from './canyonWays';
 import { carTowerArchetypes } from './carTower';
 import { catacombsArchetypes } from './catacombs';
 import { cathedralArchetypes } from './cathedral';
@@ -326,6 +327,7 @@ export const archetypes = dressed({
     ...worksRoomArchetypes,
     ...gasworksArchetypes,
     ...canyonArchetypes,
+    ...canyonWayArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
     ...stackedShowroomArchetypes,

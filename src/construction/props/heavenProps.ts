@@ -3,6 +3,8 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { wayAlong } from '../elements/wayOn';
+import type { MeshBatcher } from '../MeshBatcher';
+import type { Quad } from '../quads';
 
 /** The bands of a rainbow, outermost first. */
 const rainbowBands = [
@@ -126,6 +128,36 @@ export const addArchway = (
         context.addSegmentCollider([0, -open], [0, open], thickness / 2, { bottom: spring + 0.2 });
     });
 
+/** How far a sunflower's face looks up: the way it faces, and its own way up. */
+const faceOut: Vec3 = [0, 0.33, 0.944];
+const faceUp: Vec3 = [0, 0.944, -0.33];
+
+/** The petals of a sunflower round `center`, pointed, in two rounds of which the one behind shows between the other. */
+const drawPetals = (mesh: MeshBatcher, center: Vec3, radius: number, turned: number): void => {
+    const petals = 11;
+    const at = (angle: number, reach: number, out: number): Vec3 => {
+        const [across, rise] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        return [
+            center[0] + across,
+            center[1] + faceUp[1] * rise + faceOut[1] * out,
+            center[2] + faceUp[2] * rise + faceOut[2] * out,
+        ];
+    };
+    for (let petal = 0; petal < petals * 2; petal++) {
+        const behind = petal % 2;
+        const [angle, out] = [turned + (petal / petals) * Math.PI, -0.012 * behind];
+        const [reach, wide] = [radius * (behind ? 0.94 : 1), 0.2];
+        const outline: Quad = [
+            at(angle, radius * 0.4, out),
+            at(angle - wide, radius * 0.72, out + 0.012),
+            at(angle, reach, out + 0.03),
+            at(angle + wide, radius * 0.72, out + 0.012),
+        ];
+        mesh.quad('sunflowerPetal', outline, faceOut);
+        if (behind) mesh.quad('sunflowerPetal', outline, [-faceOut[0], -faceOut[1], -faceOut[2]]);
+    }
+};
+
 /** A sunflower `height` tall, its face turned towards its frame's +z and a little up, two leaves on its stalk. */
 export const addSunflower = (context: ChunkContext, placement: PropPlacement, height: number): void =>
     context.withFrame(placement, () => {
@@ -140,7 +172,7 @@ export const addSunflower = (context: ChunkContext, placement: PropPlacement, he
             mesh.ellipsoid('sunflowerStalk', [side * 0.13, y, 0.02], [0.13, 0.015, 0.08], [side * -0.3, 1, 0], 0, 6);
         const up: Vec3 = [0, 0.35, 1];
         const radius = random.range(0.16, 0.24);
-        mesh.ellipsoid('sunflowerPetal', [top[0], top[1], top[2] + 0.02], [radius, 0.025, radius], up, 0, 10);
+        drawPetals(mesh, [top[0], top[1], top[2] + 0.02], radius * 1.25, random.range(0, 0.4));
         mesh.ellipsoid(
             'sunflowerHeart',
             [top[0], top[1] + 0.012, top[2] + 0.05],

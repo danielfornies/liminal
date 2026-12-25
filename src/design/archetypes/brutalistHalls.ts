@@ -19,20 +19,18 @@ import {
     addTrough,
 } from '../../construction/props/hallProps';
 import { addLectern } from '../../construction/props/salonProps';
-import { addMonolith } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
-import { addArtwork, linePlinths } from '../artworks';
+import { linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
 import { addRibs, dimLights, leftBehind } from './brutalistKit';
 import { lowerCeiling } from './cityRecipes';
 import { addTier, alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
 import { type Face, rectFaces } from './megastructureFacades';
 import { addWallFlights, cornersOf, guardRim } from './megastructureParts';
-import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides, twinsIn } from './recipes';
+import { axisFrame, gridCenters, preferredAxis, solidSides, twinsIn } from './recipes';
 
 /**
  * A lecture theatre as a university built one in concrete: seven rows of tip-up seats on a rake of steps,
@@ -211,8 +209,8 @@ const councilChamber: Archetype = {
 
 /**
  * A concourse whose walls are clerestory, a band of glass under the roof on every side: nothing in it but
- * long benches, troughs of planting, a noticeboard and one monument, and the light coming down evenly on
- * the floor from nowhere. The lamps are mostly off.
+ * long benches in a line and troughs of planting along the walls, and the light coming down evenly on the floor from
+ * nowhere. The lamps are mostly off.
  */
 const clerestoryConcourse: Archetype = {
     zone: 'brutalist',
@@ -227,9 +225,6 @@ const clerestoryConcourse: Archetype = {
             alike(() => addTrough(context, { position, turns }, 3)),
         );
         rankOf(context, random.integer(2, 5), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
-        rankOf(context, random.integer(0, 1), [0.9, 0.1], (placement) => addNoticeBoard(context, placement));
-        if (random.chance(0.5))
-            addArtwork(context, random, random.chance(0.4) ? 'colossal' : 'large', { clearance: 1.2 });
         dimLights(context, 5.4, 0.5);
     },
 };
@@ -339,38 +334,6 @@ const brutalistLightWell: Archetype = {
     },
 };
 
-/**
- * A field of monoliths: black slabs standing in a grid on the bare floor, no two the same height, a few
- * of them gone soft at the top as if the stone were still setting.
- */
-const monolithField: Archetype = {
-    zone: 'brutalist',
-    label: 'Monolith field',
-    weight: 0.8,
-    build: (context) => {
-        const { random, size } = context;
-        for (const x of gridCenters(size, 4))
-            for (const z of gridCenters(size, 4)) {
-                if (random.chance(0.3)) continue;
-
-                const position: Vec2 = [x + random.range(-0.4, 0.4), z + random.range(-0.4, 0.4)];
-                if (!context.placement.claim(rectAround(position, 1.0))) continue;
-
-                addMonolith(
-                    context,
-                    {
-                        position,
-                        turns: randomTurns(random),
-                        decay: random.chance(0.35) ? randomPropDecay(random) : 'whole',
-                    },
-                    random.range(2.4, 6),
-                    random.pick(['obsidian', 'basalt', 'hallBushDark'] as const),
-                );
-            }
-        dimLights(context, 5.4, 0.6);
-    },
-};
-
 /** The face of the wall at `side`, as {@link Face} gives one, for laying things up it. */
 const wallFace = (context: ChunkContext, side: Side): Face => ({
     at: (along, height, out) => wallFacePoint(side, along, height, out),
@@ -469,6 +432,5 @@ export const brutalistHallArchetypes = {
     exhibitionHall,
     waffleHall,
     brutalistLightWell,
-    monolithField,
     bridgeShaft,
 } satisfies Record<string, Archetype>;

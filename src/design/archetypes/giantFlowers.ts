@@ -165,7 +165,7 @@ const giantFlowers: Archetype = {
             }
         });
         context.addSight(hub, 2, 'wondrous');
-        flowerBeds(context, random.integer(2, 3), 0.2);
+        flowerBeds(context, random.integer(2, 3));
     },
 };
 

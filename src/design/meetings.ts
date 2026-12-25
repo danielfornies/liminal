@@ -259,6 +259,9 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     tilesInLeaves: ['poolrooms', 'spa', 'winterGarden'],
     hangingGarden: ['cave', 'forest', 'field'],
     slot: ['cave', 'desert'],
+    narrows: ['cave', 'forest'],
+    loneTower: ['desert'],
+    cliffVillage: ['desert'],
     wash: ['desert', 'field', 'sea'],
     dryFall: ['cave', 'desert'],
     // The dark under it
@@ -448,6 +451,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     cornPicture: ['downs', 'field', 'arcade'],
     waxHill: ['cathedral', 'cave', 'hell'],
     veiledProcession: ['cathedral', 'catacombs', 'field'],
+    whiteStones: ['field', 'downs', 'cathedral'],
+    tombCircle: ['forest', 'cathedral', 'catacombs'],
     doorRing: ['field', 'house', 'hotel'],
     poisedStones: ['desert', 'cave'],
     hellMouth: ['catacombs', 'cathedral', 'cave'],

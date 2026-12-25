@@ -61,7 +61,7 @@ export const wildZones = {
         // Walls of rock so tall the sun reaches the floor only for a moment at midday.
         ceilingHeight: 28,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.6, edgeRadius: 0.11 },
+        form: { cornerRadius: 2.6, edgeRadius: 0.11, border: 'cliff' },
         materials: { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRock', wallUpper: 'canyonRock' },
         // The same cliffs in violet and buff sandstone, their shade lavender or a dusty rose. The red rock's own
         // shade is rust.
@@ -91,7 +91,7 @@ export const wildZones = {
             sky: { zenithColor: '#3f74b4', stars: 0, clouds: 0.12 },
             // The shade between the walls is lit by sun glancing off the sandstone above, warm and growing
             // fainter towards the sand (`skyRim` in the canyon's rooms).
-            hemisphere: { skyColor: '#f6b47c', groundColor: '#7a3e20', intensity: 0.6 },
+            hemisphere: { skyColor: '#f6b47c', groundColor: '#9a5630', intensity: 0.95 },
             sun: { intensity: 6, color: '#ffe0b4' },
             environment: { intensity: 0.25 },
             exposure: 1,

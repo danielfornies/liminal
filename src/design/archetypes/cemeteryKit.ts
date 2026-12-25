@@ -77,6 +77,12 @@ export const lanternBeside = (context: ChunkContext, trails: readonly Trail[], l
     addGraveLantern(context, { position, turns: turnsToward([toward[0] - position[0], toward[1] - position[1]]) }, lit);
 };
 
+/** A lantern on an iron post at `position`, if there is room for it, burning or gone out. */
+export const lanternAt = (context: ChunkContext, position: Vec2, lit: boolean): void => {
+    if (context.placement.claim(rectAround(position, 0.25), { borderMargin: 0.3, ignoreWays: true }))
+        addGraveLantern(context, { position, turns: 0 }, lit);
+};
+
 /** A weeping angel or an urn on a plinth, set down where there is room for it. */
 export const setMonument = (context: ChunkContext, kind: 'angel' | 'urn'): void => {
     const { random, size, placement } = context;

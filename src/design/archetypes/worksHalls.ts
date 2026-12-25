@@ -319,6 +319,7 @@ const robotLine: Archetype = {
     zone: 'works',
     label: 'Robot line',
     weight: 1.7,
+    holdsOddities: false,
     build: (context) => {
         const { random, size, placement } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -560,6 +561,7 @@ const collapsedFloor: Archetype = {
     label: 'Collapsed floor',
     weight: 1.4,
     windingStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, mesh, ceilingHeight } = context;
         const frame = axisFrame(preferredAxis(context));

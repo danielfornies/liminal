@@ -143,6 +143,7 @@ const mirrorGallery: Archetype = {
     label: 'Hall of mirrors',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         context.standAlone();
         const { size } = context;

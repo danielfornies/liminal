@@ -377,6 +377,7 @@ export const weatherConfig = {
         hauntedHouse: { distantStorm: 2, storm: 2 },
         bigWheel: { gale: 2 },
         slot: { gale: 1.5 },
+        narrows: { distantStorm: 2 },
         reactorRuin: { fog: 1.5, drizzle: 1.5 },
         substation: { distantStorm: 2, storm: 2 },
         flareYard: { gale: 2, clear: 1.5 },

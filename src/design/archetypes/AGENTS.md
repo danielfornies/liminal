@@ -149,13 +149,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - `layWreck` lays a wrecked machine in half the halls and most yards. A whole one may get up
     (`design/AGENTS.md` § The beasts that hunt).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
-  - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
-    wedged high between them;
+  - a slot canyon fifty times as deep as it is wide, its walls leaning together overhead: over a whole stretch it is a
+    squeeze, a corridor or broad enough for the sun to lie on the sand (`slotBreadths`);
+  - the narrows, where the river has the whole floor from wall to wall and the only way on is to wade it;
+  - a lone tower worn almost through at the neck, in a round of sand the way parts to go round;
+  - a cliff village under an overhang (`addCliffVillage` in `construction/elements/cliffVillage.ts`), every window
+    dark but one;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead;
   - a tomb front cut in the cliff over a court, after Petra (`addRockCutTomb` in
-    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber. `tombPlace` finds where its block
-    keeps clear of the trails.
+    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber.
+
+  The rock lies in beds at one height all through the canyon (`bedTops`), dipping a little over a long way, so ledges and
+  colours run on from room to room. `frontCourt` keeps a block of the cliff free for something built into it, clear of
+  the trails.
 
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
@@ -452,8 +459,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     basin. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
-  sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
+  sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
+  - The hills are sown in fields of one flower each, poppies, cornflowers, daisies, lavender or buttercups, tens of
+    metres across, which meet along ragged lines (`design/flowerFields.ts`). A bed never mixes them. The trees in
+    blossom are all pink or all white over a stretch.
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
   - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
@@ -531,13 +541,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
     in skulls, its stair winding down to the galleries below.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
-  walled in old stone and yew, laid out as Victorian garden cemeteries and parish churchyards are.
-  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`); family
-    plots behind iron railings round a cross, an obelisk or an urn; an avenue of mausolea of one size in two
-    ranks, their fronts to a gravel way, one grille hanging open; an open grave shored and bearered, a runway of
-    boards to its edge and a spade in the clay.
+  bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
+  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is
+    of one age, and one thing at most stands among them: yews, dead trees or an angel.
+  - Four railed family plots of one size squared off by grass walks, the same monument in each over a whole stretch; a
+    street of mausolea of one size and stone in two ranks, their fronts to a gravel way that runs on through the next
+    rooms; an open grave shored and bearered, a runway of boards to its edge and a spade in the clay.
+  - **A ground of white stones** (`whiteStones` in `burialGrounds.ts`): plain stones all alike in ranks that run on from chunk
+    to chunk, and nothing else. Now and then one has its back to the rest and a lantern lit at it.
+  - **A circle of tombs** (`tombCircle`, a great sight): ten doors facing out under one cornice, an old tree grown out of the
+    turf on top, one door ajar on a light. The way goes round it.
   - The ways in: a lych-gate set in the churchyard wall (`boundaryWall`) with an avenue of yews, and the gate
-    chapels, two small chapels for the two faiths under one lintel over the drive (`addGateChapels`).
+    chapels, two small chapels for the two faiths under one lintel in the middle of the room, a gravel drive running
+    through between them and yews down both its sides (`addGateChapels`).
   - A ruined Cistercian abbey on its real plan: the church, an aisled nave between two broken arcades with a
     square east end of three lancets (`ruinedAbbey`), and the cloister, a garth with a lavabo ringed by an arcade
     and walked round, the church wall to the north, chapter house east, refectory south, cellarer west (`abbeyCloister`).
@@ -830,7 +846,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
-| Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
+| Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
 | Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
@@ -841,6 +857,11 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers. `leftBehind` l
 same in every hall of the stretch (chairs, blocks, plinths, mattresses, a fallen slab), and in as many stretches nothing.
 The megastructure and the surreal rooms use it too. The megastructure's bridges and landings carry a line of one thing
 down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps, cable reels or drums.
+
+`brutalistMasses.ts` holds the halls made of one mass each, with nothing beside it (`standAlone`): a field of blocks in a grid
+whose heights swell over a head and sink again from hall to hall (`monolithField`), a dark hall whose only light comes through
+a slit in one free-standing wall, benches turned to it (`oneLight`), and blocks the size of vans piled round a small bare
+chamber with day falling into it (`piledBlocks`).
 
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.

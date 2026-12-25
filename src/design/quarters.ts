@@ -48,6 +48,7 @@ export const quarterConfig = {
         cemetery: [
             ['graveRows', 'familyPlots', 'openGrave', 'lychGate'],
             ['mausoleumRow', 'familyVault', 'gatehouse'],
+            ['whiteStones'],
             ['ruinedAbbey', 'abbeyCloister', 'crumblingChapel'],
         ],
         forest: [
@@ -58,8 +59,9 @@ export const quarterConfig = {
         ],
         canyon: [
             ['slot', 'ladderSlot', 'ropeGorge'],
-            ['wash', 'arch', 'hoodooGarden', 'dryFall'],
-            ['tombFront', 'pictographWall', 'hangingGarden'],
+            ['narrows', 'wash', 'hangingGarden'],
+            ['loneTower', 'arch', 'hoodooGarden', 'dryFall'],
+            ['tombFront', 'cliffVillage', 'pictographWall'],
         ],
         desert: [
             ['saltPan', 'buriedCar'],
@@ -137,6 +139,7 @@ export const quarterConfig = {
             ['councilChamber', 'brutalistLectureTheatre', 'civicConcourse', 'concourse', 'exhibitionHall', 'tribune'],
             ['pillarHall', 'waffleHall', 'curvedGallery', 'brutalistLightWell', 'clerestoryConcourse'],
             ['terraceAtrium', 'sunkenForum', 'bridgeShaft', 'monolithField'],
+            ['oneLight', 'piledBlocks', 'monolithField'],
         ],
         cathedral: [
             ['nave', 'crossing', 'choir', 'chapels', 'greatSteps'],
@@ -185,6 +188,7 @@ export const greatSights = [
     'rainbowFoot',
     'veiledProcession',
     'fallenBell',
+    'tombCircle',
     'stairInTheWoods',
     'poisedStones',
     'wedgedCarriage',

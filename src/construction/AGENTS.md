@@ -519,8 +519,10 @@ undercut at the foot and overhanging or stepping back as they rise (`addRockMass
 
 Open land of a zone with `form.border` has no walls toward a neighbour under the sky (`borderOf`,
 `elements/landBorders.ts`); toward a building it keeps its wall. A `hedgebank` is a grassy bank with a
-drystone wall and a hedge, low enough to look over. `corn` is a stand of corn. Both stop a body as a wall does,
-and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
+drystone wall and a hedge, low enough to look over. A `flowerbank` is a long round bank of turf, thick with the flower of its field.
+`railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
+their own edges with rock, so between two of them only the collider stands, and the rock runs on.
+`corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set
 turned, leant and scaled. They show only from near by (`mesh.within`), since the haze and the painted rank stand for them

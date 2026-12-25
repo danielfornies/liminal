@@ -14,6 +14,8 @@ import { addBlossomTree } from '../../construction/props/sacredProps';
 import { rectAround } from '../../shared/rect';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { flowerAt } from '../flowerFields';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { axisFrame, claimAcrossWays, layTrails, preferredAxis, type Trail, turnsToward } from './recipes';
 
@@ -38,13 +40,15 @@ export const layPaths = (context: ChunkContext, hub: Vec2): Trail[] => {
 
 /** Draws the paths laid by {@link layPaths}: worn pale earth lying on the grass, and a round where they meet. */
 export const drawPaths = (context: ChunkContext, trails: readonly Trail[], hub: Vec2): void => {
-    const lifted = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]) + 0.02, z];
+    const lifted = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]) + 0.04, z];
     for (const { points } of trails) {
         if (points.length < 2) continue;
-        const [left, right] = [offsetPath(points, pathHalf), offsetPath(points, -pathHalf)];
-        context.mesh.strip('heavenPath', left.map(lifted), right.map(lifted), [0, 1, 0]);
+        // Along its middle too, so that the crown of a rise never comes up through it.
+        const [left, middle, right] = [offsetPath(points, pathHalf), points, offsetPath(points, -pathHalf)];
+        context.mesh.strip('heavenPath', left.map(lifted), middle.map(lifted), [0, 1, 0]);
+        context.mesh.strip('heavenPath', middle.map(lifted), right.map(lifted), [0, 1, 0]);
     }
-    context.mesh.disc('heavenPath', hub, [0, 1.3], context.groundHeight(hub) + 0.025);
+    context.mesh.disc('heavenPath', hub, [0, 1.3], context.groundHeight(hub) + 0.045);
 };
 
 /** Whether a tuft may grow at `point`: on the ground, off the paths and clear of anything standing there. */
@@ -61,26 +65,21 @@ const isOpenGround = (context: ChunkContext, point: Vec2): boolean => {
     );
 };
 
-/** A bed of flowers round `center`, `radius` across, `density` tufts to the square metre, thinning at its edge. */
-export const bloom = (
-    context: ChunkContext,
-    center: Vec2,
-    radius: number,
-    density: number,
-    material: 'flowerTuft' | 'poppyTuft',
-): void => {
+/** A bed of its field's flower round `center`, `radius` across, `density` tufts to the square metre, thinning at its edge. */
+export const bloom = (context: ChunkContext, center: Vec2, radius: number, density: number): void => {
     const { random } = context;
     const count = Math.round(Math.PI * radius * radius * density);
     for (let tuft = 0; tuft < count; tuft++) {
         const reach = radius * Math.sqrt(random.next());
         const angle = random.range(0, Math.PI * 2);
         const point: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
-        if (isOpenGround(context, point)) addGrassTuft(context, random, point, random.range(0.3, 0.62), material);
+        if (isOpenGround(context, point))
+            addGrassTuft(context, random, point, random.range(0.3, 0.62), flowerAt(context, point));
     }
 };
 
 /** Beds of flowers in drifts over the free ground, `count` of them. */
-export const flowerBeds = (context: ChunkContext, count: number, poppies = 0.2): void => {
+export const flowerBeds = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
     for (let bed = 0; bed < count; bed++)
         bloom(
@@ -88,18 +87,17 @@ export const flowerBeds = (context: ChunkContext, count: number, poppies = 0.2):
             [random.range(1, size - 1), random.range(1, size - 1)],
             random.range(1.2, 2.6),
             random.range(2.5, 4.5),
-            random.chance(poppies) ? 'poppyTuft' : 'flowerTuft',
         );
 };
 
-/** Trees in blossom, pink or white, standing where there is room, `count` of them at most. */
+/** Trees in blossom, all pink or all white over a stretch of the hills, `count` of them at most where there is room. */
 export const blossomTrees = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
+    const foliage = wingRandom(context.info, 'blossom').chance(0.65) ? 'blossomPink' : 'blossom';
     for (let tree = 0; tree < count; tree++) {
         const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
         if (!context.placement.claim(rectAround(position, 1.3), { borderMargin: 0.4 })) continue;
         const height = random.range(3.2, 4.6);
-        const foliage = random.chance(0.65) ? 'blossomPink' : 'blossom';
         context.withFrame({ position, turns: 0 }, () => addBlossomTree(context, [0, 0], height, foliage));
     }
 };
@@ -123,7 +121,7 @@ const hubNear = (context: ChunkContext, spread: number): Vec2 => {
 
 /**
  * A hillside in flower: a pale path winding over the rise and on into the next hill, trees in pink and white
- * blossom, drifts of flowers of every colour, and a white bench to sit and look out from.
+ * blossom, drifts of its field's one flower, and a white bench to sit and look out from.
  */
 const flowerHill: Archetype = {
     zone: 'meadow',
@@ -157,15 +155,15 @@ const gardenTemple: Archetype = {
         drawPaths(context, trails, hub);
         addGardenTemple(context, hub);
         blossomTrees(context, random.integer(2, 4));
-        flowerBeds(context, random.integer(6, 9), 0.15);
+        flowerBeds(context, random.integer(6, 9));
     },
 };
 
 /** The rooms of the house in the poppies, one inside another: how far each wall stands from the middle, and its height. */
 const poppyRooms = [
-    { reach: 6.4, height: 2.7 },
-    { reach: 4.3, height: 3.5 },
-    { reach: 2.2, height: 4.3 },
+    { reach: 6.1, height: 2.7 },
+    { reach: 4.1, height: 3.5 },
+    { reach: 2.1, height: 4.3 },
 ] as const;
 
 const poppyWallDepth = 0.28;
@@ -290,10 +288,10 @@ const whiteArches: Archetype = {
             context.placement.reserve(
                 rectAround(position, frame.axis === 'x' ? 0.3 : module / 2, frame.axis === 'x' ? module / 2 : 0.3),
             );
-            bloom(context, frame.point(line + random.pick([-1.2, 1.2]), centre), random.range(1, 1.8), 5, 'flowerTuft');
+            bloom(context, frame.point(line + random.pick([-1.2, 1.2]), centre), random.range(1, 1.8), 5);
         }
         blossomTrees(context, random.integer(0, 2));
-        flowerBeds(context, random.integer(4, 7), 0.35);
+        flowerBeds(context, random.integer(4, 7));
         drawPaths(context, trails, hub);
     },
 };
@@ -344,7 +342,7 @@ const rainbowFoot: Archetype = {
         addRainbow(context, [hub[0], ground - 0.6, hub[1]], random.range(6.2, 7.4), random.range(0, Math.PI));
         benchBy(context, hub);
         blossomTrees(context, random.integer(1, 2));
-        flowerBeds(context, random.integer(6, 10), 0.15);
+        flowerBeds(context, random.integer(6, 10));
         drawPaths(context, trails, hub);
         // The air under the arch glimmers.
         context.addLight([hub[0], ground + 4, hub[1]], {
