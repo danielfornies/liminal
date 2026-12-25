@@ -3,6 +3,7 @@ import type { Vec3 } from '../../types/geometry';
 import { addCarving, mirrored } from '../elements/carving';
 import type { MeshBatcher } from '../MeshBatcher';
 import { capsule, ellipsoid, roundBox, roundCone, type Solid, smoothUnion, subtract } from '../sculpt/sdf';
+import { simplified } from '../sculpt/simplify';
 
 /** `part` on either side of the skull. */
 const both = (part: (side: -1 | 1) => Solid): [Solid, Solid] => [part(-1), part(1)];
@@ -29,9 +30,16 @@ const humanSkull = (): Solid => {
     return subtract(bone, hollows, 0.003);
 };
 
-/** A human skull in the current frame, its chin at the origin and its face to +z, meshed `cell` metres fine. */
-export const drawHumanSkull = (mesh: MeshBatcher, material: MaterialKey, cell = 0.0245): void =>
-    mesh.sculpture(material, 'humanSkull', cell, humanSkull);
+/**
+ * A human skull in the current frame, its chin at the origin and its face to +z. Given a `cell` it is meshed that many
+ * metres fine, to be looked at closely. Without one it is a skull among many: at the highest detail a fine one thinned
+ * where the crown is smooth, which keeps its sockets and jaw for fewer triangles than a coarse one.
+ */
+export const drawHumanSkull = (mesh: MeshBatcher, material: MaterialKey, cell?: number): void => {
+    if (cell === undefined && mesh.detail > 1)
+        mesh.sculpture(material, 'humanSkullThinned', 0.0165, humanSkull, (fine) => simplified(fine, 0.25));
+    else mesh.sculpture(material, 'humanSkull', cell ?? 0.0245, humanSkull);
+};
 
 /** The skull of a grazing beast, its cheeks resting on the ground at the origin and its nose out along +z. */
 const beastSkull = (): Solid => {
