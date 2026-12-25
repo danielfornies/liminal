@@ -379,6 +379,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     umbrellaRoof: ['megablock', 'street', 'arcade'],
     wedgedCarriage: ['street', 'megablock', 'works'],
     sewerTube: ['service', 'street', 'cave'],
+    sewerTrunk: ['street', 'alley', 'megablock'],
+    chandelierHall: ['palace', 'hotel', 'catacombs'],
     swallowHole: ['service', 'nightPools', 'cave'],
     weldedTitan: ['works', 'alley', 'megastructure'],
     plantPeak: ['works', 'megastructure', 'street'],

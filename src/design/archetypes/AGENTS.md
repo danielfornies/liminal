@@ -300,11 +300,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Blocks built against an open edge leave the way over it free where `mouthAcross` puts it, as the sweeps do, so
     the streets of two chunks meet. A room that covers an edge wall with blocks names it in `context.builtOver`, and no front is
     drawn behind them.
-- **Sewers** (`sewer.ts`, family `sprawl`). None of them climbs (`takesStairs: false`).
-  - a brick channel tunnel: a metre-wide cunette of sewage down its middle between broad benched walkways;
-  - a junction chamber round a deep sump under a manhole's beam;
-  - a storm cistern of massive pillars standing in water;
-  - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.
+- **Sewers** (`sewer.ts`, `sewerVaults.ts`, family `sprawl`). None of them climbs (`takesStairs: false`). They are tunnels
+  first and rooms second: most of a walk is the egg-shaped tube and the wider trunk sewer (`tunnels.ts`). **Each hall is one
+  idea under brick, in one light**, and no pipes or lamps are scattered over its walls.
+  - A brick barrel from wall to wall (`roofWithBarrel`) roofs the three halls with a channel. In the channel tunnel bare bulbs
+    hang down its middle. In the outfall the only light is a great round mouth of pale night at the end of the water. In the
+    third a stair of five broad steps stands in the channel, and only water comes down it.
+  - The chandelier hall (a great sight) is four brick piers round black water, with one lit crystal chandelier low over it.
+  - The junction chamber has a round culvert in every wall that has room, all at one height, pouring into a sump under one
+    beam from the street.
+  - The rest are ribs of brick close as an animal's over an egg junction, a row of pumps all alike, a siphon arching over a
+    sump, a storm cistern of massive pillars standing in water, and an overflow cascade with a stair winding down beside it.
+  - What must stand against a wall asks for it first (`roomOnWall`), and the channel is laid to it.
   - Its walkways are mostly bare. In some wings one of the two holds a row of one thing (`lineWalkway`): the same chair
     drawn up to the water, the same bin along the wall, or crates.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the

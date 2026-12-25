@@ -98,9 +98,9 @@ const ribbedOrder: OrderBays = {
             );
         mesh.box(wallUpper, [x - 0.24, foot === 0 ? 0.003 : foot, 0], [x + 0.24, springing - 0.2, 0.14], ['n']);
         // The impost the rib springs from, then the rib itself, wherever the head runs on above it.
-        mesh.box('sandstone', [x - 0.3, springing - 0.2, 0], [x + 0.3, springing, 0.2], ['n']);
-        mesh.box('sandstone', [x - 0.27, springing - 0.26, 0], [x + 0.27, springing - 0.2, 0.17], ['n']);
-        mesh.box('sandstone', [x - 0.33, springing, 0], [x + 0.33, springing + 0.04, 0.22], ['n']);
+        mesh.box('sewerConcrete', [x - 0.3, springing - 0.2, 0], [x + 0.3, springing, 0.2], ['n']);
+        mesh.box('sewerConcrete', [x - 0.27, springing - 0.26, 0], [x + 0.27, springing - 0.2, 0.17], ['n']);
+        mesh.box('sewerConcrete', [x - 0.33, springing, 0], [x + 0.33, springing + 0.04, 0.22], ['n']);
         drawBrickCourses(site, [x - 0.24, x + 0.24], [foot === 0 ? 0.1 : foot + 0.05, springing - 0.3], 0.14);
         const reach = head.kind === 'plumb' ? 0 : head.reach;
         if (reach > 0 && site.isStructureClear(span, reach + 0.3, [springing, site.context.ceilingHeight]))

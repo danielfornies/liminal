@@ -8,6 +8,7 @@ import type { LightBehavior } from '../types/lights';
 import type { Motion } from '../types/machinery';
 import { createBeamMaterial } from './beamMaterial';
 import { showBedroom } from './bedroomPhotograph';
+import { createFallsMaterial } from './fallsMaterial';
 import { createFlameMaterial } from './flameMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
@@ -312,6 +313,8 @@ export class MaterialLibrary {
                 return createGlass(spec, this.shared, motion, bySea);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
+            case 'falls':
+                return createFallsMaterial(spec, this.shared);
             case 'plume':
                 return spec.substance === 'smoke'
                     ? createSmokeMaterial(spec, this.shared, motion, bySea)

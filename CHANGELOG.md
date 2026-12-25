@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the sewers
+
+Everything that did not need to be in the sewers has been taken out of the sewers.
+
+- They are tunnels again. Brick, round, longer than they look. Somebody has counted the ribs and will not say.
+- At the end of one there is a great barred mouth with the night in it. That is the way out. It is not a way out.
+- One hall has a chandelier. It was put up for a visit. The visitor has not been. It has been kept lit.
+- There is a stair that only water uses. It uses it all day.
+- Where the tunnels meet, all of them arrive at once, and one light comes down from the street to see.
+- Falling water now falls. It had been standing there.
+
 ## 25 December 2026, at the hotel
 
 The hotel has more floors than it had. We did not hear any building work.
