@@ -980,7 +980,8 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   - Never close the sky under them (`clouds`), or nobody sees them.
 - **Fronts** (`fronts`). A dust storm and a blizzard come at the player as a wall that stands low on the horizon upwind, then
   climbs the sky over a minute or so, the old weather still clear before it. The wind and the first dust run ahead. Only as
-  it gets here does the haze close in.
+  it gets here does the haze close in. A `storm` comes the same way behind a shelf of black cloud, which slides out over the
+  land and passes overhead before the first of the rain (`frontKinds`).
 - **Squalls.** Rain, snow and blown sand come in sheets, harder in each wall of haze and easing between two, so the player
   sees a grey wall cross the land and then it pours.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white

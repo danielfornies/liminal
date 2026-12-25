@@ -14,10 +14,10 @@ type WeatherOdds = Partial<Record<WeatherState, number>>;
 export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number; front?: WeatherFront };
 
 /**
- * The front a weather comes on behind: how far it has come, from 0 on the horizon to 1 here, how plainly it still shows,
- * and the colour of the haze it brings, as a factor.
+ * The front a weather comes on behind: whether it is a shelf of cloud rather than a wall, how far it has come, from 0 on
+ * the horizon to 1 here, how plainly it still shows, and the colour of the haze it brings, as a factor.
  */
-export type WeatherFront = { comes: number; shows: number; tint: Vec3 };
+export type WeatherFront = { isShelf: boolean; comes: number; shows: number; tint: Vec3 };
 
 /** What runs ahead of a front, while the air before it is still clear: the wind, and the dust it lifts. */
 const aheadOfFront = ['wind', 'gustiness', 'dust'] as const satisfies readonly (keyof WeatherTraits)[];
@@ -109,7 +109,8 @@ export class WeatherSpells {
     update(deltaSeconds: number, place: WeatherPlace): WeatherNow {
         if (!this.forced) this.follow(deltaSeconds, place);
 
-        const { here } = weatherConfig.fronts;
+        const { fronts } = weatherConfig;
+        const { here } = fronts;
         const isFront = this.behindFront();
         const turned = smoothFraction(this.turned);
         const t = isFront ? smoothstep(here * 0.9, 1, this.turned) : turned;
@@ -122,6 +123,7 @@ export class WeatherSpells {
             veer: lerp(this.from.veer, this.to.veer, turned),
             ...(isFront && {
                 front: {
+                    isShelf: fronts.kinds[this.to.state] === 'shelf',
                     comes: Math.min(1, this.turned / here),
                     shows: smoothstep(0, 0.12, this.turned) * (1 - smoothstep(0.86, 1, this.turned)),
                     tint: to.hazeTint,
@@ -132,7 +134,7 @@ export class WeatherSpells {
 
     /** Whether the weather now turning comes on behind a front. */
     private behindFront(): boolean {
-        return this.turned < 1 && weatherConfig.fronts.states.includes(this.to.state);
+        return this.turned < 1 && weatherConfig.fronts.kinds[this.to.state] !== undefined;
     }
 
     private follow(deltaSeconds: number, place: WeatherPlace): void {

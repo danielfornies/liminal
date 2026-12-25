@@ -485,7 +485,7 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         const hazed = hazeBefore(shared, view, smoggy).toVar();
         // A bolt close by burns through any haze.
         hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
-        hazed.assign(frontOver(shared, view.direction, view.haze.rgb, hazed));
+        hazed.assign(frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb }, hazed));
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();

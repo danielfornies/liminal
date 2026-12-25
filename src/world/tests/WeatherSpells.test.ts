@@ -126,7 +126,7 @@ describe('weather spells', () => {
 describe('fronts', () => {
     /** Every second of a long walk over the desert, whose dust storms come on behind a front. */
     const seconds = () => walk(new WeatherSpells(new SeededRandom(4)), desert, 6 * 3600);
-    const fronts = () => seconds().filter(({ front }) => front);
+    const fronts = () => seconds().filter(({ front }) => front && !front.isShelf);
 
     test('a wall of dust stands over clear air before it is here, the wind running ahead of it', () => {
         const coming = fronts();
@@ -142,7 +142,7 @@ describe('fronts', () => {
         const walked = seconds();
         for (const [index, { front, state }] of walked.entries()) {
             const next = walked[index + 1];
-            if (!front || !next) continue;
+            if (!front || front.isShelf || !next) continue;
 
             if (next.front) expect(next.front.comes).toBeGreaterThanOrEqual(front.comes);
             else {
@@ -150,5 +150,14 @@ describe('fronts', () => {
                 expect(front.shows).toBeLessThan(0.1);
             }
         }
+    });
+
+    test('a storm slides over behind a shelf of cloud, and it pours only once that is overhead', () => {
+        const stormy: WeatherPlace = { zone: 'field', archetype: 'emptyLot', mood: 'menacing' };
+        const shelves = walk(new WeatherSpells(new SeededRandom(9)), stormy, 8 * 3600).filter(({ front }) => front);
+        expect(shelves.length).toBeGreaterThan(60);
+        for (const { front } of shelves) expect(front?.isShelf).toBe(true);
+        const last = shelves.filter(({ front }) => front?.comes === 1).at(-1);
+        expect(last?.traits.rain).toBeGreaterThan(0.9);
     });
 });

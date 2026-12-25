@@ -186,7 +186,7 @@ export class WeatherRig {
     /** Stands the front the next weather comes behind upwind, where there is one. */
     private showFront([x, z]: Vec2, front: WeatherFront | undefined): void {
         this.shared.u_front.value.set(-x, -z, front?.comes ?? 0, front?.shows ?? 0);
-        if (front) this.shared.u_frontTint.value.set(...front.tint);
+        if (front) this.shared.u_frontLook.value.set(...front.tint, front.isShelf ? 1 : 0);
     }
 
     /** Carries the haze's banks and walls along the wind, never quite still, however calm it is. */
