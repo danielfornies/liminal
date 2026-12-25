@@ -17,7 +17,7 @@ import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
 import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
-import { brookSurface, groundHeight, isFlat, soilAt, soilBeside, type TerrainShape } from './terrain';
+import { groundHeight, isFlat, isMire, landWater, soilAt, soilBeside, type TerrainShape } from './terrain';
 import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from './walls';
 
 const terrainCellMeters = 0.5;
@@ -444,13 +444,14 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
     if (standsOnLand(info.record)) buildLandBanks(mesh, aloft.land, at, cellMeters);
 };
 
-/** The water of a brook over the open ground, wherever its bed lies under it, in squares `cellMeters` across. */
-const buildBrook = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: number, ground: Heights): void => {
+/** The water of a brook or a swamp, wherever the open ground lies under it, in squares `cellMeters` across. */
+const buildLandWater = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: number, ground: Heights): void => {
     const count = Math.round(worldConfig.chunkSize / cellMeters);
     const step = worldConfig.chunkSize / count;
     const surfaces = Array.from({ length: (count + 1) ** 2 }, (_, index) =>
-        brookSurface(terrain, [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step]),
+        landWater(terrain, [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step]),
     );
+    const material: MaterialKey = isMire(terrain) ? 'mireWater' : 'brookWater';
     const up: Vec3 = [0, 1, 0];
     for (let j = 0; j < count; j++)
         for (let i = 0; i < count; i++) {
@@ -467,7 +468,7 @@ const buildBrook = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: number
 
             const level = corners.find(({ surface }) => surface !== undefined)?.surface ?? 0;
             const [a, b, c, d] = corners.map(({ point: [x, z], surface }): Vec3 => [x, surface ?? level, z]);
-            mesh.smoothQuad('brookWater', [a, b, c, d], [up, up, up, up]);
+            mesh.smoothQuad(material, [a, b, c, d], [up, up, up, up]);
         }
 };
 
@@ -531,7 +532,7 @@ export const buildGround = (
     }
     addHoleBanks(mesh, holes, step, heightAt, soilOf);
     if (fringed) buildFringes(mesh, terrain, heightOf, { count, pointOf, cornersOf, isCut });
-    buildBrook(mesh, terrain, Math.max(1, cellMeters), heightOf);
+    buildLandWater(mesh, terrain, Math.max(1, cellMeters), heightOf);
     buildSkirts(mesh, terrain, floor, count);
 };
 

@@ -16,6 +16,9 @@ const fade = { from: 46, to: 30 };
 
 const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5 } as const;
 
+/** How much of its heart's light a bare floodlight spills to every side of its beam. */
+const floodlightSpill = 0.05;
+
 /** The kinds the day lights, which burn on when the power fails. */
 const daylit: ReadonlySet<Spot['kind']> = new Set(['shaft', 'window']);
 
@@ -146,7 +149,7 @@ export class SpotLights {
                 const [x, y, z] = spot.apex;
                 first.set(x, y, z, 0);
                 second.set(spot.axis[0], spot.axis[1], spot.axis[2], spot.reach);
-                fourth.set(spot.spread * 1.35, spot.spread * 0.6, 0, 0);
+                fourth.set(spot.spread * 1.35, spot.spread * 0.6, spot.hooded ? 0 : floodlightSpill, 0);
                 color
                     .setHex(lightColor(spot.behavior, spot.color, seconds, seed))
                     .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);

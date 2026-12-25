@@ -36,8 +36,9 @@ import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import type { StandingWater } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
-import type { FloorRegion } from '../types/world';
+import type { ChunkCoordinates, FloorRegion } from '../types/world';
 import { regionContains, regionHeight } from '../world/WorldPhysics';
 
 /** How the pools' water is simulated round the player. */
@@ -105,10 +106,58 @@ export type WaterImpulse = { position: Vec2; radius: number; height: number };
 export type WaterBody = { position: Vec2; velocity: Vec2; amount: number };
 
 /** What the mask needs of a loaded chunk. */
-type WaterChunk = { floorRegions: readonly FloorRegion[]; elevation: number };
+type WaterChunk = {
+    coordinates: ChunkCoordinates;
+    floorRegions: readonly FloorRegion[];
+    elevation: number;
+    standingWater?: StandingWater;
+};
+
+/** Lays a swampy chunk's standing water into `into`, as {@link rasterizeWater} does its pools. Whether any lies there. */
+const rasterizeStanding = (
+    { cells, surface, deep }: StandingWater,
+    { x, z }: ChunkCoordinates,
+    [originX, originZ]: Vec2,
+    texels: number,
+    into: Float32Array,
+): boolean => {
+    const { texelMeters } = waterSurfaceConfig;
+    const size = worldConfig.chunkSize;
+    const span = (from: number, origin: number): Vec2 => [
+        Math.max(0, Math.ceil((from - origin) / texelMeters - 0.5)),
+        Math.min(texels - 1, Math.floor((from + size - origin) / texelMeters - 0.5)),
+    ];
+    const [[i0, i1], [j0, j1]] = [span(x * size, originX), span(z * size, originZ)];
+    const row = cells + 1;
+    let any = false;
+    for (let j = j0; j <= j1; j++) {
+        const v = ((originZ + (j + 0.5) * texelMeters - z * size) * cells) / size;
+        const down = Math.min(cells - 1, Math.max(0, Math.floor(v)));
+        for (let i = i0; i <= i1; i++) {
+            const u = ((originX + (i + 0.5) * texelMeters - x * size) * cells) / size;
+            const across = Math.min(cells - 1, Math.max(0, Math.floor(u)));
+            const at = down * row + across;
+            const [s, t] = [u - across, v - down];
+            const depth =
+                (deep[at] * (1 - s) + deep[at + 1] * s) * (1 - t) +
+                (deep[at + row] * (1 - s) + deep[at + row + 1] * s) * t;
+            if (depth <= 0) continue;
+
+            let deepest = deep[at + 1] > deep[at] ? at + 1 : at;
+            if (deep[at + row] > deep[deepest]) deepest = at + row;
+            if (deep[at + row + 1] > deep[deepest]) deepest = at + row + 1;
+            const index = (j * texels + i) * 4;
+            into[index] = depth;
+            into[index + 1] = surface[deepest];
+            into[index + 2] = 1;
+            any = true;
+        }
+    }
+    return any;
+};
 
 /**
- * Where the pools lie in a window `texels` across from `origin`: for each texel, from the first row, its water's
+ * Where the pools and standing water lie in a window `texels` across from `origin`: for each texel, from the first row, its water's
  * depth in metres, the height of its surface, and 1 where it is water, in `into` as four values a texel. The last
  * water region over a point wins, as it does underfoot, so a basin's steps show shallower than its floor.
  * Returns whether any water lies in the window.
@@ -123,6 +172,9 @@ export const rasterizeWater = (
     into.fill(0);
     let any = false;
     for (const chunk of chunks) {
+        const { standingWater, coordinates } = chunk;
+        if (standingWater && rasterizeStanding(standingWater, coordinates, [originX, originZ], texels, into))
+            any = true;
         const surface = chunk.elevation + worldConfig.waterLevel;
         for (const region of chunk.floorRegions) {
             if (!region.water) continue;

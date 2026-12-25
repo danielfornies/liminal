@@ -17,6 +17,7 @@ export const playerRecordings = {
     grass: { slotSeconds: 0.8 },
     snow: { slotSeconds: 0.8 },
     ice: { slotSeconds: 0.8 },
+    mud: { slotSeconds: 1 },
     wading: { slotSeconds: 0.9 },
     wadingDeep: { slotSeconds: 1.4 },
     breathing: { slotSeconds: 3 },

@@ -8,6 +8,7 @@ import { addLightCone } from '../elements/lightVolumes';
 import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
 import { circlePoints } from '../elements/rotunda';
 import { drawDrape } from '../elements/soft';
+import { drawRecumbent, type Repose } from './recumbent';
 
 /**
  * What stands in a cathedral and in the golden spires: pews and stalls, altars and tombs, votive candles
@@ -301,7 +302,7 @@ export const addCandleCrown = (context: ChunkContext, [x, z]: Vec2, bottom: numb
     context.addLight([x, bottom + 0.6, z], { color: candleLight, candela: 11, behavior: { kind: 'fire' } });
 };
 
-/** The carving of an effigy's tomb: arched heads to its side panels, and the figure's arms, folds, sword and shield. */
+/** The carving of an effigy's tomb: arched heads and mullions to its side panels, and posts between them. */
 const drawEffigyCarving = ({ mesh }: ChunkContext): void => {
     for (const side of [-1, 1]) {
         for (let panel = 0; panel < 4; panel++) {
@@ -317,20 +318,12 @@ const drawEffigyCarving = ({ mesh }: ChunkContext): void => {
         }
         for (const z of [-1.085, -0.535, -0.005, 0.525, 1.055])
             mesh.box('gothicStone', [side * 0.5, 0.12, z - 0.045], [side * 0.57, 0.85, z + 0.045]);
-        mesh.taperedTube('gothicVault', [side * 0.19, 1.08, -0.52], [side * 0.2, 1.08, -0.2], [0.055, 0.05], 7);
-        mesh.taperedTube('gothicVault', [side * 0.2, 1.08, -0.2], [side * 0.025, 1.17, -0.32], [0.045, 0.03], 7);
-        mesh.taperedTube('gothicVault', [side * 0.09, 1.05, 0.2], [side * 0.08, 1.02, 0.78], [0.085, 0.05], 7);
-        mesh.ellipsoid('gothicVault', [side * 0.08, 1.06, 0.84], [0.045, 0.09, 0.06], [0, 1, 0], 0, 6);
     }
     mesh.box('gothicStone', [-0.6, 0.12, -1.18], [0.6, 0.17, 1.18]);
-    mesh.roundedBox('gothicVault', [-0.24, 0.95, -1.05], [0.24, 1.01, -0.64], 0.025, 1);
-    mesh.ellipsoid('gothicVault', [0, 1.2, -0.36], [0.03, 0.09, 0.04], [0, 1, 0.5], 0, 6);
-    mesh.box('gothicVault', [-0.022, 1.12, -0.12], [0.022, 1.14, 0.72]);
-    mesh.box('gothicVault', [-0.12, 1.115, -0.1], [0.12, 1.145, -0.06]);
 };
 
-/** A tomb chest of stone with a figure lying on its lid, hands together, its head to -z. */
-export const addEffigyTomb = (context: ChunkContext, placement: PropPlacement): void =>
+/** A tomb chest of stone with a figure lying on its lid as `repose` has it, its head to -z. */
+export const addEffigyTomb = (context: ChunkContext, placement: PropPlacement, repose: Repose = 'praying'): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.box('gothicStone', [-0.6, 0, -1.2], [0.6, 0.12, 1.2]);
@@ -341,11 +334,7 @@ export const addEffigyTomb = (context: ChunkContext, placement: PropPlacement): 
                 mesh.box('gothicSoot', [side * 0.52 - 0.01 * side, 0.25, z - 0.17], [side * 0.54, 0.75, z + 0.17]);
             }
         mesh.box('gothicVault', [-0.57, 0.85, -1.17], [0.57, 0.95, 1.17]);
-        mesh.ellipsoid('gothicVault', [0, 1.05, -0.8], [0.12, 0.1, 0.14]);
-        mesh.ellipsoid('gothicVault', [0, 1.04, -0.05], [0.2, 0.09, 0.62]);
-        mesh.ellipsoid('gothicVault', [0, 1.1, -0.4], [0.1, 0.05, 0.1]);
-        mesh.box('gothicVault', [-0.12, 0.96, 0.62], [0.12, 1.02, 0.95]);
-        mesh.ellipsoid('gothicVault', [0.32, 1.0, 0.85], [0.1, 0.07, 0.2]);
+        mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawRecumbent(mesh, 'effigyStone', repose), 0.95);
         context.addBoxCollider({ x0: -0.62, z0: -1.22, x1: 0.62, z1: 1.22 }, { top: 1.1 });
         context.withDetail('effigy', () => drawEffigyCarving(context));
     });

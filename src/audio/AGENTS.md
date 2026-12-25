@@ -18,7 +18,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
-| `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, the wreck's motor, stamp and scrape, and what they leap with |
+| `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, the wreck's engine, screech, roar, stamp and drag, and what they leap with |
 | `dragging.ts` | The player dragged off in the dark by a beast that caught them |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
@@ -95,9 +95,13 @@ dragging (`dragging.ts`).
   does: there is its breath, a muttering under it and a pressure in the ears. Each hoof lands with a low thump, told by the
   gait (`hoovesFallen` in `rendering/goatGait.ts`), or by the metres walked while it is still far off (`world/Stalker.ts`).
   With distance its sounds grow quieter, duller and more echoing (`away` in `beastVoice.ts`), the scream least dull of all.
-- **A wreck** has no voice, only a crane's motor slowed until it labours, and iron groaning. One foot stamps, struck plate
-  ringing out of tune, and the other scrapes (`feetFallen` in `rendering/machineGait.ts`). Of several, only the first is
-  heard to run, and all of them to walk.
+- **A wreck** is a worn engine that labours and catches, with something under it that has a throat, and breath drawn
+  through a machine once it is close. Everything in it is a recording slowed until it is nobody's (`voices` in `beastVoice.ts`):
+  - far off it screeches, iron on iron, every so often, with the halls round it (`screams.every`);
+  - it cries out at each turn of its hunt (`cries`): its motor turning over and failing as it gets up, a roar once it stands,
+    another as it is thrown forward, iron falling as it breaks down;
+  - one foot stamps on plate and the other drags iron after it (`feetFallen` in `rendering/machineGait.ts`). Of several, only
+    the first is heard to run, and all of them to walk.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
@@ -180,6 +184,10 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   pendulum swings ticks, bees hum at their hives, frogs call from the reeds and bats chitter at their roost.
   A food stall sizzles. An arcade cabinet that is lit plays its tune or hums with its own electricity, and
   is all the buzz the arcade has.
+- **The machines of the works.** Engines, belts, robot arms, welding, rams, transformers, fans, hoists and steam traps run where they
+  stand. A press is silent but for its blows, each heard as its ram is seen to land (`context.addStriker`, `Blows`),
+  with a low tone under it that is felt more than heard (`weight`). More presses are heard at once than other things
+  (`strikingOfAKind`), so a hall of presses pounds from all sides.
 - **Swayed by the mood.** A telephone rings three times and falls quiet, as often as a set would play.
 - **Organs.** A carousel's organ takes up one tune at a time, never the same twice running, and rests for a
   long while after. More often than not it plays faintly and dulled, and then the music does not give way to
@@ -187,12 +195,12 @@ Where the mood lets them, places hold sounds that were recorded rather than made
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
   anywhere around the head, behind as often as in front (`PassingSounds`).
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
-  through the megastructure, a slow pounding under the works and its yards, the office beyond the
+  through the megastructure, a factory running and a slow pounding under the works and its yards, the office beyond the
   partitions, the fair beyond the dark rides, birds in the open and never indoors. Each comes from
   somewhere, as a zone's hum does. The fair's bed swells and sinks away over tens of seconds
   (`distant.swells`). Now and then a call comes from somewhere around: a siren, a dog, a train's horn, a
   lift arriving, a telephone ringing on another floor, a fairground organ, a band organ or a calliope
-  somewhere across the fair, one at a time, iron groaning, falling or craned about over the works, a clock
+  somewhere across the fair, one at a time, iron groaning, screeching, struck, falling or craned about over the works, a clock
   striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock falling in
   the catacombs and hell. Crows take over from the songbirds where the mood darkens.
 
@@ -214,7 +222,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 93 files and about 11 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 126 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 
@@ -282,7 +290,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | Part | What it is | Where it belongs |
 | --- | --- | --- |
 | `drone` | One low note held, then a few sparse ones, the last sliding down | The night pools, caves, the sauna, the cathedral |
-| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest |
+| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest, the swamps |
 | `falling` | A sudden step up, then notes that slide down and hang there | Catacombs, sewers, alleys, hell, the works |
 | `turning` | The bass itself drops away and moves from chord to chord | The megastructure, the megablocks, the canyon |
 
@@ -292,7 +300,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | --- | --- | --- |
 | `ascent-climb` | A low note held while the air above it slowly opens | The clouds, the canyon, the winter, the fields |
 | `ascent-plateau` | One deep chord, hardly moving | The clouds, heaven, the amber halls |
-| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the sea, the abandoned park |
+| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the swamps, the sea, the abandoned park |
 | `staring-at-the-world-haze` | A warm drone coming up under a thin high one | The spa, the bedroom, the night pools |
 | `staring-at-the-world-rocking` | The bass rocks slowly between two notes, always as loud | Heaven, the meadows, the hills |
 | `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the botanical gardens |

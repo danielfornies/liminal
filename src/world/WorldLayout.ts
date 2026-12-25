@@ -1308,6 +1308,7 @@ export class WorldLayout {
         return {
             dunes: this.terrainCorners(coordinates),
             wold: this.leastAtCorners(coordinates, ({ wold }) => (wold ? 1 : 0)),
+            mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
             soils: this.soilsAround(coordinates),
             corners: this.cornerEdges(coordinates),

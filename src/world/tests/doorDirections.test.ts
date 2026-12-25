@@ -5,7 +5,7 @@ import { chunkKey, chunksOfEdge, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
-const seed = 31;
+const seed = 32;
 
 /** How many rooms are walked from the bedroom by the way on, each built as it is come to. */
 const rooms = 26;

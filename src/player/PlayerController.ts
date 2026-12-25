@@ -8,7 +8,7 @@ import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { type Effort, Stamina } from './Stamina';
 import { WetFeet } from './WetFeet';
-import { abyssPace, holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
+import { abyssPace, dragDepth, holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
 
 const movement = {
     walkSpeed: 1.45,
@@ -288,19 +288,16 @@ export class PlayerController {
 
         const depth = this.waterDepth;
         const onSteps = depth > 0 && moving && this.isOnPoolSteps(wish);
+        const { x, y, z } = this.position;
+        const drag = dragDepth(depth, this.surfaceAt([x, z], y) === 'mud');
         const pace =
-            depth > 0
-                ? wadingPace(depth, onSteps) *
-                  wadingSurge(depth, this.stridePhase) *
-                  abyssPace(depth, this.depthAhead(wish), this.physics.brink)
-                : 1;
+            wadingPace(drag, onSteps) *
+            wadingSurge(drag, this.stridePhase) *
+            (depth > 0 ? abyssPace(depth, this.depthAhead(wish), this.physics.brink) : 1);
         const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
-            this.velocity.lerp(
-                wish.multiplyScalar(speed),
-                dampFactor(wadingAcceleration(depth, onSteps), deltaSeconds),
-            );
+            this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(wadingAcceleration(drag, onSteps), deltaSeconds));
         this.advance(deltaSeconds);
     }
 

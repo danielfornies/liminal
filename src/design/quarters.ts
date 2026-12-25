@@ -76,15 +76,20 @@ export const quarterConfig = {
             ['burntHomestead', 'poleLine', 'mineMouth', 'watchtower', 'deadWood'],
             ['icefall', 'iceDen', 'crevasse', 'wolfRidge'],
         ],
+        swamp: [
+            ['openMire', 'sinkingCrowd', 'sinkingHerd', 'lastHaul'],
+            ['drownedWood', 'openMire'],
+            ['openMire', 'sunkenCauseway', 'markedDead'],
+        ],
         gasworks: [
             ['stackField', 'coolingShell', 'pipeRacks'],
             ['flareYard', 'tankFarm', 'pipeRacks', 'wellField', 'wastePools'],
             ['scrapyard', 'reactorRuin', 'substation'],
         ],
         works: [
-            ['pressHall', 'engineHall', 'pistonForest', 'gearworks'],
-            ['robotLine', 'endlessWarehouse', 'podTowers', 'controlRoom'],
-            ['smelter', 'collapsedFloor', 'switchHall'],
+            ['pressHall', 'engineHall', 'pistonForest', 'gearworks', 'machineShaft'],
+            ['assemblyLines', 'robotLine', 'endlessWarehouse', 'controlRoom'],
+            ['machineWarren', 'smelter', 'collapsedFloor', 'switchHall'],
         ],
         gallery: [
             ['salonHang', 'longGallery', 'gildedGallery', 'cabinetEnfilade', 'panelRoom', 'printRoom', 'museumLibrary'],
@@ -196,6 +201,8 @@ export const greatSights = [
     'buriedChurch',
     'planeWreck',
     'crowTree',
+    'greatTree',
+    'ancientOne',
     'weldedTitan',
     'boringMachine',
     'frameTunnel',

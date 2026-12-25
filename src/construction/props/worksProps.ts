@@ -8,75 +8,6 @@ import { addArc } from './yardProps';
 
 const turnRound = Math.PI * 2;
 
-/** Someone asleep in a pod, seen as a shadow through its lit skin: curled up, knees drawn in, a line in the neck. */
-const drawSleeper = (mesh: MeshBatcher): void => {
-    mesh.ellipsoid('greasyIron', [0, 0.36, 0.1], [0.12, 0.15, 0.13], [0, 1, 0], 0, 6);
-    mesh.ellipsoid('greasyIron', [0, 0.02, 0.02], [0.17, 0.3, 0.13], [0, 1, 0.25], 0, 6);
-    for (const x of [-0.09, 0.09]) {
-        mesh.tube('greasyIron', [x, -0.2, 0], [x * 1.2, 0, 0.24], 0.06, 4);
-        mesh.tube('greasyIron', [x * 1.2, 0, 0.24], [x, -0.36, 0.16], 0.05, 4);
-    }
-};
-
-/**
- * A tower of pods: a black spine as tall as the hall with a ring of pods on arms at every storey, each a red skin
- * of a thing with someone asleep in it, fed by a cable as thick as an arm. Returns points on its spine for cables.
- */
-export const addPodTower = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    { height, around, out }: { height: number; around: number; out: number },
-): Vec3[] => {
-    const anchors: Vec3[] = [];
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh, random } = context;
-        mesh.cylinder('sootyIron', [0, 0], 0.85, [0, 0.5], { segments: 12 });
-        mesh.cylinder('greasyIron', [0, 0], 0.5, [0.5, height], { segments: 12, capped: false });
-        for (let rib = 0; rib < 6; rib++) {
-            const angle = (rib / 6) * turnRound;
-            const at: Vec2 = [Math.cos(angle) * 0.55, Math.sin(angle) * 0.55];
-            mesh.tube('cable', [at[0], 0.4, at[1]], [at[0], height, at[1]], 0.07 + (rib % 2) * 0.05, 6);
-        }
-        const storey = 1.85;
-        const storeys = Math.floor((height - 1.4) / storey);
-        // Only the lowest rings are ever seen close.
-        const near = 5;
-        for (let level = 0; level < storeys; level++) {
-            const y = 1.5 + level * storey;
-            const round = level < near ? 9 : 6;
-            mesh.cylinder('sootyIron', [0, 0], 0.68, [y - 0.75, y - 0.6], { segments: 10, capped: level < near });
-            for (let pod = 0; pod < around; pod++) {
-                const angle = ((pod + (level % 2) * 0.5) / around) * turnRound;
-                const [x, z] = [Math.sin(angle) * out, Math.cos(angle) * out];
-                mesh.tube('sootyIron', [x * 0.4, y - 0.68, z * 0.4], [x, y - 0.62, z], 0.05, 4);
-                const empty = random.chance(0.12);
-                mesh.withFrame(
-                    { position: [x, z], turns: 0, pose: { yaw: angle } },
-                    () => {
-                        // A cradle behind, and the skin before it: only the front half is lit.
-                        mesh.ellipsoid('podShell', [0, 0, -0.1], [0.42, 0.68, 0.34], [0, 1, 0], 0, round);
-                        if (!empty) mesh.ellipsoid('podGlow', [0, 0, 0], [0.34, 0.6, 0.27], [0, 1, 0], 0, round);
-                        if (!empty && level < near)
-                            mesh.withFrame({ position: [0, 0.14], turns: 0 }, () => drawSleeper(mesh));
-                        mesh.tube('cable', [0, 0.6, -0.1], [0, 0.95, -out * 0.55], 0.05, 4);
-                    },
-                    y,
-                );
-            }
-            if (level % 3 === 1)
-                context.addLight([0, y, out + 0.7], {
-                    color: 0xff5a4a,
-                    candela: 9,
-                    behavior: { kind: 'pulse', periodSeconds: 5.5, minimum: 0.6 },
-                });
-            anchors.push(mesh.toChunk([0.55, y + 0.4, 0]));
-        }
-        context.addCircleCollider([0, 0], 0.9);
-        context.addCircleCollider([0, 0], out + 0.42, { bottom: 0.7 });
-    });
-    return anchors;
-};
-
 /** A dial facing +z, its needle trembling round a number it should not be at. */
 const drawDial = (mesh: MeshBatcher, [x, y, z]: Vec3, radius: number, tempo: Tempo): void => {
     mesh.tube('sootyIron', [x, y, z], [x, y, z + 0.03], radius * 1.12, 14, true);
@@ -252,6 +183,7 @@ export const addSwitchgear = (
             addArc(context, [x, tall + 0.5, bars[0]], [x + 0.35, tall + 0.5, bars[2]], 34);
         }
         for (const end of [-1, 0, 1]) anchors.push(mesh.toChunk([end * half * 0.95, tall + 0.5, bars[1]]));
+        context.addEmitter('transformer', [0, 1.3, deep]);
         context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: deep });
     });
     return anchors;
@@ -468,5 +400,6 @@ export const addVessel = (context: ChunkContext, placement: PropPlacement): void
             mesh.torus('warningPaint', [x, 1.1, 0.2], 0.12, 0.018, { axis: 'z' });
         }
         drawDial(mesh, [0, 1.6, radius], 0.13, { rate: random.range(0.3, 1.2), phase: random.next() });
+        context.addEmitter('steamTrap', [0, height, 0]);
         context.addCircleCollider([0, 0], radius + 0.12);
     });

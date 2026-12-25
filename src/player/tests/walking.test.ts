@@ -1,6 +1,6 @@
 import { PerspectiveCamera } from 'three';
 import type { ChunkContents } from '../../types/chunk';
-import type { Collider } from '../../types/world';
+import type { Collider, FootstepSurface } from '../../types/world';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { type FootstepEvent, PlayerController } from '../PlayerController';
 import type { MovementIntent, PlayerInput } from '../PlayerInput';
@@ -12,9 +12,11 @@ const frame = 1 / 60;
 const walker = ({
     colliders = [],
     ground = () => 0,
+    surface = 'tile',
 }: {
     colliders?: Collider[];
     ground?: (z: number) => number;
+    surface?: FootstepSurface;
 } = {}) => {
     const chunk = {
         colliders,
@@ -25,7 +27,7 @@ const walker = ({
     const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
     const intent: MovementIntent = { forward: 0, strafe: 0, running: false, crouching: false };
     const input = { movement: () => intent, consumeLook: () => [0, 0], standUp: () => {} } as unknown as PlayerInput;
-    const player = new PlayerController(new PerspectiveCamera(), input, physics, () => 'tile');
+    const player = new PlayerController(new PerspectiveCamera(), input, physics, () => surface);
     const footsteps: FootstepEvent[] = [];
     player.onFootstep = (step) => footsteps.push(step);
     player.teleport([0, ground(0), 0], 0);
@@ -42,6 +44,18 @@ const walker = ({
 };
 
 describe('walking', () => {
+    test('thick mud holds the feet a little, but never for long', () => {
+        const paceOn = (surface: FootstepSurface) => {
+            const { intent, play, pace } = walker({ surface });
+            intent.forward = 1;
+            play(1);
+            return pace();
+        };
+        const held = paceOn('mud') / paceOn('tile');
+        expect(held).toBeLessThan(0.88);
+        expect(held).toBeGreaterThan(0.7);
+    });
+
     test('stopping with a foot in the air sets it down once, softly, and then the feet are still', () => {
         const { intent, footsteps, play } = walker();
         intent.forward = 1;

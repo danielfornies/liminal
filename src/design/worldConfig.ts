@@ -40,7 +40,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
  * megastructure, a retail park, fairgrounds by day, at dusk and at night, botanical gardens, a cathedral and its graves, golden
- * spires, hell, the clubs, a school, the galleries, the far north, the works) one after the
+ * spires, hell, the clubs, a school, the galleries, the far north, the swamps, the works) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -89,7 +89,7 @@ export const regionConfig = {
         land: {
             weight: 1.9,
             zones: { field: 1.6, downs: 1.8, cornfield: 1.2, backyards: 1.2, desert: 1.4, forest: 2, canyon: 1.1 },
-            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5 },
+            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5, winter: 0.5, swamp: 0.7 },
         },
         megastructure: {
             weight: 1.6,
@@ -111,12 +111,12 @@ export const regionConfig = {
         overgrown: {
             weight: 0.9,
             zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8 },
-            pockets: { poolrooms: 0.4 },
+            pockets: { poolrooms: 0.4, swamp: 0.6 },
         },
         fairground: {
             weight: 1.1,
             zones: { fair: 3, field: 1.2, forest: 1, cornfield: 0.6, downs: 0.6 },
-            pockets: { arcade: 1, poolrooms: 0.4 },
+            pockets: { arcade: 1, poolrooms: 0.4, swamp: 0.4 },
         },
         /**
          * Botanical gardens where it is always the last hour of sun: Japanese gardens with
@@ -136,7 +136,7 @@ export const regionConfig = {
         depths: {
             weight: 1.5,
             zones: { canyon: 3, cave: 3.2, desert: 0.6 },
-            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5, hell: 0.4, winter: 0.4 },
+            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5, hell: 0.4, winter: 0.4, swamp: 0.7 },
         },
         /**
          * The far north: snow over dead woods, crags and frozen rivers, the caves of ice under it, and now and then
@@ -145,7 +145,16 @@ export const regionConfig = {
         frozen: {
             weight: 1.6,
             zones: { winter: 4, forest: 1, cave: 0.8 },
-            pockets: { cave: 0.8, winter: 0.5, sauna: 0.6, poolrooms: 0.4, cemetery: 0.4 },
+            pockets: { cave: 0.8, winter: 0.5, sauna: 0.6, poolrooms: 0.4, cemetery: 0.4, swamp: 0.6 },
+        },
+        /**
+         * The Swamps of Sadness: mud, standing water and drowned trees in a fog that never lifts, and whatever is as
+         * dark beside them: old woods, caves, graves, the thaw at the edge of the north.
+         */
+        mire: {
+            weight: 1.4,
+            zones: { swamp: 4.4, forest: 1, cave: 0.7, winter: 0.6, cemetery: 0.6 },
+            pockets: { swamp: 0.8, cave: 0.8, cemetery: 0.6, ghostPark: 0.4, gasworks: 0.4, poolrooms: 0.3 },
         },
         /**
          * Industry without end or owner: the works and the burning yards round them, running into the megastructure,
@@ -154,13 +163,13 @@ export const regionConfig = {
         industry: {
             weight: 1.8,
             zones: { works: 4, gasworks: 3.4, megastructure: 0.6, brutalist: 0.4 },
-            pockets: { gasworks: 1.2, works: 1, service: 0.8, sewer: 0.5, hell: 0.4, poolrooms: 0.3 },
+            pockets: { gasworks: 1.2, works: 1, service: 0.8, sewer: 0.5, hell: 0.4, poolrooms: 0.3, swamp: 0.5 },
         },
         /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
         sacred: {
             weight: 1.6,
             zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4 },
-            pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3 },
+            pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3, swamp: 0.5 },
         },
         /**
          * Hills of flowers under a pink-edged sky, white walls and arches standing in them, and white ways and
@@ -178,7 +187,7 @@ export const regionConfig = {
         underworld: {
             weight: 1.2,
             zones: { hell: 4, cave: 1.2, catacombs: 0.8, fallenSky: 0.8 },
-            pockets: { catacombs: 1, cave: 0.8, sewer: 0.3, works: 0.5 },
+            pockets: { catacombs: 1, cave: 0.8, sewer: 0.3, works: 0.5, swamp: 0.4 },
         },
         /** Black rooms and huge halls that throb with a beat, next door to the arcades and the night streets. */
         nightlife: {
@@ -317,6 +326,22 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'desert|gasworks': { open: 0.75, wide: 0.25 },
     'field|gasworks': { open: 0.65, wide: 0.3, wall: 0.05 },
     'gasworks|winter': { open: 0.65, wide: 0.3, wall: 0.05 },
+    // Mud runs on into whatever lies beside it.
+    'forest|swamp': { open: 0.96, wide: 0.04 },
+    'swamp|winter': { open: 0.96, wide: 0.04 },
+    'field|swamp': { open: 0.94, wide: 0.06 },
+    'downs|swamp': { open: 0.94, wide: 0.06 },
+    'cornfield|swamp': { open: 0.92, wide: 0.08 },
+    'backyards|swamp': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'desert|swamp': { open: 0.92, wide: 0.08 },
+    'cemetery|swamp': { open: 0.9, wide: 0.1 },
+    'ghostPark|swamp': { open: 0.92, wide: 0.08 },
+    'fair|swamp': { open: 0.9, wide: 0.1 },
+    'gasworks|swamp': { open: 0.88, wide: 0.12 },
+    'canyon|swamp': { wide: 0.5, open: 0.2, wall: 0.3 },
+    'cave|swamp': { wide: 0.78, wall: 0.22 },
+    'hell|swamp': { wide: 0.7, wall: 0.3 },
+    'sewer|swamp': { wide: 0.55, door: 0.2, wall: 0.25 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */

@@ -110,6 +110,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     in two files, each with something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
   - One stretch of it has one thing showing through the snow (`windfall`, `throughSnow`): rocks, trunks a storm laid all
     one way, dead grass, or nothing. `bootPrints` leaves a line of steps along a trail.
+- **The Swamps of Sadness** (`swamp.ts`, props in `swampProps.ts` and `swampWays.ts`, family `mire`, a pocket of most
+  dark families): thick wet mud and standing water from one side to the other, in a cold fog that never lifts. The
+  ground is the swamp in every room of it (`design/mire.ts`), so **never call `context.flatten` on it**. Each room adds
+  one thing and nothing else, and all that is here is going under.
+  - Open mire with a dead tree or two; a wood that drowned standing; one tree so old that its roots stand over the way.
+  - A herd that was crossing in single file, the last of it rearing and only a muzzle left of the first; someone still
+    hauling on the rope of a horse that stopped; a crowd half under, all of them turned to the one tree that stands.
+  - A causeway of planks gone down in the mud; rows of posts, one for each of those it took; a tortoise as big as a hill.
+  - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
+    `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
   the forest, a stone `bothy` in the fields and an `adobeRoom` in the desert (`openCabins.ts`).
   - One that is `kept` or `empty` has a real door to open and shut, and is a refuge: the haze, the wind and the
@@ -119,9 +129,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     keeper is an entry in `cabinKeepers.ts`.
   - `standCabin` stands one clear of every way through the room, its door in reach, with its wood stacked against the back
     wall unless it is `lost`. One other thing at most tells who lives there (`nearby`): a well, a stump, some beehives.
-- **The works** (`worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
-  the neon blocks and the `underworld`): machines that have outlived whoever they worked for, under sodium lamps
-  and more cable than air. No one is there, and nothing has stopped.
+- **The works** (`worksDepths.ts`, `worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
+  the neon blocks and the `underworld`): machines that have outlived whoever they worked for, in near darkness
+  under more cable than air. No one is there, and nothing has stopped.
+  - **It presses in, runs on and goes up** (`worksDepths.ts`), and the three come up more than any other room of it:
+    - between the machines, a warren whose walls are plant from floor to roof, turning and pounding at arm's length;
+    - the assembly lines, two of them side by side, robots bent over half-made machines under hard cold lamps, and a third
+      line carrying more of them through furnaces overhead;
+    - the machine shaft, 28 m of decks, cages, bucket chains and cranes round one drive column, all of it moving.
   - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
     rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
   - Robots patched with whatever lay about, welding and clawing at a line of glowing billets behind a yellow fence that
@@ -129,9 +144,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
   - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
     below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
-    hall arcing in the dark; towers of pods, someone asleep in nearly every one.
+    hall arcing in the dark.
+  - **Its light is never even** (`construction/elements/worksLights.ts`). It comes in hard shapes with black between them: a
+    narrow cone on the work, two caged lamps on the floor aimed up at the plant, fire under a grating, and now and then a
+    beam through a sooty window. `finishHall` gives a hall all of it. Light what is worth seeing and leave the rest dark.
+  - The ways of a hall are laid with gratings (`layGrates`), some with fire far under them.
 - **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground. The two
   stand within one another (`design/precincts.ts`), so a walk goes in under a factory's roof and out into the smoke again.
+  They are one place to the player, called The Works in the gallery and on screen (`partOf` of the zone). They stay two
+  zones in the code, since a zone is either indoors or outdoors and its light, sky and sound follow from that.
   - A ceiling of smog hangs over the yards (`smog` of the zone, `rendering/AGENTS.md`). The tallest chimneys stand together
     like the piers and spires of a cathedral, and go up into it. Keep anything meant to be swallowed over 33 m high
     (`smogHides` in `plantFacades.ts`).
@@ -142,7 +163,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
-    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, waste
+    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds light, lesser plant, waste
     and the cables between whatever anchors the machines returned: a web overhead, trunks as thick as a body, and
     roots that snake over the ground.
   - A yard is given over to one kind of waste (`props/wasteProps.ts`): slag, burst drums or cut plate. Never mix them.
@@ -546,11 +567,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     sealed with a slab, some open on bones. Cubicula, square chambers of three metres, open off them with no
     door, arcosolia round their walls (`addArcosolium`) or a tomb along one. A branch ends in a cubiculum or
     a bricked-up niche. A maze of galleries is the same with the walls brushing both shoulders.
-  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A hall of effigies holds
-    stone coffins in rows under groin vaults on squat piers, one lid pushed ajar, and mourners in stone at the
-    walls.
-  - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
-    in skulls, its stair winding down to the galleries below.
+  - **There is always a light to make for.** A stretch of galleries keeps one lamp burning where they meet, or one by each tomb
+    (`addVaultLamp`); every hall is lit from one place, and candles on ledges only help.
+  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A well of bones is a shaft walled
+    in skulls, the same chandelier let down into its mouth so the light comes up out of the floor, its stair winding
+    down to the galleries below. A flooded crypt lies under black
+    water but for a deck along the walls, two rows of piers in it and candles adrift.
+  - A hall of effigies holds stone coffins in ranks under groin vaults on squat piers, everybody carved lying as that stretch
+    buried people (`drawRecumbent`: praying, hands crossed, or under a sheet), one lid pushed aside and a light in it.
+  - Two halls have their walls full of people (`catacombWalls.ts`). The tower of the dead goes up 25 m, niche over niche, a small
+    lamp in every fourth, its floor bare but for a ladder to a niche made up as a bed. In the corridor of the dead they stand in
+    two rows of stalls in robes, heads bowed; one stall is empty, and one of them is looking up.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
   bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
   - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is

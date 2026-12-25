@@ -4,6 +4,7 @@ import { addBoughs, addStump } from '../../construction/props/forestProps';
 import { addGrave } from '../../construction/props/graveProps';
 import { addColumnStump, addSlabPile, addWallFragment } from '../../construction/props/outdoorProps';
 import { addBasaltColumns, addSeaPost } from '../../construction/props/seaProps';
+import { addTwistedTree } from '../../construction/props/swampProps';
 import { soilAt } from '../../construction/terrain';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
@@ -267,6 +268,14 @@ const byShore: Record<ShoreStyle, (context: ChunkContext) => void> = {
         );
         strewStones(context, ['blackSand', 'hellBasalt'], 40, 0.4);
     },
+    mudflat: (context) =>
+        layAt(context, spotsOn(context, ['swampMud'], 10, 2), 1.4, 2, (position) =>
+            addTwistedTree(
+                context,
+                { position, turns: 0, elevation: context.groundHeight(position) },
+                { height: context.random.range(3, 6), girth: context.random.range(0.16, 0.3) },
+            ),
+        ),
 };
 
 /** Lays what is rooted in the bed off a room's shore: call it before anything else is set down there. */

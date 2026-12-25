@@ -50,7 +50,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
 2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
-   distances, which stays in the GPU's cache as its full depth does not, then evened out;
+   distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
+   the haze hides;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
 4. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
 5. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
@@ -313,7 +314,8 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
 - **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
 - **Floods**: a work floodlight aimed at the rock of a cave throws a soft-edged patch where it lands, and
   the lit patch glows back into the chamber as a fixture of the light field (`addFloodlight`). Drips and
-  dust show faintly where they cross its beam.
+  dust show faintly where they cross its beam. One that is `hooded` spills nothing outside its beam, so only the pixels in it
+  pay for the walk through the walls: use it wherever a room has more than one, as the works do.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
   light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows

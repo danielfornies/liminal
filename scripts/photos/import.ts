@@ -6,8 +6,9 @@
  *   node scripts/photos/import.ts <name>...  fetches these again
  *
  * Each becomes public/textures/<name>/ with its 1K colour, OpenGL normal and AO/roughness/metal maps, and
- * public/textures/CREDITS.md is written again to list every one. `jpegtran` (brew install jpeg-turbo) packs each
- * image a tenth smaller with every pixel kept, since the site is nearly full (infra/AGENTS.md). A photograph whose size on Poly Haven
+ * public/textures/CREDITS.md is written again to list every one. The site is nearly full (infra/AGENTS.md), so
+ * the tools of `brew install jpeg-turbo` pack each image: a normal map with every pixel kept, the colour and the
+ * AO/roughness/metal at quality 90, whose change is finer than the photographs' own grain. A photograph whose size on Poly Haven
  * differs from the metres the catalogue gives it is reported, for the catalogue to be put right.
  */
 import { execFileSync } from 'node:child_process';
@@ -34,6 +35,19 @@ const fetchJson = async <Shape>(url: string): Promise<Shape> => {
     return (await response.json()) as Shape;
 };
 
+const run = (tool: string, options: string[], input: Buffer): Buffer =>
+    execFileSync(tool, options, { input, maxBuffer: 16 * 1024 * 1024 });
+
+/** An image packed for the site, by the lossy way only where it comes out smaller. */
+const pack = (map: (typeof maps)[number][0], image: Buffer): Buffer => {
+    const whole = run('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], image);
+    if (map === 'nor_gl') return whole;
+
+    const pixels = run('djpeg', ['-ppm'], image);
+    const lossy = run('cjpeg', ['-quality', '90', '-optimize', '-progressive', '-sample', '2x2'], pixels);
+    return lossy.length < whole.length ? lossy : whole;
+};
+
 const names = Object.keys(photoCatalog) as PhotoName[];
 const asked = process.argv.slice(2);
 for (const name of asked) if (!names.includes(name as PhotoName)) throw new Error(`No photograph ${name}`);
@@ -56,11 +70,7 @@ for (const name of names) {
         const response = await fetch(files[map]['1k'].jpg.url);
         if (!response.ok) throw new Error(`${asset} ${map}: ${response.status}`);
 
-        const packed = execFileSync('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], {
-            input: Buffer.from(await response.arrayBuffer()),
-            maxBuffer: 16 * 1024 * 1024,
-        });
-        writeFileSync(join(folder, file), packed);
+        writeFileSync(join(folder, file), pack(map, Buffer.from(await response.arrayBuffer())));
     }
     console.log(`${name}: ${asset}`);
 }

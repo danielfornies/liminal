@@ -4,23 +4,26 @@ import { addPathGuard } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addCeilingBeams, addCrossVaults } from '../../construction/elements/vaults';
+import { addVaultLamp } from '../../construction/props/buriedProps';
 import {
     addBoneAltar,
     addBoneArch,
     addBoneChandelier,
     addBoneStack,
-    addCandelabra,
     addCandleLedge,
     addCryptPier,
     addSarcophagus,
     addSkullShelf,
 } from '../../construction/props/catacombProps';
-import { addStatue } from '../../construction/props/sculptureProps';
-import { expandRect, rectAround } from '../../shared/rect';
+import { reposes } from '../../construction/props/recumbent';
+import { addFloatingCandle } from '../../construction/props/sacredProps';
+import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { candleBurns, edgeWallPoints, hangLedges, type WallPoint } from './catacombKit';
+import { edgeWallPoints, hangLedges, type WallPoint } from './catacombKit';
 import { askew, axisFrame, footprintOf, forwardOf, layTrails, preferredAxis, randomTurns, spotsApart } from './recipes';
 
 /** Where bones are stacked against the wall at each of `points`, now and then, the stack's `height` anywhere up to a man's reach. */
@@ -92,25 +95,23 @@ const ossuaryChapel: Archetype = {
                 { borderMargin: 0.05 },
             )
         )
-            addBoneAltar(
-                context,
-                { position: altar, turns: frame.facingAlong(-end as 1 | -1) },
-                candleBurns(context, altar, 0.8),
-            );
+            addBoneAltar(context, { position: altar, turns: frame.facingAlong(-end as 1 | -1) }, true);
         addBoneChandelier(context, hub, {
             top: context.ceilingHeight,
             drop: 1.7,
-            lit: candleBurns(context, hub, 0.8),
+            lit: true,
+            candela: 16,
         });
         const points = edgeWallPoints(context, 3.4);
-        stackBones(context, points, 0.7, [1.2, 2.5]);
+        const banked = random.range(1.5, 2.4);
+        stackBones(context, points, 0.8, [banked, banked]);
         hangLedges(context, points, 2.5, 0.6);
     },
 };
 
 /**
- * A hall of tombs under groin vaults on squat piers: stone coffins in rows, some with their dead carved lying on the lid with
- * hands crossed, one lid pushed ajar, mourners in stone standing at the walls and iron stands of candles.
+ * A hall of tombs under groin vaults on squat piers: stone coffins all alike in ranks between the piers, everybody carved
+ * lying on their own lid in the one way that stretch buried people: praying, hands crossed, or under a sheet. One lid has been pushed aside, and there is a light on in it.
  */
 const effigyHall: Archetype = {
     zone: 'catacombs',
@@ -119,62 +120,35 @@ const effigyHall: Archetype = {
     build: (context) => {
         const { random, size, placement } = context;
         context.raiseCeiling(5.3);
-        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
-        layTrails(context, hub, 1.1);
         const spring = 2.4;
         const { piers } = addCrossVaults(context, { spring, material: 'catacombRock', rib: 'cryptStone' });
         for (const position of piers)
             if (placement.claim(rectAround(position, 0.6))) addCryptPier(context, position, spring, 'cryptStone', 0.34);
-        const turns = randomTurns(random);
-        let count = 0;
-        for (let attempt = 0; attempt < 40 && count < 8; attempt++) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            const footprint = expandRect(footprintOf({ position, turns }, [1.1, 2.6]), 0.55);
-            if (
-                !context.isClear(footprint) ||
-                !context.clearOfStairs(footprint) ||
-                !placement.claim(footprint, { borderMargin: 0.4 })
-            )
-                continue;
-
-            addSarcophagus(
-                context,
-                { position, turns, pose: askew(random, 0.05) },
-                { effigy: random.chance(0.7), ajar: random.chance(0.2) },
-            );
-            count++;
-        }
-        const points = edgeWallPoints(context, 4);
-        for (const point of random.shuffle([...points]).slice(0, 3)) {
-            const [dx, dz] = forwardOf(point.turns);
-            const position: Vec2 = [point.position[0] + dx * 0.55, point.position[1] + dz * 0.55];
-            if (!placement.claim(rectAround(position, 0.5), { borderMargin: 0.1 })) continue;
-
-            addStatue(
-                context,
-                { position, turns: point.turns },
-                {
-                    pose: random.pick(['mourning', 'coveringEyes', 'praying'] as const),
-                    material: 'cryptStone',
-                    plinth: 'cryptStone',
-                    plinthHeight: 0.6,
-                    scale: 1.15,
-                },
-            );
-        }
-        for (let stand = 0; stand < 3; stand++) {
-            const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-            if (!placement.claim(rectAround(position, 0.3), { borderMargin: 0.3 })) continue;
-
-            addCandelabra(context, { position, turns: 0 }, candleBurns(context, position, 0.7));
-        }
-        hangLedges(context, points, 2, 0.6);
+        // In ranks on the lines of the piers, two to a bay, all alike, the length of each across the aisles.
+        const frame = axisFrame(preferredAxis(context));
+        const ranks = [size / 6, size / 2, (size * 5) / 6].flatMap((across) =>
+            [4.45, 6.25, 9.75, 11.55].map((along) => frame.point(along, across)),
+        );
+        const turns = frame.facingAcross(1);
+        const tombs = ranks.filter((position) => {
+            const footprint = footprintOf({ position, turns }, [1.2, 2.7]);
+            return context.clearOfStairs(footprint) && placement.claim(footprint, { borderMargin: 0 });
+        });
+        const opened = random.integer(0, Math.max(0, tombs.length - 1));
+        const repose = wingRandom(context.info, 'repose').pick(reposes);
+        for (const [index, position] of tombs.entries())
+            addSarcophagus(context, { position, turns }, index === opened ? 'ajar' : repose);
+        const open = tombs[opened];
+        if (open)
+            context.addLight([open[0], 1.3, open[1]], { color: 0xffc98a, candela: 7, behavior: { kind: 'fire' } });
+        addVaultLamp(context, [size / 3, size / 3], 2.6, 10);
+        addVaultLamp(context, [(size * 2) / 3, (size * 2) / 3], 2.6, 10);
     },
 };
 
 /**
- * A crypt under water: the floor lies a foot or two under black water, only a deck along the walls dry, stone
- * piers and half-sunk tombs standing in it. The few candles lit are doubled in it.
+ * A crypt under water: the floor lies a foot or two under black water, only a deck along the walls dry, two rows of piers and a
+ * half-sunk tomb standing in it. Its candles have floated off and come together in the middle.
  */
 const floodedCrypt: Archetype = {
     zone: 'catacombs',
@@ -203,23 +177,31 @@ const floodedCrypt: Archetype = {
         const sunk = (position: Vec2, draw: (at: Vec2) => void) =>
             context.withFrame({ position, turns: 0, elevation: -depth }, () => draw([0, 0]));
         const stands = spotsApart();
-        for (let pier = 0; pier < 9; pier++) {
-            const position: Vec2 = [
-                random.range(deck + 1.4, size - deck - 1.4),
-                random.range(deck + 1.4, size - deck - 1.4),
-            ];
-            const footprint = rectAround(position, 0.8);
-            if (!stands(footprint)) continue;
-
-            sunk(position, (at) => addCryptPier(context, at, context.ceilingHeight - 0.15 + depth, 'cryptStone', 0.32));
+        for (const x of [4.4, size - 4.4])
+            for (const z of [4.4, size / 2, size - 4.4]) {
+                stands(rectAround([x, z], 0.8));
+                sunk([x, z], (at) =>
+                    addCryptPier(context, at, context.ceilingHeight - 0.15 + depth, 'cryptStone', 0.32),
+                );
+            }
+        // Candles that have come together on the water, as things afloat do.
+        const drift: Vec2 = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
+        for (let candle = 0; candle < 13; candle++) {
+            const [angle, out] = [candle * 2.4, 0.42 * Math.sqrt(candle) + random.range(0, 0.25)];
+            addFloatingCandle(
+                context,
+                [drift[0] + Math.cos(angle) * out, drift[1] + Math.sin(angle) * out],
+                worldConfig.waterLevel,
+            );
         }
-        for (let tomb = random.integer(1, 2); tomb > 0; tomb--) {
+        context.addLight([drift[0], 0.7, drift[1]], { color: 0xffb35c, candela: 20, behavior: { kind: 'fire' } });
+        for (let tomb = 1; tomb > 0; tomb--) {
             const turns = randomTurns(random);
             const position: Vec2 = [random.range(deck + 2, size - deck - 2), random.range(deck + 2, size - deck - 2)];
             if (!stands(footprintOf({ position, turns }, [1.5, 3]))) continue;
 
             context.withFrame({ position, turns, elevation: -depth * 0.8, pose: askew(random, 0.06, 0.04) }, () =>
-                addSarcophagus(context, { position: [0, 0], turns: 0 }, { effigy: random.chance(0.4), ajar: true }),
+                addSarcophagus(context, { position: [0, 0], turns: 0 }, 'ajar'),
             );
         }
         const points = edgeWallPoints(context, 3.2);
@@ -228,7 +210,7 @@ const floodedCrypt: Archetype = {
     },
 };
 
-/** Candles are set down the well's wall every few metres, on a stone ledge, the nearest ones lit. */
+/** Ledges of candles go down the well's wall every few metres as far as it goes, and every third one still burns. */
 const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
     const corners: { at: Vec2; turns: 0 | 1 | 2 | 3 }[] = [
         { at: [pit.x1 - 0.7, pit.z0], turns: 0 },
@@ -239,20 +221,15 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
     for (let level = 1; level * 3.4 < depth; level++) {
         const { at, turns } = corners[(level - 1) % 4];
         context.withFrame({ position: at, turns, elevation: -level * 3.4 + 1.1 }, () =>
-            addCandleLedge(
-                context,
-                { position: [0, 0], turns: 0 },
-                candleBurns(context, at, level < 3 ? 0.9 : 0.5),
-                0.3,
-            ),
+            addCandleLedge(context, { position: [0, 0], turns: 0 }, level % 3 === 0, 0.3),
         );
     }
 };
 
 /**
  * A well of bones: the floor opens on a square shaft whose walls are courses of skulls and thigh bones, a stair
- * winding down them past candles set in ledges, away into the dark to the galleries below. Bones are heaped
- * round its rim.
+ * winding down them past candles set in ledges, away into the dark to the galleries below. A chandelier of bones is
+ * let down into its mouth on a long chain, so the light comes up out of the floor.
  */
 const boneWell: Archetype = {
     zone: 'catacombs',
@@ -297,9 +274,13 @@ const boneWell: Archetype = {
             },
         );
         shaftLedges(context, pit, depth);
-        const points = edgeWallPoints(context, 3.5);
-        hangLedges(context, points, 2, 0.7);
-        stackBones(context, points, 0.4, [1, 1.8]);
+        addBoneChandelier(context, [size / 2, size / 2], {
+            top: context.ceilingHeight,
+            drop: context.ceilingHeight + 0.5,
+            lit: true,
+            candela: 7,
+        });
+        stackBones(context, edgeWallPoints(context, 3.5), 0.4, [1, 1.8]);
     },
 };
 
