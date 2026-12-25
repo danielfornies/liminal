@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at the front door
+
+There is somebody at the door. It is quite late.
+
+- You wake in your own bed, and the rest of your house is there now. You left the light on in the hall.
+- The knocking is at the front door. It will wait. It will also go on.
+- You may look round first. Everything is where you left it. Please remember where that was.
+- Your coat is on the stand.
+- Outside the front door is your hall.
+- If you were already asleep when we changed this, you will not have noticed. Start a new world to be woken.
+
 ## 26 December 2026, 00:30
 
 The sand and the wood have both been tidied. The wind did one of them.
