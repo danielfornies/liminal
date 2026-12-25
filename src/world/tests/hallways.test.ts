@@ -151,6 +151,46 @@ describe('custom dreams that begin over the clouds', () => {
     });
 });
 
+describe('custom dreams that cross the clouds', () => {
+    test('reach their far end and its hallway home where the lanes step by more than a room climbs', () => {
+        for (const seed of [17, 123]) {
+            const save = { ...emptySave(), steps: parseSteps('meadow,skyway,fallenSky,forest').steps };
+            const layout = new WorldLayout(seed, save);
+            const { exit } = layout;
+            if (!exit) throw new Error(`no exit in ${seed}`);
+            const plan = journeyPlan(seed);
+            const { rooms, beyond } = homeOf(layout, exit);
+            expect(rooms, `${seed}`).toHaveLength(hallwayConfig.rooms);
+            expect(placeOf(plan, beyond)?.along, `${seed}`).toBeGreaterThan(plan.length * 0.5);
+            expect(
+                layout.save.rises?.some(({ step }) => step),
+                `${seed}`,
+            ).toBe(true);
+
+            const reopened = new WorldLayout(seed, parseSave(JSON.parse(JSON.stringify(layout.save))));
+            for (const { x, z } of plan.spine.map((point) => ({ x: Math.floor(point.x), z: Math.floor(point.z) })))
+                expect(reopened.elevation({ x, z }), `${seed} ${x},${z}`).toBe(layout.elevation({ x, z }));
+        }
+    });
+
+    test('have their hallway home through the open air where no room has space beside it out of the band', () => {
+        for (const seed of [17, 74]) {
+            const layout = new WorldLayout(seed, { ...emptySave(), steps: parseSteps('skyway,skyway,skyway').steps });
+            const { exit } = layout;
+            if (!exit) throw new Error(`no exit in ${seed}`);
+            const plan = journeyPlan(seed);
+            const { rooms, beyond } = homeOf(layout, exit);
+            expect(rooms, `${seed}`).toHaveLength(hallwayConfig.rooms);
+            expect(
+                rooms.some((room) => placeOf(plan, room)),
+                `${seed}`,
+            ).toBe(true);
+            expect(new Set(rooms.map((room) => layout.elevation(room))).size, `${seed}`).toBe(1);
+            expect(placeOf(plan, beyond)?.along, `${seed}`).toBeGreaterThan(plan.length * 0.5);
+        }
+    });
+});
+
 describe('the hallway home', () => {
     test('runs straight out of the last room of the dream to the exit, on one floor and out of the band', () => {
         for (const { layout, exit, seed, where } of worlds) {

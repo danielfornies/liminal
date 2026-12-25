@@ -534,7 +534,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     slants across the room to fit (`tilts`), its foot kept clear of the borders and facing the way that comes to
     it. A round tower stands in the air only where no straight stair fits (`towersTo`).
   - The land falls away 200 m under the skyway, from the foot of the sky to a chunk in (`aloft` on the zone,
-    `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains below
+    `buildLandBelow` in `construction/shell.ts`). The house and the hallway of home hang in the air, so no land
+    climbs to them. Out of reach of what is drawn, the hills and mountains below
     are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
   - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
@@ -798,6 +799,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).
+  - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore, comes out in a pump room of
+    a place under a roof (`lockRoom`, laid only by the layout). See `design/AGENTS.md` § The sea.
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water

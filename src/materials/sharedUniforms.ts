@@ -106,7 +106,10 @@ const seaUniforms = () => ({
      * or 1, and how hard it swells, 1 in an ordinary wind.
      */
     u_sea: sharedVector4(new Vector4(0, 0, 0, 1)),
-    /** Which way is out to sea where the eye is, along `x` and `z`, and how many metres out from the waterline the eye is. */
+    /**
+     * Which way is out to sea where the eye is, along `x` and `z`, how many metres out from the waterline the eye is, and
+     * how far the day is shut out from it, from 0 to 1, by the door of a lock.
+     */
     u_seaOutward: sharedVector4(new Vector4()),
     /** The light its water scatters just under the surface, in the water's own colour. */
     u_seaLight: sharedVector3(new Vector3()),

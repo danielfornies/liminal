@@ -4,7 +4,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
 import type { Door } from './doors';
 import type { DreamEcho, Sight } from './dreamer';
-import type { Rect, Vec2, Vec3 } from './geometry';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from './geometry';
 import type { Spot } from './lights';
 import type { SoundEmitter } from './samples';
 import type { GlassPlace } from './statue';
@@ -19,6 +19,7 @@ import type {
     Seat,
     Side,
     Spawn,
+    ZoneId,
 } from './world';
 import type { ZoneDefinition } from './zones';
 
@@ -117,6 +118,8 @@ export type ChunkInfo = {
     ground?: GroundInfo;
     /** The world height of the sea, for the sea's own chunks. */
     seaLevel?: number;
+    /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */
+    letsInto?: ZoneId;
     /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
     bySea?: true;
     worldSeed: number;
@@ -177,6 +180,8 @@ export type ChunkContents = {
     exit?: ExitPortal & { from: 'dark' | 'light' };
     /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
     toShore?: ExitPortal;
+    /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */
+    lock?: LockPlace;
     /** The looking-glass someone may be seen in who is not in the room, if this chunk holds it. */
     inGlass?: GlassPlace;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
@@ -223,6 +228,18 @@ export type WreckPlate = 'robotOrange' | 'machineGreen' | 'rustDeep';
  * turned from +z, and which of the chunk's colliders is its own.
  */
 export type StandingBeast = { feet: Vec3; turn: number; stone: BeastStone; collider: number };
+
+/**
+ * A chamber between the sea and the dry (`construction/props/lockProps.ts`), alike at both its `end`s so that nobody can
+ * tell one from the other from inside: the middle of its floor, the quarter turns its way out to sea is turned from +z,
+ * and its two doors by their keys, the one to the sea and the one to the dry.
+ */
+export type LockPlace = {
+    end: 'sea' | 'land';
+    middle: Vec3;
+    turns: QuarterTurns;
+    doors: Record<'sea' | 'land', string>;
+};
 
 /** A doorway out of where it stands. `through` is square to the doorway, one of the two ways one can walk into it. */
 export type ExitPortal = { position: Vec2; radius: number; through: Vec2 };

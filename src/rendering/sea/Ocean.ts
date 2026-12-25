@@ -5,6 +5,7 @@ import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import type { HeldWater } from '../../world/LockPassage';
 import { DeepShapes } from './DeepShapes';
 import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
@@ -31,6 +32,9 @@ const wellUnder = 0.6;
 
 /** How far the surge under the swell carries the eye, in metres, and leans it, in radians, at the surface. */
 const rocking = { carries: 0.07, leans: 0.011 } as const;
+
+/** How far off anything is drawn from within a lock that is shut, in metres: no further than its own ends. */
+const lockSight = 6;
 
 /** What the sea takes from the air where the eye is. */
 export type SeaAir = {
@@ -88,8 +92,11 @@ export class Ocean {
     private readonly lures: Lures;
     private readonly pattern = new SeaPattern();
     private patterned = false;
+    /** The lock the player is in, if any, whose water parts from the sea once its door is shut. */
+    lock?: HeldWater;
     private readonly eye = new Vector3();
     private readonly light = new Vector3();
+    private readonly lit = new Vector3();
 
     /** `layer` keeps the sea out of passes that take it for a solid surface, such as the floor's mirror. */
     constructor(
@@ -133,8 +140,16 @@ export class Ocean {
 
     /** How far off the eye can make anything out, in metres: without end, unless it is well under the sea. */
     get sight(): number {
+        if (this.lock?.shut === 1) return lockSight;
+
         const isUnder = this.isOverhead && this.shared.u_sea.value.x - this.eye.y > wellUnder;
         return isUnder ? seenWithin(this.shared.u_seaOutward.value.z) : Number.POSITIVE_INFINITY;
+    }
+
+    /** Metres the water the player is in lies under the sea's level at rest: the tide's, or as a lock has drained. */
+    get low(): number {
+        const { chart, lock, tide } = this;
+        return lock?.level !== undefined && chart.level !== undefined ? chart.level - lock.level : tide.low;
     }
 
     /** The world height of the sea at rest, while it is in view. */
@@ -169,6 +184,7 @@ export class Ocean {
         const { x, y, z } = this.eye;
         this.chart.update([x, z], whole);
         if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
+        this.shared.u_seaOutward.value.w = this.lock?.shut ?? 0;
         const isDue = this.world.hasWaveAt([x, z]);
         this.tide.update(deltaSeconds, isDue && this.chart.level !== undefined);
         const sea = this.shared.u_sea.value;
@@ -183,6 +199,11 @@ export class Ocean {
             return;
         }
 
+        this.shedLight(deltaSeconds, air, whole);
+        if (this.lock?.level !== undefined) {
+            this.keepOut(this.chart.level, this.lock.level);
+            return;
+        }
         const level = this.chart.level - this.tide.low;
         sea.x = level;
         if (this.patterned) sea.y = whole ? 1 : Math.min(1, sea.y + deltaSeconds / comesInSeconds);
@@ -206,7 +227,23 @@ export class Ocean {
         else this.lures.hide();
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
         this.tsunami.update(deltaSeconds, camera, level, isDue);
-        const { color, daylight } = air;
+    }
+
+    /** Keeps the sea, which lies at `rest`, out of a lock whose own water stands at `level`: nothing of it is seen there. */
+    private keepOut(rest: number, level: number): void {
+        const sea = this.shared.u_sea.value;
+        [sea.x, sea.y, sea.z] = [level, 1, this.eye.y < level ? 1 : 0];
+        // Its walls were under the sea a moment ago, and are as wet as whatever the tide bares.
+        this.shared.u_seaTide.value.x = rest - level;
+        this.mesh.visible = false;
+        this.snow.mesh.visible = false;
+        this.shapes.hide();
+        this.tsunami.hide();
+        this.lures.hide();
+    }
+
+    /** Lights the water by the day over it, as far as no door is shut on it. */
+    private shedLight(deltaSeconds: number, { color, daylight }: SeaAir, whole: boolean): void {
         if (color) {
             const lit = new Vector3(...color).multiply(new Vector3(...daylight));
             const grey = (lit.x + lit.y + lit.z) / 3;
@@ -215,7 +252,9 @@ export class Ocean {
                 .lerp(lit, siltGrey)
                 .multiplyScalar(Math.hypot(grey, dimmest) / Math.max(grey, 1e-4));
         }
-        this.shared.u_seaLight.value.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
+        const { u_seaLight, u_seaOutward } = this.shared;
+        this.lit.lerp(this.light, whole ? 1 : dampFactor(1.5, deltaSeconds));
+        u_seaLight.value.copy(this.lit).multiplyScalar(1 - u_seaOutward.value.w);
     }
 
     /** The sea at a point as the tide has it; undefined off the chart. */

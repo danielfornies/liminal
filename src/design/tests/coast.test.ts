@@ -3,11 +3,13 @@ import type { Vec2 } from '../../types/geometry';
 import { type ChunkCoordinates, type Side, sides } from '../../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
-import { emptySave } from '../../world/worldSave';
+import { emptySave, parseSave } from '../../world/worldSave';
 import { archetypes } from '../archetypes';
+import { layCoast, middleOf } from '../coast';
 import { bayConfig, hasWave, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
+import { parseSteps } from '../dreamSteps';
 import { journeyEditions, latestJourney, useJourneyEdition } from '../journey';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
@@ -207,6 +209,35 @@ describe('the coast', () => {
         }
         expect(levels.size).toBeGreaterThan(0);
         expect(levels.size).toBeLessThanOrEqual(layout.journey?.bays?.bays.length ?? 0);
+    });
+
+    test('no sea lies beside the ways over the clouds, but where a walk already holds it', () => {
+        const steps = parseSteps('skyway').steps;
+        const layout = new WorldLayout(8, { ...emptySave(), steps });
+        const { journey } = layout;
+        if (!journey?.bays) throw new Error('no coast');
+
+        const coast = layCoast(8, journey, journey.bays);
+        const beside = [...journey.places.keys()].flatMap((key) => {
+            const [x, z] = key.split(',').map(Number);
+            return [-1, 1].flatMap((step) => [
+                { x: x + step, z },
+                { x, z: z + step },
+            ]);
+        });
+        const offshore = beside.filter(coast.isSea);
+        expect(offshore.length).toBeGreaterThan(0);
+        for (const chunk of offshore) {
+            expect(layout.isSea(chunk)).toBe(false);
+            expect(layout.seaAt(middleOf(chunk), 0).depth).toBeLessThan(0);
+        }
+
+        const [built] = offshore;
+        const held = {
+            ...layout.save,
+            chunks: { [chunkKey(built)]: { zone: 'sea', archetype: 'seaBeach', variant: 0 } },
+        };
+        expect(new WorldLayout(8, parseSave(held)).isSea(built)).toBe(true);
     });
 
     test.each(seeds)('seed %i: the shore can be walked to from the band', (seed) => {

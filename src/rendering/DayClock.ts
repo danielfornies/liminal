@@ -3,6 +3,7 @@ import {
     firstSecond,
     type HourLight,
     heldGold,
+    heldGoldSecond,
     hourAt,
     hourKept,
     mixedHours,
@@ -21,9 +22,10 @@ import type { Vec2 } from '../types/geometry';
  * - `settles` is how fast, a second, places take on the hour or let go of it;
  * - where the light has to come from elsewhere altogether, more than `near` radians off, it dims over `veils` seconds as
  *   behind a passing cloud, and moves once it is under `unseen` of a place's own light, so no shadow is seen to swing;
+ * - `settled` is how little of the light may still keep the hours for a place that stays in its evening to set the clock;
  * - it never shines from under `lowest`, the height of a unit vector, though the sun is seen to sink further.
  */
-const pace = { settles: 0.35, near: 0.08, veils: 1.6, unseen: 0.02, lowest: 0.012 } as const;
+const pace = { settles: 0.35, near: 0.08, veils: 1.6, unseen: 0.02, settled: 0.02, lowest: 0.012 } as const;
 
 /**
  * How far the light turns, in radians, before its shadows are drawn again: less the lower it stands, as a shadow's end
@@ -45,7 +47,8 @@ const holds = (amount: number, was: boolean): boolean => amount > (was ? 0.4 : 0
 /**
  * The one clock of the dream's open places (`design/hours.ts`): moves the sun and the moon across the sky and hands the
  * light of the hour to every shader. Under a roof the hour stands as it was outside, so a window looks out on the
- * evening one came in from.
+ * evening one came in from. A place that stays in its evening sets the clock to it, so whoever walks out of one, down to
+ * the sea, walks out into that same evening, and it goes on from there.
  */
 export class DayClock {
     /** Unit vector the light comes from: towards the sun or the moon, but never from under the ground. */
@@ -98,6 +101,8 @@ export class DayClock {
         const { keeps, gold } = this.kept;
         this.byTheHour = holds(keeps, this.byTheHour);
         this.inGold = holds(gold, this.inGold);
+        // Once no other hour is left in the light, the clock can be set without a jump.
+        if (this.inGold && keeps < pace.settled && this.heldAt === undefined) this.second = heldGoldSecond;
         this.light = mixedHours(hourKept(light, keeps), heldGold.light, gold);
         // An evening that stays is always on the side the sun sets.
         const fromDawn = rising && !this.inGold;
