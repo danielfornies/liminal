@@ -1357,7 +1357,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     - the **stair into the sky** above the clouds, and the **foot of the sky**, which alone climbs further than
       `maximumRise` (`skyLineConfig.ascent`);
     - the gallery's **museum atrium**;
-    - outdoors, **terraces** against a retaining wall.
+    - outdoors, **terraces** against a retaining wall, round a square with at most one thing in it from its own zone
+      (`terraceHearts.ts`), so the squares of a street, an alley and a garden are not one square repeated.
 
     **A new form of climb belongs in a room built round it.** Many rooms that climb in place build lanes,
     pools and partitions over anything deeper than a wall tower, so a larger stair there is cut off.

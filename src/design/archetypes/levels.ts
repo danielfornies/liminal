@@ -27,6 +27,7 @@ import { type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
+import { addTerraceHeart } from './terraceHearts';
 
 /**
  * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
@@ -618,8 +619,8 @@ const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
 };
 
 /**
- * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps,
- * with lamps along the street below.
+ * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps, round a
+ * square with lamps and at most one thing in it (see `terraceHearts.ts`).
  */
 const terraces: Archetype = {
     zone: 'street',
@@ -629,6 +630,7 @@ const terraces: Archetype = {
     build: (context) => {
         const { random, size } = context;
         addTerraces(context, terraceStyleFor(context));
+        addTerraceHeart(context);
         for (const along of [size * 0.3, size * 0.7]) {
             const point = wallFrame(random.pick(sides)).point(along, size / 2 - 3);
             if (context.placement.claim(rectAround(point, 0.4)))

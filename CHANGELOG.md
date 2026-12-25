@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the squares between
+
+- Every square with steps round it used to be the same square. Each now has one thing in it, or nothing, and has stopped apologising.
+- In the streets it may be a fountain that has run dry, or a kiosk open at an hour when nobody is. Over the alleys somebody has hung out washing, higher than anybody could reach.
+
 ## 25 December 2026, round the back
 
 - The back alleys have been narrowed until they are alleys. There is one lamp in each, and it is over the part you have to cross.
