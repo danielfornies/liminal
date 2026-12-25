@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, down the drain
+
+- The ways down through the sewers are now round, as anybody who has met water would expect.
+- In some of them the street lets its light down inside a ring of falling water. You may stand in the middle, where it is dry.
+- Others have lost their water, and somebody has let down a string of lamps to look for it.
+
 ## 25 December 2026, in fewer pieces of heaven
 
 - The moon, the swings, the kites and the balloons were turning up in heaven as if they lived there. They have been asked to visit.

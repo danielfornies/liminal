@@ -1,14 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
-import { addDescendingShaft } from '../../construction/elements/descent';
 import { alongToFaceX, drawInWallFrame } from '../../construction/elements/facadeSite';
 import { addFall, addWaterSheet } from '../../construction/elements/fallingWater';
 import { addRailing } from '../../construction/elements/fittings';
 import { addBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
-import { addPathGuard } from '../../construction/elements/organic';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
-import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addCrateStack, addWheelieBin } from '../../construction/props/cityProps';
 import { addGrating, addPumpUnit, addValveWheel, addWorkLamp } from '../../construction/props/sprawlProps';
@@ -16,12 +13,12 @@ import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
-import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { alikeInWing, pointOnSide } from './cityRecipes';
 import { roofWithBarrel } from './grandKit';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis } from './recipes';
+import { sewerCascade } from './sewerShaft';
 import { addGreatMouth, addRoundMouth, chandelierHall, greatMouth } from './sewerVaults';
 
 const finish: Partial<PoolFinish> = {
@@ -398,110 +395,6 @@ const stormCistern: Archetype = {
         }
         for (let leak = 0; leak < random.integer(2, 3); leak++)
             addStreetLeak(context, [random.range(3.4, 10.2), random.range(3, 9)], [1.1, 0.8], 'cisternBeam');
-    },
-};
-
-/** The stepped tower of an overflow: tiers widening down the shaft, each spilling over its edge to the next. */
-const addWeirTower = (context: ChunkContext, center: Vec2, depth: number): void => {
-    const { mesh, ceilingHeight } = context;
-    const halves = [1.1, 1.85, 2.6, 3.2];
-    const tiers = halves.map((half, index) => ({
-        half,
-        top: -0.7 - (index * (depth - 0.7)) / halves.length,
-    }));
-    tiers.forEach(({ half, top }, index) => {
-        const rect = rectAround(center, half);
-        mesh.box('sewerConcrete', [rect.x0, -depth, rect.z0], [rect.x1, top, rect.z1], ['bottom']);
-        context.addBoxCollider(rect, { bottom: -depth, top });
-        mesh.level('sewerWater', expandRect(rect, -0.15), top - 0.06);
-        const next = tiers[index + 1];
-        const bottom = next ? next.top - 0.04 : -depth + 0.1;
-        const lip = half + 0.04;
-        for (const [a, b, normal] of [
-            [
-                [-half, -lip],
-                [half, -lip],
-                [0, 0, -1],
-            ],
-            [
-                [-half, lip],
-                [half, lip],
-                [0, 0, 1],
-            ],
-        ] as const)
-            addWaterSheet(
-                context,
-                [
-                    [center[0] + a[0], bottom, center[1] + a[1]],
-                    [center[0] + b[0], bottom, center[1] + b[1]],
-                    [center[0] + b[0], top, center[1] + b[1]],
-                    [center[0] + a[0], top, center[1] + a[1]],
-                ],
-                [...normal],
-            );
-        for (const x of [-lip, lip])
-            addWaterSheet(
-                context,
-                [
-                    [center[0] + x, bottom, center[1] - half],
-                    [center[0] + x, bottom, center[1] + half],
-                    [center[0] + x, top, center[1] + half],
-                    [center[0] + x, top, center[1] - half],
-                ],
-                [Math.sign(x), 0, 0],
-            );
-    });
-    addOutfall(context, center, ceilingHeight - 1.3);
-};
-
-/**
- * An overflow shaft: a pipe in the roof pouring over a tower of stepped weirs that widen all the way down,
- * sheets of water falling tier to tier into a dark below, a stair winding down the shaft's walls beside it,
- * its rim railed in rust.
- */
-const sewerCascade: Archetype = {
-    zone: 'sewer',
-    label: 'Overflow cascade',
-    weight: 0,
-    takesStairs: false,
-    descender: { weight: 2, drops: [4.5, 13.5] },
-    build: (context) => {
-        const { random, size } = context;
-        const inset = 2.6;
-        const pit = rectOf(inset, inset, size - inset, size - inset);
-        const stair = {
-            width: 1.5,
-            ...stairOf(stairLookFor(context)),
-            guard: { style: 'railing', material: 'metalRust', height: 1.05 },
-        } as const;
-        const { depth, firstWall } = addDescendingShaft(context, pit, {
-            fallback: random.pick([6, 9]),
-            wall: 'sewerBrick',
-            floor: 'sewerConcrete',
-            stair,
-        });
-        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        const corners: Vec2[] = [
-            [pit.x0, pit.z0],
-            [pit.x1, pit.z0],
-            [pit.x1, pit.z1],
-            [pit.x0, pit.z1],
-        ];
-        addPathGuard(context, corners, 0, {
-            closed: true,
-            ...stair.guard,
-            gaps: [wellStairEntry(pit, firstWall, stair.width)],
-        });
-        addWeirTower(context, [size / 2, size / 2], depth);
-        for (let level = 1; level * 4.5 < depth; level++) {
-            const [x, z] = corners[level % 4];
-            addBulb(context, [x + (x < size / 2 ? 0.5 : -0.5), -level * 4.5 + 2.2, z + (z < size / 2 ? 0.5 : -0.5)], {
-                material: 'sewerLamp',
-                candela: 7,
-                state: fixtureState(random, { flickering: 0.25, dead: 0.3 }),
-            });
-        }
-        lampLine(context, random.pick(sides), 5, 2.8);
     },
 };
 
