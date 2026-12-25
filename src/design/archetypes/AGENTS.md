@@ -1375,7 +1375,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     pools and partitions over anything deeper than a wall tower, so a larger stair there is cut off.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
-  - the brutalist **abyss** and the megastructure **void crossing**;
+  - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
+    light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it;
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **drop shaft** and the caves' **sinkhole**;
   - the catacombs' **well of bones** and hell's **descent**. The sinkhole and the descent are `buildSinkhole`: a hole of
@@ -1385,6 +1386,9 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
   to it (`construction/elements/descent.ts`). The well stair starts on the wall that ends its last flight
   beside the passage.
+
+  **No two zones share a shaft.** What hangs, falls or is laid open in the middle is what tells one from another, so a new one
+  starts from that and never from a square hole with a rail round it.
 
 ## Rooms built on plans and many levels
 

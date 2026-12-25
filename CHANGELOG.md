@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, under the block
+
+- A block of concrete the size of a house has been hung down the well in the concrete halls. There are four cables. They are not thick.
+- The only light is under it, and so is the way out.
+
 ## 25 December 2026, on every other floor
 
 - The hole in the office carpet has been opened up. It goes through all the other floors, which turn out to be this floor.
