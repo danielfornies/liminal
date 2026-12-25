@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in fewer pieces of heaven
+
+- The moon, the swings, the kites and the balloons were turning up in heaven as if they lived there. They have been asked to visit.
+- Where hell has burnt through into the flower hills, the grass now dries, thins and goes black by degrees. It used to stop at a line, which even hell found tidy.
+
 ## 25 December 2026, down the holes
 
 - The holes in the floors of the caves used to be square, which caves had complained about. They are now holes.

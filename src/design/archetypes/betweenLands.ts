@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPool } from '../../construction/elements/pool';
-import { addFissure, ragged } from '../../construction/elements/rock';
 import { addBoulder } from '../../construction/props/forestProps';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import {
@@ -22,7 +21,8 @@ import {
 import { addGymBench } from '../../construction/props/schoolProps';
 import { addChangingCabin } from '../../construction/props/serviceProps';
 import { addPoolToy } from '../../construction/props/spaProps';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import type { Quad } from '../../construction/quads';
+import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -197,27 +197,60 @@ const playingField: Archetype = {
     },
 };
 
+/** What a burnt hill turns to, from where the grass first dries to where no more than ash shows. */
+const ashLayers: readonly { ground: MaterialKey; reach: number; lift: number; shift: Vec2 }[] = [
+    { ground: 'forestFloorFringe', reach: 8.8, lift: 0.012, shift: [0, 0] },
+    { ground: 'forestFloorFringe', reach: 7.8, lift: 0.02, shift: [0.37, 0.61] },
+    { ground: 'forestFloorFringe', reach: 6.9, lift: 0.028, shift: [0.71, 0.23] },
+    { ground: 'hellAshFringe', reach: 6.3, lift: 0.036, shift: [0, 0] },
+    { ground: 'hellAshFringe', reach: 5.3, lift: 0.044, shift: [0.37, 0.61] },
+    { ground: 'hellAshFringe', reach: 4.3, lift: 0.052, shift: [0.71, 0.23] },
+    { ground: 'hellAshFringe', reach: 3.4, lift: 0.06, shift: [0.17, 0.83] },
+];
+
 /**
- * A patch of `material` lying over rolling ground, a hair above the grass, about `radii` across: its edge licks out
- * and in as fire leaves it.
+ * Ash over rolling ground round `center`: torn patches of it lying one over another, so it thins out into the grass
+ * the way a fire leaves it. Returns how burnt a point is, from 0 to 1.
  */
-const layPatch = (context: ChunkContext, center: Vec2, radii: Vec2, material: MaterialKey, lift = 0.02): void => {
-    const { mesh, random } = context;
-    const corners = 40;
-    const rings = 3;
-    const waves = [2, 3, 5, 9].map((count) => ({ count, depth: 0.42 / count, phase: random.range(0, Math.PI * 2) }));
-    const at = (corner: number, share: number): Vec3 => {
-        const angle = (corner / corners) * Math.PI * 2;
+const layAsh = (context: ChunkContext, center: Vec2): ((point: Vec2) => number) => {
+    const { mesh, random, size } = context;
+    const waves = [2, 3, 5].map((count) => ({ count, depth: 0.5 / count, phase: random.range(0, Math.PI * 2) }));
+    const away = ([x, z]: Vec2): number => {
+        const angle = Math.atan2(z - center[1], x - center[0]);
         const swell = waves.reduce((sum, { count, depth, phase }) => sum + depth * Math.sin(count * angle + phase), 1);
-        const point: Vec2 = [
-            clamp(center[0] + Math.cos(angle) * radii[0] * swell * share, 0.02, context.size - 0.02),
-            clamp(center[1] + Math.sin(angle) * radii[1] * swell * share, 0.02, context.size - 0.02),
-        ];
-        return [point[0], context.groundHeight(point) + lift, point[1]];
+        // The next chunk may be green, so the fire dies down before it gets there.
+        const toEdge = Math.min(x, z, size - x, size - z);
+        return Math.hypot(x - center[0], z - center[1]) / Math.max(0.4, swell) + Math.max(0, 3 - toEdge) * 2.4;
     };
-    const ringOf = (share: number) => Array.from({ length: corners + 1 }, (_, corner) => at(corner, share));
-    for (let ring = 0; ring < rings; ring++)
-        mesh.strip(material, ringOf(Math.max(0.001, ring / rings)), ringOf((ring + 1) / rings), [0, 1, 0]);
+    const step = 0.8;
+    for (const { ground, reach, lift, shift } of ashLayers) {
+        const repeat = repeatMetersOf(ground)[0] * 0.7;
+        for (let x = 0; x < size; x += step)
+            for (let z = 0; z < size; z += step) {
+                if (away([x + step / 2, z + step / 2]) > reach) continue;
+
+                const corners = (
+                    [
+                        [x, z],
+                        [x + step, z],
+                        [x + step, z + step],
+                        [x, z + step],
+                    ] satisfies Vec2[]
+                ).map(([cx, cz]): Vec2 => [Math.min(cx, size), Math.min(cz, size)]);
+                mesh.quad(
+                    ground,
+                    corners.map(([cx, cz]): Vec3 => [cx, context.groundHeight([cx, cz]) + lift, cz]) as Quad,
+                    [0, 1, 0],
+                    corners.map(([cx, cz]): Vec2 => [cx / repeat + shift[0], cz / repeat + shift[1]]) as [
+                        Vec2,
+                        Vec2,
+                        Vec2,
+                        Vec2,
+                    ],
+                );
+            }
+    }
+    return (point) => clamp(1 - away(point) / ashLayers[0].reach, 0, 1);
 };
 
 /** What the hill is burning towards. */
@@ -243,23 +276,6 @@ const scorchedEnds = {
                 0.8,
             );
         addBoulder(context, [at[0] - normal[0] * 0.9, at[1] - normal[2] * 0.9], 1);
-    },
-    /** The ground split open, brim-full of fire. */
-    split: (context: ChunkContext, _frame: AxisFrame, at: Vec2) => {
-        const turn = context.random.range(0, Math.PI);
-        const outline = ragged(context, at, [context.random.range(1.1, 1.7), 0.45], { turn, rough: 0.2, corners: 14 });
-        addFissure(context, outline, {
-            depth: 1.2,
-            wall: 'hellBasaltRed',
-            bed: 'hellBasalt',
-            water: 'lava',
-            surface: -0.12,
-        });
-        // Nobody steps over it.
-        outline.forEach((point, index) =>
-            context.addSegmentCollider(point, outline[(index + 1) % outline.length], 0.05, { bottom: -0.1, top: 1 }),
-        );
-        context.addLight([at[0], 0.9, at[1]], { color: 0xff5a1e, candela: 16, behavior: { kind: 'fire' } });
     },
     /** Someone cut in black stone, screaming among braziers. */
     damned: (context: ChunkContext, frame: AxisFrame, at: Vec2) => {
@@ -290,7 +306,7 @@ const scorchedEnds = {
 const scorchedHillside: Archetype = {
     zone: 'meadow',
     label: 'Scorched hillside',
-    weight: 1,
+    weight: 0.3,
     holdsOddities: false,
     build: (context) => {
         const { random } = context;
@@ -299,19 +315,8 @@ const scorchedHillside: Archetype = {
         const trails = layPaths(context, hub);
         const end = frame.point(random.range(11.6, 12.6), random.range(4.5, 11.5));
         if (context.placement.isFree(rectAround(end, 1.3)))
-            scorchedEnds[random.weighted({ door: 3, split: 2, damned: 1.4, frame: 1.4 })](context, frame, end);
-        const burnt: Rect[] = [];
-        for (let patch = random.integer(18, 26); patch > 0; patch--) {
-            const along = 16 - 11 * random.next() ** 1.7;
-            const reach = 0.4 + (along / 16) * random.range(0.8, 2.1);
-            const lift = 0.02 + patch * 0.0007;
-            const at = frame.point(along, random.range(0.5, 15.5));
-            if (context.floorHoles.some((hole) => rectsOverlap(hole, rectAround(at, reach * 1.5)))) continue;
-
-            const across = reach * random.range(0.5, 0.9);
-            layPatch(context, at, [reach, across], random.pick(['hellAsh', 'peat', 'peat'] as const), lift);
-            burnt.push(rectAround(at, reach * 0.65, across * 0.65));
-        }
+            scorchedEnds[random.weighted({ door: 3, damned: 1.4, frame: 1.4 })](context, frame, end);
+        const burntAt = layAsh(context, frame.point(random.range(11.5, 13), random.range(6, 10)));
         for (let tree = random.integer(3, 7); tree > 0; tree--)
             plantAt(
                 context,
@@ -335,11 +340,14 @@ const scorchedHillside: Archetype = {
         }
         for (let tuft = 0; tuft < 90; tuft++) {
             const point = frame.point(random.range(5, 13), random.range(0.4, 15.6));
-            if (context.placement.isFree(rectAround(point, 0.12)))
+            if (burntAt(point) < 0.4 && context.placement.isFree(rectAround(point, 0.12)))
                 addGrassTuft(context, random, point, random.range(0.2, 0.42), 'dryTuft');
         }
         // Nothing grows on ash, now or when the ground is covered.
-        for (const ash of burnt) context.placement.reserve(ash);
+        for (let x = 0; x < 16; x++)
+            for (let z = 0; z < 16; z++)
+                if (burntAt([x + 0.5, z + 0.5]) > 0.35)
+                    context.placement.reserve({ x0: x, z0: z, x1: x + 1, z1: z + 1 });
         for (let bed = 0; bed < 9; bed++) {
             const along = random.range(0.8, 9.5);
             bloom(context, frame.point(along, random.range(1, 15)), random.range(1.1, 2.4), 4.4 * (1 - along / 11));

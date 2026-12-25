@@ -562,7 +562,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
     swims by in the open air (`swimsBy`, `props/adriftDreams.ts`).
   - **Things that float stay rare over the clouds and in the flower hills**: too many and heaven looks cheap. The rooms
-    built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.3 or 0.4, and the
+    built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.05 or 0.07, and the
     `floatingThing` oddity never comes there. Give these places wonders that stand on something.
   - The cloud walk is the plain way, now and then with a bench on its terrace. The
     stair into the sky climbs to its raised openings, and is built only where there is one.
@@ -897,7 +897,7 @@ is laid in one of several ways:
 - **Playing field** (`playingField`, field to school): a football or rugby pitch, a netball court or a running track,
   its lines half gone, with changing cabins, a scoreboard and a lost ball.
 - **Scorched hillside** (`scorchedHillside`, meadow to hell): flowers, then dry grass, then ash and dead trunks, towards
-  an iron door, a split in the ground, one of the damned or a door frame left standing.
+  an iron door, one of the damned or a door frame left standing. The ground dries, thins and blackens by layers (`layAsh`).
 - **Tiles in the leaves** (`tilesInLeaves`, forest to poolrooms): white tile breaking up through the leaf litter
   (`breakThrough`), then a pool, the corner of a room, pillars or a doorway.
 
