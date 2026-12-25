@@ -289,7 +289,6 @@ export class AudioEngine {
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
         this.deep = new DeepVoices(context, noise, throughWater);
-        this.inLock = new LockSound(context, noise, this.output);
         this.wave = new FarWave(context, noise, this.output);
         this.playerSounds = new RecordedTakes(context, 'player', playerRecordings);
         this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
@@ -301,6 +300,7 @@ export class AudioEngine {
         this.homecoming = new HomecomingMusic(context, this.output);
         const recorded = new RecordedSounds(context, noise, this.output, this.passing);
         this.recorded = recorded;
+        this.inLock = new LockSound(context, this.output, (id) => recorded.buffer(id));
         const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
         this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
         this.hushes.push(...this.recorded.buses);

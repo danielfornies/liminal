@@ -356,8 +356,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
   its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
-  - The layout settles where a lock lets out when its hatch is first built, and saves it (`save.locks`): beside a room
-    under a roof that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
+    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can. **Every lock
+    leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.

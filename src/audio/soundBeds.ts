@@ -1,3 +1,4 @@
+import { loopPadding } from '../design/sampleLibrary';
 import { SeededRandom } from '../shared/random';
 import type { SoundBed } from '../types/zones';
 import type { SoundPlace } from './soundEvents';
@@ -23,6 +24,21 @@ export const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBuffe
     source.buffer = buffer;
     source.loop = true;
     source.start(0, Math.random() * buffer.duration);
+    return source;
+};
+
+/** A recorded loop coming round without a seam, from `start` of the way through it, as if it had been running a while. */
+export const recordedLoop = (
+    context: BaseAudioContext,
+    buffer: AudioBuffer,
+    start: number = Math.random(),
+): AudioBufferSourceNode => {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = loopPadding;
+    source.loopEnd = buffer.duration - loopPadding;
+    source.start(0, loopPadding + start * (buffer.duration - 2 * loopPadding));
     return source;
 };
 

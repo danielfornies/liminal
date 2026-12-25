@@ -20,7 +20,7 @@ import {
     type SampleKind,
 } from '../types/samples';
 import type { ZoneId } from '../types/world';
-import { filter, gain, type NoiseBank } from './soundBeds';
+import { filter, gain, type NoiseBank, recordedLoop } from './soundBeds';
 import {
     aroundTheHead,
     type Heard,
@@ -276,17 +276,12 @@ export class RecordedSounds {
      */
     private play(buffer: AudioBuffer, warp: number): { source: AudioBufferSourceNode; stop: () => void } {
         const { context } = this;
-        const source = context.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
-        source.loopStart = loopPadding;
-        source.loopEnd = buffer.duration - loopPadding;
+        const source = recordedLoop(context, buffer);
         const speed = 1 - sampleConfig.warp.slowest * warp;
         source.playbackRate.value = speed;
         const wobble = context.createOscillator();
         wobble.frequency.value = between(0.3, 0.7);
         wobble.connect(gain(context, speed * sampleConfig.warp.waver * warp)).connect(source.playbackRate);
-        source.start(0, between(loopPadding, buffer.duration - loopPadding));
         wobble.start();
         const stop = () => {
             source.stop();

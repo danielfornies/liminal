@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, heard through iron
+
+- The iron rooms on the sea bed now make the sound they were always making. It is mostly bath.
+- Some of them had not been going anywhere. They have been taken away. The ones that are left are all going somewhere.
+
 ## 25 December 2026, behind the houses
 
 - Most of the back gardens have been let go. The grass is up to your waist by the fences and has started on the path.

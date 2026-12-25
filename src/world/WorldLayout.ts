@@ -502,7 +502,7 @@ export class WorldLayout {
     }
 
     /**
-     * Settles where the lock in a chunk of the sea lets out, the first time it is built, and keeps it: beside a room of
+     * Settles where the lock in a chunk of the sea lets out, as the chunk is saved, and keeps it: beside a room of
      * the walk nobody has come to yet, on the outside of the band, where there is nothing else.
      */
     private settleLock(sea: ChunkCoordinates): void {
@@ -1928,8 +1928,11 @@ export class WorldLayout {
         return this.overrides.zone ? ((Math.floor((coordinates.x + 2) / 5) % length) + length) % length : 0;
     }
 
-    /** A chunk of the sea by the rules: a room that lies as far out as it does, of its shore's own where there is one. */
-    private seaChunk(coordinates: ChunkCoordinates, elevation: number): ChunkRecord {
+    /**
+     * A chunk of the sea by the rules: a room that lies as far out as it does, of its shore's own where there is one, and
+     * never a lock where one would have nowhere to let out (`isLandlocked`).
+     */
+    private seaChunk(coordinates: ChunkCoordinates, elevation: number, isLandlocked = false): ChunkRecord {
         const finish = this.shoreFinish(coordinates);
         const style = shoreStyles[finish];
         const { x, z } = coordinates;
@@ -1939,6 +1942,7 @@ export class WorldLayout {
                 const { offshore, shores }: Archetype = archetypes[id];
                 const within = offshore?.[this.seaProfile];
                 if (!within || out < within[0] || out >= within[1]) return [];
+                if (isLandlocked && id === 'seaHatch') return [];
                 if (!shores) return [[id, weight ?? 0]];
                 return shores.includes(style) ? [[id, (weight ?? 0) * shoreConfig.ownRooms]] : [];
             }),
@@ -1985,7 +1989,12 @@ export class WorldLayout {
             if (this.save.chunks[key]) continue;
 
             if (this.isSea(chunk)) this.settleSea(chunk);
-            this.save.chunks[key] = this.proceduralChunk(chunk);
+            const ruled = this.proceduralChunk(chunk);
+            this.save.chunks[key] = ruled;
+            if (ruled.archetype === 'seaHatch' && !this.overrides.archetype) {
+                this.settleLock(chunk);
+                if (!this.lockRoomOf(chunk)) this.save.chunks[key] = this.seaChunk(chunk, this.elevation(chunk), true);
+            }
             this.dirty = true;
         }
         for (const side of sides) {

@@ -1,9 +1,9 @@
 import type { BeastCry } from '../design/huntingBeasts';
-import { loopPadding, type SampleId } from '../design/sampleLibrary';
+import type { SampleId } from '../design/sampleLibrary';
 import { clamp, lerp } from '../shared/math';
 import type { Beast } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
-import { filter, gain, type NoiseBank } from './soundBeds';
+import { filter, gain, type NoiseBank, recordedLoop } from './soundBeds';
 import { aroundTheHead, type Heard, noiseBurst, type Output, thump, turnAround } from './soundEvents';
 
 /** One playing of a recording: how much it is slowed, and how loud. */
@@ -405,15 +405,10 @@ export class BeastVoice {
         const start = Math.random();
         const keeping = voice.keeps.layers.map(({ rate: [slowest], closeBy }, index) => {
             const buffer = buffers[index];
-            const source = context.createBufferSource();
-            source.buffer = buffer;
-            source.loop = true;
-            source.loopStart = loopPadding;
-            source.loopEnd = buffer.duration - loopPadding;
+            const source = recordedLoop(context, buffer, start);
             source.playbackRate.value = slowest;
             const own = gain(context, closeBy ? 0 : 1);
             source.connect(own).connect(level);
-            source.start(0, loopPadding + start * (buffer.duration - 2 * loopPadding));
             return { source, level: own };
         });
         const grind = context.createBufferSource();
