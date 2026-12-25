@@ -74,7 +74,11 @@ Where it covers much of the view, use `lavaBank` and `lavaRill`, which burn low 
 Glass lit from behind by the day (`catalog/backlitMaterials.ts`, `textures/backlitTextures.ts`) is emissive
 and not dimmed with the zone's sun, since the sun it lets in is somewhere beyond the building: frosted panes,
 glass block, reeded, leaded and milk glass, paper screens, louvres and frosting with the shadows of leaves
-lying on it. `construction/elements/backlit.ts` hangs it.
+lying on it. `construction/elements/backlit.ts` hangs it. `backlitBottles` is a bar's wall of bottles, painted, four
+shelves to a repeat, since hundreds of small lit things cost far more than a picture of them.
+
+`stillBlackWater` is a plain, dark, glossy surface to lay level where water is only to be looked at: it mirrors the room
+and costs nothing, where a real pool costs every view of the neighbourhood over a millisecond.
 
 Options on a standard material switch on parts of the surface shader. Switch on only what the surface
 needs, since each one costs on every pixel it covers:
@@ -229,7 +233,7 @@ steps three.js builds a material in:
   and ground fill, the light field, spots and fans;
 - caustics, the smoulder in a solid pattern's cracks, the floor's mirror and the room a looking-glass shows
   (`mirror` on a material), then the haze before it
-  (`nodes/air.ts`) and the dark that follows (`nodes/followingDark.ts`), in the output.
+  (`nodes/air.ts`), with the smog that hangs over the industry (`nodes/smog.ts`), and the dark that follows (`nodes/followingDark.ts`), in the output.
 
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
 

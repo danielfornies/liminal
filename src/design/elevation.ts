@@ -3,8 +3,8 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { hallBlockAt } from './fairPlan';
-import { journeyEditionOf, laysFairHalls, worldKey } from './journey';
+import { journeyEditionOf, laysFactories, worldKey } from './journey';
+import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
@@ -16,6 +16,7 @@ import { zones } from './zones';
  * says how closely they follow the land in place of their family's: so the streets run on at one level for
  * blocks at a time, and climb only where the swell or a hill lifts them. A zone with a `wing` of its own, in
  * chunks, takes one level over wings that wide, riding the swell alone: room for squares of several chunks.
+ * With `shelvesOf` it stands on the wings of another place, so the two meet on the level.
  */
 export type LevelProfile = {
     perChunk: number;
@@ -24,6 +25,7 @@ export type LevelProfile = {
     steady?: true;
     follow?: number;
     wing?: number;
+    shelvesOf?: ZoneId;
 };
 
 /**
@@ -71,6 +73,7 @@ export const elevationConfig = {
         retail: 0.4,
         overgrown: 1,
         fairground: 1,
+        gardens: 0.8,
         nightFair: 0.7,
         sprawl: 0.85,
         frozen: 1,
@@ -149,7 +152,9 @@ export const elevationConfig = {
         ghostPark: { perChunk: 0, limit: 0, jitter: 0 },
         nightFair: { perChunk: 0, limit: 0, jitter: 0 },
         fairHall: { perChunk: 0, limit: 0, jitter: 0.4 },
-        winterGarden: { perChunk: 0, limit: 0, jitter: 0 },
+        /** Broad shelves of the land, the gardens and the glasshouses in them on the same ones, so ponds lie level. */
+        japaneseGarden: { perChunk: 0, limit: 0, jitter: 0, wing: 9, follow: 1 },
+        winterGarden: { perChunk: 0, limit: 0, jitter: 0, wing: 9, follow: 1, shelvesOf: 'japaneseGarden' },
         bedroom: { perChunk: 0, limit: 0, jitter: 0 },
         realBedroom: { perChunk: 0, limit: 0, jitter: 0 },
         house: { perChunk: 0, limit: 0, jitter: 0 },
@@ -171,9 +176,6 @@ export const elevationConfig = {
     /** Chunks this close to the origin hall, in chunks, stand at its level. */
     originRadius: 1,
 } as const;
-
-/** The zones a hall standing in a fair may be. */
-const fairZonesUnderRoof: ReadonlySet<ZoneId> = new Set(['fairHall', 'winterGarden']);
 
 /** Whether a zone's floor is the land itself, rolling with it, instead of a built floor at one level. */
 export const isLand = (zone: ZoneId): boolean => zones[zone].terrain !== undefined;
@@ -270,6 +272,22 @@ const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: num
 };
 
 /**
+ * The block of `zone` a chunk belongs to, by its first chunk, if it stands in one. In worlds planned before there were
+ * factories, any chunk of a hall that falls where a block might lie counts as one.
+ */
+const standsInBlock = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    zone: ZoneId,
+    precincts: Precincts,
+): ChunkCoordinates | undefined => {
+    const block = blockAt(seed, coordinates, precincts);
+    if (!block || !laysFactories(journeyEditionOf(seed))) return block;
+
+    return heldIn(seed, block, districtOf(seed, block).zone, precincts) === zone ? block : undefined;
+};
+
+/**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
  */
@@ -277,18 +295,19 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
-    // A hall standing in a fair stands on the land of the fair, at one level from end to end.
-    const block =
-        laysFairHalls(journeyEditionOf(seed)) && fairZonesUnderRoof.has(zone) && hallBlockAt(seed, coordinates);
+    const { wing, follow = 0, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
+    // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
+    // glasshouse shares the shelves of the garden it stands in instead.
+    const precincts = shelvesOf ? undefined : precinctsHolding(zone, journeyEditionOf(seed));
+    const block = precincts && standsInBlock(seed, coordinates, zone, precincts);
     if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
 
-    const { wing, follow = 0 }: LevelProfile = elevationConfig.profiles[zone];
     if (wing) {
         const { point: middle } = voronoiCell(
             coordinates.x + 0.5,
             coordinates.z + 0.5,
             wing,
-            hash(seed, 'wings', zone),
+            hash(seed, 'wings', shelvesOf ?? zone),
         );
         const center = chunkCenter({ x: Math.floor(middle.x), z: Math.floor(middle.z) });
         const height = follow * landHeight(seed, center) + (1 - follow) * driftHeight(seed, center);

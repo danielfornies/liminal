@@ -1228,14 +1228,19 @@ const drawConferenceTableBody = (
 };
 
 /** The chairs down both sides of a boardroom table, pushed back, turned or taken away. */
-const drawConferenceChairs = (context: ChunkContext, length: number, wide: number): void => {
+const drawConferenceChairs = (
+    context: ChunkContext,
+    length: number,
+    wide: number,
+    seated: readonly (1 | -1)[],
+): void => {
     const { random } = context;
     const half = length / 2;
     const make = random.chance(0.75) ? pickChair(random) : undefined;
     const seats = Math.floor(length / 0.9);
     for (let seat = 0; seat < seats; seat++) {
         const x = -half + 0.45 + seat * ((length - 0.9) / Math.max(1, seats - 1));
-        for (const side of [-1, 1]) {
+        for (const side of seated) {
             if (!random.chance(0.85)) continue;
 
             const away = random.chance(0.12);
@@ -1252,8 +1257,16 @@ const drawConferenceChairs = (context: ChunkContext, length: number, wide: numbe
     }
 };
 
-/** A long boardroom table, in pedestal, trestle, boat or pushed-together makes, chairs down both sides, its length along x. */
-export const addConferenceTable = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+/**
+ * A long boardroom table, in pedestal, trestle, boat or pushed-together makes, its length along x, with chairs down the
+ * sides `seated`: at -z, facing +z, and at +z.
+ */
+export const addConferenceTable = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    seated: readonly (1 | -1)[] = [-1, 1],
+): void =>
     context.withFrame(placement, () => {
         const { random } = context;
         const half = length / 2;
@@ -1275,9 +1288,9 @@ export const addConferenceTable = (context: ChunkContext, placement: PropPlaceme
                 'table',
             );
         // Papers and a cup or two where people sat; the chairs are pushed back, turned, or have been taken away.
-        drawConferenceChairs(context, length, wide);
-        // A chair at the head of it, now and then.
-        if (random.chance(0.35))
+        drawConferenceChairs(context, length, wide, seated);
+        // A chair at the head of it, now and then, where people sat round it.
+        if (seated.length > 1 && random.chance(0.35))
             addOfficeChair(
                 context,
                 { position: [half + 0.5, 0], turns: 3, pose: turned(random, 0.5) },
@@ -1828,39 +1841,6 @@ export const addPlanter = (context: ChunkContext, placement: PropPlacement, leng
         context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.27 });
     });
 
-/** A free-standing screen of frosted glass in a slim frame on two feet, as a meeting area is closed off without a wall. */
-export const addGlassScreen = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const half = length / 2;
-        const high = random.pick([1.5, 1.8, 2.0]);
-        const frame = random.pick(['metalPaint', 'metalDark', 'chrome', 'woodPanel'] as const);
-        const pane = random.chance(0.75) ? 'frostedGlass' : 'glass';
-        mesh.box(pane, [-half + 0.03, 0.12, -0.01], [half - 0.03, high, 0.01]);
-        mesh.box(frame, [-half, high, -0.025], [half, high + 0.03, 0.025]);
-        for (const x of [-half, half - 0.03]) mesh.box(frame, [x, 0.12, -0.02], [x + 0.03, high, 0.02]);
-        mesh.box(frame, [-half, 0.09, -0.02], [half, 0.12, 0.02]);
-        for (const x of [-half + 0.1, half - 0.1]) mesh.box(frame, [x - 0.03, 0, -0.22], [x + 0.03, 0.09, 0.22]);
-        context.withDetail(
-            'glass-screen',
-            () => {
-                for (const x of [-half + 0.05, half - 0.05]) {
-                    mesh.box('chrome', [x - 0.025, 0.12, -0.03], [x + 0.025, 0.2, 0.03]);
-                    mesh.cylinder('rubber', [x, -0.2], 0.02, [0, 0.01], { segments: 6 });
-                    mesh.cylinder('rubber', [x, 0.2], 0.02, [0, 0.01], { segments: 6 });
-                }
-                for (const x of [-half + 0.3, 0, half - 0.3])
-                    for (const y of [0.4, high - 0.3])
-                        mesh.box('chrome', [x - 0.02, y - 0.02, -0.018], [x + 0.02, y + 0.02, 0.018]);
-                for (const x of [-half + 0.03, half - 0.03]) mesh.sphere(frame, [x, high + 0.03, 0], 0.025, 6);
-            },
-            true,
-        );
-        // A vinyl stripe at eye height, so that no one walks into it.
-        mesh.box('plasticWhite', [-half + 0.03, 1.1, 0.011], [half - 0.03, 1.16, 0.013], ['n']);
-        context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
-    });
-
 /** What a vending machine has besides its window: product spirals, shelf labels, buttons, coin slot, returns cup, vents. */
 const vendingDetail = (context: ChunkContext, rows: number): void => {
     const { mesh, random } = context;
@@ -1956,52 +1936,6 @@ export const addVendingMachine = (context: ChunkContext, placement: PropPlacemen
         if (random.chance(0.25)) mesh.box('plasticYellow', [0.2, 0.7, 0.4], [0.38, 0.85, 0.403], ['n']);
         context.withDetail('vending', () => vendingDetail(context, rows));
         context.addBoxCollider({ x0: -0.46, z0: -0.41, x1: 0.46, z1: 0.42 });
-    });
-
-/** The finer parts of a whiteboard stand, drawn only where detail allows. */
-const drawWhiteboardStandDetails = (context: ChunkContext, half: number, bottom: number, top: number): void => {
-    const { mesh } = context;
-    for (const [x, colour] of [
-        [-0.3, 'plasticRed'],
-        [-0.22, 'toyBlue'],
-        [-0.14, 'darkPaint'],
-    ] as const) {
-        mesh.tube(colour, [x, bottom + 0.012, 0.04], [x + 0.02, bottom + 0.012, 0.075], 0.007, 5);
-        mesh.tube('plasticWhite', [x - 0.002, bottom + 0.012, 0.035], [x, bottom + 0.012, 0.045], 0.0075, 5);
-    }
-    mesh.roundedBox('fabricDark', [0.2, bottom, 0.02], [0.3, bottom + 0.03, 0.07], 0.006, 1);
-    for (const x of [-half + 0.05, half - 0.05])
-        for (const z of [-0.26, 0.26]) {
-            mesh.box('metalDark', [x - 0.015, 0.03, z - 0.02], [x + 0.015, 0.09, z + 0.02]);
-            mesh.box('chrome', [x - 0.003, 0.0, z - 0.03], [x + 0.003, 0.06, z + 0.03]);
-        }
-    for (const x of [-half - 0.02, half])
-        mesh.box('chrome', [x - 0.002, bottom - 0.02, 0.0], [x + 0.022, bottom + 0.02, 0.1]);
-    mesh.tube('metalDark', [-0.2, top + 0.02, 0.0], [0.2, top + 0.06, 0.0], 0.008, 4);
-    mesh.box('metalDark', [-half + 0.1, bottom + 0.4, 0.02], [-half + 0.14, bottom + 0.44, 0.03]);
-};
-
-/** A whiteboard on a wheeled stand, facing +z, ghosts of old plans on it and a marker in the tray. */
-export const addWhiteboardStand = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const [half, bottom, top] = [0.6, 0.85, 1.85];
-        mesh.box('whiteboard', [-half, bottom, -0.02], [half, top, 0.02]);
-        mesh.box('metalPaint', [-half - 0.02, bottom - 0.02, -0.03], [half + 0.02, bottom, 0.1], ['top']);
-        for (const x of [-half - 0.02, half]) mesh.box('metalPaint', [x, bottom, -0.03], [x + 0.02, top + 0.02, 0.03]);
-        mesh.box('metalPaint', [-half - 0.02, top, -0.03], [half + 0.02, top + 0.02, 0.03]);
-        for (const x of [-half + 0.05, half - 0.05]) {
-            mesh.box('metalDark', [x - 0.02, 0.06, -0.03], [x + 0.02, bottom, 0.03]);
-            mesh.box('metalDark', [x - 0.03, 0.04, -0.28], [x + 0.03, 0.08, 0.28]);
-            for (const z of [-0.26, 0.26]) mesh.sphere('rubber', [x, 0.04, z], 0.04, 6);
-        }
-        mesh.box(
-            random.pick(['plasticRed', 'toyBlue', 'plasticYellow'] as const),
-            [-0.1, bottom, 0.02],
-            [0.1, bottom + 0.015, 0.06],
-        );
-        context.withDetail('whiteboard', () => drawWhiteboardStandDetails(context, half, bottom, top));
-        context.addBoxCollider({ x0: -half - 0.05, z0: -0.3, x1: half + 0.05, z1: 0.3 });
     });
 
 /** The finer parts of a locker bank, drawn only where detail allows. */
@@ -2250,79 +2184,6 @@ export const addStackedChairs = (context: ChunkContext, placement: PropPlacement
         context.addCircleCollider([0, 0], 0.26);
     });
 
-/** The finer parts of a moving boxes, drawn only where detail allows. */
-const drawMovingBoxesDetails = (
-    context: ChunkContext,
-    x: number,
-    wide: number,
-    tall: number,
-    deep: number,
-    y: number,
-    turn: number,
-): void => {
-    const { mesh } = context;
-    const at = (local: number, up: number, out: number): Vec3 => [
-        x + local * Math.cos(turn) + out * Math.sin(turn),
-        y + up,
-        -local * Math.sin(turn) + out * Math.cos(turn),
-    ];
-    for (const side of [-1, 1])
-        mesh.orientedBox(
-            'darkPaint',
-            at(side * wide * 0.3, tall * 0.15, deep / 2 + 0.003),
-            [0.09, 0.025, 0.003],
-            [0, turn, 0],
-        );
-    for (const [line, length] of [
-        [0.12, 0.3],
-        [0.04, 0.22],
-    ] as const)
-        mesh.orientedBox('darkPaint', at(-wide * 0.2, line, deep / 2 + 0.003), [length, 0.012, 0.002], [0, turn, 0]);
-    mesh.orientedBox('plasticRed', at(wide * 0.3, -tall * 0.2, deep / 2 + 0.003), [0.07, 0.04, 0.002], [0, turn, 0]);
-    mesh.orientedBox('darkPaint', at(0, tall / 2 + 0.002, 0), [wide - 0.02, 0.002, 0.004], [0, turn, 0]);
-};
-
-/** A heap of packed boxes taped shut, sides marked in thick pen, one burst open with the last of its contents in sight. */
-export const addMovingBoxes = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    columns = context.random.integer(1, 3),
-): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        for (let column = 0; column < columns; column++) {
-            const x = (column - (columns - 1) / 2) * 0.58;
-            const stack = random.integer(1, 3);
-            for (let level = 0; level < stack; level++) {
-                const [wide, tall, deep] = [random.range(0.45, 0.58), random.range(0.3, 0.42), random.range(0.4, 0.5)];
-                const y = level * 0.4 + tall / 2;
-                const turn = random.range(-0.18, 0.18);
-                mesh.orientedBox('cardboard', [x, y, 0], [wide, tall, deep], [0, turn, 0], 0.008);
-                mesh.orientedBox('plasticBeige', [x, y + tall / 2, 0], [0.06, 0.004, deep + 0.002], [0, turn, 0]);
-                mesh.orientedBox('metalDark', [x, y, deep / 2 + 0.002], [wide * 0.5, 0.035, 0.004], [0, turn, 0]);
-                context.withDetail(
-                    `moving${column}.${level}`,
-                    () => drawMovingBoxesDetails(context, x, wide, tall, deep, y, turn),
-                    true,
-                );
-                if (random.chance(0.12))
-                    mesh.orientedBox(
-                        'cardboard',
-                        [x, y + tall / 2 + 0.1, -deep / 2],
-                        [wide, 0.01, 0.2],
-                        [0.9, turn, 0],
-                    );
-            }
-        }
-        if (random.chance(0.4)) mesh.tube('fabricDark', [-0.3, 0.12, 0.4], [0.3, 0.12, 0.45], 0.1, 8, true);
-        context.addBoxCollider({
-            x0: (-columns * 0.58) / 2 - 0.04,
-            z0: -0.3,
-            x1: (columns * 0.58) / 2 + 0.04,
-            z1: 0.3,
-        });
-    });
-
 /** A typist's desk with a heavy typewriter on it, a drawer pulled, the carriage run out; her chair is a separate piece. */
 export const addTypingDesk = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -2350,79 +2211,6 @@ export const addTypingDesk = (context: ChunkContext, placement: PropPlacement): 
         );
         context.addSurface({ x0: 0.25, z0: -0.3, x1: 0.55, z1: 0.3 }, 0.74, 'desk');
         context.addBoxCollider({ x0: -0.6, z0: -0.36, x1: 0.6, z1: 0.36 });
-    });
-
-/** The finer parts of a pigeonholes, drawn only where detail allows. */
-const drawPigeonholesDetails = (
-    context: ChunkContext,
-    columns: number,
-    rows: number,
-    cell: number,
-    high: number,
-    tall: number,
-    half: number,
-    wood: 'metalPaint' | 'plasticBeige' | 'teak' | 'woodPanel',
-): void => {
-    const { mesh } = context;
-    mesh.box(wood, [-half - 0.015, tall + 0.13, -0.175], [half + 0.015, tall + 0.16, 0.175]);
-    mesh.box(wood, [-half - 0.015, 0.1, 0.16], [half + 0.015, 0.12, 0.175]);
-    for (const x of [-half + 0.06, half - 0.06]) mesh.box('metalDark', [x - 0.03, 0, -0.14], [x + 0.03, 0.02, 0.14]);
-    for (let column = 0; column < columns; column++) {
-        const x = -half + (column + 0.5) * cell;
-        mesh.box('brass', [x - 0.04, tall + 0.04, 0.16], [x + 0.04, tall + 0.08, 0.163]);
-        mesh.box('plasticWhite', [x - 0.034, tall + 0.045, 0.163], [x + 0.034, tall + 0.075, 0.1635]);
-        for (let row = 0; row < rows; row++)
-            mesh.box(
-                'plasticWhite',
-                [x - 0.05, 0.1 + row * high - 0.004, 0.16],
-                [x + 0.05, 0.1 + row * high + 0.016, 0.1625],
-            );
-    }
-};
-
-/** Pigeonholes up a wall: `columns` by `rows` cubbies, each with its heap of post, facing +z. */
-export const addPigeonholes = (context: ChunkContext, placement: PropPlacement, columns = 5, rows = 6): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const [cell, high] = [0.34, 0.3];
-        const [width, tall] = [columns * cell, rows * high];
-        const half = width / 2;
-        const wood = random.pick(['woodPanel', 'teak', 'metalPaint', 'plasticBeige'] as const);
-        mesh.box(wood, [-half, 0, -0.16], [half, tall + 0.1, -0.14]);
-        for (let column = 0; column <= columns; column++)
-            mesh.box(
-                wood,
-                [-half + column * cell - 0.012, 0.1, -0.14],
-                [-half + column * cell + 0.012, tall + 0.1, 0.16],
-            );
-        mesh.box(wood, [-half, tall + 0.1, -0.16], [half, tall + 0.13, 0.16]);
-        for (let row = 0; row <= rows; row++)
-            mesh.box(wood, [-half, 0.1 + row * high - 0.012, -0.14], [half, 0.1 + row * high + 0.012, 0.16]);
-        mesh.box('metalDark', [-half, 0, -0.16], [half, 0.1, 0.16]);
-        for (let row = 0; row < rows; row++)
-            for (let column = 0; column < columns; column++) {
-                if (!random.chance(0.55)) continue;
-                const post = random.integer(1, 4);
-                for (let item = 0; item < post; item++)
-                    mesh.orientedBox(
-                        random.pick([
-                            'plasticWhite',
-                            'plasticWhite',
-                            'plasticBeige',
-                            'cardboard',
-                            'plasticYellow',
-                        ] as const),
-                        [-half + (column + 0.5) * cell, 0.1 + row * high + 0.02 + item * 0.04, 0.02],
-                        [0.28, 0.025, 0.22],
-                        [0, random.range(-0.2, 0.2), 0],
-                    );
-            }
-        context.withDetail(
-            'pigeonholes',
-            () => drawPigeonholesDetails(context, columns, rows, cell, high, tall, half, wood),
-            true,
-        );
-        context.addBoxCollider({ x0: -half, z0: -0.17, x1: half, z1: 0.17 });
     });
 
 /** The finer parts of a kitchenette, drawn only where detail allows. */

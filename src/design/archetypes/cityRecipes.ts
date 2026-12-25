@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDropCeiling } from '../../construction/elements/vaults';
+import { addParkedCar } from '../../construction/props/car';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { pieceOf } from '../artworks';
+import { wingRandom } from '../moods';
 import { solidSides } from './recipes';
 
 /**
@@ -167,4 +169,23 @@ export const placeBeastIn = (
         if (placeBeast(context, position, context.random.pick([0, 1, 2, 3] as const), options)) return true;
     }
     return false;
+};
+
+/** Draws something exactly as every other room of the wing draws it, `salt` naming what it is. */
+export const alikeInWing = (context: ChunkContext, salt: string, draw: () => void): void =>
+    context.withRandom(wingRandom(context.info, `${salt}Look`), draw);
+
+/**
+ * What has become of the cars in each stretch of streets or car park: parked as anywhere, every place taken and every
+ * car under a dust sheet, the same car over and over, or hardly a car left.
+ */
+export const carIdeaOf = ({ info }: ChunkContext): 'usual' | 'shrouded' | 'sameCar' | 'deserted' =>
+    wingRandom(info, 'carIdea').weighted({ usual: 3, shrouded: 1.5, sameCar: 1.5, deserted: 1 });
+
+/** Parks a car at `placement` as the stretch would have it (see {@link carIdeaOf}). */
+export const parkCar = (context: ChunkContext, placement: PropPlacement): void => {
+    const { random, info } = context;
+    const idea = carIdeaOf(context);
+    const look = idea === 'sameCar' ? wingRandom(info, 'sameCarLook') : random;
+    addParkedCar(context, placement, look, idea === 'shrouded' ? 1 : undefined);
 };

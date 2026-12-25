@@ -7,10 +7,13 @@ import type { ChunkContext } from '../ChunkContext';
 import { buildWalkGraph, cellMeters, flood } from '../walkGraph';
 import { build, checkRooms } from './archetypeChecks';
 
+/** The first room of the hallway out of the house's front door. */
+const outside = neighborOf(bedroomConfig.house, bedroomConfig.frontDoor.side);
+
 /** Every room of the hallway that begins at `first`, in the order walked. */
 const roomsFrom = (layout: WorldLayout, first: ChunkCoordinates): ChunkCoordinates[] => {
     const rooms = [first];
-    const walked = new Set([chunkKey(bedroomConfig.chunk), chunkKey(first)]);
+    const walked = new Set([chunkKey(bedroomConfig.house), chunkKey(first)]);
     for (const room of rooms)
         for (const side of sides) {
             const next = neighborOf(room, side);
@@ -23,12 +26,12 @@ const roomsFrom = (layout: WorldLayout, first: ChunkCoordinates): ChunkCoordinat
     return rooms;
 };
 
-/** The rooms of both hallways in a few worlds: out of the bedroom, and home to the exit. */
+/** The rooms of both hallways in a few worlds: out of the house, and home to the exit. */
 const hallways = () =>
     [3, 41, 977].flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave());
-        const { exit = bedroomConfig.house } = layout;
-        return [bedroomConfig.house, exit].flatMap((first) =>
+        const { exit = outside } = layout;
+        return [outside, exit].flatMap((first) =>
             roomsFrom(layout, first).map((room) => {
                 const info = layout.commitInfo(room);
                 return { info, context: build(info) };
@@ -40,8 +43,8 @@ const hallways = () =>
 const roomsBeyond = (seeds: readonly number[]) => () =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave());
-        const { exit = bedroomConfig.house } = layout;
-        return [bedroomConfig.house, exit].flatMap((first) => {
+        const { exit = outside } = layout;
+        return [outside, exit].flatMap((first) => {
             const last = roomsFrom(layout, first).at(-1) ?? first;
             return sides
                 .filter((side) => layout.edge(edgeKey(last, side)).kind === 'door')

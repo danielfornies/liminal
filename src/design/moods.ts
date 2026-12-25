@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
+import type { ChunkInfo } from '../types/chunk';
 import { type Mood, type MoodTint, moods } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
@@ -98,7 +99,8 @@ export const moodConfig = {
         ghostPark: { melancholy: 3, solitary: 2.5, lonely: 2, eerie: 1.5, serene: 1, hopeful: 0.6 },
         nightFair: { creepy: 2.5, curious: 2, dreamy: 2, eerie: 1.8, lonely: 1.5, menacing: 1, hopeful: 0.6 },
         fairHall: { dreamy: 2.5, curious: 2, creepy: 2, eerie: 2, lonely: 1.5, menacing: 1.2 },
-        winterGarden: { dreamy: 2.5, serene: 1.5, curious: 2, melancholy: 2, lonely: 1.5, eerie: 1, creepy: 0.6 },
+        japaneseGarden: { serene: 3.5, dreamy: 2, solitary: 1.5, hopeful: 1, melancholy: 1, eerie: 0.8 },
+        winterGarden: { serene: 2.5, dreamy: 2.5, curious: 2, melancholy: 1, lonely: 1.5, eerie: 1.2, creepy: 0.5 },
         bedroom: { serene: 1 },
         realBedroom: { serene: 1 },
         house: { hopeful: 1 },
@@ -138,6 +140,7 @@ export const moodConfig = {
         hallFunHouse: 'creepy',
         caveSqueeze: 'menacing',
         scorchedSqueeze: 'menacing',
+        boneCrawl: 'creepy',
         hotSqueeze: 'menacing',
         floodedCulverts: 'eerie',
         cisternCulverts: 'eerie',
@@ -155,6 +158,9 @@ export const moodConfig = {
         stairsToNowhere: 'eerie',
         scarecrowField: 'eerie',
         veiledProcession: 'eerie',
+        whiteStones: 'eerie',
+        oneLight: 'eerie',
+        tombCircle: 'eerie',
         dreamOffice: 'dreamy',
         invertedOffice: 'dreamy',
         dreamShowroom: 'dreamy',
@@ -187,6 +193,8 @@ export const moodConfig = {
             'lakeSauna',
             'coolingTerrace',
             'orangery',
+            'palmHouse',
+            'fernHouse',
             'conservatory',
             'waterHall',
             'basinTerrace',
@@ -195,6 +203,7 @@ export const moodConfig = {
             'hangingGarden',
             'picnicSite',
             'gardenFloor',
+            'atrium',
             'marbleSteps',
             'goldenSteps',
             'glassChapel',
@@ -204,6 +213,8 @@ export const moodConfig = {
             'skyAnchor',
             'kiteMeadow',
             'nestedHouses',
+            'cactusHouse',
+            'figHouse',
             'sleepingGiant',
             'greatHarp',
             'openCage',
@@ -276,7 +287,7 @@ export const moodConfig = {
             'hallSideshow',
             'lampForest',
             'marketHall',
-            'cageStore',
+            'mailroom',
             'mineGallery',
             'pipeGallery',
             'exhibitionHall',
@@ -308,7 +319,10 @@ export const moodConfig = {
             'roundSauna',
             'dunes',
             'saltPan',
+            'yardangs',
             'slot',
+            'narrows',
+            'cliffVillage',
             'wash',
             'pinewood',
             'forestPath',
@@ -392,6 +406,10 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'breakRoom',
+            'meetingPods',
+            'conference',
+            'cageStore',
             'cornAirliner',
             'chairWhirl',
             'kiteMeadow',
@@ -495,6 +513,7 @@ export const moodConfig = {
             'ravine',
             'rockDen',
             'dryFall',
+            'loneTower',
             'ropeGorge',
             'stormCistern',
             'weirGallery',
@@ -661,12 +680,26 @@ export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: Zone
 export const wingCellOf = (seed: number, { x, z }: ChunkCoordinates) =>
     voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
 
+/** A stream of its own for one choice, named by `salt`, that every room of a wing makes alike. */
+export const wingRandom = (
+    { worldSeed, coordinates, sameInEveryWorld }: Pick<ChunkInfo, 'worldSeed' | 'coordinates' | 'sameInEveryWorld'>,
+    salt: string,
+): SeededRandom => {
+    const seed = sameInEveryWorld ? 0 : worldSeed;
+    const { cell } = wingCellOf(seed, coordinates);
+    return new SeededRandom(hash(seed, cell.x, cell.z, salt));
+};
+
 /** The wing a chunk lies in, by its cell, and how strange the world is at the wing's heart. */
 const wingOf = (seed: number, coordinates: ChunkCoordinates) => {
     const { cell, point } = wingCellOf(seed, coordinates);
     const size = worldConfig.chunkSize;
     return { cell, strangeness: strangenessAt(seed, [point.x * size, point.z * size]) };
 };
+
+/** How strange the world is at the heart of the wing a room lies in, from 0 to 1, for a choice the whole wing makes alike. */
+export const wingStrangeness = ({ worldSeed, coordinates }: Pick<ChunkInfo, 'worldSeed' | 'coordinates'>): number =>
+    wingOf(worldSeed, coordinates).strangeness;
 
 /** Whether two chunks lie in the same wing. */
 export const sameWing = (seed: number, a: ChunkCoordinates, b: ChunkCoordinates): boolean => {

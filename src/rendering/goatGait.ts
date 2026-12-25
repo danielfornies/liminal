@@ -1,12 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
-import {
-    fromPiece,
-    type GoatHold,
-    type GoatPiece,
-    goatStance,
-    type PieceStance,
-} from '../construction/props/cubistGoat';
+import { type GoatHold, type GoatPiece, goatStance } from '../construction/props/cubistGoat';
 import { lerp3, minus } from '../construction/props/figures';
+import { fromPiece, type PieceStance } from '../construction/props/jointed';
 import { clamp, lerp, smoothFraction } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
 import { type BeastPose, footAt, type Gait, rearedUp, shareOf } from './beastPose';

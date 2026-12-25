@@ -36,7 +36,7 @@ const textures = {
         photoGroundTexture({ seed: 166, color: hex('#4a4540'), meters, ground: 'gravel' }),
     ),
     canyonRockViolet: laidAt([6, 4.5], (meters) =>
-        strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8, meters }),
+        strataTexture({ seed: 751, color: hex('#c08d80'), band: hex('#8c5a62'), beds: 8, meters }),
     ),
     canyonRockBuff: laidAt([5, 3.8], (meters) =>
         strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11, meters }),
@@ -218,8 +218,8 @@ export const rockMaterials = {
     ochre: plain('#8a3a22', 0.95),
     /** Hanging garden moss: wet green. */
     seepMoss: { ...plain('#3f6a2a', 0.8), sway: 0.04 },
-    /** Rainwater left standing in a rock basin, tea-dark and still. */
-    canyonWater: { kind: 'water', color: '#2f4640', clarity: 0.5 },
+    /** The canyon's river and its rock pools: jade, too deep between the walls to mirror more than a seam of sky. */
+    canyonWater: { kind: 'water', color: '#1f8f7c', clarity: 0.42, sky: '#4c8f8c' },
     /** Planks of a bridge no one has mended: grey, split and dry. */
     plankOld: { kind: 'standard', ...textures.plankOld },
     /** Rope gone stiff and the colour of straw. */
@@ -227,7 +227,7 @@ export const rockMaterials = {
     /** Wood bleached white by years of sun. */
     bleachedWood: plain('#cfc3ad', 0.9),
     /** Water pooled in the dark, still and black, clear only close to. */
-    caveWater: { kind: 'water', color: '#12232a', clarity: 0.6 },
+    caveWater: { kind: 'water', color: '#12232a', clarity: 0.6, sky: '#1d2b30' },
     /** Faint blue-green glow of something living on the rock. */
     glowMoss: glow('#6fffd0', 0.9),
     /** A miner's caged work lamp. */

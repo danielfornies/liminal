@@ -22,9 +22,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { subjectsOfTone } from '../artworks';
+import { bedroomConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { addGarden, gardenWindow } from './houseGarden';
 
@@ -55,8 +56,11 @@ const openings = {
     bath: [10.3, 11.3] as Vec2,
     kitchen: [10.5, 11.5] as Vec2,
 };
-/** The front door, in the west edge wall of the entrance hall: where along it, and how wide. */
-const frontDoor = { side: 'w' as Side, along: 8.9 };
+/** The front door, in the west edge wall of the entrance hall: how far along it its middle lies. */
+const frontDoor = {
+    side: bedroomConfig.frontDoor.side,
+    along: (bedroomConfig.frontDoor.span[0] + bedroomConfig.frontDoor.span[1]) / 2,
+};
 /** The house's windows, each on an edge wall: along it, and sill to head. */
 const windows: { side: Side; span: Vec2; heights: Vec2 }[] = [
     { side: 'n', span: [1.2, 3], heights: [0.85, 2.15] },
@@ -69,6 +73,17 @@ export const houseWindows: Vec2[] = windows.map(({ side, span }) => {
     const middle = (span[0] + span[1]) / 2;
     return side === 'n' ? [middle, 0] : side === 's' ? [middle, 16] : side === 'w' ? [0, middle] : [16, middle];
 });
+
+/**
+ * Whether this is the house at night, as the player leaves it for the dream, rather than by day, as they come home to
+ * it: dark but for the lights left on, its front door a way out like any other.
+ */
+const isNight = (context: ChunkContext): boolean => context.info.record.zone !== 'house';
+
+/** Lets daylight into a room of the house over `rect`, by day. */
+const letDaylightIn = (context: ChunkContext, rect: Rect): void => {
+    if (!isNight(context)) context.addDaylight(rect, context.ceilingHeight);
+};
 
 /** A wall inside the house, papered like the bedroom, along `path`. */
 const addHouseWall = (context: ChunkContext, path: Vec2[]): void =>
@@ -286,7 +301,8 @@ const addHouseWalls = (context: ChunkContext): void => {
             addGarden(context, plan.east, wallHalf);
         });
     }
-    for (const { side, span, heights } of windows) addSkyWindow(context, side, span, heights);
+    for (const { side, span, heights } of windows)
+        addSkyWindow(context, side, span, heights, isNight(context) ? 'night' : 'day');
 };
 
 /** The living room, across the north of the house: a sofa before the television, books, and the morning. */
@@ -296,7 +312,7 @@ const furnishLivingRoom = (context: ChunkContext): void => {
     addSofa(context, { position: [4.7, 4.75], turns: 2 }, 'fabric', 2.2);
     addCoffeeTable(context, [4.7, 3.05], [1.1, 0.6]);
     addArmchair(context, { position: [7.3, 3.2], turns: 3 }, 'velvet');
-    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, false);
+    addLampTable(context, { position: [6.25, 4.95], turns: 2 }, true, isNight(context));
     addBookcase(context, { position: [faces.east - 0.16, 5.6], turns: 3 }, 1.2);
     addFloorLamp(context, { position: [9.05, 0.6], turns: 3 }, false);
     addPlant(context, { position: [0.6, 0.65], turns: 0 }, 1.2);
@@ -308,7 +324,7 @@ const furnishLivingRoom = (context: ChunkContext): void => {
             'openBook',
             echoRandom(context, 'book'),
         );
-    context.addDaylight(rectOf(0.6, 0.6, 9, faces.livingSouth - 0.5), context.ceilingHeight);
+    letDaylightIn(context, rectOf(0.6, 0.6, 9, faces.livingSouth - 0.5));
 };
 
 /**
@@ -319,7 +335,9 @@ const furnishLivingRoom = (context: ChunkContext): void => {
 const furnishEntrance = (context: ChunkContext): void => {
     const { along } = frontDoor;
     const { echo } = context.info;
-    addFalseDoor(context, frontDoor.side, along, { style: 'panel', behind: 'sky', leadsOut: true });
+    // At night it hangs on the edge, onto the dream.
+    if (!isNight(context))
+        addFalseDoor(context, frontDoor.side, along, { style: 'panel', behind: 'sky', leadsOut: true });
     context.mesh.box('fabricDark', [faces.edge + 0.02, 0, along - 0.4], [0.8, 0.008, along + 0.4], ['bottom']);
     if (echo?.pace === 'rushing') {
         addShoes(context, [1.1, 8.35], 1, 'rubber');
@@ -335,30 +353,32 @@ const furnishEntrance = (context: ChunkContext): void => {
     }
     const left = echo?.estranged ? 'nothing' : 'dreamerCoat';
     addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 }, { left });
-    addTelephoneTable(context, { position: [3, faces.entranceSouth - 0.18], turns: 2 });
+    addTelephoneTable(context, { position: [3, faces.entranceSouth - 0.18], turns: 2 }, { plain: true });
     hangPainting(context, [3, faces.entranceSouth], 2, { subject: 'window', echo: 2 }, 0.55, 1.3);
-    context.addDaylight(rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2), context.ceilingHeight);
+    letDaylightIn(context, rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2));
 };
 
 /**
- * What the hall from the bedroom door has on its walls and overhead, by how far down it lies: the hallway the
- * dream begins in has it all in the same places (`homeHallway.ts`).
+ * What the hall has on its walls and overhead, by how many metres from the bedroom door it lies, the bathroom on the
+ * left: the hallway the dream begins in has it all in the same places (`homeHallway.ts`).
  */
 export const houseHall = {
-    bathroomDoor: (openings.bath[0] + openings.bath[1]) / 2,
-    kitchenDoor: (openings.kitchen[0] + openings.kitchen[1]) / 2,
-    painting: { along: 13.7, subject: 'house' satisfies PaintingSubject, width: 0.7, bottom: 1.35 },
-    light: 12.9,
+    bathroomDoor: 16 - (openings.bath[0] + openings.bath[1]) / 2,
+    kitchenDoor: 16 - (openings.kitchen[0] + openings.kitchen[1]) / 2,
+    painting: { along: 2.3, subject: 'house' satisfies PaintingSubject, width: 0.7, bottom: 1.35 },
+    light: 3.1,
+    /** How bright its light is, left on at night. */
+    candela: 5.5,
 } as const;
 
 /** The hall from the bedroom door, a runner down it. */
 const furnishHall = (context: ChunkContext): void => {
     context.mesh.box('bedroomRug', [4.15, 0, 10.2], [5.05, 0.01, 15.4], ['bottom']);
     const { along, subject, width, bottom } = houseHall.painting;
-    hangPainting(context, [faces.hallEast, along], 3, { subject, echo: 1 }, width, bottom);
-    addFlushLight(context, [4.6, houseHall.light], 0);
+    hangPainting(context, [faces.hallEast, 16 - along], 3, { subject, echo: 1 }, width, bottom);
+    addFlushLight(context, [4.6, 16 - houseHall.light], isNight(context) ? houseHall.candela : 0);
     const rect = rectOf(faces.hallWest + 0.1, faces.entranceSouth + 0.2, faces.hallEast - 0.1, faces.south - 0.3);
-    context.addDaylight(rect, context.ceilingHeight);
+    letDaylightIn(context, rect);
 };
 
 /** The bathroom, tiled to shoulder height: a bath, a basin under a mirror, a toilet. */
@@ -376,7 +396,7 @@ const furnishBathroom = (context: ChunkContext): void => {
     context.mesh.box('glass', [edge + 0.01, 1.2, 11.25], [edge + 0.03, 1.85, 11.95]);
     addToilet(context, { position: [edge + 0.01, 12.95], turns: 1 });
     addFlushLight(context, [1.8, 12.6], 0);
-    context.addDaylight(rectOf(0.4, bathNorth + 0.2, bathEast - 0.2, south - 0.2), context.ceilingHeight);
+    letDaylightIn(context, rectOf(0.4, bathNorth + 0.2, bathEast - 0.2, south - 0.2));
 };
 
 /**
@@ -392,21 +412,23 @@ const furnishKitchen = (context: ChunkContext): void => {
     addDiningTable(context, { position: [7.4, 8.85], turns: 0 }, { seats: 4 });
     if (context.info.echo?.knocks === 'opened')
         addVase(context, { position: [7.4, 8.85], turns: 0, elevation: 0.76 }, 'fresh', echoRandom(context, 'flowers'));
-    context.addDaylight(rectOf(kitchenWest + 0.2, livingSouth + 0.4, east - 0.2, south - 0.3), context.ceilingHeight);
+    letDaylightIn(context, rectOf(kitchenWest + 0.2, livingSouth + 0.4, east - 0.2, south - 0.3));
 };
 
 /**
  * The rest of the player's home, beyond the bedroom door: a hall, a bathroom, a kitchen with a table laid
- * for breakfast, a living room, and the front door. It stands only once the player has come home through
- * the exit, in place of the dream that lay beyond the door, and walls it off on every side: the dream is
- * over. What the dream left (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the
+ * for breakfast, a living room, and the front door.
+ *
+ * Built in the `bedroom` zone it is the house at night, which the player crosses to answer the knock at its front
+ * door: dark but for a light left on in the hall and a lamp in the living room, the dream waiting outside. Built in
+ * the `house` zone it is the same house by day, once they have come home, walled off on every side: the dream is over. What the dream left (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the
  * eye longest, and small things tell how the dream was walked. Opening the front door is going out into
  * the morning, and the end of the game.
  */
 const house: Archetype = {
     zone: 'house',
     label: 'House',
-    // It never grows on its own: the layout puts it beyond the bedroom door once the player is home.
+    // It never grows on its own: the layout puts it beyond the bedroom door.
     weight: 1,
     takesStairs: false,
     sameInEveryWorld: true,

@@ -20,8 +20,11 @@ import {
  */
 export type TreeKind = 'broadleaf' | 'conifer' | 'dead' | 'birch' | 'willow' | 'ancient' | 'autumn' | 'aspen';
 
-/** `bare`: died back or dormant, its limbs bare against the sky, for a tree of any kind. */
-export type TreeOptions = { kind: TreeKind; height: number; girth: number; bare?: boolean };
+/**
+ * `bare`: died back or dormant, its limbs bare against the sky, for a tree of any kind. `brashed`: how many metres up its
+ * trunk a planted conifer has had its boughs taken off.
+ */
+export type TreeOptions = { kind: TreeKind; height: number; girth: number; bare?: boolean; brashed?: number };
 
 /** A point `distance` out from the trunk at `angle`, at `y`. */
 const around = (angle: number, distance: number, y: number): Vec3 => [
@@ -317,7 +320,7 @@ const needleSprays = { foliageDark: 'needleDark', foliageOlive: 'needleOlive' } 
  * A spruce: a dark trunk, nearly straight but never quite, kinked at its foot where it righted itself as a
  * sapling, under tiers of drooping, ragged boughs narrowing to a spike.
  */
-const drawConifer = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
+const drawConifer = (context: ChunkContext, { height, girth, bare, brashed = 0 }: TreeOptions): void => {
     const { random } = context;
     const wood: MaterialKey = bare ? 'deadwood' : 'bark';
     const kink: Vec3 = [random.range(-0.12, 0.12), height * 0.12, random.range(-0.12, 0.12)];
@@ -339,11 +342,11 @@ const drawConifer = (context: ChunkContext, { height, girth, bare }: TreeOptions
         },
     );
     addRoots(context, girth * 0.8, wood);
-    const tiers = random.integer(5, 8);
-    const base = height * random.range(0.15, 0.4);
+    const tiers = brashed ? 4 : random.integer(5, 8);
+    const base = Math.max(brashed, height * random.range(0.15, 0.4));
     const step = (height - base) / tiers;
     const spread = height * random.range(0.14, 0.23);
-    const shedLow = random.chance(0.3);
+    const shedLow = !brashed && random.chance(0.3);
     const needles = random.chance(0.8) ? 'foliageDark' : 'foliageOlive';
     // Dead lower boughs left as bare grey stubs up the trunk.
     if (shedLow)
@@ -1216,18 +1219,12 @@ export const addToadstools = (context: ChunkContext, placement: PropPlacement): 
     });
 
 /** Pale lichen and yellow specks on a boulder's top. */
-const drawBoulderLichen = (
-    context: ChunkContext,
-    stone: MaterialKey,
-    position: Vec2,
-    radii: Vec3,
-    top: number,
-): void => {
+const drawBoulderLichen = (context: ChunkContext, position: Vec2, radii: Vec3, top: number): void => {
     context.withDetail(
         'lichen',
         () => {
             const { mesh } = context;
-            if (stone === 'mossStone' || context.random.chance(0.5))
+            if (context.random.chance(0.7))
                 mesh.ellipsoid(
                     'fern',
                     [position[0], top - radii[1] * 0.12, position[1]],
@@ -1258,13 +1255,14 @@ const drawBoulderLichen = (
 };
 
 /**
- * A boulder half sunk into the ground, green with moss or bare, pale stone, split along one side, a few stones
- * round it.
+ * A boulder half sunk into the ground, green with moss, split into broad faces, a few stones round it.
  */
 export const addBoulder = (context: ChunkContext, position: Vec2, radius: number): void => {
     const ground = context.groundHeight(position);
     const { random } = context;
-    const stone: MaterialKey = random.pick(['mossStone', 'mossStone', 'mossStone', 'concrete', 'sandstone'] as const);
+    // The rock of the crags round it, where the place has any.
+    const { form, materials } = context.info.zone;
+    const stone: MaterialKey = form?.crags ? materials.wallUpper : 'cragRock';
     const lift = radius * random.range(0.05, 0.3);
     const radii: Vec3 = [
         radius * random.range(1, 1.25),
@@ -1274,12 +1272,13 @@ export const addBoulder = (context: ChunkContext, position: Vec2, radius: number
     addLump(context, stone, [position[0], ground + lift, position[1]], {
         radii,
         roughness: 0.2,
-        facets: random.integer(2, 4),
+        facets: random.integer(7, 11),
+        cut: 0.34,
         sag: 0.4,
         spin: random.range(0, Math.PI),
         up: [random.range(-0.15, 0.15), 1, random.range(-0.15, 0.15)],
     });
-    drawBoulderLichen(context, stone, position, radii, ground + lift + radii[1]);
+    drawBoulderLichen(context, position, radii, ground + lift + radii[1]);
     for (let pebble = random.integer(0, 4); pebble > 0; pebble--) {
         const [angle, reach, small] = [
             random.range(0, Math.PI * 2),

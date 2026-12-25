@@ -5,7 +5,7 @@ import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addWindowRows } from '../../construction/props/sprawlProps';
 import { rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     addMass,
@@ -13,14 +13,13 @@ import {
     airBridge,
     alongOfRect,
     bandRect,
+    binsPutOut,
     bladeSigns,
     type Elevation,
     faceOfRect,
     foodStall,
     layDecks,
-    litter,
     neonLine,
-    oppositeSide,
     plainWindows,
     scatterSigns,
     services,
@@ -108,7 +107,7 @@ const addBank = (context: ChunkContext, side: Side, depth: number): Bank => {
         const elevation: Elevation = { face: { side, depth: depth - wall }, along, height: shoulder, base };
         bank.low.push(elevation);
         bank.high.push(upperBlock(context, side, along, { depth, from: shoulder, top }));
-        plainWindows(context, faceOfRect(rect, oppositeSide(side), size), [along[0] + 0.4, along[1] - 0.4], [4, top]);
+        plainWindows(context, faceOfRect(rect, oppositeSide[side], size), [along[0] + 0.4, along[1] - 0.4], [4, top]);
         const ends = side === 'n' || side === 's' ? (['w', 'e'] as const) : (['n', 's'] as const);
         for (const end of ends) {
             const [from, to] = alongOfRect(rect, end);
@@ -249,13 +248,11 @@ const stackedStreet: Archetype = {
         scatterSigns(context, [...low, ...ends], random.integer(5, 8), [2.8, 15]);
         bladeSigns(context, high, random.integer(3, 6));
         adverts(context, [...high, ...ends], random.integer(1, 3));
-        services(context, [...low.filter(({ base: foot }) => !foot), ...ends]);
+        const atStreet = low.filter(({ base: foot }) => !foot);
+        services(context, [...atStreet, ...ends]);
         highBridges(context, base, random.integer(2, 3));
-        foodStall(
-            context,
-            low.filter(({ base: foot }) => !foot),
-        );
-        for (let item = 0; item < 3; item++) litter(context, random.pick(low), 0.95);
+        foodStall(context, atStreet);
+        binsPutOut(context, atStreet, 0.6);
         wetStreet(context, 1, random.integer(4, 7));
     },
 };
@@ -297,7 +294,7 @@ const hangBlocks = (context: ChunkContext): Elevation[] => {
             plainWindows(context, face, [along[0] + 0.4, along[1] - 0.4], [from, top], 0.24);
             plainWindows(
                 context,
-                faceOfRect(rect, oppositeSide(side), size),
+                faceOfRect(rect, oppositeSide[side], size),
                 [along[0] + 0.4, along[1] - 0.4],
                 [from, top],
             );

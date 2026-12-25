@@ -95,7 +95,14 @@ const lamps = {
     ghostPark: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
     nightFair: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
     fairHall: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalDark' } },
-    winterGarden: { pendant: { fitting: 'globe', frame: 'brass' }, bulb: { fitting: 'globe', frame: 'brass' } },
+    japaneseGarden: {
+        pendant: { fitting: 'lantern', frame: 'pavilionTimber' },
+        bulb: { fitting: 'lantern', frame: 'pavilionTimber' },
+    },
+    winterGarden: {
+        pendant: { fitting: 'globe', frame: 'gardenIron' },
+        bulb: { fitting: 'globe', frame: 'gardenIron' },
+    },
     canyon: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     cave: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     catacombs: {

@@ -26,7 +26,6 @@ const daisRooms: Partial<Record<ArchetypeId, number>> = {
     lectureTheatre: 0.8,
     brutalistLectureTheatre: 0.8,
     exhibitionHall: 0.6,
-    barLounge: 0.7,
     lobby: 0.5,
     conservatory: 0.5,
     receptionLobby: 0.5,
@@ -35,9 +34,6 @@ const daisRooms: Partial<Record<ArchetypeId, number>> = {
     restGallery: 0.6,
     reception: 0.4,
     caldarium: 0.5,
-    dreamShowroom: 0.8,
-    bedDepartment: 0.6,
-    kitchenShowroom: 0.5,
     showroomPath: 0.4,
     karaokeRow: 0.5,
     foodCourt: 0.4,
@@ -47,7 +43,6 @@ const daisRooms: Partial<Record<ArchetypeId, number>> = {
     lido: 0.7,
     monument: 0.8,
     picnicSite: 0.6,
-    coolingTerrace: 0.6,
 };
 
 /**
@@ -137,7 +132,7 @@ export const raiseDais = (context: ChunkContext): void => {
                 sides: paving ?? wallLower,
             },
         );
-        const pool = furniturePoolOf(record.zone);
+        const pool = furniturePoolOf(context.info);
         const inner = 2 * Math.min(...radii) * (1 - lobes.depth);
         if (pool && random.chance(daisConfig.furnished)) furnishSpot(context, random, pool, center, inner * 0.85);
         return;

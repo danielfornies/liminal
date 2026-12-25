@@ -9,8 +9,7 @@ import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addArmchair, addBed, addLampTable } from '../../construction/props/grandProps';
 import { addBookcase, addRockingChair, addSideTable, addTelevision } from '../../construction/props/homeProps';
 import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { addCableDrum, addCrateStack, addRubble } from '../../construction/props/sculptureProps';
-import { addServiceDrum } from '../../construction/props/serviceProps';
+import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addSmallThing } from '../../construction/props/smallThings';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
@@ -18,7 +17,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import { slungCable } from './megastructureFacades';
 import {
     cellWalls,
@@ -62,22 +61,6 @@ const highSlits = (context: ChunkContext, strength = 1): number =>
         top: context.ceilingHeight,
         strength,
     });
-
-/** A rubble heap, a reel or a crate stack somewhere free: what the builders did not carry out. */
-const siteLitter = (context: ChunkContext, count: number): void => {
-    const { random } = context;
-    for (let item = 0; item < count; item++) {
-        const spot = claimFreeSpot(context, random, [0.8, 0.8], { clearance: 0.6 });
-        if (!spot) continue;
-
-        const placement = anyWay(random, spot);
-        const kind = random.weighted({ reel: 2, crates: 2, rubble: 1.5, drum: 1.5 });
-        if (kind === 'reel') addCableDrum(context, placement, random.range(0.22, 0.32));
-        else if (kind === 'crates') addCrateStack(context, placement);
-        else if (kind === 'rubble') addRubble(context, placement, random.range(0.22, 0.32), 'megaConcrete');
-        else addServiceDrum(context, placement);
-    }
-};
 
 /**
  * A hall of flights climbing out of the floor in every direction, each ending on a landing in the air, and
@@ -160,8 +143,7 @@ const stairLattice: Archetype = {
         }
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 8, hungFrom);
         if (random.chance(0.5)) highSlits(context, 0.8);
-        siteLitter(context, random.integer(0, 2));
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         cellWalls(context);
     },
 };
@@ -220,7 +202,7 @@ const coolingTower: Archetype = {
         });
         mesh.level('megaHazard', rectAround([middle, middle], 1.2), 0.012);
         context.placement.reserve(rectAround([middle, middle], foot + 0.5));
-        siteLitter(context, random.integer(0, 2));
+        leftBehind(context);
         // A beast the builders cast in the structure's own concrete, left standing where the pale light falls.
         const beast = random.chance(0.5) ? pieceOf(context, random, 'animal') : undefined;
         if (beast) placePiece(context, random, beast, { clearance: 0.8 });
@@ -320,8 +302,7 @@ const conveyorHall: Archetype = {
             const [x, z] = frame.point(along, size / 2);
             coldBulb(context, [x, 3.6, z], ceilingHeight);
         }
-        siteLitter(context, random.integer(0, 2));
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         cellWalls(context, 5);
     },
 };
@@ -379,7 +360,7 @@ const slabGallery: Archetype = {
                 random,
             );
         }
-        siteLitter(context, random.integer(0, 2));
+        leftBehind(context);
         // Daylight, where it falls, lets the cold lamps stay dark; only a bulb or two is kept.
         if (!slits) coldBulb(context, [size / 2, 4, size / 2], top);
         addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, [frame.axis === 'x' ? 'z' : 'x'], {
@@ -478,7 +459,7 @@ const shaftField: Archetype = {
                     const z = side === 'n' ? 0.06 : side === 's' ? size - 0.06 : along;
                     const horizontal = side === 'n' || side === 's';
                     const doorway = doorwayOnWall(side, [along - 0.8, along + 0.8], [0.1, 2.5]);
-                    addPaintedDoor(context, doorway, { style: 'metal', motion: 'slide' }, () =>
+                    addPaintedDoor(context, doorway, { style: 'metal', manner: 'lift', motion: 'slide' }, () =>
                         mesh.box(
                             'metalPaint',
                             [x - (horizontal ? 0.8 : 0.04), 0.1, z - (horizontal ? 0.04 : 0.8)],
@@ -490,7 +471,7 @@ const shaftField: Archetype = {
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 6);
         if (random.chance(0.4)) highSlits(context, 0.9);
         coldBulb(context, [size / 2, 3.6, size / 2], context.ceilingHeight);
-        siteLitter(context, random.integer(0, 1));
+        leftBehind(context);
         cellWalls(context, 4.2);
     },
 };
@@ -537,7 +518,7 @@ const cableForest: Archetype = {
                 0.06,
             );
         }
-        siteLitter(context, random.integer(1, 3));
+        leftBehind(context);
         if (random.chance(0.6)) highSlits(context, 0.9);
         const quarter = (): number => random.pick([0.25, 0.75]) * size + random.range(-1.5, 1.5);
         coldBulb(context, [quarter(), random.range(2.8, 3.4), quarter()], ceilingHeight, {
@@ -560,6 +541,7 @@ const catwalkGrid: Archetype = {
     label: 'Catwalk grid',
     takesStairs: false,
     weight: 1.4,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([30, 36]));
@@ -696,7 +678,7 @@ const roomInTheWall: Archetype = {
         const inner = rect([r0 + 0.3, r1 - 0.3], [depth - recess + 0.3, depth - 0.3]);
         furnishAlcove(context, inner, random.chance(0.3));
         highSlits(context, 0.8);
-        siteLitter(context, random.integer(0, 2));
+        leftBehind(context);
         cellWalls(context, 5);
     },
 };

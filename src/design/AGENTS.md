@@ -9,15 +9,16 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
-| `hallways.ts`, `firstRooms.ts` | The hallway of home that leads out of the bedroom and back to the exit, and the large rooms the dream may open with |
+| `hallways.ts`, `firstRooms.ts` | The hallway of home that leads out of the house and back to the exit, and the large rooms the dream may open with |
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
+| `skyLanes.ts` | Where the two lanes over the clouds run, cross from room to room and join, and how high they lie |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
-| `fairPlan.ts` | The halls standing in the fairs: which fair holds which, their shapes and where each stands |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works and glasshouses in the gardens |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -30,10 +31,12 @@ the save, physics, doors and unease.
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
-| `doors.ts` | Which doorways hang doors, and each zone's kind of door |
+| `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
+| `doorManners.ts` | How each kind of door moves: how long it takes, how its weight and hinges show, how it springs back |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `turnedAway.ts`, `turnedCrowd.ts` | The halls of statues found with every back, or every face, to the way in, and the crowd that stands in them |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
+| `fullness.ts` | How much a wing holds: bare, spare or lived in, by its mood and its zone |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `wallWorks.ts` | What each place's walls are worked with: borders, stripes, murals, posters, sprayed names, glass onto other rooms, and the rare arrow |
 | `daises.ts` | The low platform a step or two up raised in the rooms where one belongs |
@@ -47,7 +50,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
-| `huntingBeasts.ts` | The wolf and the goat that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, and what it costs to be caught |
+| `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
@@ -69,7 +72,7 @@ The world is a grid of 16 m chunks. `WorldLayout` answers two questions. What is
 archetype, variant and the height of its floor? And what is each shared edge between two chunks: wall,
 door, wide opening or open? It checks these sources in order:
 
-1. **The save** (`localStorage`, per seed).
+1. **The save**, one per seed and kind of dream (see [Where worlds are kept](#where-worlds-are-kept)).
 2. **Fixed chunks** in `worldConfig.ts`.
 3. **The curated world's plan** (`curated/`), in that world alone.
 4. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
@@ -77,6 +80,22 @@ door, wide opening or open? It checks these sources in order:
 When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before
 levels existed stand at 0). Places you have visited never change, even if you edit the rules later. Only
 unvisited places pick up new rules. Architect edits write straight to the save.
+
+### Where worlds are kept
+
+Every world the player has walked is kept, one save to a world, in two places:
+
+- **The world being walked is in `localStorage`** (`world/worldSave.ts`), saved every few seconds. Only there is a
+  save certain to be written as the tab closes, but there is room for only a few worlds.
+- **The others are on the shelf** (`world/WorldShelf.ts`), in IndexedDB (`shelfDatabase.ts`). Opening a world puts
+  the last one away and brings the new one out. A world leaves `localStorage` only once the shelf has it, and one
+  nobody walked is not kept.
+
+A world in both is newer in `localStorage`. The shelf keeps a small card beside each save, so the gallery of
+dreams (`ui/KeptDreams.ts`) never reads whole worlds.
+
+As the player pauses or closes the tab, `App.leaveOff` draws the view once more and keeps it in the save, as a
+small JPEG with the time (`save.left`). A world left before there were pictures shows a photograph of its room.
 
 ## The curated world
 
@@ -161,9 +180,16 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
 - **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
-  and most hold a hall two rooms square, long or wide (`fairPlan.ts`): the winter garden in the overgrown
-  park and at dusk, the fair under the roof at dusk and by night. Open fair is always left between two, so
+  and most hold a hall two rooms square, long or wide (`precincts.ts`): glasshouses in the overgrown
+  park, the fair under the roof at dusk and by night. Open fair is always left between two, so
   a walk goes off the midway under a roof and out again several times. Wide ways join a hall to its fair.
+- **Factories in the yards.** From the twelfth edition, the burning yards and the works are cut up the same way. Most
+  precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
+  through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
+  at one level (`proceduralElevation`).
+- **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
+  walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
+  `elevation.ts`), so most ways between them are level.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -193,6 +219,14 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     now and then (`bridgeOdds`), and hardly any comes to a dead end. No blind way hangs off them.
   - They hang `altitude` metres over their own level. Where they meet open land, a room stands on it at the foot
     of the sky, level with the ground, and climbs `lift` metres in one go to a single room beyond (`isAscent`).
+- **Lanes over the clouds.** From edition 13 on, those lines are two lanes far apart (`skyLanes.ts`), so nobody has to
+  choose between five bridges side by side:
+  - Each lane follows the band's middle line a set way to one side (`apart`), and a room opens wherever a lane crosses its
+    border (`skyCrossing`). So a lane never comes to a dead end by itself, and runs smoothly at any angle to the grid.
+  - A bridge joins the two every `bridgeEvery` rooms. Every other room is open air, never walked (`isOpenAir`).
+  - Both lanes keep one level for `levelFor` rooms, then step together (`laneLevel`). A move of the floors ahead lifts a
+    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two.
+  - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach
@@ -278,9 +312,25 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 
 - **Which worlds have one.** Those planned by journey edition 10 (`coast` in `journeyEditions`) or later. Older worlds
   never gain a sea, and the curated world has one only where its plan says so.
+- **How near it comes** (`lies` in `coastBays.ts`). From edition 14 a bay cuts into the band on its seaward side, down to
+  its `shoulder`, so the shore lies a few rooms from the middle of the walk rather than past its whole width, except beside a step
+  over the clouds, which has no way down to a beach. In a custom
+  dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
+  of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
+  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
+  a walk (`WorldLayout.seafrontRoom`):
+  - It stands only on the band, where it meets the beach on the level and no doorway stands above its floor, since a stair
+    would come between it and its view.
+  - No two lie within `shoreConfig.frontsApart` of one another, and one takes the place only of a room that climbs and
+    descends as it does.
+  - Its edge to the beach is `open`, so the light, the weather and the hour of the coast come in. The room raises its own
+    front up to its ceiling (`frontCeilingOf` in `construction/walls.ts`), and the shore builds the rest of the house over
+    it, dressed like its neighbours, so nothing further inland shows above the glass.
+  - A walk that already holds that edge as a wall or a door keeps it, and the room it had.
 - **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
   waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched.
 - **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
@@ -316,7 +366,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore. Near things are stone,
   bronze and rust, and keep still. What moves is far off, and turns away (`rendering/sea/DeepShapes.ts`).
 
-`?zone=sea` lays a plain coast to the south, with another shore every five chunks east.
+`?zone=sea` lays a plain coast to the south, with another shore every five chunks east. `?archetype=` with a room that has
+its front on the sea lays a row of them along such a coast, their glass to the south.
 
 ## The hours
 
@@ -324,9 +375,20 @@ Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), 
 gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morning on the other side of the sky.
 
 - A walk begins by day, so its first evening comes within minutes. The sun sets over the sea where there is one.
+- **The sun never stops on its way** (`sunHeights`): the light of an hour holds while the sun goes on through it, and
+  it sinks out of sight under the horizon.
+- **By night the moon stands in its place** (`moonWay`), low enough to be met by an eye looking ahead, and over the sea
+  where there is one. The two change places while neither shines. A place whose own time is night, such as the night
+  streets, shows the moon at all hours.
+- The heat that shakes the air over the desert goes with the light, and by night it is still.
 - An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
   rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
+- **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
+  none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
+  place at another hour the light veils over, and comes back from the west.
+- **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
+  (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
 
 ## Levels and land
@@ -339,7 +401,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
   the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own), and the neon
   rain over wings 14 chunks across (`wing`), so its plazas are one floor. The corn and the back gardens lie
-  on shelves of the hills about 7 chunks across, which follow the land (`wing` and `follow`). Some
+  on shelves of the hills about 7 chunks across, which follow the land (`wing` and `follow`), and the botanical
+  gardens on shelves of 9. Some
   districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
   poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
@@ -388,7 +451,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered doors with a glass slit in the offices and the school;
-- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the winter garden,
+- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the glasshouses,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
@@ -402,8 +465,13 @@ Its doorways are cased, and its windows framed, in its own style (`openingLooks.
 
 Openings wider than 1.5 m hang a pair of leaves.
 
-A door belongs to one of the two rooms it joins (to the building, where one side is outdoors), and opens in
-one of three ways:
+**A door opens into the building, or else with the walk.** Where one side is outdoors it opens indoors, and the
+home's doors open into the home. Between two rooms, or two stretches of open land, it opens ahead of a player on their
+way to the exit, into the room further along. A dead end's opens into the dead end. The first of the two rooms built
+settles it in the save (`WorldLayout.settleDoors`, `save.opensInto`). A door hung before that was kept hangs as it did.
+The doors inside a floor plan open into their rooms, and a toilet stall's outwards, as real ones do.
+
+It belongs to the room it opens into, and opens in one of three ways:
 
 - **Swinging** into that room, as far as the room lets it.
 - **Sliding** into a pocket in the wall beside the opening: one leaf, or a pair parting from the middle.
@@ -417,8 +485,20 @@ one of three ways:
 Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking.
 
 **A door is worked by its handle.** The knob turns, the lever dips, the ring lifts or the bar gives, and only
-then does the latch let the leaf go. It moves off briskly and drifts to its stop, or gathers way and is slowed
-into its frame. The pace, the handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
+then does the latch let the leaf go. The handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
+
+**Each kind of door moves in its own manner** (`doorManners.ts`):
+
+- a bedroom door gives, swings easily and drifts to its stop, and is drawn shut by hand;
+- a fire door gives slowly against its closer, which sweeps it shut, checks it and throws it home;
+- a kitchen's porthole door is flung open, and flaps on its sprung hinges as it comes back;
+- a plank door catches on its old hinges, a garden gate shakes, and bronze and oak must first be got moving;
+- a blast door draws its bolts, and goes at the one pace its motor has.
+
+A pace is a list of speeds along the way, and says nothing of how long it takes: that is `seconds`. A leaf springs back
+into its room only, never through its frame. A door drawn as part of something else can have a manner unlike its style
+(`Door.manner`): a `stall`, a `shutter`, a `lift`. A new `DoorStyle` needs its manner here and its voice in
+`audio/doorSounds.ts`, or `tsc` fails.
 
 **A door that will not open says so.** Tried, its handle is worked three times, its leaf knocks against the
 latch and the gap there flashes open, it rattles, and from then on the prompt says it is locked. A door is `sealed` where nothing lies behind it: a
@@ -506,9 +586,24 @@ random stream, so they never disturb the rooms they visit. Each oddity has a `we
 where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
-Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
-its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
-are left on furniture tops by `leftBehind.ts`.
+Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. **One wing, one thing, and
+in many wings nothing:**
+
+- **How full a wing is** (`fullnessOf` in `fullness.ts`) is one draw for the whole wing. A `bare` one holds what its
+  recipes build and nothing else, a `spare` one a thing here and there, a `livedIn` one more. Solitary, lonely and eerie
+  wings are bare more often than not, curious and melancholy ones are full. `fullnessConfig.zones` makes a shop fuller
+  than most and a plain barer.
+- **What a wing is dressed with** (`wingTheme`) is one draw too: art, a statue in the water, toys afloat, a tableau,
+  things on the walls, a rug, or furniture from one pool of `furnishings.ts`. Every room of the wing that is dressed has
+  the same work of art, turned its own way, or the same piece of furniture. The dreamt themes come up more the stranger the
+  wing is.
+- **What is left on furniture tops** (`leftBehind.ts`) is the same few kinds all through a wing: two in a spare one, six in
+  a lived-in one. The stranger the wing, the likelier the rarest are (`evenedOdds`).
+- Oddities come seldomer in a bare wing, never two at once but in a lived-in one, and no animal stands in it. The end of a
+  dead end keeps its two whatever its wing.
+
+A room is furnished once: with one piece where it belongs, or a row of that same piece, never a mixture. A new zone adds
+its themes to `dressings` in `dressing.ts`, and the odds of all of them together say how often its rooms are dressed.
 
 Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
 indoor zones hang ducts, round ducts, jet fans, cable trays, sprinkler lines, bundles of pipes, conduits and loose
@@ -646,7 +741,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   its pose about seven times in ten (`carves` in `scans.ts`), where the scan fits the room it would have taken.
   One in the air or carrying another stays as modelled (`modelled`).
 - **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
-  nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
+  nothing besides: no art, furniture, animal, oddity or stray from next door (`context.isSpokenFor`).
   What stands in a room belongs to that room's idea, however strange the idea is. Oddities come less than half as
   often under the sky as indoors (`underSky`), since one is seen there from many rooms at once.
 - **Lines of the world** (`worldLines.ts`): a brook, a path or a row of lamps that goes on for hundreds of metres lies where a
@@ -847,7 +942,8 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
   fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
   rains on the megablocks. Some rooms lean it (`rooms`): fog over the bog, storms at the pylon line. The mood
-  leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing.
+  leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing. The stranger the
+  place, the more its rarest weathers come (`evenedOdds` in `fullness.ts`).
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.
@@ -881,17 +977,17 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
   more often a wolf with red eyes;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
-- in the forest and the snow a stone wolf you walked past comes growling after you, and in hell a goat comes
-  from rooms away and never stops (§ The beasts that hunt).
+- in the forest and the snow a stone wolf you walked past comes growling after you, in the works a wrecked machine gets
+  up off the ground and lurches after you, and in hell a goat comes from rooms away and never stops (§ The beasts that hunt).
 
 Nothing ever happens, save that the last three can reach you. The dark leaves no mark. The beasts drag you off.
 
 None of it begins while the player is in a refuge, a cabin that still keeps the weather out (`world/Shelter.ts`).
 Nothing knocks there and no statue moves.
 
-Save for the wolf and the goat, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
+Save for the wolf, the wreck and the goat, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
-the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf six. The goat has no limit. The save counts them (`unease`).
+the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf and the wreck six. The goat has no limit. The save counts them (`unease`).
 The dark counts once it has come `near`. One turned back before that was hardly noticed, and counts only after
 `uneaseConfig.dark.unnoticed` of them.
 
@@ -925,8 +1021,9 @@ it take the statue (§ The dark takes the statue).
 
 ### The beasts that hunt
 
-Two beasts come after the player: a stone wolf in the forest and the snow, and a goat in hell (`huntingBeasts.ts`,
-played out by `world/BeastHunt.ts`). One hunts at a time. What sets one apart from the other is in `beasts`.
+Three beasts come after the player: a stone wolf in the forest and the snow, a goat in hell, and the wrecked machines of
+the works and the burning yards (`huntingBeasts.ts`, played out by `world/BeastHunt.ts`). One kind hunts at a time, and only
+wrecks hunt together. What sets one apart from another is in `beasts`.
 
 **The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
@@ -949,7 +1046,7 @@ It sets out straight for them or for the way they walked past it, and follows th
 the kinds of place it hunts in, enters water or comes within `fromRefuge` metres of a cabin. Held up by any of these, or by something it
 cannot get round, for `patience` seconds, it turns to stone where it stands.
 
-**The goat** wakes from no statue. The goats that stand in hell are only stone, and warn of what walks there. It sets out from
+**The goat** wakes from no statue. No goat stands in hell as a statue, for that would give away what walks there. It sets out from
 a room far off some time after the player comes into hell, and always knows where they are (`stalkConfig`):
 
 - **Far off it is only heard**, its hooves and now and then a scream. `world/Stalker.ts` walks it from room to room over the
@@ -966,9 +1063,21 @@ a room far off some time after the player comes into hell, and always knows wher
   leaping.
 - **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
 
-**Caught by either**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
+**A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
+move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
+
+- **It gets up**, onto its knees and then its feet, in `rises` seconds, its eye and its furnace lighting.
+- **It lurches after them**, stamping with one foot and scraping the other after it. No stare stops it. It is slower than
+  the goat (`pace`), finds its way as the goat does and breaks down doors, so it is easy to walk away from and hard to be
+  rid of.
+- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
+  keep off one another's heels.
+- **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
+  works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
+
+**Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
-the wolf, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
+the others, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
 The map, the discoveries and everything else in the save stay as they were.
 
 ### The statue behind you
@@ -1358,7 +1467,7 @@ who has walked that way a while (`dreamerPresets`), in place of what the save re
 
 ### Knocking doors
 
-Now and then someone knocks on a door, as someone knocked on the bedroom door (`knocking.ts`, played out by
+Now and then someone knocks on a door, as someone knocked on the front door (`knocking.ts`, played out by
 `world/Knocking.ts`), and the leaf jumps in its frame at each knuckle (`DoorSystem.knockOn`). At a dead end's door:
 
 - **Whether a door knocks** is decided as the player first comes within earshot of it, seeded by the door,
@@ -1460,22 +1569,39 @@ at the origin by `worldConfig.bedroomConfig`. It is the same room in every world
 `sameInEveryWorld`, so its random stream leaves out the seed. The layout gives it fixed edges: walls on three
 sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner,
 and the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it. It is hushed:
-no hum, no wind and nothing stirring in the distance, only your own steps, until the door at the end of its hallway opens on the
-world's sounds.
+no hum, no wind and nothing stirring in the distance, only your own steps, until the door at the end of the hallway opens on the
+world's sounds. Its window looks out on a moonlit night (`paintedNight`), and on the day in the real bedroom.
 
 A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow. The
 eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the
 door, and the controls are yours. A world first played before there was a bedroom keeps the hall it started
 in.
 
+## The house at night
+
+What wakes you is a knock at the front door, and beyond the bedroom door lies the rest of your house. From journey
+edition 15 on, and in the curated world, you cross it to answer (`archetypes/house.ts`, built in the `bedroom` zone):
+
+- **It is ordinary, and the same house you come home to** (§ The exit and the house), so what the dream leaves in it
+  shows against what you saw before you went. Nothing strange or frightening ever happens in it.
+- **It is dark but for two lights left on**, one in the hall and a lamp in the living room, under a moonlit sky.
+- **The front door knocks until you open it** (`home` in `knockConfig`), so the way on can be heard. The dream
+  remembers nothing of that answer.
+- **It is some twelve metres from the bed to the front door** (`bedroomConfig.frontDoor`). Keep it short: every new
+  world begins here.
+
+The front door opens on the hall of the house again. A world of an earlier edition keeps the hallway straight out of
+its bedroom door (`hallways` in `journeyEditions` says which door each edition sets off from).
+
 ## The hallway of home
 
 The dream begins and ends in the same place: the hallway outside the player's own bedroom, gone wrong
-(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the bedroom door,
+(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the front door,
 and makes the way to the exit a walk home. Worlds of journey edition 8 on have both, and so has the curated world.
 
-- **Out of the bedroom** it starts as the hall of the house does, with the same two doors, painting, runner and
-  light in the same places (`houseHall` in `archetypes/house.ts`), so coming home shows what it was. Then it is
+- **Out of the house** it starts as its hall does, with the same two doors, painting, runner and
+  light in the same places (`houseHall` in `archetypes/house.ts`), so you step out of your front door into the hall
+  you just walked down. Then it is
   too long and turns where no house could, at least twice in three rooms. Each room of it has less than the one
   before, until walls and boards are bare.
 - **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
@@ -1493,7 +1619,7 @@ The way out follows from the seed alone and lies on the band. The way home lies 
 the journey never uses. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
 from (`exitFrom`). `WorldLayout` answers for both before any other rule, and tells the builder which hallway a
 room is of, how far from home and where it crosses its edges (`ChunkInfo.hallway`). In the curated world they are
-the rooms of the `bedroom` zone in the plan (`plannedHallways`).
+the rooms of the `bedroom` zone in the plan but for the house (`plannedHallways`).
 
 `world/tests/hallways.test.ts` checks where they lie, and `construction/tests/homeHallways.test.ts` that they, and
 the rooms they open onto, can be walked.
@@ -1516,7 +1642,8 @@ dream made of how you walked it (§ The house woken to).
 Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the
 dream. It has a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same
 daylight, birds outside every window. It is built on reaching the exit (`WorldLayout.wakeHome`), in the
-chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of the dream stood there, and
+chunk beyond the bedroom door (`bedroomConfig.house`), in place of the house at night, or whatever of the dream stood
+there, and
 walled off from the dream on every side. A world whose exit was reached before the house existed finds it
 there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
 

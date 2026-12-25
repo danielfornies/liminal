@@ -92,6 +92,8 @@ export type BuiltChunk = ChunkContents & {
     doorLeaves: LeafParts[][];
     /** What stands inside its refuges, shown only from near enough to be seen. */
     indoors: Mesh[];
+    /** What is drawn only while the chunk is within so many metres of the eye. */
+    nearby: { mesh: Mesh; within: number }[];
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -273,17 +275,21 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     return { mesh, animated };
 };
 
-/** Turns drawn triangles into meshes on `group`, and says which of them stand indoors. */
+/** Turns drawn triangles into meshes on `group`, and says which of them stand indoors and which show only from near by. */
 const addMeshes = (
     group: Group,
     meshes: DrawnMesh[],
     making: MeshMaking,
-): { animated: AnimatedGlow[]; indoors: Mesh[] } => {
+): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby'> => {
     const built = meshes.map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
     for (const { mesh } of built) group.add(mesh);
     return {
         animated: built.flatMap(({ animated }) => animated),
         indoors: built.filter(({ drawn }) => drawn.parts[0].slot.indoors).map(({ mesh }) => mesh),
+        nearby: built.flatMap(({ drawn, mesh }) => {
+            const { within } = drawn.parts[0].slot;
+            return within ? [{ mesh, within }] : [];
+        }),
     };
 };
 
@@ -352,8 +358,9 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
         const { turned, wayIn, ...record } = info.record;
         return assembleChunk({ ...info, record }, detail, oddities);
     }
-    // Nothing the dream brings in besides stands in a turned hall.
-    if (!info.record.turned) {
+    // Nothing the dream brings in besides stands in a turned hall, or between a room and its view of the sea.
+    const keepsToItself = info.record.turned !== undefined || archetypes[info.record.archetype].seafront === true;
+    if (!keepsToItself) {
         try {
             bringBack(context);
         } catch (error) {
@@ -370,7 +377,7 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
     } catch (error) {
         console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
-    if (!info.record.turned) {
+    if (!keepsToItself) {
         try {
             mingle(context);
         } catch (error) {
@@ -478,7 +485,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const making = { library, flickerSeed, bySea };
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const { animated: animatedGlows, indoors } = addMeshes(group, drawn.meshes, making);
+    const { animated: animatedGlows, indoors, nearby } = addMeshes(group, drawn.meshes, making);
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, making);
     const { statues: beastStatues, animated: beastGlows } = addBeasts(group, drawn, making);
     animatedGlows.push(...doors.animated, ...beastGlows);
@@ -496,6 +503,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         surfaces,
         doorLeaves: doors.leaves,
         indoors,
+        nearby,
         beastStatues,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),

@@ -22,13 +22,26 @@ import type {
 } from './world';
 import type { ZoneDefinition } from './zones';
 
+/** Where a way over the clouds crosses the border between two rooms, in metres from its lower end, and the way it runs there. */
+export type SkyCrossing = { along: number; heading: Vec2 };
+
 /**
  * One side of a chunk as its builder sees it: what the edge is and what lies beyond. Heights are in the
  * chunk's own frame, metres above its floor plane: `rise` is how far the neighbour's floor plane stands
  * above this one (negative below), and `level` is where you walk through the opening, if there is one.
  * Between two built floors the opening is at the higher of them; the lower chunk climbs to it.
  */
-export type ChunkEdge = { key: string; shape: EdgeShape; neighbor: ChunkRecord; rise: number; level: number };
+export type ChunkEdge = {
+    key: string;
+    shape: EdgeShape;
+    neighbor: ChunkRecord;
+    rise: number;
+    level: number;
+    /** Where the way over the clouds crosses it, in the worlds that lay those in lanes. */
+    crossing?: SkyCrossing;
+    /** Which of the two chunks the edge separates a door in it opens into, in the edge's order, where that is settled. */
+    opensInto?: 0 | 1;
+};
 
 /**
  * Where open ground must meet a built floor: a stretch of chunk border, in world metres, along which the
@@ -87,7 +100,7 @@ export type Soils = readonly (MaterialKey | undefined)[];
 export type CornerAmplitudes = [number, number, number, number];
 
 /**
- * A room of a hallway of the player's home: whether the hallway `leads` out of the bedroom or home to the exit,
+ * A room of a hallway of the player's home: whether the hallway `leads` out of the home or back to the exit,
  * how many rooms (`step`) it lies from its end at home, and where along each side it is walked into and out of.
  */
 export type HallwayPart = { leads: 'out' | 'home'; step: number; mouths: { side: Side; along: number }[] };
@@ -191,11 +204,14 @@ export type ChunkContents = {
  */
 export type Refuge = { rect: Rect; heights: Vec2; door?: string };
 
-/** The beasts of stone that may wake: a wolf in the wild, a goat in hell. */
-export type Beast = 'wolf' | 'goat';
+/** What may wake and come after the player: a wolf of stone in the wild, a goat in hell, a wrecked machine among the works. */
+export type Beast = 'wolf' | 'goat' | 'wreck';
 
-/** What a beast that may wake is cut from, which says which beast it is (`beastOf`). */
-export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue';
+/** What a beast that may wake is cut from or plated with, which says which beast it is (`beastOf`). */
+export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue' | WreckPlate;
+
+/** The plates of the machines that mend themselves. */
+export type WreckPlate = 'robotOrange' | 'machineGreen' | 'rustDeep';
 
 /**
  * A stone beast that may wake once the player has passed it (`design/huntingBeasts.ts`): where it stands, how far it is

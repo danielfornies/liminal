@@ -145,6 +145,8 @@ const hourUniforms = () => ({
     /** The light the sun has left low in the sky, on the side `u_sunsetWay` points, a unit vector along `x` and `z`. */
     u_hourGlow: sharedVector3(new Vector3(0, 0, 0)),
     u_sunsetWay: uniform(new Vector2(0, 1)).setGroup(renderGroup),
+    /** How plainly the moon stands where the sun does by day, from 0 to 1. */
+    u_moon: sharedNumber(0),
 });
 
 /**
@@ -160,11 +162,13 @@ export const createSharedUniforms = () => ({
     ...hourUniforms(),
     /** Strength of daylight where the player is, about 0 at night to 1 under a clear sun. */
     u_daylight: sharedNumber(1),
-    /** Unit vector towards the sun. */
+    /** Unit vector towards the sun, or by night the moon. */
     u_sunDirection: sharedVector3(new Vector3(0, 1, 0)),
     u_sunColor: uniform(new Color(1, 1, 1)).setGroup(renderGroup),
     /** The depth the sun sees from above, for what stands in its light: see `AtmosphereRig`. */
     u_sunShadow: texture(comparingDepth()),
+    /** The sun's light that the air where the eye is catches, which hangs in shafts (see `SunShafts`): black where it does not. */
+    u_sunShafts: sharedVector3(new Vector3(0, 0, 0)),
     /**
      * World position to the sun's shadow map coordinates and depth. All zeros until the sun's shadows are
      * first drawn, so whatever reads them stays dark until then.
@@ -272,6 +276,8 @@ export const createSharedUniforms = () => ({
     u_weatherFlash: sharedVector4(new Vector4(1, 0, 0, 0)),
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: sharedNumber(0),
+    /** The works' smog round the eye (see `nodes/smog.ts`): how much of it hangs there, from 0 to 1, and the height of the land it hangs over. */
+    u_smog: uniform(new Vector2()).setGroup(renderGroup),
     /** How far the sun is out through a break in the cloud where the player is, from 0 to 1 (see `sunBreaks.ts`). */
     u_sunBreak: sharedNumber(0),
     /** How much mist lies low over the ground of the open air, from 0 to 1 (`groundMist`). */

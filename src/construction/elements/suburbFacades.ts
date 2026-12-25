@@ -46,7 +46,7 @@ const drawBackDoor = (site: FacadeSite, middle: number, street: number): void =>
 
     const paint = random.pick(doorPaints);
     const doorway = doorwayOnFace([middle - 0.46, middle + 0.46], [street, head], 0.05);
-    addPaintedDoor(context, doorway, { style: 'metal' }, () => {
+    addPaintedDoor(context, doorway, { style: 'panel' }, () => {
         mesh.box(paint, [middle - 0.46, street, 0.05], [middle + 0.46, head, 0.09], ['n', 'bottom']);
         mesh.box('darkWindow', [middle - 0.3, street + 1.25, 0.09], [middle + 0.3, head - 0.2, 0.095], ['n']);
         mesh.box('metalPaint', [middle + 0.3, street + 0.98, 0.09], [middle + 0.36, street + 1.06, 0.14], ['n']);

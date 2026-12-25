@@ -10,6 +10,8 @@ import { maximumStepMeters } from './elements/platforms';
 
 const playerRadius = 0.3;
 export const cellMeters = 0.2;
+/** How far the points tried stand off the grid, so none lies on the seam of two floors and falls between them. */
+const seamMeters = 1e-6;
 
 /** Everything a collider could touch, widened by the player's radius. */
 const reachOf = (collider: Collider): [number, number, number, number] => {
@@ -52,8 +54,8 @@ export const buildWalkGraph = (context: ChunkContext) => {
     const [ox, oz] = context.origin;
     const count = Math.round(context.size / cellMeters);
     const world = (index: number): Vec2 => [
-        ((index % count) + 0.5) * cellMeters + ox,
-        (Math.floor(index / count) + 0.5) * cellMeters + oz,
+        ((index % count) + 0.5) * cellMeters + ox + seamMeters,
+        (Math.floor(index / count) + 0.5) * cellMeters + oz + seamMeters,
     ];
     const holes = context.floorHoles;
     const onGround = ([x, z]: Vec2) =>

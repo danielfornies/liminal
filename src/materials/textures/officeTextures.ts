@@ -134,3 +134,78 @@ export const whiteboardTexture = (seed: number, size = 256): TextureSet => {
         })
         .toTextureSet(0.4);
 };
+
+/**
+ * Steel filing drawers from edge to edge, four across and six up a repeat: each a pressed front in a dark gap, a card in a
+ * holder with something typed on it, a pull under the card, chipped and rubbed where hands have been.
+ */
+export const drawerWallTexture = (seed: number, size = 1024): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    const [across, up] = [4, 6];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const [column, row] = [Math.floor(u * across), Math.floor(v * up)];
+            const [x, y] = [u * across - column, v * up - row];
+            const edge = Math.min(x * 1.5, (1 - x) * 1.5, y, 1 - y);
+            const shade = 0.9 + hashUnit(seed, column, row, 1) * 0.16 + (noise.fractal(u, v, 12, 3) - 0.5) * 0.16;
+            texel.roughness = 0.45;
+            if (edge < 0.025) {
+                writeRgb(texel.color, [0.05, 0.055, 0.05], 1);
+                texel.relief = 0;
+                return;
+            }
+            const isHolder = Math.abs(x - 0.5) < 0.17 && Math.abs(y - 0.34) < 0.12;
+            const isCard = Math.abs(x - 0.5) < 0.15 && Math.abs(y - 0.34) < 0.09;
+            const isTyped =
+                isCard &&
+                Math.abs(x - 0.5) < 0.05 + hashUnit(seed, column, row, 2) * 0.07 &&
+                Math.abs(y - 0.33) < 0.02 &&
+                hashUnit(seed, Math.floor(x * 70), column + row * 9, 3) > 0.3;
+            const isPull = Math.abs(x - 0.5) < 0.15 && Math.abs(y - 0.62) < 0.045;
+            const isUnderPull = Math.abs(x - 0.5) < 0.15 && y > 0.665 && y < 0.72;
+            const rubbed = noise.fractal(u, v, 40, 2) > 0.7 - 0.12 * Number(Math.abs(y - 0.62) < 0.16);
+            if (isTyped) writeRgb(texel.color, [0.16, 0.15, 0.14], 1);
+            else if (isCard) writeRgb(texel.color, [0.82, 0.77, 0.62], shade);
+            else if (isHolder || isPull) writeRgb(texel.color, [0.62, 0.6, 0.55], shade);
+            else writeRgb(texel.color, [0.33, 0.38, 0.33], shade * (isUnderPull ? 0.45 : rubbed ? 1.16 : 1));
+            texel.relief = isPull ? 1 : isHolder && !isCard ? 0.8 : edge < 0.05 ? 0.4 : 0.6;
+        })
+        .toTextureSet(1.6);
+};
+
+/** What stands on the shelves of a machine, a shelf of each. */
+const canPaints: readonly Rgb[] = [
+    [0.75, 0.12, 0.08],
+    [0.1, 0.32, 0.62],
+    [0.85, 0.62, 0.1],
+    [0.12, 0.45, 0.24],
+    [0.75, 0.12, 0.08],
+];
+
+/** What the front of a vending machine gives off at `x`, `y` across it and down it, from 0 to 1. */
+const vendingGlow = (x: number, y: number): Rgb => {
+    const dark: Rgb = [0.012, 0.014, 0.018];
+    if (x < 0.025 || x > 0.975 || y < 0.012 || y > 0.985) return dark;
+    if (y < 0.105) return Math.abs(y - 0.058) < 0.008 ? [0.95, 0.9, 0.85] : [0.62, 0.05, 0.035];
+    const [shelfAt, canAt] = [((y - 0.13) / 0.66) * canPaints.length, ((x - 0.06) / 0.58) * 6];
+    if (x > 0.06 && x < 0.64 && y > 0.13 && y < 0.79) {
+        const [down, over] = [shelfAt % 1, canAt % 1];
+        if (down > 0.88) return Math.abs(over - 0.5) < 0.2 ? [0.9, 0.88, 0.75] : [0.1, 0.1, 0.11];
+        const isCan = down > 0.26 && Math.abs(over - 0.5) < 0.36;
+        if (!isCan) return [0.5, 0.56, 0.6];
+        const round = Math.sqrt(1 - ((over - 0.5) / 0.37) ** 2);
+        const paint = down > 0.47 && down < 0.62 ? ([0.8, 0.8, 0.78] as const) : canPaints[Math.floor(shelfAt)];
+        return paint.map((value) => value * (0.25 + round * 0.65)) as Rgb;
+    }
+    if (x > 0.72 && x < 0.9 && y > 0.3 && y < 0.335) return [0.2, 0.9, 0.4];
+    const [keyX, keyY] = [((x - 0.72) / 0.18) * 3, ((y - 0.37) / 0.12) * 4];
+    if (x > 0.72 && x < 0.9 && y > 0.37 && y < 0.49)
+        return keyX % 1 > 0.2 && keyY % 1 > 0.25 ? [0.42, 0.42, 0.4] : dark;
+    if (x > 0.1 && x < 0.6 && y > 0.85 && y < 0.94) return [0.03, 0.032, 0.036];
+    return [0.055, 0.06, 0.07];
+};
+
+/** The front of a vending machine lit from inside: a red band, five shelves of cans, a keypad, a flap. */
+export const vendingFrontTexture = (size = 512): TextureSet => ({
+    map: new TexelCanvas(size).paint((texel, { u, v }) => writeRgb(texel.color, vendingGlow(u, 1 - v))).colorImage(),
+});

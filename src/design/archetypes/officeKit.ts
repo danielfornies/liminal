@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { leftDoor } from '../../construction/elements/doors';
+import { leftDoor, type RoomDoorLook } from '../../construction/elements/doors';
 import { addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import {
     buildFloorPlan,
@@ -14,7 +14,7 @@ import {
     roomCentre,
     spaces,
 } from '../../construction/floorPlan';
-import { addDiningTable } from '../../construction/props/homeProps';
+import { addCoatStand, addDiningTable, addTelevision } from '../../construction/props/homeProps';
 import {
     addBoxStack,
     addConferenceTable,
@@ -41,6 +41,8 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { paintingSubjects } from '../artworks';
+import { wingRandom } from '../moods';
+import { rankOf } from './grandKit';
 import {
     addRoomWallPanel,
     alongRoomWall,
@@ -393,6 +395,23 @@ const mouthsOf = (plan: FloorPlan, hall: Rect): PlanDoor[] => {
     return mouths;
 };
 
+/** What the building round a floor's one room is made of, and what `furnish` puts in the rooms beside it. */
+export type FloorFinish = {
+    leaf: 'flush' | 'metal';
+    casing: MaterialKey;
+    light: 'troffer' | 'tube';
+    door: () => RoomDoorLook;
+    furnish: (room: PlanRoom) => void;
+};
+
+const officeFinish = (context: ChunkContext): FloorFinish => ({
+    leaf: 'flush',
+    casing: 'doorFrame',
+    light: 'troffer',
+    door: () => officeDoor(context.random, 0.3),
+    furnish: (room) => furnishSideRoom(context, room),
+});
+
 /**
  * One room `wide` by `long` metres, each drawn from its range, with corridors to it from the chunk's openings
  * and the building's core, with an office or two in it, over the rest of the floor. It takes a solid wall of the chunk for its long
@@ -402,6 +421,7 @@ export const roomOnFloor = (
     context: ChunkContext,
     { wide, long }: { wide: Vec2; long: Vec2 },
     furnish: (floor: FloorRoom) => void,
+    finish: FloorFinish = officeFinish(context),
 ): void => {
     const { random, size } = context;
     const frame = axisFrame(preferredAxis(context));
@@ -421,7 +441,7 @@ export const roomOnFloor = (
     ];
     const rect = frame.rect(along, across);
     const plan = layFloorPlan(context, coreRoundRoomPlan, { halls: [rect] });
-    buildFloorPlan(context, plan, { leaf: 'flush', casing: 'doorFrame', leafOpen: 0 });
+    buildFloorPlan(context, plan, { leaf: finish.leaf, casing: finish.casing, leafOpen: 0 });
     const onEdge = (door: PlanDoor) =>
         door.axis === 'x'
             ? (door.at === rect.z0 || door.at === rect.z1) && door.span[0] >= rect.x0 && door.span[1] <= rect.x1
@@ -442,9 +462,9 @@ export const roomOnFloor = (
     };
     for (const approach of doorApproaches(room)) context.placement.reserve(approach);
     furnish({ frame, along, across, room, plan });
-    lightOfficePlan(context, plan, 5, 'troffer');
-    for (const each of openRooms(plan)) furnishSideRoom(context, each);
-    hangPlanDoors(context, plan, () => officeDoor(random, 0.3));
+    lightOfficePlan(context, plan, 5, finish.light);
+    for (const each of openRooms(plan)) finish.furnish(each);
+    hangPlanDoors(context, plan, finish.door);
 };
 
 /**
@@ -500,4 +520,40 @@ export const addGlassRoom = (context: ChunkContext, rect: Rect, front: Side): vo
             bar(pane, [1.1, 1.5], 0.022, 'frostedGlass');
         }
     }
+};
+
+type OfficeLeaving = { count: number; half: Vec2; add: (context: ChunkContext, placement: PropPlacement) => void };
+
+/** What was left standing on the floors of a stretch of offices when everyone went. */
+const officeLeavings = {
+    chairs: { count: 7, half: [0.4, 0.4], add: (context, placement) => addOfficeChair(context, placement) },
+    coolers: { count: 5, half: [0.35, 0.35], add: addWaterCooler },
+    cabinets: { count: 6, half: [0.35, 0.4], add: addFilingCabinet },
+    boxes: { count: 5, half: [0.4, 0.4], add: (context, placement) => addBoxStack(context, placement, false) },
+    coatStands: { count: 5, half: [0.35, 0.35], add: addCoatStand },
+    televisions: { count: 4, half: [0.45, 0.4], add: (context, placement) => addTelevision(context, placement, true) },
+    photocopiers: { count: 3, half: [0.65, 0.5], add: addPhotocopier },
+} as const satisfies Record<string, OfficeLeaving>;
+
+/**
+ * The one thing left standing on an office floor, in a line and all alike, the same on every floor of the stretch:
+ * chairs, water coolers, filing cabinets, boxes, coat stands, televisions left on, or photocopiers. In as many
+ * stretches there is nothing at all.
+ */
+export const leftInOffice = (context: ChunkContext): void => {
+    const idea = wingRandom(context.info, 'leftInOffice').weighted({
+        nothing: 6,
+        chairs: 1.5,
+        coolers: 1,
+        cabinets: 1,
+        boxes: 1,
+        coatStands: 0.8,
+        televisions: 0.8,
+        photocopiers: 0.7,
+    });
+    if (idea === 'nothing' || context.isSpokenFor) return;
+
+    const { count, half, add } = officeLeavings[idea];
+    if (rankOf(context, count, half, (placement) => add(context, placement), 0.7))
+        context.addSight([context.size / 2, context.size / 2], 2);
 };

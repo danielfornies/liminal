@@ -227,7 +227,7 @@ export const sprawlMaterials = {
     /** A dead tree's bark, black with rain. */
     deadWood: plain('#241c16', 0.9),
     /** Sewage: murky, brown-green, the bottom never seen. */
-    sewerWater: { kind: 'water', color: '#2e3522', clarity: 0.12 },
+    sewerWater: { kind: 'water', color: '#2e3522', clarity: 0.12, sky: '#2b2f20' },
     /** The amber of a work lamp on a sewer wall. */
     sewerLamp: glow('#ffb45e', 5),
     /** Holographic adverts and the haze of light round a sign, in colours no daylight has. */

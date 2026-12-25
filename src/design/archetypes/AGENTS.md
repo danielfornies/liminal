@@ -40,6 +40,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
+| `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
@@ -60,18 +61,32 @@ every opening to a hub with `layTrails`. The trail is kept clear, so no tree or 
 from another. A room that asks for joined trails meets each open side where its neighbour does
 (`crossingOf`), so paths run on from one chunk into the next. A trail to a raised opening starts at the foot
 of the stair cut up to it (`context.stairFeet`).
-**Whatever stands where the trails meet is claimed before `layTrails`**, which reserves its hub: a claim made
-there afterwards is refused, and the room ships without it. Something too big to stand between the trails, such
+**What a room is named for must really stand in it.** A plain claim on a trail is refused without a word, and the
+room ships without it. So:
+
+- What stands beside a way or in the middle of one is claimed with `claimAcrossWays`, which also claims the floor
+  to walk round it, or with `layRound`, which bends the trails about it.
+- What stands in a pool or on a dais is not claimed, since `addPool`, `addPlatform`, `addSunkenFloor` and
+  `raiseFloor` have already taken their whole floor. `spotsApart` keeps such things off one another.
+- What belongs in a corner passes `ignoreCorners`, and what stands flat against a wall a smaller `borderMargin`.
+- What runs in under carved rock, such as the pool of a lava fall, tests only the floor that shows.
+
+Something too big to stand between the trails, such
 as a ghost train or a big top, is set in the middle first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
 
 ## Some places at the edges of the map
 
 - **Forest paths** (`forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked
-  trails, fallen logs and ferns, and now and then a lantern still lit on a crook. The ground rolls under it, and
+  trails. The ground rolls under it, and
   crags stand where other places have walls (`construction/AGENTS.md` § Crags). `relief` says how much the ground
   of a room rolls; a room that shapes its ground and raises its rock itself sets `relief: 'own'`.
+  - **One stretch of the wood grows one thing on its floor** (`woodFloors`): ferns, trunks a storm laid all one way,
+    mossy stones, toadstools or nothing. Its waymarks are one colour, and where it has lanterns, each place along it has
+    one, all lit or all out, so they lead on through the dark.
+  - The birch grove is birches and nothing else, and the autumn wood broad rusty trees well apart, both over bare ground.
   - A clearing has a ring of stones, a cairn, a doorframe or a table laid for supper in the middle.
-  - A spruce plantation stands in straight rows, with a hunter's high seat looking down a ride.
+  - A spruce plantation stands on one grid that runs on from chunk to chunk, its trunks bare to well over head height,
+    with a hunter's high seat looking down a ride.
   - The wild country (`forestWilds.ts`): a narrow gorge with trees high along both rims, which runs on into the
     next gorge; a lane sunk between banks hung with roots; a ravine under a rope bridge; a swallow hole whose
     trails lead down to the mouths of caves; a den, a crag with caves right through it that meet at a court open
@@ -86,14 +101,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   over rock that was never level, in a dusk that never ends. Dead trees and birches stand bare, spruces carry snow,
   and crags close the edges as in the forest. Nothing in it says who left, or why.
   - Open land: a snowfield with poles marking a way across, prints that stop, or one thing lit in all of it; a lake
-    of black ice; a line of poles and their wires; a plantation half felled; a hot spring steaming among the stones.
+    of black ice; a line of poles and their wires; a plantation felled to a grid of stumps, all but one tree; a hot spring steaming among the stones.
   - Shelter: a log cabin to walk into, its lamp lit and its stove going, only just empty, or left to the snow
     (Cabins, below); a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
   - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
     hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with cut wolves along it, one of them far too big.
-  - Stranger things: people made of snow, all pointing at one empty place; a garden of blocks of ice, each with
-    something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
-  - `windfall` strews what lies about in any of them, and `bootPrints` leaves a line of steps along a trail.
+  - Stranger things: people made of snow, all pointing at one empty place; a street of blocks of ice
+    in two files, each with something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
+  - One stretch of it has one thing showing through the snow (`windfall`, `throughSnow`): rocks, trunks a storm laid all
+    one way, dead grass, or nothing. `bootPrints` leaves a line of steps along a trail.
 - **The Swamps of Sadness** (`swamp.ts`, props in `swampProps.ts` and `swampWays.ts`, family `mire`, a pocket of most
   dark families): thick wet mud and standing water from one side to the other, in a cold fog that never lifts. The
   ground is the swamp in every room of it (`design/mire.ts`), so **never call `context.flatten` on it**. Each room adds
@@ -111,18 +127,24 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Somebody's life is still inside. A cabin has one of nine keepers, such as a naturalist, a radio operator or a
     mender of clocks, and the keeper says what lies on the table and the shelves and hangs on the walls. A new
     keeper is an entry in `cabinKeepers.ts`.
-  - `standCabin` stands one clear of every way through the room, its door in reach.
+  - `standCabin` stands one clear of every way through the room, its door in reach, with its wood stacked against the back
+    wall unless it is `lost`. One other thing at most tells who lives there (`nearby`): a well, a stump, some beehives.
 - **The works** (`worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
   the neon blocks and the `underworld`): machines that have outlived whoever they worked for, under sodium lamps
   and more cable than air. No one is there, and nothing has stopped.
   - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
     rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
-  - Robots welding and clawing at a line of glowing billets behind a yellow fence, and others hung from the roof.
+  - Robots patched with whatever lay about, welding and clawing at a line of glowing billets behind a yellow fence that
+    is bent and torn, and others hung from the roof.
   - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
   - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
     below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
     hall arcing in the dark; towers of pods, someone asleep in nearly every one.
-- **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground.
+- **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground. The two
+  stand within one another (`design/precincts.ts`), so a walk goes in under a factory's roof and out into the smoke again.
+  - A ceiling of smog hangs over the yards (`smog` of the zone, `rendering/AGENTS.md`). The tallest chimneys stand together
+    like the piers and spires of a cathedral, and go up into it. Keep anything meant to be swallowed over 33 m high
+    (`smogHides` in `plantFacades.ts`).
   Fields of chimneys, a gate of welded wrecks under bursting flares, pipe racks, a substation, a cooling tower
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
@@ -130,16 +152,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
-    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, litter
-    and the web of cables between whatever anchors the machines returned.
+    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, waste
+    and the cables between whatever anchors the machines returned: a web overhead, trunks as thick as a body, and
+    roots that snake over the ground.
+  - A yard is given over to one kind of waste (`props/wasteProps.ts`): slag, burst drums or cut plate. Never mix them.
+  - `layWreck` lays a wrecked machine in half the halls and most yards. A whole one may get up
+    (`design/AGENTS.md` § The beasts that hunt).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
-  - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
-    wedged high between them;
+  - a slot canyon fifty times as deep as it is wide, its walls leaning together overhead: over a whole stretch it is a
+    squeeze, a corridor or broad enough for the sun to lie on the sand (`slotBreadths`);
+  - the narrows, where the river has the whole floor from wall to wall and the only way on is to wade it;
+  - a lone tower worn almost through at the neck, in a round of sand the way parts to go round;
+  - a cliff village under an overhang (`addCliffVillage` in `construction/elements/cliffVillage.ts`), every window
+    dark but one;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead;
   - a tomb front cut in the cliff over a court, after Petra (`addRockCutTomb` in
-    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber. `tombPlace` finds where its block
-    keeps clear of the trails.
+    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber.
+
+  The rock lies in beds at one height all through the canyon (`bedTops`), dipping a little over a long way, so ledges and
+  colours run on from room to room. `frontCourt` keeps a block of the cliff free for something built into it, clear of
+  the trails.
 
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
@@ -151,6 +184,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
     well, a dome and a windcatcher on its roof.
+
+  Every other place in the desert is one thing in bare sand, with no scrub or rubble set round it:
+  - Yardangs are keels of rock the wind has carved (`addWindKeel` in `rockProps.ts`), their prows all to one wind across
+    a whole stretch, with lanes between them. They stand in for `desertSweep`, whose weight is 0.
+  - Cars are planted nose down in a row (`form: 'planted'`), or one alone is going under.
+  - A salt pan has its salt raked into ranks of cones, or a boat, or a chair, or nothing: one to a stretch (`saltSights`).
+  - A row of columns beside the arcade goes under the sand, each deeper than the last.
 - **Empty lots** (`field.ts`): waste ground between panel blocks, each room one arrangement that makes sense.
   Its timber buildings are in `construction/elements/farmBuildings.ts`:
   - A pulled-down house left as its floor, the bath, cooker, armchairs, bed and stair each where they stood.
@@ -168,11 +208,18 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Now and then another path, off over the hills.
   - One great tree by itself, very rarely (`loneTree`).
   - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No art, beasts, furniture or flowers.
-- **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
+- **Corn fields** (`cornfield.ts`, family `land`): corn at the end of its year, over head height, is the wall, under a dim
+  grey-green dusk that is often fog. `plantCorn`
   (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
-  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
+  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on (its corn planted thinner, `isSparse`), a windpump, a
   tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
-  - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
+  - On an open side both chunks pick the same spot for the way, so it runs on unbroken. The corn closes the rest of the
+    edge (`openingsOf`), so a prop as long as the chunk needs a way round it of its own, as the airliner has (`crossings`).
+  - **Between the rows** (`cornRows`): long straight lanes, all one way over the whole world and at the same places in every
+    chunk, so they run on through a wing into the haze. Over about half of them the corn leans in and closes overhead.
+    Nothing stands in them.
+  - **Lost in the corn** (`cornMaze`): a maze of narrow ways, most of them blind, with now and then a scarecrow at the end of
+    one. It has wings of its own (`design/quarters.ts`), so only some of the fields are mazes.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
@@ -199,11 +246,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
   street grid), the fronts of the blocks either side of every street:
-  - on a street: a boulevard with cars parked nose to tail along both kerbs (`parkingLane`), a tram stop, a
-    bus station, a petrol station, a crossing with barriers, an overpass, a deck-access block;
+  - on a street: a boulevard with a car at each kerb (`parkingLane`), a tram stop, a bus station, a petrol
+    station, a crossing with barriers, an overpass, a deck-access block;
   - on a crossing: crossroads and a roundabout, their pavement corners rounded to a 3 to 4 m kerb radius;
-  - in a square: a square ruled into flags round a statue, a fountain or a column, with trees, benches and a
-    café's tables under parasols; a market and a pocket park.
+  - in a square: a square ruled into flags round a statue, a fountain, a column or a kiosk, with trees, benches and
+    a café's tables under parasols; a market whose stalls are all one stall; and a pocket park.
+  - Nothing is left lying about. A stretch has **one thing along its kerbs** (`streetThingOf`), the same in every
+    street of it: trees, benches, hollow telephone boxes, bicycles, scooters, hydrants, or only its lamps. A pavement
+    reserves its whole floor, so `kerbRow` and `cornerThings` go down before it is laid.
+  - **The cars of a stretch** have an idea too, shared with the car parks (`carIdeaOf` in `cityRecipes.ts`): parked as
+    anywhere, all under dust sheets and nose to tail, the same car over and over, or hardly one left. A sheeted car
+    costs less than half a bare one, which is why only they stand in lines.
   - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
     sunk or hanging over the way; and fronts with nothing behind, propped on timbers round an empty middle.
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys): a walk
@@ -221,8 +274,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     the steps in the middle. Each chunk builds a quarter (`plazaAt`);
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
+  - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
+    cooling units (`roofCrops` in `megablock.ts`);
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
+  - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
+    the only rubbish is one row of bins, all alike, put out for collection (`binsPutOut`).
   - Blocks built against an open edge leave the way over it free where `mouthAcross` puts it, as the sweeps do, so
     the streets of two chunks meet. A room that covers an edge wall with blocks names it in `context.builtOver`, and no front is
     drawn behind them.
@@ -231,9 +288,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a junction chamber round a deep sump under a manhole's beam;
   - a storm cistern of massive pillars standing in water;
   - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.
+  - Its walkways are mostly bare. In some wings one of the two holds a row of one thing (`lineWalkway`): the same chair
+    drawn up to the water, the same bin along the wall, or crates.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
     on a switchback stair, a landing and a steep flight to each storey.
+  - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
+    bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
+    tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
   drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
   from desert granaries and cisterns.
@@ -241,10 +303,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a stepped atrium three storeys high with a beam of light on one plinth;
   - a gallery of stone fins with bars of sun across the floor;
   - an archive of bronze drawer stacks round a single lamp-lit table.
-  - Its rooms (`amberRooms.ts`): a scriptorium with one row of carrels facing the glazed wall; a cistern of
-    columns on a 4.8 m grid out of dark water, with two timber walks; a chapel of light, benches in rows either
-    side of an aisle facing a wall cut through with a cross of sun; a granary of jars in two ranks down the long
-    walls; and stone baths, four pools (or a resting slab) in blocks cut by a cross of dry walkways under slits of sun.
+  - Its rooms (`amberRooms.ts`) are each made of one thing, drawn in `amberHallProps.ts`: a **scriptorium** of one desk and
+    the scroll written at it, hung in loops from the floor to the roof down both sides; a **loom room** whose one loom lets
+    its threads out over the whole hall; a **granary** that is a hill of grain under the stream it still grows from; the
+    **hall of the stopped sun**, where it rests on the floor in a ring of stone and is the only light; a **terrace** of
+    nine bowls of black water; a cistern of columns on a 4.8 m grid out of dark water, with two timber walks; a chapel of
+    light, benches in rows either side of an aisle facing a wall cut through with a cross of sun; and stone baths, four
+    pools (or a resting slab) in blocks cut by a cross of dry walkways under slits of sun.
+  - A thread or a shaft of sun costs more than it looks: thirty-two threads are enough for the loom, and one shaft for a room.
 - **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Brutalism at a scale
   no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
   a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
@@ -283,11 +349,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   path between staged room sets, with arrows on the floor where it is the way on (`design/AGENTS.md` § The way
   on), where some sets have a lightbox for a window; a
   self-serve warehouse of pallet racking five beams high to 8.8 m, its blocks back to back with a numbered
-  board and guard posts at each aisle head and location cards on the beams; a bed department; and the
-  checkouts. Beyond them lie a restaurant with a serving line and its tray slide, and an exit with a hot-dog
+  board and guard posts at each aisle head and location cards on the beams; and the
+  checkouts. Off the path lie departments that each sell one thing (`furnitureStoreHalls.ts`), and an exit with a hot-dog
   bistro, tall tables and bays of nested trolleys.
-- **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
-  the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). The rooms are
+- **Car park** (`parking.ts`, `parkingLevels.ts`, `parkingSets.ts`): bays are painted in full, with a back line, a kerb line at
+  the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). What has become of the cars is
+  one idea to a stretch (`carIdeaOf`), and nothing lies about between them. The rooms are
   the bay rows either side of a lane, an island of back-to-back bays (`bayHall`), a four-metre drive lane
   between long walls with parallel bays behind them (`driveTunnel`), the helix ramp, and a square **ramp
   well** (`rampWell`): five flights between corner landings wind down round a concrete block to the storey
@@ -297,8 +364,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   zone, its odds of lit bulbs, its kind of light, its stripes, its rink deck and whether its iron has rusted.
   Every fair is laid out as a theme park gone to seed (`fairPark.ts`):
   - Paved promenades wind from every opening to a hub, kerbed, branching now and then into a dead-end spur
-    with a bench. Round and oval beds of seeded stalks, hedges, a few trees, a pond with a footbridge and a
-    terrace a step or two up take the ground between.
+    with a bench. The beds between them are all of one shape and one planting in a room, and a kerb never runs
+    over other paving. Only the lakeside has a pond.
+  - **One hand painted a fair.** Every ride, stall, booth and pole of a wing wears the same two paints
+    (`fairPaint`), and what a stall gives away is in them too.
+  - Lamps go round things in order: one ring of poles and bulbs round a ride (`festoonRing`), benches in a ring
+    facing it, a ticket booth at one corner (`boothAtCorner`). A ring burns as one lamp, for the frame's sake.
+  - A lane of stalls runs straight through its room (`layStallLane`), each side of it one trade from end to end
+    (`stallRows`). Every second stall is lit. Nothing is strewn about, neither on the ground nor on the counters.
   - Rides stand set back behind low railings, a gate where a path meets each, on a paved round or a kerbed
     forecourt. The big wheel has a zigzag queue of rails before its gate.
   - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,
@@ -327,13 +400,36 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     neon (`carnivalMoods`).
   - The walk runs from day to night through them, never straight from the park to the night fair.
 
-  The halls (`design/fairPlan.ts` places them):
+  The halls (`design/precincts.ts` places them):
   - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair under striped canvas on
     trusses of bulbs, painted flats seen from behind round its walls, and spotlights throwing cones of
     coloured air down on each ride (`underTheRoof`). It is also met from the arcade and the megastructure.
-  - **Winter garden** (`winterGarden.ts`, zone `winterGarden`): a glasshouse of iron by late sun, with a
-    palm house, a carousel under the dome, a penny arcade with its orchestrion and dodgems in an old
-    ballroom. Its rides are those of `fair.ts`, built with a `roofed` `FairStyle`, which takes no wheel.
+    `hallRides.ts` adds its older rides: a carousel under a glass roof of its own, a penny arcade with its orchestrion,
+    lit from its cabinets, and dodgems in a ballroom. They are those of `fair.ts`, built with a `roofed` `FairStyle`,
+    which takes no wheel.
+
+- **Botanical gardens** (family `gardens`): one district of glasshouses and Japanese gardens, where the sun is always about
+  to set (`hours: 'gold'`). **The light comes first**: a room here is judged by where its shafts fall.
+  - **Glasshouses** (`winterGardenArchetypes`, zone `winterGarden`): brick piers with tall arched windows, dark iron overhead, and
+    planting so thick the paths are the only floor. `underGlass` (`gardenKit.ts`) puts the house round a recipe, under one of
+    its `roofs` (barrel, dome, triangles or slats) and in one of its `climates`, which say how misted the glass is.
+    `layGardenPaths` winds paving from every way in to a hub, and `plantThickly` fills what the paths leave, tallest first.
+    - In `palmHouse.ts`: a palm house round one great traveller's palm, a palm court of tubs in straight rows, a shade house
+      under slats, and a walk at the height of the crowns, met only below a door a storey up.
+    - In `climateHouses.ts`: a gully of ferns, one row of cacti each taller than the last, the same orchid two hundred times
+      turned to look at the one empty pot, and a fig that has filled its house.
+    - The lily house, the open cage and the glasshouse in a glasshouse are below, among the strange rooms.
+  - **Japanese gardens** (`japaneseGarden.ts`, zone `japaneseGarden`): out of doors, each room one thing. A red bridge over a still
+    pond, a hall on an island, a pavilion under willows, raked gravel with fifteen stones of which one is always hidden,
+    a grove of bamboo, a walk under maples and a round gate. Where a wall closes them in it is low and white, so the next
+    garden's trees stand over it.
+    - In `japaneseHills.ts`: a stream from corner to corner under cherries in flower, with a cedar bridge and a tea house,
+      and a hill of clipped bushes with a pavilion on top, from where you see over the walls.
+    - In `japaneseHouses.ts`, the insides that are there to look out of: a house of straw mats and paper walls round a pond
+      behind glass, and a hall of boards so dark and smooth that the maples stand on their heads in it.
+    - `japaneseKit.ts` holds what they share: ponds and their banks, lily pads, maples and what they let fall.
+  - Keep them quiet: water, stone, and one colour to a room. A pond is waded (`pondDepth`), and mirrors the garden once more,
+    so what stands round it is drawn twice.
 
 - **Cathedral** (`cathedral.ts`, `cathedralGrown.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
   Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts
@@ -373,8 +469,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     basin. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
-  sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
+  sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
+  - The hills are sown in fields of one flower each, poppies, cornflowers, daisies, lavender or buttercups, tens of
+    metres across, which meet along ragged lines (`design/flowerFields.ts`). A bed never mixes them. The trees in
+    blossom are all pink or all white over a stretch.
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
   - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
@@ -385,15 +484,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
 - **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and railed ways of
   glass and white stone cross the air very high over the land. **There are no right angles and no mazes**: a
-  way runs long and straight, or sweeps in a long curve, from opening to opening, and the rooms join in long
-  lines (`design/skyLines.ts`, see `design/AGENTS.md` § The journey).
+  way runs long and straight, or sweeps in a long curve, from opening to opening, along one of two lanes about 45 m
+  apart (`design/skyLanes.ts`, see `design/AGENTS.md` § The journey). Most rooms hold no way at all and are open air
+  (`openSky`), with nothing in them. **Leave them empty**: the emptiness is what makes the bridges look high.
+  - **The bridge is the variety** (`construction/elements/skyBridges.ts`). One kind carries the ways for a stretch of
+    five rooms or so (`bridgeOf`). In heaven it is an arcade, a suspension bridge, a pointed nave with no walls, a bare
+    deck on a deep keel, or a colonnade. Over hell on earth it is a ribcage, black masts leaning away, a basalt
+    viaduct, a knife of a keel, or a nave with its ribs broken. All of it stands outside the rails, under the deck or
+    well overhead. A new kind crosses each border at one height, and says whether its deck is of glass and how it is railed.
+  - Where a lane comes to a built place far below, it ends in a tower (`skyChute`, `stormChute`): slides fall round it to
+    the door, and a stair inside climbs back up.
   - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
     neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
     (`swing`), so a way runs on through many rooms as one long curve.
   - The ways are one distance field, and one slab is traced round it and railed along its sides
     (`traceField` in `construction/elements/sweep.ts`). A line of the field that lies exactly on the tracing
     grid breaks the outline, so keep cuts off it.
-  - Most ways are paved in glossy glass (`glass.odds`), in panes with gilt joints (`addPaneJoints`). Its colour
+  - Where its bridge is glazed, a way is paved in glossy glass, in panes with gilt joints (`addPaneJoints`). Its colour
     holds for a stretch of rooms (`glassTints`): clear, rose, amber or violet, and ruby or smoke in hell on earth.
   - **They are climbed to from the ground in one great climb** at the foot of the sky (`skyFoot`), wherever a
     room over the clouds lies beside open land. The hill carries on under it (`standsOnLand`), and in the
@@ -408,14 +515,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains below
     are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
-  - **The rails and the air are dreamt** (`dreamRound`), on a stream of its own. Along a stretch of rail hang
-    melted clocks, gripping hands, owls, eyes, candles or keepsakes (`props/railDreams.ts`). Once in a long
-    while something drifts out of reach in the air: a whale, a shoal, jellyfish, a door of light, a swing, rows of
-    chairs, an upside-down house (`props/adriftDreams.ts`). Neither can be touched (`ChunkContext.outOfReach`).
+  - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
+    swims by in the open air (`swimsBy`, `props/adriftDreams.ts`).
   - **Things that float stay rare over the clouds and in the flower hills**: too many and heaven looks cheap. The rooms
     built round one (the moon, the swings, the ship, the halo, the balloons, the kites) weigh 0.3 or 0.4, and the
     `floatingThing` oddity never comes there. Give these places wonders that stand on something.
-  - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench. The
+  - The cloud walk is the plain way, now and then with a bench on its terrace. The
     stair into the sky climbs to its raised openings, and is built only where there is one.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
@@ -426,11 +531,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
     stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
     (`fallenGate`), with no rainbow. Where a way meets a place it cannot open onto, the wall is a black cliff.
-  - Its rails and air are dreamt darker: more hands and eyes, cages on chains, falling figures, people turned
-    away, claws and ribs.
-  - Its lamps and gates burn the red of blood (`skyGlows`, `bloodGlow`). Over it hangs a blood-red aurora
-    (`Atmosphere.aurora`), and a storm is nearly always rolling in the cloud below, flashing through the sea
-    of cloud, its thunder coming from under your feet.
+  - **The aurora is its only light.** No lamp burns there, and the light on the ways is the aurora's red
+    (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
+    the sea of cloud, its thunder coming from under your feet. Balls of fire fall far off, only once somebody has walked
+    there for a while (`rendering/Fireballs.ts`).
   - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): straight slides, their
     rims lit red, fall side after side round a hollow black tower, from 13.5 m to 90 m into the earth, to a
     floor at the door to hell. A stair winds up inside the tower, so the way back is on foot.
@@ -447,13 +551,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
     in skulls, its stair winding down to the galleries below.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
-  walled in old stone and yew, laid out as Victorian garden cemeteries and parish churchyards are.
-  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`); family
-    plots behind iron railings round a cross, an obelisk or an urn; an avenue of mausolea of one size in two
-    ranks, their fronts to a gravel way, one grille hanging open; an open grave shored and bearered, a runway of
-    boards to its edge and a spade in the clay.
+  bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
+  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is
+    of one age, and one thing at most stands among them: yews, dead trees or an angel.
+  - Four railed family plots of one size squared off by grass walks, the same monument in each over a whole stretch; a
+    street of mausolea of one size and stone in two ranks, their fronts to a gravel way that runs on through the next
+    rooms; an open grave shored and bearered, a runway of boards to its edge and a spade in the clay.
+  - **A ground of white stones** (`whiteStones` in `burialGrounds.ts`): plain stones all alike in ranks that run on from chunk
+    to chunk, and nothing else. Now and then one has its back to the rest and a lantern lit at it.
+  - **A circle of tombs** (`tombCircle`, a great sight): ten doors facing out under one cornice, an old tree grown out of the
+    turf on top, one door ajar on a light. The way goes round it.
   - The ways in: a lych-gate set in the churchyard wall (`boundaryWall`) with an avenue of yews, and the gate
-    chapels, two small chapels for the two faiths under one lintel over the drive (`addGateChapels`).
+    chapels, two small chapels for the two faiths under one lintel in the middle of the room, a gravel drive running
+    through between them and yews down both its sides (`addGateChapels`).
   - A ruined Cistercian abbey on its real plan: the church, an aisled nave between two broken arcades with a
     square east end of three lancets (`ruinedAbbey`), and the cloister, a garth with a lavabo ringed by an arcade
     and walked round, the church wall to the north, chapter house east, refectory south, cellarer west (`abbeyCloister`).
@@ -463,19 +573,21 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
   for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
   - Lava runs brim-full in a channel just below the floor, lipped with a rim of rock and crossed by a bridge
-    of rock or of iron hung on chains. Rills of it wander across the crust beside the ways, rows of little
-    fires line them, and the foot of every wall smoulders, its cracks burning orange and cooling as they climb
-    (`hellBasaltHot`). It lies in a lake round black islets, pours down a wall into a pool, and glows in
-    cracks across the crust. An abyss with a red glow far down it is crossed on chains. The lava creeps and
+    of rock or of iron hung on chains. The foot of every wall smoulders, its cracks burning orange and cooling as they
+    climb (`hellBasaltHot`). It lies in a lake round black islets and pours down a wall into a pool. An abyss with a red glow far down it is crossed on chains. The lava creeps and
     glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
   - Its stairs are hewn, never built: every flight, landing, tower and balcony is left standing in the rock as
     the cave is carved, the flights climbing in tunnels and ledges cut into it, lipped with rock rather than
     railed (`hews` in `carvings`, `levels.ts`; `construction/elements/hewn.ts`).
-  - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
-    sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
-    In the larger rooms a goat may stand reared up among them, all planes and claws, one horn snapped (`goat` in a
-    room's `Dressing`), and it may wake once passed (`design/AGENTS.md` § The beasts that hunt).
-  - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
+  - **A stretch of hell is made of one ordeal** (`ordeals` in `hell.ts`), thick in every room of it and nothing beside
+    it: thorns and spikes of basalt overhead, little fires down both sides of every way, the damned sunk to the hips in
+    the walls with every third one molten, rills and seams of lava, walls scored by nails, or hooks on chains. The
+    commonest is none, bare hot rock. A room with something of its own says so (`ordeal` in its `Dressing`).
+  - **Nothing of an ordeal stands on the floor** but fires no taller than a hand: the ways fill most of it, and a spike
+    in the way is only in the way.
+  - A figure in the rock leans out further than the rock overhangs (`addSunkFigure`). Set straight in, it is buried whole.
+  - A hall of cages hung in ranks at one height, fires burning beneath them; a hall with a ring of hearths nobody tends. In
+    both the hearths are the light, and the fires at the mouths only glow (`dimMouths`); a great iron
     gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;
     and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
@@ -502,11 +614,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
     behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of
-    beanbags, lava lamps and dance machines; the DJ's back room; and a hall of mirrors where a frozen dancer
+    beanbags in one colour, all turned to a lava lamp as tall as a person or, in other wings, to two dance machines;
+    the DJ's back room; and a hall of mirrors where a frozen dancer
     on one side of the glass has its twin on the other.
   - The corridors, the strobe run and the tunnel of light are about two metres wide, and people line them
     (`lineTheWay`) against one wall and then the other, never two abreast. Most watch you come. More stand
-    about in every small room.
+    about in the toilets, the chill-out room and the DJ's.
+  - Every door of a black corridor opens on the same small room, all over a wing (`furnishCell`): a coat rail, boxes, a
+    smokers' room, or someone standing with their face to the back wall.
   - Rooms packed from wall to wall (`clubCrushes.ts`), where winding ways a body wide are all that is left:
     - The crush: low, under LED dots and chasing strobes, nearly everyone along the way turned to look at you.
     - The circle: the crowd has drawn back round a hard white light, every way crosses the middle of it, and
@@ -535,7 +650,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     one plunged in head first on top, a mound of flesh with bodies surfacing, one pair of legs carrying three
     bodies, and chains of dancers sunk into one another's backs. The hall of the fused holds little else.
 - **School** (`school.ts`, `schoolPlan.ts`, `schoolRooms.ts`, `schoolHalls.ts`, `schoolLectures.ts`, `schoolStairs.ts`,
-  `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
+  `schoolSets.ts`, `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
   bell. A wing takes one of seven finishes, and the finish is its era (`schoolEraOf` in `schoolRooms.ts`): a 1970s
   secondary in green tile (finish 0), an infants' wing in sky blue, an old grammar school of parquet and
   panelling, a university of terrazzo and concrete, and three modern primaries (finishes 4 to 6) of smooth
@@ -561,16 +676,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tables for six on red or blue shell chairs, rings of six trapezoid tables with white shells on orange
     seats, wave tables in orange and green on mushroom stools, or tables for two with sled-base chairs.
     Modern wings glaze only the corridor's long sides, so boards and friezes keep the front and back walls;
-  - a locker corridor: a wide hall of lockers, benches, a fountain and a trophy cabinet;
-  - an infants' open-plan classroom: tables in groups, a story rug with a rocking horse, cubbies, an easel;
+  - **the halls each made of one thing** (`schoolSets.ts`, props in `props/schoolHallProps.ts`), every one of them set out
+    in lines or in rings with one of its things not like the rest:
+    - streets of lockers two storeys high, one standing open with the light of the lane coming out of it;
+    - story time: three rings of tiny chairs looking in at one three times too big;
+    - a dinner hall with the same yellow tray at every place;
+    - an assembly hall where rows of chairs face a red curtain the height of the room and one lit chair before it, and
+      where a door behind the curtain lets you in at the back of it;
+    - an exam under a clock three metres across, with one desk turned to face the others;
+    - a refectory of one table that goes the whole way round, and a chair in the middle;
+    - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
     and rails, tall windows, noticeboards, an extinguisher and exit signs;
-  - a sports hall, a dinner hall (tables with benches or fixed stools, a serving line with hot cabinets, a sneeze
-    guard and a tray rail, a trolley, vending machines), an assembly hall, a science lab, a library;
+  - a sports hall of thirty-six climbing ropes in line, a science lab, a library (`schoolStudies.ts`) of low shelves in two
+    rings or of steel stacks in line;
   - a lecture theatre (`schoolLectures.ts`): straight tiers of tablet-arm chairs raised from the lecturer's floor,
     two aisles of steps with lit nosings, side aisles and a back walkway at floor level, a panelled back wall;
   - a lecture amphitheatre: nine curved terrazzo tiers of tablet-arm chairs fanning from the lecturer's floor;
-  - an exam hall of single desks in rows, a refectory of round tables, a great hall with a high table on a dais;
   - a campus quad.
 
 - **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryVaults.ts`, `galleryExtra.ts`,
@@ -610,11 +732,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     hall under a glass pyramid in a steel lattice, a pit sunk in its granite floor with stairs down on every side
     and a figure at its foot.
   - **White rooms** (`gallery.ts`, `galleryModern.ts`):
-    - a white cube, now and then walled in grey, lilac, blue or ochre; a salon hang in silk;
-    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, two storeys with a gallery on piers;
+    - a white cube, now and then walled in grey, lilac, blue or ochre, with one show in it (`whiteCubeShows`): a
+      series of one subject, a single piece in the middle of a bare room, or a line of pictures no bigger than a
+      hand (`hangInLine`); a salon hang in silk;
+    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, holding a column in two
+      lengths or one traveller with a suitcase twelve times over (`castCourtWorks`);
     - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
-    - an installation hall, huge abstract forms and a work that takes the floor;
-    - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room.
+    - an installation hall with nothing in it but one work that takes the whole floor (`installations`): a thicket
+      of threads with a hollow in its heart, ranks of one object, a hill of pigment, a red block cut through by a
+      passage, or one huge form;
+    - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room of one
+      subject.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own
@@ -671,6 +799,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Wrecks are the ribs of wooden ships (`addShipRibs`) or the bow of an iron one, plates gone from her sides
     (`addIronWreck`). Statues are cut in drowned stone or cast in bronze the sea has had for a century.
 
+## Rooms with their front on the sea
+
+Fifteen kinds of place under a roof have a room that looks out on the beach they meet (`seafrontRooms.ts`; where they are
+laid is in `design/AGENTS.md` § The sea). The others, such as caves, sewers, crypts and the works, only have doorways onto it. **Each does one thing, facing the water**, and nothing else comes in: no art, no
+oddity, nothing from a neighbour, only what was left on its desks and tables.
+
+- the hotel's ballroom, its gilt chairs in rows before the long windows, one of them turned to watch whoever comes in;
+- the palace's throne, a red carpet running from its foot out to the beach;
+- the office's boardroom, every chair on the one side of its table; the school's classroom, its desks turned from the board;
+- the gallery's white room, whose only work is the sea in a gilt frame, with a rope and a bench before it;
+- the car park's deck, open to the wind, its cars nosed up to the wall; the store's beds, made up and priced for the view;
+- the brutalist hall, shut but for one slot at the height of the eye; the megastructure's, one armchair and a lamp before
+  glass 26 m high; the amber hall's bare piers, with nothing in it at all;
+- the arcade's cabinets, turned round to play to the window; the club's crowd, stopped and looking out;
+- the cathedral's pews, facing clear glass where an altar would be; the baths' row of empty loungers;
+- the white rooms' pool, run to the foot of the glass so that its water seems to go on into the sea's.
+
+A new one is a call to `seafrontRoom` (`seafrontKit.ts`): a `SeafrontStyle` for its wall, bays, glazing and door, and a
+`furnish` that sets out its one thing. In its frame `along` grows towards the water, `facingAlong(1)` turns a thing to face
+it, and `setOutRows` lays rows of one thing. The floor before the way out is already kept clear.
+
 ## Rooms between two places
 
 Seven rooms are half one place and half the next (`betweenRooms.ts` under a roof, `betweenLands.ts` in the open). Each
@@ -702,21 +851,134 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Zone | File | Some of its rooms |
 | --- | --- | --- |
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house woken to; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
-| Offices | `officeHalls.ts`, with `officeKit.ts` for what the floors share | a boardroom, a mail room, a reception and a break room, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); ranks of glass meeting rooms (`addGlassRoom`); a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room of glazed cold aisles, an atrium, a floor half moved out, an office of one desk |
-| Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the restaurant (a serving line along a wall, oblong tables for four), returns, a mattress hall (beds to try along the walls, stock stacked behind), a market hall (a gondola of shelving between rows of bins), the exit bistro, a showroom of the unsold |
-| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge under a low ceiling, the breakfast room, a linen store, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
-| Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
-| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun, stone baths |
-| Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
+| Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
+| Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
+| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
+| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
+| Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
-| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); a boiler room with its boilers in a row under a flue breeching, a header behind and a duty and standby pump pair beside them, a pump hall of pool pumps under a hung header with sand filters and a bunded chemical store, an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`, `plantProps.ts`); a laundry laid out as the work flows, roll cages, washers and dryers across a drained aisle, a flatwork ironer and folding tables (`laundryProps.ts`); a linen store of double-sided racks, a staff canteen with a kitchenette, lockers and a clocking-in station; the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
+| Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
 The concrete halls follow the civic buildings of the 1960s and 70s, on an 8 m column grid whose columns stand at 4 and 12 m
 in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds what they share: `addRibs` hangs downstand beams
-or waffle ribs from a soffit, and `dimLights` hangs the troffers.
+or waffle ribs from a soffit, and `dimLights` hangs the troffers. `leftBehind` leaves one thing in a hall, in a line, the
+same in every hall of the stretch (chairs, blocks, plinths, mattresses, a fallen slab), and in as many stretches nothing.
+The megastructure and the surreal rooms use it too. The megastructure's bridges and landings carry a line of one thing
+down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps, cable reels or drums.
+
+`brutalistMasses.ts` holds the halls made of one mass each, with nothing beside it (`standAlone`): a field of blocks in a grid
+whose heights swell over a head and sink again from hall to hall (`monolithField`), a dark hall whose only light comes through
+a slit in one free-standing wall, benches turned to it (`oneLight`), and blocks the size of vans piled round a small bare
+chamber with day falling into it (`piledBlocks`).
+
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
+
+**Each hall of the service floors is built of one thing** (`serviceHalls.ts`), drawn in `plantProps.ts` and `laundryProps.ts`:
+
+- **Boiler room**: two ranks of boilers as tall as houses facing each other across a nave, their fires lit, the flues
+  going up into the dark. Two of the fires give light, the rest only glow.
+- **Pump hall**: three iron vessels as long as lorries side by side on cradles, lanes a body wide between them.
+- **Laundry**: seven rails of wet sheets hung nearly to the floor, bulbs low among them, now and then somebody under one.
+- **Linen store**: racks of folded sheets up to 6 m high, going up out of the light.
+- **Staff room**: a small room with one long table, by `roomOnFloor` in a finish of its own (`FloorFinish`).
+
+**So is each public room of the hotel** (`hotelHalls.ts`), drawn in `hotelHallProps.ts`:
+
+- **Bar lounge**: one black bar up to 10 m long under a wall of lit bottles, and across the floor a row of green
+  armchairs all alike, turned to it. The bar takes the longest stretch of wall that fits it, so it always stands. The
+  bottles are painted (`backlitBottles`): drawn one by one they cost a millisecond a frame.
+- **Breakfast room**: ranks of tables under white cloths, each laid for one, every chair facing the windows.
+- **Linen store**: a hill of tied bundles under the chute they fell from.
+- **Cloakroom**: coats travelling by behind the counter on three conveyors, in at one hatch and out at the other.
+- **Ballroom** (`hotel.ts`): a bare floor, and every balloon that was let go of against its ceiling, all of one colour.
+- **Reception of echoes** (`hotelRooms.ts`): the same desk on all four sides of a closed square, a bell and a ledger on
+  each, and no way behind it.
+- **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
+
+**And four decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
+
+- **Ticket hall**: a lane through six pairs of gates, every arm raised on green but for one pair, down on red.
+- **Car wash**: three gantries in a tunnel of brushes over a sheet of water, a car still in the middle one.
+- **Rooftop deck**: a birch parked in every bay, under a ceiling of glass.
+- **Valet lane**: one car six times over in three files, lamps lit, every driver's door open. It keeps to the middle of
+  the deck, since the middle 11 m of a room is clear of every doorway.
+
+**So is each department of the furniture store** (`furnitureStoreHalls.ts`), drawn in `storeHallProps.ts`:
+
+- **Kitchens**: one kitchen, its island 10 m long under a row of brass lamps.
+- **Lighting**: a swell of paper lamps at every height, a few of them lit. The rest only glow.
+- **Carpets**: a maze of knotted carpets hung from the roof to the floor.
+- **Children's department**: one table and its chairs, so large that you walk under them.
+- **Restaurant**: every table with its chairs up on it, legs in the air.
+- **Returns**: a switchback of belts and posts, and one counter at the end of it.
+- **Clock department** (`marketHall`): walls of stopped clocks, and one that runs.
+- **Showroom of the unsold** (`dreamShowroom`): a sofa 11.6 m long before a small television.
+- **Beds** (`bedDepartment` in `furnitureStore.ts`): twenty beds all made up alike, one bedside lamp on. The mattress
+  hall stacks its stock.
+
+**And each great room of the saunas** (`saunaPlaces.ts`), drawn in `saunaHallProps.ts`:
+
+- **Banya**: birch bundles drying on poles from wall to wall just overhead, over one stove between two benches.
+- **Salt sauna**: ranks of pillars of rose salt thick as a small room, lit through their joints.
+- **Smoke sauna**: a trench of embers down a charred hall, benches along both sides.
+- **Lakeside sauna**: a floor of still black water, a boardwalk over it and a wall of white glass. The water is a skin
+  of `stillBlackWater`, since a real pool costs the whole neighbourhood over a millisecond a frame.
+- **Cooling terrace**: ranks of black tubs, a bulb over each, most of them dead.
+
+**And each hall of the palace, in stuffs of its own**, laid with `context.finishIn`, so that no two share a floor and walls
+(`palaceHalls.ts`, `palace.ts` and `palaceRooms.ts`, drawn in `palaceHallProps.ts`):
+
+- **Hall of mirrors**: a gilded vault between arches of glass, its chandeliers let down to the height of your chest.
+- **Enfilade**: five gilt doorways one behind another in rose silk, from a gateway down to one your own height.
+- **State apartments**: blue damask, and in every room the same gilt chair.
+- **Salon**: a street between red velvet curtains nine metres high. The doors to its cabinets are behind them.
+- **Throne hall**: a flight of red velvet steps in a black hall, up to one small throne under the only light. It climbs
+  4 m against a solid wall. Where there is none it stands free, climbed from both ends.
+- **Library**: stacks of books 7.6 m high with lanes between them, a gap through each. The books are painted (`bookWall`).
+- **Portrait gallery**: one sitter in every frame, whose face you cannot see.
+- **Music salon**: nine black concert grands in ranks.
+- **Kitchen**: a bare table 11 m long under a rail of copper pans, from one you could sit in to one for an egg.
+- **Gilded ring**: gold walls, and sixteen gilt chairs looking in at nothing.
+- **Orangery**: an orchard of clipped trees in tubs, five by five.
+- **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
+
+**A hall made of one thing says `context.standAlone()`**, so no dressing, dais or passing oddity comes in beside it.
+
+**Behind every door of a service wing is the same room.** `furnishServiceRoom` in `service.ts` draws once to a wing what
+stands along the back walls, lockers, workbenches, shelves, drums, laundry carts, showers, boxes or nothing, and leaves
+a quarter of the rooms empty. `leaveCleaning` does the same for what the cleaners left.
+
+**Things set down on a floor go in ranks.** `rankOf` in `grandKit.ts` stands up to `count` of one thing one behind
+another or side by side, all alike and all facing one way, wherever the room has the floor for it. The palace, hotel,
+school, church, gallery and concrete recipes all place their loose furniture with it, so nothing stands anyhow.
+
+**What is left about is one idea to a wing**, drawn by `wingRandom`, and in many wings nothing:
+- `leftInOffice` (`officeKit.ts`) leaves a rank of chairs, water coolers, cabinets, boxes, coat stands, televisions or
+  photocopiers on an office floor.
+- `furnishWalls` (`bathRecipes.ts`) lines the walls of the baths with one thing, or with spouts all running, and
+  `furnishPoolside` sets one thing two to a side round a flooded hall. A room's corners hold nothing: its rounding takes
+  their floor.
+- The hotel lobby has plants, urns or luggage carts down both long sides, the furniture store one thing at the end of
+  every rack (`leaveFlatPacks`), and the neon lanes bins or vending machines along their walls (`lineWalls`).
+- A ranger station has a row of tents, of charcoal mounds or of woodpiles about it, and the sky tunnel's side rooms have
+  loungers or benches, never both.
+
+**The office floors that are each one thing** (`officeFloors.ts`, drawn in `officeHallProps.ts`) stand alone
+(`standAlone`), each with a height, a finish and a light of its own:
+- a **records hall** nine metres high, a town of filing drawers with lanes an arm-span wide, two blocks of a quarter run
+  into one now and then to shut a lane, and one drawer drawn out over a lane;
+- a **mailroom** of brass post tubes, out of the ceiling all round and down together over one table;
+- a **break room** lit by nothing but two facing ranks of one vending machine, whose front is painted (`vendingFront`);
+- five **glass booths** on a dark floor, one chair in each. Sheets of glass one behind another are what a frame pays most
+  for, so a booth is one pane to a side, and no more than two booths stand in a line;
+- a **move-out floor** with the marks of its desks on the carpet and the desks in a twisting tower to the skylight;
+- a **presentation** to rows of empty chairs, the projector left on; an **atrium** round one tree; **one desk** under one
+  lamp; a **garden floor** of long grass; a **floor of columns**; a lane of **cages**, a chair locked in each, solid but
+  for their gates; a **typing pool** under an overseer's platform; **cubicles** with a bath in each (`fusedRoom`).
+
 - **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.
   Lights and sheets of glass are what they cost most in, so each keeps to a few:
@@ -784,9 +1046,9 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **Smaller than the flowers** (`giantFlowers.ts`): the paths of the flower hills under poppies and daisies as tall as trees.
   - **Swings from nowhere** (`skySwings.ts`): swings hung from a height you cannot see, over a terrace in the sky.
   - **The weighing** (`greatScales.ts`): scales as tall as the hall, a lit house in one pan and a feather in the other.
-  - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under a ring of iron ribs in the winter garden.
-  - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. They keep to its
-    corners, where no way leaves it.
+  - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under the dome of a glasshouse.
+  - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. It weighs 0, for
+    worlds that hold one already: spikes by a way read as litter in the way.
   - **The hill of candles** (`waxHill.ts`): one skin of wax over a height worked out point by point (`waxAt`), people sunk in
     it and two hundred candles on it. Three lights standing off it do for all the flames.
   - **The veiled procession** (`veiledProcession.ts`): hooded mourners (`props/mourners.ts`) in two files to an open tomb,
@@ -798,11 +1060,11 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **The ladder to the moon** (`nearMoon.ts`): a moon as big as a house over a corner of a sky terrace, the same craters every
     night, and a lit window where the ladder ends.
   - **The broken halo** (`brokenHalo.ts`): a ring of gold with rays, in four pieces, turning over a terrace of the fallen sky. It
-    dips lowest over a corner, where no way leaves.
+    weighs 0 too.
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
-  - **The open cage** (`openCage.ts`): a birdcage up to the glass roof of the winter garden, its door open on one side and its bars
+  - **The open cage** (`openCage.ts`): a birdcage up to the glass roof of a glasshouse, its door open on one side and its bars
     bent outward on the other, so there is a way straight through. Its feathers are as long as you are.
   - **Inside the machine** (`clawPit.ts`): the floor of a grabbing machine among prizes your own size (`props/plushToys.ts`), all
     looking up at the claw but one. The claw is `driven`, so it never rests and nothing it passes may stand higher than its points.
@@ -859,7 +1121,10 @@ Now and then a close room comes down on you: its ceiling drops to a hand or two 
 pachinko hall, food court and games annex do so, as do the club's corridors, toilets, chill-out room and crush.
 The odds draw from a stream of their own. What hangs or stands reads the drop ceiling from `context.headroom`.
 
-The arcade (`arcade.ts`) follows Japanese game centres, bowling centres, pachinko parlours and karaoke complexes:
+The arcade (`arcade.ts`) follows Japanese game centres, bowling centres, pachinko parlours and karaoke complexes. A
+stretch of it is lit in **one colour of neon** (`neonOf`), every machine of a row is the same machine with no gap in the
+row, and what the shops hold and the shape of their signs is one choice to a stretch. In some stretches everything is
+switched off but one cabinet in each row (`switchedOff`).
 
 - **Game hall and floor with booths**: cabinets back to back in rows with a service aisle between, neon over every aisle,
   a rank of crane games against one wall (`craneRank`) and change machines against another (`changeCorner`). The
@@ -867,11 +1132,12 @@ The arcade (`arcade.ts`) follows Japanese game centres, bowling centres, pachink
 - **Bowling alley**: lanes in pairs a ball return apart, the approach in carpet before the foul lines, a ball rack
   at each pair, a settee and a hung scoring monitor to every pair, a shoe-hire counter on the wall and the
   pinsetters' masking unit across the far ends. It takes no stairs.
-- **Pachinko hall**: three islands of machines back to back, a stool at almost every machine, boxes of balls at
+- **Pachinko hall**: three islands of machines back to back, a stool at every machine, boxes of balls at
   the island ends, change machines and the prize exchange along the walls.
 - **Food court**: stalls along the walls, each a `serviceCounter` under a lit menu, a grid of tables between, a tray
   return by a wall. **Karaoke booths**: four ranks of booths back to back on three corridors, a reception desk at
-  one end and a drinks machine at the other. **Games annex**: claw machines, air hockey, medal pushers and a dance machine.
+  one end and a drinks machine at the other. **Games annex**: two rows of claw
+  machines, air hockey between them and a dance machine at the end.
 
 The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
 rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,
@@ -1064,10 +1330,18 @@ Some rooms are surreal by design (`surreal.ts`). They come up only where the wor
 - a hotel dormitory;
 - a living room left out in the field, on the street or in the desert.
 
-More are in `surrealDreams.ts`: a room of doors, a forest of stairs going nowhere, an office sliding to one
-side, a beach indoors, a heap of furniture come apart, walls closing to a point, a floor overhead with its
-furniture hanging, a bedroom that is an office and a kitchen at once, and a salon where everything stands
-twice.
+More are in `surrealDreams.ts`. **Each is one thing gone wrong, set out in order**, and stands alone:
+
+- **Room of doors** (hotel): twenty-five of the same empty frame in ranks. One in the middle opens on a sky.
+- **Stair forest** (concrete halls): four flights side by side, each higher than the last, and over each its reflection
+  hanging from the ceiling. The light falls between them.
+- **Listing office**: every desk leans the same way.
+- **Indoor beach** (spa): one row of loungers along the water, each under its parasol.
+- **Furniture graveyard** (furniture store): the same wardrobe in ranks like headstones, a mound of earth before each.
+- **Narrowing corridor** (hotel): walls that close to a point.
+- **Floor overhead** (hotel): a dinner laid on the ceiling, and the chandelier growing out of the floor. It is drawn the
+  right way up in a frame rolled over at ceiling height, so anything can be hung head down that way.
+- **Doubled salon** (palace): a salon laid out twice, the other way about, either side of a gilt frame with no glass.
 
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a
@@ -1091,7 +1365,7 @@ The pieces these rooms share are in `construction/elements/surreal.ts`.
   the strip behind. The gallery's long and gilded halls, the palace's hall of mirrors and the sculpture hall
   all build on them; the arcaded wall faces its wall with blind arches and puts the doorway in the nearest bay.
 - **Nave** (`buildNave`): arcades down both sides of a hall, a lowered ceiling over each aisle and a clerestory
-  wall rising to the nave's ceiling, glazed on request. The palace's throne hall and chapel are naves.
+  wall rising to the nave's ceiling, glazed on request. The palace's chapel is a nave.
   Rooms that use it set `takesStairs: false`, since its arcades run the room's length.
 - The palace's **grand staircase** (`palaceStair.ts`) is an imperial stair: one flight to a half landing, two
   returns up to a gallery that crosses the hall over the stair's foot.

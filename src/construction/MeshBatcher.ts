@@ -33,9 +33,10 @@ import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
 
 /**
  * A material plus how its light animates. Animated slots get their own material instance per chunk. What stands
- * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest.
+ * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest, and so is what is drawn only `within` some
+ * metres of the eye ({@link MeshBatcher.within}).
  */
-export type BatchSlot = { material: MaterialKey; animation?: LightBehavior; indoors?: true };
+export type BatchSlot = { material: MaterialKey; animation?: LightBehavior; indoors?: true; within?: number };
 
 /** A material key, or a full slot when the geometry animates. */
 export type SlotInput = MaterialKey | BatchSlot;
@@ -74,8 +75,13 @@ type Bucket = {
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
-const slotKey = ({ material, animation, indoors }: BatchSlot) =>
-    [material, animation && animation.kind !== 'steady' && JSON.stringify(animation), indoors && 'indoors']
+const slotKey = ({ material, animation, indoors, within }: BatchSlot) =>
+    [
+        material,
+        animation && animation.kind !== 'steady' && JSON.stringify(animation),
+        indoors && 'indoors',
+        within && `within ${within}`,
+    ]
         .filter(Boolean)
         .join(':');
 
@@ -341,6 +347,7 @@ export class MeshBatcher {
     /** What moves what is drawn now, in chunk coordinates, if the wind or a machine does. */
     private carrier: Carried | null = null;
     private isIndoors = false;
+    private seenWithin: number | undefined;
 
     /**
      * @param origin The chunk's corner in world metres.
@@ -362,13 +369,13 @@ export class MeshBatcher {
     }
 
     /**
-     * Draws `draw` no finer than at detail 1, for surfaces whose finer facets would cost more than they show:
-     * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, and rounded
-     * boxes, whose every face is a grid as fine as their corners.
+     * Draws `draw` no finer than at detail `most`, for surfaces whose finer facets would cost more than they show:
+     * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, rounded boxes, whose
+     * every face is a grid as fine as their corners, and one thing set out in ranks, seen as a whole.
      */
-    withoutRefinement(draw: () => void): void {
+    withoutRefinement(draw: () => void, most = 1): void {
         const previous = this.detailCap;
-        this.detailCap = Math.min(previous, 1);
+        this.detailCap = Math.min(previous, most);
         try {
             draw();
         } finally {
@@ -494,6 +501,20 @@ export class MeshBatcher {
             draw();
         } finally {
             this.isIndoors = previous;
+        }
+    }
+
+    /**
+     * Draws `draw` as what shows only while its chunk is within `metres` of the eye: small things by the hundred, with
+     * something standing behind them that carries their look on from there. Each distance is a draw of its own.
+     */
+    within(metres: number, draw: () => void): void {
+        const previous = this.seenWithin;
+        this.seenWithin = metres;
+        try {
+            draw();
+        } finally {
+            this.seenWithin = previous;
         }
     }
 
@@ -825,6 +846,14 @@ export class MeshBatcher {
         this.appendShape(input, flat, matrix, uvFactor);
         flat.dispose();
         geometry.dispose();
+    }
+
+    /**
+     * A shape of many small parts, such as a plant, made once by `make`, remembered under `name` and placed by
+     * `matrix` (in the current frame). UVs are the shape's own.
+     */
+    prepared(input: SlotInput, name: string, make: () => BufferGeometry, matrix: Matrix4): void {
+        this.appendShape(input, cachedShape(name, make), matrix);
     }
 
     /** A vertical cylinder standing on `heightRange[0]`. UVs wrap at the material's real-world scale. */
@@ -1406,7 +1435,11 @@ export class MeshBatcher {
     }
 
     private bucketOf(given: BatchSlot): Bucket {
-        const slot: BatchSlot = this.isIndoors ? { ...given, indoors: true } : given;
+        const slot: BatchSlot = {
+            ...given,
+            ...(this.isIndoors && { indoors: true }),
+            ...(this.seenWithin && { within: this.seenWithin }),
+        };
         const channel = this.carrier?.channel;
         const key = channel ? `${slotKey(slot)}:${channel}` : slotKey(slot);
         let bucket = this.buckets.get(key);

@@ -2,7 +2,7 @@ import { addAirliner } from '../../construction/props/airliner';
 import { addSuitcases } from '../../construction/props/homeProps';
 import { rectAround } from '../../shared/rect';
 import type { Archetype } from './archetype';
-import { along, plantCorn, waysTo } from './countryKit';
+import { along, plantCorn, waysTo, within } from './countryKit';
 import { axisFrame, preferredAxis, turnsToward } from './recipes';
 
 /**
@@ -23,10 +23,11 @@ const cornAirliner: Archetype = {
         const turns = turnsToward(frame.axis === 'x' ? [heading, 0] : [0, heading]);
         // The door is on the plane's +x side, wherever that comes round to.
         const doorSide = frame.axis === 'x' ? -heading : heading;
-        const lot = frame.rect([0.7, size - 0.7], [middle - 3.1 + doorSide * 0.6, middle + 3.1 + doorSide * 0.6]);
+        // Bare from edge to edge: the plane is as long as the chunk, and the way round it is past its nose or its tail.
+        const lot = frame.rect([0, size], [middle - 3.1 + doorSide * 0.6, middle + 3.1 + doorSide * 0.6]);
         const foot = frame.point(middle + heading * 2.78, middle + doorSide * 4);
         const ways = waysTo(context, foot);
-        plantCorn(context, [([x, z]) => x > lot.x0 && x < lot.x1 && z > lot.z0 && z < lot.z1, along(ways, 1)]);
+        plantCorn(context, [within(lot), along(ways, 1)], { crossings: within(lot) });
         placement.reserve(frame.rect([1.2, size - 1.2], [middle - 1.7, middle + 1.7]));
         placement.reserve(rectAround(foot, 1.2));
         addAirliner(context, { position: [middle, middle], turns, decay: 'whole' });

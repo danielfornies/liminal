@@ -3,8 +3,10 @@ import { TitleMusic } from './audio/TitleMusic';
 import { type Dream, defaultDream } from './design/presets';
 import { element } from './ui/dom';
 import { TitleScreen, type WorldOnCard } from './ui/TitleScreen';
+import { shelfDatabase } from './world/shelfDatabase';
+import { WorldShelf } from './world/WorldShelf';
 import { fetchWorldFiles } from './world/worldFiles';
-import { lastPlayedWorld, loadSave } from './world/worldSave';
+import { lastPlayedWorld, loadSave, savedDream, type WorldExport, worldKey } from './world/worldSave';
 
 /** How every world of this visit is opened, apart from its seed and dream. */
 export type GameSettings = Omit<AppOptions, 'seed' | 'dream'>;
@@ -20,12 +22,20 @@ const worldOnCard = (seed: number, dream: Dream): WorldOnCard => {
 
 /**
  * The game on this page: the title card and the music under it, which last the whole visit, and the world
- * being walked. Opening another world leaves the last behind without a reload, so the music plays on.
+ * being walked. Opening another world leaves the last behind, kept as it was left, without a reload, so the
+ * music plays on.
  */
 export class Game {
     private readonly title: TitleScreen;
     private titleMusic?: TitleMusic;
     private app?: App;
+    private readonly shelf = new WorldShelf(shelfDatabase);
+    /** The world *Continue* takes up. */
+    private last?: { seed: number; dream: Dream };
+    /** The key of the world opened, once it is loading, until the card is back to choosing. */
+    private walking?: string;
+    /** How many worlds were asked for, so that of two asked for at once only the later opens. */
+    private asked = 0;
 
     /** @param fatal Hears a world that could not be built, as where the browser cannot draw it. */
     constructor(
@@ -35,27 +45,59 @@ export class Game {
     ) {
         this.title = new TitleScreen(root, {
             continueLast: () => {
-                const last = lastPlayedWorld();
-                if (last) this.switchTo(last.seed, last.dream);
+                if (this.last) this.switchTo(this.last, true);
             },
-            newWorld: (seed, dream) => this.switchTo(seed, dream),
+            newWorld: (seed, dream) => this.switchTo({ seed, dream }),
             enter: () => this.app?.enter(),
+            kept: {
+                list: () => this.shelf.list(),
+                walking: () => this.walking,
+                open: (world) => {
+                    if (world.key === this.walking) this.app?.enter();
+                    else this.switchTo(world, true);
+                },
+                openCopy: (world) => void this.openCopy(world),
+                copyOf: (world) => this.shelf.copyOf(world),
+                forget: (world) => this.shelf.forget(world),
+                // The last world may have been forgotten, and the card must offer another.
+                closed: () => {
+                    if (!this.walking) void this.choose();
+                },
+            },
         });
     }
 
-    /** Opens on the choice between the world played last, where it was walked, and a new one. */
+    /** Opens on the choice between the world played last, where it was walked, another kept, and a new one. */
     offer(): void {
         this.playTitleMusic();
-        const last = lastPlayedWorld();
-        const card = last && worldOnCard(last.seed, last.dream);
-        this.title.choose(card?.walkedSeconds === undefined ? undefined : card, last?.dream ?? defaultDream);
+        void this.choose();
         void fetchWorldFiles();
     }
 
-    /** Leaves the world being walked, if any, and loads the world of this seed and dream behind the card. */
-    async open(seed: number, dream: Dream): Promise<void> {
-        this.app?.dispose();
-        this.app = undefined;
+    /** Shows the choice of worlds: the one played last, or where it was never walked, the last that was. */
+    private async choose(trouble?: string): Promise<void> {
+        const played = lastPlayedWorld();
+        const card = played && worldOnCard(played.seed, played.dream);
+        const last: WorldOnCard | undefined = card?.walkedSeconds === undefined ? (await this.shelf.list())[0] : card;
+        this.last = last;
+        this.title.choose(last, last?.dream ?? played?.dream ?? defaultDream, trouble);
+    }
+
+    /**
+     * Leaves the world being walked, if any, and loads the world of this seed and dream behind the card. A world
+     * known to be `kept` is never begun afresh where it cannot be read: the card offers the choice again.
+     */
+    async open(seed: number, dream: Dream, kept = false): Promise<void> {
+        const asked = ++this.asked;
+        this.leave();
+        const isOut = await this.shelf.bringOut(seed, dream);
+        if (asked !== this.asked) return;
+
+        if (kept && !isOut) {
+            await this.choose('That dream would not come back. Try again in a while.');
+            return;
+        }
+        this.walking = worldKey(seed, dream);
         if (!this.settings.debugView) this.playTitleMusic();
         this.title.load(worldOnCard(seed, dream));
         // Under the card, so the card and the world's own overlays keep their order.
@@ -68,7 +110,8 @@ export class Game {
                 {
                     title: this.title,
                     titleMusic: this.titleMusic,
-                    openWorld: (next, nextDream) => this.switchTo(next, nextDream),
+                    openWorld: (next, nextDream) => this.switchTo({ seed: next, dream: nextDream }),
+                    openCopy: (copy) => void this.openCopy(copy),
                 },
             );
         } catch (error) {
@@ -76,12 +119,26 @@ export class Game {
         }
     }
 
+    /** Saves the world being walked and takes it off the page. */
+    private leave(): void {
+        this.app?.dispose();
+        this.app = undefined;
+        this.walking = undefined;
+    }
+
+    /** Opens a world read from a file. The one being walked is left first, or it would be saved over the copy. */
+    private async openCopy(world: WorldExport): Promise<void> {
+        this.leave();
+        await this.shelf.keepCopy(world);
+        this.switchTo({ seed: world.seed, dream: savedDream(world) }, true);
+    }
+
     /** Opens a world chosen in the game, forgetting the one the URL named, so a reload opens on the card. */
-    private switchTo(seed: number, dream: Dream): void {
+    private switchTo({ seed, dream }: { seed: number; dream: Dream }, kept = false): void {
         const url = new URL(location.href);
         for (const name of worldParameters) url.searchParams.delete(name);
         history.replaceState(null, '', url);
-        void this.open(seed, dream);
+        void this.open(seed, dream, kept);
     }
 
     /** Plays the music under the card, a new passage once the last has faded out on entering a world. */

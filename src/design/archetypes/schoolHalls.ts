@@ -2,44 +2,28 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
 import { addSkylight } from '../../construction/elements/structure';
 import { addGrassTuft } from '../../construction/props/groundCover';
-import { addTrolley } from '../../construction/props/homeFurniture';
-import { addUprightPiano } from '../../construction/props/homeProps';
 import { addTabletChair } from '../../construction/props/lectureProps';
-import {
-    addOfficeChair,
-    addStackedChairs,
-    addVendingMachine,
-    addWasteBin,
-    addWaterCooler,
-} from '../../construction/props/officeProps';
 import { addParkBench } from '../../construction/props/outdoorProps';
 import { addLectern } from '../../construction/props/salonProps';
 import {
     addBasketballHoop,
     addCampusTree,
-    addCanteenTable,
     addClassroomBoard,
     addClimbingRope,
-    addGymBench,
-    addGymMats,
     addLabBench,
     addProjectionScreen,
-    addServingCounter,
-    addStageCurtains,
-    addWallBars,
 } from '../../construction/props/schoolProps';
 import { addStatue } from '../../construction/props/sculptureProps';
 import { rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addTier, alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { fullRect, maybeDaylight, rankOf } from './grandKit';
 import {
     type AxisFrame,
     axisFrame,
     axisFrameTowards,
     ceilingLightGrid,
-    claimAgainstRoomWall,
     fixtureState,
     preferredAxis,
     turnsToward,
@@ -55,24 +39,28 @@ const hallLights = (context: ChunkContext, spacing: number, deadOdds: number): v
         odds: { flickering: 0.08, dead: deadOdds },
     });
 
+/** Where the sports hall's ropes hang, along it and across it. */
+const ropes = [2.4, 4.2, 6, 10, 11.8, 13.6] as const;
+
 /**
- * A sports hall: a sprung maple floor ruled with the lines of a court, a hoop on a backboard at either end,
- * wall bars, ropes hung from a ceiling far overhead, benches and stacks of blue mats against the walls,
- * and a clerestory of frosted glass that lets the day down in bars.
+ * A sports hall: a sprung maple floor ruled with the lines of a court, a hoop on a backboard at either end, and thirty-six
+ * climbing ropes hung in line both ways from a ceiling too far up, in the light of a clerestory of frosted glass.
  */
 const sportsHall: Archetype = {
     zone: 'school',
     label: 'Sports hall',
     weight: 1.6,
+    takesStairs: false,
     build: (context) => {
+        context.standAlone();
         const { random, size, mesh } = context;
-        context.raiseCeiling(7.5);
-        const daylit = maybeDaylight(context, 0.85, {
+        context.raiseCeiling(9.5);
+        const daylit = maybeDaylight(context, 1, {
             walls: 3,
             glass: ['backlitMilk', 'backlitPanes'],
             layout: 'clerestory',
             frame: 'metalPaint',
-            top: 7.3,
+            top: 9.2,
         });
         const frame = axisFrame(preferredAxis(context));
         const line = (along: Vec2, across: Vec2, material: 'plasticWhite' | 'paintBlue' | 'paintYellow') =>
@@ -100,156 +88,13 @@ const sportsHall: Archetype = {
             const hoop = hangOnWall(context, side, middle, 1.9, [2.9, 4]);
             if (hoop) addBasketballHoop(context, hoop);
         }
-        for (const side of frame.acrossSides)
-            for (let bars = random.integer(0, 2); bars > 0; bars--) {
-                const hung = hangOnWall(context, side, random.range(3, size - 3), 3, [0, 2.7]);
-                if (hung) addWallBars(context, hung, 3);
-            }
-        alongSolidWalls(
-            context,
-            3.4,
-            [2.4, 0.4],
-            (position, turns) => {
-                if (random.chance(0.4)) addGymBench(context, { position, turns }, 2.4);
-            },
-            frame.acrossSides,
-        );
-        scatter(context, random.integer(1, 3), [0.1, 0.1], (placement) => addClimbingRope(context, placement), 1.4);
-        scatter(
-            context,
-            random.integer(1, 2),
-            [1, 0.55],
-            (placement) => addGymMats(context, placement, random.integer(2, 5)),
-            0.9,
-        );
-        hallLights(context, 5.33, daylit ? 0.55 : 0.25);
-    },
-};
-
-/**
- * A dinner hall: long canteen tables in rows with a bench down each side, a serving counter against one wall
- * with its hatch half shuttered and a rail for trays, towers of stacked chairs against the walls and a water
- * cooler, the smell of boiled cabbage gone and nothing in its place.
- */
-const dinnerHall: Archetype = {
-    zone: 'school',
-    label: 'Dinner hall',
-    weight: 2.2,
-    build: (context) => {
-        const { random } = context;
-        const daylit = maybeDaylight(context, 0.6, {
-            walls: 2,
-            glass: 'backlitPanes',
-            layout: 'ribbon',
-            frame: 'metalPaint',
-        });
-        const frame = axisFrame(preferredAxis(context));
-        const whole = fullRect(context);
-        const first = random.integer(0, 3);
-        for (let attempt = 0; attempt < 4; attempt++) {
-            const counter = claimAgainstRoomWall(
-                context,
-                whole,
-                sides[(first + attempt) % 4],
-                [4.4, 0.95],
-                0,
-                random.range(-3, 3),
-            );
-            if (!counter) continue;
-
-            addServingCounter(context, counter, 4.2);
-            break;
-        }
-        const seating = random.chance(0.5) ? 'benches' : 'stools';
-        const lengthways = frame.axis === 'x';
-        for (const across of [3.8, 6.6, 9.4, 12.2])
-            for (const along of [4.6, 11.4]) {
+        for (const along of ropes)
+            for (const across of ropes) {
                 const position = frame.point(along, across);
-                const footprint = lengthways ? rectAround(position, 1.9, 0.8) : rectAround(position, 0.8, 1.9);
-                if (random.chance(0.88) && claimClear(context, footprint))
-                    addCanteenTable(context, { position, turns: lengthways ? 0 : 1 }, 3.6, seating);
+                if (claimClear(context, rectAround(position, 0.12), 0.1, { ignoreCorners: true }))
+                    addClimbingRope(context, { position, turns: 0 });
             }
-        alongSolidWalls(context, 2.2, [0.6, 0.6], (position, turns) => {
-            if (random.chance(0.22)) addStackedChairs(context, { position, turns }, random.integer(4, 9));
-        });
-        scatter(context, 1, [0.3, 0.3], (placement) => addWaterCooler(context, placement), 0.8);
-        alongSolidWalls(context, 2.2, [0.9, 0.8], (position, turns) => {
-            if (random.chance(0.12)) addVendingMachine(context, { position, turns });
-            else if (random.chance(0.2)) addWasteBin(context, { position, turns });
-        });
-        scatter(context, 1, [0.4, 0.4], (placement) => addTrolley(context, placement), 0.8);
-        hallLights(context, 4, daylit ? 0.5 : 0.2);
-    },
-};
-
-/**
- * An assembly hall: a low stage at one end under a pelmet and folds of velvet curtain, rows of chairs set out
- * facing it either side of an aisle, an upright piano against a wall, wall bars behind the chairs and the
- * stage lit by nothing.
- */
-const assemblyHall: Archetype = {
-    zone: 'school',
-    label: 'Assembly hall',
-    weight: 1.2,
-    build: (context) => {
-        const { random, size } = context;
-        context.raiseCeiling(5.6);
-        const daylit = maybeDaylight(context, 0.5, {
-            walls: 2,
-            glass: 'backlitPanes',
-            layout: 'tall',
-            frame: 'metalPaint',
-            top: 4.4,
-        });
-        const first = random.integer(0, 3);
-        const height = 0.3;
-        let staged: ReturnType<typeof axisFrameTowards> | undefined;
-        for (let attempt = 0; attempt < 4 && !staged; attempt++) {
-            const frame = axisFrameTowards(sides[(first + attempt) % 4]);
-            const stage = frame.rect([0, 3.4], [1.2, size - 1.2]);
-            if (!addTier(context, stage, height, 'officeParquet', 0)) continue;
-
-            addStageCurtains(context, stage, frame.startSide, height);
-            addLectern(context, {
-                position: frame.point(2.2, size / 2 - 3),
-                turns: frame.facingAlong(1),
-                elevation: height,
-            });
-            staged = frame;
-        }
-        const frame = staged ?? axisFrame(preferredAxis(context));
-        const piano = claimAgainstRoomWall(
-            context,
-            fullRect(context),
-            random.pick(frame.acrossSides),
-            [1.5, 1.25],
-            0.7,
-            random.range(-5, 5),
-        );
-        if (piano) addUprightPiano(context, piano);
-        if (staged)
-            for (let along = 6.4; along < size - 2.4; along += 1.45)
-                for (let seat = 0; seat < 17; seat++) {
-                    const across = 2.2 + seat * 0.72;
-                    // An aisle down the middle and another every few seats, so each chair has a way to it.
-                    if (seat % 6 === 5 || Math.abs(across - size / 2) < 0.8 || !random.chance(0.93)) continue;
-
-                    const position = frame.point(along, across);
-                    if (claimClear(context, rectAround(position, 0.26), 0.1))
-                        addOfficeChair(
-                            context,
-                            { position, turns: frame.facingAlong(-1), pose: { yaw: random.range(-0.12, 0.12) } },
-                            'visitor',
-                        );
-                }
-        for (const side of frame.acrossSides) {
-            const bars = hangOnWall(context, side, random.range(7, size - 3), 3, [0, 2.7]);
-            if (bars && random.chance(0.5)) addWallBars(context, bars, 3);
-        }
-        alongSolidWalls(context, 2.6, [0.6, 0.6], (position, turns) => {
-            if (random.chance(0.2)) addStackedChairs(context, { position, turns }, random.integer(5, 10));
-        });
-        hallLights(context, 5.33, daylit ? 0.6 : 0.25);
+        hallLights(context, 8, daylit ? 0.5 : 0);
     },
 };
 
@@ -442,11 +287,11 @@ const campusQuad: Archetype = {
             },
         );
         for (const { arm, side } of quadBenches) {
-            const position: Vec2 = [middle + arm[0] * 4.2 + side[0] * 1.9, middle + arm[1] * 4.2 + side[1] * 1.9];
+            const position: Vec2 = [middle + arm[0] * 4.2 + side[0] * 2.1, middle + arm[1] * 4.2 + side[1] * 2.1];
             if (random.chance(0.75) && context.placement.claim(rectAround(position, 1, 1), { borderMargin: 0.1 }))
                 addParkBench(context, { position, turns: turnsToward([-side[0], -side[1]]) }, 1.8);
         }
-        scatter(
+        rankOf(
             context,
             random.integer(3, 5),
             [0.4, 0.4],
@@ -472,8 +317,6 @@ const campusQuad: Archetype = {
 
 export const schoolHallArchetypes = {
     sportsHall,
-    dinnerHall,
-    assemblyHall,
     lectureAmphitheatre,
     campusQuad,
 } satisfies Record<string, Archetype>;

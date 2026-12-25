@@ -45,6 +45,7 @@ const everyFamily: Record<FamilyId, number> = {
     retail: 1,
     overgrown: 1,
     fairground: 1,
+    gardens: 1,
     nightFair: 1,
     depths: 1,
     sacred: 1,
@@ -95,7 +96,7 @@ export const worldPresets = {
     farWeather: {
         name: 'Far Weather',
         start: 'land',
-        families: { land: 1, depths: 1, frozen: 1, overgrown: 1, fairground: 1, mire: 1 },
+        families: { land: 1, depths: 1, frozen: 1, overgrown: 1, gardens: 0.6, fairground: 1, mire: 1 },
     },
     /**
      * The fairs from day into night: a park the birches took back, a fair left at dusk, then one still running
@@ -105,6 +106,13 @@ export const worldPresets = {
         name: 'Closing Time',
         start: 'overgrown',
         families: { overgrown: 1, land: 0.5, fairground: 1.4, nightFair: 1.4, sprawl: 0.6, megastructure: 0.6 },
+    },
+    /** Botanical gardens where the sun never quite sets: glasshouses, Japanese gardens, and the woods and hills round them. */
+    goldenHour: {
+        name: 'Golden Hour',
+        start: 'gardens',
+        families: { gardens: 2, land: 0.4, heaven: 0.4 },
+        themes: { desert: 0 },
     },
     /** Hotels, palaces and amber halls, then down into the baths: plush, gilt and very quiet. */
     gildedSleep: {

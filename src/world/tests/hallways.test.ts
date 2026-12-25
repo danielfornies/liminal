@@ -53,10 +53,52 @@ beforeAll(() => {
     });
 }, 300_000);
 
-describe('the hallway out of the bedroom', () => {
-    test('has one way through, at the level of the bedroom, to a large first room', () => {
+/** The first room of the hallway out of the house's front door. */
+const outside = neighborOf(bedroomConfig.house, bedroomConfig.frontDoor.side);
+
+describe('the house at night', () => {
+    test('lies between the bedroom and the hallway into the dream, walled off from all else', () => {
+        const { house, door, frontDoor } = bedroomConfig;
         for (const { layout, where } of worlds) {
-            const { rooms, beyond } = walkHallway(layout, bedroomConfig.chunk, bedroomConfig.house);
+            expect(layout.startsInHouse, where).toBe(true);
+            expect(layout.chunk(house), where).toEqual({
+                zone: 'bedroom',
+                archetype: 'house',
+                variant: 0,
+                elevation: 0,
+                mood: 'serene',
+            });
+            const edges = layout.edgesOf(house);
+            expect(edges.s.shape, where).toEqual({ kind: 'door', start: door.span[0], end: door.span[1] });
+            expect(edges.w.shape, where).toEqual({ kind: 'door', start: frontDoor.span[0], end: frontDoor.span[1] });
+            for (const side of ['n', 'e'] as const) expect(edges[side].shape, where).toEqual({ kind: 'wall' });
+        }
+    });
+
+    test('gives way to the house by day on coming home, its front door no way back into the dream', () => {
+        const layout = new WorldLayout(4101, { ...emptySave(), preset: defaultPreset });
+        layout.commitInfo(bedroomConfig.house);
+        layout.commitInfo(outside);
+        expect(layout.wakeHome()).toBe(true);
+        expect(layout.chunk(bedroomConfig.house)).toMatchObject({ zone: 'house', archetype: 'house' });
+        expect(layout.edge(edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side))).toEqual({ kind: 'wall' });
+        expect(layout.wakeHome()).toBe(false);
+    });
+
+    test('is not there in worlds planned before it was, whose hallway leaves by the bedroom door', () => {
+        const layout = new WorldLayout(4102, { ...emptySave(), preset: defaultPreset, journey: 14 });
+        expect(layout.startsInHouse).toBe(false);
+        expect(layout.chunk(bedroomConfig.house).archetype).toBe('homeHallway');
+        const { rooms } = walkHallway(layout, bedroomConfig.chunk, bedroomConfig.house);
+        expect(rooms).toHaveLength(hallwayConfig.rooms);
+    });
+});
+
+describe('the hallway out of the house', () => {
+    test('has one way through, at the level of the bedroom, to a large first room', () => {
+        let small = 0;
+        for (const { layout, where } of worlds) {
+            const { rooms, beyond } = walkHallway(layout, bedroomConfig.house, outside);
             expect(rooms, where).toHaveLength(hallwayConfig.rooms);
             for (const room of rooms) {
                 expect(layout.elevation(room), where).toBe(0);
@@ -64,8 +106,16 @@ describe('the hallway out of the bedroom', () => {
             }
             const { zone, archetype } = layout.chunk(beyond);
             const large = firstRooms[zone];
-            if (large) expect(large, where).toContain(archetype);
+            if (!large || large.some((id) => id === archetype)) continue;
+
+            // Only where every way out ends beside a higher room is the first one of those that climb to it.
+            small++;
+            const higher = sides.filter(
+                (side) => layout.elevation(neighborOf(beyond, side)) > layout.elevation(beyond),
+            );
+            expect(higher, where).not.toHaveLength(0);
         }
+        expect(small).toBeLessThanOrEqual(1);
     });
 
     test('names rooms of their own places, and some for each built place Drift starts in', () => {

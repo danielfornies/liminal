@@ -2,6 +2,379 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, about the doors
+
+We have been round all the doors. Some of them had been waiting to say something.
+
+- Every kind of door has its own sound now: the knob, the bolt, the hinge that was never oiled. You will come to know which one that was.
+- They move by their own weight. The garden gate shakes. The old plank doors stick a little, and then change their minds.
+- The fire doors close themselves. They pause just before the end. Then they do not.
+- The doors in the baths swing back and forth for a moment after you have gone through. That is only you.
+- Doors open into the building, or else the way you were going. They would like you to carry on.
+- Doors in places you have already been hang as they did. They remember which way you came.
+
+## 25 December 2026, kept for you
+
+Your dreams have been kept. All of them. You did not ask, before.
+
+- Starting a new world no longer takes the place of the last one. It is still there. It has been waiting very quietly.
+- There is a wall of pictures now, under Your dreams. Each is the last thing you saw before you left.
+- Choose one and you will be standing exactly there. Nothing has moved. We checked.
+- Some of the older ones have no picture. We have hung one of a room very like it.
+- You may forget a dream for good. You will be asked if you are sure.
+- You may also keep a copy, in a file, and carry it to another computer. Please carry it level.
+
+## 25 December 2026, in the canyon
+
+The canyon has been let out a little. It had been holding its breath.
+
+- The big square walls between one part of the canyon and the next have gone. It was all one canyon. Someone had forgotten.
+- The rock lies in stripes now, at the same height wherever you go. You may find this restful. The rock does not mind either way.
+- A river has moved in, wall to wall. You will have to go through it. It has been told to stay below the knee.
+- One stone stands alone in the middle of the way with a neck too thin for its head. Pick a side. It is not listening.
+- There is a village up against the cliff. The ladders are still out. One window is lit, and nobody has said why.
+- It is brighter at the bottom. The sun has been reaching further down.
+
+## 25 December 2026, in the concrete
+
+The concrete halls have been tidied. The concrete did most of it.
+
+- The blocks stand in rows now, a body apart. They were quite low when you came in.
+- There is one light in the building. Please sit down, it is about to do something.
+- Somebody has piled up the blocks that were left over. There is room for one inside.
+
+## 25 December 2026, among the flowers
+
+Somebody has been gardening, in heaven and among the graves. They have opinions.
+
+- The flowers on the hills have been sorted by colour. The poppies did not want to stand with the daisies.
+- The white walls in the meadow have gone. There are long banks of flowers instead, and you can see over them to where you are not.
+- The grass is green again. It had been the wrong green for a while and was too polite to say.
+- The cemetery has taken down its walls and put up railings. You can see further. That was not a kindness.
+- There is a ground of white stones, all alike and all facing one way. Please do not look for the one that is not.
+- Ten tombs stand in a ring with a tree on their heads. One has left its door open for some air.
+- The mausoleums have been put in a street. It is a quiet street.
+
+## 25 December 2026, in the gardens
+
+It is nearly evening in the gardens. It has been nearly evening for some time.
+
+- The winter garden has become the botanical gardens. The glasshouses are full now: palms, ferns, orchids, a fig that has got hold of the roof. Mind the cactus.
+- Outside there are Japanese gardens, with red bridges, raked gravel, and a stream under cherry trees that are always just finishing.
+- There is a room of straw mats with its cushions put out. You are expected, or somebody was.
+- The sun comes in low through all of it. You can see the light standing in the air. It will let you through.
+- One floor is polished so well that the garden is underneath it too.
+- If you had been in the glasshouses before, you will find they have been replanted. Nobody asked you.
+- The carousel, the penny arcade and the dodgems have gone back to the fair, where they were happier.
+- Places with water in them run more smoothly. The water has stopped worrying about walls.
+- There is a new kind of dream, the golden hour, for anyone who would like to stay.
+
+## 25 December 2026, at the front door
+
+There is somebody at the door. It is quite late.
+
+- You wake in your own bed, and the rest of your house is there now. You left the light on in the hall.
+- The knocking is at the front door. It will wait. It will also go on.
+- You may look round first. Everything is where you left it. Please remember where that was.
+- Your coat is on the stand.
+- Outside the front door is your hall.
+- If you were already asleep when we changed this, you will not have noticed. Start a new world to be woken.
+
+## 25 December 2026, in the sand and the wood
+
+The sand and the wood have both been tidied. The wind did one of them.
+
+- Five cars have been planted in the desert, nose first. They should be up by spring.
+- The salt has been raked into heaps, all the same height. Nobody is holding the rake.
+- The rocks have turned to face the wind. They do that together.
+- There is a row of columns going down into the sand, one after another, in good order.
+- The long white walls in the desert were not holding anything. They are gone.
+- If the lanterns in the wood are lit, follow them. If they are not, somebody else has.
+- The spruces have been planted very straight. Look down the row. Do not look down the next one.
+- On the roofs of the blocks the masts have been planted in rows too. They blink one after another, like people being polite.
+- There is a street in the snow with eight shop windows, all of ice. Everything in them is the last one.
+- The plantation has been felled in rows. One tree was left. It was not an oversight.
+
+## 25 December 2026, in the corn
+
+The corn has been left standing. Nobody came for it.
+
+- It is over your head now, and quite dead. Mind the leaves. They reach out over the path.
+- It is always getting dark there. Often there is fog as well.
+- There are rows. They are very straight, and they all go the same way. In some of them the corn has closed over the top.
+- We looked for what was behind the corn. It is more corn.
+- Some of the paths do not go anywhere. Somebody is standing at the end of one.
+- The porch light is still on.
+- Fields you have already walked through may have moved a chair. It was not us.
+
+## 25 December 2026, further in
+
+Deep in the dream, a few rooms have been put in order. It has not helped.
+
+- There are twenty-five doors and you may go through any of them. Only one goes anywhere, and that is up.
+- We have found where the wardrobes are buried. Please keep to the lanes.
+- Dinner is served. You will have to look up.
+- The stairs have been joined by the other stairs.
+- The mirror in the salon has been taken away for cleaning. What was in it has stayed.
+- The loungers have been put out along the water, one each. There is no each.
+- Hell has been swept. Whatever is left is there on purpose.
+- The people in the walls were always there. They have leaned out.
+
+## 25 December 2026, lower down
+
+Something has been taken out of hell.
+
+- The stone goats have been removed from the caves. The damned have been left where they were.
+
+## 25 December 2026, 22:00
+
+The car park has reopened, and the hotel has let go of a few things.
+
+- The barriers are up. One pair is not. We are looking into it.
+- Six cars are waiting, all of them yours. The engines are off. The lights are not.
+- Somebody has parked trees on the top deck, one to a bay, very neatly.
+- The car wash is not finished with that car.
+- The party is over. The balloons could not be reached.
+- Ring at reception. If nobody comes, there are three other sides.
+- The palm in the conservatory has got as far as the glass. It would like a word with somebody.
+
+## 25 December 2026, 20:00
+
+The gallery has taken most things down. The baths have been told to choose.
+
+- There is a hill in the gallery. It is only colour. Do not climb it.
+- Twelve of the same traveller are waiting, in plaster. None of them has put down his case.
+- You may walk into the threads. There is room for one in the middle.
+- One room has a red block in it, and the block has a way through.
+- There are sixteen pools set out like a board. One is empty. It is always a different one.
+- The loungers have been turned to face the sun. It has not moved since.
+- In the cold cells the light is under the water.
+- Your couch has been made up. So have all the others.
+
+## 25 December 2026, 18:00
+
+We have been tidying. You will notice that there is less.
+
+- Some parts have nothing in them now. That is how they are meant to be.
+- In others somebody has kept the same thing in every room. We did not ask why.
+- The further in you are, the stranger what they kept, and the weather with it.
+- School is open. Please find your place in the great hall. There is one board with room on it.
+- Dinner is on every table. It is all the same dinner.
+- There is one locker you may use.
+- At story time, wait until they have sat down. Do not take the big chair.
+- Assembly has started. If you come in by the other door you will be behind the curtain.
+- You may turn over your papers now. The clock is right.
+
+## 25 December 2026, nearer the water
+
+The sea has moved closer. It was always there. You kept walking past it.
+
+- However short a dream you ask for, there is a beach in it now, not far from the bed. Even in the hotel. Especially in the hotel.
+- On the long walk the shore comes in to meet you, and fewer of the doors that face it are walled up.
+- Dreams of the sky, and of the house, still have no way down. Do not look for one.
+- The penthouse has its view back. The windows across the city are whole again, and some of them are lit.
+- Dreams you have already begun stay as you left them.
+
+## 25 December 2026, 16:00
+
+We have cleared the sky. There was far too much in it.
+
+- There are two ways over the clouds now, a long way apart. Between them there is nothing.
+- The bridges are new. Every so often you will find yourself on another one.
+- One of them has ribs. It is not breathing. We checked.
+- The lamps have been taken down in the red sky. You will see perfectly well by the other thing.
+- For the first minute nothing falls. Then, very far away, it starts.
+- When a way over the clouds ends above a cathedral, take the slide.
+- These are for new dreams. If you are in one already, its sky stays where you left it.
+
+## 25 December 2026
+
+The sun has been asked to keep moving. It used to stop when it thought you were not looking.
+
+- It goes down slowly now, all the way, and does not wait for you.
+- There is a moon. It comes up over the sea, and there is a path on the water towards it.
+- The shadows stay out at night now. They are longer than they were by day.
+- The desert holds still after dark. What you saw shaking out there was only the heat.
+- The streets have had a moon all along. Look up.
+
+## 25 December 2026, 14:30
+
+There has been a reorganisation at the office. Please find your new floor.
+
+- Records has grown. There are streets in it now. Somebody has left a drawer open, above your head.
+- All the post comes to one table. One thing has come.
+- The break room has twenty-odd machines and no lights. They all sell the same.
+- The desks have been cleared from one floor and put in a pile. It nearly reaches the skylight.
+- The presentation has started. You may sit anywhere.
+- There are chairs in cages in the basement. They were like that when we got here.
+- Your cubicle has a bath in it. It has been run for you.
+- One floor has not been mown.
+- Somebody watches the typing pool, from up there.
+
+## 25 December 2026, 13:00
+
+They have redecorated the palace, and the amber halls. No two halls are alike now.
+
+- There are a great many steps up to the throne. It looks smaller from the top.
+- The doorways in the pink rooms get smaller as you go. You will fit through the last one, just.
+- Every portrait in the gallery is of the same person. We have never seen their face.
+- The library has been filled up to the ceiling. Remember which way you came in.
+- There are nine pianos in the music room, all open.
+- The chandeliers in the hall of mirrors have been let down. Somebody was going to light them.
+- Behind the red curtains there are doors.
+- In the amber halls the sun has come down as far as the floor, and stopped.
+- There is a hill of grain under a hole in the roof. It is still coming down.
+- Somebody has written one very long letter, and hung it up to dry.
+- One loom has its threads across a whole hall. You may walk underneath.
+
+## 25 December 2026, 11:30
+
+The furniture store has been rearranged. So have the saunas.
+
+- The kitchen is one kitchen now, and it goes on and on.
+- There is a table in the children's department. You can walk under it.
+- All the clocks have stopped, except one.
+- The chairs in the restaurant are up on the tables. They have closed.
+- You may queue at returns. There is nobody in front of you.
+- Somebody has made twenty beds exactly alike, and left a lamp on by one.
+- Birch is drying in the bathhouse, low enough to touch your hair.
+- There is a lake in one of the saunas. It is very still. Stay on the boards.
+
+## 25 December 2026, 10:30
+
+Below stairs, each room has one thing in it, and a great deal of it.
+
+- The bar in the hotel goes on for ten metres, with bottles behind it right up to the ceiling. The stools are all pushed in.
+- The breakfast room is laid. Every table is for one, and every chair looks out of the window.
+- There are coats going round in the cloakroom. Nobody has come for any of them.
+- Clean sheets come down the chute in the linen store, and nobody has been taking them away.
+- The boilers in the cellar stand in two rows, and they are lit.
+- They hang the washing in long rows in the laundry. Mind who is behind it.
+- There is a low way through the catacombs, between the bones. Somebody has left a candle at the mouth of it.
+
+## 25 December 2026, 09:30
+
+Some things were missing. They are back.
+
+- There is a cave in hell where the lava comes down the wall in one sheet, into a pool at its foot.
+- The water in the caves is black now, and in the sewers. So is the water in the flooded crypt, and there are tombs standing in it.
+- In the wood the paths lead to the rangers' hut again. Further on a giant of a tree lies where it fell, and they go round it.
+- In the palace there is a bed in the state bedroom and an altar in the chapel.
+- All four lamps round the roundabout have gone out.
+- One of the graves is open. You have to walk round it.
+- At the empty petrol station there is somebody's booth again, and nobody in it.
+- The paths at the fair no longer wander off to a bench. They go where you were going.
+
+## 25 December 2026, 08:40
+
+The fires in hell are lit.
+
+- There is a hall down there where the cages hang in rows, all at one height, with fires burning underneath them.
+- In another the hearths burn in a ring. Nobody tends them.
+- Every cabin has its wood stacked against the back wall. If there is no wood, nobody is coming back.
+- In the crypt under the sacristy four candles stand round the middle, and the tombs lie round them in a square.
+- At the top of the hotel an armchair has been drawn up to each window, facing out.
+- The palace has been emptied a little more. Your steps carry further in there now.
+
+## 25 December 2026, 08:00
+
+Somebody is still tidying.
+
+- In one stretch of offices the water coolers have been put in line, down the middle of the floor. In another it is the
+  televisions, and they are on.
+- At the night pools there are lifeguards' chairs all the way round. Nobody is in them.
+- Along some walls in the baths every spout has been left running.
+- The ballrooms have been cleared, and the chairs put back against the wall. Now and then there is one left, in the exact
+  middle, facing the others.
+- In the ruined abbeys the paving still goes down the nave, one slab at a time, under a birch.
+
+## 25 December 2026, 07:10
+
+Behind every door, the same room.
+
+- Down the service passages you can open one door after another and find the same shelf, or the same four stacks of boxes,
+  against the same wall. Some of the rooms are empty. They are the same empty room.
+- The people in the nightclub's small rooms have stopped dancing. There is one to a room now, and it faces the wall.
+- The bean bags have been put in rows, or in rings. They all look at the lamp.
+- Somebody has set chairs out in the sewers.
+- On the bridges of the great structure the builders' lamps still stand in line. None of them has been lit for years.
+
+## 25 December 2026, 06:20
+
+Everything has been put back in line.
+
+- In the concrete halls there is often nothing at all now. Where there is something, it is one thing, in a line: seven
+  chairs, each facing the back of the next. Four mattresses, side by side.
+- In the palace the orange trees stand in a row. In the churches the tombs lie next to one another, and the pews that
+  were left about are one behind the other again.
+- Hotels, schools and galleries too. Somebody has been round all of them.
+
+## 25 December 2026, 05:50
+
+The arcades have settled on a colour.
+
+- A whole stretch of them is lit in one neon now: all cyan, all amber, all red. You will know when you have crossed into
+  another.
+- Every machine in a row is the same machine, and no machine is missing.
+- In some halls they have all been switched off. All but one.
+- The shops of a passage sell the same thing. In some passages that is nothing.
+
+## 25 December 2026, 05:15
+
+Somebody has put the city away for the winter.
+
+- Down some streets every car is under a sheet, kerb to kerb, nose to tail. So are the cars in some car parks. The bays
+  are all taken.
+- In others it is the same car, again and again. In others there is hardly one.
+- The pavements have something on them at last, and only one thing at a time: a street of trees, a street of scooters, a
+  street of telephone boxes with the glass gone and the light still on.
+- The market has set out one stall, many times.
+- Seven motorcycles stand in a row. Across the lane, on its own, stands an eighth.
+
+## 25 December 2026, 04:30
+
+Rooms with a view of the sea.
+
+- Where the walk runs along the coast, a room may now look out on it through a wall of glass: a hotel ballroom with its chairs set out in rows before the water, a classroom with its desks turned from the board, a boardroom with every chair on one side of the table.
+- There are fifteen, each in its own kind of place, and each with one idea. Look for the throne, the pool that runs out to sea, and the crowd that has stopped dancing.
+- Every one has a way out onto the beach, and it is never locked.
+
+## 25 December 2026, 04:25
+
+The back streets have been tidied, and nobody can say who did it.
+
+- The bins are out. Five of them on the big streets, a whole wall of them in the alleys, and every one the same.
+- Some alleys are all doors. One has its bulb on.
+- The tables in the courtyards are laid for two, all nine of them, under the lights.
+- It is the same car at every garage. One garage has no car, and its door is half up.
+- The bike shed is full of one bicycle. There is a place left.
+- At the bottom of the fire escapes there is a chair, under the lamp.
+- Things that turn up where they don't belong turn up in threes and fours now, side by side: the same piano, the same
+  gramophone, the same bed.
+
+## 25 December 2026, 04:00
+
+The machines that broke down have not all stayed down.
+
+- In the works and the burning yards, machines lie on their faces where they stopped. They have mended themselves with
+  whatever they could reach, over and over. Walk past one and listen. It is slow, and one leg drags. It does not stop
+  for doors, and it is not always the only one.
+- You can go into the factories from the yards now, and come out on the other side of them into the smoke.
+- The smoke has nowhere left to go. It hangs over the yards like a ceiling, and the tallest chimneys, crowded together
+  like the towers of a cathedral, go up into it and are not seen again.
+- Every yard has been buried in something of its own: slag, burst drums, cut plate. Cables run between the machines
+  as thick as your body, and over the ground like roots.
+
+## 25 December 2026, 03:35
+
+Somebody has put the fairs in order.
+
+- The stalls stand in two long rows now, every one the same as the next, right to the end. All the prizes are the same prize.
+- Four tents, all alike, and all facing the same pole.
+- Eight horses stand in a ring in the grass. Seven of them are perfect.
+- Every ride has its circle of lamps, and a circle of benches turned to watch it. Nobody has left anything on them.
+- A stretch of the fair is painted in two colours, and only two.
+
 ## 25 December 2026, 03:10
 
 The dead look back.

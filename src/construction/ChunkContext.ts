@@ -484,15 +484,15 @@ export class ChunkContext {
         return this.floorRegions.filter((region) => region.water);
     }
 
-    /**
-     * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
-     * below the plane, no hole in floor or ceiling. Chunk coordinates.
-     */
     /** Whether `rect` keeps out of every stairwell. */
     clearOfStairs(rect: Rect): boolean {
         return !this.stairwells.some((stairwell) => rectsOverlap(stairwell, rect));
     }
 
+    /**
+     * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
+     * below the plane, no hole in floor or ceiling. Chunk coordinates.
+     */
     isClear(rect: Rect): boolean {
         const open = !this.glazed && this.ceilingHoles.some((hole) => rectsOverlap(hole, rect));
         return !open && this.isUnoccupied(rect);
@@ -1110,6 +1110,29 @@ export class ChunkContext {
      */
     addEmitter(kind: EmitterKind | 'statue', position: Vec3): void {
         this.emitters.push({ kind, position: this.mesh.toChunk(position) });
+    }
+
+    private isOneThing = false;
+
+    /**
+     * For a hall made of one thing: nothing is dressed, raised, strayed or left lying in it beside that. A dead end still ends in
+     * something strange.
+     */
+    standAlone(): void {
+        this.isOneThing = true;
+    }
+
+    /** Whether the room is a hall made of one thing (see {@link standAlone}). */
+    get standsAlone(): boolean {
+        return this.isOneThing;
+    }
+
+    /**
+     * Whether the room already has something of its own to come upon, so nothing else goes in beside it: a sight under the
+     * sky, or indoors one thing all through it (see {@link standAlone}).
+     */
+    get isSpokenFor(): boolean {
+        return this.isOneThing || (this.isOutdoor && this.sights.length > 0);
     }
 
     /**

@@ -1,14 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCabin, type CabinState, cabinSize } from '../../construction/elements/cabin';
-import { addGranaryJar } from '../../construction/props/amberProps';
-import { addCactus } from '../../construction/props/desertProps';
 import { addBeehives, addFruitTree, addWell, addWheelbarrow } from '../../construction/props/farmProps';
 import { addStump } from '../../construction/props/forestProps';
-import { addAnimalSkull, addRowBoat, addTumbleweed } from '../../construction/props/rockProps';
+import { addRowBoat } from '../../construction/props/rockProps';
 import { addForestSignpost, addMushroomRing, addWoodpile } from '../../construction/props/woodlandProps';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot, scatterTrees } from './openLand';
 import { anyWay, footprintOf, layTrails, randomTurns, type Trail, turnsToward } from './recipes';
@@ -47,7 +45,7 @@ export const layRound = (context: ChunkContext, hub: Vec2, block: Rect): Trail[]
 
 /**
  * Stands a cabin in the middle of the room, its door facing any way, the ways through meeting on its step and going
- * round it. Returns the ways.
+ * round it, and its wood stacked against the back wall unless it is `lost`. Returns the ways.
  */
 export const standCabin = (context: ChunkContext, state: CabinState): Trail[] => {
     const { random, size, placement } = context;
@@ -71,16 +69,19 @@ export const standCabin = (context: ChunkContext, state: CabinState): Trail[] =>
     placement.reserve(rectAround(step, 1.1));
     const trails = layRound(context, step, expandRect(footprint, 1.1));
     addCabin(context, placed, state);
+    if (state !== 'lost') {
+        const behind = cabinSize[1] / 2 + 0.45;
+        const stack: Vec2 = [centre[0] - ahead[0] * behind, centre[1] - ahead[1] * behind];
+        addWoodpile(context, { position: stack, turns: ((placed.turns + 2) % 4) as QuarterTurns }, 3);
+    }
     return trails;
 };
 
-/** Sets down each of `things` that comes up and finds room, `[room it needs, odds, how it is drawn]`. */
-const about = (context: ChunkContext, things: readonly (readonly [number, number, (at: Vec2) => void])[]): void => {
-    const { random } = context;
-    for (const [radius, odds, draw] of things) {
-        const at = random.chance(odds) && freeSpot(context, radius, 1 + radius);
-        if (at) draw(at);
-    }
+/** Sets down one of `things` where there is room, `[room it needs, how it is drawn]`: the one other sign of whoever lives here. */
+const nearby = (context: ChunkContext, things: readonly (readonly [number, (at: Vec2) => void])[]): void => {
+    const [radius, draw] = context.random.pick(things);
+    const at = freeSpot(context, radius, 1 + radius);
+    if (at) draw(at);
 };
 
 const stateOf = ({ random }: ChunkContext): CabinState => random.weighted({ kept: 4, empty: 1.6, lost: 0.8 });
@@ -94,12 +95,10 @@ const woodCabin: Archetype = {
     build: (context) => {
         const { random } = context;
         standCabin(context, stateOf(context));
-        about(context, [
-            [1.3, 0.9, (at) => addWoodpile(context, anyWay(random, at), random.range(1.6, 2.4))],
-            [0.6, 0.7, (at) => addStump(context, anyWay(random, at), 0.34)],
-            [1.4, 0.5, (at) => addMushroomRing(context, { position: at, turns: 0 }, 1.1)],
-            [0.8, 0.4, (at) => addForestSignpost(context, anyWay(random, at))],
-            [0.6, 0.3, (at) => addAnimalSkull(context, anyWay(random, at))],
+        nearby(context, [
+            [1.4, (at) => addMushroomRing(context, { position: at, turns: 0 }, 1.1)],
+            [0.6, (at) => addStump(context, { position: at, turns: 0 }, 0.34)],
+            [0.8, (at) => addForestSignpost(context, anyWay(random, at))],
         ]);
         scatterTrees(context, {
             attempts: 60,
@@ -118,11 +117,10 @@ const bothy: Archetype = {
     build: (context) => {
         const { random } = context;
         standCabin(context, stateOf(context));
-        about(context, [
-            [1.2, 0.6, (at) => addWell(context, { position: at, turns: 0 })],
-            [0.9, 0.5, (at) => addWheelbarrow(context, anyWay(random, at))],
-            [1.3, 0.4, (at) => addBeehives(context, { position: at, turns: randomTurns(random) }, 3)],
-            [1.3, 0.5, (at) => addWoodpile(context, anyWay(random, at), 1.8)],
+        nearby(context, [
+            [1.2, (at) => addWell(context, { position: at, turns: 0 })],
+            [0.9, (at) => addWheelbarrow(context, anyWay(random, at))],
+            [1.3, (at) => addBeehives(context, { position: at, turns: randomTurns(random) }, 3)],
         ]);
         for (let tree = random.integer(1, 4); tree > 0; tree--) {
             const at = freeSpot(context, 0.8, 1.8);
@@ -137,20 +135,10 @@ const adobeRoom: Archetype = {
     label: 'Adobe room',
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
+        const { size } = context;
         standCabin(context, stateOf(context));
-        about(context, [
-            [
-                1.6,
-                0.45,
-                (at) => addRowBoat(context, { position: at, turns: turnsToward([size / 2 - at[0], size / 2 - at[1]]) }),
-            ],
-            [0.6, 0.8, (at) => addGranaryJar(context, { position: at, turns: 0 })],
-            [0.7, 0.8, (at) => addCactus(context, anyWay(random, at))],
-            [0.7, 0.5, (at) => addCactus(context, anyWay(random, at))],
-            [0.6, 0.5, (at) => addAnimalSkull(context, anyWay(random, at))],
-            [0.6, 0.6, (at) => addTumbleweed(context, anyWay(random, at))],
-        ]);
+        const at = freeSpot(context, 1.6, 2.6);
+        if (at) addRowBoat(context, { position: at, turns: turnsToward([size / 2 - at[0], size / 2 - at[1]]) });
     },
 };
 

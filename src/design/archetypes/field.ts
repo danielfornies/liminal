@@ -95,13 +95,6 @@ const emptyLot: Archetype = {
             );
             addWires(context, a, b, 0.8);
         }
-        const lamp = frame.point(random.range(4, 12), pathAcross - side * 1.2);
-        if (context.placement.claim(rectAround(lamp, 0.3)))
-            addStreetLamp(
-                context,
-                { position: lamp, turns: frame.facingAcross(side > 0 ? -1 : 1), pose: askew(random, 0.05, 0.04) },
-                { state: fixtureState(random, { flickering: 0.25, dead: 0.25 }), height: 5 },
-            );
         context.addSight(room, 2.5, 'tender');
     },
 };

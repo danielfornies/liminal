@@ -39,7 +39,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * service corridors; in any other, the dream's own places reach the bedroom door. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
- * megastructure, a retail park, fairgrounds by day, at dusk and at night, a cathedral and its graves, golden
+ * megastructure, a retail park, fairgrounds by day, at dusk and at night, botanical gardens, a cathedral and its graves, golden
  * spires, hell, the clubs, a school, the galleries, the far north, the swamps, the works) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
@@ -110,13 +110,22 @@ export const regionConfig = {
          */
         overgrown: {
             weight: 0.9,
-            zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8, winterGarden: 0.5 },
+            zones: { ghostPark: 3, forest: 1.4, field: 1.2, backyards: 0.8 },
             pockets: { poolrooms: 0.4, swamp: 0.6 },
         },
         fairground: {
             weight: 1.1,
             zones: { fair: 3, field: 1.2, forest: 1, cornfield: 0.6, downs: 0.6 },
-            pockets: { arcade: 1, poolrooms: 0.4, winterGarden: 0.5, swamp: 0.4 },
+            pockets: { arcade: 1, poolrooms: 0.4, swamp: 0.4 },
+        },
+        /**
+         * Botanical gardens where it is always the last hour of sun: Japanese gardens with
+         * glasshouses standing in them (`precincts.ts`), among woods and hills of flowers. The park the birches took has glasshouses of its own.
+         */
+        gardens: {
+            weight: 1.5,
+            zones: { japaneseGarden: 5, winterGarden: 1, forest: 0.6, ghostPark: 0.4, meadow: 0.3 },
+            pockets: { poolrooms: 0.4, winterGarden: 0.6, cave: 0.3 },
         },
         nightFair: {
             weight: 1.1,
@@ -247,11 +256,16 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'fair|nightFair': { open: 0.7, wide: 0.25, wall: 0.05 },
     // The halls stand open to the fair round them, through hangar doors and tent flaps.
     'fair|fairHall': { wide: 0.88, door: 0.04, wall: 0.08 },
-    'fair|winterGarden': { wide: 0.86, door: 0.06, wall: 0.08 },
     'fairHall|ghostPark': { wide: 0.88, door: 0.04, wall: 0.08 },
     'ghostPark|winterGarden': { wide: 0.86, door: 0.06, wall: 0.08 },
+    // A glasshouse is gone into by its doors, from the woods and the hills as from anywhere.
+    'forest|winterGarden': { wide: 0.55, door: 0.33, wall: 0.12 },
+    'meadow|winterGarden': { wide: 0.55, door: 0.33, wall: 0.12 },
+    'japaneseGarden|winterGarden': { wide: 0.66, door: 0.26, wall: 0.08 },
+    'forest|japaneseGarden': { open: 0.65, wide: 0.27, wall: 0.08 },
+    'ghostPark|japaneseGarden': { open: 0.5, wide: 0.35, wall: 0.15 },
+    'japaneseGarden|meadow': { open: 0.65, wide: 0.27, wall: 0.08 },
     'fairHall|nightFair': { wide: 0.88, door: 0.04, wall: 0.08 },
-    'fairHall|winterGarden': { wide: 0.7, door: 0.2, wall: 0.1 },
     'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
     'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
@@ -345,8 +359,10 @@ export const openingConfig = {
 export const bedroomConfig = {
     chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
     door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
-    /** The chunk beyond its door, where the rest of the home stands once the player is home for real. */
+    /** The chunk beyond its door, where the rest of the home stands. */
     house: { x: 0, z: -1 } satisfies ChunkCoordinates,
+    /** The house's front door, in the west wall of its entrance hall. */
+    frontDoor: { side: 'w' satisfies Side, span: [8.4, 9.4] satisfies [number, number] },
     /** Its one window, where the birds are heard in the real bedroom: along the wall, and sill to head. */
     window: {
         side: 'w' satisfies Side,
@@ -354,6 +370,14 @@ export const bedroomConfig = {
         heights: [0.95, 2.1] satisfies [number, number],
     },
 } as const;
+
+/** The doors of the player's home a dream may set off from, by the chunk each one opens out of. */
+export const homeDoors = {
+    bedroom: { chunk: bedroomConfig.chunk, door: bedroomConfig.door },
+    house: { chunk: bedroomConfig.house, door: bedroomConfig.frontDoor },
+} as const;
+
+export type HomeDoor = keyof typeof homeDoors;
 
 /** Hand-authored chunks, by `"x,z"`. They win over the procedural rules. */
 export const fixedChunks: Record<string, ChunkRecord> = {

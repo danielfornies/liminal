@@ -2,13 +2,13 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import {
     corrugatedTexture,
     kitchenTileTexture,
+    knottedCarpetTexture,
     paintedBrickTexture,
-    rugTexture,
     terrazzoTexture,
 } from '../textures/storeTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { plankTexture, woodTexture } from '../textures/woodTextures';
-import { grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     showroomFloor: tiles({
@@ -41,9 +41,12 @@ const textures = {
     sageTile: recipe(() => kitchenTileTexture(7106, hex('#9fb5a4'))),
     mustardTile: recipe(() => kitchenTileTexture(7107, hex('#d2a844'), 6)),
     ceilingBoard: recipe(() => plasterTexture({ seed: 7108, color: hex('#cfcdc6') })),
-    rugRed: recipe(() => rugTexture(7109, hex('#8d3b34'), hex('#d8c28a'))),
-    rugBlue: recipe(() => rugTexture(7110, hex('#34506f'), hex('#d9d2bd'))),
-    rugOchre: recipe(() => rugTexture(7111, hex('#c08a3e'), hex('#4a3a2c'))),
+    carpetWine: recipe(() =>
+        knottedCarpetTexture(7121, { field: hex('#6e1f1e'), figure: hex('#1f2b44'), line: hex('#cdb68a') }),
+    ),
+    carpetIndigo: recipe(() =>
+        knottedCarpetTexture(7122, { field: hex('#1f2f4c'), figure: hex('#7a2a22'), line: hex('#c9b994') }),
+    ),
     corrugated: recipe(() => corrugatedTexture(7112, hex('#a8acae'))),
     pine: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7113, color: hex('#dcc08a'), contrast: 0.2, meters })),
     beech: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7114, color: hex('#b98a5a'), contrast: 0.16, meters })),
@@ -98,9 +101,8 @@ export const storeMaterials = {
     },
     storeSkirtOak: plain('#8a6a45', 0.5),
     storeSkirtGrey: plain('#55575a', 0.5),
-    rugRed: { kind: 'standard', textures: textures.rugRed, repeatMeters: [1.6, 1.6] },
-    rugBlue: { kind: 'standard', textures: textures.rugBlue, repeatMeters: [1.6, 1.6] },
-    rugOchre: { kind: 'standard', textures: textures.rugOchre, repeatMeters: [1.6, 1.6] },
+    carpetWine: { kind: 'standard', textures: textures.carpetWine, repeatMeters: [1, 1] },
+    carpetIndigo: { kind: 'standard', textures: textures.carpetIndigo, repeatMeters: [1, 1] },
     storeCorrugated: { kind: 'standard', textures: textures.corrugated, repeatMeters: [1, 1], metalness: 0.4 },
     storePine: { kind: 'standard', ...textures.pine },
     storeBeech: { kind: 'standard', ...textures.beech },
@@ -112,10 +114,11 @@ export const storeMaterials = {
     toyGreen: plain('#58a65a', 0.5),
     toyPink: plain('#e48aa8', 0.5),
     lampShadeLinen: plain('#e8dcc0', 0.9),
+    /** A paper lamp with its bulb on, dim enough that a hundred of them do not dazzle. */
+    paperLamp: glow('#ffd9a6', 1.35),
     lampShadeRed: plain('#b04a3a', 0.85),
     lampShadeBlack: plain('#2a2a2c', 0.7),
     mattressTicking: plain('#d9dcdf', 0.95),
     mattressStripe: plain('#9fb3c9', 0.95),
     cutlery: plain('#c4c8cc', 0.25, 0.9),
-    binPlastic: plain('#2f6aa8', 0.5),
 } as const satisfies Record<string, MaterialSpec>;

@@ -853,8 +853,16 @@ export const addCapsuleStack = (context: ChunkContext, placement: PropPlacement,
         context.addBoxCollider({ x0: -columns * 0.53, z0: -1, x1: columns * 0.53, z1: 0.02 });
     });
 
-/** An antenna mast of lattice steel on a footing, with dishes and whips, and a red beacon blinking at the top. */
-export const addAntennaMast = (context: ChunkContext, placement: PropPlacement, height = 9): void =>
+/**
+ * An antenna mast of lattice steel on a footing, with dishes and whips, and a red beacon blinking at the top. In a rank
+ * of them only one need light the roof: the others' beacons glow without casting any (`castsLight`).
+ */
+export const addAntennaMast = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height: number,
+    castsLight = true,
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         mesh.box('concrete', [-0.5, 0, -0.5], [0.5, 0.3, 0.5]);
@@ -894,7 +902,7 @@ export const addAntennaMast = (context: ChunkContext, placement: PropPlacement, 
         addGlow(
             context,
             'signalRed',
-            { behavior: { kind: 'flicker' }, lightPosition: [0, height + 1.3, 0], candela: 4 },
+            { behavior: { kind: 'flicker' }, lightPosition: [0, height + 1.3, 0], candela: castsLight ? 4 : 0 },
             (slot) => mesh.sphere(slot, [0, height + 1.25, 0], 0.07, 6),
         );
         context.addCircleCollider([0, 0], 0.5, { top: 3 });

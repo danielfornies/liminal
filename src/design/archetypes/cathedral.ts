@@ -36,7 +36,7 @@ import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { cathedralGrownArchetypes } from './cathedralGrown';
 import { cathedralRuinArchetypes } from './cathedralRuins';
-import { alongSolidWalls, scatter } from './grandKit';
+import { alongSolidWalls, rankOf } from './grandKit';
 import { buildSpiralHall } from './levels';
 import { type AxisFrame, axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 import { beamOf, windowGlasses } from './sacredKit';
@@ -99,8 +99,8 @@ const nave: Archetype = {
         const font = frame.point(toward === 1 ? 1.6 : size - 1.6, middle);
         if (context.placement.claim(rectAround(font, 0.9))) addFont(context, { position: font, turns: 0 });
         if (random.chance(0.5)) {
-            const spot = frame.point(6.5, middle - half + 1.3);
-            if (context.placement.claim(rectAround(spot, 1.4, 1.2)))
+            const spot = frame.point(4, middle - half + 1.1);
+            if (context.placement.claim(rectAround(spot, 0.95)))
                 addPulpit(context, { position: spot, turns: frame.facingAcross(1) });
         }
         const length = half - 1.5;
@@ -173,7 +173,7 @@ const crossing: Archetype = {
         context.mesh.disc('ledger', [middle, middle], [0, 3.4], 0.012);
         context.mesh.disc('gothicSoot', [middle, middle], [3, 3.4], 0.015);
         context.mesh.disc('gothicFloor', [middle, middle], [1, 1.4], 0.015);
-        scatter(context, random.integer(1, 3), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.9);
+        rankOf(context, random.integer(1, 3), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.9);
     },
 };
 
@@ -226,7 +226,7 @@ const choir: Archetype = {
         if (end || context.placement.claim(rectAround(altarAt, 1.6)))
             addAltar(context, { position: altarAt, turns: facing, elevation: step }, 2.6);
         for (const across of [middle - 2.4, middle + 2.4]) {
-            const position = frame.point(end ? edge - toward * 2.4 : size / 2 - 1, across);
+            const position = frame.point(end ? edge - toward * 2.4 : size / 2 + toward * 4, across);
             if (end || context.placement.claim(rectAround(position, 0.5)))
                 addCandelabrum(context, { position, turns: 0, elevation: step }, 2);
         }
@@ -439,9 +439,9 @@ const crypt: Archetype = {
         for (const pier of piers)
             if (context.placement.claim(rectAround(pier, 0.7)))
                 addClusteredPier(context, pier, { height: 2.7, radius: 0.46, material: materials.wallLower });
-        scatter(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
-        scatter(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
-        scatter(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
+        rankOf(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
+        rankOf(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
+        rankOf(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
         for (let slab = random.integer(3, 6); slab > 0; slab--)
             addLedgerStone(context, {
                 position: [random.range(2, size - 2), random.range(2, size - 2)],

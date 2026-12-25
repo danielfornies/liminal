@@ -3,9 +3,10 @@ import { polar } from '../../construction/elements/organic';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import { layGardenPaths, plantJungle } from './gardenKit';
 
 /** The basin: how far its brick rim stands out, how high that is, and where the water lies in it. */
-const basin = { radius: 4.7, rim: 0.52, water: 0.4 } as const;
+const basin = { radius: 5.2, rim: 0.52, water: 0.4 } as const;
 
 /** A leaf as broad as a table lying on the water, its edge turned up all round but for the notch it opens by. */
 const pad = ({ mesh, random }: ChunkContext, [x, z]: Vec2, radius: number): void => {
@@ -59,10 +60,10 @@ const lily = ({ mesh, random }: ChunkContext, [x, z]: Vec2): void => {
 const tea = ({ mesh }: ChunkContext, [x, z]: Vec2): void => {
     const y = basin.water + 0.03;
     mesh.cylinder('heavenWhite', [x, z], 0.42, [y + 0.68, y + 0.71], { segments: 20 });
-    mesh.tube('fairGreen', [x, y, z], [x, y + 0.68, z], 0.025, 6);
+    mesh.tube('gardenIron', [x, y, z], [x, y + 0.68, z], 0.025, 6);
     for (let foot = 0; foot < 3; foot++) {
         const [fx, fz] = polar([x, z], (foot / 3) * Math.PI * 2, 0.26);
-        mesh.tube('fairGreen', [x, y + 0.16, z], [fx, y, fz], 0.018, 4);
+        mesh.tube('gardenIron', [x, y + 0.16, z], [fx, y, fz], 0.018, 4);
     }
     mesh.lathe(
         'fairCream',
@@ -76,15 +77,15 @@ const tea = ({ mesh }: ChunkContext, [x, z]: Vec2): void => {
     );
     mesh.ellipsoid('fairCream', [x - 0.12, y + 0.8, z + 0.05], [0.09, 0.085, 0.09], [0, 1, 0], 0, 12);
     const [cx, cz] = [x - 0.2, z - 0.72];
-    mesh.cylinder('fairGreen', [cx, cz], 0.2, [y + 0.43, y + 0.46], { segments: 14 });
+    mesh.cylinder('gardenIron', [cx, cz], 0.2, [y + 0.43, y + 0.46], { segments: 14 });
     for (const [dx, dz] of [
         [-0.14, -0.14],
         [0.14, -0.14],
         [-0.14, 0.14],
         [0.14, 0.14],
     ])
-        mesh.tube('fairGreen', [cx + dx, y, cz + dz], [cx + dx * 0.9, y + 0.44, cz + dz * 0.9], 0.013, 4);
-    mesh.torus('fairGreen', [cx, y + 0.7, cz - 0.18], 0.2, 0.014, { axis: 'z' });
+        mesh.tube('gardenIron', [cx + dx, y, cz + dz], [cx + dx * 0.9, y + 0.44, cz + dz * 0.9], 0.013, 4);
+    mesh.torus('gardenIron', [cx, y + 0.7, cz - 0.18], 0.2, 0.014, { axis: 'z' });
 };
 
 /** The basin itself, brick with a stone lip to sit on, and the iron ribs going up from it to a ring in the glass. */
@@ -112,7 +113,7 @@ const pool = (context: ChunkContext, centre: Vec2): void => {
         ],
         44,
     );
-    mesh.disc('darkWater', centre, [0, radius - 0.3], water);
+    mesh.disc('stillBlackWater', centre, [0, radius - 0.3], water);
     for (let rib = 0; rib < 8; rib++) {
         const angle = ((rib + 0.5) / 8) * Math.PI * 2;
         const at = (share: number): Vec3 => {
@@ -120,9 +121,9 @@ const pool = (context: ChunkContext, centre: Vec2): void => {
             return [px, rim + 4.6 * Math.sin((share * Math.PI) / 2), pz];
         };
         for (let length = 0; length < 7; length++)
-            mesh.tube('fairGreen', at(length / 7), at((length + 1) / 7), 0.035, 5);
+            mesh.tube('gardenIron', at(length / 7), at((length + 1) / 7), 0.035, 5);
     }
-    mesh.torus('fairGreen', [x, rim + 4.6, z], (radius - 0.15) * Math.cos(1.2), 0.05);
+    mesh.torus('gardenIron', [x, rim + 4.6, z], (radius - 0.15) * Math.cos(1.2), 0.05);
     context.addCircleCollider(centre, radius);
     for (let seat = 0; seat < 8; seat++) {
         const [sx, sz] = polar(centre, (seat / 8) * Math.PI * 2, radius - 0.14);
@@ -130,9 +131,17 @@ const pool = (context: ChunkContext, centre: Vec2): void => {
     }
 };
 
+/** The path running round the basin between its rim and the planting, joined to every way in. */
+const ringPath = (context: ChunkContext, centre: Vec2): void => {
+    const [inner, outer] = [basin.radius, basin.radius + 1.25];
+    layGardenPaths(context, centre, { clearing: outer });
+    for (let piece = 0; piece < 40; piece++)
+        context.placement.reserve(rectAround(polar(centre, (piece / 40) * Math.PI * 2, (inner + outer) / 2), 0.55));
+};
+
 /**
  * The lily house: a round basin under iron ribs, leaves as broad as tables lying on black water with their edges turned up,
- * flowers as big as chairs, and on the largest leaf a table somebody has laid for tea.
+ * flowers as big as chairs, a jungle in the corners behind, and on the largest leaf a table somebody has laid for tea.
  */
 export const lilyHouse: Archetype = {
     zone: 'winterGarden',
@@ -141,13 +150,14 @@ export const lilyHouse: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { size, random, mesh, placement } = context;
+        const { size, random, mesh } = context;
         const centre: Vec2 = [size / 2, size / 2];
-        placement.reserve(rectAround(centre, basin.radius + 0.2));
+        context.finishIn({ floor: 'plotSoil' });
+        ringPath(context, centre);
         mesh.withoutRefinement(() => {
             pool(context, centre);
             const lying: { at: Vec2; radius: number }[] = [];
-            for (let attempt = 0; attempt < 160 && lying.length < 13; attempt++) {
+            for (let attempt = 0; attempt < 160 && lying.length < 16; attempt++) {
                 const radius = lying.length ? random.range(0.5, 1.15) : 1.45;
                 const at = polar(centre, random.range(0, Math.PI * 2), random.range(0, basin.radius - 0.55 - radius));
                 if (
@@ -171,6 +181,7 @@ export const lilyHouse: Archetype = {
                 flower++;
             }
         });
+        plantJungle(context, { crowns: [3.4, 6.5], palms: 24 });
         context.addSight(centre, 3, 'tender');
     },
 };

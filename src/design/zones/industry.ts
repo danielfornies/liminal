@@ -44,6 +44,7 @@ export const industryZones = {
         atmosphere: {
             fog: { color: '#3a2c1c', densityPerMeter: 0.02 },
             sky: { zenithColor: '#1c140c', stars: 0, clouds: 0 },
+            smog: 1,
             hemisphere: { skyColor: '#a8835a', groundColor: '#2a1d14', intensity: 0.32 },
             sun: { intensity: 2.4, color: '#ffcf96' },
             environment: { intensity: 0.09 },
@@ -94,6 +95,7 @@ export const industryZones = {
         atmosphere: {
             fog: { color: '#7a6647', densityPerMeter: 0.02 },
             sky: { zenithColor: '#3a2c20', stars: 0, clouds: 0.9 },
+            smog: 1,
             hemisphere: { skyColor: '#b9a07a', groundColor: '#38302a', intensity: 0.95 },
             sun: { intensity: 1.8, color: '#ffc693' },
             environment: { intensity: 0.07 },

@@ -212,7 +212,7 @@ export const addToiletStall = (context: ChunkContext, placement: PropPlacement):
         const swing = random.range(-1.3, -0.4);
         // Its door, on the left post, opens out into the room.
         const doorway = doorwayOnFace([-0.42, 0.4], [0.25, 1.85], 1.5);
-        addPropDoor(context, doorway, { style: 'metal', stands: -swing }, () => {
+        addPropDoor(context, doorway, { style: 'metal', manner: 'stall', stands: -swing }, () => {
             mesh.box(panel, [-0.42, 0.25, 1.4875], [0.4, 1.85, 1.5125]);
             for (const z of [1.478, 1.5125]) mesh.box('chrome', [0.3, 1.0, z], [0.37, 1.07, z + 0.01]);
             mesh.box('signalRed', [0.32, 1.02, 1.5225], [0.35, 1.03, 1.5235], ['n']);

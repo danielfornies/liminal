@@ -111,11 +111,10 @@ const sleepingGiant: Archetype = {
     takesStairs: false,
     holdsOddities: false,
     build: (context) => {
-        const { size, placement, random } = context;
+        const { size, random } = context;
         const centre: Vec2 = [size / 2, size / 2];
         const heading = alongHeading(axisFrame(preferredAxis(context))) + (random.chance(0.5) ? Math.PI : 0);
         addRoundPool(context, centre, bath.radius, { depth: bath.depth, steps: 5, finish: darkFinish });
-        placement.claim(rectAround(polar(centre, heading + 1.95, bath.radius + 0.8), 0.9));
         context.mesh.withoutRefinement(() => giant(context, centre, heading));
         addSkylight(context, rectAround(centre, 1.5), { mullionSpacing: 1, beam: 'moonShaft' });
         glowFromBelow(context, rectAround(centre, 3), 1);

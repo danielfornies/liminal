@@ -4,7 +4,7 @@ import type { ZoneDefinition } from '../../types/zones';
  * Fairgrounds, from day into night. A park left for decades in pale spring daylight, its rides rusted among
  * the birches grown up through it; a fair left to the weather at dusk, its rides stopped and its bulbs dead;
  * a fair still running at night, every bulb lit and no one there; and, standing in all three, halls of striped canvas and
- * glasshouses of iron (`design/fairPlan.ts`). The families keep them in that order (`regionConfig.families`), so the day
+ * glasshouses of iron (`design/precincts.ts`). The families keep them in that order (`regionConfig.families`), so the day
  * never gives way straight to the night.
  */
 export const fairZones = {
@@ -187,46 +187,6 @@ export const fairZones = {
                 vignette: 0.65,
             },
             particles: { dust: 0.1, vapour: 0.06 },
-        },
-    },
-    winterGarden: {
-        label: 'Winter Garden',
-        mapColor: '#5f9a82',
-        enclosure: 'indoor',
-        ceilingHeight: 9,
-        wainscotHeight: 1.1,
-        materials: { floor: 'checkerFloor', ceiling: 'creamPaint', wallLower: 'emeraldTile', wallUpper: 'creamPaint' },
-        // Green glazed brick under sage plaster, over old terrazzo.
-        finishes: [
-            {
-                floor: 'hallTerrazzo',
-                ceiling: 'creamPaint',
-                wallLower: 'emeraldTile',
-                wallUpper: 'seaPlaster',
-                grade: { tint: [1.03, 1, 0.94], shade: [0.9, 0.96, 0.92] },
-            },
-        ],
-        edges: { open: 0.62, wide: 0.3, wall: 0.08 },
-        footsteps: 'tile',
-        soundscape: { beds: { rain: 0.35, wind: 0.2, drone: 0.12 }, reverb: 0.62, eventsPerMinute: 1 },
-        // The late sun through a roof of glass.
-        atmosphere: {
-            fog: { color: '#b9a68f', densityPerMeter: 0.012 },
-            sky: { zenithColor: '#7d8fb8', stars: 0, clouds: 0.45 },
-            hemisphere: { skyColor: '#f2dcc0', groundColor: '#4a5240', intensity: 0.95 },
-            sun: { intensity: 1.2, color: '#ffd7a0' },
-            environment: { intensity: 0.2 },
-            exposure: 1.05,
-            darkness: 0.2,
-            reflection: { intensity: 0 },
-            grade: {
-                tint: [1.03, 1, 0.95],
-                shade: [0.92, 0.94, 0.9],
-                saturation: 0.9,
-                contrast: 1.06,
-                vignette: 0.45,
-            },
-            particles: { dust: 0.12 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

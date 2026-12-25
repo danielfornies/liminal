@@ -323,12 +323,13 @@ const motionOrder: Record<DoorMotion, DoorMotion[]> = {
  * built, so the leaves know what stands in their way.
  */
 const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): void => {
-    const { key, shape, neighbor } = context.info.edges[side];
+    const { key, shape, neighbor, opensInto } = context.info.edges[side];
     if (shape.kind !== 'door') return;
 
     const first = isFirstOf(context, key);
     const own = context.info.record.zone;
-    const plan = planDoor(context.info.worldSeed, key, first ? own : neighbor.zone, first ? neighbor.zone : own);
+    const [a, b] = first ? [own, neighbor.zone] : [neighbor.zone, own];
+    const plan = planDoor(context.info.worldSeed, key, a, b, opensInto);
     if (!plan || plan.owner !== (first ? 0 : 1)) return;
 
     const doorway: Doorway = {

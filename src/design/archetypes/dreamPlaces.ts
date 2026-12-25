@@ -17,11 +17,13 @@ import {
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { buildInteriorWall } from '../../construction/walls';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
+import { alikeInWing } from './cityRecipes';
 import { dreamFinishOf } from './dreamRecipes';
-import { anyWay, axisFrame, gridCenters, preferredAxis, randomTurns } from './recipes';
+import { axisFrame, gridCenters, preferredAxis, randomTurns } from './recipes';
 
 /** Four low or full-height tiled walls round the centre, half a side `half`, a gap `gap` wide in the middle of `open`. */
 const wallRing = (
@@ -203,13 +205,16 @@ const skyTunnel: Archetype = {
                 buildInteriorWall(context, a, b, { height, thickness: 0.3 });
             }
         }
+        const loungers = wingRandom(context.info, 'dreamSeats').chance(0.5);
         for (const sign of [-1, 1] as const)
             for (const along of [3.2, size - 3.2]) {
                 const at = frame.point(along, middle + sign * 4.4);
-                if (random.chance(0.7) && context.placement.claim(rectAround(at, 0.9))) {
-                    if (random.chance(0.5)) addLounger(context, anyWay(random, at));
-                    else addBench(context, anyWay(random, at), 1.6);
-                }
+                const placement: PropPlacement = { position: at, turns: frame.facingAcross(sign < 0 ? 1 : -1) };
+                if (context.placement.claim(rectAround(at, 0.9)))
+                    alikeInWing(context, 'dreamSeats', () => {
+                        if (loungers) addLounger(context, placement);
+                        else addBench(context, placement, 1.6);
+                    });
             }
         for (const along of gridCenters(size, 5.3)) {
             const at = frame.point(along, middle + (random.chance(0.5) ? 4.4 : -4.4));
@@ -247,8 +252,6 @@ const diveHall: Archetype = {
         for (const [index, height] of [1, 3, 5].entries()) {
             const across = middle + (index - 1) * 2.4;
             const base = frame.point(4.1, across);
-            if (!context.placement.claim(rectAround(base, 0.8))) continue;
-
             const tower: [Vec2, Vec2] = [
                 [base[0] - 0.6, base[1] - 0.6],
                 [base[0] + 0.6, base[1] + 0.6],
@@ -308,8 +311,7 @@ const guardRow: Archetype = {
 
                 const decay = random.chance(0.18) ? randomPropDecay(random, ceilingHeight) : undefined;
                 const at: Vec2 = [x, z];
-                if (context.placement.claim(rectAround(at, 0.8)))
-                    addLifeguardChair(context, { position: at, turns, elevation: -depth, decay });
+                addLifeguardChair(context, { position: at, turns, elevation: -depth, decay });
             }
         addMosaicMedallion(context, { position: [1.1, 1.1], turns: 0 }, 0.9);
         if (random.chance(0.5)) addPoolsideTable(context, { position: [size - 1.1, size - 1.1], turns: 0 });

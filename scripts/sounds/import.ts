@@ -9,18 +9,19 @@
  * as one walker's even gait. It lays each set's takes `slotSeconds` apart (`src/audio/playerSounds.ts`), encodes
  * the set to AAC in `public/sounds/player/` and credits every source in the `CREDITS.md` there.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { type PlayerRecording, playerRecordings } from '../../src/audio/playerSounds.ts';
 import {
-    cacheFolder,
     decibels,
+    encodeTakes,
+    energyOf,
     type FreesoundRecording,
+    fadedTake,
+    loudestOf,
     freesound as recording,
     samplesOf,
     withoutRumble,
-    writeWave,
+    writeCredits,
 } from './recordings.ts';
 
 const soundFolder = join(resolve(import.meta.dirname, '../..'), 'public/sounds/player');
@@ -141,11 +142,8 @@ const sources = {
 
 /** Every take is decoded, cut and encoded at this rate. */
 const sampleRate = 44_100;
-/** Mono AAC at this rate keeps a step or a breath clean. */
-const encodeBitRate = 64_000;
-/** A breath's loudest 50 ms, and a typical step's of its set, are brought to this level, in dBFS, and no peak above `ceiling`. */
+/** A breath's loudest 50 ms, and a typical step's of its set, are brought to this level, in dBFS. */
 const takeLoudness = -16;
-const ceiling = 0.89;
 /** Seconds by which the envelope is measured, and over which it is averaged. */
 const hop = 0.005;
 const window = 0.02;
@@ -195,21 +193,6 @@ const stretchOf = ({ from = 0, to, ...source }: Source) => {
     return { samples, levels, room };
 };
 
-const peakOf = (samples: Float32Array): number => samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-
-const energyOf = (samples: Float32Array): number => samples.reduce((sum, sample) => sum + sample * sample, 0);
-
-/** The level, in dB, of the loudest 50 ms, and where they start, in samples. */
-const loudestOf = (samples: Float32Array): { level: number; at: number } => {
-    const width = Math.round(0.05 * sampleRate);
-    let loudest = { level: Number.NEGATIVE_INFINITY, at: 0 };
-    for (let at = 0; at + width <= samples.length; at += Math.round(width / 10)) {
-        const level = decibels(Math.sqrt(energyOf(samples.subarray(at, at + width)) / width));
-        if (level > loudest.level) loudest = { level, at };
-    }
-    return loudest;
-};
-
 const middleOf = (values: number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 type Take = { samples: Float32Array; loudness: number };
@@ -235,8 +218,8 @@ const breathsOf = (source: Source & { sound: 'breath' }, slotSeconds: number): T
         const to = Math.min(samples.length, Math.round(((end + 1) * hop + window + fade) * sampleRate));
         const cut = samples.slice(from, to);
         const clear = Math.max(...levels.slice(onset, end + 1)) - room >= clearRise;
-        if (clear && peakOf(cut) < 0.999 && cut.length > fade * sampleRate * 2)
-            takes.push({ samples: cut, loudness: loudestOf(cut).level });
+        if (clear && loudestOf(cut, sampleRate).peak < 0.999 && cut.length > fade * sampleRate * 2)
+            takes.push({ samples: cut, loudness: loudestOf(cut, sampleRate).level });
     }
     const typical = middleOf(takes.map(({ loudness }) => loudness));
     return takes.sort((a, b) => Math.abs(a.loudness - typical) - Math.abs(b.loudness - typical)).slice(0, source.takes);
@@ -252,7 +235,7 @@ const heelsOf = ({ samples, levels, room }: ReturnType<typeof stretchOf>, gap: n
 
         const from = Math.max(0, Math.round((i * hop - roll) * sampleRate));
         const step = samples.subarray(from, Math.round((i * hop + window) * sampleRate));
-        const share = heelShare * peakOf(step);
+        const share = heelShare * loudestOf(step, sampleRate).peak;
         heels.push(from + step.findIndex((sample) => Math.abs(sample) >= share));
         i += reach;
     }
@@ -261,7 +244,7 @@ const heelsOf = ({ samples, levels, room }: ReturnType<typeof stretchOf>, gap: n
 
 /** How a step sounds, each way it can stand out from the others in a unit of its own (see `standsOut`). */
 const characterOf = (samples: Float32Array): Record<keyof typeof standsOut, number> => {
-    const { level, at } = loudestOf(samples);
+    const { level, at } = loudestOf(samples, sampleRate);
     const energy = energyOf(samples);
     const shareAbove = (hertz: number) => energyOf(withoutRumble(samples, sampleRate, hertz)) / energy;
     return {
@@ -290,7 +273,7 @@ const stepsOf = (source: Source & { sound: 'step' }, slotSeconds: number): Take[
         const gone = Math.max(room + 6, loudest - diedAway);
         const end = Math.round((levels.findLastIndex((level) => level > gone) * hop + window + fade) * sampleRate);
         const cut = whole.slice(0, end);
-        return loudest - room >= clearRise && peakOf(cut) < 0.999 && cut.length > 0.1 * sampleRate
+        return loudest - room >= clearRise && loudestOf(cut, sampleRate).peak < 0.999 && cut.length > 0.1 * sampleRate
             ? [{ samples: cut, character: characterOf(cut) }]
             : [];
     });
@@ -309,27 +292,18 @@ const stepsOf = (source: Source & { sound: 'step' }, slotSeconds: number): Take[
         .slice(0, source.takes);
 };
 
-/** Fades a take in over its lead and out over `fade`, `gain` times as loud, or as loud as `ceiling` allows. */
-const finish = ({ samples }: Take, gain: number): Float32Array => {
-    const loudness = Math.min(gain, ceiling / peakOf(samples));
-    const fadeIn = Math.round(lead * sampleRate);
-    const fadeOut = Math.round(fade * sampleRate);
-    return samples.map((sample, i) => {
-        const rise = Math.min(1, i / fadeIn);
-        const fall = Math.min(1, (samples.length - i) / fadeOut);
-        return sample * loudness * rise * (0.5 - 0.5 * Math.cos(Math.PI * fall));
-    });
-};
+const faded = ({ samples }: Take, gain: number): Float32Array =>
+    fadedTake(samples, sampleRate, gain, { in: lead, out: fade });
 
 /** The takes of a source as they are laid down: breaths all as loud, steps each a little louder or softer, as walked. */
 const takesOf = (source: Source, slotSeconds: number): Float32Array[] => {
     const gainFrom = (loudness: number) => 10 ** ((takeLoudness - loudness) / 20);
     if (source.sound === 'breath')
-        return breathsOf(source, slotSeconds).map((take) => finish(take, gainFrom(take.loudness)));
+        return breathsOf(source, slotSeconds).map((take) => faded(take, gainFrom(take.loudness)));
 
     const steps = stepsOf(source, slotSeconds);
     const gain = gainFrom(middleOf(steps.map(({ loudness }) => loudness)));
-    return steps.map((take) => finish(take, gain));
+    return steps.map((take) => faded(take, gain));
 };
 
 /** Cuts, lays out and encodes one set. */
@@ -340,42 +314,11 @@ const importSet = (id: PlayerRecording, list: Source[]): void => {
         process.stdout.write(`  ${id}: ${takes.length} takes from ${source.page}\n`);
         return takes;
     });
-    const slot = Math.round(slotSeconds * sampleRate);
-    const sprite = new Float32Array(slot * kept.length);
-    kept.forEach((take, index) => sprite.set(take.subarray(0, slot), index * slot));
-    mkdirSync(soundFolder, { recursive: true });
-    const wave = join(cacheFolder, `${id}.wav`);
-    writeWave(sprite, sampleRate, wave);
-    try {
-        const target = join(soundFolder, `${id}.m4a`);
-        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), '-q', '127', wave, target]);
-    } finally {
-        rmSync(wave, { force: true });
-    }
-};
-
-/** Credits every recording a set is cut from, as `public/sounds/thunder/CREDITS.md` does. */
-const writeCredits = (): void => {
-    const rows = Object.entries(sources).flatMap(([id, list]) =>
-        list.map((source) => `| \`${id}.m4a\` | ${source.title} | ${source.author} | ${source.page} |`),
-    );
-    const credits = [
-        "# The player's steps and breathing",
-        '',
-        'Every recording here is from Freesound and dedicated to the public domain under CC0 1.0',
-        '(https://creativecommons.org/publicdomain/zero/1.0/). `scripts/sounds/import.ts` cuts each set from them:',
-        'single steps or breaths, levelled, made mono and encoded as AAC.',
-        '',
-        '| File | Recording | By | Source |',
-        '| --- | --- | --- | --- |',
-        ...new Set(rows),
-        '',
-    ];
-    writeFileSync(join(soundFolder, 'CREDITS.md'), credits.join('\n'));
+    encodeTakes(kept, slotSeconds, sampleRate, soundFolder, id);
 };
 
 /** The sets named after the script, or every set. */
 const only = process.argv.slice(2);
 for (const [id, list] of Object.entries(sources))
     if (only.length === 0 || only.includes(id)) importSet(id as PlayerRecording, list);
-writeCredits();
+writeCredits(soundFolder, "The player's steps and breathing", 'import.ts', 'single steps or breaths', sources);

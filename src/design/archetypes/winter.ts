@@ -4,36 +4,36 @@ import { addFrozenLake, addIceWindow } from '../../construction/elements/ice';
 import { addLimb, addLump, wanderingPath } from '../../construction/elements/nature';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addSnowdrift } from '../../construction/elements/snowpack';
-import { addBoughs, addFallenLog, addStones, addStump, addWaymarker } from '../../construction/props/forestProps';
+import { addFallenLog, addStump, addWaymarker } from '../../construction/props/forestProps';
 import { addCrow, addCutWolf, addKill, addWolfLeap, killHalf, leapHalf } from '../../construction/props/frozenBeasts';
 import { addFirePit } from '../../construction/props/hellProps';
 import { addSuitcases } from '../../construction/props/homeProps';
 import { addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
-import { addAnimalSkull } from '../../construction/props/rockProps';
 import {
     addFishingHut,
     addFrozenBlock,
     addIceHole,
     addLogDeck,
     addPlaneWreck,
-    addSled,
     addSnowPerson,
     addSnowshoes,
     addWatchtower,
     frozenThings,
 } from '../../construction/props/winterProps';
-import { addForestTent, addReeds, addWoodpile } from '../../construction/props/woodlandProps';
+import { addForestTent, addReeds } from '../../construction/props/woodlandProps';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { besideTrail } from './forest';
 import { leaveLoneLight } from './loneLights';
 import { layRound, standCabin } from './openCabins';
-import { freeSpot, scatterTrees } from './openLand';
+import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
 import {
     anyWay,
     askew,
     axisFrame,
+    claimAcrossWays,
     footprintOf,
     layTrails,
     nearMiddle,
@@ -67,37 +67,32 @@ const addFrostBoulder = (context: ChunkContext, position: Vec2, radius: number):
     if (radius > 0.35) context.addCircleCollider(position, radius * 0.85);
 };
 
-/** What sticks up out of the snow in open country: rocks, stumps, windfall, dead grass. */
-export const windfall = (context: ChunkContext, amount: { rocks: number; wood: number; grass: number }): void => {
-    const { random, size, placement } = context;
-    const spot = (inset = 1): Vec2 => [random.range(inset, size - inset), random.range(inset, size - inset)];
-    for (let rock = amount.rocks; rock > 0; rock--) {
-        const [position, radius] = [spot(), random.range(0.2, 1.05) ** 1.3];
-        if (placement.claim(rectAround(position, radius + 0.15))) addFrostBoulder(context, position, radius);
-    }
-    for (let log = amount.wood; log > 0; log--) {
-        const [position, length] = [spot(2.4), random.range(1.8, 4)];
-        const reach = length / 2 + 0.2;
-        if (random.chance(0.5)) {
-            if (placement.claim(rectAround(position, 0.5)))
-                addStump(context, { position, turns: 0, pose: askew(random, Math.PI, 0.05) }, random.range(0.2, 0.4));
-        } else if (placement.claim(rectAround(position, reach, 0.45)))
-            addFallenLog(context, { position, turns: 0, pose: askew(random, 0.12) }, length, random.range(0.14, 0.3));
-    }
-    for (let boughs = random.integer(0, amount.wood); boughs > 0; boughs--) {
-        const position = spot();
-        if (placement.isFree(rectAround(position, 0.8)))
-            addBoughs(context, { position, turns: 0, pose: askew(random, Math.PI) });
-    }
-    for (let stones = random.integer(0, 2); stones > 0; stones--) {
-        const position = spot();
-        if (placement.isFree(rectAround(position, 0.45)))
-            addStones(context, { position, turns: 0, pose: askew(random, Math.PI) });
-    }
-    for (let grass = amount.grass; grass > 0; grass--) {
-        const position = spot();
-        if (placement.isFree(rectAround(position, 0.35))) deadGrass(context, position);
-    }
+type Windfall = { rocks: number; wood: number; grass: number };
+
+/** What shows through the snow, one thing to a stretch of the winter, or nothing but the snow. */
+const throughSnow = {
+    rocks: (context: ChunkContext, { rocks }: Windfall) => {
+        const { random, placement } = context;
+        for (let rock = rocks + 2; rock > 0; rock--) {
+            const [position, radius] = [anySpot(context), random.range(0.2, 1.05) ** 1.3];
+            if (placement.claim(rectAround(position, radius + 0.15))) addFrostBoulder(context, position, radius);
+        }
+    },
+    /** Trunks a storm laid, all of them pointing the way it blew. */
+    wood: (context: ChunkContext, { wood }: Windfall) => layWindthrow(context, wood + 1),
+    grass: (context: ChunkContext, { grass }: Windfall) => {
+        for (let tuft = grass * 2; tuft > 0; tuft--) {
+            const position = anySpot(context);
+            if (context.placement.isFree(rectAround(position, 0.35))) deadGrass(context, position);
+        }
+    },
+    bare: () => {},
+} as const satisfies Record<string, (context: ChunkContext, amount: Windfall) => void>;
+
+/** What sticks up out of the snow in open country: the one thing its stretch of the winter has. */
+export const windfall = (context: ChunkContext, amount: Windfall): void => {
+    const under = wingRandom(context.info, 'throughSnow').weighted({ rocks: 1.4, wood: 1.2, grass: 1.6, bare: 2 });
+    throughSnow[under](context, amount);
 };
 
 /** A tuft of last summer's grass, bleached, bent one way by the wind. */
@@ -239,7 +234,6 @@ const snowfield: Archetype = {
         else if (scene === 'light') leaveLoneLight(context, hub);
         else if (scene === 'chair') {
             addLotChair(context, { position: hub, turns: randomTurns(random), pose: askew(random, 0.6) });
-            addSnowshoes(context, { position: [hub[0] + 0.8, hub[1] + 0.3], turns: randomTurns(random) });
         } else if (scene === 'camp') {
             addFirePit(context, { position: hub, turns: 0 }, 0.34);
             const tent: Vec2 = [hub[0] + 2.3, hub[1] + random.range(-0.6, 0.6)];
@@ -264,8 +258,7 @@ const snowfield: Archetype = {
             spacing: 1.4,
         });
         drifts(context, random.integer(2, 5));
-        windfall(context, { rocks: random.integer(1, 5), wood: random.integer(0, 2), grass: random.integer(6, 16) });
-        wolvesWatching(context, 0.18);
+        if (scene === 'nothing') wolvesWatching(context, 0.5);
     },
 };
 
@@ -341,15 +334,6 @@ const trapperCabin: Archetype = {
         const state = random.weighted<CabinState>({ kept: 3, empty: 1.4, lost: 1.8 });
         const trails = standCabin(context, state);
         bootPrints(context, state === 'kept' ? trails[0] : undefined);
-        for (const [radius, odds, draw] of [
-            [1.3, 0.85, (at: Vec2) => addWoodpile(context, anyWay(random, at), random.range(1.6, 2.4))],
-            [1.1, 0.6, (at: Vec2) => addSled(context, anyWay(random, at), random.chance(0.5))],
-            [0.7, 0.4, (at: Vec2) => addSnowshoes(context, anyWay(random, at))],
-            [0.6, 0.35, (at: Vec2) => addAnimalSkull(context, anyWay(random, at))],
-        ] as const) {
-            const at = random.chance(odds) && freeSpot(context, radius, 1 + radius);
-            if (at) draw(at);
-        }
         scatterTrees(context, {
             attempts: 26,
             kinds: { conifer: 2, dead: 2, birch: 1 },
@@ -375,8 +359,6 @@ const burntHomestead: Archetype = {
         placement.reserve(expandRect(footprint, 0.3));
         layRound(context, centre, expandRect(footprint, 1));
         addBurntCabin(context, placed);
-        const suitcases = random.chance(0.6) && freeSpot(context, 0.7, 1.8);
-        if (suitcases) addSuitcases(context, anyWay(random, suitcases));
         scatterTrees(context, { attempts: 40, kinds: { dead: 5, birch: 0.6 }, height: [5, 11], spacing: 0.6 });
         windfall(context, { rocks: random.integer(0, 2), wood: random.integer(2, 4), grass: 6 });
         crowsRound(context, centre, random.integer(2, 5), [3.6, 5.5]);
@@ -453,8 +435,6 @@ const frozenLake: Archetype = {
             const at = freeSpot(context, 0.6, 4);
             if (at) addIceHole(context, anyWay(random, at));
         }
-        const sled = random.chance(0.4) && freeSpot(context, 1.1, 3);
-        if (sled) addSled(context, anyWay(random, sled), true);
         for (let reeds = random.integer(4, 9); reeds > 0; reeds--) {
             const angle = random.range(0, Math.PI * 2);
             const at: Vec2 = [
@@ -467,7 +447,7 @@ const frozenLake: Archetype = {
     },
 };
 
-/** A camp that felled everything it could reach: stumps, stacked trunks, a sled still laden. */
+/** A plantation felled to the last tree but one: stumps in rows as far as the crags, and the trunks stacked among them. */
 const loggingCamp: Archetype = {
     zone: 'winter',
     label: 'Logging camp',
@@ -483,20 +463,30 @@ const loggingCamp: Archetype = {
             const footprint = turned
                 ? rectAround(position, 1.4, length / 2 + 0.3)
                 : rectAround(position, length / 2 + 0.3, 1.4);
-            if (!context.placement.claim(footprint)) continue;
+            if (!claimAcrossWays(context, footprint)) continue;
 
             context.flatten(footprint);
             addLogDeck(context, { position, turns: turned ? 1 : 0 }, length, random.integer(2, 4));
         }
-        const sled = freeSpot(context, 1.1, 2);
-        if (sled) addSled(context, anyWay(random, sled), true);
-        for (let stump = 0; stump < 22; stump++) {
-            const position: Vec2 = [random.range(0.8, size - 0.8), random.range(0.8, size - 0.8)];
-            if (context.placement.claim(rectAround(position, 0.45)))
-                addStump(context, { position, turns: 0, pose: askew(random, Math.PI, 0.04) }, random.range(0.2, 0.42));
+        // The wood was planted, so what is left of it is a grid of stumps, with one spruce nobody came back for.
+        const rows = 7;
+        const spared = random.integer(0, rows * rows - 1);
+        for (let tree = 0; tree < rows * rows; tree++) {
+            const [row, column] = [Math.floor(tree / rows), tree % rows];
+            const position: Vec2 = [((column + 0.5) * size) / rows, ((row + 0.5) * size) / rows];
+            if (tree === spared && plantAt(context, position, 'conifer', random.range(10, 13), 0.3)) continue;
+
+            if (context.placement.claim(rectAround(position, 0.4)))
+                context.mesh.withoutRefinement(
+                    () =>
+                        addStump(
+                            context,
+                            { position, turns: 0, pose: askew(random, Math.PI, 0.03) },
+                            random.range(0.24, 0.32),
+                        ),
+                    0.6,
+                );
         }
-        scatterTrees(context, { attempts: 10, kinds: { conifer: 3, dead: 1 }, height: [7, 12], spacing: 0.8 });
-        windfall(context, { rocks: 1, wood: 3, grass: 4 });
     },
 };
 
@@ -515,48 +505,35 @@ const planeWreck: Archetype = {
         // The wreck lies across the middle, so the ways run round outside it.
         layRound(context, [2.2, 2.2], expandRect(body, 1.2));
         addPlaneWreck(context, { position: centre, turns }, random.chance(0.75));
-        const suitcases = freeSpot(context, 0.7, 1.4);
-        if (suitcases) addSuitcases(context, anyWay(random, suitcases));
         scatterTrees(context, { attempts: 22, kinds: { conifer: 2, dead: 2 }, height: [5, 10], spacing: 0.5 });
-        windfall(context, { rocks: 2, wood: 2, grass: 4 });
         crowsRound(context, centre, 3, [5.5, 6.5]);
     },
 };
 
-/** Things the ice closed over, standing about in the snow in blocks as clear as a shop window. */
+/**
+ * A street of things the ice closed over: blocks as clear as shop windows in two files, facing each other across the snow,
+ * each with the next thing in it.
+ */
 const iceGarden: Archetype = {
     zone: 'winter',
     label: 'Ice garden',
     weight: 1.3,
     build: (context) => {
         const { random, size } = context;
-        const hub = nearMiddle(context, 1.5);
-        const trails = layTrails(context, hub, 0.95);
-        const start = random.integer(0, frozenThings.length - 1);
-        let set = 0;
-        for (let attempt = 0; attempt < 70 && set < 7; attempt++) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (!context.placement.claim(rectAround(position, 1.35), { borderMargin: 0.5 })) continue;
+        const frame = axisFrame(preferredAxis(context));
+        let next = random.integer(0, frozenThings.length - 1);
+        for (const along of [2.8, 6.3, 9.7, 13.2])
+            for (const side of [-1, 1] as const) {
+                const position = frame.point(along, size / 2 + side * 3.4);
+                if (!context.placement.claim(rectAround(position, 1.2))) continue;
 
-            const toHub = Math.atan2(hub[0] - position[0], hub[1] - position[1]);
-            addFrozenBlock(
-                context,
-                {
-                    position,
-                    turns: 0,
-                    pose: {
-                        yaw: toHub + random.range(-0.35, 0.35),
-                        roll: random.range(-0.05, 0.05),
-                        pitch: random.range(-0.05, 0.05),
-                    },
-                },
-                frozenThings[(start + set) % frozenThings.length],
-            );
-            set++;
-        }
-        bootPrints(context, trails[0]);
-        scatterTrees(context, { attempts: 12, kinds: { dead: 2, birch: 1 }, height: [4, 8], spacing: 0.8 });
-        windfall(context, { rocks: 1, wood: 0, grass: 6 });
+                const turns = frame.facingAcross(side === 1 ? -1 : 1);
+                const held = frozenThings[next++ % frozenThings.length];
+                context.mesh.withoutRefinement(
+                    () => addFrozenBlock(context, { position, turns, pose: askew(random, 0.05, 0.03) }, held),
+                    0.6,
+                );
+            }
     },
 };
 
@@ -585,7 +562,6 @@ const snowCrowd: Archetype = {
         else if (found === 'crow') addCrow(context, { position: hub, turns: randomTurns(random) });
         else if (found === 'shoes') addSnowshoes(context, { position: hub, turns: randomTurns(random) });
         else addFirePit(context, { position: hub, turns: 0 }, 0.34);
-        windfall(context, { rocks: 1, wood: 0, grass: 5 });
     },
 };
 
@@ -671,7 +647,6 @@ const crowTree: Archetype = {
         else context.callCrows([hub[0], ground, hub[1]]);
         mesh.ellipsoid('winterSnow', [hub[0], ground, hub[1]], [1.1, 0.22, 1]);
         drifts(context, 3);
-        windfall(context, { rocks: 2, wood: 2, grass: 9 });
         wolvesWatching(context, 0.35, 1);
     },
 };
@@ -690,8 +665,6 @@ const watchtower: Archetype = {
         const kept = random.chance(0.7);
         addWatchtower(context, { position: centre, turns: randomTurns(random) }, random.range(7, 9), kept);
         bootPrints(context, kept ? trails[0] : undefined);
-        const woodpile = freeSpot(context, 1.3, 2);
-        if (woodpile) addWoodpile(context, anyWay(random, woodpile), 2);
         scatterTrees(context, { attempts: 40, kinds: { conifer: 3, dead: 2, birch: 1 }, height: [5, 9], spacing: 0.6 });
         windfall(context, { rocks: 3, wood: 2, grass: 5 });
     },

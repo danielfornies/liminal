@@ -27,26 +27,19 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import {
-    claimAlongSide,
-    facingInto,
-    innerRect,
-    pointOnSide,
-    randomSolidSide,
-    scatterIn,
-    sideStrip,
-} from './cityRecipes';
+import { claimAlongSide, claimSpot, facingInto, pointOnSide, randomSolidSide, sideStrip } from './cityRecipes';
 import {
     addMass,
     adverts,
     bandRect,
+    binsPutOut,
     bladeSigns,
     canyonElevations,
     type Elevation,
     foodStall,
     holoColors,
-    litter,
     overhead,
     scatterSigns,
     services,
@@ -63,6 +56,7 @@ import {
     preferredAxis,
     randomTurns,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -83,7 +77,7 @@ const neonCanyon: Archetype = {
         adverts(context, elevations, random.integer(1, 3));
         services(context, elevations);
         foodStall(context, elevations);
-        for (let item = 0; item < random.integer(2, 4); item++) litter(context, random.pick(elevations), 1.8);
+        binsPutOut(context, elevations, 0.6);
         wetStreet(context, random.integer(1, 3), random.integer(5, 8));
         overhead(context, frame, random.chance(0.7) ? 1 : 2);
     },
@@ -196,8 +190,7 @@ const plazaCentre = (context: ChunkContext): void => {
         const angle = start + (index / benches) * Math.PI * 2 + random.range(-0.2, 0.2);
         const position: Vec2 = [center[0] + Math.cos(angle) * 4.2, center[1] + Math.sin(angle) * 4.2];
         if (position[0] < 1.4 || position[0] > size - 1.4 || position[1] < 1.4 || position[1] > size - 1.4) continue;
-        if (!context.placement.claim(rectAround(position, 1.1))) continue;
-
+        context.placement.reserve(rectAround(position, 0.9));
         addBench(context, { position, turns: turnsToward([center[0] - position[0], center[1] - position[1]]) }, 2);
     }
 };
@@ -272,7 +265,7 @@ export const blockPlaza: Archetype = {
         plazaCentre(context);
         plazaFixtures(context);
         if (random.chance(0.4)) foodStall(context, elevations);
-        for (let item = 0; item < 2; item++) litter(context, random.pick(elevations), 1.8);
+        binsPutOut(context, elevations, 0.6);
         wetStreet(context, 1, random.integer(6, 9));
         overhead(context, axisFrame(random.chance(0.5) ? 'x' : 'z'), random.chance(0.5) ? 1 : 0);
     },
@@ -351,11 +344,11 @@ const arcadeKiosks = (context: ChunkContext, { frame, reach, near, sign }: Arcad
     const { random } = context;
     const middle = near + sign * reach * 0.7;
     let kiosks = 0;
-    for (const along of random.chance(0.5) ? [4.8, 11.2] : [5.5, 10.5]) {
+    for (const along of random.chance(0.5) ? [5.1, 10.9] : [5.3, 10.7]) {
         if (kiosks >= 2) break;
 
         const rect = frame.rect([along - 1.4, along + 1.4], [middle - 0.9, middle + 0.9].sort((p, q) => p - q) as Vec2);
-        if (!context.placement.claim(expandRect(rect, 0.7))) continue;
+        if (!context.placement.claim(expandRect(rect, 0.3))) continue;
 
         shutteredKiosk(context, rect, frame, kiosks === 0 && random.chance(0.6));
         kiosks++;
@@ -618,10 +611,53 @@ const capsuleWall: Archetype = {
     },
 };
 
+/** The middles of `count` by `count` places in ranks over a roof, clear of every doorway onto it. */
+const roofRanks = (context: ChunkContext, count: number): Vec2[] => {
+    const [first, last] = [3.4, context.size - 3.4];
+    const at = (index: number) => first + ((last - first) * index) / (count - 1);
+    return Array.from(
+        { length: count * count },
+        (_, index): Vec2 => [at(index % count), at(Math.floor(index / count))],
+    );
+};
+
+/** What a stretch of roofs is planted with, each in ranks and all of them alike. */
+const roofCrops = {
+    /** Masts, higher towards the middle of the block, wired together along their rows, a red light on every tip. */
+    masts: (context: ChunkContext) => {
+        const { random, size } = context;
+        const alike = twinsIn(context, 0.7);
+        const decay = random.chance(0.25) ? randomPropDecay(random) : undefined;
+        const [low, rise] = [random.range(7, 9), random.range(4, 8)];
+        let previous: Vec3 | undefined;
+        for (const position of roofRanks(context, 3)) {
+            const middling = position[0] === size / 2 && position[1] === size / 2;
+            const inward = 1 - Math.hypot(position[0] - size / 2, position[1] - size / 2) / (size / 2);
+            const height = low + rise * Math.max(0, inward);
+            if (!claimSpot(context, position, 0.6)) continue;
+
+            alike(() => addAntennaMast(context, { position, turns: 0, ...(decay ? { decay } : {}) }, height, middling));
+            const tip: Vec3 = [position[0], height + 1.2, position[1]];
+            if (previous && previous[2] === tip[2]) addWires(context, [previous], [tip], 0.5);
+            previous = tip;
+        }
+    },
+    /** Ventilators, all of one paint, each breathing for a kitchen below. */
+    vents: (context: ChunkContext) => {
+        const alike = twinsIn(context, 0.7);
+        for (const position of roofRanks(context, 5))
+            if (claimSpot(context, position, 0.6)) alike(() => addRoofVent(context, { position, turns: 0 }));
+    },
+    /** Cooling units in two files with a walk between them. */
+    coolers: (context: ChunkContext) => {
+        for (const position of roofRanks(context, 4))
+            if (claimSpot(context, position, [1, 0.7])) addAirConditionerUnit(context, position);
+    },
+} as const satisfies Record<string, (context: ChunkContext) => void>;
+
 /**
- * The roof of a block, an antenna forest on it: lattice masts leaning at every height, dishes turned to nothing,
- * ventilators on curbs, cables running between, a red beacon blinking on each tip, and a parapet at the edge.
- * Now and then the masts have grown crooked, or doubled.
+ * The roof of a block, planted in ranks with one thing: antenna masts, ventilators or cooling units, whichever its
+ * stretch of roofs has, inside a parapet. Now and then the masts have grown crooked.
  */
 const antennaRoof: Archetype = {
     zone: 'megablock',
@@ -629,18 +665,7 @@ const antennaRoof: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
-        const decay = random.chance(0.25) ? randomPropDecay(random) : undefined;
-        const masts: Vec3[] = [];
-        scatterIn(context, innerRect(context, 2.4), random.integer(3, 5), 0.8, (position) => {
-            const height = random.range(6, 11);
-            addAntennaMast(context, { position, turns: randomTurns(random), ...(decay ? { decay } : {}) }, height);
-            masts.push([position[0], height + 1.2, position[1]]);
-        });
-        for (let index = 1; index < masts.length; index++) addWires(context, [masts[index - 1]], [masts[index]], 0.7);
-        scatterIn(context, innerRect(context, 2), random.integer(3, 6), 0.7, (position) =>
-            addRoofVent(context, { position, turns: 0 }),
-        );
-        scatterIn(context, innerRect(context, 2), 2, 0.7, (position) => addAirConditionerUnit(context, position));
+        roofCrops[wingRandom(context.info, 'roofCrop').weighted({ masts: 3, vents: 1, coolers: 1 })](context);
         for (const side of sides) {
             if (context.info.edges[side].shape.kind !== 'wall') continue;
 

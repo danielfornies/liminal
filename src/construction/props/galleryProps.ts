@@ -1,7 +1,7 @@
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -99,7 +99,7 @@ const drawGalleryBench = ({ mesh }: ChunkContext, make: GalleryBenchMake, half: 
  */
 export const addGalleryBench = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
+        const { random } = context;
         const half = length / 2;
         const make = random.weighted({ slab: 3, leather: 2, block: 1.5 } satisfies Record<GalleryBenchMake, number>);
         const seat = 0.45;
@@ -153,45 +153,6 @@ export const addWallLabel = (context: ChunkContext, side: Side, along: number, h
     return true;
 };
 
-/**
- * A mobile hung from the ceiling at `top`: a wire down to a bar, and from each end of the bar another wire to
- * a smaller bar with a disc of painted metal at its ends, `reach` metres across at the widest.
- */
-export const addMobile = (context: ChunkContext, placement: PropPlacement, top: number, reach = 1.4): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const bottom = Math.max(2.4, top - random.range(1.6, 2.6));
-        const colours = ['plasticRed', 'plasticYellow', 'plasticWhite', 'metalDark'] as const satisfies MaterialKey[];
-        mesh.tube('metalDark', [0, top, 0], [0, bottom, 0], 0.004, 4);
-        const bar = (centre: Vec3, half: number, turn: number, depth: number) => {
-            const [dx, dz] = [Math.cos(turn) * half, Math.sin(turn) * half];
-            mesh.tube(
-                'metalDark',
-                [centre[0] - dx, centre[1], centre[2] - dz],
-                [centre[0] + dx, centre[1], centre[2] + dz],
-                0.005,
-                4,
-            );
-            for (const sign of [-1, 1]) {
-                const end: Vec3 = [centre[0] + dx * sign, centre[1], centre[2] + dz * sign];
-                if (depth === 0) {
-                    mesh.tube('metalDark', end, [end[0], end[1] - 0.25, end[2]], 0.003, 4);
-                    mesh.cylinder(
-                        random.pick(colours),
-                        [end[0], end[2]],
-                        random.range(0.08, 0.16),
-                        [end[1] - 0.27, end[1] - 0.25],
-                        { segments: 12 },
-                    );
-                } else {
-                    mesh.tube('metalDark', end, [end[0], end[1] - 0.3, end[2]], 0.003, 4);
-                    bar([end[0], end[1] - 0.3, end[2]], half * 0.5, turn + random.range(0.8, 2.2), depth - 1);
-                }
-            }
-        };
-        bar([0, bottom, 0], reach / 2, random.range(0, Math.PI), 1);
-    });
-
 /** The light a film gives off as it plays: pale blue, then a dusk orange, a green, a grey, over and over. */
 const filmLight: LightBehavior = {
     kind: 'cycle',
@@ -242,53 +203,50 @@ export const addVideoScreen = (context: ChunkContext, placement: PropPlacement, 
     });
 
 /**
- * A field of threads hung from the ceiling at `top` over `rect`, a few finger-widths apart, no two quite the
- * same length, their ends between knee and head height. A body parts them as it walks.
+ * A round thicket of threads of one colour hung from the ceiling, `radius` out from `centre`, a pace
+ * apart. `endAt` says how high above the floor one hangs down to at a distance from the middle. A body parts
+ * them as it walks.
  */
-export const addHangingThreads = (context: ChunkContext, rect: Rect, top: number, spacing = 0.4): void => {
-    const { mesh, random } = context;
-    const lengths = [1.4, 1.9, 2.4, 2.9].map((reach) => Math.min(top - 0.1, top - reach + 0.6));
-    const colour = random.pick(['plasticWhite', 'plasticRed', 'metalDark', 'brass'] as const);
-    for (let x = rect.x0; x <= rect.x1; x += spacing)
-        for (let z = rect.z0; z <= rect.z1; z += spacing) {
-            const position: Vec3 = [x + random.range(-0.08, 0.08), top, z + random.range(-0.08, 0.08)];
-            const end = random.pick(lengths);
-            mesh.tube(colour, position, [position[0], end, position[2]], 0.004, 3);
+export const addHangingThreads = (
+    context: ChunkContext,
+    centre: Vec2,
+    radius: number,
+    endAt: (distance: number) => number,
+): void => {
+    const { mesh, random, ceilingHeight } = context;
+    const colour = random.pick(['plasticWhite', 'plasticRed', 'metalDark'] as const);
+    const spacing = 0.7;
+    for (let x = -radius; x <= radius; x += spacing)
+        for (let z = -radius; z <= radius; z += spacing) {
+            const distance = Math.hypot(x, z);
+            const end = endAt(distance) + random.range(0, 0.12);
+            if (distance > radius || end > ceilingHeight - 0.1) continue;
+
+            const [px, pz] = [centre[0] + x + random.range(-0.08, 0.08), centre[1] + z + random.range(-0.08, 0.08)];
+            mesh.tube(colour, [px, ceilingHeight, pz], [px, end, pz], 0.009, 3);
         }
 };
 
 /** What an installation repeats. */
 export type InstallationObject = 'cube' | 'drum' | 'cone' | 'sphere';
 
-/**
- * Rows of one identical object, `columns` by `rows` a `pitch` apart about `centre`, each the same `height`: the
- * kind of work whose subject is that there are so many of them.
- */
-export const addObjectGrid = (
+/** One plain object `height` tall and as wide, to be set out again and again: its subject is how many there are. */
+export const addRepeatedObject = (
     context: ChunkContext,
-    centre: Vec2,
-    grid: { columns: number; rows: number; pitch: number },
-    object: { kind: InstallationObject; height: number; material: MaterialKey },
-): void => {
-    const { mesh } = context;
-    const { height, material } = object;
-    const half = height / 2;
-    for (let column = 0; column < grid.columns; column++)
-        for (let row = 0; row < grid.rows; row++) {
-            const x = centre[0] + (column - (grid.columns - 1) / 2) * grid.pitch;
-            const z = centre[1] + (row - (grid.rows - 1) / 2) * grid.pitch;
-            context.withFrame({ position: [x, z], turns: 0 }, () => {
-                if (object.kind === 'cube') mesh.box(material, [-half, 0, -half], [half, height, half], ['bottom']);
-                else if (object.kind === 'drum') mesh.cylinder(material, [0, 0], half, [0, height], { segments: 14 });
-                else if (object.kind === 'cone')
-                    mesh.cylinder(material, [0, 0], half, [0, height], { segments: 14, topRadius: 0 });
-                else mesh.sphere(material, [0, half, 0], half, 12);
-                context.addCircleCollider([0, 0], half + 0.03);
-            });
-        }
-};
+    position: Vec2,
+    { kind, height, material }: { kind: InstallationObject; height: number; material: MaterialKey },
+): void =>
+    context.withFrame({ position, turns: 0 }, () => {
+        const { mesh } = context;
+        const half = height / 2;
+        if (kind === 'cube') mesh.box(material, [-half, 0, -half], [half, height, half], ['bottom']);
+        else if (kind === 'drum') mesh.cylinder(material, [0, 0], half, [0, height], { segments: 14 });
+        else if (kind === 'cone') mesh.cylinder(material, [0, 0], half, [0, height], { segments: 14, topRadius: 0 });
+        else mesh.sphere(material, [0, half, 0], half, 12);
+        context.addCircleCollider([0, 0], half + 0.03);
+    });
 
-/** A heap of loose pigment or salt, `radius` across, piled in a cone with a slumped side, as it was poured. */
+/** A heap of loose pigment or salt, `radius` across, piled in a cone as it was poured. */
 export const addHeap = (context: ChunkContext, placement: PropPlacement, radius: number, material: MaterialKey): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -303,12 +261,7 @@ export const addHeap = (context: ChunkContext, placement: PropPlacement, radius:
                 [radius * 0.22, height * 0.9],
                 [0, height],
             ],
-            18,
-        );
-        mesh.ellipsoid(
-            material,
-            [radius * 0.5, height * 0.18, radius * 0.2],
-            [radius * 0.38, height * 0.2, radius * 0.3],
+            40,
         );
         context.addCircleCollider([0, 0], radius * 0.95);
     });
@@ -391,43 +344,6 @@ export const addPrintCase = (
         });
     });
 
-/** A plan chest, `width` along x and facing +z: a stack of shallow drawers in pale oak, each with a brass pull and a card in a holder. */
-export const addPlanChest = (context: ChunkContext, placement: PropPlacement, width = 1.2): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const half = width / 2;
-        mesh.box('galleryOak', [-half, 0, -0.45], [half, 0.9, 0.45], ['bottom']);
-        const drawers = 6;
-        for (let drawer = 0; drawer < drawers; drawer++) {
-            const y = 0.06 + (drawer * 0.78) / drawers;
-            mesh.box('galleryDarkOak', [-half + 0.04, y + 0.115, 0.45], [half - 0.04, y + 0.12, 0.455]);
-            mesh.box('brass', [-0.1, y + 0.06, 0.45], [0.1, y + 0.075, 0.48]);
-            mesh.box('plasticWhite', [half * 0.5, y + 0.03, 0.45], [half * 0.5 + 0.1, y + 0.09, 0.453]);
-        }
-        context.addBoxCollider({ x0: -half, z0: -0.45, x1: half, z1: 0.48 });
-        context.withDetail('plan chest', () => {
-            mesh.box('galleryOak', [-half - 0.02, 0.9, -0.47], [half + 0.02, 0.93, 0.48]);
-            mesh.box('galleryDarkOak', [-half - 0.01, 0, -0.46], [half + 0.01, 0.045, 0.47], ['bottom']);
-            for (let drawer = 0; drawer < drawers; drawer++) {
-                const y = 0.06 + (drawer * 0.78) / drawers;
-                raisedFrame(mesh, 'galleryOak', [-half + 0.03, y], [half - 0.03, y + 0.112], 0.45, {
-                    width: 0.014,
-                    proud: 0.01,
-                });
-                raisedFrame(mesh, 'brass', [half * 0.5 - 0.006, y + 0.024], [half * 0.5 + 0.106, y + 0.096], 0.45, {
-                    width: 0.008,
-                    proud: 0.006,
-                });
-                for (const x of [-0.09, 0.09])
-                    mesh.box('brass', [x - 0.012, y + 0.05, 0.45], [x + 0.012, y + 0.085, 0.456], ['n']);
-            }
-            for (const turns of [1, 3] as const)
-                context.withFrame({ position: [0, 0], turns }, () =>
-                    raisedFrame(mesh, 'galleryOak', [-0.45, 0.045], [0.45, 0.9], half, { width: 0.07 }),
-                );
-        });
-    });
-
 /** A small spot on a track under the ceiling at `ceiling`, aimed down, and the pool of warm light under it. */
 export const addGallerySpot = (context: ChunkContext, [x, z]: Vec2, ceiling: number, candela = 8): void => {
     const { mesh } = context;
@@ -453,25 +369,39 @@ export const addGallerySpot = (context: ChunkContext, [x, z]: Vec2, ceiling: num
     context.addLight([x, ceiling - 0.5, z], { color: 0xffe8c8, candela, behavior: { kind: 'steady' } });
 };
 
-/** A plaster cast of a column, `height` tall: a drum for a base, a shaft ringed with bands, a flared capital under a square slab. */
-export const addCastColumn = (context: ChunkContext, placement: PropPlacement, height: number, radius = 0.5): void =>
+/**
+ * A plaster cast of a column, `height` tall: a drum for a base, a shaft with one band winding up it, a flared
+ * capital under a square slab. A column too tall for its room is cast in two lengths, its `foot` with no capital and its `head`
+ * with no base.
+ */
+export const addCastColumn = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height: number,
+    { radius, part }: { radius: number; part: 'foot' | 'head' },
+): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
-        mesh.cylinder('plasterCast', [0, 0], radius * 1.55, [0, 0.4], { segments: 20 });
-        mesh.cylinder('plasterCast', [0, 0], radius, [0.4, height - 0.55], { segments: 20 });
-        for (let y = 0.9; y < height - 0.8; y += 0.7)
-            mesh.torus('plasterCast', [0, y, 0], radius + 0.015, 0.045, { axis: 'y' });
-        mesh.cylinder('plasterCast', [0, 0], radius, [height - 0.55, height - 0.1], {
-            segments: 20,
-            topRadius: radius * 1.6,
-        });
-        mesh.box(
-            'plasterCast',
-            [-radius * 1.8, height - 0.1, -radius * 1.8],
-            [radius * 1.8, height, radius * 1.8],
-            ['top'],
-        );
-        context.addCircleCollider([0, 0], radius * 1.6);
+        const [from, to] = part === 'foot' ? [0.5, height] : [0, height - 0.9];
+        if (part === 'foot') mesh.cylinder('plasterCast', [0, 0], radius * 1.35, [0, 0.5], { segments: 32 });
+        mesh.cylinder('plasterCast', [0, 0], radius, [from, to], { segments: 32 });
+        const [turn, rise] = [Math.PI / 12, 1 / 24];
+        const bandAt = (step: number): Vec3 => [
+            Math.cos(step * turn) * radius,
+            from + 0.2 + step * rise,
+            Math.sin(step * turn) * radius,
+        ];
+        for (let step = 0; from + 0.2 + step * rise < to - 0.2; step++)
+            mesh.tube('plasterCast', bandAt(step), bandAt(step + 1), 0.045, 4);
+        if (part === 'head') {
+            mesh.cylinder('plasterCast', [0, 0], radius, [to, height - 0.2], {
+                segments: 32,
+                topRadius: radius * 1.45,
+            });
+            const slab = radius * 1.55;
+            mesh.box('plasterCast', [-slab, height - 0.2, -slab], [slab, height, slab]);
+        }
+        context.addCircleCollider([0, 0], part === 'foot' ? radius * 1.35 : radius);
     });
 
 /**

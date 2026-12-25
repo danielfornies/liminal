@@ -1,6 +1,7 @@
 import { clamp } from '../shared/math';
 import type { FootstepSurface } from '../types/world';
-import type { PlayerSounds, TakePlayback } from './playerSounds';
+import type { PlayerSounds } from './playerSounds';
+import type { TakePlayback } from './recordedTakes';
 import type { NoiseBank } from './soundBeds';
 import type { Output } from './soundEvents';
 import { wadeStep, wetStep } from './water';

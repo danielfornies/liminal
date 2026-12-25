@@ -166,19 +166,19 @@ export const addBollard = (context: ChunkContext, placement: PropPlacement): voi
                               [0, height],
                           ] as Vec2[])),
                 ],
-                14,
+                9,
             );
-            mesh.cylinder('metalDark', [0, 0], 0.125, [0.04, 0.06], { segments: 14 });
-            mesh.cylinder('metalDark', [0, 0], 0.104, [height - 0.12, height - 0.1], { segments: 14 });
-            if (!flat) mesh.cylinder('metalDark', [0, 0], 0.088, [height - 0.04, height - 0.025], { segments: 14 });
+            mesh.cylinder('metalDark', [0, 0], 0.125, [0.04, 0.06], { segments: 9 });
+            mesh.cylinder('metalDark', [0, 0], 0.104, [height - 0.12, height - 0.1], { segments: 9 });
+            if (!flat) mesh.cylinder('metalDark', [0, 0], 0.088, [height - 0.04, height - 0.025], { segments: 9 });
             if (paint === 'paintYellow' || random.chance(0.4)) {
                 const band = random.range(0.55, height - 0.2);
-                mesh.cylinder('plasticWhite', [0, 0], 0.102, [band, band + 0.06], { segments: 14, capped: false });
-                mesh.cylinder('metalDark', [0, 0], 0.105, [band - 0.04, band - 0.02], { segments: 14, capped: false });
-                mesh.cylinder('metalDark', [0, 0], 0.105, [band + 0.06, band + 0.08], { segments: 14, capped: false });
+                mesh.cylinder('plasticWhite', [0, 0], 0.102, [band, band + 0.06], { segments: 9, capped: false });
+                mesh.cylinder('metalDark', [0, 0], 0.105, [band - 0.04, band - 0.02], { segments: 9, capped: false });
+                mesh.cylinder('metalDark', [0, 0], 0.105, [band + 0.06, band + 0.08], { segments: 9, capped: false });
                 if (band + 0.17 < height - 0.12)
                     mesh.cylinder('plasticWhite', [0, 0], 0.103, [band + 0.11, band + 0.17], {
-                        segments: 14,
+                        segments: 9,
                         capped: false,
                     });
             }
@@ -636,9 +636,9 @@ const drawBinMoulding = (mesh: MeshBatcher, body: MaterialKey): void => {
 
 /**
  * A wheelie bin on two wheels, facing +z: lid shut or flung open, or lying on its side with its litter
- * about it.
+ * about it. A bin put out `standing` is never found on its side.
  */
-export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): void =>
+export const addWheelieBin = (context: ChunkContext, placement: PropPlacement, { standing = false } = {}): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const body = random.pick([
@@ -650,7 +650,7 @@ export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): 
             'plasticBeige',
         ] as const);
         const lidPaint = random.chance(0.6) ? body : random.pick(['darkPaint', 'plasticYellow', 'paintGreen'] as const);
-        const state = random.weighted({ shut: 4, open: 2, fallen: 1, ajar: 1.5 });
+        const state = random.weighted({ shut: 4, open: 2, fallen: standing ? 0 : 1, ajar: 1.5 });
         const tag = random.weighted({ none: 4, number: 2, sticker: 1 });
         const draw = () => {
             mesh.extrudeSide(

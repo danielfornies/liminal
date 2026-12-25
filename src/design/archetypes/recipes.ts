@@ -3,6 +3,7 @@ import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../cons
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import { lerp } from '../../shared/math';
@@ -51,11 +52,13 @@ export const axisFrame = (axis: Axis): AxisFrame => {
 
 /**
  * Draws one thing over and over, each exactly like the first: whatever a prop makes up as it goes, its colour or the
- * board it has lost, it makes up the same every time.
+ * board it has lost, it makes up the same every time. Things that stand in ranks by the dozen are drawn no finer than
+ * at detail `most`.
  */
-export const twinsIn = (context: ChunkContext): ((draw: () => void) => void) => {
+export const twinsIn = (context: ChunkContext, most?: number): ((draw: () => void) => void) => {
     const seed = context.random.integer(1, 2 ** 30);
-    return (draw) => context.withRandom(new SeededRandom(seed), draw);
+    const twin = (draw: () => void) => context.withRandom(new SeededRandom(seed), draw);
+    return most === undefined ? twin : (draw) => context.mesh.withoutRefinement(() => twin(draw), most);
 };
 
 /** The frame along the axis that ends at `side`: its `along` grows towards that side. */
@@ -617,6 +620,36 @@ export const claimFreeSpot = (
     return undefined;
 };
 
+/**
+ * Claims `rect` for what the room is named for, even where a way through crosses it, and keeps a walk `round` wide free
+ * all about it for the way to go round by. Claims nothing where something built stands in that walk.
+ */
+export const claimAcrossWays = (
+    context: ChunkContext,
+    rect: Rect,
+    { round = 0.9, ...options }: PlacementOptions & { round?: number } = {},
+): boolean => {
+    const walk = expandRect(rect, round);
+    if (!context.isUnoccupied(walk) || !context.placement.claim(rect, { ...options, ignoreWays: true })) return false;
+
+    context.placement.reserve(walk);
+    return true;
+};
+
+/**
+ * Tells things apart on a floor the room's own claims know nothing of, such as a crypt below it or the bed of a pool:
+ * takes a spot, unless it overlaps one taken before or one of `taken`.
+ */
+export const spotsApart = (taken: Rect[] = []): ((spot: Rect) => boolean) => {
+    const all = [...taken];
+    return (spot) => {
+        if (all.some((rect) => rectsOverlap(rect, spot))) return false;
+
+        all.push(spot);
+        return true;
+    };
+};
+
 /** A trail: points from where it enters the chunk to where it ends, about `step` metres apart. */
 export type Trail = { side: Side; points: Vec2[] };
 
@@ -649,11 +682,11 @@ export const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.
  * `joined` trails cross an open side where the next chunk's do (see {@link crossingOf}), or wherever along it `joined`
- * says.
+ * says. Where the room has two hubs, on two banks of a stream say, `hub` says which a side's trail makes for.
  */
 export const layTrails = (
     context: ChunkContext,
-    hub: Vec2,
+    hub: Vec2 | ((entry: Vec2) => Vec2),
     halfWidth: number,
     step = 0.4,
     joined: boolean | ((side: Side) => number) = false,
@@ -675,14 +708,15 @@ export const layTrails = (
         const foot = context.stairFeet[side];
         const entry: Vec2 =
             foot ?? ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2);
+        const goal = typeof hub === 'function' ? hub(entry) : hub;
         const inside: Vec2 = foot
-            ? [lerp(foot[0], hub[0], 0.2), lerp(foot[1], hub[1], 0.2)]
+            ? [lerp(foot[0], goal[0], 0.2), lerp(foot[1], goal[1], 0.2)]
             : [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
         const wander = random.range(-3, 3);
-        const middle: Vec2 = [(inside[0] + hub[0]) / 2 + nz * wander, (inside[1] + hub[1]) / 2 + nx * wander];
+        const middle: Vec2 = [(inside[0] + goal[0]) / 2 + nz * wander, (inside[1] + goal[1]) / 2 + nx * wander];
         const points: Vec2[] = [];
         // A smooth curve through the corners, so the trail swings rather than turning on a point.
-        const corners = [entry, inside, middle, hub];
+        const corners = [entry, inside, middle, goal];
         for (let leg = 0; leg < corners.length - 1; leg++) {
             const [before, from, to, after] = [-1, 0, 1, 2].map(
                 (offset) => corners[Math.min(corners.length - 1, Math.max(0, leg + offset))],
@@ -699,8 +733,8 @@ export const layTrails = (
                 points.push([along(0), along(1)]);
             }
         }
-        points.push(hub);
-        for (const point of points) context.placement.reserve(rectAround(point, halfWidth));
+        points.push(goal);
+        for (const point of points) context.placement.reserveWay(rectAround(point, halfWidth));
         return [{ side, points }];
     });
 };

@@ -1186,15 +1186,18 @@ export const placePiece = (
     return true;
 };
 
-/** Puts a piece of art of `scale` somewhere free in the room. Returns whether one went in. */
+/**
+ * Puts a piece of art of `scale` somewhere free in the room. With `alike`, a stream that starts the same each time
+ * it is asked for, it is the piece that stream makes, the same one wherever it is made. Returns whether one went in.
+ */
 export const addArtwork = (
     context: ChunkContext,
     random: SeededRandom,
     scale: ArtScale,
-    options: { averted?: boolean; clearance?: number } = {},
+    { alike, ...options }: { averted?: boolean; clearance?: number; margin?: number; alike?: () => SeededRandom } = {},
 ): boolean => {
     for (let attempt = 0; attempt < 3; attempt++) {
-        const piece = pickPiece(context, random, scale);
+        const piece = pickPiece(context, alike?.() ?? random, scale);
         if (piece && placePiece(context, random, piece, options)) return true;
     }
     return false;

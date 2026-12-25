@@ -5,7 +5,7 @@ import { marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
 import { plankTexture } from '../textures/woodTextures';
-import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, leafCard, plain, swatches, tiles } from './helpers';
 
 const textures = {
     gothicStone: laidAt([3.2, 2.4], (meters) =>
@@ -99,13 +99,7 @@ const textures = {
     blossom: recipe(() => leafClusterTexture({ seed: 9419, color: hex('#e8d6d6'), tip: hex('#ffffff') })),
 };
 
-const leafCard = {
-    kind: 'standard',
-    repeatMeters: [1, 1],
-    cutout: true,
-    sway: 0.2,
-    castShadow: false,
-} satisfies Partial<MaterialSpec>;
+const blossomCard = { ...leafCard, sway: 0.2 };
 
 /**
  * The cathedral's grey stone and coloured glass, and the white stone and gold of the spires. The glass is
@@ -221,8 +215,8 @@ export const sacredMaterials = {
     spireWater: { kind: 'water', color: '#d9b04a', clarity: 0.6 },
     spireCloud: glow('#fff1cf', 3.2),
     /** The leaves of the golden trees and the white blossom of the terraces, with their dark hearts. */
-    leafGold: { ...leafCard, textures: textures.leafGold, translucency: { color: '#ffd24a', wrap: 0.7 } },
+    leafGold: { ...blossomCard, textures: textures.leafGold, translucency: { color: '#ffd24a', wrap: 0.7 } },
     goldShade: { ...plain('#8a6414', 0.5, 0.6), sway: 0.2 },
-    blossom: { ...leafCard, textures: textures.blossom, translucency: { color: '#ffe8ee', wrap: 0.7 } },
+    blossom: { ...blossomCard, textures: textures.blossom, translucency: { color: '#ffe8ee', wrap: 0.7 } },
     blossomShade: { ...plain('#b9a6a0', 0.8), sway: 0.2 },
 } as const satisfies Record<string, MaterialSpec>;

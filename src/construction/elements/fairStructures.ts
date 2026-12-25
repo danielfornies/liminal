@@ -1,5 +1,5 @@
 /**
- * The big built pieces of a fair: a big top's roof of striped canvas, a glasshouse's roof of iron and open sky,
+ * The big built pieces of a fair: a big top's roof of striped canvas,
  * trusses hung with bulbs, walls of canvas, and the track of a scenic railway on its timber bents.
  */
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -129,61 +129,6 @@ export const addFlatBracing = (context: ChunkContext, from: Vec2, to: Vec2, heig
     for (let bay = 0; bay <= bays; bay++) mesh.tube('oakBeam', at(bay / bays, 0), at(bay / bays, height), 0.05, 4);
     for (let bay = 0; bay < bays; bay++)
         mesh.tube('plankOld', at(bay / bays, 0.3), at((bay + 1) / bays, height), 0.035, 4);
-};
-
-/** The pitch of a glasshouse's arched ribs, and how far they rise over the eaves, in metres. */
-const glasshouse = { rib: 3.1, rise: 2.4, paint: 'fairGreen' } as const;
-
-/**
- * A glasshouse's roof over the whole room: the ceiling opened to the sky, ribs of painted iron arching over
- * it and purlins along them, so the weather and the light come through.
- */
-export const addGlazedRoof = (context: ChunkContext, rise: number = glasshouse.rise): void => {
-    const { mesh, size, ceilingHeight } = context;
-    const rect = { x0: 0.35, z0: 0.35, x1: size - 0.35, z1: size - 0.35 };
-    context.ceilingHoles.push(rect);
-    context.glazed = true;
-    // The sky's light over the whole floor from four places, rather than a lamp to every pane.
-    context.addNaturalLight(rect, 3 + size * 1.2);
-    for (const x of [size / 4, (size * 3) / 4])
-        for (const z of [size / 4, (size * 3) / 4])
-            context.addLight([x, ceilingHeight - 0.5, z], {
-                color: 0xffe2c0,
-                candela: 30,
-                behavior: { kind: 'steady' },
-            });
-    const height = (x: number) => ceilingHeight + rise * Math.sin((Math.PI * (x - rect.x0)) / (rect.x1 - rect.x0));
-    const segments = 10;
-    const xs = Array.from({ length: segments + 1 }, (_, index) => rect.x0 + ((rect.x1 - rect.x0) * index) / segments);
-    const ribs = Math.round((rect.z1 - rect.z0) / glasshouse.rib);
-    const zs = Array.from({ length: ribs + 1 }, (_, index) => rect.z0 + ((rect.z1 - rect.z0) * index) / ribs);
-    for (const z of zs) {
-        for (let index = 0; index < segments; index++)
-            mesh.tube(
-                glasshouse.paint,
-                [xs[index], height(xs[index]), z],
-                [xs[index + 1], height(xs[index + 1]), z],
-                0.08,
-                4,
-            );
-        mesh.tube(glasshouse.paint, [rect.x0, ceilingHeight, z], [rect.x1, ceilingHeight, z], 0.035, 3);
-        for (let index = 2; index < segments; index += 2)
-            mesh.tube(glasshouse.paint, [xs[index], ceilingHeight, z], [xs[index], height(xs[index]), z], 0.025, 3);
-    }
-    for (let index = 0; index <= segments; index++)
-        mesh.tube(
-            glasshouse.paint,
-            [xs[index], height(xs[index]), rect.z0],
-            [xs[index], height(xs[index]), rect.z1],
-            0.04,
-            3,
-        );
-    // The glazing bars, fine between the ribs.
-    for (let bar = 0; bar < ribs * 4; bar++) {
-        const z = rect.z0 + ((rect.z1 - rect.z0) * (bar + 0.5)) / (ribs * 4);
-        for (let index = 0; index < segments; index += 1)
-            mesh.tube('frame', [xs[index], height(xs[index]), z], [xs[index + 1], height(xs[index + 1]), z], 0.016, 3);
-    }
 };
 
 export type CoasterOptions = {

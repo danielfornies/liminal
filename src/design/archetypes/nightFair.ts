@@ -2,13 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulbTruss, addCanvasRoof, addFlatBracing, canvases } from '../../construction/elements/fairStructures';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addBannerLine, addMarqueeGate, addPaintedFace, addWaltzer } from '../../construction/props/carnivalProps';
-import {
-    addCircusTent,
-    addFestoon,
-    addPopcornCart,
-    addTicketBooth,
-    fairStripes,
-} from '../../construction/props/fairProps';
+import { addCircusTent, fairStripes } from '../../construction/props/fairProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -18,31 +12,31 @@ import { moodOf } from '../moods';
 import type { Archetype } from './archetype';
 import {
     bigWheel,
+    boothAtCorner,
+    boothFacing,
     carouselSquare,
     centrePiece,
     chairSwing,
     dodgems,
     type FairStyle,
     faceTheHub,
-    festoonPole,
+    fairPaint,
+    festoonLane,
+    festoonRing,
     ghostTrain,
-    glyphBoard,
     hauntedHouse,
     helterSkelter,
-    laneOf,
+    layStallLane,
     lightsOf,
-    litter,
     midway,
     mirrorHall,
-    seating,
     sideshowAlley,
-    stallRow,
-    stringFestoons,
+    stallRows,
+    stallSlots,
     teaCups,
 } from './fair';
 import { layPark, plantPark, railOffRide } from './fairPark';
 import { bigTop, coasterYard, darkRide, greatWheel, helterClimb, mirrorMaze } from './fairWonders';
-import { axisFrame, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 /** Moods in which the fair at night burns old warm bulbs, a carnival out of an old film. Elsewhere it runs in neon. */
 const carnivalMoods: readonly Mood[] = ['eerie', 'creepy', 'menacing', 'melancholy'];
@@ -135,28 +129,6 @@ const underTheRoof = (archetype: Archetype): Archetype => ({
     },
 });
 
-/** Festoons strung between `count` poles set about the room at random, lit as the fair has it. */
-const scatteredFestoons = (context: ChunkContext, style: FairStyle, count: number): void => {
-    const { random, size } = context;
-    const paint = random.pick(style.stripes)[0];
-    const poles: (Vec3 | undefined)[] = [];
-    for (let pole = count; pole > 0; pole--)
-        poles.push(festoonPole(context, [random.range(2, size - 2), random.range(2, size - 2)], 3.8, paint));
-    stringFestoons(context, style, poles);
-};
-
-/** A ticket booth on a free spot, turned to face `hub`, if the ground there is free. */
-const boothFacing = (context: ChunkContext, style: FairStyle, position: Vec2, hub: Vec2): void => {
-    if (!context.placement.claim(rectAround(position, 0.95))) return;
-
-    addTicketBooth(
-        context,
-        { position, turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]) },
-        context.random.pick(style.stripes),
-        lightsOf(context, style),
-    );
-};
-
 /**
  * The way in: a marquee gate over the lane, its pillars capped with black balls and its glyphs studded with
  * bulbs, booths either side of it and stalls down the lane beyond, festoons strung from the gate to poles
@@ -167,38 +139,29 @@ const carnivalGate = (style: FairStyle): Archetype => ({
     label: 'Carnival gate',
     weight: 1.4,
     build: (context) => {
-        const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const lane = size / 2 + random.range(-0.8, 0.8);
-        const hub = frame.point(size / 2, lane);
-        const span = random.range(3.6, 4.4);
+        const { random } = context;
+        const lane = layStallLane(context);
+        const { frame } = lane;
+        const span = random.range(3.6, 4.2);
         const reach = span / 2 + 0.45;
-        // The pillars stand before the trails are laid, to one side of where the trails meet.
-        const along = size / 2 + random.pick([-2.5, 2.5]);
-        const pillars = [frame.point(along, lane - reach), frame.point(along, lane + reach)];
-        for (const pillar of pillars) context.placement.reserve(rectAround(pillar, 0.6));
-        const park = layPark(context, hub);
-        context.placement.reserve(frame.rect([0, size], [lane - 1.6, lane + 1.6]));
-        context.flatten(frame.rect([0, size], [lane - 4.6, lane + 4.6]));
-        addMarqueeGate(context, { position: frame.point(along, lane), turns: frame.facingAlong(1) }, span, {
-            stripe: random.pick(style.stripes),
+        const along = random.pick([stallSlots[1], stallSlots[3]]);
+        for (const side of [-1, 1])
+            context.placement.reserve(rectAround(frame.point(along, lane.lane + side * reach), 0.6));
+        addMarqueeGate(context, { position: frame.point(along, lane.lane), turns: frame.facingAlong(1) }, span, {
+            stripe: fairPaint(context, style.stripes),
             lights: lightsOf(context, style),
         });
         for (const side of [-1, 1])
             boothFacing(
                 context,
                 style,
-                frame.point(along + random.pick([-1.6, 1.6]), lane + side * (reach + 1.4)),
-                hub,
+                frame.point(along, lane.lane + side * (reach + 1.6)),
+                frame.point(along, lane.lane),
+                'dark',
             );
-        for (const sign of [-1, 1] as const) stallRow(context, style, frame, lane + sign * 3.35, sign > 0 ? -1 : 1);
-        const paint = random.pick(style.stripes)[0];
-        const poles: (Vec3 | undefined)[] = [];
-        for (let along = 2; along < size - 1; along += random.range(3.6, 4.6))
-            poles.push(festoonPole(context, frame.point(along, lane + (poles.length % 2 ? 1.8 : -1.8)), 4.2, paint));
-        stringFestoons(context, style, poles);
-        litter(context, random.integer(1, 4));
-        plantPark(context, park, { lanes: [laneOf(frame, size, lane)], spurs: 0 });
+        stallRows(context, style, lane);
+        festoonLane(context, style, lane, 4.2);
+        plantPark(context, lane.park, { lanes: lane.ways });
     },
 });
 
@@ -212,7 +175,7 @@ const funHouse = (style: FairStyle): Archetype => ({
     weight: 1.2,
     build: (context) => {
         const { size, random } = context;
-        const stripe = random.pick(style.stripes);
+        const stripe = fairPaint(context, style.stripes);
         const { hub, park } = centrePiece(context, { width: 7.6, front: 1.2, back: 3.6 }, (placement) =>
             addPaintedFace(context, placement, { stripe, lights: lightsOf(context, style) }),
         );
@@ -220,17 +183,15 @@ const funHouse = (style: FairStyle): Archetype => ({
         faceTheHub(context, hub, { width: length + 0.4, front: 0.4, back: 0.4 }, (placement) =>
             addBannerLine(context, placement, length, lightsOf(context, style)),
         );
-        glyphBoard(context, style, hub, 0.5);
-        scatteredFestoons(context, style, random.integer(2, 4));
-        boothFacing(context, style, [random.range(2, size - 2), random.range(2, size - 2)], hub);
-        litter(context, random.integer(1, 4));
+        festoonRing(context, style, [size / 2, size / 2], { radius: 6.9, height: 3.8 });
+        boothAtCorner(context, style, hub);
         plantPark(context, park);
     },
 });
 
 /**
  * A freak show: a big top with its door flap open on the dark, a line of banners painted with the ones
- * inside (too tall, too many eyes, two heads), a booth to pay at and a popcorn cart.
+ * inside (too tall, too many eyes, two heads), and a booth to pay at.
  */
 const freakShow = (style: FairStyle): Archetype => ({
     zone: style.zone,
@@ -252,16 +213,8 @@ const freakShow = (style: FairStyle): Archetype => ({
                 addBannerLine(context, placement, length, lightsOf(context, style)),
             );
         }
-        boothFacing(context, style, [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)], hub);
-        const cart: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-        if (context.placement.claim(rectAround(cart, 1.1, 0.9)))
-            addPopcornCart(
-                context,
-                { position: cart, turns: randomTurns(random) },
-                { stripe: random.pick(style.stripes), lights: lightsOf(context, style) },
-            );
-        scatteredFestoons(context, style, random.integer(2, 4));
-        litter(context, random.integer(1, 4));
+        festoonRing(context, style, [size / 2, size / 2], { radius: 6.9, height: 3.8 });
+        boothAtCorner(context, style, hub);
         plantPark(context, park);
     },
 });
@@ -280,33 +233,14 @@ const waltzer = (style: FairStyle): Archetype => ({
         const radius = random.range(4, 4.6);
         context.flatten(rectAround(centre, radius + 1.5));
         context.placement.reserve(rectAround(centre, radius + 0.7));
-        addWaltzer(context, centre, radius, { stripe: random.pick(style.stripes), lights: lightsOf(context, style) });
+        addWaltzer(context, centre, radius, {
+            stripe: fairPaint(context, style.stripes),
+            lights: lightsOf(context, style),
+        });
         const park = layPark(context, centre, { plaza: radius + 1.5 });
         railOffRide(context, park, radius + 1.1);
-        boothFacing(context, style, [random.range(2, size - 2), random.range(2, size - 2)], centre);
-        glyphBoard(context, style, centre, 0.5);
-        const tie: Vec3 = [centre[0], 3.4 + context.groundHeight(centre), centre[1]];
-        for (let pole = random.integer(2, 4); pole > 0; pole--) {
-            const angle = random.range(0, Math.PI * 2);
-            const reach = random.range(6.4, 7.2);
-            const top = festoonPole(
-                context,
-                [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach],
-                3.6,
-                random.pick(style.stripes)[1],
-            );
-            if (top)
-                addFestoon(
-                    context,
-                    top,
-                    [tie[0] + Math.cos(angle) * 2, tie[1], tie[2] + Math.sin(angle) * 2],
-                    0.4,
-                    lightsOf(context, style),
-                );
-        }
-        for (let each = random.integer(1, 3); each > 0; each--)
-            seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
-        litter(context, random.integer(1, 3));
+        festoonRing(context, style, centre, { radius: 7, height: 3.6 });
+        boothAtCorner(context, style, centre);
         plantPark(context, park);
     },
 });

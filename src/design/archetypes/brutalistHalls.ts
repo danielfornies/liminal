@@ -19,21 +19,18 @@ import {
     addTrough,
 } from '../../construction/props/hallProps';
 import { addLectern } from '../../construction/props/salonProps';
-import { addMonolith } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
-import { addArtwork, linePlinths } from '../artworks';
+import { linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
-import { addRibs, dimLights } from './brutalistKit';
+import { addRibs, dimLights, leftBehind } from './brutalistKit';
 import { lowerCeiling } from './cityRecipes';
-import { addTier, alongSolidWalls, maybeDaylight, scatter } from './grandKit';
+import { addTier, alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
 import { type Face, rectFaces } from './megastructureFacades';
 import { addWallFlights, cornersOf, guardRim } from './megastructureParts';
-import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides } from './recipes';
+import { axisFrame, gridCenters, preferredAxis, solidSides, twinsIn } from './recipes';
 
 /**
  * A lecture theatre as a university built one in concrete: seven rows of tip-up seats on a rake of steps,
@@ -108,7 +105,7 @@ const brutalistLectureTheatre: Archetype = {
             material: 'boardConcrete',
         });
         dimLights(context, 4, 0.3);
-        scatter(context, random.integer(0, 1), [0.4, 0.4], (placement) => addAshStand(context, placement));
+        rankOf(context, random.integer(0, 1), [0.4, 0.4], (placement) => addAshStand(context, placement));
     },
 };
 
@@ -212,8 +209,8 @@ const councilChamber: Archetype = {
 
 /**
  * A concourse whose walls are clerestory, a band of glass under the roof on every side: nothing in it but
- * long benches, troughs of planting, a noticeboard and one monument, and the light coming down evenly on
- * the floor from nowhere. The lamps are mostly off.
+ * long benches in a line and troughs of planting along the walls, and the light coming down evenly on the floor from
+ * nowhere. The lamps are mostly off.
  */
 const clerestoryConcourse: Archetype = {
     zone: 'brutalist',
@@ -223,15 +220,11 @@ const clerestoryConcourse: Archetype = {
         const { random } = context;
         const glass = random.pick(['backlitMilk', 'backlitReeded', 'backlitPanes', 'backlitGlassBlock'] as const);
         maybeDaylight(context, 1, { walls: 4, glass, layout: 'clerestory', frame: 'concrete', strength: 1.3 });
-        alongSolidWalls(context, 4.4, [3, 1], (position, turns) => {
-            const roll = random.next();
-            if (roll < 0.4) addTrough(context, { position, turns }, 3);
-            else if (roll < 0.7) addCastBench(context, { position, turns }, random.pick([2, 2.4, 3]));
-        });
-        scatter(context, random.integer(2, 5), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
-        scatter(context, random.integer(0, 1), [0.9, 0.1], (placement) => addNoticeBoard(context, placement));
-        if (random.chance(0.5))
-            addArtwork(context, random, random.chance(0.4) ? 'colossal' : 'large', { clearance: 1.2 });
+        const alike = twinsIn(context);
+        alongSolidWalls(context, 4.4, [3, 1], (position, turns) =>
+            alike(() => addTrough(context, { position, turns }, 3)),
+        );
+        rankOf(context, random.integer(2, 5), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
         dimLights(context, 5.4, 0.5);
     },
 };
@@ -259,11 +252,12 @@ const exhibitionHall: Archetype = {
                     mullionSpacing: 2.5,
                     shaftHeight: 2,
                 });
+        const alike = twinsIn(context);
         for (const along of gridCenters(size, 3.2))
             for (const by of [4.5, size - 4.5]) {
                 const position = frame.point(along, by);
-                if (random.chance(0.8) && context.placement.claim(rectAround(position, 0.8)))
-                    addShowcase(context, { position, turns: random.pick([0, 1, 2, 3]) });
+                if (context.placement.claim(rectAround(position, 0.8)))
+                    alike(() => addShowcase(context, { position, turns: frame.facingAcross(1) }));
             }
         linePlinths(context, random, random.integer(1, 3), 'small');
         dimLights(context, 5.4, 0.45);
@@ -303,8 +297,8 @@ const waffleHall: Archetype = {
                 frame: 'metalDark',
                 strength: 0.9,
             });
-        scatter(context, random.integer(1, 3), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
-        leftBehind(context, random.integer(1, 3));
+        rankOf(context, random.integer(1, 3), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
+        leftBehind(context);
     },
 };
 
@@ -327,48 +321,16 @@ const brutalistLightWell: Archetype = {
                     addTrough(context, { position, turns: sign > 0 ? 2 : 0 }, 3);
             }
         }
-        scatter(
+        rankOf(
             context,
             random.integer(2, 4),
             [0.4, 0.4],
             (placement) => addPlant(context, placement, random.range(1.3, 1.9)),
             0.6,
         );
-        scatter(context, random.integer(1, 3), [1.2, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.7);
+        rankOf(context, random.integer(1, 3), [1.2, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.7);
         addPlant(context, { position: [middle, middle], turns: 0 }, random.range(1.4, 1.9));
-        leftBehind(context, random.integer(0, 2));
-    },
-};
-
-/**
- * A field of monoliths: black slabs standing in a grid on the bare floor, no two the same height, a few
- * of them gone soft at the top as if the stone were still setting.
- */
-const monolithField: Archetype = {
-    zone: 'brutalist',
-    label: 'Monolith field',
-    weight: 0.8,
-    build: (context) => {
-        const { random, size } = context;
-        for (const x of gridCenters(size, 4))
-            for (const z of gridCenters(size, 4)) {
-                if (random.chance(0.3)) continue;
-
-                const position: Vec2 = [x + random.range(-0.4, 0.4), z + random.range(-0.4, 0.4)];
-                if (!context.placement.claim(rectAround(position, 1.0))) continue;
-
-                addMonolith(
-                    context,
-                    {
-                        position,
-                        turns: randomTurns(random),
-                        decay: random.chance(0.35) ? randomPropDecay(random) : 'whole',
-                    },
-                    random.range(2.4, 6),
-                    random.pick(['obsidian', 'basalt', 'hallBushDark'] as const),
-                );
-            }
-        dimLights(context, 5.4, 0.6);
+        leftBehind(context);
     },
 };
 
@@ -470,6 +432,5 @@ export const brutalistHallArchetypes = {
     exhibitionHall,
     waffleHall,
     brutalistLightWell,
-    monolithField,
     bridgeShaft,
 } satisfies Record<string, Archetype>;

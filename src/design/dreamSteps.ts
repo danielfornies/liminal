@@ -3,6 +3,7 @@ import { type ZoneId, zoneIds } from '../types/world';
 import { type ArchetypeId, archetypes } from './archetypes';
 import { homeFamily } from './journey';
 import type { DreamStep } from './presets';
+import { laneChutes, openSkies } from './skyLanes';
 import { regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
 
@@ -26,10 +27,21 @@ export const stepZones: readonly ZoneId[] = zoneIds
             shareOfFamily(b) - shareOfFamily(a),
     );
 
-/** The rooms a step in a place may ask for: every archetype of the zone but the exit, the commonest first. */
+const besideLanes: readonly ArchetypeId[] = [...Object.values(openSkies), ...Object.values(laneChutes)];
+
+/**
+ * The rooms a step in a place may ask for, the commonest first: every archetype of the zone but the exit and the rooms
+ * that need the sea outside, or are only laid beside a lane over the clouds.
+ */
 export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
     typedKeys(archetypes)
-        .filter((id) => archetypes[id].zone === zone && id !== 'exitDoor')
+        .filter(
+            (id) =>
+                archetypes[id].zone === zone &&
+                id !== 'exitDoor' &&
+                !archetypes[id].seafront &&
+                !besideLanes.includes(id),
+        )
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 
 /** What the dreamer calls a step: its place, and the room it asks for, if any. */

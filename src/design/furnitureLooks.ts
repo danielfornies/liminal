@@ -152,6 +152,7 @@ const furniture = {
         chair: { rustic: 1, stacking: 1 },
     },
     fairHall: { ...rustic, bench: { park: 2, slats: 1 }, woods: ['teak'], chair: { stacking: 2, rustic: 1 } },
+    japaneseGarden: { ...rustic, bench: { slab: 2, slats: 1 }, woods: ['pavilionTimber', 'teak'] },
     winterGarden: {
         ...rustic,
         bench: { park: 2, slats: 1 },

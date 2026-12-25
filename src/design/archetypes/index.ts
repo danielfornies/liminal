@@ -37,6 +37,7 @@ import { brutalistArchetypes } from './brutalist';
 import { buriedChurchArchetypes } from './buriedChurch';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { canyonWayArchetypes } from './canyonWays';
 import { carTowerArchetypes } from './carTower';
 import { catacombsArchetypes } from './catacombs';
 import { cathedralArchetypes } from './cathedral';
@@ -84,6 +85,7 @@ import { grandStepArchetypes } from './grandSteps';
 import { greatHarpArchetypes } from './greatHarp';
 import { greatPendulumArchetypes } from './greatPendulum';
 import { greatScalesArchetypes } from './greatScales';
+import { hallRideArchetypes } from './hallRides';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
@@ -94,6 +96,7 @@ import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
 import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
+import { japaneseGardenArchetypes } from './japaneseGarden';
 import { kiteMeadowArchetypes } from './kiteMeadow';
 import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
@@ -118,6 +121,7 @@ import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
+import { parkingSetArchetypes } from './parkingSets';
 import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
 import { poisedStonesArchetypes } from './poisedStones';
@@ -128,10 +132,12 @@ import { schoolArchetypes } from './school';
 import { schoolHallArchetypes } from './schoolHalls';
 import { schoolLectureArchetypes } from './schoolLectures';
 import { schoolPlanetariumArchetypes } from './schoolPlanetarium';
+import { schoolSetArchetypes } from './schoolSets';
 import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
 import { seaDeepArchetypes } from './seaDeep';
+import { seafrontArchetypes } from './seafrontRooms';
 import { seaRoomArchetypes } from './seaRooms';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
@@ -140,6 +146,7 @@ import { skySwingsArchetypes } from './skySwings';
 import { skywayArchetypes } from './skyway';
 import { sleepingGiantArchetypes } from './sleepingGiant';
 import { spaArchetypes } from './spa';
+import { spaBathArchetypes } from './spaBaths';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
@@ -182,7 +189,8 @@ const raiseWoods = (context: ChunkContext, { relief = 1 }: Archetype): Crags | u
  * leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
  * nature grow into it (see {@link overgrowRoom}). A turned hall gets its crowd in place of everything from the
- * dais on (see {@link standTurnedCrowd}).
+ * dais on (see {@link standTurnedCrowd}). A room with its front on the sea gets only what was left on its furniture, so
+ * nothing stands between it and the view.
  */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
@@ -204,6 +212,10 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                         standTurnedCrowd(context);
                         return;
                     }
+                    if (archetype.seafront) {
+                        context.underLining(() => leaveThingsBehind(context));
+                        return;
+                    }
                     context.underLining(() => {
                         raiseDais(context);
                         dressRoom(context);
@@ -223,6 +235,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
  */
 export const archetypes = dressed({
     ...spaArchetypes,
+    ...spaBathArchetypes,
     ...spaSuiteArchetypes,
     ...serviceArchetypes,
     ...fanShaftArchetypes,
@@ -288,6 +301,7 @@ export const archetypes = dressed({
     ...parkingArchetypes,
     ...carTowerArchetypes,
     ...parkingLevelArchetypes,
+    ...parkingSetArchetypes,
     ...arcadeArchetypes,
     ...pinballArchetypes,
     ...streetArchetypes,
@@ -315,6 +329,7 @@ export const archetypes = dressed({
     ...worksRoomArchetypes,
     ...gasworksArchetypes,
     ...canyonArchetypes,
+    ...canyonWayArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
     ...stackedShowroomArchetypes,
@@ -323,7 +338,9 @@ export const archetypes = dressed({
     ...nightFairArchetypes,
     ...fairHallArchetypes,
     ...fairWonderArchetypes,
+    ...hallRideArchetypes,
     ...winterGardenArchetypes,
+    ...japaneseGardenArchetypes,
     ...poolroomArchetypes,
     ...divingWellArchetypes,
     ...surrealArchetypes,
@@ -349,6 +366,7 @@ export const archetypes = dressed({
     ...schoolLectureArchetypes,
     ...schoolPlanetariumArchetypes,
     ...schoolStairArchetypes,
+    ...schoolSetArchetypes,
     ...schoolStudyArchetypes,
     ...galleryArchetypes,
     ...galleryFrameArchetypes,
@@ -364,6 +382,7 @@ export const archetypes = dressed({
     ...seaBedArchetypes,
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
+    ...seafrontArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -445,8 +464,12 @@ export const climbsIn = (id: ArchetypeId, zone: ZoneId): boolean =>
 export const descenderWeights = (zone: ZoneId): ({ id: ArchetypeId } & Descender)[] =>
     ownArchetypes(zone).flatMap((id) => {
         const { descender } = archetypes[id];
-        return descender ? [{ id, ...descender }] : [];
+        return descender?.weight ? [{ id, ...descender }] : [];
     });
+
+/** The rooms of `zone` with their front on the sea, for where it meets a beach. */
+export const seafrontRooms = (zone: ZoneId): ArchetypeId[] =>
+    ownArchetypes(zone).filter((id) => archetypes[id].seafront === true);
 
 /** The odds of a hall climbed by one wide flight, in the places built on a grand scale. */
 const grandFlight = { grandFlight: 1.6 };

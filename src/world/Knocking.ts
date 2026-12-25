@@ -6,15 +6,19 @@ import type { Dreamer, KnockAnswer } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 
 /** What may lie behind a door that knocks. */
-export type Behind = 'deadEnd' | 'fear' | 'way';
+export type Behind = 'deadEnd' | 'fear' | 'way' | 'home';
+
+/** Whether the dream remembers how a door with this behind it was answered. */
+const isRemembered = (behind: Behind): boolean => behind === 'deadEnd' || behind === 'fear';
 
 /** What the knocking acts through and asks of the world. */
 export type KnockingHooks = {
     /** A knock on `door`, `level` times as loud as the bedroom's before its distance. */
     knock: (door: Door, level: number) => void;
     /**
-     * What lies behind a door: a dead end, whose door may knock, a fear returned, whose doors always knock, or only
-     * more of the way; undefined where nobody ever knocks.
+     * What lies behind a door: a dead end, whose door may knock, a fear returned, whose doors always knock, only
+     * more of the way, or the dream, behind the front door of the player's home (`home`), which knocks until it is
+     * opened; undefined where nobody ever knocks.
      */
     behind: (door: Door) => Behind | undefined;
     /** How open a door stands, from 0 (shut) to 1. */
@@ -85,9 +89,10 @@ export class KnockingDoors {
             knocking.untilNext -= deltaSeconds;
             if (knocking.untilNext > 0) continue;
 
-            this.hooks.knock(knocking.door, knockConfig.level[knocking.insistence]);
+            const isHome = knocking.behind === 'home';
+            this.hooks.knock(knocking.door, isHome ? knockConfig.home.level : knockConfig.level[knocking.insistence]);
             knocking.heard = true;
-            knocking.untilNext = between(knockConfig.between[knocking.insistence]);
+            knocking.untilNext = between(isHome ? knockConfig.home.between : knockConfig.between[knocking.insistence]);
         }
     }
 
@@ -132,16 +137,16 @@ export class KnockingDoors {
             return false;
         }
         this.answer(door.key, 'opened');
-        return knocking.behind !== 'way';
+        return isRemembered(knocking.behind);
     }
 
     /**
      * Decides, once, as the dreamer first comes in earshot, whether a door knocks: a dead end's now and then,
-     * a fear's returned always, but never one already standing open.
+     * a fear's returned and the home's always, but never one already standing open.
      */
-    private meet(door: Door, insistence: number, behind: 'deadEnd' | 'fear'): void {
+    private meet(door: Door, insistence: number, behind: Exclude<Behind, 'way'>): void {
         const knocks =
-            this.hooks.openness(door) === 0 && (behind === 'fear' || knocksAt(this.seed, door.key, insistence));
+            this.hooks.openness(door) === 0 && (behind !== 'deadEnd' || knocksAt(this.seed, door.key, insistence));
         if (knocks) this.begin(door, insistence, behind);
         else this.met.set(door.key, 'quiet');
     }
@@ -172,7 +177,7 @@ export class KnockingDoors {
 
     private answer(key: string, answer: KnockAnswer): void {
         const knocking = this.met.get(key);
-        if (knocking !== undefined && knocking !== 'quiet' && knocking.behind !== 'way')
+        if (knocking !== undefined && knocking !== 'quiet' && isRemembered(knocking.behind))
             this.dreamer.knocks.push({ door: key, answer });
         this.met.set(key, 'quiet');
     }

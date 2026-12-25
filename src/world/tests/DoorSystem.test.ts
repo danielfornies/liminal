@@ -2,13 +2,14 @@ import { Object3D } from 'three';
 import { ChunkContext } from '../../construction/ChunkContext';
 import { buildShell } from '../../construction/shell';
 import { archetypes } from '../../design/archetypes';
+import { doorManners } from '../../design/doorManners';
 import { doorConfig, planDoor } from '../../design/doors';
 import { leafPose, leafSegment } from '../../shared/doorMath';
 import type { Door, DoorMotion } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../chunkKeys';
-import { DoorSystem, type LeafParts, rayToUpright } from '../DoorSystem';
+import { type DoorEvent, DoorSystem, type LeafParts, rayToUpright } from '../DoorSystem';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -161,7 +162,7 @@ describe('DoorSystem', () => {
         system.toggle(shut);
         run(system, [shut], 2);
         expect(system.openness(shut)).toBe(0);
-        expect(events).toEqual(['close', 'shut']);
+        expect(events).toEqual(['close', 'closing', 'shut']);
         expect(new DoorSystem({ test: 1 }).openness(shut)).toBe(1);
     });
 
@@ -269,6 +270,35 @@ describe('DoorSystem', () => {
         expect(blocked).toBeLessThan(1);
         run(system, [shut], 3, { position: [3, 8], radius: 0.3, feet: 0 });
         expect(system.openness(shut)).toBe(1);
+    });
+
+    test('tells how long its leaf has to go as it sets off, waits for someone in its way, and comes to rest', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        const events: DoorEvent[] = [];
+        system.onEvent = (event) => events.push(event);
+        system.toggle(shut);
+        run(system, [shut], 3, { position: [0.6, 5.5], radius: 0.3, feet: 0 });
+        expect(events.map(({ kind }) => kind)).toEqual(['open', 'unlatch', 'opening', 'held']);
+        run(system, [shut], 3);
+        expect(events.map(({ kind }) => kind).slice(4)).toEqual(['opening', 'opened']);
+        const [first, resumed] = events.flatMap((event) => (event.kind === 'opening' ? [event.seconds] : []));
+        expect(first).toBeCloseTo(doorManners.panel.seconds[0], 1);
+        expect(resumed).toBeLessThan(first);
+    });
+
+    test('a door turned back halfway shuts from where it had got to', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        system.toggle(shut);
+        run(system, [shut], 0.7);
+        const before = system.openness(shut);
+        expect(before).toBeGreaterThan(0);
+        system.toggle(shut);
+        run(system, [shut], 0.05);
+        expect(Math.abs(system.openness(shut) - before)).toBeLessThan(0.1);
+        run(system, [shut], 2);
+        expect(system.openness(shut)).toBe(0);
     });
 
     test('is aimed at through its leaf or its doorway, within reach', () => {
@@ -428,7 +458,8 @@ describe('doors in the world', () => {
                 const [a, b] = chunksOfEdge(key);
                 const doors = [a, b].map((chunk) => build(chunk).hungDoors.filter((each) => each.key === key));
                 expect(doors[0].length + doors[1].length).toBeLessThanOrEqual(1);
-                const plan = planDoor(seed, key, layout.chunk(a).zone, layout.chunk(b).zone);
+                const { opensInto } = layout.edgesOf(coordinates)[side];
+                const plan = planDoor(seed, key, layout.chunk(a).zone, layout.chunk(b).zone, opensInto);
                 const found = doors.flat()[0];
                 if (!found) continue;
 

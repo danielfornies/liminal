@@ -84,8 +84,8 @@ const keepFromTheDream = (context: ChunkContext): void => {
 /**
  * The player's bedroom, where every game starts: the same room in every world, as it was when they fell
  * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
- * the morning, a desk, a wardrobe, a few shelves of books, slippers waiting by the bed, and a shut door.
- * Out through that door lies the world; the way out of it is the way to wake.
+ * the night, a desk, a wardrobe, a few shelves of books, slippers waiting by the bed, and a shut door.
+ * Out through that door lies the rest of the house; the way back to it is the way to wake.
  *
  * Built in the `realBedroom` zone, it is the same room as it really is, found on coming home through the
  * exit: broad daylight through the window, the lamp switched off, and the clock ticking, and something the
@@ -116,7 +116,7 @@ const bedroom: Archetype = {
         );
         const real = context.info.record.zone === 'realBedroom';
         const { window } = bedroomConfig;
-        addSkyWindow(context, window.side, [...window.span], [...window.heights]);
+        addSkyWindow(context, window.side, [...window.span], [...window.heights], real ? 'day' : 'night');
         if (real) {
             context.addLight([0.9, 1.6, 2.15], { color: 0xfff1dc, candela: 12, behavior: steadyLight });
             context.addDaylight(rectOf(0.3, 0.3, room.x1 - 0.2, room.z1 - 0.2), ceilingHeight);

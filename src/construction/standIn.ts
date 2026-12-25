@@ -10,7 +10,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawBorderOutline } from './elements/landBorders';
-import { plantOutline, plantSteps } from './elements/plantFacades';
+import { plantOutline, plantSteps, spires } from './elements/plantFacades';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -124,13 +124,22 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
             wallFaceNormal(side),
         );
     const width = size / plantOutline.steps;
-    const { chimney: tall } = plantOutline;
-    for (const [step, { height, chimney }] of plantSteps(info.worldSeed, world(0), world(size)).entries()) {
+    const { chimney: tall, spire: great } = plantOutline;
+    for (const [step, { height, chimney, spire }] of plantSteps(info.worldSeed, world(0), world(size)).entries()) {
         const from = step * width;
         face(step % 2 ? 'worksPlate' : 'worksConcrete', [from, from + width], [wall - 1, Math.max(wall, height)]);
         const middle = from + width / 2;
-        if (chimney)
-            face('worksBrick', [middle - tall.width / 2, middle + tall.width / 2], [height, height + tall.height]);
+        const stack = (at: number, wide: number, top: number): void =>
+            face('worksBrick', [at - wide / 2, at + wide / 2], [height, top]);
+        if (spire) {
+            stack(middle, great.width, spires.nave[0]);
+            for (const [index, top] of [spires.aisle[0], spires.porch[1], spires.aisle[1], spires.porch[0]].entries())
+                stack(
+                    middle + (index < 2 ? -1 : 1) * (1 + (index % 2)) * 0.95,
+                    great.beside,
+                    Math.max(top, height + 3),
+                );
+        } else if (chimney) stack(middle, tall.width, height + tall.height);
     }
 };
 

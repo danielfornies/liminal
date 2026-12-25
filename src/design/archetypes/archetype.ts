@@ -68,6 +68,11 @@ export type Archetype = {
      */
     offshore?: Partial<Record<SeaProfile, readonly [number, number]>>;
     shores?: readonly ShoreStyle[];
+    /**
+     * True for a room with its front on the sea, a wall of glass it raises itself (`seafrontKit.ts`). It comes up only
+     * where its zone's rooms meet a beach (`WorldLayout.seafrontRoom`), so its `weight` is 0.
+     */
+    seafront?: true;
     /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
     worksWalls?: true;
     /**

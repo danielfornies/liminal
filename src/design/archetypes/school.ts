@@ -4,27 +4,20 @@ import { addNoticeBoard } from '../../construction/props/hallProps';
 import { addRadiator } from '../../construction/props/homeFurniture';
 import { addLockerBank, addVendingMachine, addWaitingBench, addWasteBin } from '../../construction/props/officeProps';
 import {
-    addChildTable,
-    addClassroomBoard,
     addCoatPegs,
     addCubbies,
     addDisplayBoard,
     addDrinkingFountain,
     addFireExtinguisher,
-    addPlayRug,
-    addToyBlocks,
     addTrophyCabinet,
     addWallBoard,
 } from '../../construction/props/schoolProps';
-import { addEasel, addRockingHorse } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
-import { alongWall, axisFrame, ceilingLightGrid, claimAgainstRoomWall, claimFreeSpot, preferredAxis } from './recipes';
-import { claimClear, hangOnWall } from './schoolKit';
+import { maybeDaylight } from './grandKit';
+import { axisFrame, preferredAxis } from './recipes';
 import { type CorridorWall, keepCorridorsClear, onCorridorWall, planSchool } from './schoolPlan';
 import { furnishClassroom, type SchoolEra, schoolEraOf } from './schoolRooms';
 
@@ -222,123 +215,4 @@ const classroomWing: Archetype = {
     },
 };
 
-/**
- * A main corridor with the school's stores and offices off it: banks of lockers down both walls, a bench or a
- * cork board between them, a drinking fountain, and at one end a trophy cabinet of cups nobody has won for years,
- * under tubes that hum and fail.
- */
-const lockerCorridor: Archetype = {
-    zone: 'school',
-    label: 'Locker corridor',
-    weight: 2,
-    takesStairs: false,
-    build: (context) => {
-        const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        for (const side of frame.acrossSides)
-            alongWall(context, side, 0.4, [1.6, 0.5], (position, turns) => {
-                const roll = random.next();
-                if (roll < 0.7) addLockerBank(context, { position, turns }, 4);
-                else if (roll < 0.85) addWaitingBench(context, { position, turns }, 3);
-            });
-        for (const side of frame.acrossSides)
-            for (let along = 2; along < size - 1.5; along += random.range(2.4, 4)) {
-                const hung = hangOnWall(context, side, along, 1.6, [1, 1.95]);
-                if (hung && random.chance(0.4)) addWallBoard(context, hung, 1.5);
-            }
-        const [cabinetSide, fountainSide] = random.chance(0.5)
-            ? [frame.startSide, frame.endSide]
-            : [frame.endSide, frame.startSide];
-        const cabinet = claimAgainstRoomWall(
-            context,
-            { x0: 0, z0: 0, x1: size, z1: size },
-            cabinetSide,
-            [1.4, 0.4],
-            0.2,
-        );
-        if (cabinet) addTrophyCabinet(context, cabinet);
-        const fountain = claimAgainstRoomWall(
-            context,
-            { x0: 0, z0: 0, x1: size, z1: size },
-            fountainSide,
-            [0.5, 0.45],
-            0.2,
-            1.4,
-        );
-        if (fountain) addDrinkingFountain(context, fountain);
-        ceilingLightGrid(context, {
-            kind: 'tube',
-            spacing: 4,
-            axis: frame.axis,
-            odds: { flickering: 0.12, dead: 0.2 },
-        });
-        scatter(context, random.integer(0, 2), [0.3, 0.3], (placement) => addToyBlocks(context, placement), 1);
-    },
-};
-
-/**
- * An infants' classroom: small tables in clusters, each ringed by tiny chairs in primary colours, a rug in one
- * corner with a rocking horse, blocks and a low shelf, coloured cubbies and coat pegs along a wall, an easel
- * with a painting of a house, and a board hung low.
- */
-const infantsClassroom: Archetype = {
-    zone: 'school',
-    label: "Infants' classroom",
-    weight: 1.2,
-    build: (context) => {
-        const { random, size } = context;
-        const daylit = maybeDaylight(context, 0.6, {
-            walls: 2,
-            glass: 'backlitPanes',
-            layout: 'ribbon',
-            frame: 'metalPaint',
-        });
-        const corner: Vec2 = [random.pick([3.6, size - 3.6]), random.pick([3.6, size - 3.6])];
-        const rug = rectAround(corner, 2.2, 1.9);
-        if (claimClear(context, rug)) {
-            addPlayRug(context, { position: corner, turns: 0 }, [3.2, 2.6]);
-            addRockingHorse(context, {
-                position: [corner[0] + 0.7, corner[1] - 0.3],
-                turns: random.pick([0, 1, 2, 3]),
-            });
-            addToyBlocks(context, { position: [corner[0] - 0.8, corner[1] + 0.3], turns: 0 });
-        }
-        for (const x of [4.4, 8, 11.6])
-            for (const z of [4.4, 8, 11.6]) {
-                const at: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-                if (!random.chance(0.8) || !claimClear(context, rectAround(at, 1.1))) continue;
-
-                addChildTable(context, { position: at, turns: random.pick([0, 1]) }, random.pick([4, 4, 6]));
-            }
-        alongSolidWalls(context, 0.2, [1.8, 0.4], (position, turns, side) => {
-            if (!random.chance(0.35)) return;
-
-            addCubbies(context, { position, turns }, 5);
-            const hung = hangOnWall(
-                context,
-                side,
-                side === 'n' || side === 's' ? position[0] : position[1],
-                1.5,
-                [1, 1.3],
-            );
-            if (hung) addCoatPegs(context, hung, 5);
-        });
-        const easel = claimFreeSpot(context, random, [0.5, 0.6], { clearance: 0.5 });
-        if (easel) addEasel(context, { position: easel, turns: random.pick([0, 1, 2, 3]) }, 'house');
-        for (const side of sides) {
-            const board = hangOnWall(context, side, size / 2 + random.range(-2, 2), 2.4, [0.9, 1.95]);
-            if (board && random.chance(0.4)) {
-                addClassroomBoard(context, board, 2.4, 'white');
-                break;
-            }
-        }
-        ceilingLightGrid(context, {
-            kind: 'troffer',
-            spacing: 5.33,
-            axis: 'x',
-            odds: { flickering: 0.06, dead: daylit ? 0.4 : 0.1 },
-        });
-    },
-};
-
-export const schoolArchetypes = { classroomWing, lockerCorridor, infantsClassroom } satisfies Record<string, Archetype>;
+export const schoolArchetypes = { classroomWing } satisfies Record<string, Archetype>;

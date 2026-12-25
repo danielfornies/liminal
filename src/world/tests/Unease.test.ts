@@ -129,8 +129,8 @@ describe('uneaseConfig', () => {
         for (const mood of uneasy)
             expect(Object.values(uneaseConfig.kinds).some((kind) => kind.moods.includes(mood))).toBe(true);
         // The wolf and the goat come in any mood, to whoever has walked past them.
-        const { wolf, goat, ...drawn } = uneaseConfig.kinds;
-        expect([wolf.weight, goat.weight]).toEqual([0, 0]);
+        const { wolf, goat, wreck, ...drawn } = uneaseConfig.kinds;
+        expect([wolf.weight, goat.weight, wreck.weight]).toEqual([0, 0, 0]);
         for (const kind of Object.values(drawn)) expect(kind.moods.some((mood) => uneasy.includes(mood))).toBe(true);
     });
 });

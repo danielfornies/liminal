@@ -2,7 +2,7 @@ import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import { typedEntries } from '../shared/objects';
 import type { Beast } from '../types/chunk';
-import type { DoorDeed, DoorMotion, DoorStyle } from '../types/doors';
+import type { Door, DoorDeed } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
@@ -11,14 +11,15 @@ import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
 import { DeepVoices } from './deepVoices';
-import { type DoorPlacement, doorSound } from './doorSounds';
+import { DoorSounds } from './doorSounds';
 import { dragging } from './dragging';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
 import { MusicDirector } from './MusicDirector';
-import { PlayerSounds } from './playerSounds';
+import { type PlayerSounds, playerRecordings } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
+import { RecordedTakes } from './recordedTakes';
 import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     bearingOf,
@@ -225,6 +226,7 @@ export class AudioEngine {
     private lastTurn?: number;
     /** What sounds once from somewhere in the world, turned as the player turns while it lasts. */
     private passing?: PassingSounds;
+    private doors?: DoorSounds;
 
     /** Lets the quiet passage under the title card play on until `start`, following the music toggle. */
     playTitleMusic(music: TitleMusic): void {
@@ -282,7 +284,8 @@ export class AudioEngine {
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
         this.deep = new DeepVoices(context, noise, throughWater);
         this.wave = new FarWave(context, noise, this.output);
-        this.playerSounds = new PlayerSounds(context);
+        this.playerSounds = new RecordedTakes(context, 'player', playerRecordings);
+        this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
         musicHush.connect(this.master);
@@ -292,7 +295,7 @@ export class AudioEngine {
         const recorded = new RecordedSounds(context, noise, this.output, this.passing);
         this.recorded = recorded;
         const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
-        this.beasts = { wolf: beast('wolf'), goat: beast('goat') };
+        this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -449,12 +452,9 @@ export class AudioEngine {
         this.wading?.groan(1);
     }
 
-    /** A door at `at` being used. */
-    door(style: DoorStyle, motion: DoorMotion, kind: DoorDeed, at: DoorPlacement, seconds: number): void {
-        const { context, noise } = this;
-        if (!context || !noise) return;
-
-        doorSound(context, this.output, noise, { style, motion }, kind, at, seconds);
+    /** What a door does, heard `at` where it stands. */
+    door(door: Door, deed: DoorDeed, at: Heard): void {
+        this.doors?.hear(door, deed, at);
     }
 
     /**
@@ -527,9 +527,14 @@ export class AudioEngine {
             voice?.follow(heard?.kind === kind ? heard : undefined);
     }
 
-    /** A hoof of the goat that hunts coming down at `at`, `far` off from 0 near by to 1 rooms away. */
-    hoof(at: Heard, weight: number, far: number): void {
-        this.beasts?.goat.tread(at, weight, far);
+    /** A foot of a beast that hunts coming down at `at`, `far` off from 0 near by to 1 rooms away. */
+    tread(kind: Beast, at: Heard, weight: number, far: number): void {
+        this.beasts?.[kind].tread(at, weight, far);
+    }
+
+    /** What a beast that hunts drags after it, scraping over the ground at `at`, `far` off as in `tread`. */
+    scrape(kind: Beast, at: Heard, far: number): void {
+        this.beasts?.[kind].scrape(at, far);
     }
 
     /** The goat screaming, `far` off. */

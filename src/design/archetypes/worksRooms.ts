@@ -101,6 +101,7 @@ const podTowers: Archetype = {
                 context,
                 [random.range(2, size - 2), random.range(2, size - 2)],
                 [random.range(0.6, 1.6), random.range(0.5, 1.2)],
+                { material: 'oilSlick' },
             );
         addCableWeb(context, anchors, 60, { lowest: 3.4, material: 'cable' });
     },

@@ -29,7 +29,8 @@ import {
 } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
-import { beasts, dragConfig, huntConfig } from './design/huntingBeasts';
+import { beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
+import { knockConfig } from './design/knocking';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -116,13 +117,15 @@ import { Eyes } from './ui/Eyes';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
+import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
+import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
@@ -133,6 +136,7 @@ import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
+import { showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import {
     type AimedSeat,
@@ -170,7 +174,7 @@ import { WayFinder } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, homeSave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
@@ -221,32 +225,34 @@ export type AppHost = {
     /** The music under the title card, playing until the player enters; none for a pinned camera. */
     titleMusic?: TitleMusic;
     openWorld: (seed: number, dream: Dream) => void;
+    /** Opens a world read from a file, in place of any kept of the same seed and dream. */
+    openCopy: (world: WorldExport) => void;
 };
 
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
-/** A point of the bedroom's chunk, `[x, z]` there, in the world. */
-const inBedroom = ([x, z]: Vec2): Vec2 => [
-    bedroomConfig.chunk.x * worldConfig.chunkSize + x,
-    bedroomConfig.chunk.z * worldConfig.chunkSize + z,
+/** The front door of the house at night, onto the dream. */
+const frontDoorKey = edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side);
+/** A point `[x, z]` of a chunk of the home, in the world. */
+const inChunk = (chunk: ChunkCoordinates, [x, z]: Vec2): Vec2 => [
+    chunk.x * worldConfig.chunkSize + x,
+    chunk.z * worldConfig.chunkSize + z,
 ];
-/** The middle of an opening in the bedroom's wall, in the world. */
-const middleOf = ({ side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
+/** The middle of an opening in the wall of a chunk of the home, in the world. */
+const middleOf = (chunk: ChunkCoordinates, { side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
     const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
-    return inBedroom([x, z]);
+    return inChunk(chunk, [x, z]);
 };
 /** The middle of the bedroom window: where the birds sing in the real bedroom. */
-const bedroomWindow = middleOf(bedroomConfig.window);
-/** The middle of the bedroom door: where the knock comes from that wakes the sleeper. */
-const bedroomDoor = middleOf(bedroomConfig.door);
+const bedroomWindow = middleOf(bedroomConfig.chunk, bedroomConfig.window);
+/** The middle of the bedroom door, and of the front door: where the knock may come from that wakes the sleeper. */
+const bedroomDoor = middleOf(bedroomConfig.chunk, bedroomConfig.door);
+const frontDoor = middleOf(bedroomConfig.house, bedroomConfig.frontDoor);
 /** The alarm clock on the nightstand, ticking in the real bedroom. */
-const bedroomClock = inBedroom(alarmClock);
+const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
-const houseWindowsInWorld: Vec2[] = houseWindows.map(([x, z]) => [
-    bedroomConfig.house.x * worldConfig.chunkSize + x,
-    bedroomConfig.house.z * worldConfig.chunkSize + z,
-]);
+const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
 /** Seconds from opening the front door until the morning fills the view and the game ends. */
 const goingOutSeconds = 2;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
@@ -351,10 +357,10 @@ export class App {
     private lastFooting?: Vec2;
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
-    /** The stone wolves that may wake, the one that hunts, and how that is drawn. */
+    /** The stone wolves and the wrecks that may wake, those that hunt, and how each of these is drawn. */
     private readonly standingBeasts: StandingBeasts;
-    private readonly beastFigure: BeastFigure;
-    private readonly beastHunt: BeastHunt;
+    private readonly beastFigures: readonly BeastFigure[];
+    private readonly beastHunt: BeastPack;
     /** The goat of hell, coming from far off, and the rooms a beast may drag the player back to. */
     private readonly stalker: Stalker;
     private readonly wayCome = new WayCome((feet) =>
@@ -533,12 +539,16 @@ export class App {
         });
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
-        this.beastFigure = new BeastFigure(
-            this.scene,
-            this.library,
-            this.shared,
-            (stone) => this.streamer.carveBeast(stone),
-            (mesh) => this.shaders.warm(mesh),
+        this.beastFigures = Array.from(
+            { length: packSize },
+            () =>
+                new BeastFigure(
+                    this.scene,
+                    this.library,
+                    this.shared,
+                    (stone) => this.streamer.carveBeast(stone),
+                    (mesh) => this.shaders.warm(mesh),
+                ),
         );
         // Moments tried out, or played in a preview, leave what the world remembers alone.
         const { save } = this.layout;
@@ -551,7 +561,11 @@ export class App {
             },
             passing ? [] : (save.wolvesGone ??= []),
         );
-        this.beastHunt = this.createBeastHunt();
+        this.beastHunt = new BeastPack(
+            packSize,
+            (index, place) => this.createBeastHunt(this.beastFigures[index], place),
+            (kind, feet) => this.standingBeasts.inPlace(kind, feet),
+        );
         this.stalker = this.createStalker(options.unease === 'goat');
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
@@ -608,7 +622,7 @@ export class App {
                 this.ocean.invalidate();
                 this.save();
             },
-            openWorld: (world) => this.openWorld(world),
+            openWorld: (world) => this.host.openCopy(world),
             signal: this.listening.signal,
         });
     }
@@ -632,13 +646,12 @@ export class App {
         );
     }
 
-    /** The beast that hunts the player over the floors of the built chunks, where its kind does and never up to a cabin. */
-    private createBeastHunt(): BeastHunt {
-        const figure = this.beastFigure;
+    /** A beast that hunts the player over the floors of the built chunks, where its kind does and never up to a cabin. */
+    private createBeastHunt(figure: BeastFigure, { hasRoom, isHeard }: PackPlace): BeastHunt {
         const sound = ([x, , z]: Vec3) => this.placeSound([x, z]);
         return new BeastHunt({
             physics: this.physics,
-            mayGo: (at, kind) => this.huntsAt([at[0], at[2]], kind) && !this.isNearRefuge(at),
+            mayGo: (at, kind) => this.huntsAt([at[0], at[2]], kind) && !this.isNearRefuge(at) && hasRoom(at),
             mayRear: (at) => this.mayRear([at[0], at[2]]),
             couldBeSeen: (standing) => this.couldBeSeen(standing),
             offCentre: (standing) => this.offCentre(standing, 0.6, huntConfig.lost),
@@ -650,16 +663,23 @@ export class App {
                     figure.pose(standing, pose, { burning, isSeen, eye: this.camera.position }),
             },
             statues: this.standingBeasts,
-            growl: (from) => this.audio.growl(from && { ...from, at: sound(from.feet) }),
-            tread: ([x, , z], weight) => this.hearHoof([x, z], this.metresTo([x, z]), weight),
+            growl: (from) => {
+                if (isHeard()) this.audio.growl(from && { ...from, at: sound(from.feet) });
+            },
+            tread: (kind, [x, , z], weight) => this.hearTread(kind, [x, z], this.metresTo([x, z]), weight),
+            scrape: (kind, [x, , z]) => {
+                const distance = this.metresTo([x, z]);
+                this.audio.scrape(kind, this.heardOff([x, z], distance), farness(distance));
+            },
             maul: (kind, at, seconds) => this.audio.maul(kind, sound(at), seconds),
-            findWay: (from, to) =>
+            findWay: (kind, from, to) =>
                 this.findWay(
+                    kind,
                     from,
                     to,
                     ([x, y, z]) => Math.hypot(x - to[0], z - to[2]) < 0.5 && Math.abs(y - to[1]) < 1,
                 ),
-            doorBefore: (at, towards) => this.doorBefore(at, towards),
+            doorBefore: (kind, at, towards) => this.doorBefore(kind, at, towards),
             dragOff: (kind) => this.dragOff(kind),
             over: (how, at) => this.stalker.over(how, at),
         });
@@ -676,13 +696,14 @@ export class App {
                         .filter((side) => beasts.goat.zones.includes(this.layout.zoneOf(neighborOf(chunk, side)))),
                 wayOn: (from) => this.wayOnFrom(from)?.side,
                 isBuilt: (chunk) => !!this.streamer.chunk(chunk),
-                prepare: () => this.beastFigure.prepare(stone),
+                prepare: () => this.beastFigures[0].prepare(stone),
                 findUnseen: (from, chunk) => {
                     const { chunkSize } = worldConfig;
                     const { elevation = from[1] } = this.streamer.chunk(chunk) ?? {};
                     const aim: Vec3 = [(chunk.x + 0.5) * chunkSize, elevation, (chunk.z + 0.5) * chunkSize];
                     const key = chunkKey(chunk);
                     return this.findWay(
+                        'goat',
                         from,
                         aim,
                         (at) =>
@@ -692,18 +713,15 @@ export class App {
                 },
                 comeAlong: (way) => this.beastHunt.comeAlong(stone, way),
                 out: () => this.beastHunt.now,
-                tread: (at, distance, weight) => this.hearHoof(at, distance, weight),
-                scream: (at, distance) => {
-                    const { bearing, pan } = this.placeSound(at);
-                    this.audio.scream({ bearing, pan, level: levelOff(distance) }, farness(distance));
-                },
+                tread: (at, distance, weight) => this.hearTread('goat', at, distance, weight),
+                scream: (at, distance) => this.audio.scream(this.heardOff(at, distance), farness(distance)),
             },
             isTrial,
         );
     }
 
-    /** A way for the goat over the floors of the built chunks, through every door that is one. */
-    private findWay(from: Vec3, aim: Vec3, isThere: (at: Vec3) => boolean): WayFinder {
+    /** A way for a beast of `kind` over the floors of the built chunks, through every door that is one. */
+    private findWay(kind: Beast, from: Vec3, aim: Vec3, isThere: (at: Vec3) => boolean): WayFinder {
         const obstacles = new Obstacles((coordinates) => {
             const chunk = this.streamer.chunk(coordinates);
             return chunk && [...chunk.colliders, ...this.doors.colliders(chunk.doors.filter(({ sealed }) => sealed))];
@@ -712,9 +730,9 @@ export class App {
             {
                 floorAt: (position, feet) => this.physics.floorAt(position, feet),
                 obstacles,
-                mayGo: ([x, , z]) => this.huntsAt([x, z], 'goat'),
+                mayGo: ([x, , z]) => this.huntsAt([x, z], kind),
             },
-            { ...beasts.goat.body, climbs: beasts.goat.climbs },
+            { ...beasts[kind].body, climbs: beasts[kind].climbs },
             { from, aim, isThere },
         );
     }
@@ -723,14 +741,19 @@ export class App {
         return Math.hypot(x - this.player.position.x, z - this.player.position.z);
     }
 
-    /** A hoof of the goat at `at`, `distance` metres off by the way it comes. */
-    private hearHoof(at: Vec2, distance: number, weight: number): void {
+    /** What sounds at `at`, `distance` metres off by the way it comes. */
+    private heardOff(at: Vec2, distance: number): Heard {
         const { bearing, pan } = this.placeSound(at);
-        this.audio.hoof({ bearing, pan, level: levelOff(distance) }, weight, farness(distance));
+        return { bearing, pan, level: levelOff(distance) };
     }
 
-    /** The shut door right before someone at `at` going `towards` somewhere, for the goat to break down. */
-    private doorBefore([x, , z]: Vec3, towards: Vec3): HeldDoor | undefined {
+    /** A foot of a beast of `kind` coming down at `at`, `distance` metres off by the way it comes. */
+    private hearTread(kind: Beast, at: Vec2, distance: number, weight: number): void {
+        this.audio.tread(kind, this.heardOff(at, distance), weight, farness(distance));
+    }
+
+    /** The shut door right before a beast of `kind` at `at` going `towards` somewhere, for it to break down. */
+    private doorBefore(kind: Beast, [x, , z]: Vec3, towards: Vec3): HeldDoor | undefined {
         const [dx, dz] = [towards[0] - x, towards[2] - z];
         const door = this.streamer
             .around([x, z])
@@ -746,7 +769,7 @@ export class App {
                 strike: () => {
                     this.doors.knockOn(door);
                     this.hearDoor({ door, kind: 'rattle' });
-                    this.hearHoof(door.center, this.metresTo(door.center), 1.4);
+                    this.hearTread(kind, door.center, this.metresTo(door.center), 1.4);
                 },
                 breakOpen: () => this.doors.breakOpen(door),
             }
@@ -990,11 +1013,15 @@ export class App {
         return new KnockingDoors(this.layout.seed, this.dreamer, {
             knock: (door, level) => {
                 const heard = this.placeSound(door.center);
-                this.audio.knockAtDoor({ ...heard, level: heard.level * level });
+                const loudest = door.key === frontDoorKey ? knockConfig.home.most : Number.POSITIVE_INFINITY;
+                this.audio.knockAtDoor({ ...heard, level: Math.min(heard.level * level, loudest) });
                 this.doors.knockOn(door);
             },
             behind: (door) => {
                 if (door.ofProp || door.key === bedroomDoorKey || this.doors.isLocked(door)) return undefined;
+                // Once answered, nobody knocks there again.
+                if (door.key === frontDoorKey && this.layout.startsInHouse)
+                    return this.doors.wasUsed(door) ? undefined : 'home';
 
                 const deadEnd = this.layout.isDeadEndDoor(door.key);
                 // To try the statue at a door that knocks, every one that may does.
@@ -1197,14 +1224,20 @@ export class App {
         if (!scene) return;
 
         this.input.consumeLook();
-        for (const sound of scene.eye.advance(deltaSeconds))
-            if (sound === 'knock') this.audio.knockAtDoor(this.placeSound(bedroomDoor));
+        for (const sound of scene.eye.advance(deltaSeconds)) if (sound === 'knock') this.hearFirstKnock();
         this.eyes.openness = scene.eye.eyesOpen;
         this.showEye(scene.eye.pose);
         if (!scene.eye.done) return;
 
         this.bedScene = undefined;
         scene.then(scene.eye.last);
+    }
+
+    /** The knock that wakes the sleeper: at the front door, or the bedroom's in a world begun before there was a house. */
+    private hearFirstKnock(): void {
+        const atHouse = this.layout.startsInHouse;
+        const heard = this.placeSound(atHouse ? frontDoor : bedroomDoor);
+        this.audio.knockAtDoor(atHouse ? { ...heard, level: heard.level * knockConfig.home.level } : heard);
     }
 
     /** Hands the player the eye's pose, standing on the floor beneath it. */
@@ -1224,7 +1257,10 @@ export class App {
         document.addEventListener(
             'pointerlockchange',
             () => {
-                if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
+                if (this.options.debugView) return;
+
+                if (!this.input.locked) this.leaveOff();
+                this.title.visible = !this.input.locked && !this.ending.visible;
             },
             { signal },
         );
@@ -1242,7 +1278,7 @@ export class App {
             },
             { signal },
         );
-        window.addEventListener('beforeunload', () => this.save(), { signal });
+        window.addEventListener('beforeunload', () => (this.input.locked ? this.leaveOff() : this.save()), { signal });
     }
 
     /** Steps into the world from the title card, or back in from a pause. */
@@ -1366,7 +1402,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood });
+        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood, strangeness });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
         this.takeShelter(deltaSeconds, focus);
@@ -1390,7 +1426,7 @@ export class App {
         const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
-        this.fireballs.update(deltaSeconds, focus, this.layout.exit);
+        this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
@@ -1402,7 +1438,7 @@ export class App {
 
     /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
     private haveCastersChanged(): boolean {
-        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigure.version}:${this.indoorsShown}`;
+        const version = `${this.streamer.version}:${this.statueFigure.version}:${this.pieceFigure.version}:${this.takenFigure.version}:${this.beastFigures.map(({ version }) => version)}:${this.indoorsShown}`;
         const changed = version !== this.castersVersion;
         this.castersVersion = version;
         return changed;
@@ -1422,6 +1458,7 @@ export class App {
             openness,
         );
         if (showIndoors(chunks, position, openness)) this.indoorsShown++;
+        showNearby(this.streamer.chunks, position);
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 
@@ -1507,8 +1544,11 @@ export class App {
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
-            // A room's sheen is kept, and the statue, its pieces and the beast are not.
-            const others = () => this.beastFigure.without(() => this.tiredLamp.without(draw));
+            // A room's sheen is kept, and the statue, its pieces and the beasts are not.
+            const others = this.beastFigures.reduce(
+                (rest, figure) => () => figure.without(rest),
+                () => this.tiredLamp.without(draw),
+            );
             const drawn = () => this.pieceFigure.without(others);
             this.statueFigure.without(() => this.takenFigure.without(drawn));
         });
@@ -1971,9 +2011,9 @@ export class App {
     }
 
     /** Plays a door's sound from where it stands relative to the player. */
-    private hearDoor({ door, kind }: DoorEvent): void {
-        this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
-        if (kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+    private hearDoor({ door, ...deed }: DoorEvent): void {
+        this.audio.door(door, deed, this.placeSound(door.center));
+        if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
     }
 
     /**
@@ -2167,7 +2207,7 @@ export class App {
     /** Whether the goat is near enough to be all that is going on, or has them. */
     private stalkedNow(): 'near' | 'caught' | undefined {
         const { now } = this.beastHunt;
-        if (!now || !beasts[now.kind].pace) return undefined;
+        if (!now || !beasts[now.kind].isFromAfar) return undefined;
         if (now.hunt.state === 'caught') return 'caught';
         return now.distance <= huntConfig.heard ? 'near' : undefined;
     }
@@ -2705,7 +2745,7 @@ export class App {
         const locked = this.layout.save.locked ?? [];
         if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
             this.doors.lock(door.key);
-        return { distance, seconds: doorSeconds(door) };
+        return { distance, seconds: shuttingSeconds(door) };
     }
 
     /**
@@ -2791,10 +2831,21 @@ export class App {
         this.layout.dirty = false;
     }
 
-    private openWorld(world: WorldExport): void {
-        const { seed, ...save } = world;
-        storeSave(seed, save);
-        this.host.openWorld(seed, savedDream(save));
+    /** Saves the world as the player steps out of it, with the view they had, for its print among the dreams kept. */
+    private leaveOff(): void {
+        this.layout.save.left = { at: Date.now(), picture: this.photograph() };
+        this.save();
+    }
+
+    /** The view as it stands, drawn again, since the canvas keeps nothing once a frame is shown. */
+    private photograph(): string | undefined {
+        try {
+            this.draw();
+            return photographOf(this.renderer.domElement);
+        } catch (error) {
+            console.warn('The view could not be photographed', error);
+            return undefined;
+        }
     }
 }
 

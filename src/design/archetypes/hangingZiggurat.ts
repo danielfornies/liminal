@@ -39,7 +39,8 @@ const stillWater = (context: ChunkContext, centre: Vec2): void => {
     mesh.ring('hallBush', centre, radius + 0.42, [0, kerb], 'outward');
     mesh.ring('hallBushDark', centre, radius, [0.1, kerb], 'inward');
     mesh.disc('hallBush', centre, [radius, radius + 0.42], kerb);
-    mesh.disc('darkWater', centre, [0, radius], kerb - 0.12);
+    mesh.disc('basalt', centre, [0, radius], 0.02);
+    mesh.disc('caveWater', centre, [0, radius], kerb - 0.12);
     mesh.driven({ kind: 'convey', travel: [0, kerb - hall.tip - 0.3, 0], rate: 0.55, phase: random.next() }, () =>
         mesh.ellipsoid('chrome', [x, hall.tip - 0.02, z], [0.022, 0.05, 0.022], [0, 1, 0], 0, 6),
     );

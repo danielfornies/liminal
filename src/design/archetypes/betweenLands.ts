@@ -182,7 +182,7 @@ const playingField: Archetype = {
             if (context.placement.claim(rectAround(position, 0.62)))
                 addChangingCabin(context, { position, turns: frame.facingAlong(-1) });
         }
-        const board = frame.point(random.range(3, 12), random.pick([1.4, 14.6]));
+        const board = frame.point(random.range(3, 12), random.pick([1.6, 14.4]));
         if (random.chance(0.65) && context.placement.claim(rectAround(board, 1.2)))
             addScoreboard(context, {
                 position: board,
@@ -342,13 +342,7 @@ const scorchedHillside: Archetype = {
         for (const ash of burnt) context.placement.reserve(ash);
         for (let bed = 0; bed < 9; bed++) {
             const along = random.range(0.8, 9.5);
-            bloom(
-                context,
-                frame.point(along, random.range(1, 15)),
-                random.range(1.1, 2.4),
-                4.4 * (1 - along / 11),
-                random.chance(0.35) ? 'poppyTuft' : 'flowerTuft',
-            );
+            bloom(context, frame.point(along, random.range(1, 15)), random.range(1.1, 2.4), 4.4 * (1 - along / 11));
         }
         drawPaths(context, trails, hub);
     },

@@ -30,6 +30,7 @@ import { lampsInSea } from '../materials/nodes/air';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
+import { throughSmog } from '../materials/nodes/smog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
@@ -45,6 +46,13 @@ const skyDistance = 120;
 const darkenedFrom = 30;
 /** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
 const cloudDeck = 70;
+/**
+ * The moon: how wide it is across half its disc, in radians, larger than life; where on it the sun falls from, so it is
+ * a few days short of full; and how brightly it and the halo round it shine.
+ */
+const moonLook = { radius: 0.036, sunFrom: [0.62, 0.3, 0.72], shines: 1.5, halo: 0.05 } as const;
+/** The sun of a place whose own time is night is fainter than this, from none to all of it taken for the moon. */
+const faintSun = { from: 0.65, to: 0.35 } as const;
 const skyHazeSteps = 6;
 
 const skyHash = Fn(
@@ -139,6 +147,8 @@ type SkyView = {
     sunLight: Node<'vec3'>;
     sunStrength: Node<'float'>;
     toSun: Node<'float'>;
+    /** How far what shines there is the moon rather than the sun, from 0 to 1. */
+    moon: Node<'float'>;
     lightning: Node<'vec3'>;
     /** How bright the auroras hang over the eye, from 0 to 1: the blood red one, and the far north's. */
     aurora: Node<'float'>;
@@ -156,6 +166,13 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
     const haze = skyAir(shared, cameraPosition.xz.add(direction.xz.mul(skyDistance * 0.5)), 0).toVar();
     const sunPower = max(max(sunAndClouds.r, sunAndClouds.g), sunAndClouds.b).toVar();
     const sunStrength = sunPower.div(sunPower.add(2)).toVar();
+    // What a place's sun is before the hour and the weather take of it says whether its own time is night.
+    const { u_hourSun, u_weatherAir, u_moon } = shared;
+    const left = max(max(u_hourSun.x, u_hourSun.y), u_hourSun.z).mul(u_weatherAir.y);
+    const ownSun = sunPower.div(max(left, 1e-3));
+    const ownNight = smoothstep(faintSun.to, faintSun.from, ownSun)
+        .oneMinus()
+        .mul(smoothstep(0, 0.08, ownSun));
     const auroras = skyAir(shared, cameraPosition.xz, 4).toVar();
     return {
         direction,
@@ -168,6 +185,7 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
         sunLight: sunAndClouds.rgb.div(max(sunPower, 1e-4)).mul(sunStrength).toVar(),
         sunStrength,
         toSun: max(dot(direction, normalize(shared.u_sunDirection)), 0).toVar(),
+        moon: max(u_moon, ownNight).toVar(),
         lightning: lightningInSky(shared, direction).toVar(),
         aurora: auroras.r,
         polarAurora: auroras.g.mul(shared.u_polarAurora).toVar(),
@@ -250,22 +268,63 @@ const auroraOver = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
 };
 
 /**
+ * The moon in the sky, its seas grey on it and one side of it in the dark, in a faint halo; `w` is how far it hides what
+ * lies behind. It takes a little of the colour of the light it gives, so it is red over hell on earth.
+ */
+const moonOver = (shared: SharedUniforms, { direction, sunLight, sunStrength, toSun, moon }: SkyView): Node<'vec4'> => {
+    const { radius, sunFrom, shines, halo } = moonLook;
+    const seen = vec4(0).toVar();
+    If(moon.greaterThan(0.002).and(toSun.greaterThan(0.9)), () => {
+        const tint = mix(vec3(0.95, 0.96, 1), sunLight.div(max(sunStrength, 1e-4)), 0.45).toVar();
+        const towards = normalize(shared.u_sunDirection).toVar();
+        const right = normalize(vec3(towards.z.negate(), 0, towards.x)).toVar();
+        const over = vec3(
+            right.y.mul(towards.z).sub(right.z.mul(towards.y)),
+            right.z.mul(towards.x).sub(right.x.mul(towards.z)),
+            right.x.mul(towards.y).sub(right.y.mul(towards.x)),
+        );
+        const on = vec2(dot(direction, right), dot(direction, over)).div(radius).toVar();
+        const out = length(on).toVar();
+        const facing = max(out.mul(out).oneMinus(), 0).sqrt();
+        const lit = smoothstep(-0.05, 0.5, dot(vec3(on, facing), normalize(vec3(...sunFrom))));
+        const seas = smoothstep(0.44, 0.62, cloudNoise(turn(on).mul(1.1).add(21.4), 0)).toVar();
+        const rough = valueNoise(on.mul(11).add(133.1)).mul(0.14).add(0.93);
+        const disc = smoothstep(0.95, 1.02, out).oneMinus();
+        const glow = exp(max(out.sub(1), 0).mul(-0.45))
+            .mul(halo)
+            .mul(disc.oneMinus());
+        seen.assign(
+            vec4(
+                tint.mul(
+                    lit.mul(0.985).add(0.015).mul(seas.mul(-0.5).add(1)).mul(rough).mul(shines).mul(disc).add(glow),
+                ),
+                disc,
+            ).mul(moon),
+        );
+    });
+    return seen;
+};
+
+/**
  * Clear sky: the zenith overhead, paling into the haze towards the horizon, brightest near the sun; then stars,
- * and the aurora where there is one.
+ * the sun or the moon, and the aurora where there is one.
  */
 const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
-    const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun } = view;
+    const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun, moon } = view;
     const toZenith = exp(height.negate().mul(clearness.mul(3).add(3.2))).oneMinus();
     const horizonColor = mix(haze.rgb, haze.rgb.add(zenith.rgb.mul(0.35)), 0.5);
     const sky = mix(horizonColor, zenith.rgb, toZenith).add(afterglow(shared, direction)).toVar();
     sky.addAssign(sunLight.mul(pow(toSun, 4).mul(0.12).add(pow(toSun, 48).mul(0.35))).mul(cover.mul(0.5).oneMinus()));
-    // Stars and the sun's disc, before the clouds pass in front.
+    // Stars and the disc of the sun or the moon, before the clouds pass in front.
+    const moonThere = moonOver(shared, view).toVar();
     const stars = starField(direction, shared.u_time)
         .mul(zenith.a)
         .mul(1.6)
-        .mul(smoothstep(0.06, 0.35, up));
+        .mul(smoothstep(0.06, 0.35, up))
+        .mul(moonThere.w.oneMinus());
     sky.addAssign(vec3(0.9, 0.93, 1).mul(stars));
-    sky.addAssign(sunLight.mul(smoothstep(0.99955, 0.99985, toSun).mul(5)));
+    sky.addAssign(sunLight.mul(smoothstep(0.99955, 0.99985, toSun).mul(5).mul(moon.oneMinus())));
+    sky.addAssign(moonThere.xyz);
     sky.addAssign(auroraOver(shared, view));
     return sky;
 };
@@ -382,7 +441,10 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
     Fn(() => {
         const view = skyViewOf(shared);
         const clouded = cloudsOver(shared, view, clearSky(shared, view)).toVar();
-        const hazed = hazeBefore(shared, view, clouded).toVar();
+        const smoggy = throughSmog(shared, clouded, cameraPosition.add(view.direction.mul(skyDistance)), () =>
+            float(1),
+        );
+        const hazed = hazeBefore(shared, view, smoggy).toVar();
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();

@@ -861,13 +861,13 @@ export const sweepArchetypes = {
         odds: failing,
         windows: { firstFloor: 5, storey: 3.2, spacing: 2.4, lit: 0.25 },
     }),
-    desertSweep: sweep('desert', 'Winding lane', {
-        forms: { curve: 3, angled: 1 },
-        width: [2.6, 4],
-        lamp: 'none',
-        spacing: 8,
-        odds: failing,
-    }),
+    // Slabs of blank wall across open sand: the yardangs hold what is round the corner there.
+    desertSweep: sweep(
+        'desert',
+        'Winding lane',
+        { forms: { curve: 3, angled: 1 }, width: [2.6, 4], lamp: 'none', spacing: 8, odds: failing },
+        0,
+    ),
     gallerySweep: {
         ...sweep('gallery', 'Curving gallery', {
             forms: { curve: 2, round: 2, angled: 1 },

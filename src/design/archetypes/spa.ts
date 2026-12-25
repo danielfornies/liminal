@@ -13,21 +13,12 @@ import {
 } from '../../construction/elements/rotunda';
 import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
-import { addBench, addLounger, addPoolsideTable, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
+import { addBench, addLounger, addPoolsideTable, addSpaStool } from '../../construction/props/spaProps';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { oppositeSide, sides } from '../../types/world';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
-import {
-    addPoolBays,
-    addVaultOnArcades,
-    decorateWalls,
-    furnishWalls,
-    loungerRow,
-    maybeDaylight,
-    poolsideSeat,
-} from './bathRecipes';
+import { addVaultOnArcades, decorateWalls, furnishWalls, loungerRow, maybeDaylight } from './bathRecipes';
 import {
     type AxisFrame,
     axisFrame,
@@ -36,7 +27,6 @@ import {
     nudged,
     poolSite,
     preferredAxis,
-    solidSides,
     turnsToward,
     yawToward,
 } from './recipes';
@@ -92,10 +82,6 @@ const grandPool: Archetype = {
         const lounging = vaulted ? 5.4 : width / 2 + 2.1;
         loungerRow(context, frame, across - lounging, 1, [2.4, size - 2.4]);
         if (random.chance(0.85)) loungerRow(context, frame, across + lounging, -1, [2.4, size - 2.4]);
-        // By the steps: a towel stand, and a stool for whoever sat to dry their feet.
-        const steps = frame.point(site.along[0] - 0.9, across + random.pick([-1, 1]) * (width / 2 + 0.1));
-        if (random.chance(0.6) && context.placement.claim(rectAround(steps, 0.5)))
-            addTowelStand(context, { position: steps, turns: frame.facingAcross(1) });
         decorateWalls(context);
         furnishWalls(context);
         context.setSpawn(frame.point(site.along[0] - 1.6, across), yawToward(frame.point(1, 0)));
@@ -139,40 +125,6 @@ const spaColonnade: Archetype = {
         }
         for (const side of random.shuffle([-1, 1]).slice(0, random.integer(0, 2)))
             loungerRow(context, frame, middle + side * 5.6, side > 0 ? -1 : 1, [2.6, size - 2.6]);
-        decorateWalls(context);
-        furnishWalls(context);
-    },
-};
-
-/**
- * Plunge baths: a row of pools of different depths, each in its own bay along a wall under a lowered ceiling,
- * piers of the wall between them, and now and then a second row facing the first across the walk they share.
- */
-const plungeBaths: Archetype = {
-    zone: 'spa',
-    label: 'Plunge baths',
-    weight: 2,
-    build: (context) => {
-        const { random } = context;
-        const rows = random.chance(0.4) ? 2 : 1;
-        const walls = random.shuffle([...(solidSides(context).length ? solidSides(context) : sides)]);
-        for (const side of rows === 2 ? [walls[0], oppositeSide[walls[0]]] : [walls[0]])
-            addPoolBays(context, side, {
-                count: random.integer(2, 3),
-                width: [2.6, 3.4],
-                depth: [2.6, 3.4],
-                soffit: 3.4,
-                bay: (rect) => {
-                    addPool(context, rect, {
-                        depth: random.pick([1, 1.2, 1.5, 2.4]),
-                        copingWidth: 0.3,
-                        stepsFrom: oppositeSide[side],
-                        shape: 'varied',
-                    });
-                    addSkylight(context, expandRect(rect, 0.2));
-                    poolsideSeat(context, rect, side);
-                },
-            });
         decorateWalls(context);
         furnishWalls(context);
     },
@@ -304,7 +256,6 @@ const domedRotunda: Archetype = {
 export const spaArchetypes = {
     grandPool,
     spaColonnade,
-    plungeBaths,
     fountainHall,
     domedRotunda,
     ...spaPlaceArchetypes,

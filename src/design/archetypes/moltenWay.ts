@@ -7,7 +7,7 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { chamberAt, headingAt, passagesAlong } from './cave';
-import { carve, dressRock, glowOver, runLava } from './hell';
+import { carve, dressRock, glowOver, runRill } from './hell';
 import { layTrails, type Trail } from './recipes';
 
 /** The way between the lava, either side of its middle, and how far out the rock stands behind the lava. */
@@ -122,12 +122,7 @@ const moltenWay: Archetype = {
             crowdBank(context, bank);
         }
         for (const spot of cave.wallSpots(random.integer(24, 34), [1.2, 3]))
-            runLava(context, cave, spot, {
-                from: banked - 0.2,
-                to: random.range(2.4, roof - 0.2),
-                half: random.range(0.05, 0.2),
-                wanders: true,
-            });
+            runRill(context, cave, spot, [banked - 0.2, random.range(2.4, roof - 0.2)], random.range(0.05, 0.2));
         peopleTheWalls(context, cave, random.integer(9, 13));
         const lit = banks.flatMap(({ shore, back }) =>
             shore.flatMap((point, index): Vec3[] =>
@@ -135,7 +130,7 @@ const moltenWay: Archetype = {
             ),
         );
         glowOver(context, random.shuffle(lit).slice(0, mostLights), 16);
-        dressRock(context, cave, trails, { cracks: random.integer(0, 2) });
+        dressRock(context, cave, trails, { ordeal: 'bare' });
         context.addSight([hub[0], hub[1]], 2.5, 'dreadful');
     },
 };

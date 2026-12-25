@@ -65,13 +65,7 @@ const hellMouth: Archetype = {
             context.addLight([x, 1.5, z], { color: 0xff8a4a, candela: 85, behavior: { kind: 'fire' } });
             context.addSight(at, 3, 'dreadful');
         }
-        dressRock(context, cave, trails, {
-            spires: [random.integer(2, 4), random.integer(10, 16)],
-            stones: random.integer(6, 10),
-            bones: random.integer(2, 4),
-            cracks: random.integer(1, 3),
-            thorns: random.integer(1, 3),
-        });
+        dressRock(context, cave, trails, { ordeal: 'thorns' });
     },
 };
 

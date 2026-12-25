@@ -388,6 +388,12 @@ const poolWallLamps = Fn(
 );
 
 /**
+ * The least light worth throwing up from a pool. Looking up the walls between costs as much for the thousandth that the
+ * bumps of level ground catch, or for the nothing a dark pond gives back at dusk, as for a wall that glows.
+ */
+const leastThrown = 0.003;
+
+/**
  * A pool `rect` under water at `heights.x` with lamps at `heights.y`, faded to `heights.z` far off. Under the
  * water: the lamps' light on the basin. Above it: the light the water throws up onto ceilings and walls, the
  * lamps' and the room's, rippling as the surface moves, sharp close to the water and blurring further off.
@@ -428,24 +434,24 @@ const spotPool = (
                 .mul(smoothstep(0, 0.6, position.y.sub(water).div(range)))
                 .toVar();
             If(range.lessThanEqual(14).and(facing.greaterThan(0)), () => {
-                // The water throws its light only into its own room, never through a wall.
-                facing.mulAssign(spotReach(shared, surface, position, normal, 0.2, 40));
-                If(facing.greaterThan(0), () => {
-                    // The water glows like a panel: its lamps' light spread over its area, and the room's light
-                    // given back. A surface sees that panel through its view factor, area / (area + pi range^2)
-                    // for a disc, so a big pool lights the ceiling over it no brighter than a small one does,
-                    // and the light falls away with height.
-                    const lampCount = floor(size.x.div(3))
-                        .add(floor(size.y.div(3)))
-                        .mul(2);
-                    const area = size.x.mul(size.y).toVar();
-                    const view = area.div(area.add(range.mul(range).mul(3.1416)));
-                    const roomLight = sampleLightField(shared, vec3(nearest.x, water.add(0.5), nearest.y)).rgb;
-                    const incoming = lamps
-                        .mul(lampCount.mul(8).div(area))
-                        .add(roomLight.mul(heights.z.mul(0.3)))
-                        .mul(view)
-                        .toVar();
+                // The water glows like a panel: its lamps' light spread over its area, and the room's light
+                // given back. A surface sees that panel through its view factor, area / (area + pi range^2)
+                // for a disc, so a big pool lights the ceiling over it no brighter than a small one does,
+                // and the light falls away with height.
+                const lampCount = floor(size.x.div(3))
+                    .add(floor(size.y.div(3)))
+                    .mul(2);
+                const area = size.x.mul(size.y).toVar();
+                const view = area.div(area.add(range.mul(range).mul(3.1416)));
+                const roomLight = sampleLightField(shared, vec3(nearest.x, water.add(0.5), nearest.y)).rgb;
+                const incoming = lamps
+                    .mul(lampCount.mul(8).div(area))
+                    .add(roomLight.mul(heights.z.mul(0.3)))
+                    .mul(view)
+                    .toVar();
+                If(max(incoming.r, max(incoming.g, incoming.b)).mul(facing).greaterThan(leastThrown), () => {
+                    // The water throws its light only into its own room, never through a wall.
+                    facing.mulAssign(spotReach(shared, surface, position, normal, 0.2, 40));
                     // On a wall the network lies along the wall and up it, stretching with height as it does
                     // where light strikes at a slant. Overhead it lies on the floor plane.
                     const facingOut = surfaceNormal.xz.div(max(length(surfaceNormal.xz), 1e-4)).toVar();

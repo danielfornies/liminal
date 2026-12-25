@@ -14,7 +14,7 @@ export const heavenZones = {
         // The white walls that stand in the flowers, about twice a body's height.
         ceilingHeight: 4.2,
         wainscotHeight: 0,
-        form: { cornerRadius: 1.6, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
+        form: { cornerRadius: 1.6, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04, border: 'flowerbank' },
         materials: { floor: 'heavenLawn', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
         terrain: { amplitude: 2.8 },
         edges: { open: 0.85, wide: 0.15 },
@@ -92,9 +92,10 @@ export const heavenZones = {
         atmosphere: {
             fog: { color: '#1e0507', densityPerMeter: 0.0024 },
             sky: { zenithColor: '#050102', stars: 0.4, clouds: 0.08 },
-            hemisphere: { skyColor: '#4a1214', groundColor: '#120304', intensity: 0.06 },
-            sun: { intensity: 0.15, color: '#ff4a30' },
-            environment: { intensity: 0.08 },
+            // Nothing lights the ways but the aurora over them.
+            hemisphere: { skyColor: '#ff5a58', groundColor: '#2a0814', intensity: 0.42 },
+            sun: { intensity: 0.3, color: '#ff4038' },
+            environment: { intensity: 0.2 },
             exposure: 0.75,
             darkness: 0.75,
             reflection: { intensity: 0.35 },

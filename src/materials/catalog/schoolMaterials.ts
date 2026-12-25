@@ -1,5 +1,6 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { linoleumTexture, paintedBlockTexture } from '../textures/officeTextures';
+import { honoursBoardTexture } from '../textures/schoolTextures';
 import { terrazzoTexture } from '../textures/stoneTextures';
 import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { grout, hex, plain, swatches, tiles } from './helpers';
@@ -62,6 +63,7 @@ const textures = {
     carpetPurple: recipe(() => carpetTexture({ seed: 12021, color: hex('#6a4c84') })),
     carpetGrey: recipe(() => carpetTexture({ seed: 12022, color: hex('#7d8088') })),
     linoOrange: recipe(() => linoleumTexture(12023, hex('#d9833c'), hex('#e6a05e'))),
+    honoursBoard: recipe(() => honoursBoardTexture(12024)),
     terrazzo: recipe(() =>
         terrazzoTexture({
             seed: 12008,
@@ -120,6 +122,8 @@ export const schoolMaterials = {
     schoolLinoOrange: { kind: 'standard', textures: textures.linoOrange, repeatMeters: [1.5, 1.5], footstep: 'tile' },
     /** Green chalkboard, and the white of a classroom's ceiling. */
     schoolChalkboard: plain('#2c3f33', 0.85),
+    /** One honours board to a repeat, its names in gilt. */
+    honoursBoard: { kind: 'standard', textures: textures.honoursBoard, repeatMeters: [2.4, 1.6] },
     schoolCeiling: plain('#e6e3da', 0.9),
     /** The thick blue vinyl of a gym mat. */
     schoolGymMat: plain('#2f4f8a', 0.6),

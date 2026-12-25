@@ -31,20 +31,21 @@ import {
     addRockBlob,
     addSandDrift,
     addSeepGarden,
-    addTumbleweed,
 } from '../../construction/props/rockProps';
 import { addCairn } from '../../construction/props/sculptureProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf, distanceBetween, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
+import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
-import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, type Trail } from './recipes';
+import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, spotsApart, type Trail } from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
 const companion: Partial<Record<MaterialKey, MaterialKey>> = {
@@ -57,7 +58,7 @@ const companion: Partial<Record<MaterialKey, MaterialKey>> = {
  * The finishes of a canyon wall's tiers, one above the other: the zone's wall and the rock that goes with
  * it, so a wing done out in another finish is cut from another stone.
  */
-const strataOf = (context: ChunkContext): MaterialKey[] => {
+export const strataOf = (context: ChunkContext): MaterialKey[] => {
     const { wallLower, wallUpper } = context.info.zone.materials;
     const pair = [wallLower, companion[wallLower] ?? wallUpper];
     return pair.filter((material, index) => pair.indexOf(material) === index);
@@ -72,33 +73,55 @@ const unitBetween = (from: Vec2, to: Vec2): Vec2 => {
 /** The most the canyon's walls rise above its floor, in metres. */
 const highestRim = 28;
 
+/** How high over the floor each bed of the canyon's rock ends, in metres. They dip and rise together over a long way. */
+const bedTops = [6.8, 11.2, 15.4, 20.4, 24.2, highestRim] as const;
+const bedDip = { by: 1.1, over: 34 } as const;
+
 /**
- * The tiers of one mass of canyon wall: a straight foot 5.5 to 8.5 m high that stops the player, then
- * stages that overhang the slot and stand back from it in turn, up to the top of the cliff.
+ * The tiers of one mass of canyon wall round `center`: a straight foot that stops the player, then stages that overhang the
+ * slot and stand back from it in turn, up to the top of the cliff. Each stage is one bed of the rock, which lies at the same
+ * height all through the canyon, so that ledges and changes of colour run on along the walls from mass to mass.
  */
-const wallTiers = (context: ChunkContext, minimum: number): RockTier[] => {
-    const { random } = context;
-    const goal = random.range(Math.max(minimum, 16), highestRim);
-    const tiers: RockTier[] = [{ top: random.range(5.5, 8.5) }];
-    let overhangs = random.chance(0.65);
-    while (tiers[tiers.length - 1].top < goal - 1) {
-        const top = Math.min(goal, tiers[tiers.length - 1].top + random.range(3.5, 7));
-        const shift: Vec2 = [random.range(-0.35, 0.35), random.range(-0.35, 0.35)];
-        tiers.push(
-            overhangs
-                ? { top, give: random.range(0.3, 0.65), scale: random.range(1, 1.08), shift, sheer: random.chance(0.3) }
-                : {
-                      top,
-                      give: random.range(1.05, 1.5),
-                      scale: random.range(0.8, 0.95),
-                      shift,
-                      back: random.range(0.2, 0.7),
-                      sheer: random.chance(0.2),
-                  },
+const wallTiers = (context: ChunkContext, center: Vec2, minimum: number): RockTier[] => {
+    const { random, origin, info } = context;
+    const dip =
+        bedDip.by *
+        valueNoise(
+            (origin[0] + center[0]) / bedDip.over,
+            (origin[1] + center[1]) / bedDip.over,
+            hash(info.worldSeed, 'canyon beds'),
         );
+    const strata = strataOf(context);
+    const lowest = bedTops.findIndex((top) => top >= Math.max(minimum, 15));
+    const beds = bedTops.slice(0, random.integer(lowest, bedTops.length - 1) + 1);
+    let overhangs = random.chance(0.65);
+    return beds.map((bed, index): RockTier => {
+        const top = bed + dip + random.range(-0.2, 0.2);
+        const material = strata[index % strata.length];
+        if (!index) return { top, material };
+
+        const shift: Vec2 = [random.range(-0.35, 0.35), random.range(-0.35, 0.35)];
+        const over = overhangs;
         overhangs = !overhangs || random.chance(0.3);
-    }
-    return tiers;
+        return over
+            ? {
+                  top,
+                  material,
+                  give: random.range(0.3, 0.65),
+                  scale: random.range(1, 1.08),
+                  shift,
+                  sheer: random.chance(0.3),
+              }
+            : {
+                  top,
+                  material,
+                  give: random.range(1.05, 1.5),
+                  scale: random.range(0.8, 0.95),
+                  shift,
+                  back: random.range(0.2, 0.7),
+                  sheer: random.chance(0.2),
+              };
+    });
 };
 
 /** The way the sun climbs over the floor, and how many metres it rises for every metre it goes that way. */
@@ -178,7 +201,7 @@ export const cutSlot = (
     const feet = fillWithRock(context, {
         keepouts,
         cell: 2.1,
-        plan: (center) => notched(wallTiers(context, minimum), center, gaps),
+        plan: (center) => notched(wallTiers(context, center, minimum), center, gaps),
         materials: strataOf(context),
         undercut: undercut || undefined,
         sides: 20,
@@ -374,6 +397,13 @@ export const sunInto = (
     }
 };
 
+/** Half the width of the way through a slot, in metres, by how broad its stretch of the canyon is. */
+const slotBreadths = {
+    squeeze: [0.45, 0.6],
+    corridor: [0.8, 1.1],
+    broad: [1.9, 2.6],
+} satisfies Record<string, Vec2>;
+
 /**
  * A slot canyon: a crack in the sandstone no wider than a corridor and fifty times as deep, the sand
  * underfoot winding between walls that lean together overhead until the sky is a seam of light. A
@@ -386,14 +416,17 @@ const slot: Archetype = {
     weight: 4,
     build: (context) => {
         const { random, size } = context;
-        const half = random.range(0.45, 0.95);
+        // Over a stretch the canyon is a squeeze, a corridor, or broad enough for the sun to lie on the sand.
+        const breadth = wingRandom(context.info, 'canyon breadth').weighted({ squeeze: 2, corridor: 2, broad: 2 });
+        const [least, most] = slotBreadths[breadth];
+        const half = random.range(least, most);
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
         const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
             gaps: gapsAlong(context, trails),
         });
-        if (random.chance(0.65)) wedgeChockstone(context, trails, hub, reach);
+        if (breadth !== 'broad' && random.chance(0.65)) wedgeChockstone(context, trails, hub, reach);
         driftSand(context, trails, reach, random.integer(3, 6));
         if (random.chance(0.5)) leanBranch(context, trails, reach);
         sunInto(context, feet, pointsOf(trails), 3);
@@ -483,7 +516,7 @@ const wash: Archetype = {
         });
         wornChute(context, hub, radius, angle);
         placement.reserve(rectAround(hub, 1.7));
-        for (let boulder = random.integer(4, 9); boulder > 0; boulder--) {
+        for (let boulder = random.integer(2, 4); boulder > 0; boulder--) {
             const [reach, around] = [random.range(radius * 0.55, radius - 0.9), random.range(0, Math.PI * 2)];
             const [at, girth] = [polar(hub, around, reach), random.range(0.35, 0.9)];
             if (placement.claim(rectAround(at, girth + 0.4)))
@@ -539,10 +572,10 @@ const arch: Archetype = {
     },
 };
 
-/** A court of sand `radius` across round a hub, with the trails that reach it kept clear of rock. */
-export const openCourt = (context: ChunkContext, radius: number): { hub: Vec2; trails: Trail[] } => {
+/** A court of sand `radius` across round a hub up to `stray` off the middle, with the trails that reach it kept clear of rock. */
+export const openCourt = (context: ChunkContext, radius: number, stray = 1.5): { hub: Vec2; trails: Trail[] } => {
     const { random, size } = context;
-    const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+    const hub: Vec2 = [size / 2 + random.range(-stray, stray), size / 2 + random.range(-stray, stray)];
     context.flatten(rectAround(hub, radius + 0.6));
     return { hub, trails: layTrails(context, hub, 0.65) };
 };
@@ -565,6 +598,7 @@ const ladderSlot: Archetype = {
             gaps: gapsAlong(context, trails),
         });
         const dreamy = random.chance(0.25);
+        const stands = spotsApart();
         for (let ladder = random.integer(2, 4); ladder > 0 && trails.length; ladder--) {
             const trail = random.pick(trails);
             if (trail.points.length < 10) continue;
@@ -576,7 +610,7 @@ const ladderSlot: Archetype = {
             const [x, z] = trail.points[index];
             const foot: Vec2 = [x + nx * (reach - 0.4), z + nz * (reach - 0.4)];
             if (foot[0] < 1.2 || foot[1] < 1.2 || foot[0] > size - 1.2 || foot[1] > size - 1.2) continue;
-            if (!context.placement.claim(rectAround(foot, 0.4))) continue;
+            if (!stands(rectAround(foot, 0.4))) continue;
 
             const height = random.range(3, 7.5);
             addLadder(
@@ -638,12 +672,6 @@ const hangingGarden: Archetype = {
             if (placement.isFree(rectAround(at, 0.3)))
                 addFern(context, { position: at, turns: 0, pose: askew(random, Math.PI, 0.1) }, random.range(0.5, 1.1));
         }
-        for (let boulder = random.integer(1, 3); boulder > 0; boulder--) {
-            const at = polar(hub, random.range(0, Math.PI * 2), random.range(radius * 0.5, radius - 0.9));
-            const girth = random.range(0.35, 0.7);
-            if (placement.claim(rectAround(at, girth + 0.4)))
-                addBoulder(context, at, girth, random.pick(strataOf(context)));
-        }
         sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
     },
 };
@@ -686,7 +714,7 @@ const pictographWall: Archetype = {
             const point = trail.points[random.integer(6, trail.points.length - 7)];
             const [ux, uz] = unitBetween(trail.points[0], trail.points[trail.points.length - 1]);
             const at: Vec2 = [point[0] - uz * (half + 0.15), point[1] + ux * (half + 0.15)];
-            if (placement.claim(rectAround(at, 0.4)))
+            if (placement.claim(rectAround(at, 0.4), { ignoreWays: true }))
                 addCairn(
                     context,
                     { position: at, turns: 0, pose: askew(random, Math.PI) },
@@ -704,23 +732,27 @@ const pictographWall: Archetype = {
     },
 };
 
+/** How far a block built into the cliff reaches across its front and back into the rock, in metres. */
+type BlockSize = { width: number; depth: number };
+
 /**
- * Where a tomb's block fits between `trails`: against whichever side and however far along it the ways keep
+ * Where a block `width` across and `depth` deep, built into the cliff, fits between `trails`: against whichever side and however far along it the ways keep
  * furthest off, as near the middle of that side as leaves them a body's width.
  */
-const tombPlace = (
+const blockPlace = (
     context: ChunkContext,
     trails: readonly Trail[],
+    { width, depth }: BlockSize,
 ): { frame: AxisFrame; front: number; across: number } => {
     const { size } = context;
     const points = pointsOf(trails);
-    const half = tombSize.width / 2;
+    const half = width / 2;
     const places = sides.flatMap((side) => {
         const frame = axisFrameTowards(side);
         return [10.8, 11.5, 12.2].flatMap((front) =>
             Array.from({ length: 23 }, (_, step) => {
                 const across = 3.6 + step * 0.4;
-                const { x0, z0, x1, z1 } = frame.rect([front, front + tombSize.depth], [across - half, across + half]);
+                const { x0, z0, x1, z1 } = frame.rect([front, front + depth], [across - half, across + half]);
                 const clear = Math.min(
                     1.3,
                     ...points.map(([x, z]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))),
@@ -732,6 +764,34 @@ const tombPlace = (
     return places.sort((a, b) => b.clear - a.clear || a.off - b.off)[0];
 };
 
+/** A court of sand with a block of the cliff kept free for something built into it, facing the court from `front`. */
+export const frontCourt = (context: ChunkContext, block: BlockSize) => {
+    const { random, size, placement } = context;
+    const radius = random.range(3, 3.4);
+    const hub: Vec2 = [size / 2, size / 2];
+    const trails = layTrails(context, hub, 0.75);
+    const { frame, front, across } = blockPlace(context, trails, block);
+    const half = block.width / 2;
+    const taken = frame.rect([front, front + block.depth], [across - half, across + half]);
+    const forecourt = frame.rect([front - 1.5, front], [across - half + 0.4, across + half - 0.4]);
+    context.flatten(expandRect(taken, 0.8));
+    context.flatten(expandRect(forecourt, 0.5));
+    context.flatten(rectAround(hub, radius));
+    placement.reserve(expandRect(taken, 0.1));
+    placement.reserve(forecourt);
+    const feet = cutSlot(
+        context,
+        [
+            ...trailKeepouts(trails, 1.2),
+            discKeepout(hub, radius, true),
+            rectKeepout(forecourt, 0.1),
+            rectKeepout(taken, -0.05),
+        ],
+        { minimum: 13 },
+    );
+    return { hub, radius, trails, frame, front, across, feet };
+};
+
 /**
  * A tomb front cut in the cliff over a court of sand, columns below and a broken pediment above, its door
  * open on a bare chamber. Whoever carved it carved the canyon's own stone and left the rest of the wall wild.
@@ -741,40 +801,12 @@ const tombFront: Archetype = {
     label: 'Rock-cut tomb',
     weight: 1.3,
     build: (context) => {
-        const { random, size, placement } = context;
-        const radius = random.range(3, 3.4);
-        const hub: Vec2 = [size / 2, size / 2];
-        const trails = layTrails(context, hub, 0.75);
-        const { frame, front, across } = tombPlace(context, trails);
-        const half = tombSize.width / 2;
-        const block = frame.rect([front, front + tombSize.depth], [across - half, across + half]);
-        const forecourt = frame.rect([front - 1.5, front], [across - half + 0.4, across + half - 0.4]);
-        context.flatten(expandRect(block, 0.8));
-        context.flatten(expandRect(forecourt, 0.5));
-        context.flatten(rectAround(hub, radius));
-        placement.reserve(expandRect(block, 0.1));
-        placement.reserve(forecourt);
-        const feet = cutSlot(
-            context,
-            [
-                ...trailKeepouts(trails, 1.2),
-                discKeepout(hub, radius, true),
-                rectKeepout(forecourt, 0.1),
-                rectKeepout(block, -0.05),
-            ],
-            { minimum: 13 },
-        );
-        const [stone] = strataOf(context);
+        const { hub, radius, trails, frame, front, across, feet } = frontCourt(context, tombSize);
         addRockCutTomb(
             context,
             { position: frame.point(front, across), turns: frame.facingAlong(-1), elevation: 0 },
-            { stone, floor: context.info.zone.materials.floor },
+            { stone: strataOf(context)[0], floor: context.info.zone.materials.floor },
         );
-        for (let each = random.integer(1, 3); each > 0; each--) {
-            const angle = random.range(0, Math.PI * 2);
-            const at = polar(hub, angle, radius - 0.8);
-            if (placement.claim(rectAround(at, 0.7))) addBoulder(context, at, random.range(0.3, 0.55), stone);
-        }
         sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
         beastAmong(context, 0.2);
     },
@@ -782,7 +814,7 @@ const tombFront: Archetype = {
 
 /**
  * A dry fall: a chute worn pale down the cliff in two or three runs where a river once poured over the lip,
- * the court below it bare, a jam of driftwood and a skull left where the last pool dried.
+ * the court below it bare but for a jam of driftwood where the last pool dried.
  */
 const dryFall: Archetype = {
     zone: 'canyon',
@@ -794,6 +826,9 @@ const dryFall: Archetype = {
         const { hub, trails } = openCourt(context, radius);
         const angle = clearestAngle(context, hub, trails);
         const second = clearestAngle(context, hub, trails, [angle]);
+        const jam = polar(hub, second, radius - 1.5);
+        if (placement.claim(rectAround(jam, 0.9)))
+            addDriftwoodJam(context, { position: jam, turns: randomTurns(random) });
         const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], {
             minimum: 17,
         });
@@ -803,21 +838,6 @@ const dryFall: Archetype = {
         const basin = polar(hub, angle, radius - 1.4);
         context.mesh.disc(strataOf(context).at(-1) ?? 'canyonRockPale', basin, [1.6, 1.3], 0.025);
         placement.reserve(rectAround(basin, 1.4));
-        for (const heap of [angle, second]) {
-            const at = polar(hub, heap + random.range(-0.3, 0.3), radius - 0.9);
-            if (placement.claim(rectAround(at, 0.9)))
-                addDriftwoodJam(context, { position: at, turns: randomTurns(random) });
-        }
-        for (let thing = random.integer(2, 5); thing > 0; thing--) {
-            const at = polar(hub, random.range(0, Math.PI * 2), random.range(2, radius - 0.8));
-            if (!placement.isFree(rectAround(at, 0.5))) continue;
-
-            const pose = askew(random, Math.PI, 0.05);
-            if (random.chance(0.4)) addAnimalSkull(context, { position: at, turns: 0, pose });
-            else if (random.chance(0.5))
-                addTumbleweed(context, { position: at, turns: 0, pose }, random.range(0.25, 0.45));
-            else addBoulder(context, at, random.range(0.3, 0.7), random.pick(strataOf(context)));
-        }
         driftSand(context, trails, 1.1, random.integer(1, 3));
         sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
         beastAmong(context, 0.25);

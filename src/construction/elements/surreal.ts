@@ -206,13 +206,26 @@ export const drawWindowFrame = (
     piece([a0, a1], [across - bar / 2, across + bar / 2], 0.05);
 };
 
+/** What a window onto a painted sky shows at each hour, and the light that falls in by it, for a square metre of it. */
+const windowSkies = {
+    day: { sky: 'paintedSky', light: 0xd6e6ff, candela: 2 },
+    night: { sky: 'paintedNight', light: 0xb4c4e4, candela: 0.8 },
+} as const;
+
 /**
  * A window in the bare wall at `side` onto a bright afternoon sky, deep underground or in the dead of
- * night: a painted sky behind glazing bars, its light falling into the room.
+ * night, or onto a moonlit one: a painted sky behind glazing bars, its light falling into the room.
  * @param span Metres along the wall.
  * @param heights Sill and head, in metres above the floor.
  */
-export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
+export const addSkyWindow = (
+    context: ChunkContext,
+    side: Side,
+    span: Vec2,
+    heights: Vec2,
+    hour: keyof typeof windowSkies = 'day',
+): void => {
+    const { sky, light, candela } = windowSkies[hour];
     const { mesh, random } = context;
     const [a0, a1] = span;
     const [y0, y1] = heights;
@@ -220,7 +233,7 @@ export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heig
     const scale = 1 / 7;
     const [u0, v0] = [random.range(0, 0.6), random.range(0, 0.5)];
     const [u1, v1] = [u0 + (a1 - a0) * scale, v0 + (y1 - y0) * scale];
-    mesh.quad('paintedSky', [point(a0, y0), point(a1, y0), point(a1, y1), point(a0, y1)], wallFaceNormal(side), [
+    mesh.quad(sky, [point(a0, y0), point(a1, y0), point(a1, y1), point(a0, y1)], wallFaceNormal(side), [
         [u0, v0],
         [u1, v0],
         [u1, v1],
@@ -230,8 +243,8 @@ export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heig
     drawWindowFrame(mesh, point, { span, heights, panes, rail: random.range(0.5, 0.72) });
     const area = (a1 - a0) * (y1 - y0);
     context.addLight(point((a0 + a1) / 2, (y0 + y1) / 2, 1.2), {
-        color: 0xd6e6ff,
-        candela: area * 2,
+        color: light,
+        candela: area * candela,
         behavior: steadyLight,
     });
 };
@@ -499,7 +512,7 @@ const chairs = {
 export type ChairKind = keyof typeof chairs;
 
 /** One chair of the zone's own kind, facing +z. Offers the seat; leaves the collider to the caller. */
-const drawPlainChair = (context: ChunkContext, material: MaterialKey): void =>
+export const drawPlainChair = (context: ChunkContext, material: MaterialKey): void =>
     chairs[context.random.weighted(furnitureOf(context.info.record.zone).chair)](context, material);
 
 /** A plain chair of the zone's own kind, facing +z, each one a little different from the last. */

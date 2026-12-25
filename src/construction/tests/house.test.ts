@@ -92,6 +92,39 @@ describe('the house', () => {
     });
 });
 
+describe('the house at night', () => {
+    const nights = () =>
+        [3, 41, 977].map((seed) => {
+            const info = new WorldLayout(seed, emptySave()).commitInfo(bedroomConfig.house);
+            return { info, context: build(info) };
+        });
+    checkRooms('house', nights);
+
+    test('is the house by day, its furniture where it was, with a lamp and a light left on', () => {
+        const [{ context: night }] = nights();
+        const [{ context: day }] = houses();
+        const standing = ({ mesh }: ChunkContext) =>
+            mesh.entries().find(({ slot }) => slot.material === 'teak')?.positions;
+        expect(standing(night)).toEqual(standing(day));
+        const light = (context: ChunkContext) =>
+            context.contents().fixtures.reduce((sum, { candela }) => sum + candela, 0);
+        expect(light(night)).toBeGreaterThan(5);
+        expect(light(night)).toBeLessThan(light(day) / 2);
+    });
+
+    test('lets the player walk from the bedroom door out of the front door', () => {
+        for (const { context } of nights()) {
+            const graph = walkGraph(context);
+            const [first, second, ...others] = openingCells(context, graph);
+            expect(others).toHaveLength(0);
+            expect(context.hungDoors.filter((door) => door.leadsOut)).toHaveLength(0);
+            const reached = flood(graph, first.cells);
+            const surfaces = second.cells.map(([cell]) => graph.surfaces[cell] ?? []);
+            expect(surfaces.flat().some((surface) => reached.has(surface))).toBe(true);
+        }
+    });
+});
+
 describe('the house one who fled comes home to', () => {
     checkRooms('house', () => houses(fled()));
 });

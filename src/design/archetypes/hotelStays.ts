@@ -32,13 +32,13 @@ import {
     addTelevision,
 } from '../../construction/props/homeProps';
 import { addKitchenette } from '../../construction/props/officeProps';
-import { addBarCounter, addBunkBed, addConsoleTable, addGrandPiano } from '../../construction/props/salonProps';
+import { addBarCounter, addBunkBed, addGrandPiano } from '../../construction/props/salonProps';
 import { addLockerBank, addShowerStall, addWashstand } from '../../construction/props/serviceProps';
-import { addPlant } from '../../construction/props/spaProps';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
+import { facingInto, pointOnSide } from './cityRecipes';
 import {
     againstAnyWall,
     clearFloorOf,
@@ -53,7 +53,7 @@ import {
     stayFrame,
 } from './hotelStayKit';
 import { alongRoomWall, freeInRoom, lightPlan, lowerCorridors, roomShape, roomSides } from './planRecipes';
-import { anyWay, askew, cellularPlan, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged } from './recipes';
+import { anyWay, cellularPlan, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged } from './recipes';
 
 /** The most lights a floor of flats or staff rooms gives, corridor and rooms together. */
 const roomLights = 18;
@@ -141,7 +141,7 @@ const furnishLiving = (context: ChunkContext, site: StaySite, sheeted: boolean):
     if (kitchenette) addKitchenette(context, kitchenette, 2.4);
     const sofa = againstAnyWall(context, frame, walls, [2, 0.9], 0.45, site.avoid);
     const table = frame.point(frame.width * random.range(0.4, 0.6), frame.depth * random.range(0.45, 0.65));
-    const tableTaken = context.placement.claim(rectAround(table, 1.1, 1.25), { borderMargin: 0.05 });
+    const tableTaken = context.placement.claim(rectAround(table, 0.85, 1), { borderMargin: 0.05 });
     if (sheeted) {
         if (sofa) addDustSheet(context, sofa, [2, 0.95], 0.95);
         if (tableTaken) addDustSheet(context, { position: table, turns: 0 }, [1.3, 1.3], 0.8);
@@ -303,7 +303,7 @@ const furnishCommon = (context: ChunkContext, room: PlanRoom): void => {
     const sofa = claimAgainstRoomWall(context, room.rect, sides.long[1], [2, 0.9], 0.45, random.range(-0.4, 0.4));
     if (sofa) addSofa(context, sofa, 'fabricDark', 2);
     const centre = roomCentre(room);
-    if (context.placement.claim(rectAround(centre, 1.1, 1.25), { borderMargin: 0.05 }))
+    if (context.placement.claim(rectAround(centre, 0.85, 1), { borderMargin: 0.05 }))
         addDiningTable(
             context,
             { position: centre, turns: roomShape(room).axis === 'x' ? 0 : 1 },
@@ -437,7 +437,7 @@ const penthouse: Archetype = {
                 wall: 'woodPanel',
                 stairs: [random.pick(['n', 's', 'e', 'w'] as const)],
             });
-            context.placement.claim(expandRect(pit, 0.4), { borderMargin: 0.05 });
+            context.placement.reserve(expandRect(pit, 0.4));
             const cover = random.pick(['velvet', 'grandVelvetBlue', 'grandLeather', 'plumVelvet'] as const);
             for (const [at, turns] of [
                 [[middle[0], pit.z0 + 0.5], 0],
@@ -453,12 +453,12 @@ const penthouse: Archetype = {
         );
         const piano = claimFreeSpot(context, random, [1, 1.8], { clearance: 0.5, margin: 1.4 });
         if (piano && random.chance(0.6)) addGrandPiano(context, { position: piano, turns: random.pick([0, 2]) });
-        const armchair = claimFreeSpot(context, random, [0.6, 0.6], { clearance: 0.5, margin: 1.4 });
-        if (armchair) addArmchair(context, { ...anyWay(random, armchair), pose: askew(random, 0.4) });
-        const console = claimFreeSpot(context, random, [0.8, 0.3], { clearance: 0.4, margin: 1.4 });
-        if (console && random.chance(0.5)) addConsoleTable(context, anyWay(random, console));
-        const plant = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.3, margin: 1.2 });
-        if (plant) addPlant(context, { position: plant, turns: 0 }, random.range(1.6, 2.2));
+        // One armchair drawn up to the middle of each window.
+        for (const { side, span } of glazed) {
+            const seat = pointOnSide(context, side, (span[0] + span[1]) / 2, 2.2);
+            if (context.placement.claim(rectAround(seat, 0.5)))
+                addArmchair(context, { position: seat, turns: facingInto(oppositeSide[side]) });
+        }
     },
 };
 

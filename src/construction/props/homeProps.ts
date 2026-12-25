@@ -761,14 +761,22 @@ export const addTelevision = (context: ChunkContext, placement: PropPlacement, i
         context.addBoxCollider({ x0: -0.36, z0: -0.25, x1: 0.36, z1: 0.22 });
     });
 
-/** A little table with a telephone on it, its receiver off the hook and hanging on its cord, or put back. */
-export const addTelephoneTable = (context: ChunkContext, placement: PropPlacement): void =>
+/**
+ * A little table with a telephone on it, its receiver off the hook and hanging on its cord, or put back. A red one
+ * is lit from within, unless it is a `plain` one, in cream.
+ */
+export const addTelephoneTable = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { plain = false }: { plain?: boolean } = {},
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         context.addEmitter('telephone', [0, 0.8, 0]);
         const wood = random.pick(['teak', 'teak', 'woodPanel', 'birch', 'metalDark'] as const);
         const side = random.pick([-1, 1] as const);
-        const phone = random.pick(['rubber', 'plasticWhite', 'plasticBeige', 'signalRed'] as const);
+        const picked = random.pick(['rubber', 'plasticWhite', 'plasticBeige', 'signalRed'] as const);
+        const phone = plain && picked === 'signalRed' ? 'plasticBeige' : picked;
         const pedestal = random.chance(0.35);
         if (pedestal) {
             mesh.cylinder(wood, [0, 0], 0.03, [0, 0.68], { segments: 6 });

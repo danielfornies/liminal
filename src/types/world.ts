@@ -42,6 +42,7 @@ export const zoneIds = [
     'nightFair',
     'fairHall',
     'winterGarden',
+    'japaneseGarden',
     'bedroom',
     'realBedroom',
     'house',

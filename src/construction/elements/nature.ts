@@ -225,6 +225,11 @@ const foliages = {
     leafGold: { core: 'goldShade', spray: 'leafGold' },
     blossom: { core: 'blossomShade', spray: 'blossom' },
     blossomPink: { core: 'blossomPinkShade', spray: 'blossomPink' },
+    mapleRed: { core: 'mapleRedShade', spray: 'mapleRed' },
+    mapleGold: { core: 'mapleGoldShade', spray: 'mapleGold' },
+    cherry: { core: 'cherryShade', spray: 'cherry' },
+    azalea: { core: 'azaleaShade', spray: 'azalea' },
+    azaleaPale: { core: 'azaleaShade', spray: 'azaleaPale' },
 } as const satisfies Partial<Record<MaterialKey, { core: MaterialKey; spray: MaterialKey }>>;
 
 export type Foliage = keyof typeof foliages;
@@ -283,6 +288,12 @@ const addSpray = (
 };
 
 /**
+ * A lump of leaves. `cover` is its share of the usual sprays: a crown of many clumps that lie over one another needs fewer
+ * on each, since every spray is drawn in full even where the next one hides it.
+ */
+type LeafClump = LumpOptions & { cover?: number };
+
+/**
  * A clump of leaves centred on `at`: a dark core of `lump` drawn in a little, under sprays of leaves
  * scattered over its surface, most over the top and round the sides, each lit as if it faced out from
  * `heart`, the middle of the mass the clump belongs to.
@@ -291,7 +302,7 @@ export const addLeafClump = (
     context: ChunkContext,
     leaves: Foliage,
     at: Vec3,
-    lump: LumpOptions,
+    lump: LeafClump,
     heart: Vec3 = at,
 ): void =>
     context.mesh.withoutRefinement(() => {
@@ -302,7 +313,7 @@ export const addLeafClump = (
             radii: [radii[0] * coreShrink, radii[1] * coreShrink, radii[2] * coreShrink],
         });
         const random = streamAt(context, at, 'leaves');
-        const sprays = context.mesh.detail < 0.75 ? 8 : 14;
+        const sprays = Math.round((context.mesh.detail < 0.75 ? 8 : 14) * (lump.cover ?? 1));
         for (let spray = 0; spray < sprays; spray++) {
             const rise = random.range(-0.55, 1);
             const angle = random.range(0, Math.PI * 2);

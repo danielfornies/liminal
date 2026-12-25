@@ -15,9 +15,9 @@ import {
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { addCubicleRow } from './bathRecipes';
+import { addCubicleRow, furnishPoolside } from './bathRecipes';
 import { nightPlaceArchetypes } from './nightPlaces';
-import { addPiers, cornerLitter, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
+import { addPiers, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
 import { axisFrame, gridCenters, nudged, poolSite, preferredAxis } from './recipes';
 
 /**
@@ -29,7 +29,7 @@ const nightLagoon: Archetype = {
     label: 'Night lagoon',
     weight: 3,
     build: (context) => {
-        const { size, random } = context;
+        const { random } = context;
         const [length, width] = [random.range(9, 10.6), random.range(6, 7.4)];
         const { frame, along, across, rect: pool } = poolSite(context, preferredAxis(context), [length, width]);
         addPool(context, pool, {
@@ -45,7 +45,7 @@ const nightLagoon: Archetype = {
         if (context.placement.claim(rectAround(chair, 0.6)))
             addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
         const rinse = frame.point(1.5, across);
-        if (context.placement.claim(frame.rect([0.7, 2.3], [across - 1.9, across + 1.9]))) {
+        if (context.placement.claim(frame.rect([0.7, 2.3], [across - 1.9, across + 1.9]), { ignoreDoorways: true })) {
             addFootBath(context, { position: rinse, turns: frame.facingAlong(1) }, 2);
             addShowerColumn(context, { position: frame.point(1.3, across - 1.6), turns: frame.facingAlong(1) });
         }
@@ -56,7 +56,7 @@ const nightLagoon: Archetype = {
         loungersAlong(context, frame, across - width / 2 - 1.7, 1);
         loungersAlong(context, frame, across + width / 2 + 1.7, -1);
         if (random.chance(0.5)) addPendant(context, frame.point(1.6, 1.6), 2.6);
-        cornerLitter(context);
+        furnishPoolside(context);
     },
 };
 

@@ -28,7 +28,7 @@ const facingFrom = { n: 0, w: 1, s: 2, e: 3 } as const satisfies Record<Side, Qu
  * the painting from the hall of the house, then fewer, then bare walls and boards under a weaker light.
  */
 const fittings = [
-    { doors: 2, paintings: 1, runner: true, candela: 5.5 },
+    { doors: 2, paintings: 1, runner: true, candela: houseHall.candela },
     { doors: 1, paintings: 1, runner: true, candela: 4.5 },
     { doors: 0, paintings: 0, runner: false, candela: 3.2 },
 ] as const;
@@ -79,6 +79,12 @@ const measure = ({ from, to }: Stretch): { length: number; at: (along: number) =
 
 /** The two sides a stretch has a wall on. */
 const wallsOf = ({ from, to }: Stretch): [Side, Side] => (from[0] === to[0] ? ['w', 'e'] : ['n', 's']);
+
+/** The walls to the left and to the right of someone walking a stretch from its start. */
+const handsOf = ({ from, to }: Stretch): [Side, Side] => {
+    if (from[0] === to[0]) return to[1] < from[1] ? ['w', 'e'] : ['e', 'w'];
+    return to[0] < from[0] ? ['s', 'n'] : ['n', 's'];
+};
 
 /** Lays the runner down the hallway, round its corners, short of any door. */
 const layRunner = (context: ChunkContext, stretches: readonly Stretch[], doorAt: (point: Vec2) => boolean): void => {
@@ -162,11 +168,12 @@ const fitOut = (context: ChunkContext, line: readonly Vec2[], step: number, reca
     const places = wallPlaces(context, stretches);
     let { doors, paintings }: { doors: number; paintings: number } = fitting;
     if (recalled) {
-        const [[x]] = line;
+        const { at } = measure(stretches[0]);
+        const [left, right] = handsOf(stretches[0]);
         const { bathroomDoor, kitchenDoor, painting } = houseHall;
-        hangShutDoor(context, 'w', [x, bathroomDoor]);
-        hangShutDoor(context, 'e', [x, kitchenDoor]);
-        hangHousePainting(context, 'e', [x, painting.along]);
+        hangShutDoor(context, left, at(bathroomDoor));
+        hangShutDoor(context, right, at(kitchenDoor));
+        hangHousePainting(context, right, at(painting.along));
         [doors, paintings] = [0, 0];
     }
     for (; doors > 0; doors--) {
@@ -180,7 +187,7 @@ const fitOut = (context: ChunkContext, line: readonly Vec2[], step: number, reca
     stretches.forEach((stretch, index) => {
         const { length, at } = measure(stretch);
         if (recalled && index === 0) {
-            addFlushLight(context, [stretch.from[0], houseHall.light], fitting.candela);
+            addFlushLight(context, at(houseHall.light), fitting.candela);
             return;
         }
         const count = Math.round(length / 6.5);
@@ -215,7 +222,7 @@ export const layHallwayToExit = (
 /**
  * The hallway of the player's own home, as the dream has it: the hall that lies beyond the bedroom door in the
  * waking house, with its paper, its runner and its painting, but too long, and turning where no house could. The
- * further from home, the less is left on its walls, until they are bare. It leads out of the bedroom to the first
+ * further from home, the less is left on its walls, until they are bare. It leads out of the house to the first
  * room of the dream, and from the last one home to the exit, its paper browned with age.
  */
 const homeHallway: Archetype = {
@@ -227,12 +234,16 @@ const homeHallway: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { hallway } = context.info;
-        const [from, to] = [...(hallway?.mouths ?? [])].sort((a, b) => Number(b.side === 's') - Number(a.side === 's'));
-        if (!hallway || !from || !to) return;
+        if (!hallway) return;
+
+        // The one that recalls the house's hall is laid from its door at home, whichever side that is on.
+        const recalled = hallway.leads === 'out' && hallway.step === 0;
+        const isFirst = ({ side }: Mouth) => (recalled ? context.info.edges[side].shape.kind === 'door' : side === 's');
+        const [from, to] = [...hallway.mouths].sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)));
+        if (!from || !to) return;
 
         const line = lineBetween(context, from, to);
         raiseWalls(context, line);
-        const recalled = hallway.leads === 'out' && hallway.step === 0;
         fitOut(context, line, hallway.step, recalled);
     },
 };

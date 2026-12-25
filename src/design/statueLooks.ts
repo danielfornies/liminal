@@ -450,6 +450,16 @@ export const statueLooks = {
         poses: [...performing, 'dancingUp', 'crouching'],
         plinths: { round: 1 },
     },
+    // Small and old, half gone back to the stone they were cut from.
+    japaneseGarden: {
+        stone: ['mossStone', 'mossStone', 'celadon'],
+        metal: ['verdigris', 'bronze'],
+        plinth: ['stonePath'],
+        cast: 'celadon',
+        manners: { robed: 3, plain: 1 },
+        poses: ['praying', 'bowing', 'standing', 'kneeling'],
+        plinths: { round: 1 },
+    },
     // Weathered figures among the palms.
     winterGarden: {
         stone: ['marbleStatuary', 'alabaster', 'celadon'],

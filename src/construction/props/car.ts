@@ -377,7 +377,7 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
             [0.19, 0.1],
             [0.19, -0.1],
         ],
-        { rotation: turn, segments: 20 },
+        { rotation: turn, segments: 14 },
     );
     mesh.shapedLathe(
         trim,
@@ -538,7 +538,7 @@ const drawLidSeams = (
 /** The front of a car, towards +z: bumper, number plate, headlamps and grille. */
 const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
     const chrome = plain ? paint : 'chrome';
-    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 2);
+    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 1);
     for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, 2.2], [x + 0.03, 0.52, 2.35]);
     mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, 2.318], [0.8, 0.345, 2.328]);
     drawPlate(mesh, plain, 2.264, 1, paint);
@@ -581,7 +581,7 @@ const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model:
 /** The back of a car, towards -z: bumper, number plate and tail lamps in their clusters. */
 const drawBack = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
     const chrome = plain ? paint : 'chrome';
-    mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 2);
+    mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 1);
     for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, -2.35], [x + 0.03, 0.52, -2.2]);
     mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, -2.328], [0.8, 0.345, -2.318]);
     drawPlate(mesh, plain, -2.264, -1, paint);
@@ -618,10 +618,10 @@ export type CarState = 'parked' | 'covered' | 'cast' | 'wrecked';
 
 /**
  * What a dream makes of a car: the car itself, `stretched` into a limousine that goes on too long,
- * `twoFaced` with a front at both ends, `melted` with one end slumped into a puddle of itself, or
- * `upended`, stood on its tail with its nose to the sky.
+ * `twoFaced` with a front at both ends, `melted` with one end slumped into a puddle of itself,
+ * `upended`, stood on its tail with its nose to the sky, or `planted`, driven nose first into the ground.
  */
-export type CarForm = 'whole' | 'stretched' | 'twoFaced' | 'melted' | 'upended';
+export type CarForm = 'whole' | 'stretched' | 'twoFaced' | 'melted' | 'upended' | 'planted';
 
 /** How long a stretched car's cabin is drawn out, a few lengths so the same few bodies are lofted. */
 const stretches = [2.2, 2.8] as const;
@@ -938,6 +938,13 @@ export const addCar = (
             const pose = { pitch: -Math.PI / 2 };
             context.mesh.withFrame({ position: [0, 0.7], turns: 0, pose }, () => drawCar(context.mesh, spec), 2.32);
             context.addBoxCollider({ x0: -0.95, z0: -0.78, x1: 0.95, z1: 0.5 });
+            return;
+        }
+        if (form === 'planted') {
+            // Driven nose first into the ground, its tail in the air, filling the ground under it.
+            const pose = { pitch: 1.05 };
+            context.mesh.withFrame({ position: [0, 0], turns: 0, pose }, () => drawCar(context.mesh, spec), 0.95);
+            context.addBoxCollider({ x0: -0.95, z0: -1.4, x1: 0.95, z1: 0.75 });
             return;
         }
         drawCar(context.mesh, spec);

@@ -5,7 +5,6 @@ import { lerp } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
-import { dryScrub } from './desert';
 import { layTrails, randomTurns } from './recipes';
 
 /** The hull in its own frame, its bow toward +x: half its length, half its beam, and its deck over the keel. */
@@ -180,7 +179,6 @@ const strandedShip: Archetype = {
             [-3, 0.7, 2],
         ])
             addSandDrift(context, place(x, z), length, random.range(-0.2, 0.2) + (turns % 2 ? Math.PI / 2 : 0), 'sand');
-        dryScrub(context, random.integer(0, 2));
     },
 };
 

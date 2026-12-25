@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addRockPool, ragged } from '../../construction/elements/rock';
+import { drawBrokenMachine, heldAs } from '../../construction/props/brokenMachine';
 import { addCar } from '../../construction/props/car';
-import { drawCubistRobot } from '../../construction/props/cubistRobots';
 import { addPylon } from '../../construction/props/farmProps';
 import { addScrapHeap, wreckPaintOf } from '../../construction/props/junkProps';
 import { addGantryCrane } from '../../construction/props/machineProps';
@@ -13,6 +13,7 @@ import {
     addFlareStack,
     addProcessColumn,
     addPumpjack,
+    addStackPier,
     addStorageTank,
     addTransformer,
     addWarTotem,
@@ -57,9 +58,10 @@ const stackField: Archetype = {
             addFactoryBlock(context, placement, { width: 6, depth: 4, height: random.range(5.4, 7.6) }),
         );
         anchors.push(
-            ...standMachines(context, 5, [3.4, 3.4], (placement, index) =>
+            ...standMachines(context, 2, [4.4, 4.4], (placement) => addStackPier(context, placement)),
+            ...standMachines(context, 4, [3.4, 3.4], (placement, index) =>
                 addChimney(context, placement, {
-                    height: random.range(16, 27),
+                    height: random.range(15, 25),
                     radius: random.range(0.95, 1.35),
                     body: random.pick(['brick', 'brick', 'concrete', 'steel'] as const),
                     ...(index < 3 ? { smoke: random.pick(smokes) } : {}),
@@ -189,7 +191,9 @@ const substation: Archetype = {
             if (line?.length) addWires(context, [tip], [line[index % line.length]], 0.8);
         }
         anchors.push(...wires.flat());
-        addPuddle(context, [random.range(3, size - 3), random.range(3, size - 3)], [1.2, 0.8]);
+        addPuddle(context, [random.range(3, size - 3), random.range(3, size - 3)], [1.2, 0.8], {
+            material: 'oilSlick',
+        });
         finishYard(context, anchors, { cables: 14, heaps: 1, totems: 0.1 });
     },
 };
@@ -218,6 +222,7 @@ const coolingShell: Archetype = {
                 context,
                 [random.range(4.5, 11.5), random.range(4.5, 11.5)],
                 [random.range(0.7, 1.5), random.range(0.5, 1.1)],
+                { material: 'oilSlick' },
             );
         finishYard(context, anchors, { cables: 7, heaps: 1, totems: 0.4 });
     },
@@ -300,7 +305,7 @@ const reactorRuin: Archetype = {
                 context,
                 [random.range(1, size - 1), random.pick([1.2, size - 1.2])],
                 [random.range(0.5, 0.9), 0.5],
-                { material: 'puddle' },
+                { material: 'oilSlick' },
             );
         finishYard(context, anchors, { cables: 9, heaps: 0, totems: 0 });
     },
@@ -464,7 +469,11 @@ const weldedTitan: Archetype = {
         const plate = random.pick([wreckPaintOf(context), 'rustDeep', 'machineGreen'] as const);
         context.withFrame({ ...facing, decay: 'whole' }, () => {
             mesh.withFrame({ position: [0, 0.6], turns: 0, pose: { scale: 6 } }, () =>
-                drawCubistRobot(mesh, { plate, iron: 'sootyIron', eye: 'sodiumLamp' }, pose, random.pick([-1, 1])),
+                drawBrokenMachine(
+                    mesh,
+                    { plate, patch: 'worksPlate', iron: 'sootyIron', eye: 'sodiumLamp' },
+                    heldAs(pose),
+                ),
             );
             for (const x of [-1.5, 0, 1.4]) anchors.push(mesh.toChunk([x, 5.4, -1.2]));
             context.addBoxCollider({ x0: -2.6, z0: -3.4, x1: 2.6, z1: 3.4 });

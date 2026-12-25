@@ -2,7 +2,7 @@ import { smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
-import { type Bays, bayNear, standoffAt } from './coastBays';
+import { type Bays, bayNear, seawardWidthAt, standoffAt } from './coastBays';
 import { coastConfig, waterlineOf } from './coastLand';
 import { bandHalfWidthAt, bandHeading, type JourneyPlan, placeOf } from './journey';
 import { worldConfig } from './worldConfig';
@@ -26,6 +26,9 @@ const dryMargin = 1.5 * size;
 
 /** Samples of the band's line either side of a point's own that may be the nearest to it, in chunks along it. */
 const nearestWithin = 16;
+
+/** How far off, in chunks, a point lies where no stretch of the band is near enough to measure from: out over the abyss. */
+const outOfReach = 1000;
 
 export const middleOf = ({ x, z }: ChunkCoordinates): Vec2 => [(x + 0.5) * size, (z + 0.5) * size];
 
@@ -77,7 +80,9 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
     };
     const offshoreAt = onLattice((point) => {
         const { sample, distance, across } = nearest(point);
-        const beyond = (across < 0 ? -distance : distance) - bandHalfWidthAt(seed, sample.along);
+        const reach = Math.min(distance, outOfReach);
+        const beyond =
+            (across < 0 ? -reach : reach) - seawardWidthAt(bays, sample.along, bandHalfWidthAt(seed, sample.along));
         return (beyond - standoffAt(seed, bays, projected(point))) * size;
     });
     const seaChunks = new Map<string, boolean>();
@@ -141,5 +146,13 @@ export const previewCoast = (out?: number): Coast => ({
     },
     bayOf: () => 0,
     isSea: () => true,
+    inlandOf: () => undefined,
+});
+
+/** The coast a preview of a room with its front on the sea is laid on: rooms to the north, their floors on its beach. */
+export const previewSeafront = (): Coast => ({
+    offshoreAt: ([, z]) => z - size,
+    bayOf: () => 0,
+    isSea: ({ z }) => z > 0,
     inlandOf: () => undefined,
 });

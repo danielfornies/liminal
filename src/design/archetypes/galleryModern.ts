@@ -8,10 +8,8 @@ import {
     addGuardChair,
     addHangingThreads,
     addHeap,
-    addMobile,
-    addObjectGrid,
-    addPlanChest,
     addPrintCase,
+    addRepeatedObject,
     addVideoScreen,
     addWallLabel,
     type InstallationObject,
@@ -22,75 +20,96 @@ import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
-import {
-    classicSubjects,
-    hangPainting,
-    hangPaintings,
-    markPainting,
-    paintingSubjects,
-    surrealSubjects,
-} from '../artworks';
+import { classicSubjects, hangPainting, markPainting, paintingSubjects, surrealSubjects } from '../artworks';
 import type { Archetype } from './archetype';
-import { benchBeforeWall, solidSpans } from './galleryKit';
+import { benchBeforeWall, hangInLine, solidSpans } from './galleryKit';
 import { addHugePiece } from './galleryPieces';
-import { alongSolidWalls, fullRect } from './grandKit';
-import { axisFrame, claimFreeSpot, footprintOf, forwardOf, preferredAxis, solidSides, turnsToward } from './recipes';
+import { fullRect } from './grandKit';
+import { axisFrame, footprintOf, forwardOf, preferredAxis, solidSides, turnsToward } from './recipes';
 
 /** What the small cabinets hang: old masters, and now and then a dream painted plainly among them. */
 const cabinetSubjects = [...classicSubjects, ...classicSubjects, ...surrealSubjects];
 
+/** The one work that fills an installation hall. */
+const installations = {
+    /** A round thicket of threads as wide as the room, with a hollow in its heart to stand in. */
+    threads: (context) => {
+        const middle = context.size / 2;
+        const [reach, hollow] = [6.2, 3.4];
+        addHangingThreads(context, [middle, middle], reach, (distance) =>
+            distance < hollow ? 0.35 + Math.sqrt(hollow ** 2 - distance ** 2) : 0.35,
+        );
+    },
+    /** Rows of one identical object from wall to wall, and one of them the wrong colour. */
+    ranks: (context) => {
+        const { random, size } = context;
+        const kind = random.pick(['cube', 'drum', 'cone', 'sphere'] as const satisfies InstallationObject[]);
+        const [many, one] = random.pick([
+            ['plasticWhite', 'plasticRed'],
+            ['metalDark', 'plasticWhite'],
+            ['chrome', 'galleryBlack'],
+        ] as const);
+        const lines = [-5, -3, -1, 1, 3, 5].map((offset) => size / 2 + offset);
+        const odd = random.integer(0, lines.length ** 2 - 1);
+        for (const [column, x] of lines.entries())
+            for (const [row, z] of lines.entries())
+                if (context.placement.claim(rectAround([x, z], 0.45), { ignoreCorners: true }))
+                    addRepeatedObject(context, [x, z], {
+                        kind,
+                        height: 0.9,
+                        material: column * lines.length + row === odd ? one : many,
+                    });
+    },
+    /** One hill of loose pigment, as wide as the room lets it be. */
+    heap: (context) => {
+        const middle = context.size / 2;
+        if (!context.placement.claim(rectAround([middle, middle], 4.4))) return;
+
+        const material = context.random.pick(['plasticRed', 'plasticYellow'] as const);
+        addHeap(context, { position: [middle, middle], turns: 0 }, 4.3, material);
+    },
+    /** One block of red that all but fills the room, cut through by a passage as wide as a body. */
+    block: (context) => {
+        const { mesh, size, ceilingHeight } = context;
+        const middle = size / 2;
+        const frame = axisFrame(preferredAxis(context));
+        if (!context.placement.claim(rectAround([middle, middle], 5))) return;
+
+        for (const [from, to] of [
+            [middle - 4.9, middle - 0.65],
+            [middle + 0.65, middle + 4.9],
+        ] as const) {
+            const { x0, z0, x1, z1 } = frame.rect([middle - 4.9, middle + 4.9], [from, to]);
+            mesh.box('plasticRed', [x0, 0, z0], [x1, ceilingHeight - 1.5, z1], ['bottom']);
+            context.addBoxCollider({ x0, z0, x1, z1 });
+        }
+    },
+    /** One huge form too big for any door. */
+    form: (context) => {
+        addHugePiece(context, 'modern');
+    },
+} as const satisfies Record<string, (context: ChunkContext) => void>;
+
 /**
- * A contemporary hall: a room two storeys high under a laylight, huge forms too big for any door standing in
- * it, and a work that takes the whole floor: a field of threads hung from the ceiling, rows of one identical
- * object, a heap of pigment, a mobile turning above it all.
+ * A contemporary hall: a room two storeys high under a laylight with nothing in it but one work, which takes
+ * the whole floor: a thicket of threads, ranks of one object, a hill of pigment, a block with a passage cut
+ * through it, or one huge form.
  */
 const installationHall: Archetype = {
     zone: 'gallery',
     label: 'Installation hall',
-    weight: 1.6,
-    windingStairs: false,
+    weight: 2.2,
+    takesStairs: false,
     build: (context) => {
         const { random, size } = context;
+        context.standAlone();
         context.raiseCeiling(random.pick([7, 9]));
-        const ceiling = context.ceilingHeight;
-        addBacklitCeiling(context, rectOf(1.2, 1.2, size - 1.2, size - 1.2), ceiling, {
+        addBacklitCeiling(context, rectOf(1.2, 1.2, size - 1.2, size - 1.2), context.ceilingHeight, {
             glass: 'backlitLaylight',
             frame: 'galleryWhite',
             strength: 1,
         });
-        const centre: Vec2 = [size / 2, size / 2];
-        const work = random.weighted({ threads: 2, grid: 2, heap: 1.5, none: 0.8 });
-        if (work === 'threads' && context.placement.claim(rectAround(centre, 3.6)))
-            addHangingThreads(
-                context,
-                rectOf(centre[0] - 3.4, centre[1] - 3.4, centre[0] + 3.4, centre[1] + 3.4),
-                ceiling,
-                0.42,
-            );
-        else if (work === 'grid' && context.placement.claim(rectAround(centre, 3.4)))
-            addObjectGrid(
-                context,
-                centre,
-                { columns: 4, rows: random.pick([3, 4]), pitch: 1.7 },
-                {
-                    kind: random.pick(['cube', 'drum', 'cone', 'sphere'] as const satisfies InstallationObject[]),
-                    height: random.range(0.6, 1.1),
-                    material: random.pick(['plasticWhite', 'metalDark', 'chrome', 'plasticRed'] as const),
-                },
-            );
-        else if (work === 'heap' && context.placement.claim(rectAround(centre, 2.4)))
-            addHeap(
-                context,
-                { position: centre, turns: 0 },
-                random.range(1.5, 2),
-                random.pick(['plasticRed', 'plasticYellow', 'plasticWhite'] as const),
-            );
-        for (let piece = random.integer(1, 2); piece > 0; piece--) addHugePiece(context, 'modern');
-        if (random.chance(0.5)) {
-            const spot = claimFreeSpot(context, random, [0.9, 0.9], { clearance: 0.4 });
-            if (spot) addMobile(context, { position: spot, turns: 0 }, ceiling, random.range(1.2, 2));
-        }
-        if (random.chance(0.6)) addGalleryBench(context, { position: [size / 2, size - 1.8], turns: 0 }, 2.4);
+        installations[random.weighted({ threads: 2, ranks: 2, heap: 1.5, block: 1.5, form: 1 })](context);
     },
 };
 
@@ -276,8 +295,8 @@ const cabinetEnfilade: Archetype = {
 };
 
 /**
- * A print room: low light and glass-topped cases of prints in rows, plan chests of pale oak along the walls,
- * a spot over every case and small framed sheets hung beside the chests.
+ * A print room: low light, two rows of glass-topped cases down the room with a spot over each, and small sheets
+ * in one line round the walls, every one of them a print of the same thing.
  */
 const printRoom: Archetype = {
     zone: 'gallery',
@@ -285,28 +304,21 @@ const printRoom: Archetype = {
     weight: 1,
     build: (context) => {
         const { random, size, ceilingHeight } = context;
+        context.standAlone();
         const frame = axisFrame(preferredAxis(context));
-        const acrossRows = random.pick([[0], [-2.4, 2.4]] as const);
-        for (const along of [4.6, 8, 11.4])
-            for (const across of acrossRows) {
+        const subject = random.pick(paintingSubjects);
+        for (const along of [3.2, 6.4, size - 6.4, size - 3.2])
+            for (const across of [-2.6, 2.6]) {
                 const placement: PropPlacement = {
                     position: frame.point(along, size / 2 + across),
                     turns: frame.axis === 'x' ? 0 : 1,
                 };
                 if (!context.placement.claim(footprintOf(placement, [2.2, 1.3]))) continue;
 
-                addPrintCase(context, placement, paintingSubjects, 1.8);
+                addPrintCase(context, placement, [subject], 1.8);
                 addGallerySpot(context, placement.position, ceilingHeight, 7);
             }
-        alongSolidWalls(context, 2.4, [1.2, 0.9], (position, turns) => {
-            if (random.chance(0.75)) addPlanChest(context, { position, turns }, 1.2);
-        });
-        hangPaintings(context, random, {
-            count: random.integer(4, 7),
-            frame: 'galleryBlack',
-            width: [0.35, 0.7],
-            centre: random.range(1.5, 1.75),
-        });
+        hangInLine(context, 1.2, { subject, width: 0.45, frame: 'galleryBlack' });
     },
 };
 

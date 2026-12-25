@@ -1,3 +1,6 @@
+import { archetypes } from '../../design/archetypes';
+import { isSkyway } from '../../design/skyLines';
+import { recordOf, typedKeys } from '../../shared/objects';
 import { sides } from '../../types/world';
 import { sunkDoor, WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -7,7 +10,7 @@ import { build, walkGraph } from './archetypeChecks';
 /** The triangles and lights one chunk may cost, as `budget.test.ts` caps them. */
 const most = { triangles: 150_000, lights: 32 };
 
-type Room = { archetype: 'skyFoot' | 'fallenFoot' | 'hellChute'; zone: 'skyway' | 'fallenSky' };
+type Room = { archetype: 'skyFoot' | 'fallenFoot' | 'hellChute' | 'skyChute'; zone: 'skyway' | 'fallenSky' };
 
 /** A room with one opening `level` above its floor, or below it, on each side in turn, and the rest at the floor. */
 const roomsAt = ({ archetype, zone }: Room, level: number) =>
@@ -22,6 +25,23 @@ const roomsAt = ({ archetype, zone }: Room, level: number) =>
         return build({ ...info, edges: { n: edgeOf('n'), e: edgeOf('e'), s: edgeOf('s'), w: edgeOf('w') } });
     });
 
+describe('the open air beside the ways', () => {
+    test.each(
+        typedKeys(archetypes)
+            .map((archetype) => ({ archetype, zone: archetypes[archetype].zone }))
+            .filter(({ zone }) => isSkyway(zone)),
+    )('$archetype builds no floor where no way crosses it', ({ archetype, zone }) => {
+        const info = new WorldLayout(41, emptySave(), { zone, archetype }).commitInfo({ x: 3, z: 2 });
+        const edges = recordOf(sides, (side) => ({
+            ...info.edges[side],
+            shape: { kind: 'wall' } as const,
+            rise: 0,
+            level: 0,
+        }));
+        expect(build({ ...info, edges }).contents().floorRegions).toEqual([]);
+    });
+});
+
 describe('the great climbs of the sky', () => {
     test.each([
         [{ archetype: 'skyFoot', zone: 'skyway' }, 36],
@@ -29,6 +49,8 @@ describe('the great climbs of the sky', () => {
         [{ archetype: 'fallenFoot', zone: 'fallenSky' }, 45],
         [{ archetype: 'hellChute', zone: 'fallenSky' }, -45],
         [{ archetype: 'hellChute', zone: 'fallenSky' }, -90],
+        [{ archetype: 'skyChute', zone: 'skyway' }, -13.5],
+        [{ archetype: 'skyChute', zone: 'skyway' }, -58.5],
     ] as [Room, number][])('%o is walked to an opening at %f m, and stays in budget', (room, level) => {
         for (const context of roomsAt(room, level)) {
             const graph = walkGraph(context);

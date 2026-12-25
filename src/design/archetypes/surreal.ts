@@ -23,7 +23,7 @@ import {
     addTelevision,
 } from '../../construction/props/homeProps';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { addMattress, addRubble, drawPainting } from '../../construction/props/sculptureProps';
+import { addMattress, drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
@@ -31,7 +31,7 @@ import type { ZoneId } from '../../types/world';
 import { paintingSubjects } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import {
     anyWay,
     askew,
@@ -118,32 +118,7 @@ const invertedOffice: Archetype = {
                 );
             }
         }
-        for (let chair = random.pick([0, 1, 1, 1, 2, 2, 3]); chair > 0; chair--) {
-            const spot = claimFreeSpot(context, random, [0.5, 0.5]);
-            if (!spot) break;
-
-            const placement = anyWay(random, spot);
-            const lying = random.weighted({ office: 2, plain: 1, toppled: 1 });
-            if (lying === 'office') addOfficeChair(context, placement);
-            else if (lying === 'plain') addPlainChair(context, placement);
-            else addToppledChair(context, placement);
-        }
-        // Ceiling tiles from above lie broken on the floor where the lights shine up through them.
-        if (random.chance(0.6)) leftBehind(context, random.integer(1, 2));
     },
-};
-
-/** What the marble hall round a room within a room keeps: a heap of fallen plaster, a chair, a mattress. */
-const hallLitter = (context: ChunkContext): void => {
-    const { random } = context;
-    const spot = claimFreeSpot(context, random, [1, 1], { margin: 0.6 });
-    if (spot && random.chance(0.6)) {
-        const placement = anyWay(random, spot);
-        const kind = random.weighted({ rubble: 2, chair: 1, mattress: 1 });
-        if (kind === 'rubble') addRubble(context, placement, random.range(0.4, 0.8), 'plasterWall');
-        else if (kind === 'chair') addPlainChair(context, placement);
-        else addMattress(context, placement);
-    }
 };
 
 /** What the little room holds: a made bed, a sitting room's sofa and television, or a desk left mid-work. */
@@ -237,7 +212,6 @@ const roomInRoom: Archetype = {
             addPendant(context, [0, 0], 2.5);
         });
         if (random.chance(0.5)) addPaintedSky(context, rectOf(2, 2, size - 2, size - 2));
-        hallLitter(context);
         for (const side of solidSides(context))
             addWallPanel(context, side, [size / 2 - 1.1, size / 2 + 1.1], [1, ceilingHeight - 2.8], 'chrome', 'gold');
     },
@@ -329,7 +303,7 @@ const stairsToNowhere: Archetype = {
                 });
         }
         hangingBlocks(context);
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
         for (const corner of [3.5, context.size - 3.5])
             addSkylight(context, rectAround([corner, context.size - corner], 1.1), { mullionSpacing: 1.1 });
     },
@@ -403,7 +377,7 @@ const hangingColonnade: Archetype = {
             if (random.chance(0.7)) addPlainChair(context, anyWay(random, chair));
             else addToppledChair(context, anyWay(random, chair));
         }
-        if (random.chance(0.5)) leftBehind(context, random.integer(1, 2));
+        leftBehind(context);
         for (const side of solidSides(context)) addWindowRow(context, side);
     },
 };
@@ -473,16 +447,6 @@ const dormitory: Archetype = {
                             position: table,
                             turns: randomTurns(random),
                             pose: { yaw: random.range(-0.5, 0.5) },
-                        });
-                }
-                if (!missing && random.chance(0.1)) {
-                    // A kitchen chair drawn up at the foot of the bed, or knocked over beside it.
-                    const seat = frame.point(along - 0.2, across + 1.45);
-                    if (context.placement.claim(rectAround(seat, 0.3)))
-                        (random.chance(0.7) ? addPlainChair : addToppledChair)(context, {
-                            position: seat,
-                            turns: randomTurns(random),
-                            pose: { yaw: random.range(-0.8, 0.8) },
                         });
                 }
             }

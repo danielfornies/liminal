@@ -1,10 +1,10 @@
+import { clamp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor } from '../elements/paintedDoors';
-import { drawCutGoat, type GoatPose } from './cubistGoat';
 import { addFigure, drawMoltenFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
@@ -53,12 +53,15 @@ const addStoneRing = (context: ChunkContext, [x, z]: Vec2, radius: number): void
     }
 };
 
-/** A fire burning in a ring of blackened stones on the floor, its coals glowing, throwing sparks of light. */
-export const addFirePit = (context: ChunkContext, placement: PropPlacement, radius = 0.7): void =>
+/**
+ * A fire burning in a ring of blackened stones on the floor, its coals glowing; `lit`, it throws its light round it,
+ * else only glows.
+ */
+export const addFirePit = (context: ChunkContext, placement: PropPlacement, radius = 0.7, lit = true): void =>
     context.withFrame(placement, () => {
         addStoneRing(context, [0, 0], radius);
         addCoals(context, [0, 0], radius * 0.85, 0.1);
-        addFlame(context, [0, 0.1, 0], radius * 1.5, 16 + radius * 8);
+        addFlame(context, [0, 0.1, 0], radius * 1.5, lit ? 16 + radius * 8 : 0);
         context.addCircleCollider([0, 0], radius + 0.1);
     });
 
@@ -112,8 +115,8 @@ export const addIronBrazier = (context: ChunkContext, placement: PropPlacement):
         context.addCircleCollider([0, 0], 0.36);
     });
 
-/** A cup of fire on a bracket bolted to the rock at `spot`. */
-export const addWallFire = (context: ChunkContext, { position, normal }: RockSpot): void => {
+/** A cup of fire on a bracket bolted to the rock at `spot`; `lit`, it throws its light round it, else only glows. */
+export const addWallFire = (context: ChunkContext, { position, normal }: RockSpot, lit = true): void => {
     const { mesh } = context;
     const out = Math.hypot(normal[0], normal[2]) || 1;
     const [ux, uz] = [normal[0] / out, normal[2] / out];
@@ -121,7 +124,7 @@ export const addWallFire = (context: ChunkContext, { position, normal }: RockSpo
     const cup: Vec3 = [x + ux * 0.32, y, z + uz * 0.32];
     mesh.tube('hellIron', [x - ux * 0.05, y - 0.05, z - uz * 0.05], [cup[0], y - 0.12, cup[2]], 0.02, 5);
     mesh.taperedTube('hellIron', [cup[0], y - 0.16, cup[2]], [cup[0], y + 0.02, cup[2]], [0.03, 0.12], 7);
-    addFlame(context, [cup[0], y + 0.02, cup[2]], 0.5, 11);
+    addFlame(context, [cup[0], y + 0.02, cup[2]], 0.5, lit ? 11 : 0);
 };
 
 /** A hanging chain from `top` down `length`: a thin bar with a link set across it every few hand-widths. */
@@ -223,57 +226,9 @@ export const addHangingCage = (
     addChain(context, [x, top, z], top - apex);
 };
 
-/** A cage standing on the floor with its door hanging open, whatever was in it long gone or not. */
-export const addStandingCage = (context: ChunkContext, placement: PropPlacement, radius = 0.5): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const height = 1.8;
-        addCageBars(context, [0, 0.1, 0], radius, height);
-        for (const [x, z] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ])
-            mesh.box(
-                'hellIron',
-                [x * radius * 0.7 - 0.04, 0, z * radius * 0.7 - 0.04],
-                [x * radius * 0.7 + 0.04, 0.1, z * radius * 0.7 + 0.04],
-            );
-        addCageContents(context, [0, 0.1, 0], radius);
-        context.addCircleCollider([0, 0], radius + 0.05);
-    });
-
-/** A rack of iron spikes, some of them bearing what was impaled on them. */
-export const addSpikeRack = (context: ChunkContext, placement: PropPlacement, width = 1.8): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        for (const side of [-1, 1])
-            mesh.taperedTube('hellIron', [side * width * 0.5, 0, 0], [side * width * 0.5, 1.2, 0], [0.05, 0.035], 5);
-        mesh.tube('hellIron', [-width * 0.5, 0.35, 0], [width * 0.5, 0.35, 0], 0.03, 5);
-        const spikes = Math.round(width * 4);
-        for (let spike = 0; spike < spikes; spike++) {
-            const x = -width * 0.45 + (spike / (spikes - 1)) * width * 0.9;
-            const lean = random.range(-0.12, 0.12);
-            const tall = random.range(0.75, 1.25);
-            mesh.taperedTube('hellIron', [x, 0.35, 0], [x + lean * tall, 0.35 + tall, lean * 0.4], [0.02, 0.003], 4);
-            if (random.chance(0.25))
-                mesh.sphere('hellBone', [x + lean * tall, 0.35 + tall + 0.07, lean * 0.4], 0.075, 7);
-        }
-        context.addBoxCollider({ x0: -width * 0.55, z0: -0.15, x1: width * 0.55, z1: 0.15 });
-    });
-
 /** A damned soul cut in black stone, starved and clawed and screaming, in `pose`; a placement's scale makes a colossus of it. */
 export const addDamnedFigure = (context: ChunkContext, placement: PropPlacement, pose: FigurePose): void =>
     addFigure(context, placement, { pose, material: 'hellStatue', style: 'tormented', outfit: {}, build: 'slight' });
-
-/** A goat of hell cut from the same black stone, reared up on its hind legs, its eyes alight. */
-export const addCutGoat = (context: ChunkContext, placement: PropPlacement, pose: GoatPose): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        context.addCircleCollider([0, 0], 0.34);
-        context.standBeast('hellStatue', () => drawCutGoat(context.mesh, pose));
-        context.addLesserSight([0, 0], 1.8, 'dreadful');
-    });
 
 /** The poses the damned are frozen in. */
 export const damnedPoses = [
@@ -284,6 +239,9 @@ export const damnedPoses = [
     'coveringEyes',
     'huddled',
 ] as const satisfies readonly FigurePose[];
+
+/** How high the hips of a figure are off its feet. */
+const hipHeight = 0.9;
 
 /**
  * A damned soul half swallowed by the rock at `spot`: its legs and hips lost in the stone, its body
@@ -298,16 +256,19 @@ export const addSunkFigure = (
     const { random } = context;
     const out = Math.hypot(normal[0], normal[2]) || 1;
     const [ux, uz] = [normal[0] / out, normal[2] / out];
-    const sink = random.range(0.2, 0.32);
+    // It leans further out than the rock overhangs, so the rock cuts it at the hips and its head and arms are clear.
+    const lean = clamp(Math.atan2(-normal[1], out) + random.range(0.4, 0.6), 0.25, 1.1);
+    const scale = random.range(1.1, 1.35);
+    const sink = Math.sin(lean) * hipHeight * scale + 0.12;
     const pose = random.pick(['writhing', 'screaming', 'reaching'] as const);
     context.mesh.withFrame(
         {
             position: [position[0] - ux * sink, position[2] - uz * sink],
             turns: 0,
-            pose: { yaw: Math.atan2(ux, uz), pitch: random.range(-0.25, 0.1) },
+            pose: { yaw: Math.atan2(ux, uz), pitch: lean, scale },
         },
         () => drawSunkFigure(context.mesh, pose, molten ? 'hellMolten' : 'hellStatue', molten),
-        position[1] - random.range(0.85, 1.05),
+        position[1] - Math.cos(lean) * hipHeight * scale,
     );
 };
 

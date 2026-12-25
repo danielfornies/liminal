@@ -12,6 +12,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
+| `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
@@ -22,11 +23,11 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
-| `DayClock.ts` | Moves the sun through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
+| `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
-| `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts` | The wolf or goat that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
+| `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
 | `StatueEyes.ts` | The two points of light where the statue's eyes would be, and how brightly it is lit: by its place, and by each lamp near it as it burns now |
 | `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
@@ -52,10 +53,11 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
    distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
    the haze hides;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
-4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+4. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
+5. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-5. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-6. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
+6. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+7. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -90,6 +92,11 @@ Every surface is lit by the air of its own place. The haze is marched along each
 place it crosses, in a step for every few metres, so what is near costs little (`fogSteps` in
 `materials/nodes/air.ts`). The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
+
+**The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
+`DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
+under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
+canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
 (`structureBeyond.ts`):
@@ -141,7 +148,8 @@ reads its strength from the sky's map, so it fades in and out at the borders of 
 
 That aurora lets go of balls of fire (`Fireballs.ts`), a sky full of them, slow and trailing flame, all falling far off in
 **the direction of the exit**. They are one instanced draw at the far side of the view, added to the sky's light without
-touching its opacity, so the clouds close over them. `fireballConfig` holds how many, how slow and how wide.
+touching its opacity, so the clouds close over them. **None falls at first**: they set out one after another the longer
+somebody walks under the aurora (`gathers`), and stay small and far off. `fireballConfig` holds how many, how slow and how wide.
 
 The barren winter's aurora is another (`polarAurora`): green curtains hemmed in violet, shown only as brightly as the
 weather's `aurora` (`u_polarAurora`), so it comes and goes with the `northernLights`.
@@ -281,8 +289,17 @@ WebGPU refuses to draw a picture that reads itself.
 
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
-`materials/beamMaterial.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
+`materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
 It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+
+In the botanical gardens the air itself catches the sun (`Atmosphere.sunShafts`). `SunShafts` marches every pixel from the
+eye to what it shows, up to 40 m, and the air glows wherever the sun's shadow map lets the sun through, most of all
+towards the sun.
+
+- Nothing is placed by hand: a window bar, a slat or a leaf cuts the light because it casts a shadow. So **what should
+  cut it must cast one**, as the big leaves do (`houseLeaf` in `catalog/gardenMaterials.ts`), and glass casts none.
+- It is drawn at half the view's size, in `shaftSteps` steps a pixel by the quality, and costs about a millisecond.
+  Where no air catches the sun it is not drawn.
 
 Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
 these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
@@ -300,7 +317,9 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
   dust show faintly where they cross its beam.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
-  light falling on it.
+  light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows
+  there is light worth throwing** (`leastThrown` in `materials/nodes/spots.ts`). Ponds in the open would otherwise cost
+  half a frame, for light nobody sees.
 - **Fans**: a ventilation fan with a lamp behind it glows between its turning blades
   (`construction/elements/fans.ts`, placed by `design/dressing.ts`). Their shadows sweep slowly round the
   floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They
@@ -438,7 +457,7 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
 rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
 
-- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, fireflies, seeds,
+- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, maple leaves, fireflies, seeds,
   vapour, drips, veils of dust or embers rising off fires;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
@@ -460,6 +479,9 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 - the eye opens a little as the weather takes the open air's light (`weatherExposure`), as it would under
   any grey sky, though a storm stays darker than a clear day;
 - the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air;
+- over a place with `smog`, as the industry has, a ceiling of it hangs from about 19 m over the land there (`smogConfig`
+  in `materials/nodes/smog.ts`). It thickens with height until the tallest chimneys are swallowed, and rolls on the wind.
+  Surfaces, smoke and the sky are all seen through it, so a chimney fades into it with no edge;
 - rain falls only as hard as the weather rains: a zone's `particles.rain` is how thick it falls in a
   downpour, and blown sand and veils of dust, and torn leaves, thicken with the weather (`follows` on a look);
 - each weather blows harder or softer (`wind`) and swings wider or narrower between lull and gust
@@ -478,7 +500,8 @@ and showers come and go with it:
   - Rain falls in fine, faint drops that show mostly in the lamplight. Each gust that reaches the eye sweeps
     it sideways, harder in a gale (`gustCarry`).
   - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
-    leaves tumble across the fields and the fairs by day and at dusk.
+    leaves tumble across the fields and the fairs by day and at dusk. Red maple leaves come down in the Japanese gardens
+    in still air too.
   - Snow falls in flakes that tumble and wander, driven flat across the view in a blizzard, and spindrift smokes along
     the ground in the gusts.
   - Thistledown and grass seed hang over the forest, the fields, the fair and the overgrown park. Fireflies blink in the forest.
@@ -530,7 +553,7 @@ and showers come and go with it:
   banks build and thin away. The mist banks along the horizon and the sea of cloud ride the same wind
   (`cloudConfig` in `weather/WeatherRig.ts`).
 - **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
-  eye (`heat` in the grade pass).
+  eye (`heat` in the grade pass). It dies down with the evening, and by night the air is still (`HourLight.heat`).
 
 All of it is cheap:
 
@@ -566,6 +589,8 @@ busy machine swing by half, so count rather than time where you can:
 - **Compare pictures as well as timings**: a surface that has lost a light is faster too. Give both builds the same
   weather, the same clock and the same seconds of game time to settle, not the same number of frames. Two pictures
   of one build then differ by almost nothing.
+- **When no mesh explains a slow place, compare its uniforms** with those of a fast one (`App.shared`), and take away what
+  differs a piece at a time: surfaces share one shader, so what makes each pixel dear is often a branch the place turns on.
 - **Never compare two renderers in one page**: a second canvas slows the first. Compare two servers back to
   back from the same `?view=`.
 - **`?view=` lifts every per-frame budget**, so measure streaming stalls without it, walking the player from

@@ -73,6 +73,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Say what keeps the weather out.** `context.addRefuge(rect, height, door)` marks the inside of a small shelter in the
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
+- **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
+  further off (`world/nearby.ts`). Stand something behind them that carries their look on, and let them throw no shadow.
 - **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it
   (`rendering/weather/CrowFlight.ts`).
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
@@ -88,7 +90,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
-  (`elements/cables.ts`) ties them to one another, to walls and to the roof, never lower than a head.
+  (`elements/cables.ts`) ties them to one another, to walls and to the roof, never lower than a head. `addCableTrunks`
+  hangs bundles as thick as a body, and `addCableRoots` lays cables over the ground, flat enough to walk over.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand. Bark, boughs, rock, moss and rounded boxes
@@ -190,7 +193,8 @@ A zone's `form.order` works its walls in an architectural order (`elements/wallO
 The orders:
 
 - `classical` (palace): pilasters on pedestals under gilded capitals, gilt-framed panels between them.
-- `panelled` (hotel): timber panelling to the dado, between stiles.
+- `panelled` (hotel): timber panelling to the dado, between stiles. Neither stands where something already hangs, such as
+  a penthouse's glass.
 - `stepped` (amber halls): tall niches in stepped reveals between broad plain piers.
 - `fins` (brutalist): deep board-marked fins with tie holes between them, under a downstand beam.
 - `buttressed` (megastructure): colossal buttresses stepping back in three tiers, slit with seams of light.
@@ -219,7 +223,9 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   mesh again the same way, broad planes or fine as it is asked. The dreadful is never the obvious emblem of its place,
   such as a demon's face, but something to look at twice: hell's great head (`props/screamingHead.ts`) is a real man's
   life mask with its jaw dragged down.
-- `props/cubistRobots.ts`: robots welded in planes out of scrap, no limb the match of its fellow, one eye still lit.
+- `props/brokenMachine.ts`: machines that have mended themselves with whatever lay about, no limb the match of its fellow,
+  one eye still lit. A `MachineHold` says how one holds itself, so the statue on its plinth, the wreck on the ground and
+  the one that gets up are the same shape. `heldAs` puts one in the pose of a person.
   They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
   cars, gears, springs. All of a chunk's junk and wrecks wear one old paint (`wreckPaintOf`), so they are one draw.
@@ -292,7 +298,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `plant` (the burning yards): never a wall, but the face of a mountain of plant (`plantFacades.ts`). Furnace doors,
   manifolds and shutters stand at a body's height. Over them decks carry vessels, ducts, hoppers and tanks, tier on
-  tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Afar, a
+  tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Some of them rise
+  in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
   stand-in draws the same heap's outline (`plantSteps`). Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`).
@@ -300,6 +307,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
 
+- `garden` (the Japanese gardens): a white plaster wall between dark posts under a little roof of tiles
+  (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
+  bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
+  (`addGlasshouseFront`), the evening in its panes.
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
@@ -364,6 +375,7 @@ levels:
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
   Its walls stop a body in short stretches, so a way may cross over or under a long slide.
+- `skyBridges.ts`: the kinds of bridge that carry the ways over the clouds, fair and fallen, each with its deck and rails.
 - `roundTower.ts`: a round tower with a stair winding up against the inside of its wall, from a doorway at its
   foot to a gap at its head where a bridge leaves it, tall windows between its piers.
 - `rotunda.ts`: round rooms, or polygons of `sides` faces, with gaps facing the chunk's openings, and domes with an oculus.
@@ -507,10 +519,23 @@ undercut at the foot and overhanging or stepping back as they rise (`addRockMass
 
 Open land of a zone with `form.border` has no walls toward a neighbour under the sky (`borderOf`,
 `elements/landBorders.ts`); toward a building it keeps its wall. A `hedgebank` is a grassy bank with a
-drystone wall and a hedge, low enough to look over. `corn` is a stand of corn. `mire` is a bank of
-mud with roots out of it. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn
-(`elements/corn.ts`) is two ranks of cards along each face it shows, a dark heart and tassels over it, so a
-whole field costs less than a tree.
+drystone wall and a hedge, low enough to look over. A `flowerbank` is a long round bank of turf, thick with the flower of its field.
+`railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
+their own edges with rock, so between two of them only the collider stands, and the rock runs on.
+`mire` is a bank of mud with roots out of it.
+`corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
+plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
+way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set
+turned, leant and scaled. They show only from near by (`mesh.within`), since the haze and the painted rank stand for them
+further off, and draw from a stream of their own (`cornStream`). Round a clearing, where a long face stands in view at
+once, `isSparse` sets them further apart. Much thinner than that bares the painted rank.
+
+**Nothing in the corn may look like a wall.** Its colliders keep to a grid, but the plants follow lines smoothed out of it
+(`elements/cornOutline.ts`), which slant, round their corners and wander. The painted rank bends along the same lines, is
+lit the same whichever way it faces, is dark between bright leaves and ends in litter at its foot. A smooth or evenly
+coloured one shows as a curtain. The corn grows taller and shorter over a few strides (`cornGrowthAt`), so no stand has a
+level top. No edge between two fields is left bare, as that draws the grid of chunks: `plantCorn` plants right over it but
+for the crossings both sides agree on.
 
 ### Crags
 
@@ -562,7 +587,7 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 - Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
   material and a `surface` just below the floor) whose lip is a rim of rock that no one steps over, broken
   only where a bridge meets it. Its fires little and great, chains, cages, bones, thorns, cracks and rills of
-  lava, statues of the damned and of the goat (`addCutGoat`) are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  lava, and statues of the damned are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
   `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
   The molten (`drawMoltenFigure`) are the `melting` style from the thighs up, in `hellMolten`, a black skin split by fire.
 
@@ -761,7 +786,7 @@ The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carv
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
 Both take a `DreamerState`; give `prepare`, `isReady` and `show` of `StatueFigure` the same one.
 
-The stone wolves that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standBeast`),
+The stone wolves and the wrecks that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standBeast`),
 so that one can be taken out of the picture while it hunts (`beastStatues` of a `BuiltChunk`). The one that walks is no
 chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/huntingBeast.ts`), and
 `rendering/BeastFigure.ts` walks it.
@@ -769,6 +794,9 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
 - **The wolf** (`props/huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
   wolf changes this one too.
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
-  claws and hooves are held, and `goatStance` bends the limbs to reach them. The statue's `goatPoses` and the holds of
-  its gait are both such holds, so one shape serves the statue and the hunt.
-  Its statues never wake, and are drawn with the rest of their chunk.
+  claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
+  `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
+- **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
+  (`wreckPatches`), so the one that gets up looks the same as the one that lay there.
+
+What bends at joints shares `props/jointed.ts`, which hangs one piece from the next.

@@ -51,7 +51,7 @@ import { loungerRow } from './bathRecipes';
 import { lowerCeiling } from './cityRecipes';
 import { dancersIn } from './clubCrowd';
 import { solidSpans } from './galleryKit';
-import { scatter } from './grandKit';
+import { rankOf } from './grandKit';
 import { darkFinish, glowFromBelow } from './nightRecipes';
 import {
     type AxisFrame,
@@ -64,7 +64,9 @@ import {
     frameTowards,
     nudged,
     preferredAxis,
+    spotsApart,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -181,24 +183,13 @@ const lightsOutBaths: Archetype = {
         loungerRow(context, frame, 14.3, -1, [2.5, random.range(7, 10)]);
         for (const id of ['towelStand', 'pottedPlant', 'spaStool', 'wetFloorSign'] as const)
             if (random.chance(0.5))
-                scatter(context, 1, strays[id].half, (at) => strays[id].place(context, at, random), 0.4);
+                rankOf(context, 1, strays[id].half, (at) => strays[id].place(context, at, random), 0.4);
         for (let puddle = random.integer(1, 4); puddle > 0; puddle--)
             addPuddle(context, frame.point(random.range(9, 14.5), random.pick([1.8, 14.2])), [
                 random.range(0.3, 0.8),
                 random.range(0.25, 0.5),
             ]);
     },
-};
-
-/** Where bones and tombs may stand in the crypt under a sacristy: everywhere but the stair and its foot. */
-const cryptFloor = (basement: Basement) => {
-    const taken: Rect[] = [expandRect(basement.well, 0.5), expandRect(basement.foot, 0.9)];
-    return (spot: Rect): boolean => {
-        if (taken.some((rect) => rectsOverlap(rect, spot))) return false;
-
-        taken.push(spot);
-        return true;
-    };
 };
 
 /** What the crypt under the sacristy keeps, which decides what stands between its piers. */
@@ -210,7 +201,7 @@ type CryptKind = 'ossuary' | 'tombs' | 'fallen';
  */
 const fillCrypt = (context: ChunkContext, basement: Basement, height: number): void => {
     const { random, size } = context;
-    const claim = cryptFloor(basement);
+    const claim = spotsApart([expandRect(basement.well, 0.5), expandRect(basement.foot, 0.9)]);
     const foot: Vec2 = [(basement.foot.x0 + basement.foot.x1) / 2, (basement.foot.z0 + basement.foot.z1) / 2];
     const depthIn = ([x, z]: Vec2): number => givenWay(Math.hypot(x - foot[0], z - foot[1]), [2.5, 9.5]);
     for (const x of [4, 8, 12])
@@ -238,17 +229,17 @@ const fillCrypt = (context: ChunkContext, basement: Basement, height: number): v
         }
     }
     const kind: CryptKind = random.pick(['ossuary', 'tombs', 'fallen'] as const);
-    let candles = 0;
+    const alike = twinsIn(context);
     for (const x of [2.4, 6, 10, 13.6])
         for (const z of [2.4, 6, 10, 13.6]) {
-            const at: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-            const roll = random.next();
-            if (roll > 0.62 || !claim(rectAround(at, 0.75))) continue;
+            const at: Vec2 = [x, z];
+            const inner = x > 4 && x < 12 && z > 4 && z < 12;
+            if (!claim(rectAround(at, 0.75))) continue;
 
-            if (roll < 0.2) addCandelabra(context, anyWay(random, at), candles++ < 5);
-            else if (kind === 'tombs' && claim(rectAround(at, 0.7, 1.25)))
-                addSarcophagus(context, { position: at, turns: 0 }, sarcophagusOf(random));
-            else if (kind === 'fallen' && random.chance(0.6)) addRubbleHeap(context, at, random.range(0.4, 0.7));
+            if (inner) addCandelabra(context, { position: at, turns: 0 }, true);
+            else if (kind === 'tombs')
+                alike(() => addSarcophagus(context, { position: at, turns: 0 }, sarcophagusOf(context.random)));
+            else if (kind === 'fallen') addRubbleHeap(context, at, random.range(0.4, 0.7));
             else addBoneHeap(context, anyWay(random, at), random.range(0.3, 0.6));
         }
     if (random.chance(0.6)) addBoneChandelier(context, [6, 10], { top: height, drop: 0.9, lit: true });
@@ -300,9 +291,9 @@ const sacristy: Archetype = {
                 alongWall(context, side, 2.6, [2.4, 1], (position, turns) => {
                     if (random.chance(press)) addVestmentPress(context, { position, turns }, random.range(1.7, 2.3));
                 });
-        scatter(context, rails, [1, 0.35], (at) => addVestmentRail(context, at, random.range(1.3, 1.9)), 0.6);
-        scatter(context, pews, [1.1, 0.5], (at) => addNavePew(context, at, 2), 0.6);
-        scatter(context, random.integer(2, 4), [0.3, 0.3], (at) => addCandelabrum(context, at, random.range(1.3, 1.8)));
+        rankOf(context, rails, [1, 0.35], (at) => addVestmentRail(context, at, random.range(1.3, 1.9)), 0.6);
+        rankOf(context, pews, [1.1, 0.5], (at) => addNavePew(context, at, 2), 0.6);
+        rankOf(context, random.integer(2, 4), [0.3, 0.3], (at) => addCandelabrum(context, at, random.range(1.3, 1.8)));
         for (let stone = random.integer(1, 4); stone > 0; stone--) {
             const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
             const stoneRect = rectAround(position, 1.1);
@@ -311,7 +302,7 @@ const sacristy: Archetype = {
         }
         // The bones have begun to come up the stair.
         if (basement && random.chance(0.6))
-            scatter(context, random.integer(1, 2), [0.45, 0.45], (at) => addBoneHeap(context, at, 0.35));
+            rankOf(context, random.integer(1, 2), [0.45, 0.45], (at) => addBoneHeap(context, at, 0.35));
         basement?.below(() => fillCrypt(context, basement, depth - slab));
     },
 };
@@ -385,7 +376,7 @@ const lastCabinets: Archetype = {
         clubEnds[random.pick(['floor', 'lasers', 'heads', 'leds'] as const)](context, frame, floor);
         for (const across of [1.5, size - 1.5]) {
             const position = frame.point(14.6, across);
-            if (random.chance(0.75) && context.placement.claim(rectAround(position, 0.6)))
+            if (random.chance(0.75) && context.placement.claim(rectAround(position, 0.6), { ignoreCorners: true }))
                 addSpeakerStack(context, { position, turns: frame.facingAlong(-1) }, random.integer(2, 3));
         }
         dancersIn(context, floor, random.integer(1, 5), { focus: frame.point(8, 8), watching: 0.4 });

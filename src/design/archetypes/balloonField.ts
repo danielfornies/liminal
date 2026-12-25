@@ -179,7 +179,7 @@ const balloonField: Archetype = {
         }
         mesh.withoutRefinement(() => aloft(context, random.integer(3, 4)));
         blossomTrees(context, random.integer(1, 2));
-        flowerBeds(context, random.integer(6, 9), 0.25);
+        flowerBeds(context, random.integer(6, 9));
     },
 };
 

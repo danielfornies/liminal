@@ -19,8 +19,8 @@ import {
     valueNoise,
 } from '../sculpt/sdf';
 import type { SculptedMesh } from '../sculpt/surfaceNets';
+import { drawBrokenMachine, heldAs } from './brokenMachine';
 import { type CubistPose, cubistPoses, drawCubistFigure } from './cubistFigures';
-import { drawCubistRobot } from './cubistRobots';
 import {
     addFigure,
     cross,
@@ -850,7 +850,11 @@ export const drawMannered = (
                 drawCubistFigure(mesh, material, cubistPoseOf(pose) ?? 'standing', { face: 'twofold' });
                 return;
             case 'welded':
-                drawCubistRobot(mesh, { plate: material, iron: 'greasyIron', eye: 'warningRed' }, pose);
+                drawBrokenMachine(
+                    mesh,
+                    { plate: material, patch: 'rustDeep', iron: 'greasyIron', eye: 'warningRed' },
+                    heldAs(pose),
+                );
                 return;
             case 'faceless':
             case 'tormented':

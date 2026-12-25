@@ -44,7 +44,7 @@ const chaseSeconds = 1.2;
 
 /**
  * Coloured lamps chasing one another round: `draw(slot, run, runs)` draws every `runs`th lamp from the
- * `run`th, in its colour and lit in its turn. The light thrown from `light` stays on, in the middle colour.
+ * `run`th, in its colour and lit in its turn. The light thrown from `light`, if any, stays on, in the middle colour.
  */
 const chase = (
     context: ChunkContext,
@@ -62,7 +62,7 @@ const chase = (
         } as const;
         draw({ material, animation }, run, colours.length);
     });
-    context.addLight(light, { color: glowColorOf(colours[1]), candela, behavior: { kind: 'steady' } });
+    if (candela) context.addLight(light, { color: glowColorOf(colours[1]), candela, behavior: { kind: 'steady' } });
 };
 
 /** A point on a circle of `radius` round the origin at `angle`, at `y`. */
@@ -102,12 +102,16 @@ const drawBunting = (context: ChunkContext, at: (t: number) => Vec3, length: num
     }
 };
 
-/**
- * A string of festoon bulbs from `from` to `to`, sagging `sag` metres, lit as `lights` has them, a light
- * thrown from the middle. A dark string may carry paper lanterns or bunting instead.
- */
-export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, lights: FairLights): void => {
-    const { mesh, random } = context;
+type FestoonKind = 'bulbs' | 'lanterns' | 'bunting';
+
+/** One string of a festoon from `from` to `to`, sagging `sag` metres, its fittings drawn. Returns where its lamps hang. */
+const drawString = (
+    context: ChunkContext,
+    [from, to]: readonly [Vec3, Vec3],
+    sag: number,
+    kind: FestoonKind,
+): Vec3[] => {
+    const { mesh } = context;
     const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
     const at = (t: number): Vec3 => [
         from[0] + (to[0] - from[0]) * t,
@@ -117,32 +121,53 @@ export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
     const pieces = mesh.segments(8, 4);
     for (let piece = 0; piece < pieces; piece++)
         mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.006, 3);
-    const kind = lights === 'dark' ? random.weighted({ bulbs: 4, lanterns: 1.5, bunting: 2 }) : 'bulbs';
     if (kind === 'bunting') {
         drawBunting(context, at, length);
-        return;
+        return [];
     }
-    const bulbs = Math.max(2, Math.round(length / (kind === 'lanterns' ? 1.1 : 0.7)));
-    const middle = at(0.5);
-    for (let bulb = 1; bulb < bulbs; bulb++) {
-        const [x, y, z] = at(bulb / bulbs);
+    const lamps = Math.max(2, Math.round(length / (kind === 'lanterns' ? 1.1 : 0.7)));
+    return Array.from({ length: lamps - 1 }, (_, index): Vec3 => {
+        const [x, y, z] = at((index + 1) / lamps);
         if (kind === 'lanterns') {
             mesh.cylinder('metalDark', [x, z], 0.03, [y - 0.03, y - 0.005], { segments: 6 });
             mesh.tube('metalDark', [x, y - 0.01, z], [x, y - 0.04, z], 0.004, 3);
             thinRing(mesh, 'metalDark', [x, y - 0.27, z], 0.05, 'y');
-        } else stud(mesh, 'brass', [x, y - 0.02, z], 0.03);
-    }
-    const points = Array.from({ length: bulbs - 1 }, (_, index): Vec3 => {
-        const [x, y, z] = at((index + 1) / bulbs);
+        } else if (mesh.showsFineParts) stud(mesh, 'rubber', [x, y - 0.02, z], 0.03);
         return [x, y - (kind === 'lanterns' ? 0.14 : 0.07), z];
     });
+};
+
+/**
+ * Strings of festoon bulbs along `spans`, sagging `sag` metres, all of one kind and lit together as `lights` has
+ * them, with one light thrown from `light` for them all. Neon strings burn steady in one colour, and dark ones may
+ * carry paper lanterns or bunting instead.
+ */
+export const addFestoons = (
+    context: ChunkContext,
+    spans: readonly (readonly [Vec3, Vec3])[],
+    sag: number,
+    lights: FairLights,
+    { light, candela }: { light: Vec3; candela: number },
+): void => {
+    const { mesh, random } = context;
+    const kind = lights === 'dark' ? random.weighted<FestoonKind>({ bulbs: 4, lanterns: 1.5, bunting: 2 }) : 'bulbs';
+    const lamps = spans.flatMap((span) => drawString(context, span, sag, kind));
     if (kind === 'lanterns') {
         const paper = random.pick(['fairRed', 'fairYellow', 'fairCream'] as const);
-        for (const point of points) mesh.ellipsoid(paper, point, [0.1, 0.13, 0.1], [0, 1, 0], 0, 6);
-        return;
-    }
-    bulbFringe(context, points, 0.035, lights, [middle[0], middle[1] - 0.3, middle[2]], 2.5);
+        for (const lamp of lamps) mesh.ellipsoid(paper, lamp, [0.1, 0.13, 0.1], [0, 1, 0], 0, 6);
+    } else if (lights === 'neon')
+        addGlow(context, random.pick(neonRuns)[1], { lightPosition: light, candela }, (slot) => {
+            for (const lamp of lamps) mesh.sphere(slot, lamp, 0.035, 5);
+        });
+    else if (kind === 'bulbs') bulbFringe(context, lamps, 0.035, lights, light, candela);
 };
+
+/** One string of festoon bulbs from `from` to `to`, its light thrown from its middle. */
+export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, lights: FairLights): void =>
+    addFestoons(context, [[from, to]], sag, lights, {
+        light: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - sag - 0.3, (from[2] + to[2]) / 2],
+        candela: 2.5,
+    });
 
 /**
  * A carousel chariot on the ring: a gilded bench with a scrolled back, riding a low board. Its cushion is a
@@ -276,14 +301,15 @@ const canopyCloth = (
 
 /**
  * A carousel's striped canopy, `radius` wide with its rim at `height`: a tent sagging a little between its
- * ribs up to a cupola and finial, its scalloped valance, and one panel torn loose and hanging when `torn`.
+ * ribs up to a cupola and finial, its scalloped valance, one panel torn loose and hanging when `torn`, and gilt
+ * ribs and tassels, which a plain tent goes without.
  */
 const drawCanopy = (
     context: ChunkContext,
     radius: number,
     height: number,
     stripe: readonly [MaterialKey, MaterialKey],
-    torn = false,
+    { torn = false, gilt = true }: { torn?: boolean; gilt?: boolean } = {},
 ): void => {
     const { mesh, random } = context;
     const [paint, trim] = stripe;
@@ -323,7 +349,7 @@ const drawCanopy = (
             );
     }
     drawCupola(mesh, radius, peak, stripe);
-    detailCanopy(context, radius, height, peak, tornStripe);
+    if (gilt) detailCanopy(context, radius, height, peak, tornStripe);
 };
 
 /** A canopy's gilt ribs along every seam, a cord round its rim, tassels at the valance points and a ring where it meets the cupola. */
@@ -479,7 +505,7 @@ export const addCarousel = (
         );
         mesh.cylinder(paint, [0, 0], drum + 0.05, [canopy - 0.5, canopy], { segments: 12 });
         context.addCircleCollider([0, 0], drum + 0.05, { bottom: deck - 0.5 });
-        drawCanopy(context, radius + 0.15, canopy, options.stripe, random.chance(0.4));
+        drawCanopy(context, radius + 0.15, canopy, options.stripe, { torn: random.chance(0.4) });
         drawRoundingBoards(context, radius + 0.05, canopy, options.stripe);
         const rim = Array.from({ length: 16 }, (_, index) =>
             onCircle((index / 16) * Math.PI * 2, radius + 0.15, canopy - 0.38),
@@ -978,22 +1004,21 @@ const stockCoconuts = (context: ChunkContext, half: number, back: number): void 
     }
 };
 
-/** Pegs on a board with a few wooden rings left hanging on them, and a basket of the rest. */
-const stockHoopla = (context: ChunkContext, half: number, back: number): void => {
+/** Pegs on a board, a painted block on each to be won, with a few wooden rings left hanging on them. */
+const stockHoopla = (context: ChunkContext, half: number, back: number, [paint]: FairStripe): void => {
     const { mesh, random } = context;
     mesh.box('woodPanel', [-half + 0.2, 0.9, back + 0.1], [half - 0.2, 1, back + 0.9]);
     for (let x = -half + 0.4; x < half - 0.3; x += 0.34)
         for (let z = back + 0.25; z < back + 0.8; z += 0.28) {
-            const prize = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairCream', 'fairTeal'] as const);
-            mesh.box(prize, [x - 0.07, 1, z - 0.07], [x + 0.07, 1.14, z + 0.07]);
+            mesh.box(paint, [x - 0.07, 1, z - 0.07], [x + 0.07, 1.14, z + 0.07]);
             mesh.tube('metalDark', [x, 1.14, z], [x, 1.3, z], 0.006, 3);
             if (random.chance(0.12)) mesh.torus('woodPanel', [x, 1.16, z], 0.07, 0.012, { axis: 'y' });
         }
     mesh.box('fairCream', [-half + 0.2, 1.7, back + 0.01], [half - 0.2, 2.2, back + 0.03]);
 };
 
-/** A row of tin ducks sliding along a rail, painted in turn, a few knocked flat. */
-const stockShooting = (context: ChunkContext, half: number, back: number): void => {
+/** Rows of tin ducks sliding along their rails, all painted alike, a few knocked flat. */
+const stockShooting = (context: ChunkContext, half: number, back: number, [paint]: FairStripe): void => {
     const { mesh, random } = context;
     mesh.box('fairSoot', [-half + 0.1, 0.8, back + 0.02], [half - 0.1, 2.15, back + 0.06]);
     for (const y of [1.15, 1.55, 1.9]) {
@@ -1001,23 +1026,22 @@ const stockShooting = (context: ChunkContext, half: number, back: number): void 
         for (let x = -half + 0.35; x < half - 0.3; x += random.range(0.3, 0.4)) {
             if (random.chance(0.15)) continue;
 
-            const paint = random.pick(['fairYellow', 'fairRed', 'fairCream', 'fairTeal'] as const);
             mesh.ellipsoid(paint, [x, y + 0.08, back + 0.16], [0.08, 0.07, 0.025], [0, 1, 0], 0, 6);
             mesh.sphere(paint, [x + 0.07, y + 0.17, back + 0.16], 0.04, 5);
         }
     }
 };
 
-/** What each kind of stall has left at its back wall, at `back`, between `-half` and `half`. */
-const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: number) => void> = {
-    prizes: (context, half, back) => {
+/** What each kind of stall has left at its back wall, at `back`, between `-half` and `half`, in the stall's own paints. */
+const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: number, stripe: FairStripe) => void> = {
+    prizes: (context, half, back, [toy]) => {
         const { mesh, random } = context;
+        // Every prize on a stall is the same toy.
         for (const y of [1.3, 1.75]) {
             mesh.box('woodPanel', [-half + 0.1, y - 0.03, back + 0.02], [half - 0.1, y, back + 0.3]);
             for (let x = -half + 0.3; x < half - 0.2; x += random.range(0.28, 0.4)) {
                 if (random.chance(0.15)) continue;
 
-                const toy = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'plasticWhite'] as const);
                 const big = random.chance(0.2) ? 1.25 : 1;
                 const lean = random.chance(0.25) ? random.range(-0.05, 0.05) : 0;
                 mesh.ellipsoid(
@@ -1032,27 +1056,25 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
             }
         }
     },
-    darts: (context, half, back) => {
+    darts: (context, half, back, [balloon]) => {
         const { mesh, random } = context;
         mesh.box('fairCream', [-half + 0.15, 1.15, back + 0.01], [half - 0.15, 2.2, back + 0.03]);
         for (let x = -half + 0.32; x < half - 0.2; x += 0.24) {
             for (let y = 1.3; y < 2.1; y += 0.24) {
                 if (!random.chance(0.45)) continue;
-                const balloon = random.pick(['fairRed', 'fairBlue', 'fairYellow'] as const);
                 mesh.ellipsoid(balloon, [x, y, back + 0.1], [0.07, 0.09, 0.07], [0, 1, 0], 0, 6);
                 if (random.chance(0.08))
-                    mesh.tube('darkPaint', [x + 0.1, y + 0.02, back + 0.4], [x, y, back + 0.1], 0.006, 3);
+                    mesh.tube('metalDark', [x + 0.1, y + 0.02, back + 0.4], [x, y, back + 0.1], 0.006, 3);
             }
         }
     },
-    food: (context, half, back) => {
+    food: (context, half, back, [banner]) => {
         const { mesh, random } = context;
         const [a, b] = random.chance(0.5) ? [half - 1, half - 0.2] : [-half + 0.2, -half + 1];
         mesh.box('chrome', [a, 0, back + 0.05], [b, 0.95, back + 0.65]);
         if (random.chance(0.5))
             mesh.cylinder('metalDark', [(a + b) / 2, back + 0.35], 0.18, [0.95, 1.1], { segments: 8 });
-        mesh.box('darkPaint', [-half + 0.25, 1.3, back + 0.01], [half - 0.25, 2.05, back + 0.03]);
-        const banner = random.pick(['fairYellow', 'fairRed', 'fairCream'] as const);
+        mesh.box('metalDark', [-half + 0.25, 1.3, back + 0.01], [half - 0.25, 2.05, back + 0.03]);
         mesh.box(banner, [-half + 0.24, 1.95, back + 0.02], [half - 0.24, 2.06, back + 0.04]);
         for (let line = random.integer(0, 4); line > 0; line--) {
             const y = 1.35 + line * 0.1;
@@ -1068,12 +1090,11 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
                     [-half + 0.6, 0.97 + tray * 0.02, back + 0.5],
                 );
     },
-    cans: (context, half, back) => {
+    cans: (context, half, back, [paint, trim]) => {
         // Tin cans stacked in a pyramid on a shelf at the back, and a few already knocked down.
         const { mesh, random } = context;
         mesh.box('woodPanel', [-half + 0.3, 1.1, back + 0.02], [half - 0.3, 1.14, back + 0.5]);
         const base = random.integer(3, 5);
-        const paint = random.pick(['fairRed', 'fairBlue', 'metalPaint', 'plasticYellow'] as const);
         for (let row = 0; row < base; row++)
             for (let can = 0; can < base - row; can++) {
                 if (random.chance(0.07)) continue;
@@ -1083,55 +1104,21 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
                     segments: 6,
                 });
             }
-        mesh.box('darkPaint', [-half + 0.25, 1.6, back + 0.01], [half - 0.25, 2.1, back + 0.03]);
-        mesh.box(
-            random.pick(['fairYellow', 'fairRed'] as const),
-            [-half + 0.3, 1.85, back + 0.03],
-            [half - 0.3, 2.0, back + 0.05],
-        );
+        mesh.box('metalDark', [-half + 0.25, 1.6, back + 0.01], [half - 0.25, 2.1, back + 0.03]);
+        mesh.box(trim, [-half + 0.3, 1.85, back + 0.03], [half - 0.3, 2.0, back + 0.05]);
     },
     coconuts: stockCoconuts,
     hoopla: stockHoopla,
     shooting: stockShooting,
-    fortune: (context, half, back) => {
+    fortune: (context, half, back, [curtain]) => {
         // Curtains drawn across the back, a little round table and a ball under a cloth.
         const { mesh, random } = context;
-        const curtain = random.pick(['velvet', 'fairBlue', 'fairTeal'] as const);
         mesh.box(curtain, [-half + 0.1, 0, back + 0.02], [-0.12, 2.3, back + 0.1]);
         mesh.box(curtain, [0.12, 0, back + 0.02], [half - 0.1, 2.3, back + 0.1]);
         mesh.box('gold', [-half + 0.1, 2.3, back + 0.02], [half - 0.1, 2.34, back + 0.12]);
         mesh.cylinder('fabricDark', [0, back + 0.55], 0.3, [0, 0.7], { segments: 8, topRadius: 0.3 });
         mesh.sphere('glass', [random.range(-0.1, 0.1), 0.86, back + 0.55], 0.14, 8);
     },
-};
-
-/** What was left on the left of a stall's counter: a cup, a dropped toy, a scrap of paper, or nothing. */
-const counterLitter = (context: ChunkContext, half: number, front: number): void => {
-    const { mesh, random } = context;
-    const x = random.range(-half + 0.3, -0.25);
-    const z = front - 0.12;
-    switch (random.integer(0, 4)) {
-        case 0:
-            mesh.cylinder('plasticWhite', [x, z], 0.04, [1.05, 1.17], { topRadius: 0.05, segments: 6 });
-            break;
-        case 1:
-            mesh.ellipsoid(
-                random.pick(['fairRed', 'fairBlue', 'fairTeal'] as const),
-                [x, 1.11, z],
-                [0.12, 0.06, 0.09],
-                [0, 1, 0],
-                random.range(0, 3),
-                6,
-            );
-            break;
-        case 2:
-            mesh.orientedBox('fairCream', [x, 1.056, z], [0.12, 0.012, 0.08], [0, random.range(-1, 1), 0]);
-            break;
-        case 3:
-            mesh.box('metalDark', [x - 0.1, 1.05, z - 0.07], [x + 0.1, 1.09, z + 0.07]);
-            mesh.cylinder('brass', [x, z], 0.03, [1.09, 1.15], { segments: 6 });
-            break;
-    }
 };
 
 /**
@@ -1159,10 +1146,7 @@ export const addStall = (
             const drop = random.range(0.3, 0.8);
             mesh.box('metalPaint', [-half + 0.06, 2.3 - drop, front - 0.04], [half - 0.06, 2.3, front - 0.02]);
         }
-        counterLitter(context, half, front);
-        // The right of the counter is left clear.
-        context.addSurface({ x0: -0.1, z0: front - 0.27, x1: half - 0.25, z1: front - 0.02 }, 1.05, 'counter');
-        stallStock[options.kind](context, half, back);
+        stallStock[options.kind](context, half, back, options.stripe);
         detailStall(context, half, back, front, options.stripe);
         if (options.lights !== 'dark') {
             const bulbs = Math.max(3, Math.round(width / 0.32));
@@ -1175,7 +1159,7 @@ export const addStall = (
         context.addBoxCollider({ x0: -half, z0: back - 0.06, x1: half, z1: front });
     });
 
-/** A stall's plank joints, counter edge band and brackets, awning poles and ropes, hinged shutter box, till and lamp bracket. */
+/** A stall's counter edge band and shelf, then the finer things: awning ropes, posts, till and plank joints. */
 const detailStall = (
     context: ChunkContext,
     half: number,
@@ -1184,41 +1168,29 @@ const detailStall = (
     [paint, trim]: FairStripe,
 ): void => {
     const { mesh } = context;
-    for (const x of [-half - 0.01, half - 0.05]) {
-        mesh.box('fairFence', [x - 0.02, 2.3, back - 0.08], [x + 0.08, 2.4, front + 0.02]);
-        mesh.tube(
-            'metalDark',
-            [x + 0.03, 2.3, front + 0.02],
-            [x + 0.03 + (x < 0 ? -0.1 : 0.1), 2.4, front + 0.9],
-            0.008,
-            3,
-        );
-    }
-    for (const x of [-half + 0.06, half - 0.06]) mesh.cylinder(trim, [x, front - 0.03], 0.03, [0, 1], { segments: 6 });
     mesh.box(trim, [-half - 0.02, 0.97, front - 0.3], [half + 0.02, 1.0, front + 0.06]);
-    for (let bracket = 0; bracket < Math.max(2, Math.round(half * 2)); bracket++) {
-        const x = -half + 0.2 + bracket * ((half * 2 - 0.4) / Math.max(1, Math.round(half * 2) - 1));
-        mesh.box('metalDark', [x - 0.015, 0.85, front - 0.28], [x + 0.015, 1, front - 0.2]);
-    }
-    for (const y of [0.3, 0.6])
-        mesh.box(paint, [-half + 0.06, y, front - 0.065], [half - 0.06, y + 0.04, front - 0.05]);
-    mesh.box(trim, [-half + 0.06, 1.4, back + 0.0], [-half + 0.1, 2.3, back + 0.05]);
-    mesh.box(trim, [half - 0.1, 1.4, back + 0.0], [half - 0.06, 2.3, back + 0.05]);
     mesh.box('fairFence', [-half, 1.55, back], [half, 1.57, back + 0.05]);
-    mesh.box('metalDark', [-half + 0.3, 2.3, front - 0.1], [-half + 0.34, 2.36, front + 0.02]);
-    mesh.box('metalDark', [half - 0.34, 2.3, front - 0.1], [half - 0.3, 2.36, front + 0.02]);
-    mesh.box('metalDark', [half - 0.3, 1.05, front - 0.2], [half - 0.1, 1.2, front - 0.08]);
-    mesh.box('brass', [half - 0.27, 1.12, front - 0.08], [half - 0.13, 1.14, front - 0.075]);
-    mesh.tube('metalDark', [0, 2.3, front - 0.06], [0, 2.45, front + 0.25], 0.012, 4);
-    mesh.cylinder('metalDark', [0, front + 0.25], 0.06, [2.38, 2.45], { topRadius: 0.1, segments: 8 });
     context.withDetail(
         'stall',
         () => {
+            for (const x of [-half - 0.01, half - 0.05])
+                mesh.tube(
+                    'metalDark',
+                    [x + 0.03, 2.3, front + 0.02],
+                    [x + 0.03 + (x < 0 ? -0.1 : 0.1), 2.4, front + 0.9],
+                    0.008,
+                    3,
+                );
+            for (const x of [-half + 0.06, half - 0.06])
+                mesh.cylinder(trim, [x, front - 0.03], 0.03, [0, 1], { segments: 6 });
+            for (const y of [0.3, 0.6])
+                mesh.box(paint, [-half + 0.06, y, front - 0.065], [half - 0.06, y + 0.04, front - 0.05]);
+            mesh.box('metalDark', [half - 0.3, 1.05, front - 0.2], [half - 0.1, 1.2, front - 0.08]);
             for (const x of [-half + 0.1, half - 0.1])
                 for (const y of [0.2, 0.9, 1.6]) stud(mesh, 'metalDark', [x, y, front + 0.001], 0.0192);
             for (let board = 1; board < Math.round(half * 4); board++)
                 mesh.box(
-                    'darkPaint',
+                    'metalDark',
                     [-half + board * 0.25 - 0.004, 0.02, back - 0.063],
                     [-half + board * 0.25 + 0.004, 2.55, back - 0.06],
                 );
@@ -1248,8 +1220,8 @@ export const addTicketBooth = (
         if (blind > 0) mesh.box(trim, [-0.6, 2.1 - blind, 0.69], [0.6, 2.1, 0.7]);
         if (random.chance(0.3))
             mesh.orientedBox('plasticWhite', [0.3, 1.5, 0.705], [0.2, 0.26, 0.004], [0, 0, random.range(-0.3, 0.3)]);
-        if (random.chance(0.3)) mesh.box('darkPaint', [-0.5, 1.25, 0.69], [-0.1, 1.9, 0.71]);
-        mesh.box('darkPaint', [-0.2, 1.05, 0.69], [0.2, 1.15, 0.71]);
+        if (random.chance(0.3)) mesh.box('metalDark', [-0.5, 1.25, 0.69], [-0.1, 1.9, 0.71]);
+        mesh.box('metalDark', [-0.2, 1.05, 0.69], [0.2, 1.15, 0.71]);
         const roof = random.weighted({ spire: 3, flat: 1.5, dome: 1.2, pagoda: 1.2, clock: 0.8 });
         if (roof === 'spire') {
             mesh.cylinder(paint, [0, 0], 1.08, [2.2, 3], { topRadius: 0.02, segments: 4 });
@@ -1287,7 +1259,7 @@ export const addTicketBooth = (
                 ];
                 return corners[side];
             });
-            bulbFringe(context, eaves, 0.035, lights, [0, 2.4, 1.1], 2.5);
+            bulbFringe(context, eaves, 0.035, lights, [0, 2.4, 1.1], 0);
         }
         context.addBoxCollider({ x0: -0.7, z0: -0.7, x1: 0.7, z1: ledge ? 0.95 : 0.7 });
     });
@@ -1299,12 +1271,12 @@ const detailTicketBooth = (context: ChunkContext, [paint, trim]: FairStripe): vo
     mesh.box('gold', [-0.64, 2.08, 0.66], [0.64, 2.12, 0.7]);
     for (const x of [-0.64, 0.6]) mesh.box('gold', [x, 1.05, 0.66], [x + 0.04, 2.1, 0.7]);
     mesh.box('gold', [-0.02, 1.07, 0.665], [0.02, 2.08, 0.695]);
-    mesh.box('chrome', [-0.2, 1.16, 0.69], [0.2, 1.2, 0.72]);
-    mesh.box('darkPaint', [-0.12, 1.17, 0.72], [0.12, 1.19, 0.725]);
-    mesh.box('darkPaint', [-0.6, 0.35, 0.7], [-0.15, 0.85, 0.71]);
+    mesh.box('metalDark', [-0.2, 1.16, 0.69], [0.2, 1.2, 0.72]);
+    mesh.box('metalDark', [-0.12, 1.17, 0.72], [0.12, 1.19, 0.725]);
+    mesh.box('metalDark', [-0.6, 0.35, 0.7], [-0.15, 0.85, 0.71]);
     mesh.box('fairCream', [-0.57, 0.38, 0.71], [-0.18, 0.82, 0.712]);
     for (let line = 0; line < 4; line++)
-        mesh.box('darkPaint', [-0.52, 0.45 + line * 0.1, 0.712], [-0.25 - (line % 2) * 0.08, 0.47 + line * 0.1, 0.714]);
+        mesh.box('metalDark', [-0.52, 0.45 + line * 0.1, 0.712], [-0.25 - (line % 2) * 0.08, 0.47 + line * 0.1, 0.714]);
     mesh.box(trim, [-0.71, 0, -0.71], [0.71, 0.12, 0.71], ['bottom']);
     mesh.box(paint, [-0.71, 1.0, -0.71], [0.71, 1.05, 0.71]);
     mesh.box(trim, [-0.71, 2.16, -0.71], [0.71, 2.2, 0.71]);
@@ -1477,11 +1449,11 @@ export const addGlyphSign = (
         context.addBoxCollider({ x0: -width / 2, z0: -0.1, x1: width / 2, z1: 0.14 });
     });
 
-/** A carousel horse alone on its brass pole and plinth, where a ride once turned. */
+/** A carousel horse on its brass pole and plinth, where a ride once turned: `fine` unless it is one of many. */
 export const addPoleHorse = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { coat: MaterialKey; saddle: MaterialKey },
+    { fine = true, ...paint }: { coat: MaterialKey; saddle: MaterialKey; fine?: boolean },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -1491,10 +1463,10 @@ export const addPoleHorse = (
         mesh.tube('brass', [0, 0.2, 0], [0, top, 0], 0.03, 6);
         mesh.sphere('gold', [0, top + 0.03, 0], 0.07, 8);
         drawCarouselHorse(context, seat, {
-            ...options,
+            ...paint,
             bare: random.chance(0.15),
             toss: random.range(-1, 1),
-            fine: true,
+            fine,
         });
         mesh.cylinder('gold', [0, 0], 0.5, [0.22, 0.25], { segments: 12 });
         thinRing(mesh, 'gold', [0, 0.25, 0], 0.5, 'y');
@@ -2026,7 +1998,7 @@ export const addCircusTent = (
                 [0.02, wall, ((radius * Math.PI * 2) / 14) * 0.98],
                 [0, -(band / 14) * Math.PI * 2, 0],
             );
-        drawCanopy(context, radius + 0.2, wall, [paint, trim]);
+        drawCanopy(context, radius + 0.2, wall, [paint, trim], { gilt: false });
         mesh.tube('woodPanel', [0, wall + radius * 0.35, 0], [0, wall + radius * 0.35 + 0.9, 0], 0.025, 4);
         mesh.quad(
             random.pick(['fairRed', 'fairYellow', 'fairTeal'] as const),

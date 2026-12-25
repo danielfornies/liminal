@@ -7,7 +7,8 @@ import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
-import { addCrateStack, addTrashBags, addWheelieBin } from '../../construction/props/cityProps';
+import { addPlainChair } from '../../construction/elements/surreal';
+import { addCrateStack, addWheelieBin } from '../../construction/props/cityProps';
 import {
     addGrating,
     addPipeRiser,
@@ -18,12 +19,13 @@ import {
 } from '../../construction/props/sprawlProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { pointOnSide } from './cityRecipes';
-import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns } from './recipes';
+import { alikeInWing, pointOnSide } from './cityRecipes';
+import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis } from './recipes';
 
 const finish: Partial<PoolFinish> = { coping: 'sewerConcrete', tile: 'sewerSlime', water: 'sewerWater' };
 
@@ -207,19 +209,47 @@ const bridgeSpots = (context: ChunkContext, frame: AxisFrame, reach: Vec2): numb
     return spots;
 };
 
-/** Junk on the walkways: bags, crates and bins washed down from the streets and left at the wall. */
-const walkwayLitter = (context: ChunkContext, frame: AxisFrame, across: Vec2[]): void => {
-    const { random, size } = context;
-    for (let item = 0; item < random.integer(1, 4); item++) {
-        const [near, far] = random.pick(across);
-        const position = frame.point(random.range(1.5, size - 1.5), random.range(near, far));
-        if (!context.placement.claim(rectAround(position, 0.9))) continue;
+/** What stands along a sewer's walkway, `fromWater` from its edge, or from the wall behind it. */
+const walkwayThings = {
+    chairs: { fromWater: 0.5, spacing: 1.5, half: 0.3, place: (context, at) => addPlainChair(context, at) },
+    bins: {
+        fromWall: 0.4,
+        spacing: 1.1,
+        half: 0.38,
+        place: (context, at) => addWheelieBin(context, at, { standing: true }),
+    },
+    crates: { fromWall: 0.4, spacing: 1.7, half: 0.45, place: addCrateStack },
+} satisfies Record<
+    string,
+    ({ fromWater: number } | { fromWall: number }) & {
+        spacing: number;
+        half: number;
+        place: (context: ChunkContext, placement: PropPlacement) => void;
+    }
+>;
 
-        const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.5, 0.5) } };
-        const kind = random.weighted({ bags: 3, crates: 2, bin: 1 });
-        if (kind === 'bags') addTrashBags(context, placement);
-        else if (kind === 'crates') addCrateStack(context, placement);
-        else addWheelieBin(context, placement);
+/**
+ * What the walkways of a stretch of sewer hold, which is mostly nothing: a row of the same chair drawn up to the
+ * water and facing it, the same bin again and again along the wall, or crates left there for a boat. It runs down
+ * one of the `lanes` only, so the other stays bare.
+ */
+const lineWalkway = (context: ChunkContext, frame: AxisFrame, lanes: Vec2[]): void => {
+    const { random, size } = context;
+    const kind = wingRandom(context.info, 'walkway').weighted({ nothing: 5, chairs: 1.2, bins: 1, crates: 0.7 });
+    if (kind === 'nothing') return;
+
+    const thing = walkwayThings[kind];
+    const [low, high] = random.pick(lanes);
+    const waterIsHigher = low < size / 2;
+    const [wall, water] = waterIsHigher ? [low, high] : [high, low];
+    const outward = waterIsHigher ? 1 : -1;
+    const across = 'fromWater' in thing ? water - outward * thing.fromWater : wall + outward * thing.fromWall;
+    for (let along = 2; along <= size - 2; along += thing.spacing) {
+        const position = frame.point(along, across);
+        if (!context.placement.claim(rectAround(position, thing.half))) continue;
+
+        const placement = { position, turns: frame.facingAcross(outward) };
+        alikeInWing(context, kind, () => thing.place(context, placement));
     }
 };
 
@@ -293,7 +323,7 @@ const sewerChannel: Archetype = {
             const [from, to] = random.pick(lanes);
             addStreetLeak(context, frame.point(random.range(4, 12), (from + to) / 2), [0.55, 0.55], 'streetBeam');
         }
-        walkwayLitter(context, frame, lanes);
+        lineWalkway(context, frame, lanes);
     },
 };
 
@@ -637,7 +667,7 @@ const outfallGrille: Archetype = {
         wallPipes(context, frame.acrossSides, [2.5, 3.4]);
         workLamps(context, frame.acrossSides, [3, 9], 2.8);
         addOutfall(context, frame.point(reach[0] + 1.6, (across[0] + across[1]) / 2), random.range(3, 3.6));
-        walkwayLitter(context, frame, lanes);
+        lineWalkway(context, frame, lanes);
         addStreetLeak(context, frame.point(8, (lanes[0][0] + lanes[0][1]) / 2), [0.6, 0.6], 'cisternBeam');
     },
 };
@@ -688,7 +718,7 @@ const weirGallery: Archetype = {
         workLamps(context, frame.acrossSides, [2, 6, 10, 14], 2.7);
         if (random.chance(0.5))
             addSteamVent(context, frame.point(random.range(2, size - 2), (lanes[1][0] + lanes[1][1]) / 2));
-        walkwayLitter(context, frame, lanes);
+        lineWalkway(context, frame, lanes);
     },
 };
 
@@ -775,10 +805,10 @@ const pumpingStation: Archetype = {
             }
         }
         const cabinet = pointOnSide(context, random.pick(sides), size / 2, 0.5);
-        if (context.placement.claim(rectAround(cabinet, 0.6))) addCabinet(context, cabinet);
+        if (context.placement.claim(rectAround(cabinet, 0.4), { borderMargin: 0.05 })) addCabinet(context, cabinet);
         wallPipes(context, sides, [2.6, 3.6]);
         workLamps(context, sides, [3, 8, 13], 3);
-        walkwayLitter(context, frame, [[0.8, 3.2]]);
+        lineWalkway(context, frame, [[0.8, 3.2]]);
         if (random.chance(0.4)) addSteamVent(context, frame.point(random.range(3, 13), size - across));
     },
 };
@@ -851,7 +881,7 @@ const eggJunction: Archetype = {
         }
         wallPipes(context, frame.acrossSides, [2.1, 3.0]);
         workLamps(context, frame.acrossSides, [3, 8, 13], 2.5);
-        walkwayLitter(context, frame, lanes);
+        lineWalkway(context, frame, lanes);
     },
 };
 

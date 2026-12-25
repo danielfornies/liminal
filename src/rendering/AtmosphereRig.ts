@@ -1,13 +1,13 @@
 import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { dampFactor, lerp } from '../shared/math';
+import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
 import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
-import type { DayClock } from './DayClock';
+import type { DayClock, HoursKept } from './DayClock';
 import { SkyDome } from './SkyDome';
 import type { SeaAir } from './sea/Ocean';
 import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
@@ -67,6 +67,8 @@ export class AtmosphereRig {
     private readonly nearby = new Float32Array(particleKinds.length);
     /** The most snow lying near the eye, and further out than any other thing in the air is looked for. */
     private snowNear = 0;
+    /** How much of the works' smog hangs round the eye, on the whole. */
+    private smogAround = 0;
     private nearbyAge = Number.POSITIVE_INFINITY;
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
@@ -79,7 +81,7 @@ export class AtmosphereRig {
         world: AtmosphereWorld,
         skyLayer: number,
         /** The world height of the land at a world point, which a sea of cloud floats over. */
-        landAt: (point: Vec2) => number,
+        private readonly landAt: (point: Vec2) => number,
         private readonly clock: DayClock,
     ) {
         this.map = new AtmosphereMap(shared, world, landAt);
@@ -133,9 +135,9 @@ export class AtmosphereRig {
         return this.adapted[channels.open];
     }
 
-    /** How strongly the air shimmers with heat in the places in view, from 0 to 1. */
+    /** How strongly the air shimmers with heat in the places in view, from 0 to 1: less as the evening cools it. */
     get heat(): number {
-        return this.adapted[channels.heat];
+        return this.adapted[channels.heat] * this.clock.light.heat;
     }
 
     /** The most of `kind` there is in the air near the eye, lately. */
@@ -200,11 +202,10 @@ export class AtmosphereRig {
         const t = this.adaptedOnce ? dampFactor(adaptationRate, deltaSeconds) : 1;
         for (let index = 0; index < vectorLength; index++)
             this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
+        this.hangSmog(position, t);
         this.adaptedOnce = true;
         const open = this.adapted[channels.open];
-        const inOpen = this.target[channels.open];
-        const keeps = inOpen > 0.05 ? this.target[channels.hours] / inOpen : undefined;
-        const sunMoved = this.clock.update(deltaSeconds, keeps, !this.settled);
+        const sunTurned = this.clock.update(deltaSeconds, this.hoursKept(), !this.settled);
         this.settled = true;
         this.renderer.toneMappingExposure =
             this.adapted[channels.exposure] *
@@ -213,12 +214,40 @@ export class AtmosphereRig {
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
         const haze = this.adapted[channels.fogDensity];
         this.shared.u_fogDensity.value = weather ? weatheredHazeDensity(haze, open, weather) : haze;
-        this.shadowStale = this.followFocus(position, sunMoved) || castersMoved || this.shadowStale;
+        this.shadowStale = this.followFocus(position, sunTurned) || castersMoved || this.shadowStale;
         if (this.shadowStale && this.map.sunNearby) {
             this.sun.shadow.needsUpdate = true;
             this.shadowStale = false;
         }
         this.shareShadow();
+        this.fillWithSun(open, weather);
+    }
+
+    /** How the places in view keep the hours, or undefined where none of them lets the sky in. */
+    private hoursKept(): HoursKept | undefined {
+        const [open, hours, gold] = [channels.open, channels.hours, channels.gold].map((at) => this.target[at]);
+        const skylit = Math.max(open, gold);
+        if (skylit <= 0.05) return undefined;
+
+        return { keeps: hours / skylit, gold: gold / skylit };
+    }
+
+    /** Hands the light the air catches to the shafts of sun (`SunShafts`): the sun's own, as the hour and the `weather` leave it. */
+    private fillWithSun(open: number, weather?: WeatherTraits): void {
+        const amount = this.adapted[channels.sunShafts];
+        const sun = this.colorAt(channels.sun).map(
+            (level, index) => level * lerp(1, this.clock.light.sun[index] * (weather?.sun ?? 1), open) * amount,
+        ) as Vec3;
+        this.shared.u_sunShafts.value.set(...sun);
+    }
+
+    /** Hangs the smog over the land the eye is on: it comes on as the yards do, all over the sky at once, `t` of the way. */
+    private hangSmog({ x, z }: Vector3, t: number): void {
+        const smog = this.shared.u_smog.value;
+        // Clear of the yards the ceiling moves to the next land unseen.
+        const land = this.landAt([x, z]);
+        smog.y += (land - smog.y) * (smog.x < 0.002 ? 1 : t);
+        smog.x += (this.smogAround - smog.x) * t;
     }
 
     /** Hands the sun's shadows to what reads them, such as beams the rock cuts, once they are first drawn. */
@@ -251,6 +280,7 @@ export class AtmosphereRig {
         this.nearbyAge = 0;
         this.nearby.fill(0);
         this.snowNear = 0;
+        const smog = { gathered: 0, points: 0 };
         for (const radius of [...nearbyRings, ...snowRings]) {
             const points = radius === 0 ? 1 : 8;
             for (let point = 0; point < points; point++) {
@@ -259,19 +289,24 @@ export class AtmosphereRig {
                 this.snowNear = Math.max(this.snowNear, this.sample[channels.snowCover]);
                 if (radius > nearbyRings[nearbyRings.length - 1]) continue;
 
+                smog.gathered += this.sample[channels.smog];
+                smog.points++;
+
                 particleKinds.forEach((kind, index) => {
                     this.nearby[index] = Math.max(this.nearby[index], this.sample[particleChannels[kind]]);
                 });
             }
         }
+        // Half of what lies round about being the works' is enough for all of the sky over them.
+        this.smogAround = clamp((2 * smog.gathered) / smog.points, 0, 1);
     }
 
     /**
      * Keeps the sun's shadow box around the player. It moves in steps of whole shadow texels, against
      * shimmer, and about `shadowStepMetres` long, so its shadows are redrawn only now and then as the player walks.
-     * Returns whether it moved, or the sun over it did.
+     * The light itself turns with the sun every frame. Returns whether the shadows need drawing again.
      */
-    private followFocus(focus: Vector3, sunMoved: boolean): boolean {
+    private followFocus(focus: Vector3, sunTurned: boolean): boolean {
         const texel = (shadowBox.halfExtent * 2) / this.sun.shadow.mapSize.x;
         const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
         const x = Math.round(focus.x / step) * step;
@@ -279,11 +314,12 @@ export class AtmosphereRig {
         // Levels follow in whole storeys, so climbing a stair does not redraw the shadows at every step.
         const y = Math.round(focus.y / 4) * 4;
         const { position } = this.sun.target;
-        if (!sunMoved && x === position.x && y === position.y && z === position.z) return false;
-
-        this.sun.target.position.set(x, y, z);
-        this.sun.position.set(x, y, z).addScaledVector(this.clock.direction, sunEyeMetres);
-        this.sun.target.updateMatrixWorld();
-        return true;
+        const moved = x !== position.x || y !== position.y || z !== position.z;
+        if (moved) {
+            position.set(x, y, z);
+            this.sun.target.updateMatrixWorld();
+        }
+        this.sun.position.copy(position).addScaledVector(this.clock.shining, sunEyeMetres);
+        return moved || sunTurned;
     }
 }

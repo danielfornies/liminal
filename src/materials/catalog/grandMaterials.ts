@@ -1,6 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import {
     aggregateTexture,
+    bookWallTexture,
     bushHammeredTexture,
     lozengeTileTexture,
     ribbedConcreteTexture,
@@ -18,6 +19,8 @@ const textures = {
     hotelCarpet: recipe(() =>
         patternCarpetTexture({ seed: 61, ground: hex('#5a1f22'), inks: [hex('#c19a4b'), hex('#2a3a4a')] }),
     ),
+    bookWall: recipe(() => bookWallTexture(8030)),
+    giltLeaf: recipe(() => damaskTexture({ seed: 8031, ground: hex('#a87f34'), ink: hex('#d9b45e') })),
     damask: recipe(() => damaskTexture({ seed: 62, ground: hex('#6f6a4a'), ink: hex('#8f8556') })),
     woodPanel: laidAt([1.8, 1], (meters) =>
         plankTexture({ seed: 63, color: hex('#5a3520'), boards: 3, gap: 0.03, contrast: 0.15, meters }),
@@ -103,6 +106,10 @@ export const grandMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [1.2, 1.6],
     },
+    /** Five shelves of old books to a repeat, painted. */
+    bookWall: { kind: 'standard', textures: textures.bookWall, repeatMeters: [1.9, 2.1] },
+    /** Walls laid with gold leaf over a damask pattern. */
+    giltLeaf: { kind: 'standard', textures: textures.giltLeaf, repeatMeters: [1.2, 1.6], roughness: 0.55 },
     woodPanel: { kind: 'standard', ...textures.woodPanel },
     hotelCeiling: {
         kind: 'standard',
@@ -168,6 +175,8 @@ export const grandMaterials = {
         ...textures.grandEbony,
         clearcoat: { amount: 0.7, roughness: 0.15 },
     },
+    /** The same black boards laid as a floor, waxed until they give back the lamps. */
+    grandEbonyFloor: { kind: 'standard', ...textures.grandEbony, footstep: 'wood', reflection: { intensity: 0.7 } },
     grandLacquer: { kind: 'standard', ...textures.grandLacquer },
     grandLozenge: {
         kind: 'standard',

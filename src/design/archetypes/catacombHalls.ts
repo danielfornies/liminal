@@ -8,7 +8,6 @@ import {
     addBoneAltar,
     addBoneArch,
     addBoneChandelier,
-    addBoneHeap,
     addBoneStack,
     addCandelabra,
     addCandleLedge,
@@ -21,8 +20,8 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { candleBurns, edgeWallPoints, hangLedges, strewRubble, type WallPoint } from './catacombKit';
-import { askew, axisFrame, footprintOf, forwardOf, layTrails, preferredAxis, randomTurns } from './recipes';
+import { candleBurns, edgeWallPoints, hangLedges, type WallPoint } from './catacombKit';
+import { askew, axisFrame, footprintOf, forwardOf, layTrails, preferredAxis, randomTurns, spotsApart } from './recipes';
 
 /** Where bones are stacked against the wall at each of `points`, now and then, the stack's `height` anywhere up to a man's reach. */
 const stackBones = (
@@ -98,16 +97,14 @@ const ossuaryChapel: Archetype = {
                 { position: altar, turns: frame.facingAlong(-end as 1 | -1) },
                 candleBurns(context, altar, 0.8),
             );
-        if (context.placement.claim(rectAround(hub, 0.7)))
-            addBoneChandelier(context, hub, {
-                top: context.ceilingHeight,
-                drop: 1.7,
-                lit: candleBurns(context, hub, 0.8),
-            });
+        addBoneChandelier(context, hub, {
+            top: context.ceilingHeight,
+            drop: 1.7,
+            lit: candleBurns(context, hub, 0.8),
+        });
         const points = edgeWallPoints(context, 3.4);
         stackBones(context, points, 0.7, [1.2, 2.5]);
         hangLedges(context, points, 2.5, 0.6);
-        strewRubble(context, points, 0.25);
     },
 };
 
@@ -185,7 +182,7 @@ const floodedCrypt: Archetype = {
     weight: 1.3,
     takesStairs: false,
     build: (context) => {
-        const { random, size, placement } = context;
+        const { random, size } = context;
         context.raiseCeiling(4.2);
         const deck = 1.6;
         const pool: Rect = { x0: deck, z0: deck, x1: size - deck, z1: size - deck };
@@ -205,20 +202,21 @@ const floodedCrypt: Archetype = {
         });
         const sunk = (position: Vec2, draw: (at: Vec2) => void) =>
             context.withFrame({ position, turns: 0, elevation: -depth }, () => draw([0, 0]));
+        const stands = spotsApart();
         for (let pier = 0; pier < 9; pier++) {
             const position: Vec2 = [
                 random.range(deck + 1.4, size - deck - 1.4),
                 random.range(deck + 1.4, size - deck - 1.4),
             ];
             const footprint = rectAround(position, 0.8);
-            if (!placement.claim(footprint, { borderMargin: 0.1 })) continue;
+            if (!stands(footprint)) continue;
 
             sunk(position, (at) => addCryptPier(context, at, context.ceilingHeight - 0.15 + depth, 'cryptStone', 0.32));
         }
         for (let tomb = random.integer(1, 2); tomb > 0; tomb--) {
             const turns = randomTurns(random);
             const position: Vec2 = [random.range(deck + 2, size - deck - 2), random.range(deck + 2, size - deck - 2)];
-            if (!placement.claim(footprintOf({ position, turns }, [1.5, 3]), { borderMargin: 0.1 })) continue;
+            if (!stands(footprintOf({ position, turns }, [1.5, 3]))) continue;
 
             context.withFrame({ position, turns, elevation: -depth * 0.8, pose: askew(random, 0.06, 0.04) }, () =>
                 addSarcophagus(context, { position: [0, 0], turns: 0 }, { effigy: random.chance(0.4), ajar: true }),
@@ -227,12 +225,6 @@ const floodedCrypt: Archetype = {
         const points = edgeWallPoints(context, 3.2);
         hangLedges(context, points, 1.4, 0.65);
         stackBones(context, points, 0.25, [0.8, 1.4]);
-        for (const point of random.shuffle([...points]).slice(0, 3)) {
-            const position: Vec2 = [point.position[0], point.position[1]];
-            const placement2 = { position, turns: point.turns };
-            if (context.placement.claim(rectAround(position, 0.6), { borderMargin: 0.1 }))
-                addBoneHeap(context, placement2, 0.4);
-        }
     },
 };
 
@@ -308,7 +300,6 @@ const boneWell: Archetype = {
         const points = edgeWallPoints(context, 3.5);
         hangLedges(context, points, 2, 0.7);
         stackBones(context, points, 0.4, [1, 1.8]);
-        strewRubble(context, points, 0.3);
     },
 };
 

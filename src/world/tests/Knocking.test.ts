@@ -142,6 +142,19 @@ describe('knocking doors', () => {
         expect(dreamer.knocks).toHaveLength(0);
     });
 
+    test('the front door of the home knocks until it is opened, and the dream remembers nothing of it', () => {
+        const dreamer = dreamerOf();
+        const { doors, knocks } = listen(dreamer, 'home');
+        const door = doorAt(keyWhere(false), [0, 0]);
+        stand(doors, [0, 10], [door], 60);
+        expect(knocks.length).toBeGreaterThan(4);
+        expect(doors.opened(door)).toBe(false);
+        const heard = knocks.length;
+        stand(doors, [0, 10], [door], 60);
+        expect(knocks).toHaveLength(heard);
+        expect(dreamer.knocks).toEqual([]);
+    });
+
     test('nothing knocks while the dreamer is not free to move, and a door already answered never knocks again', () => {
         const door = doorAt(keyWhere(true), [0, 0]);
         const paused = listen(dreamerOf());

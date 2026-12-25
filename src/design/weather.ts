@@ -3,12 +3,13 @@ import type { Mood, MoodTint } from '../types/moods';
 import type { WeatherState, WeatherTraits } from '../types/weather';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { evenedOdds } from './fullness';
 import { tintedTraits } from './moods';
 
 type WeatherOdds = Partial<Record<WeatherState, number>>;
 
 /** Where the player stands, as the weather reads it. */
-export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood; tint?: MoodTint };
+export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood; tint?: MoodTint; strangeness?: number };
 
 /**
  * The weather over the open air. One weather holds over the player for a spell, then turns slowly into
@@ -313,9 +314,9 @@ export const weatherConfig = {
             rain: 0.5,
         },
         cornfield: {
-            clear: 5,
-            overcast: 2,
-            fog: 1.5,
+            clear: 3,
+            overcast: 3,
+            fog: 3,
             gale: 1,
             distantStorm: 1.5,
             drizzle: 0.5,
@@ -345,6 +346,7 @@ export const weatherConfig = {
         // It always rains on the megablocks; only how hard changes.
         megablock: { rain: 5, drizzle: 2, storm: 1.5 },
         // Heaven is fair: a morning mist over the flowers now and then, a shower with a rainbow after it.
+        japaneseGarden: { clear: 12, fog: 0.2, overcast: 0.3, drizzle: 0.3 },
         meadow: { clear: 6, overcast: 0.6, mist: 0.8, drizzle: 0.6 },
         // Above the clouds the sky is always clear, but for a bank of cloud rolling through.
         skyway: { clear: 7, mist: 1 },
@@ -377,6 +379,7 @@ export const weatherConfig = {
         hauntedHouse: { distantStorm: 2, storm: 2 },
         bigWheel: { gale: 2 },
         slot: { gale: 1.5 },
+        narrows: { distantStorm: 2 },
         reactorRuin: { fog: 1.5, drizzle: 1.5 },
         substation: { distantStorm: 2, storm: 2 },
         flareYard: { gale: 2, clear: 1.5 },
@@ -406,17 +409,26 @@ export const weatherConfig = {
 } as const;
 
 /**
- * The odds of each weather over `place`: its zone's, leaned by its room and its mood. Under a roof there are
- * none.
+ * The odds of each weather over `place`: its zone's, leaned by its room and its mood, and evened out by how strange
+ * it is, so the sky's rarest weathers come where the dream frays. Under a roof there are none.
  */
-export const weatherOdds = ({ zone, archetype, mood, tint }: WeatherPlace): WeatherOdds | undefined => {
+export const weatherOdds = ({
+    zone,
+    archetype,
+    mood,
+    tint,
+    strangeness = 0,
+}: WeatherPlace): WeatherOdds | undefined => {
     const odds = weatherConfig.zones[zone];
     if (!odds) return undefined;
 
     const room = weatherConfig.rooms[archetype] ?? {};
     const leaning: WeatherOdds = tintedTraits(mood, tint).weather;
     return Object.fromEntries(
-        typedEntries(odds).map(([state, weight = 0]) => [state, weight * (room[state] ?? 1) * (leaning[state] ?? 1)]),
+        typedEntries(evenedOdds(odds, strangeness)).map(([state, weight = 0]) => [
+            state,
+            weight * (room[state] ?? 1) * (leaning[state] ?? 1),
+        ]),
     );
 };
 

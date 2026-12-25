@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitWindow } from '../../construction/elements/backlit';
-import { addColumn } from '../../construction/elements/structure';
+import { addCurtain } from '../../construction/elements/surreal';
 import {
     addArcade,
     addBarrelVault,
@@ -9,7 +9,6 @@ import {
     addVaultRib,
     type VaultSurface,
 } from '../../construction/elements/vaults';
-import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     buildFloorPlan,
     corridorLightPoints,
@@ -26,21 +25,21 @@ import {
     addFlushLight,
     addGiltChair,
     addLampTable,
-    addServiceTrolley,
-    addUrn,
 } from '../../construction/props/grandProps';
 import { addBookcase, addGramophone, addStandingMirror, addUprightPiano } from '../../construction/props/homeProps';
+import { addGiltCasing } from '../../construction/props/palaceHallProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectCenter } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { linePlinths, paintingSubjects, pieceOf } from '../artworks';
+import { paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls } from './galleryKit';
 import { buildArcadedWall, type InsetHall } from './grandKit';
+import { palaceHallArchetypes } from './palaceHalls';
 import { palaceRoomArchetypes } from './palaceRooms';
 import { grandStair } from './palaceStair';
 import {
@@ -57,52 +56,20 @@ import {
 } from './planRecipes';
 import {
     type AxisFrame,
-    anyWay,
     askew,
     axisFrame,
     claimAgainstRoomWall,
     claimFreeSpot,
     clearOfEdgeDoors,
     fixtureState,
-    gridCenters,
-    isSolidAt,
     nudged,
     preferredAxis,
     randomTurns,
     turnedAround,
-    turnsToward,
+    twinsIn,
 } from './recipes';
 
 const _fullChunk = (size: number) => ({ x0: 0, z0: 0, x1: size, z1: size });
-
-/** A banquette out in front of a room's back wall, facing into the room. */
-const claimBench = (context: ChunkContext, room: Rect, back: Side) =>
-    claimAgainstRoomWall(context, room, back, [2.1, 0.7], 1.6, context.random.range(-0.4, 0.4));
-
-/** An urn by the back wall, off to one side. */
-const claimUrn = (context: ChunkContext, room: Rect, back: Side) =>
-    claimAgainstRoomWall(context, room, back, [0.7, 0.7], 0.5, context.random.pick([-1.8, 1.8]));
-
-/** Velvet benches down the middle of a gallery, facing the mirrors. */
-const banquettes = (context: ChunkContext, frame: AxisFrame): void => {
-    const middle = context.size / 2;
-    for (const along of gridCenters(context.size, 5.33)) {
-        for (const sign of [-1, 1] as const) {
-            const across = middle + sign * 2.2;
-            const footprint = frame.rect([along - 1.1, along + 1.1], [across - 0.35, across + 0.35]);
-            if (context.random.chance(0.6) && context.placement.claim(footprint))
-                addBanquette(
-                    context,
-                    {
-                        position: frame.point(along, across + context.random.range(-0.15, 0.15)),
-                        turns: frame.facingAcross(sign),
-                        pose: askew(context.random, 0.1),
-                    },
-                    context.random.pick([1.6, 2, 2, 2.2]),
-                );
-        }
-    }
-};
 
 const mirrorHall: InsetHall = { inset: 2.5, springing: 5.2 };
 /** The bays of the arcades: the same number of mirrored arches as of windows, each facing each. */
@@ -168,18 +135,21 @@ const roofMirrorHall = (context: ChunkContext, frame: AxisFrame): void => {
 
 /**
  * A long barrel-vaulted hall, eleven metres wide: a blind arcade of mirrors down one wall facing an arcade of
- * tall windows down the other, a painted and gilded vault over both, chandeliers down the axis.
+ * tall windows down the other, a painted and gilded vault over both, and three chandeliers let down on their chains to
+ * the height of your chest, as if to be lit.
  */
 const mirrorGallery: Archetype = {
     zone: 'palace',
     label: 'Hall of mirrors',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
+        context.standAlone();
         const { size } = context;
         const frame = axisFrame(preferredAxis(context));
         context.raiseCeiling(mirrorHall.springing + size / 2 - mirrorHall.inset + 0.15);
-        dressFloor(context, context.random.pick(['grandParquet', 'marbleChecker']));
+        dressFloor(context, 'grandBlackMarbleFloor');
         dressWalls(context, 'palaceWall', mirrorHall.springing + 0.2);
         const mirrors = context.random.pick([0, 1] as const);
         buildArcadedWall(context, frame, mirrorHall, mirrors, {
@@ -193,105 +163,58 @@ const mirrorGallery: Archetype = {
         buildWindowWall(context, frame, mirrors === 0 ? 1 : 0);
         roofMirrorHall(context, frame);
         const bay = size / mirrorBays;
-        for (const index of [1, 3, 5])
-            addChandelier(context, frame.point((index + 0.5) * bay, size / 2), context.ceilingHeight - 4.6, 1.3);
-        banquettes(context, frame);
-        // A cheval glass someone leant against the light, giving the hall back once more.
-        const glass = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-        // Gilt chairs set in a row along the mirrors, and one the dancers knocked over.
-        if (context.random.chance(0.4)) {
-            const spot = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-            if (spot) addGiltChair(context, anyWay(context.random, spot), context.random.chance(0.25));
+        for (const index of [1, 3, 5]) {
+            const at = frame.point((index + 0.5) * bay, size / 2);
+            const isLow = context.placement.claim(rectAround(at, 1.4));
+            addChandelier(context, at, isLow ? 0.75 : 2.5, 1.3);
+            if (isLow) context.addCircleCollider(at, 1.25, { top: 2 });
         }
-        if (context.random.chance(0.2)) {
-            const spot = claimFreeSpot(context, context.random, [0.6, 0.9], { clearance: 0.5, margin: 1.5 });
-            if (spot) addServiceTrolley(context, anyWay(context.random, spot));
-        }
-        if (glass && context.random.chance(0.5))
-            addStandingMirror(
-                context,
-                { position: glass, turns: randomTurns(context.random), pose: askew(context.random, 0.5) },
-                context.random.range(0.02, 0.2),
-            );
-        if (context.random.chance(0.45)) linePlinths(context, context.random, context.random.integer(1, 2));
     },
 };
 
-/**
- * An urn either side of a doorway, `offset` across from the middle of the room at `along`; or, now and then,
- * a pair of busts looking into the room on side `sign`.
- */
-const flankDoorway = (context: ChunkContext, frame: AxisFrame, along: number, offset: number, sign: 1 | -1): void => {
-    const { random } = context;
-    const middle = context.size / 2;
-    const busts = random.chance(0.4);
-    for (const across of [middle + offset, middle - offset]) {
-        const spot = frame.point(along, across);
-        if (!context.placement.claim(rectAround(spot, 0.36))) continue;
-        const bust = busts && pieceOf(context, random, 'bust');
-        if (bust) bust.draw({ position: spot, turns: frame.facingAlong(sign) });
-        else addUrn(context, { position: spot, turns: turnsToward([0, 1]) }, random.range(1.3, 1.7));
-    }
-};
+/** The doorways of the enfilade, from the largest to the least: the first a gateway, the last as high as a person. */
+const dwindling: readonly { wide: number; high: number }[] = [
+    { wide: 7.2, high: 7.4 },
+    { wide: 5, high: 5.6 },
+    { wide: 3.3, high: 4.1 },
+    { wide: 2, high: 2.9 },
+    { wide: 1.15, high: 2.05 },
+];
 
+/**
+ * An enfilade: five walls of rose silk across the hall one behind another, a gilt doorway in the middle of each, and
+ * every doorway smaller than the last. From one end it runs away for a hundred metres. From the other it ends at once.
+ */
 const enfilade: Archetype = {
     zone: 'palace',
     label: 'Enfilade',
     takesStairs: false,
     weight: 2,
     build: (context) => {
-        const { size, ceilingHeight, random } = context;
+        context.standAlone();
+        context.finishIn({ floor: 'grandParquet', wallLower: 'grandSilkRose', wallUpper: 'grandSilkRose' });
+        const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
-        const doorway = random.range(2.2, 3);
-        // Its walls run from one edge wall to the other: clear of the doors in them, or not at all.
-        const walls: number[] = [];
-        for (const third of [size / 3, (size * 2) / 3]) {
-            const at = clearOfEdgeDoors(context, frame.acrossSides, third, 0.2, [walls.at(-1) ?? 0, size], 3);
-            if (at !== null) walls.push(at);
-        }
-        const rooms = [0, ...walls, size];
-        for (const along of rooms.slice(1, -1)) {
+        const towards = random.pick([1, -1] as const);
+        const thick = 0.4;
+        let last = 0;
+        for (const [index, { wide, high }] of dwindling.entries()) {
+            const wanted = (size * (index + 1)) / (dwindling.length + 1);
+            // Its walls run from one edge wall to the other: clear of the doors in them, or not at all.
+            const along = clearOfEdgeDoors(context, frame.acrossSides, wanted, thick / 2, [last, size], 1.6);
+            if (along === null) continue;
+
+            last = along;
+            const doorway = towards === 1 ? { wide, high } : dwindling[dwindling.length - 1 - index];
             buildInteriorWall(context, frame.point(along, 0), frame.point(along, size), {
-                thickness: 0.4,
-                openings: [{ start: middle - doorway / 2, end: middle + doorway / 2, height: 5 }],
+                thickness: thick,
+                openings: [{ start: middle - doorway.wide / 2, end: middle + doorway.wide / 2, height: doorway.high }],
             });
-            for (const sign of [-1, 1] as const)
-                flankDoorway(context, frame, along + sign * 0.6, doorway / 2 + 0.5, sign);
+            const at = { position: frame.point(along, middle), turns: frame.axis === 'x' ? 0 : 1 } as const;
+            addGiltCasing(context, at, [doorway.wide, doorway.high, thick]);
         }
-        for (let room = 0; room < rooms.length - 1; room++) {
-            const along = (rooms[room] + rooms[room + 1]) / 2;
-            addChandelier(context, frame.point(along, middle), ceilingHeight - 3.6, 1.1);
-            const across = random.pick([middle - 4.8, middle + 4.8]);
-            const footprint = frame.rect([along - 1.1, along + 1.1], [across - 0.35, across + 0.35]);
-            if (context.placement.claim(footprint))
-                addBanquette(
-                    context,
-                    {
-                        position: frame.point(along, across),
-                        turns: frame.facingAcross(across < middle ? 1 : -1),
-                        pose: askew(random, 0.12),
-                    },
-                    2,
-                );
-            else if (random.chance(0.5)) {
-                const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-                if (chair)
-                    addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
-            }
-            if (random.chance(0.3)) {
-                // A small table with a lamp, left standing in the middle of the floor.
-                const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5, margin: 1.5 });
-                if (table) addLampTable(context, { position: table, turns: 0 }, random.chance(0.6), random.chance(0.5));
-            }
-        }
-        for (const side of frame.acrossSides) {
-            for (let room = 0; room < rooms.length - 1; room++) {
-                const along = (rooms[room] + rooms[room + 1]) / 2;
-                if (isSolidAt(context, side, along, 1.4))
-                    addWallPanel(context, side, [along - 1.1, along + 1.1], [1, ceilingHeight - 2.8], 'chrome', 'gold');
-            }
-        }
+        for (const along of [1.4, middle, size - 1.4]) addFlushLight(context, frame.point(along, middle), 26);
     },
 };
 
@@ -310,14 +233,16 @@ const apartmentsPlan: PlanStyle = {
 
 /**
  * A wing of state apartments: a galerie hung with chandeliers, and off it suites of rooms nine metres
- * high, every doorway on one axis so the eye runs through room after room after room, a mirror at the end
- * of each, giving the rooms back again.
+ * high in blue damask, every doorway on one axis so the eye runs through room after room after room. Each holds the same
+ * gilt chair, drawn up to the same tall glass.
  */
 const stateApartments: Archetype = {
     zone: 'palace',
     label: 'State apartments',
     weight: 2,
     build: (context) => {
+        context.standAlone();
+        context.finishIn({ floor: 'grandParquet', wallLower: 'grandBlueDamask', wallUpper: 'grandBlueDamask' });
         const { ceilingHeight, random } = context;
         const plan = layFloorPlan(context, apartmentsPlan);
         buildFloorPlan(context, plan, { casing: 'gold' });
@@ -327,48 +252,15 @@ const stateApartments: Archetype = {
             addChandelier(context, point, ceilingHeight - 3.2, 0.6);
             chandeliers++;
         }
-        if (random.chance(0.6)) linePlinths(context, random, random.integer(1, 2));
+        const alike = twinsIn(context);
         for (const room of random.shuffle(openRooms(plan))) {
             if (chandeliers < 7) addChandelier(context, roomCentre(room), ceilingHeight - 3.6, 0.7);
             else addFlushLight(context, roomCentre(room), 8);
             chandeliers++;
             const back = backWallOf(room);
-            if (random.chance(0.6))
-                addRoomWallPanel(context, room, back, 1.8, [0.9, ceilingHeight - 3], 'chrome', 'gold');
-            else {
-                const subject = random.pick(paintingSubjects);
-                const width = random.range(1.6, 2.6);
-                const bottom = random.range(1.6, 2.4);
-                addRoomWallPanel(
-                    context,
-                    room,
-                    back,
-                    width,
-                    [bottom, bottom + width / paintingAspect[subject]],
-                    paintingMaterials[subject],
-                    'gold',
-                );
-            }
-            const bench = claimBench(context, room.rect, back);
-            if (bench) addBanquette(context, nudged(random, bench, 0.1, 0.1), random.pick([1.4, 1.6, 2, 2.4]));
-            if (random.chance(0.5)) {
-                const urn = claimUrn(context, room.rect, back);
-                if (urn) addUrn(context, urn, random.range(1.3, 1.7));
-            }
-            if (random.chance(0.35)) {
-                const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-                if (chair) {
-                    if (random.chance(0.75))
-                        addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
-                    else addGiltChair(context, anyWay(random, chair), random.chance(0.15));
-                }
-            }
-            if (random.chance(0.3)) {
-                const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5, margin: 1.5 });
-                if (table) addLampTable(context, { position: table, turns: 0 }, random.chance(0.5), random.chance(0.5));
-            }
-            if (random.chance(0.4))
-                furnishAgainstWall(context, random, room.rect, oppositeSide[back], 'palace', random.range(-1.5, 1.5));
+            addRoomWallPanel(context, room, back, 1.8, [0.3, ceilingHeight - 3], 'chrome', 'gold');
+            const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.5, 0);
+            if (chair) alike(() => addGiltChair(context, { ...turnedAround(chair), decay: 'whole' }, false, 'gold'));
         }
     },
 };
@@ -514,20 +406,23 @@ const furnishCabinet = (context: ChunkContext, room: PlanRoom, ceiling: number, 
     else paintingCabinet(context, room, ceiling);
 };
 
-/** Mirrors in gilt down the edge wall at `side` the salon runs along, between `along`, where it is solid. */
-const salonMirrors = (context: ChunkContext, frame: AxisFrame, side: Side, [a0, a1]: Vec2): void => {
-    const top = context.ceilingHeight - 2.6;
-    for (let along = a0 + 2; along < a1 - 1.5; along += 3.2) {
-        if (!isSolidAt(context, side, along, 1)) continue;
-        const [x, z] = frame.point(along, 0);
-        const at = frame.axis === 'x' ? x : z;
-        addWallPanel(context, side, [at - 0.8, at + 0.8], [0.9, top], 'chrome', 'gold');
+/** Velvet hung from the roof to the floor along `by`, a length to each bay, one bay in three left open to go through. */
+const hangVelvet = (context: ChunkContext, frame: AxisFrame, by: number, [a0, a1]: Vec2): void => {
+    const first = context.random.integer(0, 2);
+    const bays = Math.floor((a1 - a0 - 2) / 2.4);
+    for (let bay = 0; bay < bays; bay++) {
+        const from = a0 + 1 + bay * 2.4;
+        if (bay % 3 === first || !context.placement.claim(frame.rect([from, from + 2.4], [by - 0.2, by + 0.2])))
+            continue;
+
+        const heights: Vec2 = [0.03, context.ceilingHeight - 0.25];
+        addCurtain(context, frame.point(from, by), frame.point(from + 2.4, by), heights);
     }
 };
 
 /**
- * A salon nine metres high down part of the wing, columns down both its sides and chandeliers down its
- * middle; off it, cabinets under ceilings half as high: paintings, a music room, a library, a boudoir.
+ * A salon nine metres high down part of the wing, red velvet hung down both its sides from the roof to the floor, so that
+ * the hall is a street between curtains and the doors are all behind them; off it, cabinets under ceilings half as high: paintings, a music room, a library, a boudoir.
  */
 const salon: Archetype = {
     zone: 'palace',
@@ -535,7 +430,8 @@ const salon: Archetype = {
     weight: 2.5,
     windingStairs: false,
     build: (context) => {
-        const { random, size, ceilingHeight } = context;
+        context.finishIn({ floor: 'marbleChecker', wallLower: 'grandEbony', wallUpper: 'grandStripeRose' });
+        const { random, ceilingHeight } = context;
         const { frame, along, across, rect } = placeHall(context, [8, 11]);
         const plan = layFloorPlan(context, cabinetPlan, { halls: [rect] });
         buildFloorPlan(context, plan, { casing: 'gold' });
@@ -544,29 +440,10 @@ const salon: Archetype = {
         for (const room of rooms) lowerRoomCeiling(context, room, ceiling);
         const [a0, a1] = along;
         const [c0, c1] = across;
-        if (c0 <= 0.01) salonMirrors(context, frame, frame.acrossSides[0], along);
-        if (c1 >= size - 0.01) salonMirrors(context, frame, frame.acrossSides[1], along);
-        // Columns down both sides, standing off the walls and the doors in them.
-        for (let at = a0 + 2.2; at < a1 - 1.5; at += 3.2) {
-            for (const by of [c0 + 1.1, c1 - 1.1]) {
-                const centre = frame.point(at, by);
-                if (!context.placement.claim(rectAround(centre, 0.45))) continue;
-                addColumn(context, centre, { style: 'round', radius: 0.28, material: 'marbleWhite' });
-            }
-        }
         const middle = (c0 + c1) / 2;
+        for (const by of [c0 + 1.4, c1 - 1.4]) hangVelvet(context, frame, by, along);
         for (let at = a0 + 3; at < a1 - 2; at += 5)
             addChandelier(context, frame.point(at, middle), ceilingHeight - 3.8, 1.1);
-        for (let at = a0 + 4.5; at < a1 - 3; at += 5) {
-            const centre = frame.point(at, middle + random.range(-0.3, 0.3));
-            const footprint = frame.rect([at - 1.1, at + 1.1], [middle - 0.6, middle + 0.6]);
-            if (!random.chance(0.7) || !context.placement.claim(footprint)) continue;
-            addBanquette(
-                context,
-                nudged(random, { position: centre, turns: frame.facingAcross(random.chance(0.8) ? 1 : -1) }, 0.1, 0.1),
-                random.pick([1.6, 2, 2, 2.2]),
-            );
-        }
         // Chandeliers in two of the cabinets at most; the rest have an opal globe under the ceiling.
         random.shuffle([...rooms]).forEach((room, index) => furnishCabinet(context, room, ceiling, index < 2));
         if (!rooms.length) addChandelier(context, rectCenter(rect), ceilingHeight - 4, 1.3);
@@ -580,4 +457,5 @@ export const palaceArchetypes = {
     stateApartments,
     salon,
     ...palaceRoomArchetypes,
+    ...palaceHallArchetypes,
 } satisfies Record<string, Archetype>;

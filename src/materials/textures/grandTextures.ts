@@ -1,7 +1,7 @@
 import { smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
@@ -245,4 +245,61 @@ export const courseStoneTexture = ({
             if (!joint) overlayPhoto(texel, stone, u, v, 0.6);
         })
         .toTextureSet(1.6);
+};
+
+/** The leathers and cloths old books are bound in. */
+const bindings: readonly Rgb[] = [
+    [0.36, 0.15, 0.1],
+    [0.22, 0.12, 0.08],
+    [0.13, 0.2, 0.15],
+    [0.45, 0.3, 0.16],
+    [0.15, 0.16, 0.26],
+    [0.52, 0.42, 0.28],
+    [0.28, 0.07, 0.08],
+];
+
+/**
+ * Shelves of old books, five to a repeat and forty-four places to a shelf: no two spines of a height, gilt bands and a
+ * label on the better ones, sets of a few in one binding, and dark over the tops of them.
+ */
+export const bookWallTexture = (seed: number, size = 512): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    const [places, shelves] = [44, 5];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const shelf = Math.floor(v * shelves);
+            const up = 1 - (v * shelves - shelf);
+            const place = Math.floor(u * places);
+            const across = u * places - place;
+            // Books come in sets of four places: some sets share a binding, the rest are bound one by one.
+            const set = Math.floor(place / 4);
+            const isSet = hashUnit(seed, set, shelf, 1) < 0.45;
+            const book = isSet ? 1000 + set : place;
+            const tall = 0.62 + hashUnit(seed, book, shelf, 2) * 0.22 + (isSet ? 0 : hashUnit(seed, place, 3) * 0.03);
+            texel.roughness = 0.7;
+            if (up < 0.07) {
+                writeRgb(texel.color, [0.16, 0.1, 0.07], 0.9 + noise.sample(u, v, 32) * 0.2);
+                texel.relief = 1;
+                return;
+            }
+            if (up > 0.07 + tall || across < 0.05 || across > 0.96) {
+                writeRgb(texel.color, [0.03, 0.022, 0.016], 1);
+                texel.relief = 0;
+                return;
+            }
+            const height = (up - 0.07) / tall;
+            const binding = bindings[Math.floor(hashUnit(seed, book, shelf, 4) * bindings.length)];
+            const isBanded = hashUnit(seed, book, shelf, 5) < 0.6;
+            const band = isBanded && [0.12, 0.3, 0.72, 0.9].some((at) => Math.abs(height - at) < 0.012);
+            const label = isBanded && height > 0.5 && height < 0.64;
+            const round = Math.sqrt(Math.max(0, 1 - ((across - 0.5) * 1.9) ** 2));
+            const leather = label ? scaleRgb(binding, 0.5) : binding;
+            writeRgb(
+                texel.color,
+                band ? [0.72, 0.55, 0.26] : leather,
+                (0.45 + round * 0.55) * (0.85 + noise.sample(u, v, 64) * 0.3),
+            );
+            texel.relief = 0.35 + round * 0.4 + (band ? 0.1 : 0);
+        })
+        .toTextureSet(1.2);
 };

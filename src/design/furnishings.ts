@@ -62,7 +62,7 @@ import { rectAround } from '../shared/rect';
 import type { Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
-import { claimAgainstRoomWall, claimFreeSpot, type FreeSpotOptions, randomTurns } from './archetypes/recipes';
+import { claimAgainstRoomWall, claimFreeSpot, type FreeSpotOptions, randomTurns, twinsIn } from './archetypes/recipes';
 import { againstAWall, placeSeat, turnsToMiddle } from './seating';
 
 /**
@@ -286,7 +286,7 @@ const drawPiece = (context: ChunkContext, id: FurnishingId, placement: PropPlace
 };
 
 /**
- * `count` of `id` side by side in a row, all turned one way, on free floor: one piece of furniture over and
+ * `count` of `id` side by side in a row, all alike and all turned one way, on free floor: one piece of furniture over and
  * over where it should stand once, kept `room` clear. Returns whether the row found room.
  */
 export const furnishingRow = (
@@ -304,9 +304,10 @@ export const furnishingRow = (
     const center = claimFreeSpot(context, random, half, room);
     if (!center) return false;
 
+    const alike = twinsIn(context);
     context.withFrame({ position: center, turns }, () => {
         for (let index = 0; index < count; index++)
-            drawPiece(context, id, { position: [(index - (count - 1) / 2) * (width + gap), 0], turns: 0 });
+            alike(() => drawPiece(context, id, { position: [(index - (count - 1) / 2) * (width + gap), 0], turns: 0 }));
     });
     return true;
 };
@@ -388,9 +389,6 @@ const roles: Record<FurnishingId, Role> = {
     grownBookcase: 'wall',
     dreamAny: 'free',
 };
-
-/** The order pieces go in: what stands against the walls and about the floor first, then the seats facing them. */
-const roleOrder: Record<Role, number> = { wall: 0, free: 1, seat: 2 };
 
 /** The odds of each piece turning up, by the kind of place. */
 export const furnishingPools = {
@@ -898,7 +896,8 @@ const alsoTurningUp: Partial<Record<FurnishingPool, Partial<Record<FurnishingId,
 for (const [pool, extras] of Object.entries(alsoTurningUp) as [FurnishingPool, Partial<Record<FurnishingId, number>>][])
     furnishingPools[pool] = { ...extras, ...furnishingPools[pool] } as never;
 
-const pickFrom = (random: SeededRandom, pool: FurnishingPool): FurnishingId =>
+/** A piece of furniture from `pool`, by its odds. */
+export const furnishingFrom = (random: SeededRandom, pool: FurnishingPool): FurnishingId =>
     random.weighted<FurnishingId>(furnishingPools[pool]);
 
 /** A piece of `size` anywhere on free floor, turned roughly towards the middle of the room. */
@@ -967,41 +966,37 @@ const besideSeat = (context: ChunkContext, random: SeededRandom, seat: PropPlace
 };
 
 /**
- * Up to `count` pieces from `pool` about the room, each where it belongs: cabinets and beds against the
- * walls, seats looking at the water, a statue, a television or into the room from a wall, the rest on free
- * floor. Indoors an easy chair may get a lamp beside it. Listing a little when `neglected`. Returns how
- * many went in.
+ * One piece from `pool` where it belongs: a cabinet or a bed against a wall, a seat looking at the water, a
+ * statue, a television or into the room from a wall, anything else on free floor. Where `count` asks for more, it is
+ * a row of that one piece, one longer than `count`, never a mixture. Indoors an easy chair may get a lamp beside it.
+ * Listing a little when `neglected`. With `only`, it is that piece or nothing. Returns whether anything went in.
  */
 export const furnishFreely = (
     context: ChunkContext,
     random: SeededRandom,
     pool: FurnishingPool,
     count: number,
-    options: { neglected?: boolean; clearance?: number } = {},
-): number => {
-    const clearance = options.clearance ?? 0.6;
-    const wanted = Array.from({ length: count }, () => pickFrom(random, pool)).sort(
-        (a, b) => roleOrder[roles[a]] - roleOrder[roles[b]],
-    );
-    const spares = Array.from({ length: count }, () => pickFrom(random, pool));
-    let placed = 0;
-    for (const id of [...wanted, ...spares]) {
-        if (placed >= count) break;
+    { neglected = false, clearance = 0.6, only }: { neglected?: boolean; clearance?: number; only?: FurnishingId } = {},
+): boolean => {
+    for (let attempt = 0; attempt < count + 1; attempt++) {
+        const id = only ?? furnishingFrom(random, pool);
+        if (count > 1 && furnishingRow(context, random, id, count + 1, { clearance })) return true;
+
         const piece = pieces[id];
         const found = placeFor(context, random, roles[id], piece.size, clearance);
         if (!found) continue;
-        const placement = settled(random, found, roles[id], piece.size);
 
+        const placement = settled(random, found, roles[id], piece.size);
         const pose =
-            options.neglected && random.chance(0.3)
+            neglected && random.chance(0.3)
                 ? { yaw: (placement.pose?.yaw ?? 0) + random.range(-0.25, 0.25), roll: random.range(-0.06, 0.06) }
                 : placement.pose;
         drawPiece(context, id, { ...placement, pose });
         if ((id === 'armchair' || id === 'sofa' || id === 'rockingChair') && !context.isOutdoor && random.chance(0.45))
             besideSeat(context, random, placement, piece.size);
-        placed++;
+        return true;
     }
-    return placed;
+    return false;
 };
 
 /**
@@ -1016,7 +1011,7 @@ export const furnishSpot = (
     room: number,
 ): boolean => {
     for (let attempt = 0; attempt < 6; attempt++) {
-        const id = pickFrom(random, pool);
+        const id = furnishingFrom(random, pool);
         if (Math.hypot(...pieces[id].size) > room) continue;
 
         drawPiece(context, id, {
@@ -1041,7 +1036,7 @@ export const furnishAgainstWall = (
     pool: FurnishingPool,
     offset = 0,
 ): boolean => {
-    const id = pickFrom(random, pool);
+    const id = furnishingFrom(random, pool);
     const piece = pieces[id];
     const placement = claimAgainstRoomWall(context, room, side, piece.size, piece.size[1] / 2, offset);
     if (!placement) return false;

@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, hashUnit } from '../../shared/random';
-import type { Vec3 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
@@ -73,6 +73,127 @@ const looseEnds = (context: ChunkContext): (() => Vec3) | null => {
         const lowest = Math.max(top * 0.55, edgeOpeningTop(context, side) + 0.4);
         return wallFacePoint(side, random.range(1, size - 1), random.range(Math.min(lowest, top - 0.2), top), 0.02);
     };
+};
+
+/** A bundle of `strands` cables from `from` to `to`, strapped together every so often, as thick as a body where it leaves. */
+const drawTrunk = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void => {
+    const { mesh, random } = context;
+    const along = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const straps = Math.max(2, Math.round(along / 2.4));
+    const middle = (t: number): Vec3 => [
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
+        from[2] + (to[2] - from[2]) * t,
+    ];
+    for (let strand = 0; strand < strands; strand++) {
+        const angle = (strand / strands) * Math.PI * 2;
+        const radius = random.range(0.022, 0.05);
+        const material = random.pick(['cable', 'cable', 'greasyIron'] as const);
+        // Between its straps each strand hangs out of the bundle as it likes.
+        let last = middle(0);
+        for (let piece = 1; piece <= straps * 2; piece++) {
+            const loose = piece % 2 ? random.range(0.1, 0.34) : 0.055;
+            const [x, y, z] = middle(piece / (straps * 2));
+            const next: Vec3 = [
+                x + Math.cos(angle) * loose,
+                y - (piece % 2 ? loose * 0.8 : 0),
+                z + Math.sin(angle) * loose,
+            ];
+            mesh.tube(material, last, next, radius, 3);
+            last = next;
+        }
+    }
+    for (let strap = 1; strap < straps; strap++) {
+        const [a, b] = [middle((strap - 0.03) / straps), middle((strap + 0.03) / straps)];
+        mesh.tube('rustDeep', a, b, 0.12, 6, true);
+    }
+};
+
+/**
+ * What feeds the machines of a works and ties them to one another: bundles of cable as thick as a body from `count` of
+ * `anchors` up into the roof, or under the sky across to another of them.
+ */
+export const addCableTrunks = (context: ChunkContext, anchors: readonly Vec3[], count: number): void => {
+    const { random, size, isOutdoor, ceilingHeight } = context;
+    const lowest = 3.4;
+    const from = random.shuffle(anchors.filter(([, y]) => y >= lowest)).slice(0, count);
+    for (const [index, anchor] of from.entries()) {
+        const strands = random.integer(4, 5);
+        if (!isOutdoor) {
+            const across = (at: number) => Math.min(size - 0.6, Math.max(0.6, at + random.range(-2.6, 2.6)));
+            const top: Vec3 = [across(anchor[0]), ceilingHeight - 0.1, across(anchor[2])];
+            drawTrunk(context, anchor, top, strands, Math.min(0.5, (anchor[1] - lowest) * 0.5));
+            continue;
+        }
+        const other = from[(index + 1) % from.length];
+        if (other === anchor) return;
+
+        drawTrunk(
+            context,
+            anchor,
+            other,
+            strands,
+            Math.min(random.range(0.6, 1.6), Math.min(anchor[1], other[1]) - lowest),
+        );
+    }
+};
+
+/**
+ * Cables that have grown over the ground like roots: `count` runs of a few together, each let down from one of `anchors`
+ * and wandering over the floor to the foot of another, or to a border. They lie flat enough to be walked over.
+ */
+export const addCableRoots = (context: ChunkContext, anchors: readonly Vec3[], count: number): void => {
+    const { random, mesh, size, floorHoles } = context;
+    if (!anchors.length) return;
+
+    const inside = (at: number) => Math.min(size - 0.15, Math.max(0.15, at));
+    const isOnFloor = ([x, , z]: Vec3) =>
+        !floorHoles.some((hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3);
+    for (let run = 0; run < count; run++) {
+        const [x, , z] = random.pick(anchors);
+        const other = random.pick(anchors);
+        const away = random.chance(0.35) || Math.hypot(other[0] - x, other[2] - z) < 2;
+        const to: Vec2 = away
+            ? random.pick<Vec2>([
+                  [0.15, random.range(1, size - 1)],
+                  [size - 0.15, random.range(1, size - 1)],
+                  [random.range(1, size - 1), 0.15],
+                  [random.range(1, size - 1), size - 0.15],
+              ])
+            : [other[0], other[2]];
+        const [dx, dz] = [to[0] - x, to[1] - z];
+        const long = Math.max(Math.hypot(dx, dz), 0.1);
+        const pieces = Math.max(5, Math.round(long / 1.05));
+        // It snakes in a long wave and a shorter one over that, and comes in to where it is tied at either end.
+        const snakes = [0.45, 0.16].map((reach, index) => ({
+            reach: random.range(reach * 0.4, reach),
+            waves: (long / random.range(5, 8)) * (index * 1.7 + 1),
+            phase: random.range(0, Math.PI * 2),
+        }));
+        const strayOf = (t: number, late: number): number =>
+            Math.sin(t * Math.PI) *
+            snakes.reduce(
+                (sum, { reach, waves, phase }) => sum + reach * Math.sin(t * waves * Math.PI * 2 + phase + late),
+                0,
+            );
+        for (let strand = random.integer(2, 3); strand > 0; strand--) {
+            const [beside, radius, late] = [
+                random.range(-0.24, 0.24),
+                random.range(0.022, 0.055),
+                random.range(-0.5, 0.5),
+            ];
+            const at = (piece: number): Vec3 => {
+                const t = piece / pieces;
+                const bend = strayOf(t, late) + beside;
+                const spot: Vec2 = [inside(x + dx * t - (dz / long) * bend), inside(z + dz * t + (dx / long) * bend)];
+                return [spot[0], context.groundHeight(spot) + radius * 0.7, spot[1]];
+            };
+            for (let piece = 0; piece < pieces; piece++) {
+                const [a, b] = [at(piece), at(piece + 1)];
+                if (isOnFloor(a) && isOnFloor(b)) mesh.tube('cable', a, b, radius, 3);
+            }
+        }
+    }
 };
 
 /**

@@ -594,56 +594,6 @@ export const addBarCounter = (context: ChunkContext, placement: PropPlacement, l
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.4, x1: half + 0.05, z1: 0.45 });
     });
 
-/** The finer parts of a linen cart, drawn only where detail allows. */
-const drawLinenCartDetails = (context: ChunkContext, frame: 'brass' | 'chrome' | 'metalDark'): void => {
-    const { mesh } = context;
-    for (const z of [-0.35, 0.35]) mesh.tube('grandCanvas', [-0.5, 0.88, z], [0.5, 0.88, z], 0.01, 5);
-    for (const x of [-0.5, 0.5]) mesh.tube('grandCanvas', [x, 0.88, -0.35], [x, 0.88, 0.35], 0.01, 5);
-    mesh.tube(frame, [-0.45, 0.9, 0.3], [-0.45, 0.9, -0.3], 0.014, 6);
-    mesh.tube(frame, [0.45, 0.9, 0.3], [0.45, 0.9, -0.3], 0.014, 6);
-    for (const z of [-0.3, 0.3]) mesh.tube(frame, [-0.45, 0.4, z], [0.45, 0.4, z], 0.01, 5);
-    for (const [x, z] of [
-        [-0.45, -0.3],
-        [0.45, -0.3],
-        [-0.45, 0.3],
-        [0.45, 0.3],
-    ] as Vec2[])
-        mesh.cylinder('brass', [x, z], 0.018, [0.12, 0.17], { segments: 6 });
-    mesh.box('fairCream', [-0.1, 0.55, 0.35], [0.1, 0.65, 0.352]);
-};
-
-/** A laundry cart of white canvas on a frame of brass wheels, along x facing +z, heaped with sheets, towels or nothing at all. */
-export const addLinenCart = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const frame = random.pick(['metalDark', 'chrome', 'brass'] as const);
-        mesh.box(frame, [-0.5, 0.15, -0.35], [0.5, 0.2, 0.35]);
-        for (const [x, z] of [
-            [-0.45, -0.3],
-            [0.45, -0.3],
-            [-0.45, 0.3],
-            [0.45, 0.3],
-        ] as Vec2[]) {
-            mesh.tube(frame, [x, 0.2, z], [x, 0.9, z], 0.012, 6);
-            mesh.sphere('rubber', [x, 0.07, z], 0.07, 6);
-        }
-        mesh.box('grandCanvas', [-0.5, 0.4, -0.35], [0.5, 0.88, -0.33]);
-        mesh.box('grandCanvas', [-0.5, 0.4, 0.33], [0.5, 0.88, 0.35]);
-        mesh.box('grandCanvas', [-0.5, 0.4, -0.35], [-0.48, 0.88, 0.35]);
-        mesh.box('grandCanvas', [0.48, 0.4, -0.35], [0.5, 0.88, 0.35]);
-        const load = random.weighted({ sheets: 3, towels: 2, empty: 1.2 });
-        if (load !== 'empty')
-            mesh.roundedBox(
-                load === 'sheets' ? 'linen' : 'grandIvory',
-                [-0.46, 0.4, -0.3],
-                [0.46, random.range(0.7, 1.0), 0.3],
-                0.08,
-                2,
-            );
-        context.withDetail('linenCartFittings', () => drawLinenCartDetails(context, frame));
-        context.addBoxCollider({ x0: -0.52, z0: -0.37, x1: 0.52, z1: 0.37 });
-    });
-
 /** Open linen shelving against a wall, facing +z: bays of slatted shelves piled with folded sheets and towels. */
 export const addLinenShelves = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
     context.withFrame(placement, () => {
@@ -831,27 +781,6 @@ export const addPew = (context: ChunkContext, placement: PropPlacement, length =
         const seats = Math.max(2, Math.round(length / 0.9));
         for (let seat = 0; seat < seats; seat++)
             context.addSeat([-half + (length * (seat + 0.5)) / seats, 0.46, 0], { span: 0 });
-    });
-
-/** A copper pot on a hook or on the floor of a kitchen: a stock pot, a pan or a kettle, burnished or gone green. */
-export const addCopperPots = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const metal = random.pick(['grandCopper', 'grandCopper', 'brass', 'verdigris'] as const);
-        for (let pot = 0; pot < random.integer(1, 3); pot++) {
-            const radius = random.range(0.12, 0.26);
-            const x = pot * 0.5 - 0.3;
-            mesh.cylinder(metal, [x, 0], radius, [0, radius * 1.4], { segments: 12, topRadius: radius * 1.05 });
-            mesh.torus(metal, [x + radius + 0.04, radius, 0], 0.05, 0.012, { axis: 'z', arc: Math.PI });
-            context.withDetail('copperPotFittings', () => {
-                mesh.torus(metal, [x, radius * 1.4, 0], radius * 1.05, 0.01, { axis: 'y' });
-                mesh.torus('brass', [x, radius * 0.35, 0], radius * 1.01, 0.006, { axis: 'y' });
-                mesh.cylinder(metal, [x, 0], radius * 1.0, [radius * 1.4, radius * 1.43], { segments: 12 });
-                mesh.sphere('brass', [x, radius * 1.43 + 0.02, 0], 0.025, 6);
-                mesh.sphere('brass', [x + radius * 1.03, radius * 1.2, 0.0], 0.012, 4);
-            });
-        }
-        context.addBoxCollider({ x0: -0.5, z0: -0.3, x1: 0.5, z1: 0.3 }, { top: 0.4 });
     });
 
 /** The finer parts of a kitchen range, drawn only where detail allows. */

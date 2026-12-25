@@ -9,9 +9,9 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import { dressFloor } from './galleryKit';
-import { alongSolidWalls, scatter } from './grandKit';
+import { alongSolidWalls, rankOf } from './grandKit';
 import { fixtureState } from './recipes';
 
 /**
@@ -52,7 +52,7 @@ const civicConcourse: Archetype = {
             5.2,
             [3.6, 1.3],
             ([x, z], turns, side) => {
-                if (counters >= 3 || !random.chance(0.7)) return;
+                if (counters >= 3) return;
 
                 counters++;
                 addReceptionCounter(context, { position: [x, z], turns }, 3.4);
@@ -62,9 +62,9 @@ const civicConcourse: Archetype = {
             undefined,
             0.65,
         );
-        scatter(context, 1, [1.8, 0.8], (placement) => addReceptionCounter(context, placement, 3), 1);
-        scatter(context, random.integer(2, 4), [1.1, 0.3], (placement) => addCastBench(context, placement, 2.2), 0.8);
-        scatter(context, random.integer(0, 2), [0.9, 0.1], (placement) => addNoticeBoard(context, placement));
+        rankOf(context, 1, [1.8, 0.8], (placement) => addReceptionCounter(context, placement, 3), 1);
+        rankOf(context, random.integer(2, 4), [1.1, 0.3], (placement) => addCastBench(context, placement, 2.2), 0.8);
+        rankOf(context, random.integer(0, 2), [0.9, 0.1], (placement) => addNoticeBoard(context, placement));
         for (const [x, z] of [
             [2.6, 8],
             [13.4, 8],
@@ -77,7 +77,7 @@ const civicConcourse: Archetype = {
                     state: fixtureState(random, { flickering: 0.15, dead: 0.2 }, context.blackoutAt([x, z])),
                 });
         if (random.chance(0.25)) addArtwork(context, random, 'large', { clearance: 1.2 });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 

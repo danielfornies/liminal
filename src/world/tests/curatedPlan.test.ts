@@ -18,7 +18,7 @@ const betweenActs = edgeKey({ x: 0, z: -3 }, 'n');
 
 /**
  * The curated world pinning only each room's zone and level, and only the kind of each edge between them,
- * leaving out the door between its acts.
+ * leaving out the door between its acts. Where the house stands is said by its room alone, so that stays pinned.
  */
 const sketch: WorldPlan = {
     ...curatedWorld,
@@ -28,7 +28,10 @@ const sketch: WorldPlan = {
             {
                 ...act,
                 chunks: Object.fromEntries(
-                    Object.entries(act.chunks).map(([key, { zone, elevation }]) => [key, { zone, elevation }]),
+                    Object.entries(act.chunks).map(([key, { zone, elevation, archetype }]) => [
+                        key,
+                        { zone, elevation, ...(archetype === 'house' ? { archetype } : {}) },
+                    ]),
                 ),
                 edges: Object.fromEntries(
                     Object.entries(act.edges)
@@ -62,7 +65,7 @@ const readBack = (source: string): unknown => {
 describe('freezing a plan', () => {
     test('names what the plan leaves to the rules', () => {
         const { rooms, edges } = ruledParts(sketch);
-        expect(rooms['0,-1']).toEqual(expect.arrayContaining(['archetype', 'variant']));
+        expect(rooms['-1,-1']).toEqual(expect.arrayContaining(['archetype', 'variant']));
         expect(rooms[chunkKey(curatedWorld.exit)]).not.toContain('archetype');
         expect(edges).toContain(betweenActs);
         // A wall, or an edge wholly open, is all said by its kind.

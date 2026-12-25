@@ -1,17 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { PoolFinish } from '../../construction/elements/pool';
-import {
-    addBench,
-    addLounger,
-    addPlant,
-    addPoolsideTable,
-    addSpaStool,
-    addTowelStand,
-} from '../../construction/props/spaProps';
+import { addLounger, addPoolsideTable, addSpaStool } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { facingAlong } from '../seating';
-import { type AxisFrame, anyWay, gridCenters, nudged, randomTurns } from './recipes';
+import { type AxisFrame, gridCenters, nudged, randomTurns } from './recipes';
 
 /** What the night pools share: dark tile, light breathing up out of the water, loungers and litter left in the dark. */
 
@@ -54,30 +46,6 @@ export const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: n
             addPoolsideTable(context, { position: beside, turns: randomTurns(context.random) });
         else if (roll < 0.4 && context.placement.claim(rectAround(beside, 0.3)))
             addSpaStool(context, { position: beside, turns: randomTurns(context.random) });
-    }
-};
-
-/** A bench or a plant in a corner, left where the dark swallowed it. */
-export const cornerLitter = (context: ChunkContext): void => {
-    const { random, size } = context;
-    for (const [x, z] of [
-        [1.2, 1.2],
-        [size - 1.2, 1.2],
-        [1.2, size - 1.2],
-        [size - 1.2, size - 1.2],
-    ] as Vec2[]) {
-        if (!random.chance(0.45) || !context.placement.claim(rectAround([x, z], 1))) continue;
-
-        const kind = random.weighted({ plant: 3, bench: 2.5, stool: 1, stand: 1.5, table: 1 });
-        if (kind === 'plant') addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.7));
-        else if (kind === 'stool') addSpaStool(context, { position: [x, z], turns: randomTurns(random) });
-        else if (kind === 'stand') addTowelStand(context, anyWay(random, [x, z]));
-        else if (kind === 'table') addPoolsideTable(context, { position: [x, z], turns: randomTurns(random) });
-        else {
-            // Across the corner, looking out into the hall.
-            const facing = facingAlong([size / 2 - x, size / 2 - z]);
-            addBench(context, nudged(random, { position: [x, z], ...facing }, 0.15));
-        }
     }
 };
 

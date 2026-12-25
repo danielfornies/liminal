@@ -17,7 +17,7 @@ import { ChunkContext } from '../ChunkContext';
 import { maximumStepMeters } from '../elements/platforms';
 import { buildShell } from '../shell';
 import { buildWalkGraph, cellMeters, flood, openingCells, type WalkGraph } from '../walkGraph';
-import { roomsUnderTest, someRoomsOnly } from './roomsUnderTest';
+import { roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
 
 const seeds = [3, 41, 977];
 const chunksPerSeed = 8;
@@ -27,7 +27,7 @@ const samples = (id: ArchetypeId): ChunkInfo[] =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
         return Array.from({ length: chunksPerSeed }, (_, index) =>
-            layout.commitInfo({ x: 3 + (index % 4) * 2, z: -5 + Math.floor(index / 4) * 3 }),
+            layout.commitInfo(testedAt(id, { x: 3 + (index % 4) * 2, z: -5 + Math.floor(index / 4) * 3 })),
         );
     });
 
@@ -253,10 +253,12 @@ export const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
         zoneChoices.flatMap((zone, zoneIndex) => {
             const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
             return [0, 1].map((index) => {
-                const info = layout.commitInfo({ x: 2 + zoneIndex * 2, z: 7 + index * 3 });
+                const info = layout.commitInfo(testedAt(id, { x: 2 + zoneIndex * 2, z: 7 + index * 3 }));
                 const random = new SeededRandom(hash(seed, zoneIndex, index, 'climb'));
                 const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
-                const raised = random.shuffle(open).slice(0, Math.min(open.length - 1, random.integer(1, 2)));
+                // A front on the sea always meets the beach on the level.
+                const climbed = open.filter((side) => info.edges[side].neighbor.zone !== 'sea');
+                const raised = random.shuffle(climbed).slice(0, Math.min(open.length - 1, random.integer(1, 2)));
                 const levels = outdoor ? [1.5, 3, 4.5, 9] : [4.5, 9, 13.5];
                 const edges = Object.fromEntries(
                     sides.map((side) => {

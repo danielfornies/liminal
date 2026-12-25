@@ -345,7 +345,7 @@ const redDoor = (context: ChunkContext, [x, z]: Vec2, facing: number, floor: num
         return [px - fz * aside, py, pz + fx * aside];
     };
     const doorway = { from: jamb(-0.55), to: jamb(0.55), height: 2.3, out: [-fx, 0, -fz] as Vec3 };
-    addPaintedDoor(context, doorway, { style: 'metal' }, () =>
+    addPaintedDoor(context, doorway, { style: 'blast' }, () =>
         mesh.orientedBox('darkPaint', point(0.26, 1.15), [0.04, 2.3, 1.1], turned),
     );
     addGlow(context, 'warningRed', { lightPosition: point(1, 2.9), candela: 9 }, (slot) =>

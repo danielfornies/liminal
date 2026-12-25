@@ -43,6 +43,7 @@ import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { furnitureStoreHallArchetypes } from './furnitureStoreHalls';
 import {
@@ -51,9 +52,9 @@ import {
     axisFrame,
     ceilingLightGrid,
     footprintOf,
-    nudged,
     preferredAxis,
     solidSides,
+    twinsIn,
 } from './recipes';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
@@ -469,16 +470,25 @@ const partitionBays = (context: ChunkContext, doorway: Vec2 | undefined): Vec2[]
     return spans;
 };
 
-/** Something left in a cross aisle: a flat-pack leaning on a rack's end, a dropped pallet, a mattress on its edge, a step. */
+/** The one thing left at the end of every rack in a cross aisle, all over a wing: a flat-pack stood up, a pallet, a mattress, a step. */
 const leaveFlatPacks = (context: ChunkContext, frame: AxisFrame): void => {
-    const { random, mesh } = context;
-    for (let pack = random.integer(0, 3); pack > 0; pack--) {
-        const position = frame.point(random.range(7, 9), random.pick([3, 8, 13]) + random.pick([-0.5, 0.5]));
+    const { mesh } = context;
+    const kind = wingRandom(context.info, 'rackEnds').weighted({
+        nothing: 4,
+        pack: 2,
+        pallet: 1,
+        mattress: 1.2,
+        step: 1,
+        cartons: 1.2,
+    });
+    if (kind === 'nothing') return;
+
+    for (const across of [3, 8, 13]) {
+        const position = frame.point(8, across + 0.5);
         if (!context.placement.claim(rectAround(position, 0.6))) continue;
 
-        const turns = random.pick([0, 1, 2, 3] as const);
-        context.withFrame({ position, turns, pose: askew(random, 0.5) }, () => {
-            const kind = random.weighted({ pack: 3, pallet: 2, mattress: 1.2, step: 1.2, cartons: 1.5 });
+        const random = wingRandom(context.info, 'rackEndLook');
+        context.withFrame({ position, turns: frame.facingAcross(1) }, () => {
             if (kind === 'pack')
                 mesh.orientedBox('cardboard', [0, 0.95, 0], [0.18, 1.8, 1.2], [random.range(0.08, 0.14), 0, 0]);
             else if (kind === 'mattress')
@@ -609,53 +619,37 @@ const warehouse: Archetype = {
 };
 
 /**
- * The bed department: rows of beds made up and waiting, one after another, all facing the same way, an
- * aisle with arrows through the middle and pendants hanging over some of them.
+ * The bed department: ranks of beds, every one made up exactly as the last and all facing one way, and a single lamp
+ * lit over one of them.
  */
 const bedDepartment: Archetype = {
     zone: 'furnitureStore',
     label: 'Bed department',
     weight: 1.3,
     build: (context) => {
+        context.standAlone();
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
-        storeLights(context, frame);
-        const aisle = random.pick([5.8, 8, 10.2]);
-        addAisleArrows(context, frame.axis, aisle);
-        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
-        random.next();
-        context.placement.reserve(frame.rect([0, size], [aisle - 0.9, aisle + 0.9]));
         const cover = random.pick(['quilt', 'linen', 'sofaOat', 'damask', 'fabric', 'sofaGrey'] as const);
-        const spacing = random.pick([2.6, 2.6, 2.9]);
-        const step = random.pick([3.3, 3.3, 3.6]);
-        for (let across = 1.6; across < size - 1; across += spacing) {
-            if (Math.abs(across - aisle) < 1.8) continue;
-            for (let along = 2; along < size - 1.2; along += step) {
-                const base: PropPlacement = { position: frame.point(along, across), turns: frame.facingAlong(1) };
-                if (!context.placement.claim(footprintOf(base, [1.7, 2.25]))) continue;
+        const alike = twinsIn(context);
+        const beds: Vec2[] = [];
+        for (const across of [2.2, 5.4, 10.6, 13.8])
+            for (let along = 2.2; along < size - 1.2; along += 2.9) {
+                const position = frame.point(along, across);
+                const bed: PropPlacement = { position, turns: frame.facingAlong(1), decay: 'whole' };
+                if (!context.placement.claim(footprintOf(bed, [1.7, 2.25]))) continue;
 
-                const placement = nudged(random, base, 0.07);
-                const kind = random.weighted({ bed: 8, iron: 1, none: 0.8 });
-                if (kind === 'iron') addIronBed(context, nudged(random, base, 0.1));
-                else if (kind === 'bed') addBed(context, placement, random.chance(0.8) ? cover : random.pick(covers));
-                if (kind === 'none') continue;
-
-                if (random.chance(0.3))
-                    addShowroomPendant(context, placement.position, 2.1, {
-                        shade: 'plasticWhite',
-                        lit: random.chance(0.25),
-                    });
-                // A bedside table where the bed's head is, if the next bed has left room.
-                const head = frame.point(along - 1.25, across + 1.1);
-                if (random.chance(0.25) && context.placement.claim(rectAround(head, 0.3))) {
-                    const table: PropPlacement = { position: head, turns: base.turns, pose: askew(random, 0.3) };
-                    if (random.chance(0.5)) addSideTable(context, table);
-                    else addLampTable(context, table, random.chance(0.3));
-                }
+                alike(() => addBed(context, bed, cover));
+                beds.push(position);
             }
-        }
-        for (const side of solidSides(context))
-            addWallPanel(context, side, [1, size - 1], [0.12, 3], random.pick(roomSetColors), 'baseboard');
+        if (beds.length)
+            addShowroomPendant(context, random.pick(beds), 2.2, { shade: 'plasticWhite', lit: true, castsLight: true });
+        ceilingLightGrid(context, {
+            kind: 'tube',
+            spacing: 4,
+            axis: frame.axis,
+            odds: { flickering: 0.02, dead: 0.8 },
+        });
     },
 };
 

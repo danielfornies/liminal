@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addTree, type TreeKind } from '../../construction/props/forestProps';
+import { addFallenLog, addTree, type TreeKind } from '../../construction/props/forestProps';
 import type { PropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import { type AxisFrame, askew, blightOf, standsBare } from './recipes';
 
 /**
@@ -65,7 +66,7 @@ export const plantAt = (
     kind: TreeKind,
     height: number,
     spacing: number,
-    decay?: PropDecay,
+    { decay, brashed }: { decay?: PropDecay; brashed?: number } = {},
 ): boolean => {
     const girth = girthOf(kind, context);
     if (!context.placement.claim(rectAround(position, girth + spacing), { borderMargin: 0.3 })) return false;
@@ -84,7 +85,7 @@ export const plantAt = (
     addTree(
         context,
         { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
-        { kind, girth, height, bare: hasShed(context, kind) || standsBare(context, position) },
+        { kind, girth, height, brashed, bare: hasShed(context, kind) || standsBare(context, position) },
     );
     return true;
 };
@@ -102,5 +103,22 @@ export const scatterTrees = (context: ChunkContext, { attempts, kinds, height, s
     for (let attempt = 0; attempt < attempts; attempt++) {
         const position: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
         plantAt(context, position, random.weighted(odds), random.range(height[0], height[1]), spacing);
+    }
+};
+
+/** A place anywhere on the ground of a chunk, a metre in from its edges. It is not claimed. */
+export const anySpot = ({ random, size }: ChunkContext): Vec2 => [random.range(1, size - 1), random.range(1, size - 1)];
+
+/** Up to `count` trunks a storm laid, each pointing the way it blew over the whole stretch, and none on a trail. */
+export const layWindthrow = (context: ChunkContext, count: number): void => {
+    const { random, placement } = context;
+    const blown = wingRandom(context.info, 'windthrow').range(0, Math.PI);
+    for (let log = count; log > 0; log--) {
+        const [position, length] = [anySpot(context), random.range(2.4, 5)];
+        const yaw = blown + random.range(-0.08, 0.08);
+        const [reach, thick] = [length / 2 + 0.3, 0.45];
+        const [along, aside] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+        if (placement.claim(rectAround(position, reach * along + thick * aside, reach * aside + thick * along)))
+            addFallenLog(context, { position, turns: 0, pose: { yaw } }, length, random.range(0.18, 0.4));
     }
 };

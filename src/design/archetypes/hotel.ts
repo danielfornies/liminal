@@ -21,7 +21,6 @@ import {
 import { addVendingMachine } from '../../construction/props/cityProps';
 import {
     addArmchair,
-    addBanquette,
     addBed,
     addChandelier,
     addFlushLight,
@@ -49,15 +48,16 @@ import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { addArtwork, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
+import { addArtwork, hangPaintings, paintingSubjects } from '../artworks';
 import { furnishAgainstWall, furnishFreely } from '../furnishings';
-import { againstAWall } from '../seating';
+import { wingRandom } from '../moods';
 import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { maybeDaylight } from './grandKit';
+import { hotelHallArchetypes } from './hotelHalls';
 import { hotelRoomArchetypes } from './hotelRooms';
 import {
     clearFloorOf,
@@ -98,13 +98,12 @@ import {
     askew,
     cellularPlan,
     claimAgainstRoomWall,
-    claimFreeSpot,
     gridCenters,
     nudged,
     quarterTurns,
-    randomTurns,
     turnsToSide,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /** What lies under a seating group: a velvet, damask or plain carpet rug, or the bare floor. */
@@ -414,16 +413,21 @@ const lobby: Archetype = {
             const centre = frame.point(random.range(a0 + 2.5, a1 - 2.5), random.range(c0 + 2.5, c1 - 2.5));
             if (seatingGroup(context, centre)) groups++;
         }
-        for (let attempt = 0; attempt < 6; attempt++) {
-            const position = frame.point(random.range(a0 + 1, a1 - 1), random.range(c0 + 1, c1 - 1));
-            if (!context.placement.claim(rectAround(position, 0.6))) continue;
-            const piece = random.weighted({ plant: 5, cart: 1.4, urn: 1.4, chair: 1, trolley: 0.6 });
-            if (piece === 'plant') addPlant(context, { position, turns: 0 }, random.range(1.3, 1.9));
-            else if (piece === 'cart') addLuggageCart(context, anyWay(random, position));
-            else if (piece === 'urn') addUrn(context, { position, turns: randomTurns(random) }, random.range(1.2, 1.7));
-            else if (piece === 'chair') addGiltChair(context, anyWay(random, position));
-            else addServiceTrolley(context, anyWay(random, position));
-        }
+        // Down both long sides of the hall, the same thing all over a wing: tall plants, urns or luggage carts.
+        const piece = wingRandom(context.info, 'lobby').weighted({ plants: 3, urns: 2, carts: 1 });
+        const alike = twinsIn(context);
+        for (const by of [c0 + 0.9, c1 - 0.9])
+            for (let at = a0 + 1.4; at <= a1 - 1.4; at += 2.6) {
+                const position = frame.point(at, by);
+                if (!context.placement.claim(rectAround(position, 0.55))) continue;
+
+                const placement: PropPlacement = { position, turns: frame.facingAlong(1) };
+                alike(() => {
+                    if (piece === 'plants') addPlant(context, placement, 1.7);
+                    else if (piece === 'urns') addUrn(context, placement, 1.4);
+                    else addLuggageCart(context, placement);
+                });
+            }
         for (const room of openRooms(plan))
             furnishPublicRoom(context, room, { lounge: 3, luggage: 1.5, cloak: 1, office: 1.5 }, sideRoomCeiling);
         if (random.chance(0.45)) addArtwork(context, random, 'small');
@@ -480,15 +484,6 @@ const diningRoom: Archetype = {
         for (const at of [a0 + (a1 - a0) / 4, (a0 + a1) / 2, a0 + ((a1 - a0) * 3) / 4])
             if (random.chance(daylit ? 0.3 : 0.85))
                 addChandelier(context, frame.point(at, (c0 + c1) / 2), context.ceilingHeight - 1.6, 0.6);
-        // Chairs pushed back from the tables, one on its side, a trolley left in the aisle.
-        for (let chair = 0; chair < random.integer(0, 4); chair++) {
-            const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.4, margin: 1.2 });
-            if (position) addGiltChair(context, anyWay(random, position), chair === 0 && random.chance(0.2));
-        }
-        if (random.chance(0.4)) {
-            const position = claimFreeSpot(context, random, [0.6, 0.9], { clearance: 0.4, margin: 1.2 });
-            if (position) addServiceTrolley(context, anyWay(random, position));
-        }
         for (const room of openRooms(plan))
             furnishPublicRoom(context, room, { dining: 3, kitchen: 2, lounge: 1.5, luggage: 0.5 }, sideRoomCeiling);
         hangPaintings(context, random, { count: random.integer(0, 2), frame: 'gold', width: [0.8, 1.4] });
@@ -827,53 +822,6 @@ const hotelWing: Archetype = {
     },
 };
 
-/** Seating groups out on a ballroom's floor, statues standing round it, now and then a piano or a clock. */
-const furnishBallroom = (context: ChunkContext): void => {
-    const { random, size } = context;
-    let groups = 0;
-    const wanted = random.pick([0, 1, 2, 2, 3]);
-    for (let attempt = 0; attempt < 14 && groups < wanted; attempt++) {
-        if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
-    }
-    // A bench or two against the walls where the wallflowers sat, a trolley of glasses left standing.
-    for (let bench = 0; bench < random.integer(0, 2); bench++) {
-        const length = random.pick([1.6, 2, 2.4]);
-        const placement = againstAWall(context, random, [length + 0.1, 0.65], 0.5);
-        if (placement) addBanquette(context, nudged(random, placement, 0.03), length);
-    }
-    if (random.chance(0.35)) {
-        const position = claimFreeSpot(context, random, [1, 0.7], { clearance: 0.4, margin: 1.5 });
-        if (position) addServiceTrolley(context, anyWay(random, position));
-    }
-    // Gilt chairs in a row along a wall, facing the floor, a few gone from it; and two or three left where
-    // the last dance ended, one now and then on its side.
-    const row = random.integer(4, 9);
-    const along = againstAWall(context, random, [row * 0.6, 0.55], 0.4);
-    if (along) {
-        const step = rotated([0.6, 0], along.turns);
-        for (let chair = 0; chair < row; chair++) {
-            if (!random.chance(0.8)) continue;
-            const offset = chair - (row - 1) / 2;
-            const position: Vec2 = [along.position[0] + step[0] * offset, along.position[1] + step[1] * offset];
-            addGiltChair(context, nudged(random, { ...along, position }, 0.08, 0.04));
-        }
-    }
-    for (let chair = 0; chair < random.integer(1, 3); chair++) {
-        const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.4, margin: 1.5 });
-        if (!position) break;
-
-        addGiltChair(context, anyWay(random, position), chair === 0 && random.chance(0.4));
-    }
-    linePlinths(context, random, random.integer(0, 3));
-    if (random.chance(0.35)) furnishFreely(context, random, 'lobby', 1);
-};
-
-/** A prop's own `[x, z]` offset as it lies in the chunk once the prop is turned `turns` quarter turns. */
-const rotated = ([x, z]: Vec2, turns: number): Vec2 => {
-    const angle = (turns * Math.PI) / 2;
-    return [x * Math.cos(angle) + z * Math.sin(angle), -x * Math.sin(angle) + z * Math.cos(angle)];
-};
-
 /** Doors to rooms off the gallery, locked, along the walls it runs past, clear of a real doorway onto it. */
 const galleryDoors = (context: ChunkContext, side: Side, height: number): void => {
     const span = openSpanOf(context.info.edges[side].shape);
@@ -881,6 +829,28 @@ const galleryDoors = (context: ChunkContext, side: Side, height: number): void =
         if (span && along + 0.5 > span[0] - 0.4 && along - 0.5 < span[1] + 0.4) continue;
         addLockedDoor(context, side, along, { style: 'panel', elevation: height });
     }
+};
+
+/**
+ * What is left of the party: the ballroom's floor bare, and against its ceiling every balloon that was let go of, all
+ * of one colour, their strings hanging down to where a hand would hold them.
+ */
+const loseBalloons = (context: ChunkContext, well: Rect): void => {
+    const { mesh, random, ceilingHeight } = context;
+    const colour = random.pick(['gold', 'plasticRed', 'porcelain'] as const);
+    mesh.withoutRefinement(() => {
+        for (let x = well.x0 + 0.5; x < well.x1 - 0.3; x += 0.72)
+            for (let z = well.z0 + 0.5; z < well.z1 - 0.3; z += 0.72) {
+                if (random.chance(0.25)) continue;
+
+                const radius = random.range(0.17, 0.23);
+                const [px, pz] = [x + random.range(-0.16, 0.16), z + random.range(-0.16, 0.16)];
+                const top = ceilingHeight - radius * 1.15 - 0.02;
+                mesh.ellipsoid(colour, [px, top, pz], [radius, radius * 1.15, radius], [0, 1, 0], 0, 8);
+                if (random.chance(0.2))
+                    mesh.tube('linen', [px, top - radius, pz], [px, random.range(1.5, 2.3), pz], 0.004, 3);
+            }
+    }, 0.7);
 };
 
 /** Lights flush under a ballroom's gallery, its underside `soffit` up, and chandeliers over its well. */
@@ -958,7 +928,8 @@ const ballroomGallery: Archetype = {
         }
         for (const side of chosen) galleryDoors(context, side, height);
         lightBallroom(context, gallery, height - thickness);
-        furnishBallroom(context);
+        context.standAlone();
+        loseBalloons(context, gallery.well);
     },
 };
 
@@ -969,6 +940,7 @@ export const hotelArchetypes = {
     hotelWing,
     ballroomGallery,
     diningRoom,
+    ...hotelHallArchetypes,
     ...hotelRoomArchetypes,
     ...hotelStayArchetypes,
     ...hotelSuiteArchetypes,

@@ -1,21 +1,21 @@
 import type { Vec2 } from '../../types/geometry';
-import type { Side, ZoneId } from '../../types/world';
+import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
 import type { CornerPlan } from '../perimeter';
+import { edgeWallHeight, isSeafrontEdge } from '../walls';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
 import { farmFacade } from './farmFacades';
+import { gardenFacade } from './gardenFacades';
+import { addGlasshouseFront } from './glasshouse';
 import { plantFacade } from './plantFacades';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
-
-/** The halls that stand in a fair. */
-const hallZones: ReadonlySet<ZoneId> = new Set(['fairHall', 'winterGarden']);
 
 const facadeBuilders = {
     souk: soukFacade,
@@ -27,6 +27,7 @@ const facadeBuilders = {
     plant: plantFacade,
     suburb: suburbFacade,
     farm: farmFacade,
+    garden: gardenFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -103,12 +104,20 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
  * whatever the room has put along the wall.
  */
 export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPlan): void => {
-    // Whatever a fair's own sides are, a hall standing in it shows the fair's front.
-    const hallBeyond =
-        context.info.zone.form?.facade === 'estate' && hallZones.has(context.info.edges[side].neighbor.zone);
-    const style = hallBeyond ? 'fair' : context.info.zone.form?.facade;
-    if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
+    if (!context.isOutdoor) return;
+    if (context.info.edges[side].shape.kind === 'open' && !isSeafrontEdge(context, side)) return;
     if (context.builtOver.has(side) || context.bordered(side)) return;
+
+    const beyond = context.info.edges[side].neighbor.zone;
+    // Wherever it stands, a glasshouse shows its own front.
+    if (beyond === 'winterGarden') {
+        addGlasshouseFront(context, side, edgeWallHeight(context, side));
+        return;
+    }
+    // Whatever a fair's own sides are, a hall standing in it shows the fair's front.
+    const own = context.info.zone.form?.facade;
+    const style = own === 'estate' && beyond === 'fairHall' ? 'fair' : own;
+    if (!style) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);
 };

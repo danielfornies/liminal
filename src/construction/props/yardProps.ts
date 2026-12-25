@@ -3,7 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
-import { addFire, addSmoke } from '../elements/plumes';
+import { addFire, addSmoke, type PlumeShape } from '../elements/plumes';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
 
@@ -33,6 +33,20 @@ const drawGallery = (mesh: MeshBatcher, [x, z]: Vec2, [inner, outer]: Vec2, heig
         mesh.tube('rustBright', at(a, height + 1), at(b, height + 1), 0.025, 4);
         mesh.tube('rustBright', at(a, height), at(a, height + 1), 0.02, 4);
     }
+};
+
+/** Smoke from a mouth at `base`, leaning with the one wind however the frame it is drawn in is turned. */
+const addLeaningSmoke = (
+    context: ChunkContext,
+    base: Vec3,
+    shape: Omit<PlumeShape, 'lean'>,
+    smoke: 'sootSmoke' | 'ashSmoke' | 'acidSmoke',
+): void => {
+    const { mesh } = context;
+    const [x, y, z] = mesh.toChunk([0, 0, 0]);
+    const blown = shape.height * 0.6;
+    const lean = mesh.fromChunk([x + windLean[0] * blown, y, z + windLean[1] * blown]);
+    addSmoke(context, base, { ...shape, lean: [lean[0], lean[2]] }, smoke);
 };
 
 /**
@@ -90,17 +104,53 @@ export const addChimney = (
         if (smoke) {
             const tall = height * random.range(0.8, 1.15);
             const shape = { mouth: top * 0.82, opens: random.range(3.2, 4.4), height: tall };
-            const inFrame = mesh.fromChunk(
-                (([x, y, z]): Vec3 => [x + windLean[0] * tall * 0.6, y, z + windLean[1] * tall * 0.6])(
-                    mesh.toChunk([0, 0, 0]),
-                ),
-            );
-            addSmoke(context, [0, height, 0], { ...shape, lean: [inFrame[0], inFrame[2]] }, smoke);
+            addLeaningSmoke(context, [0, height, 0], shape, smoke);
         }
         lip = mesh.toChunk([0, height * 0.55, radiusAt(height * 0.55)]);
         context.addCircleCollider([0, 0], radius + 0.2);
     });
     return lip;
+};
+
+/**
+ * A pier of chimneys, as many shafts to it as to a pier of a cathedral: the great one goes up until the smog has it, and
+ * the lesser ones round it stop short at heights of their own, one of them smoking. Stands on a foot 4.2 m across.
+ */
+export const addStackPier = (context: ChunkContext, placement: PropPlacement): Vec3 => {
+    let tied: Vec3 = [0, 0, 0];
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const shafts = random.integer(5, 7);
+        mesh.cylinder('worksConcrete', [0, 0], 2.05, [0, 0.9], { topRadius: 1.85, segments: 12 });
+        mesh.cylinder('worksBrick', [0, 0], 1.25, [0.8, random.range(48, 56)], {
+            topRadius: 0.8,
+            segments: 14,
+            capped: false,
+        });
+        for (let y = 5; y < 34; y += 4.8)
+            mesh.cylinder('rustDeep', [0, 0], 1.95 - y * 0.012, [y, y + 0.3], { segments: 12 });
+        for (let shaft = 0; shaft < shafts; shaft++) {
+            const angle = (shaft / shafts) * turnRound;
+            const at: Vec2 = [Math.cos(angle) * 1.5, Math.sin(angle) * 1.5];
+            const [radius, top] = [random.range(0.26, 0.44), 15 + ((shaft * 3) % shafts) * 4 + random.range(0, 3)];
+            const steel = random.pick(['worksPlate', 'rustDeep', 'sootyIron'] as const);
+            mesh.cylinder(steel, at, radius, [0.8, top], { topRadius: radius * 0.85, segments: 8, capped: false });
+            mesh.cylinder('greasyIron', at, radius + 0.08, [top - 0.4, top + 0.1], { segments: 8 });
+            // Its shoulder, leaning in on the great one.
+            mesh.tube('rustDeep', [at[0], top - 1.6, at[1]], [at[0] * 0.4, top + 1.4, at[1] * 0.4], 0.12, 5);
+            if (shaft === 0)
+                addLeaningSmoke(
+                    context,
+                    [at[0], top, at[1]],
+                    { mouth: radius * 0.8, opens: 5, height: 17 },
+                    'sootSmoke',
+                );
+        }
+        drawLadder(mesh, 2, [1, 12]);
+        tied = mesh.toChunk([0, 8.6, 1.9]);
+        context.addCircleCollider([0, 0], 2.1);
+    });
+    return tied;
 };
 
 /**

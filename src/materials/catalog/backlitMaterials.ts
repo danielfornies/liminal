@@ -1,6 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import {
     backlitPaneTexture,
+    bottleWallTexture,
     dappledGlassTexture,
     glassBlockTexture,
     leadedGlassTexture,
@@ -21,6 +22,7 @@ const textures = {
     leaded: recipe(() => leadedGlassTexture(308)),
     louvre: recipe(() => louvreTexture(309)),
     milk: recipe(() => milkGlassTexture(310)),
+    bottles: recipe(() => bottleWallTexture(311)),
 };
 
 /**
@@ -98,5 +100,12 @@ export const backlitMaterials = {
         luminance: 2.5,
         textures: textures.milk,
         repeatMeters: [1.5, 1.5],
+    },
+    backlitBottles: {
+        kind: 'emissive',
+        color: '#fff0d4',
+        luminance: 2.4,
+        textures: textures.bottles,
+        repeatMeters: [1.89, 1.92],
     },
 } as const satisfies Record<string, MaterialSpec>;

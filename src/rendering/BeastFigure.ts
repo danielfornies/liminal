@@ -1,9 +1,9 @@
 import { Euler, Group, Mesh, type Object3D, Quaternion, type Scene, SphereGeometry, type Vector3 } from 'three';
 import { meshFrom } from '../construction/buildChunk';
 import type { BeastDraw, BeastPiece } from '../construction/props/beastPieces';
-import { fromPiece, type PieceStance } from '../construction/props/cubistGoat';
-import { beastTeeth } from '../construction/props/huntingBeast';
+import { beastMaterials } from '../construction/props/huntingBeast';
 import { huntingWolfEyes, pieceJoints } from '../construction/props/huntingWolf';
+import { fromPiece, type PieceStance } from '../construction/props/jointed';
 import { beastOf, beasts, huntConfig } from '../design/huntingBeasts';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -12,6 +12,7 @@ import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec3 } from '../types/geometry';
 import type { BeastPose } from './beastPose';
 import { goatStanceIn } from './goatGait';
+import { machineStanceIn } from './machineGait';
 import { wolfStance } from './wolfGait';
 
 /** Where the beast stands: its feet, how far it is turned from +z, and how far it tips with the ground, nose down. */
@@ -33,6 +34,7 @@ const wolfStanceIn = (pose: BeastPose): Map<BeastPiece, PieceStance> => {
 const stances: Record<Beast, (pose: BeastPose) => Map<BeastPiece, PieceStance>> = {
     wolf: wolfStanceIn,
     goat: goatStanceIn,
+    wreck: machineStanceIn,
 };
 
 /** The beast cut from one stone: what its pieces hang from, and how far it is from ready to stand. */
@@ -46,7 +48,7 @@ type CarvedBeast = {
 
 /**
  * The beast that hunts as it is drawn: carved in a worker from the stone of the statue it was, a mesh for each piece
- * of it, and posed as it walks (`wolfGait.ts`, `goatGait.ts`). Its shaders are compiled before it first stands.
+ * of it, and posed as it walks (`wolfGait.ts`, `goatGait.ts`, `machineGait.ts`). Its shaders are compiled before it first stands.
  */
 export class BeastFigure {
     /** Counts every coming, going and stretch walked, so the sun's shadows can be drawn again. */
@@ -71,7 +73,7 @@ export class BeastFigure {
     prepare(stone: BeastStone): boolean {
         const carved = this.beasts.get(stone) ?? this.begin(stone);
         // Its shaders are other ones once its stone has its textures.
-        if (carved.state === 'carved' && this.library.prepare([stone, beastTeeth])) {
+        if (carved.state === 'carved' && this.library.prepare(beastMaterials(stone))) {
             carved.state = 'compiling';
             void this.warm(carved.beast).then(() => {
                 carved.state = 'ready';
@@ -139,7 +141,7 @@ export class BeastFigure {
         const beast = new Group();
         beast.rotation.order = 'YXZ';
         const kind = beastOf(stone);
-        // A goat's eyes are cut with its head.
+        // Those of the others are cut with their heads.
         const eyes = (kind === 'wolf' ? huntingWolfEyes : []).map((at) => {
             const eye = new Mesh(this.sphere, this.glow);
             eye.position.set(...at);

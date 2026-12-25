@@ -4,7 +4,7 @@ import { zones } from '../design/zones';
 import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
-import type { Side } from '../types/world';
+import type { Side, ZoneId } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addDoorCasing, type CasedDoorway } from './elements/casings';
@@ -69,6 +69,30 @@ export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight
 /** Whether no wall stands on `side`, both this chunk and the next hanging in the air (`ZoneDefinition.aloft`). */
 export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean =>
     !!owner.info.zone.aloft && !!zones[owner.info.edges[side].neighbor.zone].aloft;
+
+/**
+ * Whether `side` is the front a room has on the sea, seen from the room or from the shore: indoors and the sea meet over
+ * an open edge nowhere else. The room raises the front itself, and the shore builds only its footing and what stands over it.
+ */
+export const isSeafrontEdge = ({ info }: Pick<EdgeOwner, 'info'>, side: Side): boolean => {
+    const { shape, neighbor } = info.edges[side];
+    if (shape.kind !== 'open') return false;
+
+    const [own, beyond] = [info.record.zone, neighbor.zone];
+    return (
+        (own === 'sea' && zones[beyond].enclosure === 'indoor') ||
+        (beyond === 'sea' && zones[own].enclosure === 'indoor')
+    );
+};
+
+/** The zones whose room with its front on the sea stands taller than their others, and how high its ceiling is. */
+const frontCeilings: Partial<Record<ZoneId, number>> = { hotel: 6.4 };
+
+/**
+ * How high the ceiling of a room of `zone` with its front on the sea stands (`Archetype.seafront`). The room and the shore
+ * both go by it: the front ends there, and over it the shore builds the rest of the building.
+ */
+export const frontCeilingOf = (zone: ZoneId): number => frontCeilings[zone] ?? zones[zone].ceilingHeight;
 
 /** Splits a wall into full-height pieces between openings, header pieces above them and sills below. */
 export const wallSegments = (
@@ -498,6 +522,8 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
         case 'wall':
             return 0;
         case 'open':
+            if (context.isOutdoor && isSeafrontEdge(context, side)) return frontCeilingOf(neighbor.zone);
+
             return context.isOutdoor && neighborZone.enclosure === 'outdoor'
                 ? Math.max(lowerCeiling, context.ceilingHeight - level, neighborZone.ceilingHeight - neighborLevel)
                 : lowerCeiling;
@@ -505,6 +531,9 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
             return Math.min(openingConfig[shape.kind].height, lowerCeiling - 0.3);
     }
 };
+
+/** How tall the wall between two walled gardens stands. */
+const gardenWallHeight = 2.4;
 
 /**
  * How tall this chunk's half of the wall on `side` stands, from its floor plane. Outdoors it rises as a
@@ -519,12 +548,16 @@ export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
     const beyond = zones[neighbor.zone];
+    // Between two gardens the wall is a garden wall, with the trees of the next one standing over it.
+    if (context.info.zone.form?.facade === 'garden' && beyond.form?.facade === 'garden')
+        return Math.max(gardenWallHeight, rise + gardenWallHeight, openingTop);
+
     const neighborTop =
         beyond.enclosure === 'outdoor'
             ? rise > 0.05 && shape.kind !== 'open'
                 ? rise + beyond.ceilingHeight
                 : 0
-            : rise + beyond.ceilingHeight + 0.8;
+            : rise + (isSeafrontEdge(context, side) ? frontCeilingOf(neighbor.zone) : beyond.ceilingHeight) + 0.8;
     return Math.max(context.ceilingHeight, neighborTop, openingTop);
 };
 
@@ -640,7 +673,7 @@ export const edgeDoorway = (context: ChunkContext, side: Side): CasedDoorway | u
 
 /** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
-    if (isAloftEdge(context, side)) return;
+    if (isAloftEdge(context, side) || (isSeafrontEdge(context, side) && !context.isOutdoor)) return;
 
     const span = openSpanOf(context.info.edges[side].shape);
     const arch = edgeArch(context, side);

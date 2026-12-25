@@ -18,44 +18,30 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addShelving } from '../../construction/props/basementProps';
 import {
-    addCoatStand,
-    addDressForm,
-    addFloorLamp,
-    addMannequin,
-    addSuitcases,
-    addTelephoneTable,
-    addTelevision,
-} from '../../construction/props/homeProps';
-import {
-    addBoxStack,
-    addConferenceTable,
     addDesk,
     addFilingCabinet,
     addMailTrolley,
     addOfficeChair,
-    addPaperSpill,
     addPhotocopier,
-    addRoundTable,
     addWaitingBench,
     addWasteBin,
     addWaterCooler,
     addWorkstation,
 } from '../../construction/props/officeProps';
-import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap, unionRect } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { addArtwork } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { officeFloorArchetypes } from './officeFloors';
 import { officeHallArchetypes } from './officeHalls';
 import {
-    addGlassRoom,
     furnishOffice,
     furnishSideRoom,
+    leftInOffice,
     lightOfficePlan,
     officeDoor,
     sideRoomPlan,
@@ -74,7 +60,6 @@ import {
     gridCenters,
     meetsEdgeDoor,
     preferredAxis,
-    randomTurns,
     turnedAround,
 } from './recipes';
 
@@ -94,64 +79,6 @@ const troffers = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }
     axis: context.random.chance(0.5) ? 'x' : 'z',
     odds,
 });
-
-/** What gets left behind on an office floor, how often, and how far each reaches from its middle (0.45 if unsaid). */
-const leftovers = {
-    waterCooler: [addWaterCooler, 3],
-    filingCabinet: [addFilingCabinet, 3],
-    boxes: [addBoxStack, 3],
-    plant: [(context, placement) => addPlant(context, placement), 3],
-    chair: [(context, placement) => addOfficeChair(context, placement), 3],
-    coatStand: [addCoatStand, 1.2],
-    telephone: [addTelephoneTable, 0.8],
-    floorLamp: [(context, placement) => addFloorLamp(context, placement, false), 0.6],
-    television: [(context, placement) => addTelevision(context, placement, context.random.chance(0.4)), 0.6],
-    suitcases: [addSuitcases, 0.5],
-    dressForm: [(context, placement) => addDressForm(context, placement), 0.25],
-    mannequin: [(context, placement) => addMannequin(context, placement), 0.25],
-    wasteBin: [addWasteBin, 1.5],
-    paperSpill: [addPaperSpill, 1],
-    photocopier: [addPhotocopier, 1.2, 0.65],
-    mailTrolley: [addMailTrolley, 1.2, 0.55],
-    waitingBench: [
-        (context, placement) => addWaitingBench(context, placement, context.random.integer(2, 4)),
-        0.8,
-        1.15,
-    ],
-    roundTable: [
-        (context, placement) => addRoundTable(context, placement, context.random.range(0.5, 0.65), 3),
-        0.6,
-        1.5,
-    ],
-    desk: [(context, placement) => addDesk(context, placement, context.random.range(1.2, 1.8)), 1.2, 1.1],
-} satisfies Record<string, [(context: ChunkContext, placement: PropPlacement) => void, number, number?]>;
-
-const heavyLeftovers = new Set<string>(['desk', 'photocopier', 'waitingBench', 'cabinet']);
-
-/** A few things left behind wherever there is room: coolers, cabinets, boxes, plants, a lone chair, stranger things. */
-const scatterLeftovers = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
-    const weights = Object.fromEntries(Object.entries(leftovers).map(([id, [, weight]]) => [id, weight]));
-    let placed = 0;
-    for (let attempt = 0; attempt < count * 4 && placed < count; attempt++) {
-        const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-        const kind = random.weighted(weights) as keyof typeof leftovers;
-        const [place, , reach = 0.45] = leftovers[kind] as [
-            (context: ChunkContext, placement: PropPlacement) => void,
-            number,
-            number?,
-        ];
-        // Well clear of walls, so nothing left behind plugs a doorway or a narrow passage.
-        if (!context.isClear(rectAround(position, reach + 0.75))) continue;
-        if (!context.placement.claim(rectAround(position, reach))) continue;
-
-        // Left any way round: no one squared it to the room afterwards. What is heavy to shift, a desk, a
-        // copier, a bench bolted to its beam, was only ever dragged, and still lies near square.
-        const skew = heavyLeftovers.has(kind) ? 0.2 : Math.PI / 2;
-        place(context, { position, turns: randomTurns(random), pose: { yaw: random.range(-skew, skew) } });
-        placed++;
-    }
-};
 
 /**
  * The structure of an open floor: a column in the aisle between every third pair of cubicle rows, `every`
@@ -200,7 +127,7 @@ const openPlan: Archetype = {
         });
         daylight(context, 0.35);
         ceilingLightGrid(context, troffers(context));
-        scatterLeftovers(context, context.random.integer(2, 5));
+        leftInOffice(context);
     },
 };
 
@@ -279,7 +206,7 @@ const backrooms: Archetype = {
                 );
             }
         }
-        scatterLeftovers(context, random.integer(0, 3));
+        leftInOffice(context);
     },
 };
 
@@ -355,55 +282,6 @@ const cellular: Archetype = {
     },
 };
 
-const voidOffice: Archetype = {
-    zone: 'office',
-    label: 'Empty floor',
-    weight: 0.7,
-    build: (context) => {
-        for (const x of gridCenters(context.size, 8)) {
-            for (const z of gridCenters(context.size, 8))
-                addColumn(context, [x, z], { style: 'bare', radius: 0.35, material: 'wallpaper' });
-        }
-        daylight(context, 0.5);
-        ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
-        // A floor emptied of everything but the piece the lobby was once proud of.
-        if (context.random.chance(0.35))
-            addArtwork(context, context.random, context.random.chance(0.3) ? 'large' : 'small');
-        scatterLeftovers(context, context.random.integer(1, 5));
-    },
-};
-
-const conference: Archetype = {
-    zone: 'office',
-    label: 'Glass meeting room',
-    takesStairs: false,
-    weight: 1,
-    build: (context) => {
-        const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const room = frame.rect([size / 2 - 4.5, size / 2 + 4.5], [size / 2 - 2.6, size / 2 + 2.6]);
-        addGlassRoom(context, room, 'n');
-        context.placement.reserve(room);
-        // The way up to the door, on the north wall, kept free of the workstations round the room.
-        const door = rectCenter(room)[0];
-        context.placement.reserve(rectOf(door - 1.2, room.z0 - 1.6, door + 1.2, room.z0));
-        addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
-        daylight(context, 0.4);
-        ceilingLightGrid(context, troffers(context));
-        // Workstations round the meeting room in rows on a grid with aisles between, all facing one way.
-        const facing = randomTurns(random);
-        const spots = gridCenters(size, 3.8).flatMap((x) => gridCenters(size, 3.8).map((z): Vec2 => [x, z]));
-        let workstations = random.integer(5, 12);
-        for (const position of random.shuffle(spots)) {
-            if (workstations <= 0) break;
-            if (!context.placement.claim(rectAround(position, 1.3))) continue;
-            addWorkstation(context, { position, turns: facing, pose: { yaw: random.range(-0.04, 0.04) } });
-            workstations--;
-        }
-        scatterLeftovers(context, random.integer(1, 4));
-    },
-};
-
 /**
  * A square hole in the carpet: a stairwell of the same wallpaper winding down three or four storeys that
  * are not there, under a shaft rising just as far into a glow.
@@ -457,7 +335,7 @@ const stairwellVoid: Archetype = {
                 cableTop: context.ceilingHeight + shaftHeight,
             });
         }
-        scatterLeftovers(context, random.integer(2, 5));
+        leftInOffice(context);
     },
 };
 
@@ -538,7 +416,7 @@ const openOffice: Archetype = {
         lightOfficePlan(context, plan, 10, 'troffer');
         for (const room of openRooms(plan)) furnishSideRoom(context, room);
         hangPlanDoors(context, plan, () => officeDoor(context.random, 0.3));
-        scatterLeftovers(context, context.random.integer(1, 4));
+        leftInOffice(context);
     },
 };
 
@@ -637,7 +515,7 @@ const archiveBasement: Archetype = {
             stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
         });
         if (!basement) {
-            voidOffice.build(context);
+            officeFloorArchetypes.voidOffice.build(context);
             return;
         }
         const clear = expandRect(basement.well, 0.7);
@@ -653,18 +531,17 @@ const archiveBasement: Archetype = {
                 if (state !== 'dead') lights++;
             }
         }
-        scatterLeftovers(context, context.random.integer(2, 5));
+        leftInOffice(context);
         basement.below(() => fillArchive(context, basement));
     },
 };
 
 export const officeArchetypes = {
     ...officeHallArchetypes,
+    ...officeFloorArchetypes,
     openPlan,
     backrooms,
     cellular,
-    voidOffice,
-    conference,
     stairwellVoid,
     officeWing,
     openOffice,

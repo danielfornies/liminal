@@ -62,7 +62,8 @@ export const doorConfig = {
         ghostPark: 0.6,
         nightFair: 0.6,
         fairHall: 0.6,
-        winterGarden: 0.3,
+        japaneseGarden: 0.3,
+        winterGarden: 0.6,
         bedroom: 1,
         realBedroom: 1,
         house: 1,
@@ -117,6 +118,7 @@ export const doorConfig = {
         ghostPark: 'gate',
         nightFair: 'gate',
         fairHall: 'gate',
+        japaneseGarden: 'gate',
         winterGarden: 'glass',
         bedroom: 'panel',
         realBedroom: 'panel',
@@ -180,7 +182,8 @@ export const doorConfig = {
         ghostPark: 0,
         nightFair: 0,
         fairHall: 0.5,
-        winterGarden: 0.6,
+        japaneseGarden: 0,
+        winterGarden: 0.25,
         bedroom: 0,
         realBedroom: 0,
         house: 0,
@@ -217,17 +220,25 @@ const homeDoor = (edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined =
 
 /**
  * The door in the doorway between chunks of zones `a` and `b` (in the edge's order, see `chunksOfEdge`),
- * or none. Pure: both chunks work it out alike, and only the owner builds it.
+ * or none. Pure: both chunks work it out alike, and only the owner builds it. A door swings into a building, never
+ * out over rolling ground; between two rooms, or two stretches of open land, it opens into the one `onward` names,
+ * the further along the walk, or into either where that was never settled.
  */
-export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
+export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId, onward?: 0 | 1): DoorPlan | undefined => {
     const home = homeDoor(edgeKey, a, b);
     if (home) return home;
 
     const random = new SeededRandom(hash(seed, edgeKey, 'door'));
+    const outdoor = [a, b].map((zone) => zones[zone].enclosure === 'outdoor');
+    const ownerOf = (): 0 | 1 => {
+        if (outdoor[0] !== outdoor[1]) return outdoor[0] ? 1 : 0;
+
+        const either = random.chance(0.5) ? 0 : 1;
+        return onward ?? either;
+    };
     // A dead end hides behind a plain door, always there and always shut: a gate in the open, steel indoors.
     if (isDeadEndEntrance(seed, edgeKey)) {
-        const outdoor = [a, b].map((zone) => zones[zone].enclosure === 'outdoor');
-        const owner: 0 | 1 = outdoor[0] !== outdoor[1] ? (outdoor[0] ? 1 : 0) : random.chance(0.5) ? 0 : 1;
+        const owner = ownerOf();
         const style: DoorStyle = outdoor[0] && outdoor[1] ? doorConfig.styles[owner === 0 ? a : b] : 'metal';
         return { owner, style, motion: 'swing', initial: 0, hingeAtStart: random.chance(0.5) };
     }
@@ -235,9 +246,7 @@ export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): D
     const odds = relation === 'same' ? doorConfig.leafOdds[a] : doorConfig.betweenOdds[relation];
     if (!random.chance(odds)) return undefined;
 
-    const outdoor = [a, b].map((zone) => zones[zone].enclosure === 'outdoor');
-    // A door swings into a building, never out over rolling ground.
-    const owner: 0 | 1 = outdoor[0] !== outdoor[1] ? (outdoor[0] ? 1 : 0) : random.chance(0.5) ? 0 : 1;
+    const owner = ownerOf();
     const ownerZone = owner === 0 ? a : b;
     const serviceSide = a !== b && [a, b].includes(transitionConfig.buffer);
     const style: DoorStyle =
