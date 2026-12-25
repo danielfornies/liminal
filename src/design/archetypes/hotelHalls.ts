@@ -46,6 +46,7 @@ const barLounge: Archetype = {
     label: 'Bar lounge',
     weight: 1.6,
     build: (context) => {
+        context.standAlone();
         const { size } = context;
         context.raiseCeiling(5.6);
         const stand = standFor(context);
@@ -82,6 +83,7 @@ const breakfastRoom: Archetype = {
     label: 'Breakfast room',
     weight: 1.4,
     build: (context) => {
+        context.standAlone();
         const { random, size, placement } = context;
         const [wall] = solidSides(context);
         const daylit =
@@ -133,6 +135,7 @@ const linenStore: Archetype = {
     label: 'Linen store',
     weight: 1.2,
     build: (context) => {
+        context.standAlone();
         const { random, size, placement } = context;
         context.raiseCeiling(6.6);
         const at: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
@@ -166,6 +169,7 @@ const cloakroomHall: Archetype = {
     label: 'Cloakroom',
     weight: 1,
     build: (context) => {
+        context.standAlone();
         const { random, size, placement } = context;
         const [wall] = solidSides(context);
         const frame = wall ? axisFrameTowards(oppositeSide[wall]) : axisFrame(preferredAxis(context));

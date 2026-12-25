@@ -38,6 +38,7 @@ const boilerRoom: Archetype = {
     label: 'Boiler room',
     weight: 2,
     build: (context) => {
+        context.standAlone();
         const { size, random, placement } = context;
         context.raiseCeiling(8);
         const frame = axisFrame(preferredAxis(context));
@@ -84,6 +85,7 @@ const pumpHall: Archetype = {
     label: 'Pump hall',
     weight: 1.8,
     build: (context) => {
+        context.standAlone();
         const { size, random, placement } = context;
         context.raiseCeiling(5.4);
         maybeDaylight(context, 0.8, { layout: 'clerestory', glass: 'backlitGlassBlock', walls: 2 });
@@ -134,6 +136,7 @@ const laundry: Archetype = {
     label: 'Laundry',
     weight: 2,
     build: (context) => {
+        context.standAlone();
         const { size, random, placement } = context;
         context.raiseCeiling(4.8);
         maybeDaylight(context, 0.7, { layout: 'clerestory', glass: 'backlitGlassBlock', walls: 2 });
@@ -186,6 +189,7 @@ const towelStore: Archetype = {
     label: 'Linen store',
     weight: 1.5,
     build: (context) => {
+        context.standAlone();
         const { size, random, placement } = context;
         context.raiseCeiling(7.4);
         const frame = axisFrame(preferredAxis(context));

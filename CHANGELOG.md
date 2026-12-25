@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 11:30
+
+The furniture store has been rearranged. So have the saunas.
+
+- The kitchen is one kitchen now, and it goes on and on.
+- There is a table in the children's department. You can walk under it.
+- All the clocks have stopped, except one.
+- The chairs in the restaurant are up on the tables. They have closed.
+- You may queue at returns. There is nobody in front of you.
+- Somebody has made twenty beds exactly alike, and left a lamp on by one.
+- Birch is drying in the bathhouse, low enough to touch your hair.
+- There is a lake in one of the saunas. It is very still. Stay on the boards.
+
 ## 25 December 2026, 10:30
 
 Below stairs, each room has one thing in it, and a great deal of it.

@@ -1,47 +1,46 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { letDaylightIn } from '../../construction/elements/backlit';
-import { addPlainChair } from '../../construction/elements/surreal';
-import { addShelving } from '../../construction/props/basementProps';
 import { addBed } from '../../construction/props/grandProps';
-import { addFootstool, addIronBed, addSofa, addWardrobe } from '../../construction/props/homeProps';
-import { addMailTrolley } from '../../construction/props/officeProps';
-import { addRockingHorse, addTricycle } from '../../construction/props/sculptureProps';
-import { addPlant } from '../../construction/props/spaProps';
+import { addSofa, addTelevision } from '../../construction/props/homeProps';
+import {
+    addGiantChair,
+    addGiantTable,
+    addHungCarpet,
+    addLongIsland,
+    addPaperLamp,
+    addQueueBelt,
+    addStoreClock,
+    addTableChairsUp,
+} from '../../construction/props/storeHallProps';
 import {
     addAisleArrows,
     addCafeCounter,
     addDisplayKitchen,
-    addGlasswareUnit,
-    addGoodsBin,
     addHangingSign,
-    addLampStand,
     addMattressTower,
-    addPriceTag,
     addReturnsDesk,
-    addRugRack,
-    addShowroomPendant,
-    addTextileBolts,
-    addToyShelf,
     addTrayLine,
     addTrolleyBay,
 } from '../../construction/props/storeProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
+import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
     askew,
     axisFrame,
+    axisFrameTowards,
     ceilingLightGrid,
     claimAgainstRoomWall,
     footprintOf,
     nudged,
     preferredAxis,
-    randomTurns,
     solidSides,
+    twinsIn,
 } from './recipes';
+import { hangOnWall } from './schoolKit';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame, dead = 0.18): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead } });
@@ -67,341 +66,239 @@ const letStoreDay = (
     );
 };
 
-const bayRows = (frame: AxisFrame, size: number) => [
-    { side: frame.acrossSides[0], back: 0.5, facing: 1 as const },
-    { side: frame.acrossSides[1], back: size - 0.5, facing: -1 as const },
-];
+/** Hung or stood in a room of its own light: every tube off but a few, so what the hall is made of lights it. */
+const nightLights = (context: ChunkContext, frame: AxisFrame): void => storeLights(context, frame, 0.8);
 
-/** Display kitchens along both walls of an aisle, islands in front of some, pendants over them, tiled splashbacks. */
+/** How far from a solid wall a run of cabinets stands, its back to it. */
+const cabinetDepth = 0.35;
+
+/**
+ * One kitchen as long as the hall: a wall of cupboards without an end down each side, all the same, and between them an
+ * island ten metres long under a row of brass lamps, with a stool to every one of them.
+ */
 const kitchenShowroom: Archetype = {
     zone: 'furnitureStore',
     label: 'Kitchen showroom',
     takesStairs: false,
     weight: 2,
     build: (context) => {
-        const { random, size } = context;
+        context.standAlone();
+        const { size } = context;
         const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.3, 'tall');
-        for (const row of bayRows(frame, size)) {
-            for (let along = 2.2; along < size - 1.8; along += 4.4) {
-                if (random.chance(0.12)) continue;
-
-                const island = random.chance(0.45);
-                const reach = island ? 3.2 : 1.1;
-                const near = row.back;
-                const far = row.back + row.facing * reach;
-                const footprint = frame.rect(
-                    [along - 2, along + 2],
-                    [Math.min(near, far) - 0.1, Math.max(near, far) + 0.1],
-                );
-                if (!context.placement.claim(footprint)) continue;
-
-                addDisplayKitchen(
-                    context,
-                    { position: frame.point(along, row.back), turns: frame.facingAcross(row.facing) },
-                    3.6,
-                    island,
-                );
-                if (island) {
-                    const [x, z] = frame.point(along, row.back + row.facing * 1.6);
-                    const dead = context.lampsOffAt([x, z]);
-                    addShowroomPendant(context, [x, z], 1.7, {
-                        shade: random.pick(['plasticWhite', 'brass', 'lampShadeBlack'] as const),
-                        lit: !dead && random.chance(0.3),
-                    });
-                }
+        const alike = twinsIn(context);
+        const island = { position: frame.point(size / 2, size / 2), turns: frame.facingAcross(1) };
+        const length = [10.4, 7.4].find((long) => context.placement.claim(footprintOf(island, [long + 0.2, 2.4])));
+        if (length) addLongIsland(context, island, length);
+        for (const [side, facing] of [
+            [frame.acrossSides[0], 1],
+            [frame.acrossSides[1], -1],
+        ] as const) {
+            const across = facing === 1 ? cabinetDepth + 0.12 : size - cabinetDepth - 0.12;
+            const isWhole = context.info.edges[side].shape.kind === 'wall';
+            for (const [from, to] of (isWhole
+                ? [[2, 14]]
+                : [
+                      [1.2, 5.6],
+                      [10.4, 14.8],
+                  ]) as Vec2[]) {
+                const placement = { position: frame.point((from + to) / 2, across), turns: frame.facingAcross(facing) };
+                if (
+                    context.placement.claim(footprintOf(placement, [to - from, 0.7]), {
+                        ignoreCorners: true,
+                        borderMargin: 0,
+                    })
+                )
+                    alike(() => addDisplayKitchen(context, placement, to - from));
             }
         }
-        addAisleArrows(context, frame.axis, size / 2);
-        addHangingSign(context, frame.point(random.range(4, 12), size / 2), frame.axis === 'x' ? 'z' : 'x', 2.2, 3.1);
-        const tag = frame.point(random.range(4, 12), size / 2 + 1.7);
-        if (context.placement.claim(rectAround(tag, 0.3)))
-            addPriceTag(context, { position: tag, turns: randomTurns(random), pose: askew(random, 0.6) });
-        storeLights(context, frame);
+        storeLights(context, frame, 0.5);
     },
 };
 
-/** A forest of standing lamps and pendants, almost all of them dark, the few that are lit near the entrance's day left off. */
+/**
+ * The lighting department: a hundred and more paper lamps, every one the same, hung in ranks at heights that rise and
+ * fall across the hall like a swell of the sea. Nearly all of them are lit, and they are all the light there is.
+ */
 const lampForest: Archetype = {
     zone: 'furnitureStore',
     label: 'Lighting department',
     weight: 1.8,
     build: (context) => {
+        context.standAlone();
         const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        // The glass front first: lamps by it stay dark and the day does their work.
-        letStoreDay(context, 0.8, random.pick(['wall', 'tall'] as const));
-        let casting = 0;
-        const pitch = random.pick([1.9, 2.1]);
-        for (let along = 1.5; along < size - 1.2; along += pitch)
-            for (let across = 1.5; across < size - 1.2; across += pitch) {
-                if (random.chance(0.18)) continue;
-
-                const position = frame.point(along + random.range(-0.25, 0.25), across + random.range(-0.25, 0.25));
-                if (!context.placement.claim(rectAround(position, 0.3))) continue;
-
-                const lit = !context.lampsOffAt(position) && random.chance(0.12);
-                const castsLight = lit && casting < 5 && random.chance(0.5);
-                if (castsLight) casting++;
-                addLampStand(context, { position, turns: randomTurns(random) }, { lit, castsLight });
-            }
-        for (let pendant = random.integer(6, 14); pendant > 0; pendant--) {
-            const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-            if (!context.placement.claim(rectAround(position, 0.3))) continue;
-
-            const lit = !context.lampsOffAt(position) && random.chance(0.15);
-            addShowroomPendant(context, position, random.range(1.7, 2.8), {
-                shade: random.pick(['plasticWhite', 'brass', 'lampShadeRed', 'lampShadeLinen', 'metalDark'] as const),
-                lit,
-            });
-        }
-        addHangingSign(context, frame.point(size / 2, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.4, 3.4);
-        storeLights(context, frame, 0.5);
+        context.raiseCeiling(7.4);
+        const [across, along, turn] = [random.range(0.45, 0.6), random.range(0.3, 0.45), random.range(0, 6)];
+        const swell = (x: number, z: number) =>
+            3.7 + Math.sin(x * across + turn) * 0.85 + Math.cos(z * along + turn * 0.7) * 0.65;
+        const pitch = 1.3;
+        for (let x = 1.5; x < size - 1; x += pitch)
+            for (let z = 1.5; z < size - 1; z += pitch)
+                if (context.clearOfStairs(rectAround([x, z], 0.4)))
+                    addPaperLamp(context, [x, z], swell(x, z), random.chance(0.94));
+        for (const [x, z] of [
+            [4.6, 4.6],
+            [11.4, 11.4],
+        ])
+            context.addLight([x, 2.6, z], { color: 0xffd9a6, candela: 15, behavior: steadyLight, fill: true });
     },
 };
 
-/** Rugs hung on frames to be flipped through, bolts of cloth in racks, rugs laid out on the floor under the price tags. */
+/**
+ * The rug hall: carpets hung from rails near the ceiling almost to the floor, all of one pattern, in rows close enough to
+ * make lanes of cloth. A carpet is missing from each row, never the same one twice running, so the way through winds.
+ */
 const textileHall: Archetype = {
     zone: 'furnitureStore',
     label: 'Rug and textile hall',
     weight: 1.6,
     build: (context) => {
-        const { random, size } = context;
+        context.standAlone();
+        const { random, size, placement } = context;
+        context.raiseCeiling(6.6);
         const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.5, 'clerestory');
-        for (const along of [4, 8, 12])
-            for (const across of [3, 13]) {
-                if (random.chance(0.15)) continue;
+        const pile = random.pick(['carpetWine', 'carpetIndigo'] as const);
+        const [wide, columns] = [2.7, 4];
+        let gap = random.integer(0, columns - 1);
+        for (let across = 2.6; across < size - 2; across += 2.15) {
+            gap = (gap + random.integer(1, columns - 1)) % columns;
+            for (let column = 0; column < columns; column++) {
+                if (column === gap) continue;
 
-                const spot = frame.point(along, across);
-                const pad = frame.axis === 'x' ? rectAround(spot, 1.2, 0.5) : rectAround(spot, 0.5, 1.2);
-                if (context.placement.claim(pad))
-                    addRugRack(context, { position: spot, turns: frame.facingAcross(across < 8 ? 1 : -1) });
+                const along = size / 2 + (column - (columns - 1) / 2) * (wide + 0.12);
+                const carpet = { position: frame.point(along, across), turns: frame.facingAcross(1) };
+                if (placement.claim(footprintOf(carpet, [wide, 0.3])))
+                    addHungCarpet(context, carpet, [wide, 5.4], pile);
             }
-        for (const side of solidSides(context).slice(0, 2)) {
-            const bolts = hug(context, side, [2.1, 0.7], 0.35, random.range(-4, 4));
-            if (bolts) addTextileBolts(context, bolts, 3);
         }
-        for (let rug = random.integer(3, 6); rug > 0; rug--) {
-            const [w, d] = [random.range(1.6, 2.6), random.range(1.2, 2)];
-            const centre: Vec2 = [random.range(2.5, size - 2.5), random.range(5.4, size - 5.4)];
-            const rect = rectAround(centre, w / 2, d / 2);
-            if (context.placement.claim(rect))
-                context.mesh.level(
-                    random.pick(['rugRed', 'rugBlue', 'rugOchre', 'bedroomRug', 'hotelCarpet'] as const),
-                    rect,
-                    0.008,
-                );
-        }
-        for (let bin = random.integer(1, 3); bin > 0; bin--) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (context.placement.claim(rectAround(position, 0.8, 0.5)))
-                addGoodsBin(context, { position, turns: randomTurns(random) });
-        }
-        addHangingSign(context, frame.point(8, 8), frame.axis === 'x' ? 'z' : 'x', 2.2, 3.2);
-        storeLights(context, frame);
+        storeLights(context, frame, 0.45);
     },
 };
 
-/** Primary colours on a play mat: toy shelves, small beds made up, a rocking horse, tricycles left where the children dropped them. */
+/**
+ * The children's department, for a child ten metres tall: a nursery table whose top is far over your head, and its chairs
+ * drawn up to it, painted in one colour of the toy box.
+ */
 const childrensDepartment: Archetype = {
     zone: 'furnitureStore',
     label: "Children's department",
     weight: 1.5,
+    takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
+        context.standAlone();
+        const { random, size, placement } = context;
+        context.raiseCeiling(7.6);
         const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.35, 'ribbon');
-        const mats = ['toyRed', 'toyBlue', 'toyYellow', 'toyTeal'] as const;
-        const mat = rectAround([size / 2, size / 2], random.range(3, 4.5), random.range(3, 4.5));
-        const matted = context.placement.claim(mat);
-        if (matted) {
-            const cells = 4;
-            const [w, d] = [(mat.x1 - mat.x0) / cells, (mat.z1 - mat.z0) / cells];
-            for (let i = 0; i < cells; i++)
-                for (let j = 0; j < cells; j++)
-                    context.mesh.level(
-                        mats[(i + j + (i > 1 ? 1 : 0)) % mats.length],
-                        rectOf(mat.x0 + i * w, mat.z0 + j * d, mat.x0 + (i + 1) * w, mat.z0 + (j + 1) * d),
-                        0.006,
-                    );
-        }
-        for (const side of solidSides(context)) {
-            const shelf = hug(context, side, [1.3, 0.4], 0.2, random.range(-4, 4));
-            if (shelf) addToyShelf(context, shelf, random.integer(3, 5));
-        }
-        for (let bed = random.integer(1, 3); bed > 0; bed--) {
-            const position = frame.point(random.range(2.5, size - 2.5), random.pick([2.2, size - 2.2]));
-            if (context.placement.claim(rectAround(position, 1.0, 1.1)))
-                addIronBed(
-                    context,
-                    { position, turns: randomTurns(random) },
-                    random.pick(['plasticWhite', 'metalPaint'] as const),
-                );
-        }
-        for (let toy = random.integer(2, 4); toy > 0; toy--) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (!context.placement.claim(rectAround(position, 0.6))) continue;
+        const paint = random.pick(['toyRed', 'toyBlue', 'toyYellow'] as const);
+        const middle = size / 2;
+        /** Whether there is floor for four legs `reach` from `at`; the floor between them stays free to walk. */
+        const standsAt = (at: Vec2, reach: Vec2): boolean => {
+            const legs = [-1, 1].flatMap((x) =>
+                [-1, 1].map((z) => rectAround([at[0] + x * reach[0], at[1] + z * reach[1]], 0.3)),
+            );
+            if (!legs.every((leg) => placement.isFree(leg))) return false;
 
-            const placement: PropPlacement = { position, turns: randomTurns(random), pose: askew(random, 1.2) };
-            if (random.chance(0.5))
-                addRockingHorse(context, placement, random.pick(['storePine', 'birch', 'woodPanel'] as const));
-            else addTricycle(context, placement, random.pick(['plasticRed', 'toyBlue', 'toyYellow'] as const));
+            for (const leg of legs) placement.reserve(leg);
+            return true;
+        };
+        const top: Vec2 = [6.4, 4.4];
+        const table = { position: frame.point(middle, middle), turns: frame.facingAcross(1) };
+        if (standsAt(table.position, frame.axis === 'x' ? [2.8, 1.8] : [1.8, 2.8])) addGiantTable(context, table, top);
+        for (const [along, facing] of [
+            [middle - 1.7, 1],
+            [middle + 1.7, -1],
+        ] as const) {
+            const position = frame.point(along, middle - facing * 3.6);
+            if (standsAt(position, [0.95, 0.95]))
+                addGiantChair(context, { position, turns: frame.facingAcross(facing) }, paint);
         }
-        // Four stools round the middle of the mat, as if for a story.
-        for (const [x, z] of [
-            [-1, 0],
-            [1, 0],
-            [0, -1],
-            [0, 1],
-        ])
-            if (matted) addFootstool(context, { position: [size / 2 + x * 1.1, size / 2 + z * 1.1], turns: 0 });
-        storeLights(context, frame);
+        storeLights(context, frame, 0.3);
     },
 };
 
-/** A table of the restaurant: an oblong top on two trestles, four chairs not put up, a tray and a cup left on it. */
-const addRestaurantTable = (context: ChunkContext, frame: AxisFrame, centre: Vec2): void => {
-    const { random, mesh } = context;
-    const [length, width, high] = [1.4, 0.8, 0.74];
-    const turns = frame.axis === 'x' ? 0 : 1;
-    context.withFrame({ position: centre, turns }, () => {
-        mesh.roundedBox(
-            random.pick(['birch', 'woodPanel', 'plasticWhite', 'storePine'] as const),
-            [-length / 2, high - 0.03, -width / 2],
-            [length / 2, high, width / 2],
-            0.01,
-            1,
-        );
-        for (const x of [-length / 2 + 0.1, length / 2 - 0.1])
-            mesh.box('chrome', [x - 0.025, 0, -width / 2 + 0.05], [x + 0.025, high - 0.03, width / 2 - 0.05]);
-        context.addBoxCollider({ x0: -length / 2, z0: -width / 2, x1: length / 2, z1: width / 2 });
-        context.addSurface(
-            rectOf(-length / 2 + 0.1, -width / 2 + 0.1, length / 2 - 0.1, width / 2 - 0.1),
-            high,
-            'table',
-        );
-        if (random.chance(0.3)) {
-            mesh.box('plasticBeige', [-0.3, high, -0.18], [0.1, high + 0.02, 0.18]);
-            mesh.cylinder('plasticWhite', [0.2, 0.05], 0.04, [high, high + 0.08], { topRadius: 0.05, segments: 6 });
-        }
-    });
-    for (const side of [-1, 1])
-        for (const slot of [-0.35, 0.35]) {
-            if (random.chance(0.15)) continue;
-
-            const offset = frame.axis === 'x' ? [slot, side * 0.62] : [side * 0.62, slot];
-            addPlainChair(
-                context,
-                {
-                    position: [centre[0] + offset[0], centre[1] + offset[1]],
-                    turns: frame.facingAcross(side > 0 ? -1 : 1),
-                    pose: { yaw: random.range(-0.25, 0.25) },
-                },
-                random.pick(['birch', 'teak'] as const),
-            );
-        }
-};
-
 /**
- * The restaurant above the showrooms, set out as a works canteen is: a serving line of hot dishes along a
- * wall with its tray slide and queue, and rows of oblong tables for four on the open floor, a trolley of trays
- * to be cleared standing by.
+ * The restaurant after closing: long tables in ranks with every chair put up on them, and at one wall the serving line
+ * still lit under its board.
  */
 const cafeCanteen: Archetype = {
     zone: 'furnitureStore',
     label: 'Restaurant',
     weight: 1.6,
     build: (context) => {
+        context.standAlone();
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.8, 'wall');
-        const walls = solidSides(context);
-        const queueDepth = 3.2;
-        for (const side of random.shuffle(walls).slice(0, 1)) {
-            const length = random.pick([4.6, 5.6, 6.4]);
-            const line = hug(context, side, [length, 1.5], 0.45, random.range(-2, 2));
-            if (!line) continue;
-
-            addTrayLine(context, line, length);
-            // The queue's floor stays clear all the way to the line's ends.
+        letStoreDay(context, 0.6, 'wall');
+        const [wall] = random.shuffle(solidSides(context));
+        const line = wall && hug(context, wall, [6.4, 1.5], 0.45);
+        if (line) {
+            addTrayLine(context, line, 6.4);
             const [x, z] = line.position;
-            const reach = length / 2 + 0.4;
-            const strip = {
-                n: rectOf(x - reach, 0, x + reach, queueDepth),
-                s: rectOf(x - reach, size - queueDepth, x + reach, size),
-                w: rectOf(0, z - reach, queueDepth, z + reach),
-                e: rectOf(size - queueDepth, z - reach, size, z + reach),
-            }[side];
-            context.placement.reserve(strip);
+            const [dx, dz] = [Math.sign(size / 2 - x), Math.sign(size / 2 - z)];
+            const at: Vec3 = wall === 'n' || wall === 's' ? [x, 2.2, z + dz * 1.4] : [x + dx * 1.4, 2.2, z];
+            context.addLight(at, { color: 0xffd2a0, candela: 12, behavior: steadyLight });
         }
-        const pitch = random.pick([2.6, 2.8]);
-        for (let along = 2.6; along < size - 1.6; along += pitch)
-            for (let across = 3.2; across < size - 2; across += 2.6) {
-                if (random.chance(0.2)) continue;
-
-                const centre = frame.point(along, across);
-                if (context.placement.claim(rectAround(centre, 0.95))) addRestaurantTable(context, frame, centre);
+        const alike = twinsIn(context);
+        for (const along of [3.6, 8, 12.4])
+            for (let across = 2.6; across < size - 1.8; across += 1.9) {
+                const table = { position: frame.point(along, across), turns: frame.facingAcross(1) };
+                if (context.placement.claim(footprintOf(table, [3, 1.3])))
+                    alike(() => addTableChairsUp(context, table, 4));
             }
-        for (const spot of [
-            [2, 2],
-            [size - 2, size - 2],
-        ] as Vec2[])
-            if (context.placement.claim(rectAround(spot, 0.45)))
-                addPlant(context, { position: spot, turns: 0 }, random.range(1.3, 2));
-        const trolley: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-        if (context.placement.claim(rectAround(trolley, 0.6)))
-            addMailTrolley(context, { position: trolley, turns: randomTurns(random) });
-        storeLights(context, frame, 0.25);
+        storeLights(context, frame, 0.6);
     },
 };
 
-/** A counter under an orange sign, a queue laid out with posts and tape for no one, and boxes brought back and never put away. */
+/**
+ * Returns: one counter, and the queue for it. Orange belts on posts turn the whole hall into a single lane that goes up
+ * and back, up and back, with nobody in it.
+ */
 const returnsHall: Archetype = {
     zone: 'furnitureStore',
     label: 'Returns hall',
     weight: 1.2,
+    takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.25, 'tall');
-        const desk = frame.point(size - 3, size / 2);
-        const footprint = frame.axis === 'x' ? rectAround(desk, 1.2, 2) : rectAround(desk, 2, 1.2);
-        if (context.placement.claim(footprint))
-            addReturnsDesk(context, { position: desk, turns: frame.facingAlong(-1) }, 3.2);
-        // A zigzag of posts and belts, the queue the store expects.
-        for (let lane = 0; lane < 3; lane++) {
-            const across = size / 2 - 2.4 + lane * 2.4;
-            for (const along of [3.2, 8]) {
-                const post = frame.point(along, across);
-                if (!context.placement.claim(rectAround(post, 0.12))) continue;
+        context.standAlone();
+        const { random, size, placement } = context;
+        const walls = solidSides(context);
+        const places = [...walls, ...sides.filter((side) => !walls.includes(side))].flatMap((side) =>
+            [0, 3.8, -3.8].map((offset) => {
+                const frame = axisFrameTowards(side);
+                const desk = { position: frame.point(size - 2.2, size / 2 + offset), turns: frame.facingAlong(-1) };
+                return { frame, desk };
+            }),
+        );
+        const place = places.find(({ desk }) => placement.claim(footprintOf(desk, [4.8, 3])));
+        if (place) addReturnsDesk(context, place.desk, 4.6);
+        const { frame } = place ?? places[0];
+        const [near, far] = [2.1, size - 4.6];
+        const mouth = 1.5;
+        let open: 0 | 1 = random.chance(0.5) ? 0 : 1;
+        for (let across = 2.3; across < size - 2; across += 1.62) {
+            const [from, to] = open ? [near + mouth, far] : [near, far - mouth];
+            open = open ? 0 : 1;
+            // Drawn in from whichever end stands in a doorway.
+            for (const [cut, short] of [
+                [0, 0],
+                [1.7, 0],
+                [0, 1.7],
+                [1.7, 1.7],
+                [3.4, 0],
+                [0, 3.4],
+            ]) {
+                const length = to - from - cut - short;
+                const belt = {
+                    position: frame.point((from + cut + to - short) / 2, across),
+                    turns: frame.facingAcross(1),
+                };
+                if (!placement.claim(footprintOf(belt, [length, 0.36]))) continue;
 
-                context.mesh.cylinder('chrome', post, 0.03, [0, 0.9], { segments: 6 });
-                context.mesh.cylinder('metalDark', post, 0.14, [0, 0.025], { segments: 8 });
-                context.addCircleCollider(post, 0.1);
-                const next = frame.point(along + 4.8, across);
-                context.mesh.tube(
-                    'signOrange',
-                    [post[0], 0.85, post[1]],
-                    [(post[0] + next[0]) / 2, 0.78, (post[1] + next[1]) / 2],
-                    0.012,
-                    3,
-                );
+                addQueueBelt(context, belt, length);
+                break;
             }
         }
-        for (let box = random.integer(3, 8); box > 0; box--) {
-            const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (!context.placement.claim(rectAround(position, 0.6))) continue;
-
-            context.withFrame({ position, turns: randomTurns(random), pose: askew(random, 0.6) }, () => {
-                const [w, h, d] = [random.range(0.4, 1.2), random.range(0.2, 0.8), random.range(0.4, 0.7)];
-                context.mesh.box('cardboard', [-w / 2, 0, -d / 2], [w / 2, h, d / 2]);
-                context.mesh.box('plasticBeige', [-0.03, h, -d / 2], [0.03, h + 0.004, d / 2]);
-                context.addBoxCollider({ x0: -w / 2, z0: -d / 2, x1: w / 2, z1: d / 2 });
-            });
-        }
-        addHangingSign(context, frame.point(size - 4, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.8, 3.2);
-        storeLights(context, frame);
+        addHangingSign(context, frame.point(size - 3.4, size / 2), frame.axis === 'x' ? 'z' : 'x', 3.4, 3);
+        storeLights(context, frame, 0.3);
     },
 };
 
@@ -411,6 +308,7 @@ const mattressHall: Archetype = {
     label: 'Mattress hall',
     weight: 1.2,
     build: (context) => {
+        context.standAlone();
         const { random, size } = context;
         context.raiseCeiling(8);
         const frame = axisFrame(preferredAxis(context));
@@ -442,50 +340,31 @@ const mattressHall: Archetype = {
 };
 
 /**
- * The market hall, laid out as a shop of small goods is: a double-sided gondola of shelving down the middle of
- * each half, bins of cutlery, mugs and candles in rows between them under a hanging sign, glass shelves along
- * the walls.
+ * The clock department: every wall hung with the same clock from the skirting to the lamps, hundreds of them, all stopped
+ * at one minute. One of them is going. There is nothing else in the hall.
  */
 const marketHall: Archetype = {
     zone: 'furnitureStore',
-    label: 'Market hall',
+    label: 'Clock department',
     weight: 1.8,
     build: (context) => {
+        context.standAlone();
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
-        letStoreDay(context, 0.55, random.pick(['clerestory', 'ribbon'] as const));
-        // A gondola is two runs of shelving back to back, a little under head height so a shopper sees over it.
-        const gondola = random.pick([3.8, 12.2]);
-        for (let along = 2.2; along < size - 1.2; along += 2.4)
-            for (const facing of [1, -1] as const) {
-                const placement: PropPlacement = {
-                    position: frame.point(along, gondola + facing * 0.27),
-                    turns: frame.facingAcross(facing),
-                };
-                if (context.placement.claim(footprintOf(placement, [2.4, 0.5])))
-                    addShelving(context, placement, 2.4, 1.6);
-            }
-        for (const across of [7.2, 8.8, gondola < 8 ? 11.4 : 4.6]) {
-            for (let along = 2.4; along < size - 1.6; along += 1.5) {
-                if (random.chance(0.25)) continue;
-
-                const position = frame.point(along, across);
-                const pad = frame.axis === 'x' ? rectAround(position, 0.65, 0.4) : rectAround(position, 0.4, 0.65);
-                if (context.placement.claim(pad))
-                    addGoodsBin(context, nudged(random, { position, turns: frame.axis === 'x' ? 0 : 1 }, 0.05));
-            }
-        }
-        for (const side of solidSides(context)) {
-            const unit = hug(context, side, [1.7, 0.45], 0.22, random.range(-4, 4));
-            if (unit) addGlasswareUnit(context, unit, 1.6);
-            if (random.chance(0.5)) {
-                const shelves = hug(context, side, [2.2, 0.55], 0.27, random.range(-4, 4));
-                if (shelves) addShelving(context, shelves, 2, 2);
-            }
-        }
-        addHangingSign(context, frame.point(8, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.8, 3.1);
-        addAisleArrows(context, frame.axis, size / 2, 2);
-        storeLights(context, frame);
+        const hour = random.range(0.1, 11.9);
+        const [radius, pitch] = [0.29, 0.76];
+        const places: { placement: PropPlacement; height: number }[] = [];
+        for (const side of sides)
+            for (let along = 0.9; along < size - 0.7; along += pitch)
+                for (let height = 0.75; height < context.ceilingHeight - 0.5; height += pitch) {
+                    const placement = hangOnWall(context, side, along, radius * 2, [height - radius, height + radius]);
+                    if (placement) places.push({ placement, height });
+                }
+        // The one that goes hangs where a face can come close to it.
+        const running = random.shuffle(places.filter(({ height }) => height > 1.4 && height < 2.4))[0];
+        for (const place of places)
+            addStoreClock(context, place.placement, place.height, { radius, hour, running: place === running });
+        storeLights(context, frame, 0.3);
     },
 };
 
@@ -536,43 +415,38 @@ const exitBistro: Archetype = {
     },
 };
 
-/** A showroom of the things in it come apart: sofas on plinths facing a wall, wardrobes melting, beds stretched over the aisle. */
+/**
+ * The one sofa nobody bought: ten metres and more of it, cushion after cushion, alone in a dark hall, before a television
+ * no bigger than any other, which is on.
+ */
 const dreamShowroom: Archetype = {
     zone: 'furnitureStore',
     label: 'Showroom of the unsold',
     weight: 0.8,
     build: (context) => {
-        const { random, size } = context;
+        context.standAlone();
+        const { random, size, placement } = context;
         const frame = axisFrame(preferredAxis(context));
-        for (const across of [3.4, 8, 12.6])
-            for (let along = 3; along < size - 2; along += 4.2) {
-                const position = frame.point(along, across);
-                const pad = frame.axis === 'x' ? rectAround(position, 1.4, 1.0) : rectAround(position, 1.0, 1.4);
-                if (random.chance(0.15) || !context.placement.claim(pad)) continue;
-
-                const turns = frame.facingAcross(across > 8 ? -1 : 1);
-                const decay = randomPropDecay(random);
-                const kind = random.weighted({ sofa: 3, wardrobe: 2, lamp: 1.5, bed: 1 });
-                if (kind === 'sofa')
-                    addSofa(
-                        context,
-                        { position, turns, decay },
-                        random.pick(['sofaGrey', 'sofaOat', 'velvet', 'fabric'] as const),
-                        2.2,
-                    );
-                else if (kind === 'wardrobe')
-                    addWardrobe(
-                        context,
-                        { position, turns, decay },
-                        random.pick(['birch', 'teak', 'storePine'] as const),
-                    );
-                else if (kind === 'lamp') addLampStand(context, { position, turns, decay }, { lit: true });
-                else addIronBed(context, { position, turns, decay });
-            }
-        addAisleArrows(context, frame.axis, size / 2);
-        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
-        for (let arrow = 0; arrow < 5; arrow++) random.next();
-        storeLights(context, frame, 0.3);
+        const facing = random.chance(0.5) ? 1 : -1;
+        const place = [11.6, 9.4, 7]
+            .flatMap((length) => [3, 2, 4.4].map((off) => ({ length, across: size / 2 - facing * off })))
+            .find(({ length, across }) =>
+                placement.claim(
+                    frame.rect([size / 2 - length / 2, size / 2 + length / 2], [across - 0.5, across + 0.5]),
+                ),
+            );
+        if (place) {
+            const cover = random.pick(['sofaGrey', 'sofaOat', 'velvet', 'fabric'] as const);
+            const turns = frame.facingAcross(facing);
+            const position = frame.point(size / 2, place.across);
+            addSofa(context, { position, turns, decay: 'whole' }, cover, place.length);
+            const set = frame.point(size / 2, place.across + facing * 4.4);
+            if (placement.claim(rectAround(set, 0.4)))
+                addTelevision(context, { position: set, turns: frame.facingAcross(facing === 1 ? -1 : 1) }, true);
+            const [x, z] = frame.point(size / 2, place.across + facing * 3.2);
+            context.addLight([x, 1, z], { color: 0x9fbcff, candela: 7, behavior: steadyLight });
+        }
+        nightLights(context, frame);
     },
 };
 

@@ -306,8 +306,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   path between staged room sets, with arrows on the floor where it is the way on (`design/AGENTS.md` § The way
   on), where some sets have a lightbox for a window; a
   self-serve warehouse of pallet racking five beams high to 8.8 m, its blocks back to back with a numbered
-  board and guard posts at each aisle head and location cards on the beams; a bed department; and the
-  checkouts. Beyond them lie a restaurant with a serving line and its tray slide, and an exit with a hot-dog
+  board and guard posts at each aisle head and location cards on the beams; and the
+  checkouts. Off the path lie departments that each sell one thing (`furnitureStoreHalls.ts`), and an exit with a hot-dog
   bistro, tall tables and bays of nested trolleys.
 - **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
   the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). What has become of the cars is
@@ -758,13 +758,13 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | --- | --- | --- |
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house woken to; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
 | Offices | `officeHalls.ts`, with `officeKit.ts` for what the floors share | a boardroom, a mail room, a reception and a break room, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); ranks of glass meeting rooms (`addGlassRoom`); a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room of glazed cold aisles, an atrium, a floor half moved out, an office of one desk |
-| Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the restaurant (a serving line along a wall, oblong tables for four), returns, a mattress hall (beds to try along the walls, stock stacked behind), a market hall (a gondola of shelving between rows of bins), the exit bistro, a showroom of the unsold |
+| Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
-| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
+| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
 The concrete halls follow the civic buildings of the 1960s and 70s, on an 8 m column grid whose columns stand at 4 and 12 m
@@ -794,6 +794,30 @@ down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps
 - **Breakfast room**: ranks of tables under white cloths, each laid for one, every chair facing the windows.
 - **Linen store**: a hill of tied bundles under the chute they fell from.
 - **Cloakroom**: coats travelling by behind the counter on three conveyors, in at one hatch and out at the other.
+
+**So is each department of the furniture store** (`furnitureStoreHalls.ts`), drawn in `storeHallProps.ts`:
+
+- **Kitchens**: one kitchen, its island 10 m long under a row of brass lamps.
+- **Lighting**: a swell of paper lamps at every height, a few of them lit. The rest only glow.
+- **Carpets**: a maze of knotted carpets hung from the roof to the floor.
+- **Children's department**: one table and its chairs, so large that you walk under them.
+- **Restaurant**: every table with its chairs up on it, legs in the air.
+- **Returns**: a switchback of belts and posts, and one counter at the end of it.
+- **Clock department** (`marketHall`): walls of stopped clocks, and one that runs.
+- **Showroom of the unsold** (`dreamShowroom`): a sofa 11.6 m long before a small television.
+- **Beds** (`bedDepartment` in `furnitureStore.ts`): twenty beds all made up alike, one bedside lamp on. The mattress
+  hall stacks its stock.
+
+**And each great room of the saunas** (`saunaPlaces.ts`), drawn in `saunaHallProps.ts`:
+
+- **Banya**: birch bundles drying on poles from wall to wall just overhead, over one stove between two benches.
+- **Salt sauna**: ranks of pillars of rose salt thick as a small room, lit through their joints.
+- **Smoke sauna**: a trench of embers down a charred hall, benches along both sides.
+- **Lakeside sauna**: a floor of still black water, a boardwalk over it and a wall of white glass. The water is a skin
+  of `stillBlackWater`, since a real pool costs the whole neighbourhood over a millisecond a frame.
+- **Cooling terrace**: ranks of black tubs, a bulb over each, most of them dead.
+
+**A hall made of one thing says `context.standAlone()`**, so no dressing, dais or passing oddity comes in beside it.
 
 **Behind every door of a service wing is the same room.** `furnishServiceRoom` in `service.ts` draws once to a wing what
 stands along the back walls, lockers, workbenches, shelves, drums, laundry carts, showers, boxes or nothing, and leaves

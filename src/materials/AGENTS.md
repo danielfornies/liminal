@@ -77,6 +77,9 @@ glass block, reeded, leaded and milk glass, paper screens, louvres and frosting 
 lying on it. `construction/elements/backlit.ts` hangs it. `backlitBottles` is a bar's wall of bottles, painted, four
 shelves to a repeat, since hundreds of small lit things cost far more than a picture of them.
 
+`stillBlackWater` is a plain, dark, glossy surface to lay level where water is only to be looked at: it mirrors the room
+and costs nothing, where a real pool costs every view of the neighbourhood over a millisecond.
+
 Options on a standard material switch on parts of the surface shader. Switch on only what the surface
 needs, since each one costs on every pixel it covers:
 

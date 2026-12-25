@@ -499,7 +499,7 @@ const chairs = {
 export type ChairKind = keyof typeof chairs;
 
 /** One chair of the zone's own kind, facing +z. Offers the seat; leaves the collider to the caller. */
-const drawPlainChair = (context: ChunkContext, material: MaterialKey): void =>
+export const drawPlainChair = (context: ChunkContext, material: MaterialKey): void =>
     chairs[context.random.weighted(furnitureOf(context.info.record.zone).chair)](context, material);
 
 /** A plain chair of the zone's own kind, facing +z, each one a little different from the last. */

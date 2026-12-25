@@ -529,7 +529,12 @@ export const bathMaterials = {
     birchWood: { kind: 'standard', ...textures.birchWood },
     pineWood: { kind: 'standard', ...textures.pineWood },
     stonePath: { kind: 'standard', textures: textures.stonePath, repeatMeters: [1.8, 1.8], footstep: 'concrete' },
+    birchDried: { ...plain('#6f6a34', 0.9), castShadow: false },
+    birchFresh: { ...plain('#4a5f2c', 0.85), castShadow: false },
+    birchTwigs: { ...plain('#a08a64', 0.9), castShadow: false },
     saltGlow: glow('#ffb68a', 2.2),
+    /** Water so black and still that nothing shows through it: only a sheen, at a small part of what real water costs. */
+    stillBlackWater: { ...plain('#06090a', 0.05), footstep: 'water' },
     lanternGlow: glow('#ffc47a', 3),
     stoveStone: { kind: 'standard', color: '#3b3735', roughness: 0.95 },
     ember: { kind: 'emissive', color: '#ff5a1f', luminance: 5, lava: 'coals' },

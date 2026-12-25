@@ -52,9 +52,9 @@ import {
     axisFrame,
     ceilingLightGrid,
     footprintOf,
-    nudged,
     preferredAxis,
     solidSides,
+    twinsIn,
 } from './recipes';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
@@ -619,46 +619,37 @@ const warehouse: Archetype = {
 };
 
 /**
- * The bed department: rows of beds made up and waiting, one after another, all facing the same way, an
- * aisle with arrows through the middle and pendants hanging over some of them.
+ * The bed department: ranks of beds, every one made up exactly as the last and all facing one way, and a single lamp
+ * lit over one of them.
  */
 const bedDepartment: Archetype = {
     zone: 'furnitureStore',
     label: 'Bed department',
     weight: 1.3,
     build: (context) => {
+        context.standAlone();
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
-        storeLights(context, frame);
-        const aisle = random.pick([5.8, 8, 10.2]);
-        addAisleArrows(context, frame.axis, aisle);
-        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
-        random.next();
-        context.placement.reserve(frame.rect([0, size], [aisle - 0.9, aisle + 0.9]));
         const cover = random.pick(['quilt', 'linen', 'sofaOat', 'damask', 'fabric', 'sofaGrey'] as const);
-        const spacing = random.pick([2.6, 2.6, 2.9]);
-        const step = random.pick([3.3, 3.3, 3.6]);
-        for (let across = 1.6; across < size - 1; across += spacing) {
-            if (Math.abs(across - aisle) < 1.8) continue;
-            for (let along = 2; along < size - 1.2; along += step) {
-                const base: PropPlacement = { position: frame.point(along, across), turns: frame.facingAlong(1) };
-                if (!context.placement.claim(footprintOf(base, [1.7, 2.25]))) continue;
+        const alike = twinsIn(context);
+        const beds: Vec2[] = [];
+        for (const across of [2.2, 5.4, 10.6, 13.8])
+            for (let along = 2.2; along < size - 1.2; along += 2.9) {
+                const position = frame.point(along, across);
+                const bed: PropPlacement = { position, turns: frame.facingAlong(1), decay: 'whole' };
+                if (!context.placement.claim(footprintOf(bed, [1.7, 2.25]))) continue;
 
-                const placement = nudged(random, base, 0.07);
-                const kind = random.weighted({ bed: 8, iron: 1, none: 0.8 });
-                if (kind === 'iron') addIronBed(context, nudged(random, base, 0.1));
-                else if (kind === 'bed') addBed(context, placement, random.chance(0.8) ? cover : random.pick(covers));
-                if (kind === 'none') continue;
-
-                if (random.chance(0.3))
-                    addShowroomPendant(context, placement.position, 2.1, {
-                        shade: 'plasticWhite',
-                        lit: random.chance(0.25),
-                    });
+                alike(() => addBed(context, bed, cover));
+                beds.push(position);
             }
-        }
-        for (const side of solidSides(context))
-            addWallPanel(context, side, [1, size - 1], [0.12, 3], random.pick(roomSetColors), 'baseboard');
+        if (beds.length)
+            addShowroomPendant(context, random.pick(beds), 2.2, { shade: 'plasticWhite', lit: true, castsLight: true });
+        ceilingLightGrid(context, {
+            kind: 'tube',
+            spacing: 4,
+            axis: frame.axis,
+            odds: { flickering: 0.02, dead: 0.8 },
+        });
     },
 };
 

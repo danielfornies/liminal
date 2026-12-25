@@ -1111,9 +1111,22 @@ export class ChunkContext {
         this.emitters.push({ kind, position: this.mesh.toChunk(position) });
     }
 
-    /** Whether a room under the sky already has something of its own to come upon, so nothing else goes in beside it. */
+    private isOneThing = false;
+
+    /**
+     * For a hall made of one thing: nothing is dressed, raised or strayed into it beside that. A dead end still ends in
+     * something strange.
+     */
+    standAlone(): void {
+        this.isOneThing = true;
+    }
+
+    /**
+     * Whether the room already has something of its own to come upon, so nothing else goes in beside it: a sight under the
+     * sky, or indoors one thing all through it (see {@link standAlone}).
+     */
     get isSpokenFor(): boolean {
-        return this.isOutdoor && this.sights.length > 0;
+        return this.isOneThing || (this.isOutdoor && this.sights.length > 0);
     }
 
     /**
