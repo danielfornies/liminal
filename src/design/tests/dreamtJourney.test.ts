@@ -42,6 +42,10 @@ const reachedFrom = (layout: WorldLayout, from: ChunkCoordinates): Set<string> =
     return reached;
 };
 
+/** Whether a room is walled on every side, as the storm between two ways over the clouds is, so nobody ever stands in it. */
+const isWalledIn = (layout: WorldLayout, chunk: ChunkCoordinates): boolean =>
+    sides.every((side) => layout.edge(edgeKey(chunk, side)).kind === 'wall');
+
 /**
  * Walks world `seed` down the middle of its band as `dreamer`, building the rooms round each step as the
  * streamer does, and checks at each choice that nothing built changed and the exit is still in reach.
@@ -58,7 +62,7 @@ const walk = (seed: number, dreamer: Dreamer) => {
         if (chunkKey(here) === last) continue;
         last = chunkKey(here);
         const border = nextStretch(seed)?.border ?? 0;
-        if (layout.dreamAhead(here)) {
+        if (!isWalledIn(layout, here) && layout.dreamAhead(here)) {
             for (const [key, record] of built) expect(JSON.stringify(layout.save.chunks[key])).toBe(record);
             const plan = journeyPlan(seed);
             const furthest = Math.max(...[...reachedFrom(layout, here)].map((key) => plan.places.get(key)?.along ?? 0));

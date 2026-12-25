@@ -18,7 +18,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
-| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards and yards in the works |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works and glasshouses in the gardens |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -163,13 +163,16 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
 - **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
-  and most hold a hall two rooms square, long or wide (`precincts.ts`): the winter garden in the overgrown
-  park and at dusk, the fair under the roof at dusk and by night. Open fair is always left between two, so
+  and most hold a hall two rooms square, long or wide (`precincts.ts`): glasshouses in the overgrown
+  park, the fair under the roof at dusk and by night. Open fair is always left between two, so
   a walk goes off the midway under a roof and out again several times. Wide ways join a hall to its fair.
 - **Factories in the yards.** From the twelfth edition, the burning yards and the works are cut up the same way. Most
   precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
   through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
   at one level (`proceduralElevation`).
+- **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
+  walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
+  `elevation.ts`), so most ways between them are level.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -363,6 +366,11 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
 - An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
   rain or the canyon with its cut beams, keeps no hours: leave `hours` out.
+- **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
+  none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
+  place at another hour the light veils over, and comes back from the west.
+- **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
+  (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
 
 ## Levels and land
@@ -375,7 +383,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
   the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own), and the neon
   rain over wings 14 chunks across (`wing`), so its plazas are one floor. The corn and the back gardens lie
-  on shelves of the hills about 7 chunks across, which follow the land (`wing` and `follow`). Some
+  on shelves of the hills about 7 chunks across, which follow the land (`wing` and `follow`), and the botanical
+  gardens on shelves of 9. Some
   districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
   poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
@@ -420,7 +429,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered doors with a glass slit in the offices and the school;
-- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the winter garden,
+- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the glasshouses,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;

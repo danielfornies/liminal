@@ -21,6 +21,7 @@ import { createGradeUniforms, filmGrade } from './filmGrade';
 import { lensBlur } from './LensBlur';
 import type { QualityPreset } from './quality';
 import type { ScenePass } from './ShaderWarmer';
+import { SunShafts } from './SunShafts';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
@@ -70,7 +71,7 @@ const glareOf = ({
 };
 
 /**
- * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → the eye stopping down against glare → bloom → tone mapping → the
+ * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → shafts of sun (`SunShafts`) → the eye stopping down against glare → bloom → tone mapping → the
  * lens blurring what is out of focus → film grade (soft focus, fringes, glow, fade, grain, dither).
  *
  * The scene is drawn once, multisampled as the quality asks, and every pass after it reads its colour
@@ -85,6 +86,7 @@ export class PostProcessing {
     private readonly scenePass: ReturnType<typeof pass>;
     private occlusion: boolean;
     private readonly clouds: CloudSea;
+    private readonly shafts: SunShafts;
     private lastSeconds: number | null = null;
 
     constructor(
@@ -97,6 +99,7 @@ export class PostProcessing {
         this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
         this.occlusion = quality.ambientOcclusion;
         this.clouds = new CloudSea(shared, quality.cloudSteps);
+        this.shafts = new SunShafts(shared, quality.shaftSteps);
         this.pipeline = new RenderPipeline(renderer);
         this.pipeline.outputColorTransform = false;
         this.pipeline.outputNode = this.chain();
@@ -107,7 +110,8 @@ export class PostProcessing {
         const colour = finite(drawn);
         const depth = this.scenePass.getTextureNode('depth');
         const shaded = this.occlusion ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera)), colour.a) : colour;
-        const lit = this.clouds.over(drawn, shaded, depth, this.camera);
+        const clouded = this.clouds.over(drawn, shaded, depth, this.camera);
+        const lit = this.shafts.over(clouded, depth, this.camera);
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
         const glare = bloom(adapted, bloomStrength, 0.6, 1.4);
         glare.smoothWidth.value = 0.6;
@@ -144,6 +148,7 @@ export class PostProcessing {
         this.lastSeconds = settings.seconds;
         this.eye.update(this.renderer, this.scenePass.getTexture('output'), this.depth, this.camera, deltaTime);
         this.clouds.update();
+        this.shafts.update();
         const { grade } = this;
         grade.seconds.value = settings.seconds;
         grade.tint.value.set(...settings.tint);

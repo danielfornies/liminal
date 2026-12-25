@@ -35,6 +35,8 @@ export type QualityPreset = {
     waterTexels: number;
     /** Steps each ray takes through a sea of cloud (see `CloudSea`). Applies after a reload. */
     cloudSteps: number;
+    /** Steps each ray takes through air that catches the sun (see `SunShafts`). Applies after a reload. */
+    shaftSteps: number;
     /**
      * Texels along each side of the capture of the room the nearest mirror shows (see `MirrorProbe`); 0 leaves
      * mirrors showing nothing. Applies after a reload.
@@ -63,6 +65,7 @@ export const qualityPresets = {
         standInRadius: 7,
         waterTexels: 256,
         cloudSteps: 72,
+        shaftSteps: 20,
         mirrorTexels: 128,
         sheenTexels: 128,
     },
@@ -81,6 +84,7 @@ export const qualityPresets = {
         standInRadius: 6,
         waterTexels: 256,
         cloudSteps: 48,
+        shaftSteps: 16,
         mirrorTexels: 96,
         sheenTexels: 64,
     },
@@ -99,6 +103,7 @@ export const qualityPresets = {
         standInRadius: 5,
         waterTexels: 192,
         cloudSteps: 28,
+        shaftSteps: 10,
         mirrorTexels: 0,
         sheenTexels: 0,
     },

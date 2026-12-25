@@ -7,7 +7,7 @@ import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
 import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
-import type { DayClock } from './DayClock';
+import type { DayClock, HoursKept } from './DayClock';
 import { SkyDome } from './SkyDome';
 import type { SeaAir } from './sea/Ocean';
 import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
@@ -205,9 +205,7 @@ export class AtmosphereRig {
         this.hangSmog(position, t);
         this.adaptedOnce = true;
         const open = this.adapted[channels.open];
-        const inOpen = this.target[channels.open];
-        const keeps = inOpen > 0.05 ? this.target[channels.hours] / inOpen : undefined;
-        const sunTurned = this.clock.update(deltaSeconds, keeps, !this.settled);
+        const sunTurned = this.clock.update(deltaSeconds, this.hoursKept(), !this.settled);
         this.settled = true;
         this.renderer.toneMappingExposure =
             this.adapted[channels.exposure] *
@@ -222,6 +220,25 @@ export class AtmosphereRig {
             this.shadowStale = false;
         }
         this.shareShadow();
+        this.fillWithSun(open, weather);
+    }
+
+    /** How the places in view keep the hours, or undefined where none of them lets the sky in. */
+    private hoursKept(): HoursKept | undefined {
+        const [open, hours, gold] = [channels.open, channels.hours, channels.gold].map((at) => this.target[at]);
+        const skylit = Math.max(open, gold);
+        if (skylit <= 0.05) return undefined;
+
+        return { keeps: hours / skylit, gold: gold / skylit };
+    }
+
+    /** Hands the light the air catches to the shafts of sun (`SunShafts`): the sun's own, as the hour and the `weather` leave it. */
+    private fillWithSun(open: number, weather?: WeatherTraits): void {
+        const amount = this.adapted[channels.sunShafts];
+        const sun = this.colorAt(channels.sun).map(
+            (level, index) => level * lerp(1, this.clock.light.sun[index] * (weather?.sun ?? 1), open) * amount,
+        ) as Vec3;
+        this.shared.u_sunShafts.value.set(...sun);
     }
 
     /** Hangs the smog over the land the eye is on: it comes on as the yards do, all over the sky at once, `t` of the way. */

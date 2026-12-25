@@ -311,10 +311,11 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         pools: [{ chance: 0.1, pool: 'dumped', most: 1 }],
     },
     winterGarden: {
-        art: { chance: 0.12, scales: { large: 2, colossal: 1 } },
-        tableau: 0.05,
-        pools: [{ chance: 0.15, pool: 'greenery', most: 2 }],
+        art: { chance: 0.1, scales: { large: 2, colossal: 1 } },
+        tableau: 0.03,
     },
+    // The gardens are their own art: nothing is set down in them but a frozen moment, very rarely.
+    japaneseGarden: { tableau: 0.02 },
     office: {
         art: { chance: 0.12, scales: { small: 3, large: 1 } },
         wall: { chance: 0.5, most: 3, set: hangings.office },

@@ -17,12 +17,13 @@ export const particleKinds = [
     'embers',
     'snow',
     'spindrift',
+    'mapleLeaves',
 ] as const;
 /**
  * What drifts in the air around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
  * carried on the wind, fireflies, thistledown and grass seed, a humid vapour hanging in warm halls, drops
  * falling from a damp ceiling, veils of fine dust dragged along open ground, sparks rising off fires, falling
- * snow, or spindrift, the lying snow a wind drags along the ground.
+ * snow, spindrift, the lying snow a wind drags along the ground, or red maple leaves letting go one by one.
  */
 export type ParticleKind = (typeof particleKinds)[number];
 
@@ -115,8 +116,16 @@ export type Atmosphere = {
      * in patches and stands in beams for half a minute (`rendering/weather/sunBreaks.ts`). Left out, it never does.
      */
     sunBreaks?: number;
-    /** Whether the place keeps the hours of the dream's one clock (`design/hours.ts`): evening comes to it, and night. */
-    hours?: true;
+    /**
+     * Whether the place keeps the hours of the dream's one clock (`design/hours.ts`), so evening comes to it, and night,
+     * or stays for ever in its long gold evening. Left out, the sun stands high over it.
+     */
+    hours?: true | 'gold';
+    /**
+     * How thickly the air catches the sun, from 0 to 1, so that whatever stands in its light cuts it into shafts
+     * (`rendering/SunShafts.ts`). Left out, it does not.
+     */
+    sunShafts?: number;
     /** The sea that whatever lies under its level there is drowned in (`rendering/sea/`), and the colour of its water. */
     sea?: { color: string };
 };
@@ -140,13 +149,24 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
-export const facadeStyles = ['souk', 'fair', 'city', 'backs', 'slab', 'estate', 'plant', 'suburb', 'farm'] as const;
+export const facadeStyles = [
+    'souk',
+    'fair',
+    'city',
+    'backs',
+    'slab',
+    'estate',
+    'plant',
+    'suburb',
+    'farm',
+    'garden',
+] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
  * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, a
  * city's blocks of flats over shops, the plain backs of the same blocks, the arcaded slabs of a megacity,
- * the panel blocks of an estate, a mountain of plant with chimneys going up out of it, or the backs of the
- * houses a back garden belongs to.
+ * the panel blocks of an estate, a mountain of plant with chimneys going up out of it, the backs of the
+ * houses a back garden belongs to, or the plaster wall of a Japanese garden under its own small roof.
  */
 export type FacadeStyle = (typeof facadeStyles)[number];
 

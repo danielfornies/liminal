@@ -5,6 +5,7 @@ import { bathZones } from './baths';
 import { cityZones } from './city';
 import { countrysideZones } from './countryside';
 import { fairZones } from './fairs';
+import { gardenZones } from './gardens';
 import { grandZones } from './grand';
 import { heavenZones } from './heaven';
 import { homeZones } from './home';
@@ -43,4 +44,5 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...artZones,
     ...industryZones,
     ...seaZones,
+    ...gardenZones,
 };

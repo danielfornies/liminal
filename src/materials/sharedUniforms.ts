@@ -167,6 +167,8 @@ export const createSharedUniforms = () => ({
     u_sunColor: uniform(new Color(1, 1, 1)).setGroup(renderGroup),
     /** The depth the sun sees from above, for what stands in its light: see `AtmosphereRig`. */
     u_sunShadow: texture(comparingDepth()),
+    /** The sun's light that the air where the eye is catches, which hangs in shafts (see `SunShafts`): black where it does not. */
+    u_sunShafts: sharedVector3(new Vector3(0, 0, 0)),
     /**
      * World position to the sun's shadow map coordinates and depth. All zeros until the sun's shadows are
      * first drawn, so whatever reads them stays dark until then.

@@ -387,9 +387,32 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair under striped canvas on
     trusses of bulbs, painted flats seen from behind round its walls, and spotlights throwing cones of
     coloured air down on each ride (`underTheRoof`). It is also met from the arcade and the megastructure.
-  - **Winter garden** (`winterGarden.ts`, zone `winterGarden`): a glasshouse of iron by late sun, with a
-    palm house, a carousel under the dome, a penny arcade with its orchestrion and dodgems in an old
-    ballroom. Its rides are those of `fair.ts`, built with a `roofed` `FairStyle`, which takes no wheel.
+    `hallRides.ts` adds its older rides: a carousel under a glass roof of its own, a penny arcade with its orchestrion,
+    lit from its cabinets, and dodgems in a ballroom. They are those of `fair.ts`, built with a `roofed` `FairStyle`,
+    which takes no wheel.
+
+- **Botanical gardens** (family `gardens`): one district of glasshouses and Japanese gardens, where the sun is always about
+  to set (`hours: 'gold'`). **The light comes first**: a room here is judged by where its shafts fall.
+  - **Glasshouses** (`winterGardenArchetypes`, zone `winterGarden`): brick piers with tall arched windows, dark iron overhead, and
+    planting so thick the paths are the only floor. `underGlass` (`gardenKit.ts`) puts the house round a recipe, under one of
+    its `roofs` (barrel, dome, triangles or slats) and in one of its `climates`, which say how misted the glass is.
+    `layGardenPaths` winds paving from every way in to a hub, and `plantThickly` fills what the paths leave, tallest first.
+    - In `palmHouse.ts`: a palm house round one great traveller's palm, a palm court of tubs in straight rows, a shade house
+      under slats, and a walk at the height of the crowns, met only below a door a storey up.
+    - In `climateHouses.ts`: a gully of ferns, one row of cacti each taller than the last, the same orchid two hundred times
+      turned to look at the one empty pot, and a fig that has filled its house.
+    - The lily house, the open cage and the glasshouse in a glasshouse are below, among the strange rooms.
+  - **Japanese gardens** (`japaneseGarden.ts`, zone `japaneseGarden`): out of doors, each room one thing. A red bridge over a still
+    pond, a hall on an island, a pavilion under willows, raked gravel with fifteen stones of which one is always hidden,
+    a grove of bamboo, a walk under maples and a round gate. Where a wall closes them in it is low and white, so the next
+    garden's trees stand over it.
+    - In `japaneseHills.ts`: a stream from corner to corner under cherries in flower, with a cedar bridge and a tea house,
+      and a hill of clipped bushes with a pavilion on top, from where you see over the walls.
+    - In `japaneseHouses.ts`, the insides that are there to look out of: a house of straw mats and paper walls round a pond
+      behind glass, and a hall of boards so dark and smooth that the maples stand on their heads in it.
+    - `japaneseKit.ts` holds what they share: ponds and their banks, lily pads, maples and what they let fall.
+  - Keep them quiet: water, stone, and one colour to a room. A pond is waded (`pondDepth`), and mirrors the garden once more,
+    so what stands round it is drawn twice.
 
 - **Cathedral** (`cathedral.ts`, `cathedralGrown.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
   Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts
@@ -992,7 +1015,7 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   - **Smaller than the flowers** (`giantFlowers.ts`): the paths of the flower hills under poppies and daisies as tall as trees.
   - **Swings from nowhere** (`skySwings.ts`): swings hung from a height you cannot see, over a terrace in the sky.
   - **The weighing** (`greatScales.ts`): scales as tall as the hall, a lit house in one pan and a feather in the other.
-  - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under a ring of iron ribs in the winter garden.
+  - **The lily house** (`lilyHouse.ts`): lily pads as broad as tables in a basin with a rim to sit on, under the dome of a glasshouse.
   - **What fell here** (`fallenWings.ts`): two wings standing either side of a terrace of the fallen sky. It weighs 0, for
     worlds that hold one already: spikes by a way read as litter in the way.
   - **The hill of candles** (`waxHill.ts`): one skin of wax over a height worked out point by point (`waxAt`), people sunk in
@@ -1010,7 +1033,7 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   - **The model village** (`modelVillage.ts`): lit houses to your knee (`props/modelHouse.ts`) round a church your own height. Its
     fence is left open wherever a way comes in.
   - **Birches in the steam** (`birchBath.ts`): a wood coming up through the boards of a sauna and out through its ceiling.
-  - **The open cage** (`openCage.ts`): a birdcage up to the glass roof of the winter garden, its door open on one side and its bars
+  - **The open cage** (`openCage.ts`): a birdcage up to the glass roof of a glasshouse, its door open on one side and its bars
     bent outward on the other, so there is a way straight through. Its feathers are as long as you are.
   - **Inside the machine** (`clawPit.ts`): the floor of a grabbing machine among prizes your own size (`props/plushToys.ts`), all
     looking up at the claw but one. The claw is `driven`, so it never rests and nothing it passes may stand higher than its points.

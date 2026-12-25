@@ -145,6 +145,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     ghostPark: { brightness: 0.6, depth: 0.45, motion: 0.25, intensity: 0.3, texture: 0.6 },
     nightFair: { brightness: 0.35, depth: 0.6, motion: 0.6, intensity: 0.6, texture: 0.75 },
     fairHall: { brightness: 0.25, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.7 },
+    japaneseGarden: { brightness: 0.7, depth: 0.5, motion: 0.2, intensity: 0.2, texture: 0.35 },
     winterGarden: { brightness: 0.55, depth: 0.55, motion: 0.3, intensity: 0.3, texture: 0.5 },
     bedroom: { brightness: 0.55, depth: 0.4, motion: 0.15, intensity: 0.15, texture: 0.3 },
     realBedroom: { brightness: 0.85, depth: 0.25, motion: 0.15, intensity: 0.1, texture: 0.2 },
@@ -335,19 +336,19 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['eerie', 'menacing', 'creepy'],
     },
     'staring-at-the-world-haze': {
-        zones: ['spa', 'sauna', 'bedroom', 'nightPools', 'gallery', 'winterGarden', 'meadow'],
+        zones: ['spa', 'sauna', 'bedroom', 'nightPools', 'gallery', 'winterGarden', 'meadow', 'japaneseGarden'],
         moods: ['serene', 'dreamy'],
     },
     'staring-at-the-world-rocking': {
-        zones: ['celestial', 'skyway', 'meadow', 'downs', 'amberHalls', 'spa', 'canyon'],
+        zones: ['celestial', 'skyway', 'meadow', 'downs', 'amberHalls', 'spa', 'canyon', 'japaneseGarden'],
         moods: ['serene', 'dreamy', 'curious'],
     },
     'staring-at-the-world-thinning': {
-        zones: ['sea', 'poolrooms', 'winter', 'winterGarden', 'cathedral', 'gallery', 'hotel'],
+        zones: ['sea', 'poolrooms', 'winter', 'winterGarden', 'cathedral', 'gallery', 'hotel', 'japaneseGarden'],
         moods: ['serene', 'solitary', 'dreamy'],
     },
     'the-breeze-above-the-horizon': {
-        zones: ['sea', 'field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter'],
+        zones: ['sea', 'field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter', 'japaneseGarden'],
         moods: ['hopeful', 'serene', 'solitary'],
     },
     'the-end-of-summer': {

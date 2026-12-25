@@ -183,6 +183,7 @@ const homes: Record<ZoneId, Home> = {
     ghostPark: 'land',
     nightFair: 'street',
     fairHall: 'street',
+    japaneseGarden: 'land',
     winterGarden: 'grand',
     poolrooms: 'dream',
     bedroom: 'house',

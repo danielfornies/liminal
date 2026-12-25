@@ -51,28 +51,32 @@ const night: HourLight = {
     heat: 0,
 };
 
+/** The sun low and gold. */
+const gold: HourLight = {
+    sun: [1.25, 0.86, 0.5],
+    fill: [0.84, 0.74, 0.76],
+    haze: [1.12, 0.88, 0.68],
+    zenith: [0.8, 0.76, 0.92],
+    glow: [0.34, 0.16, 0.05],
+    stars: 0,
+    clears: 0.45,
+    exposure: 1.05,
+    heat: 0.6,
+};
+
+/**
+ * The gold evening a place may stay in for ever (`Atmosphere.hours`), and how high its sun stands, in degrees: a little
+ * higher than the passing one's, so it still comes in over the houses' eaves and reaches their floors.
+ */
+export const heldGold: { light: HourLight; elevation: number } = { light: { ...gold, clears: 0.6 }, elevation: 24 };
+
 /**
  * The hours in order, the light of each held for `holds` seconds and `turns` seconds in turning into the next. The sun
  * goes down on one side of the world and comes up on the `other`: it is out of sight while it crosses under.
  */
 const hours: readonly { light: HourLight; holds: number; turns: number; other?: true }[] = [
     { light: day, holds: 300, turns: 170 },
-    // The sun low and gold.
-    {
-        light: {
-            sun: [1.25, 0.86, 0.5],
-            fill: [0.84, 0.74, 0.76],
-            haze: [1.12, 0.88, 0.68],
-            zenith: [0.8, 0.76, 0.92],
-            glow: [0.34, 0.16, 0.05],
-            stars: 0,
-            clears: 0.45,
-            exposure: 1.05,
-            heat: 0.6,
-        },
-        holds: 60,
-        turns: 110,
-    },
+    { light: gold, holds: 60, turns: 110 },
     // On the horizon, red.
     {
         light: {
@@ -155,7 +159,8 @@ const between = (from: Vec3, to: Vec3, t: number): Vec3 => [
     lerp(from[2], to[2], t),
 ];
 
-const mixed = (from: HourLight, to: HourLight, t: number): HourLight => ({
+/** One light turned `t` of the way into another. */
+export const mixedHours = (from: HourLight, to: HourLight, t: number): HourLight => ({
     sun: between(from.sun, to.sun, t),
     fill: between(from.fill, to.fill, t),
     haze: between(from.haze, to.haze, t),
@@ -176,7 +181,7 @@ export const hourAt = (seconds: number): { light: HourLight; rising: boolean } =
         if (left < holds + turns) {
             const t = smoothFraction((left - holds) / turns);
             const next = hours[(index + 1) % hours.length];
-            return { light: mixed(light, next.light, t), rising: other ?? false };
+            return { light: mixedHours(light, next.light, t), rising: other ?? false };
         }
         left -= holds + turns;
     }
@@ -245,7 +250,7 @@ export const skyBodyAt = (seconds: number): SkyBody => {
 };
 
 /** An hour as far as a place keeps hours: `amount` 0 leaves its own light. */
-export const hourKept = (light: HourLight, amount: number): HourLight => mixed(day, light, amount);
+export const hourKept = (light: HourLight, amount: number): HourLight => mixedHours(day, light, amount);
 
 /** The second of the day a walk begins at: some way into the day, so the first evening comes within minutes. */
 export const firstSecond = (seed: number): number => lerp(20, 260, hashUnit(seed, 'hours', 'first'));

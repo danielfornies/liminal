@@ -12,6 +12,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
+| `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
@@ -51,10 +52,11 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
    distances, which stays in the GPU's cache as its full depth does not, then evened out;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
-4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+4. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
+5. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-5. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-6. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
+6. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+7. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -286,8 +288,17 @@ WebGPU refuses to draw a picture that reads itself.
 
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
-`materials/beamMaterial.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
+`materials/nodes/sunlit.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
 It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+
+In the botanical gardens the air itself catches the sun (`Atmosphere.sunShafts`). `SunShafts` marches every pixel from the
+eye to what it shows, up to 40 m, and the air glows wherever the sun's shadow map lets the sun through, most of all
+towards the sun.
+
+- Nothing is placed by hand: a window bar, a slat or a leaf cuts the light because it casts a shadow. So **what should
+  cut it must cast one**, as the big leaves do (`houseLeaf` in `catalog/gardenMaterials.ts`), and glass casts none.
+- It is drawn at half the view's size, in `shaftSteps` steps a pixel by the quality, and costs about a millisecond.
+  Where no air catches the sun it is not drawn.
 
 Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
 these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
@@ -305,7 +316,9 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
   dust show faintly where they cross its beam.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
-  light falling on it.
+  light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows
+  there is light worth throwing** (`leastThrown` in `materials/nodes/spots.ts`). Ponds in the open would otherwise cost
+  half a frame, for light nobody sees.
 - **Fans**: a ventilation fan with a lamp behind it glows between its turning blades
   (`construction/elements/fans.ts`, placed by `design/dressing.ts`). Their shadows sweep slowly round the
   floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They
@@ -443,7 +456,7 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
 rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
 
-- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, fireflies, seeds,
+- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, maple leaves, fireflies, seeds,
   vapour, drips, veils of dust or embers rising off fires;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
@@ -486,7 +499,8 @@ and showers come and go with it:
   - Rain falls in fine, faint drops that show mostly in the lamplight. Each gust that reaches the eye sweeps
     it sideways, harder in a gale (`gustCarry`).
   - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
-    leaves tumble across the fields and the fairs by day and at dusk.
+    leaves tumble across the fields and the fairs by day and at dusk. Red maple leaves come down in the Japanese gardens
+    in still air too.
   - Snow falls in flakes that tumble and wander, driven flat across the view in a blizzard, and spindrift smokes along
     the ground in the gusts.
   - Thistledown and grass seed hang over the forest, the fields, the fair and the overgrown park. Fireflies blink in the forest.
@@ -574,6 +588,8 @@ busy machine swing by half, so count rather than time where you can:
 - **Compare pictures as well as timings**: a surface that has lost a light is faster too. Give both builds the same
   weather, the same clock and the same seconds of game time to settle, not the same number of frames. Two pictures
   of one build then differ by almost nothing.
+- **When no mesh explains a slow place, compare its uniforms** with those of a fast one (`App.shared`), and take away what
+  differs a piece at a time: surfaces share one shader, so what makes each pixel dear is often a branch the place turns on.
 - **Never compare two renderers in one page**: a second canvas slows the first. Compare two servers back to
   back from the same `?view=`.
 - **`?view=` lifts every per-frame budget**, so measure streaming stalls without it, walking the player from

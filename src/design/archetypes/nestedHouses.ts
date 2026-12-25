@@ -1,8 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addLeafClump } from '../../construction/elements/nature';
+import { addFernClump, addTreeFern } from '../../construction/props/gardenProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import { plantThickly } from './gardenKit';
 
 /** The glasshouses, the largest first: half its width, how high its walls are, how high its ridge, and which side its door is on. */
 const houses = [
@@ -143,6 +145,19 @@ export const nestedHouses: Archetype = {
                 heart(context, doors);
             }),
         );
+        // The oldest planting stands outside the lot of them: a tree fern in each corner, and the way round left clear.
+        for (const x of [0.85, size - 0.85])
+            for (const z of [0.85, size - 0.85])
+                if (placement.claim(rectAround([x, z], 0.4), { ignoreOpenEdges: true }))
+                    addTreeFern(context, { position: [x, z], turns: 0 }, random.range(2.2, 3.4));
+        plantThickly(context, [
+            {
+                attempts: 700,
+                radius: 0.18,
+                soft: true,
+                grow: (at) => addFernClump(context, at, random.range(0.45, 0.9)),
+            },
+        ]);
         context.addSight(centre, 1.6, 'wondrous');
     },
 };

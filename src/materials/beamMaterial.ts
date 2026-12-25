@@ -32,7 +32,7 @@ import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { namedLoop } from './nodes/namedLoop';
-import { nodeOf } from './nodes/nodeOf';
+import { sunlit } from './nodes/sunlit';
 import type { SharedUniforms } from './sharedUniforms';
 import { dustNoise, hash13 } from './volumeMaterial';
 
@@ -85,19 +85,6 @@ export const dust = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'>
     dustNoise(point.mul(1.7).add(vec3(0, shared.u_time.mul(0.08), shared.u_time.mul(0.05))))
         .mul(0.4)
         .add(0.6);
-
-/**
- * How much sunlight reaches a point of a shadowed beam, as the sun's shadow map says, dark near the map's edges
- * and past them, where it cannot tell. Read at every step, so the read stays where the GPU allows comparisons.
- */
-const sunlit = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
-    const coordinates = shared.u_sunShadowMatrix.mul(vec4(point, 1)).xyz.toVar();
-    const edge = min(coordinates.xy, coordinates.xy.oneMinus());
-    const inside = smoothstep(0, 0.1, min(edge.x, edge.y));
-    // Render targets are read with v running down the image.
-    const at = clamp(vec2(coordinates.x, coordinates.y.oneMinus()), 0, 1);
-    return inside.mul(nodeOf<'float'>(shared.u_sunShadow.sample(at).compare(coordinates.z), 'The sun shadow'));
-};
 
 /**
  * The view ray through a beam's box, sheared upright. Along the ray t = 0 at the eye and t = 1 at this fragment;

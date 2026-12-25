@@ -676,11 +676,11 @@ export const mouthAcross = (context: ChunkContext, side: Side): Vec2 => {
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.
  * `joined` trails cross an open side where the next chunk's do (see {@link crossingOf}), or wherever along it `joined`
- * says.
+ * says. Where the room has two hubs, on two banks of a stream say, `hub` says which a side's trail makes for.
  */
 export const layTrails = (
     context: ChunkContext,
-    hub: Vec2,
+    hub: Vec2 | ((entry: Vec2) => Vec2),
     halfWidth: number,
     step = 0.4,
     joined: boolean | ((side: Side) => number) = false,
@@ -702,14 +702,15 @@ export const layTrails = (
         const foot = context.stairFeet[side];
         const entry: Vec2 =
             foot ?? ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2);
+        const goal = typeof hub === 'function' ? hub(entry) : hub;
         const inside: Vec2 = foot
-            ? [lerp(foot[0], hub[0], 0.2), lerp(foot[1], hub[1], 0.2)]
+            ? [lerp(foot[0], goal[0], 0.2), lerp(foot[1], goal[1], 0.2)]
             : [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
         const wander = random.range(-3, 3);
-        const middle: Vec2 = [(inside[0] + hub[0]) / 2 + nz * wander, (inside[1] + hub[1]) / 2 + nx * wander];
+        const middle: Vec2 = [(inside[0] + goal[0]) / 2 + nz * wander, (inside[1] + goal[1]) / 2 + nx * wander];
         const points: Vec2[] = [];
         // A smooth curve through the corners, so the trail swings rather than turning on a point.
-        const corners = [entry, inside, middle, hub];
+        const corners = [entry, inside, middle, goal];
         for (let leg = 0; leg < corners.length - 1; leg++) {
             const [before, from, to, after] = [-1, 0, 1, 2].map(
                 (offset) => corners[Math.min(corners.length - 1, Math.max(0, leg + offset))],
@@ -726,7 +727,7 @@ export const layTrails = (
                 points.push([along(0), along(1)]);
             }
         }
-        points.push(hub);
+        points.push(goal);
         for (const point of points) context.placement.reserveWay(rectAround(point, halfWidth));
         return [{ side, points }];
     });

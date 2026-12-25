@@ -75,9 +75,13 @@ export const channels = {
     seaColor: afterParticles + 20,
     /** How far the place keeps the hours of the dream's clock (`Atmosphere.hours`). CPU only: `DayClock` reads it. */
     hours: afterParticles + 23,
+    /** How far the place stays in its gold evening. CPU only, as `hours`. */
+    gold: afterParticles + 24,
+    /** How thickly the air catches the sun (`Atmosphere.sunShafts`). CPU only: the eye sees it. */
+    sunShafts: afterParticles + 25,
 } as const;
 
-export const vectorLength = channels.hours + 1;
+export const vectorLength = channels.sunShafts + 1;
 /** Enough layers for every particle kind, the wind, the open sky, the smog, the snow and the sea, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
@@ -125,7 +129,9 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.polarAurora] = atmosphere.polarAurora ?? 0;
     vector[channels.snowCover] = atmosphere.snowCover ?? 0;
     vector[channels.sunBreaks] = atmosphere.sunBreaks ?? 0;
-    vector[channels.hours] = atmosphere.hours ? 1 : 0;
+    vector[channels.hours] = atmosphere.hours === true ? 1 : 0;
+    vector[channels.gold] = atmosphere.hours === 'gold' ? 1 : 0;
+    vector[channels.sunShafts] = atmosphere.sunShafts ?? 0;
     vector[channels.sea] = atmosphere.sea ? 1 : 0;
     if (atmosphere.sea) vector.set(linear(atmosphere.sea.color), channels.seaColor);
     return vector;

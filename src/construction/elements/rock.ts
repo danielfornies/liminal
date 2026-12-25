@@ -421,6 +421,8 @@ export type RockPoolOptions = {
     rim: MaterialKey;
     water: MaterialKey;
     bed?: MaterialKey;
+    /** The floor it keeps to itself, where that is less than the whole rectangle round it: a stream's, say, slantwise. */
+    keeps?: readonly Rect[];
 };
 
 /**
@@ -431,7 +433,7 @@ export const addRockPool = (context: ChunkContext, outline: readonly Vec2[], opt
     const hole = expandRect(boundsOf(outline), 0.05);
     context.floorHoles.push(hole);
     context.flatten(expandRect(hole, 0.9));
-    context.placement.reserve(expandRect(hole, 0.35));
+    for (const rect of options.keeps ?? [expandRect(hole, 0.35)]) context.placement.reserve(rect);
     mendFloor(context, hole, outline);
     const inward = signedArea(outline) > 0 ? 1 : -1;
     const { mesh } = context;

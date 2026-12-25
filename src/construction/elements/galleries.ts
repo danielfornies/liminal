@@ -6,8 +6,8 @@ import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeOpeningTop } from '../walls';
 import { wallFrame } from './levels';
-import { addEdgeGuard, type GuardOptions } from './organic';
-import { addSwitchback, type StairFinish } from './stairs';
+import { addEdgeGuard, addSlab, type GuardOptions, orientedRect } from './organic';
+import { addSpiralStair, addSwitchback, type StairFinish } from './stairs';
 
 export type GalleryOptions = {
     /** The walls the gallery runs along. */
@@ -28,6 +28,8 @@ export type GalleryOptions = {
         guard: GuardOptions;
         sideMaterial?: MaterialKey;
         finish?: StairFinish;
+        /** Set for a spiral stair winding round a post of this material, in place of a switchback. */
+        winds?: MaterialKey;
     };
     /** Square piers carrying the gallery's edge. */
     piers?: { material: MaterialKey; half: number; spacing: number };
@@ -94,6 +96,67 @@ const addStrip = (context: ChunkContext, rect: Rect, options: GalleryOptions): v
     context.addBoxCollider(rect, { bottom: height - thickness, top: height - 0.02 });
 };
 
+/** How far a gallery's spiral turns on its way up: enough that whoever climbs clears the turn above them. */
+const spiralSweep = Math.PI * 2.7;
+
+/**
+ * A spiral up to the gallery on `side`, standing in the hall clear of its edge, with a bridge from its last step onto the
+ * gallery. Returns where the bridge arrives along the edge and the floor it all takes.
+ */
+const placeSpiral = (
+    context: ChunkContext,
+    options: GalleryOptions,
+    well: Rect,
+    side: Side,
+    post: MaterialKey,
+): { arrival: Vec2; footprint: Rect } | undefined => {
+    const { width, material, guard, finish, sideMaterial = options.fascia } = options.stair;
+    const inner = 0.12;
+    const outer = inner + width;
+    const { from, to, heading } = wellEdge(well, side);
+    const along = side === 'n' || side === 's' ? 0 : 1;
+    const [inX, inZ] = [Math.round(Math.cos(heading)), Math.round(Math.sin(heading))];
+    const bridge = outer + 0.3;
+    for (let attempt = 0; attempt < 16; attempt++) {
+        const hand = context.random.pick([-1, 1]);
+        const at = context.random.range(from[along] + outer + 0.8, to[along] - outer - 0.8);
+        const foot: Vec2 = along === 0 ? [at, from[1]] : [from[0], at];
+        const center: Vec2 = [foot[0] + inX * bridge, foot[1] + inZ * bridge];
+        const footprint = rectAround(center, outer + 0.85);
+        if (!context.placement.isFree(footprint)) continue;
+
+        // The way its last step points out from the post, so that climbing on leads straight onto the gallery.
+        const last: Vec2 = [-inZ * hand, inX * hand];
+        const end = Math.atan2(last[1], last[0]);
+        addSpiralStair(context, {
+            center,
+            inner,
+            outer,
+            startAngle: end - spiralSweep * hand,
+            sweep: spiralSweep * hand,
+            from: 0,
+            to: options.height,
+            material,
+            post,
+            guard,
+            finish,
+        });
+        const middle = inner + width / 2;
+        const landing: Vec2 = [center[0] + last[0] * middle, center[1] + last[1] * middle];
+        addSlab(context, orientedRect(landing, heading + Math.PI, bridge, width), options.height, {
+            thickness: Math.min(0.12, options.thickness ?? 0.12),
+            material: options.floor,
+            sideMaterial,
+            underside: options.underside,
+            guard,
+            openEdges: [1, 3],
+        });
+        context.placement.reserve(footprint);
+        return { arrival: [landing[0] - inX * bridge, landing[1] - inZ * bridge], footprint };
+    }
+    return undefined;
+};
+
 /**
  * A switchback up to the gallery on `side`, its first flight leaving the floor beneath the gallery's edge
  * and its second arriving back at the edge. Returns where it arrives along the edge and its footprint.
@@ -104,6 +167,8 @@ const placeStair = (
     well: Rect,
     side: Side,
 ): { arrival: Vec2; footprint: Rect } | undefined => {
+    if (options.stair.winds) return placeSpiral(context, options, well, side, options.stair.winds);
+
     const { width } = options.stair;
     const gap = 0.3;
     const { from, to, heading } = wellEdge(well, side);
@@ -226,7 +291,7 @@ const guardGallery = (
 
 /**
  * A gallery round a hall at `height`: a slab along each of `sides`, guarded at its edge, carried on
- * piers, with a switchback climbing to it from the hall. Returns nothing if no stair fits, and builds
+ * piers, with a switchback or a spiral climbing to it from the hall. Returns nothing if no stair fits, and builds
  * nothing then.
  */
 export const addGallery = (context: ChunkContext, options: GalleryOptions): Gallery | undefined => {

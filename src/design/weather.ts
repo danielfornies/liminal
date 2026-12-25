@@ -346,6 +346,7 @@ export const weatherConfig = {
         // It always rains on the megablocks; only how hard changes.
         megablock: { rain: 5, drizzle: 2, storm: 1.5 },
         // Heaven is fair: a morning mist over the flowers now and then, a shower with a rainbow after it.
+        japaneseGarden: { clear: 12, fog: 0.2, overcast: 0.3, drizzle: 0.3 },
         meadow: { clear: 6, overcast: 0.6, mist: 0.8, drizzle: 0.6 },
         // Above the clouds the sky is always clear, but for a bank of cloud rolling through.
         skyway: { clear: 7, mist: 1 },

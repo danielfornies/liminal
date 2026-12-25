@@ -532,6 +532,9 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
     }
 };
 
+/** How tall the wall between two walled gardens stands. */
+const gardenWallHeight = 2.4;
+
 /**
  * How tall this chunk's half of the wall on `side` stands, from its floor plane. Outdoors it rises as a
  * façade at least a little above the neighbour's ceiling, or above the top of a neighbouring façade that
@@ -545,6 +548,10 @@ export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
     const beyond = zones[neighbor.zone];
+    // Between two gardens the wall is a garden wall, with the trees of the next one standing over it.
+    if (context.info.zone.form?.facade === 'garden' && beyond.form?.facade === 'garden')
+        return Math.max(gardenWallHeight, rise + gardenWallHeight, openingTop);
+
     const neighborTop =
         beyond.enclosure === 'outdoor'
             ? rise > 0.05 && shape.kind !== 'open'

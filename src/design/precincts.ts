@@ -26,7 +26,7 @@ export const precincts = {
     fairs: {
         blocks: {
             ghostPark: { winterGarden: 1 },
-            fair: { winterGarden: 1.3, fairHall: 1 },
+            fair: { fairHall: 1 },
             nightFair: { fairHall: 1 },
         },
         precinct: 3,
@@ -34,6 +34,15 @@ export const precincts = {
         shapes: { square: 1, wide: 2, deep: 2 },
         streams: { row: 'fairRow', block: 'fairHall', shape: 'fairShape', kind: 'fairKind' },
         laidBy: laysFairHalls,
+    },
+    /** Glasshouses standing in the Japanese gardens, a way in on every side. */
+    gardens: {
+        blocks: { japaneseGarden: { winterGarden: 1 } },
+        precinct: 3,
+        share: 0.5,
+        shapes: { square: 1, wide: 1, deep: 1 },
+        streams: { row: 'gardenRow', block: 'gardenHouse', shape: 'gardenShape', kind: 'gardenKind' },
+        laidBy: () => true,
     },
     /** Factories standing in the burning yards, and yards open to the smoke in the middle of the works. */
     factories: {

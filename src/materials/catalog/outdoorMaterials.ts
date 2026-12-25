@@ -21,7 +21,7 @@ import {
     strawTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
-import { fringe, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { fringe, grout, hex, laidAt, leafCard, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandMeters: Vec2 = [3, 3];
@@ -158,14 +158,6 @@ const cornSheet = {
     sway: 0.12,
     litFromAbove: true,
 } satisfies StandardSpec;
-
-const leafCard = {
-    kind: 'standard',
-    repeatMeters: [1, 1],
-    cutout: true,
-    sway: 0.22,
-    castShadow: false,
-} satisfies Partial<MaterialSpec>;
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
 export const outdoorMaterials = {

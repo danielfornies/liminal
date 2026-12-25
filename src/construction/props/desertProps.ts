@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
+import { addRosette } from '../elements/leaves';
 import { addLimb, trunkFoot, wanderingPath } from '../elements/nature';
 import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { wayAlong } from '../elements/wayOn';
@@ -132,22 +133,50 @@ const drawPalmFrond = (
     }
 };
 
-/** A palm: a curved ringed trunk and a crown of arching fronds, its dead ones hanging down. */
-export const addPalm = (context: ChunkContext, placement: PropPlacement, height = 5.5): void =>
+/** A palm's sparse crown out in the dry: stiff arching fronds, a dead one here and there. */
+const drawDryCrown = (context: ChunkContext, top: Vec3): void => {
+    const { random } = context;
+    const fronds = random.integer(8, 12);
+    for (let frond = 0; frond < fronds; frond++) {
+        const angle = (frond / fronds) * Math.PI * 2 + random.range(-0.2, 0.2);
+        const dead = random.chance(0.15);
+        const droop = dead ? random.range(1.1, 1.5) : random.range(-0.2, 0.9);
+        const length = random.range(2.3, 3.4);
+        drawPalmFrond(context, top, { angle, length, droop, dead });
+    }
+};
+
+/** A palm's crown where it is warm and wet: long feathered fronds, upright in its heart and hanging round its skirts. */
+const drawLushCrown = (context: ChunkContext, top: Vec3): void => {
+    const { mesh, random } = context;
+    const [x, y, z] = top;
+    mesh.taperedTube('leafPale', [x, y - 0.5, z], [x, y + 0.25, z], [0.15, 0.07], 8);
+    addRosette(context, 'palmLeaf', [x, y + 0.15, z], {
+        leaves: random.integer(15, 20),
+        length: [2.3, 3.3],
+        width: 1.15,
+        rise: [1.35, -0.25],
+        droop: [1, 1.7],
+        fold: -0.5,
+        segments: 6,
+    });
+};
+
+/** A palm: a curved ringed trunk and a crown of arching fronds, its dead ones hanging down; `lush` under glass. */
+export const addPalm = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height = 5.5,
+    crown: 'dry' | 'lush' = 'dry',
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const lean: Vec2 = [random.range(-0.9, 0.9), random.range(-0.9, 0.9)];
         const top: Vec3 = [lean[0], height, lean[1]];
         const trunk = wanderingPath(context, trunkFoot(context, 0.33, 0.2), top, { steps: 3, wander: 0.04 });
         addLimb(context, 'bark', trunk, { radii: [0.22, 0.13], flare: 0.5, gnarl: 0.05, sides: 8, rings: 8 });
-        const fronds = random.integer(8, 12);
-        for (let frond = 0; frond < fronds; frond++) {
-            const angle = (frond / fronds) * Math.PI * 2 + random.range(-0.2, 0.2);
-            const dead = random.chance(0.15);
-            const droop = dead ? random.range(1.1, 1.5) : random.range(-0.2, 0.9);
-            const length = random.range(2.3, 3.4);
-            drawPalmFrond(context, top, { angle, length, droop, dead });
-        }
+        if (crown === 'lush') drawLushCrown(context, top);
+        else drawDryCrown(context, top);
         addPalmFittings(context, trunk, top);
         for (let date = random.integer(0, 5); date > 0; date--)
             mesh.sphere(

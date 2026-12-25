@@ -307,6 +307,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
 
+- `garden` (the Japanese gardens): a white plaster wall between dark posts under a little roof of tiles
+  (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
+  bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
+  (`addGlasshouseFront`), the evening in its panes.
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.

@@ -227,6 +227,8 @@ const wildTop: Things = {
     lunchbox: 0.6,
     cards: 0.3,
 };
+/** What a gardener puts down and does not come back for. */
+const gardenTop: Things = { ...wildTop, notebook: 1.5, gloves: 2, letter: 0.6 };
 const fair: Things = {
     popcorn: 2.5,
     takeawayCup: 2,
@@ -460,7 +462,8 @@ const leavings: Record<ZoneId, Leavings> = {
     ghostPark: { tops: fair, seats: fair },
     nightFair: { tops: fair, seats: fair },
     fairHall: { tops: fair, seats: fair },
-    winterGarden: { tops: fair, seats: fair },
+    japaneseGarden: { tops: gardenTop, seats: wildSeat },
+    winterGarden: { tops: gardenTop, seats: { ...wildSeat, notebook: 1.2 } },
     bedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
     realBedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
     house: { tops: homeTop, seats: homeSeat },
@@ -936,7 +939,6 @@ const widenings: Partial<Record<ZoneId, [Things[], Things[]]>> = {
     ghostPark: [[fairCuriosTop], [fairSeatExtra]],
     nightFair: [[fairCuriosTop], [fairSeatExtra]],
     fairHall: [[fairCuriosTop], [fairSeatExtra]],
-    winterGarden: [[fairCuriosTop], [fairSeatExtra]],
 };
 // The bedrooms stay as they are, whatever the world: only the zones of the dream grow wider.
 for (const [zone, [tops, seats]] of Object.entries(widenings) as [ZoneId, [Things[], Things[]]][])

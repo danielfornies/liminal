@@ -1,5 +1,15 @@
 import { Vector3 } from 'three';
-import { firstSecond, type HourLight, hourAt, hourKept, moonWay, noonElevation, skyBodyAt } from '../design/hours';
+import {
+    firstSecond,
+    type HourLight,
+    heldGold,
+    hourAt,
+    hourKept,
+    mixedHours,
+    moonWay,
+    noonElevation,
+    skyBodyAt,
+} from '../design/hours';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
@@ -26,6 +36,12 @@ const radians = Math.PI / 180;
 const brightest = (light: HourLight): number => Math.max(...light.sun);
 const moonlight = brightest(hourAt((moonWay.rises + moonWay.sets) / 2).light);
 
+/** How far the places in view keep the hours, and how far they stay in their gold evening, each from 0 to 1. */
+export type HoursKept = { keeps: number; gold: number };
+
+/** Whether something so far on, from 0 to 1, counts as on: at two marks, so a look along a border does not switch it to and fro. */
+const holds = (amount: number, was: boolean): boolean => amount > (was ? 0.4 : 0.6);
+
 /**
  * The one clock of the dream's open places (`design/hours.ts`): moves the sun and the moon across the sky and hands the
  * light of the hour to every shader. Under a roof the hour stands as it was outside, so a window looks out on the
@@ -45,9 +61,11 @@ export class DayClock {
     /** Where the light came from when its shadows were last drawn. */
     private readonly drawn = noon.clone();
     private second: number;
-    private kept = 0;
+    private readonly kept: HoursKept = { keeps: 0, gold: 0 };
     /** Whether the light comes from where the hour has it, rather than from the noon of places that keep none. */
     private byTheHour = false;
+    /** Whether it comes from the evening that stays. */
+    private inGold = false;
     private body: 'sun' | 'moon' = 'sun';
     /** How much of the light comes through while the sun or the moon goes elsewhere: 1 but for that moment. */
     private unveiled = 1;
@@ -66,19 +84,25 @@ export class DayClock {
     }
 
     /**
-     * Moves the clock on. `keeps` is how far the open places in view keep hours, from 0 to 1, or undefined where none is
-     * open. Returns whether the light has turned far enough for its shadows to be drawn again.
+     * Moves the clock on. `places` is how the places in view keep it, or undefined where none lets the sky in.
+     * Returns whether the light has turned far enough for its shadows to be drawn again.
      */
-    update(deltaSeconds: number, keeps: number | undefined, whole = false): boolean {
+    update(deltaSeconds: number, places: HoursKept | undefined, whole = false): boolean {
         if (this.heldAt === undefined) this.second += deltaSeconds;
         const { light, rising } = hourAt(this.second);
-        if (keeps !== undefined)
-            this.kept += (keeps - this.kept) * (whole ? 1 : dampFactor(pace.settles, deltaSeconds));
-        // Two marks apart, so a look along a border does not send the sun to and fro.
-        this.byTheHour = this.kept > (this.byTheHour ? 0.4 : 0.6);
-        this.light = hourKept(light, this.kept);
-        this.follow(deltaSeconds, this.aim(rising), whole);
-        this.show(rising);
+        if (places) {
+            const t = whole ? 1 : dampFactor(pace.settles, deltaSeconds);
+            this.kept.keeps += (places.keeps - this.kept.keeps) * t;
+            this.kept.gold += (places.gold - this.kept.gold) * t;
+        }
+        const { keeps, gold } = this.kept;
+        this.byTheHour = holds(keeps, this.byTheHour);
+        this.inGold = holds(gold, this.inGold);
+        this.light = mixedHours(hourKept(light, keeps), heldGold.light, gold);
+        // An evening that stays is always on the side the sun sets.
+        const fromDawn = rising && !this.inGold;
+        this.follow(deltaSeconds, this.aim(fromDawn), whole);
+        this.show(fromDawn);
         return this.outgrewShadows();
     }
 
@@ -99,8 +123,8 @@ export class DayClock {
 
     /** Works out where the light should come from now, into `wanted`, and says from what. */
     private aim(rising: boolean): 'sun' | 'moon' {
-        const up = skyBodyAt(this.second);
-        if (!this.byTheHour) {
+        const up = this.inGold ? ({ body: 'sun', elevation: heldGold.elevation } as const) : skyBodyAt(this.second);
+        if (!this.byTheHour && !this.inGold) {
             this.wanted.copy(noon);
             return 'sun';
         }

@@ -337,10 +337,15 @@ export const sampleConfig = {
                 calls: { organ: 1.5, laughter: 1, slam: 1 },
                 callsPerMinute: 0.5,
             },
+            japaneseGarden: {
+                beds: { birds: 0.7, insects: 0.7 },
+                calls: { bell: 1.5, chime: 1.5, crow: 0.4 },
+                callsPerMinute: 0.4,
+            },
             winterGarden: {
-                beds: { funfair: 0.35 },
-                calls: { organ: 2, laughter: 0.5, crow: 0.5 },
-                callsPerMinute: 0.6,
+                beds: {},
+                calls: { crack: 1, slam: 0.5, woodpecker: 0.6, crow: 0.4 },
+                callsPerMinute: 0.4,
             },
             bedroom: { beds: {}, calls: { train: 1, dog: 1, car: 1 }, callsPerMinute: 0.25 },
             realBedroom: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },

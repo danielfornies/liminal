@@ -273,7 +273,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the sea, the abandoned park |
 | `staring-at-the-world-haze` | A warm drone coming up under a thin high one | The spa, the bedroom, the night pools |
 | `staring-at-the-world-rocking` | The bass rocks slowly between two notes, always as loud | Heaven, the meadows, the hills |
-| `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the winter garden |
+| `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the botanical gardens |
 
 A sudden moment needs room on both sides, or it is lost under a fade: the note on `partedByHand` says how much.
 

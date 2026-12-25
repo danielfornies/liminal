@@ -32,7 +32,15 @@ export const plain = (color: string, roughness: number, metalness = 0): Standard
     metalness,
 });
 
-/** A glowing surface of a single colour. */
+/** A spray of leaves or a whole leaf painted on a card, its air cut out, for a material to add its leaves to. */
+export const leafCard = {
+    kind: 'standard',
+    repeatMeters: [1, 1],
+    cutout: true,
+    sway: 0.22,
+    castShadow: false,
+} satisfies StandardSpec;
+
 /**
  * Ragged patches of a ground, laid over the ground beside it where the two run into each other: the
  * ground's own surface, painted afresh by `paint`, torn up by `seed` (see `fringeTexture`).
@@ -44,4 +52,5 @@ export const fringe = (ground: StandardSpec, paint: () => TextureSet, seed: numb
     castShadow: false,
 });
 
+/** A glowing surface of a single colour. */
 export const glow = (color: string, luminance: number): MaterialSpec => ({ kind: 'emissive', color, luminance });

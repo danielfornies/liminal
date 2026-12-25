@@ -4,7 +4,8 @@ import { polar } from '../../construction/elements/organic';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { alongHeading, axisFrame, palmInTub, preferredAxis } from './recipes';
+import { layGardenPaths, plantJungle } from './gardenKit';
+import { alongHeading, axisFrame, preferredAxis } from './recipes';
 
 /** The cage: how far out its bars stand, how high they rise before they curve in, its crown, and how many bars. */
 const cage = { radius: 4.1, spring: 5, crown: 8.4, bars: 44 } as const;
@@ -137,6 +138,8 @@ export const openCage: Archetype = {
         const { size, random, mesh, placement } = context;
         const centre: Vec2 = [size / 2, size / 2];
         const door = alongHeading(axisFrame(preferredAxis(context))) + (random.chance(0.5) ? Math.PI : 0);
+        context.finishIn({ floor: 'plotSoil' });
+        layGardenPaths(context, centre, { clearing: cage.radius + 1.3 });
         placement.reserve(rectAround(centre, cage.radius + 0.2));
         placement.reserve(rectAround(polar(centre, door + 0.3, cage.radius + 1), 1.2));
         mesh.withoutRefinement(() => {
@@ -169,7 +172,7 @@ export const openCage: Archetype = {
                     radii: [0.42, 0.55, 0.42],
                 });
             }
-        for (const z of [2, size - 2]) for (const x of [2, size - 2]) palmInTub(context, [x, z]);
+        plantJungle(context, { crowns: [4.2, 7.4], palms: 24 });
         context.addSight(centre, 3, 'dreadful');
     },
 };

@@ -18,7 +18,6 @@ import {
     pow,
     rtt,
     screenCoordinate,
-    screenSize,
     select,
     smoothstep,
     sqrt,
@@ -34,6 +33,7 @@ import { openAt } from '../materials/nodes/air';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { hash, SeededRandom } from '../shared/random';
+import { halfView, startOfMarch, veilAt } from './halfView';
 import { LandBelow } from './landBelow';
 import { periodicLumps, periodicNoise } from './periodicNoise';
 import { skyAir } from './skyAir';
@@ -72,11 +72,6 @@ export const cloudSeaConfig = {
     churn: 0.16,
     /** How far towards the sun a point looks for the cloud that shades it. */
     shadowReach: 9,
-    /**
-     * The cloud and the land below are drawn at this fraction of the view's width and height, soft as they are, and
-     * laid over it by what each pixel shows (see {@link veilAt}).
-     */
-    resolution: 0.5,
     /**
      * How the sea lies round the eye is drawn once a frame into a map this many texels a side, out to `reach` on every
      * side, and each step of the march reads it there. Its texels are finer than those of the noise it is made of.
@@ -129,61 +124,6 @@ const rayThrough = (colour: TextureNode, depth: TextureNode, camera: Perspective
             reach: select(open, float(cloudSeaConfig.reach), distance).toVar(),
         };
     };
-};
-
-/** The four texels of a two by two block, each from its corner. */
-const block = [
-    [0, 0],
-    [1, 0],
-    [0, 1],
-    [1, 1],
-] as const;
-
-/**
- * How far into its steps a texel's march starts, from 0 to 1. The four texels of any two by two block share out the
- * step evenly between them, so that {@link veilAt}, which takes as much of each, smooths the difference away.
- */
-const startOfMarch = (): Node<'float'> => {
-    const texel = screenCoordinate.xy.floor().toVar();
-    const place = texel.mod(2).toVar();
-    // 0 and 2 along one row, 3 and 1 along the next.
-    const quarter = place.x.mul(2).add(place.y.mul(3)).sub(place.x.mul(place.y).mul(4));
-    return quarter.add(interleavedGradientNoise(texel.mul(0.5).floor())).div(4);
-};
-
-/**
- * The half-size `veil` at this pixel, whose ray runs out to `reach`. In the open it is smoothed over the texels
- * around. Where the four nearest do not all reach as far, each counts for less the more its own reach differs, so
- * cloud beyond a pillar never bleeds over the pillar's edge.
- */
-const veilAt = (
-    veil: TextureNode,
-    reach: Node<'float'>,
-    reachAt: (at: Node<'vec2'>) => Node<'float'>,
-): Node<'vec4'> => {
-    const size = screenSize.mul(cloudSeaConfig.resolution).floor().toVar();
-    const at = uv().mul(size).sub(0.5).toVar();
-    const corner = at.floor().toVar();
-    const blend = at.sub(corner).toVar();
-    const sum = vec4(0).toVar();
-    const total = float(0).toVar();
-    const furthest = float(0).toVar();
-    for (const [x, y] of block) {
-        const texel = corner.add(vec2(x, y)).clamp(vec2(0), size.sub(1)).add(0.5).div(size).toVar();
-        const share = mix(blend.x.oneMinus(), blend.x, x).mul(mix(blend.y.oneMinus(), blend.y, y));
-        const apart = abs(reachAt(texel).sub(reach)).div(reach.mul(0.1).add(0.5)).toVar();
-        const weight = share.add(1e-3).div(apart.mul(apart).add(1e-3)).toVar();
-        sum.addAssign(veil.sample(texel).level(float(0)).mul(weight));
-        total.addAssign(weight);
-        furthest.assign(max(furthest, apart));
-    }
-    const result = sum.div(total).toVar();
-    If(furthest.lessThan(0.5), () => {
-        // Half a texel to each side, the filtered reads between them take as much of each texel of a block.
-        const smooth = block.map(([x, y]) => veil.sample(uv().add(vec2(x - 0.5, y - 0.5).div(size))).level(float(0)));
-        result.assign(smooth[0].add(smooth[1]).add(smooth[2]).add(smooth[3]).mul(0.25));
-    });
-    return result;
 };
 
 /** How much of the sky shows through a pixel of the scene, from 0 behind solid things to 1 in the open. */
@@ -317,7 +257,7 @@ export class CloudSea {
         const eyeNow = uniform(camera.matrixWorld).mul(vec4(0, 0, 0, 1)).xyz;
         this.lies = rtt(this.mapOfLies(eyeNow), lieTexels, lieTexels, { type: HalfFloatType });
         const veil = rtt(this.veil(ray), null, null, {
-            resolutionScale: cloudSeaConfig.resolution,
+            resolutionScale: halfView,
             type: HalfFloatType,
         });
         this.drawn = veil;

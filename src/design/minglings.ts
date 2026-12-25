@@ -340,12 +340,18 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         left('popcornCart', 'beachBall', 'crates', 'trafficCones'),
         dropped('plush', 'mask', 'takeawayCup'),
     ],
+    japaneseGarden: [
+        drifted('forestFloorFringe', 'leafAutumn'),
+        { by: 'moss', odds: 1.8 },
+        { by: 'bits', bits: ['petalPale', 'blossomPink'], odds: 0.8 },
+        left('fern', 'stones'),
+    ],
     winterGarden: [
-        drifted('parkGroundFringe'),
-        { by: 'puddles', odds: 0.6 },
-        tiles,
-        left('popcornCart', 'beachBall', 'crates'),
-        dropped('plush', 'mask', 'takeawayCup'),
+        drifted('forestFloorFringe', 'leafOlive'),
+        { by: 'puddles', odds: 1.2 },
+        { by: 'roots' },
+        { by: 'moss', odds: 1.6 },
+        left('fern', 'toadstools'),
     ],
     cathedral: [
         tiles,

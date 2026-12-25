@@ -84,6 +84,7 @@ import { grandStepArchetypes } from './grandSteps';
 import { greatHarpArchetypes } from './greatHarp';
 import { greatPendulumArchetypes } from './greatPendulum';
 import { greatScalesArchetypes } from './greatScales';
+import { hallRideArchetypes } from './hallRides';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
@@ -94,6 +95,7 @@ import { hotelArchetypes } from './hotel';
 import { hotelWashroomArchetypes } from './hotelWashroom';
 import { hotelWellArchetypes } from './hotelWell';
 import { houseArchetypes } from './house';
+import { japaneseGardenArchetypes } from './japaneseGarden';
 import { kiteMeadowArchetypes } from './kiteMeadow';
 import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
@@ -332,7 +334,9 @@ export const archetypes = dressed({
     ...nightFairArchetypes,
     ...fairHallArchetypes,
     ...fairWonderArchetypes,
+    ...hallRideArchetypes,
     ...winterGardenArchetypes,
+    ...japaneseGardenArchetypes,
     ...poolroomArchetypes,
     ...divingWellArchetypes,
     ...surrealArchetypes,
