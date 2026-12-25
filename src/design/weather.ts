@@ -355,6 +355,8 @@ export const weatherConfig = {
         sea: { overcast: 2.5, fog: 1.6, drizzle: 1.4, rain: 1.2, gale: 1.6, distantStorm: 2, clear: 1.6, storm: 0.8 },
         // Snow more often than not, a blizzard to be sat out, and the nights in between hard and clear.
         winter: { snowfall: 3, blizzard: 1.8, northernLights: 2.2, clear: 1.6, overcast: 1.4, gale: 1.4, fog: 1 },
+        // The fog never lifts off the swamps.
+        swamp: { fog: 1 },
         // Smog that never lifts, and rain that comes down black.
         gasworks: { overcast: 3, fog: 2.5, drizzle: 1.5, rain: 1, distantStorm: 1.5, gale: 1, storm: 0.6 },
     } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
@@ -396,6 +398,12 @@ export const weatherConfig = {
         hotSpring: { snowfall: 1.5, northernLights: 1.5 },
         crowTree: { overcast: 1.6 },
     } satisfies Partial<Record<ArchetypeId, WeatherOdds>> as Partial<Record<ArchetypeId, WeatherOdds>>,
+    /** The places under glass, and the open place each has the weather of: it is seen through the panes all the way. */
+    underGlass: { winterGarden: 'japaneseGarden' } satisfies Partial<Record<ZoneId, ZoneId>> as Partial<
+        Record<ZoneId, ZoneId>
+    >,
+    /** The place any weather comes out over with the player, and the least seconds it holds there before it may turn. */
+    follows: { zone: 'sea', seconds: 75 } satisfies { zone: ZoneId; seconds: number },
     /** Seconds a spell of weather holds, at the least and the most, before the mood's pace. */
     spellSeconds: [100, 260],
     /** Seconds one weather takes to turn into the next, before the mood's pace. */
@@ -408,7 +416,7 @@ export const weatherConfig = {
 
 /**
  * The odds of each weather over `place`: its zone's, leaned by its room and its mood, and evened out by how strange
- * it is, so the sky's rarest weathers come where the dream frays. Under a roof there are none.
+ * it is, so the sky's rarest weathers come where the dream frays. Under a roof there are none, save one of glass.
  */
 export const weatherOdds = ({
     zone,
@@ -417,7 +425,7 @@ export const weatherOdds = ({
     tint,
     strangeness = 0,
 }: WeatherPlace): WeatherOdds | undefined => {
-    const odds = weatherConfig.zones[zone];
+    const odds = weatherConfig.zones[weatherConfig.underGlass[zone] ?? zone];
     if (!odds) return undefined;
 
     const room = weatherConfig.rooms[archetype] ?? {};

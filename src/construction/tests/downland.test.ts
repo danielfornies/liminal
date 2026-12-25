@@ -4,7 +4,7 @@ import { worldConfig } from '../../design/worldConfig';
 import type { Vec2 } from '../../types/geometry';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { worldBrookSurface, worldGroundHeight } from '../terrain';
+import { worldGroundHeight, worldLandWater } from '../terrain';
 
 const seed = 22;
 const size = worldConfig.chunkSize;
@@ -33,7 +33,7 @@ describe('the downs', () => {
         for (let z = 0; z <= size; z += 0.5) {
             const point: Vec2 = [2 * size, z];
             expect(worldGroundHeight(west, point)).toBeCloseTo(worldGroundHeight(east, point), 6);
-            expect(worldBrookSurface(west, point)).toEqual(worldBrookSurface(east, point));
+            expect(worldLandWater(west, point)).toEqual(worldLandWater(east, point));
         }
     });
 
@@ -44,7 +44,7 @@ describe('the downs', () => {
             if (soils[index] !== 'brookBed') return [];
 
             const terrain = terrainOf(Math.floor(point[0] / size), Math.floor(point[1] / size));
-            const surface = worldBrookSurface(terrain, point);
+            const surface = worldLandWater(terrain, point);
             return surface === undefined ? [] : [surface - worldGroundHeight(terrain, point)];
         });
         expect(Math.max(...depths)).toBeGreaterThan(0.3);

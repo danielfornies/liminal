@@ -68,6 +68,18 @@ describe('the clock of the open places', () => {
         }
     });
 
+    test('goes on from the evening of a garden on the way out of it, at whatever hour it was entered', () => {
+        for (const waited of [0, 300, 700]) {
+            const garden = clockAt();
+            for (let second = 0; second < waited; second++) garden.clock.update(1, keepsAll);
+            for (let at = 0; at < 40; at += frame) garden.clock.update(frame, staysGold);
+            const evening = garden.shared.u_hourFill.value.clone();
+            expect(largestTurn(garden, 20, keepsAll)).toBeLessThan(0.02);
+            expect(garden.shared.u_hourFill.value.distanceTo(evening)).toBeLessThan(0.15);
+            expect(garden.shared.u_hourSun.value.x).toBeGreaterThan(0.9);
+        }
+    });
+
     test('veils the moon before the evening of a garden comes up', () => {
         const garden = clockAt(hourNames.night + 60);
         expect(largestTurn(garden, 20, staysGold)).toBe(0);

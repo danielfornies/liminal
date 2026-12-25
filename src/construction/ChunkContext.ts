@@ -12,7 +12,7 @@ import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
-import type { Beam, ChunkContents, ChunkInfo, ExitPortal, Refuge, StandingBeast } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo, ExitPortal, LockPlace, Refuge, StandingBeast } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -47,6 +47,7 @@ import {
     groundHeight,
     levelledAmong,
     type Relief,
+    standingWaterOf,
     type TerrainShape,
     worldGroundHeight,
 } from './terrain';
@@ -375,6 +376,7 @@ export class ChunkContext {
     private spawn?: Spawn;
     private exit?: ChunkContents['exit'];
     private toShore?: ExitPortal;
+    private lock?: LockPlace;
     private inGlass?: GlassPlace;
     private raisedCeiling?: number;
     private soffitHeight?: number;
@@ -1594,6 +1596,11 @@ export class ChunkContext {
         this.toShore = { position: at, radius, through: [ahead[0] - at[0], ahead[1] - at[1]] };
     }
 
+    /** Marks the lock whose floor has its middle at `middle` in the current frame. */
+    setLock({ middle, ...lock }: LockPlace): void {
+        this.lock = { ...lock, middle: this.mesh.toChunk(middle) };
+    }
+
     /**
      * Marks the looking-glass at `glass` on a wall, its middle `height` up, as one where someone may be seen who
      * stands at `stands`, facing it, and is not in the room.
@@ -1640,6 +1647,7 @@ export class ChunkContext {
         const [ox, oz] = origin;
         const { elevation } = this.info;
         const terrain = this.terrain;
+        const standingWater = standingWaterOf(terrain);
         return {
             colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
             floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
@@ -1652,6 +1660,7 @@ export class ChunkContext {
             elevation,
             ...(this.info.seaLevel === undefined ? {} : { seaLevel: this.info.seaLevel }),
             ground: (position) => worldGroundHeight(terrain, position),
+            ...(standingWater ? { standingWater } : {}),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
@@ -1667,6 +1676,7 @@ export class ChunkContext {
             },
             exit: this.exit && { ...offsetPortal(this.exit, origin), from: this.exit.from },
             ...(this.toShore ? { toShore: offsetPortal(this.toShore, origin) } : {}),
+            ...(this.lock ? { lock: { ...this.lock, middle: liftPoint(this.lock.middle, origin, elevation) } } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats

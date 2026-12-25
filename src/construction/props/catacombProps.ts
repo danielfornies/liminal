@@ -1,10 +1,9 @@
-import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawRecumbent, type Repose } from './recumbent';
 import { drawHumanSkull } from './skulls';
 
 /** A candle's flame is the only light a gallery of the dead is given, and most have burned out. */
@@ -210,38 +209,20 @@ export const addFallenSlab = (context: ChunkContext, placement: PropPlacement): 
         context.addBoxCollider({ x0: -width / 2, z0: 0, x1: width / 2, z1: 0.3 });
     });
 
-type EffigyOptions = { effigy: boolean; ajar: boolean };
+/** The lid of a stone coffin: plain, pushed `ajar` over the dark inside, or with somebody carved lying on it. */
+export type CoffinLid = 'plain' | 'ajar' | Repose;
 
 /**
- * A recumbent figure in stone on a tomb's lid, head on a pillow at the −z end, its hands crossed on its chest,
- * a hound or a pair of folded robes at its feet.
+ * A stone coffin on a low plinth under its lid. Its length runs along z, its head to -z.
  */
-const drawEffigy = (mesh: MeshBatcher, top: number, random: SeededRandom): void => {
-    const robe: MaterialKey = 'cryptStone';
-    mesh.roundedBox(robe, [-0.2, top, -0.9], [0.2, top + 0.07, -0.55], 0.02, 1);
-    mesh.ellipsoid(robe, [0, top + 0.13, -0.68], [0.1, 0.1, 0.12], [0, 1, 0], 0, 6);
-    mesh.ellipsoid(robe, [0, top + 0.16, -0.38], [0.2, 0.12, 0.3], [0, 0, 1], 0, 6);
-    mesh.ellipsoid(robe, [0, top + 0.09, 0.28], [0.17, 0.09, 0.62], [0, 0, 1], 0, 6);
-    for (const side of [-1, 1]) {
-        mesh.tube(robe, [side * 0.2, top + 0.14, -0.5], [side * 0.08, top + 0.22, -0.2], 0.04, 5);
-        mesh.ellipsoid(robe, [side * 0.1, top + 0.08, 0.9], [0.07, 0.05, 0.14], [0, 1, 0], 0, 5);
-    }
-    mesh.tube(robe, [-0.08, top + 0.26, -0.22], [0.08, top + 0.26, -0.18], 0.035, 5);
-    if (random.chance(0.5)) mesh.ellipsoid(robe, [0.02, top + 0.12, 1.08], [0.1, 0.1, 0.18], [0, 1, 0], 0, 5);
-};
-
-/**
- * A stone coffin on a low plinth, its lid carved with the figure of the dead, or plain and a little ajar, with
- * the dark of its inside showing. Its length runs along z.
- */
-export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, options: EffigyOptions): void =>
+export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, lid: CoffinLid): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
+        const { mesh } = context;
         const [half, length] = [0.45, 1.2];
         mesh.box('cryptStone', [-half - 0.08, 0, -length - 0.08], [half + 0.08, 0.12, length + 0.08]);
         mesh.roundedBox('cryptStone', [-half, 0.12, -length], [half, 0.72, length], 0.02, 1);
         const top = 0.72;
-        if (options.ajar) {
+        if (lid === 'ajar') {
             mesh.box('inkBlack', [-half + 0.06, top, -length + 0.06], [half - 0.06, top + 0.001, length - 0.06]);
             mesh.orientedBox(
                 'cryptStone',
@@ -258,7 +239,12 @@ export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, 
                 0.02,
                 1,
             );
-            if (options.effigy) drawEffigy(mesh, top + 0.1, random);
+            if (lid !== 'plain')
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0 },
+                    () => drawRecumbent(mesh, 'effigyStone', lid),
+                    top + 0.1,
+                );
             else context.addSurface({ x0: -half, z0: -length, x1: half, z1: length }, top + 0.1, 'table');
         }
         context.withDetail('sarcophagus', () => {
@@ -300,7 +286,7 @@ export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, 
 export const addBoneChandelier = (
     context: ChunkContext,
     [x, z]: Vec2,
-    options: { top: number; drop: number; lit: boolean },
+    options: { top: number; drop: number; lit: boolean; candela?: number },
 ): void => {
     const { mesh, random } = context;
     const y = options.top - options.drop;
@@ -322,7 +308,8 @@ export const addBoneChandelier = (
             0.012,
         );
     }
-    if (options.lit) context.addLight([x, y + 0.5, z], { color: 0xffbb70, candela: 5, behavior: flame });
+    if (options.lit)
+        context.addLight([x, y + 0.5, z], { color: 0xffbb70, candela: options.candela ?? 5, behavior: flame });
 };
 
 /** A pier on a stone foot and under a stone capital, its shaft faced with bones or plain cut stone. */

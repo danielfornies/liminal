@@ -138,6 +138,7 @@ import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
 import { seaDeepArchetypes } from './seaDeep';
 import { seafrontArchetypes } from './seafrontRooms';
+import { seaLockArchetypes } from './seaLocks';
 import { seaRoomArchetypes } from './seaRooms';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
@@ -154,6 +155,7 @@ import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
+import { swampArchetypes } from './swamp';
 import { sweepArchetypes } from './sweeps';
 import { thousandMouthsArchetypes } from './thousandMouths';
 import { tiledWaveArchetypes } from './tiledWave';
@@ -323,6 +325,7 @@ export const archetypes = dressed({
     ...forestWildArchetypes,
     ...openCabinArchetypes,
     ...winterArchetypes,
+    ...swampArchetypes,
     ...winterWildArchetypes,
     ...worksHallArchetypes,
     ...worksDepthArchetypes,
@@ -383,6 +386,7 @@ export const archetypes = dressed({
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
     ...seafrontArchetypes,
+    ...seaLockArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

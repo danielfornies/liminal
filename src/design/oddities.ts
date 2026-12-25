@@ -169,6 +169,7 @@ const homes: Record<ZoneId, Home> = {
     forest: 'land',
     sea: 'land',
     winter: 'land',
+    swamp: 'land',
     works: 'grand',
     gasworks: 'land',
     cemetery: 'land',
@@ -1896,7 +1897,7 @@ const tryOddities = (
 const keptPlain: ReadonlySet<ArchetypeId> = new Set(['exitDoor', 'seaAbyss']);
 
 /** Places whose emptiness is what they are, or whose strangeness is all their own, but at the end of a dead end. */
-const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs']);
+const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs', 'swamp']);
 
 /**
  * Lets something strange into a finished room, now and then: an object from another place, a door to

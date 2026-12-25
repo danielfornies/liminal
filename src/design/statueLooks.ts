@@ -51,6 +51,7 @@ const grieving: readonly FigurePose[] = ['mourning', 'mourning', 'coveringEyes',
 const goingAbout: readonly FigurePose[] = ['standing', 'standing', 'walking', 'walking', 'reaching'];
 const performing: readonly FigurePose[] = ['armsOpen', 'throwing', 'bowing', 'dancingSway', 'dancingTwist', 'reaching'];
 const damned: readonly FigurePose[] = ['writhing', 'screaming', 'clawingUp', 'coveringEyes', 'crouching'];
+const sinking: readonly FigurePose[] = ['clawingUp', 'reaching', 'coveringEyes', 'screaming', 'crouching', 'mourning'];
 const enduring: readonly FigurePose[] = ['standing', 'standing', 'coveringEyes', 'crouching', 'walking', 'mourning'];
 
 /** The people of an ordinary home, as nobody in particular carved them. */
@@ -609,6 +610,15 @@ export const statueLooks = {
         poses: enduring,
         plinths: { plain: 1 },
         settled: 'winterSnow',
+    },
+    // Whoever gave up here, gone pale, and going down.
+    swamp: {
+        stone: ['mireStone', 'mireStone', 'driedMud'],
+        metal: ['verdigris', 'metalRust'],
+        plinth: ['mossStone'],
+        cast: 'mireStone',
+        manners: { worn: 1 },
+        poses: sinking,
     },
 } as const satisfies Record<ZoneId, StatueLook>;
 

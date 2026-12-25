@@ -24,7 +24,7 @@ directory holds the pieces it is made from.
 | `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
-| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`) |
+| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
@@ -73,6 +73,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Say what keeps the weather out.** `context.addRefuge(rect, height, door)` marks the inside of a small shelter in the
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
+- `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
   further off (`world/nearby.ts`). Stand something behind them that carries their look on, and let them throw no shadow.
 - **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it
@@ -532,6 +533,7 @@ Open land of a zone with `form.border` has no walls toward a neighbour under the
 drystone wall and a hedge, low enough to look over. A `flowerbank` is a long round bank of turf, thick with the flower of its field.
 `railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
 their own edges with rock, so between two of them only the collider stands, and the rock runs on.
+`mire` is a bank of mud with roots out of it.
 `corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set
@@ -614,7 +616,8 @@ coaster's track on its timber bents.
   and `addFallenMasonry` strews what fell. A room claims floor bay by bay, so a trail through it becomes a
   breach.
 - The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, loculi banks and arcosolia in relief,
-  sarcophagi, ossuary arches and chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
+  sarcophagi, ossuary arches and chandeliers), `props/buriedProps.ts` (vault lamps, stalls, the robed dead who stand
+  in them) and `props/recumbent.ts` (the stone sleepers on tomb lids), and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
   lych-gate, mausoleums, pews). A catacomb burns at most 11 candles a chunk (`candleBurns`, in
   `design/archetypes/catacombKit.ts`), so its fire lights stay inside the budget.
 - An open grave and a family vault's pit are floor holes: a full-height collider closes each, so the pit floor

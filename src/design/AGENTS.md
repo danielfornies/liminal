@@ -323,6 +323,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **It is the same day on both sides of the doorway.** Near an open place the coast is lit by that place's own sky, sun and
+  haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along
+  too (§ Weather), and so does a garden's evening (§ The hours).
 - **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
   front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
   a walk (`WorldLayout.seafrontRoom`):
@@ -349,13 +352,25 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   `player/wading.ts`). **Never put a wall there.**
 - **A way along the bottom.** A lit door on the bed of the deep comes out on another shore, a dozen rooms off or more, for
   whoever has walked down that far (`WorldLayout.otherShore`). It goes one way.
+- **The way in from the bottom.** Here and there on the bed stands an iron lock with its door open and a lamp over it, in the
+  colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
+  its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
+  door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
+  - The layout settles where a lock lets out when its hatch is first built, and saves it (`save.locks`): beside a room
+    under a roof that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
+    shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
+    round them is decided. A whole walk has up to about five.
+  - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one
+    end alone** (`construction/props/lockProps.ts`).
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
   how far the bed rises or sinks there (`lift`) and its ground (`soil`). Below about 20 m the bed of the deep takes over
   from them all (`deepBed`): pale mud, spines of black rock down the slope, and gullies between. The shores':
   - bars and rip channels off a strand; drowned dunes with ledges of bared rock between them; a forest floor with the
     stream that ran through it; ridges of rubble and the furrows ice ploughed;
   - the streets of a city, with kerbs, cellars and heaps; the broken apron of a sea wall; a resort's terraces and
-    pools; the scour under a pier; the mounds of a graveyard; flows of basalt, split and still hot.
+    pools; the scour under a pier; the mounds of a graveyard; flows of basalt, split and still hot;
+  - flats of mud off a swamp, cut into forking creeks.
   - Shores blend where they meet, by the shore at each chunk's corner (`CoastGround.shores`). Every chunk works the
     floor out alike, so keep it a function of the point alone, and draw nothing.
   - Keep it so it can be walked: `tests/coast.test.ts` goes down every shore a stride at a time.
@@ -389,6 +404,7 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
   none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
   place at another hour the light veils over, and comes back from the west.
+  Whoever leaves it walks out into that same evening: the clock goes on from `heldGoldSecond`.
 - **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
   (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
@@ -416,6 +432,10 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   ruins, swing sets) are levelled into the hill. Near a chunk's border the land cannot level all the way, so
   a bank of earth runs from the ground at the edge of a hole down to what fills it (`addHoleBanks` in
   `construction/shell.ts`).
+- **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
+  Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
+  lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
 - **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
   between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
   chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
@@ -454,7 +474,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
-- ledged plank doors on strap hinges in the caves and the barren winter;
+- ledged plank doors on strap hinges in the caves, the barren winter and the swamps;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs, the cemetery, the
   catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest.
 
@@ -946,6 +966,7 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.
+- **The swamps have only fog.** Any other weather lights their haze and lets their sky go dark over it.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
   metres to see by, and thins in its lulls. The aurora comes on hard clear nights.
 - **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then
@@ -953,6 +974,11 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
   slowly. Walk into a place that cannot have the weather, out of the desert in a dust storm, and it gives way
   after `outOfPlaceSeconds`. Each spell turns the wind's heading a little (`veer`).
+- **The sky is settled before the player steps out under it.** Under a roof, the first open place in reach decides the
+  weather (`WeatherSpells.foresee`), so nothing turns in the doorway.
+- **The sea takes whatever weather comes to it** (`weatherConfig.follows`), even one it would never have itself, holds it a
+  while, and only then turns by its own odds.
+- **A glasshouse has the weather of the gardens outside it** (`weatherConfig.underGlass`).
 - **Under a roof** the weather of the last open place goes on, unseen, but heard in the rain and the thunder.
 
 `world/WeatherSpells.ts` runs it. It is a passing thing: nothing of it is saved, though it draws on the seed,

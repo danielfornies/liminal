@@ -19,6 +19,7 @@ import { outdoorZones } from './outdoors';
 import { sacredZones } from './sacred';
 import { seaZones } from './sea';
 import { storeZones } from './stores';
+import { swampZones } from './swamp';
 import { underworldZones } from './underworld';
 import { wildZones } from './wilds';
 
@@ -34,6 +35,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...storeZones,
     ...wildZones,
     ...northZones,
+    ...swampZones,
     ...fairZones,
     ...homeZones,
     ...sacredZones,

@@ -333,6 +333,8 @@ export const sampleConfig = {
                 calls: { wolf: 4, crow: 2.5, crack: 1.5, iceQuake: 1.5, rockfall: 0.5 },
                 callsPerMinute: 1.1,
             },
+            // Nothing sings here: a crow a long way off, a dead tree giving way, something going under.
+            swamp: { beds: {}, calls: { crow: 1.5, crack: 1.5, splash: 1.5, owl: 0.6 }, callsPerMinute: 0.7 },
             cemetery: {
                 beds: { birds: 1, insects: 0.3 },
                 calls: { crow: 3, owl: 2, bell: 1, dog: 1 },

@@ -12,6 +12,41 @@ We have tidied up under the sky. Some of the ground had been following you.
 - There was a dark stripe down one side of a perfectly nice sky. It was a storm nobody could get to. It has been let go.
 - Some of you crossed all of the clouds and found a door standing by itself with no hall behind it. The hall is there now. It is the same hall.
 
+## 25 December 2026, at the bottom of the sea
+
+Somebody has been building down there. They have left the light on.
+
+- There is an iron room on the sea bed with its door open. Step in and it will shut, and see to the water. Mind the drain. It pulls.
+- When the lamps go out, stay where you are. When they come back, you will be somewhere drier. The lamp on the roof is the colour of where that is.
+- Some doors in hell, the caves, the catacombs and the sewers open on the same room from the other side. Close the door behind you and it will fill. That is what it is for.
+- The beach now keeps the evening you brought with you. The weather there used to have its own ideas, and would change them as you came through the door.
+- The wave has been standing off the shore for so long that people took its top for a line. Look again. It is heaving. It has not moved.
+- A piece of the beach had been left in the doorway of the glasshouse. It has been swept.
+
+## 25 December 2026, in the mud
+
+There is low ground now. Please do not stand still on it.
+
+- The Swamps of Sadness lie beside the darker places: the old woods, the caves, the graves, the edge of the snow. The mud does not stop where they begin.
+- It is thick, and you will walk slowly. The black water between is not as shallow as it looks, and not as deep as you will think.
+- The fog there does not lift. We have stopped asking it.
+- Others came this way before you, with their horses. Some of them are still nearly out.
+- There are posts in rows. Do not count them.
+- One of the hills is asleep.
+- You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
+
+## 25 December 2026, in the catacombs
+
+Somebody has been round with a lamp. It has not made it any less of a catacomb.
+
+- There is always one light on now. You will see it before you see what it is for.
+- One room goes up a good deal further than the hill it is under. There are people in the walls all the way, and most of them have kept a light on. A ladder has been left out. The bed is made. No one is saying whose it is.
+- In another they were never laid down at all. They stand along the walls in their robes and look at the floor. One place is free. One of them is not looking at the floor.
+- The stone people on the tombs have been carved again, by someone who had seen a person. Some of them are under a sheet.
+- The skulls in the walls are no longer all the same skull. We apologise to the skull.
+- In the well of bones they have let the chandelier down the hole. The light comes from under you now. Mind the edge.
+- The candles in the flooded crypt have got away from the walls and are holding a meeting.
+
 ## 25 December 2026, on the night shift
 
 The works have been made more efficient. There is less light and more machine.

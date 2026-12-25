@@ -126,26 +126,24 @@ export class ChunkStreamer {
     }
 
     /**
+     * Somewhere else the player is about to be all at once, whose chunks the workers draw and keep meanwhile: the far end
+     * of a lock. Undefined where the only way on is on foot.
+     */
+    ahead?: ChunkCoordinates;
+
+    /**
      * Queues what came into range, unloads what fell out, asks the workers for what is not drawn, and builds
-     * what is until the budget runs out.
+     * what is until the budget runs out. What lies {@link ahead} comes last.
      */
     update(position: Vec2, budgetMilliseconds: number): void {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
         const radius = worldConfig.loadRadius;
-        this.pending = [];
-        for (let dx = -radius; dx <= radius; dx++) {
-            for (let dz = -radius; dz <= radius; dz++) {
-                const coordinates = { x: center.x + dx, z: center.z + dz };
-                if (Math.hypot(dx, dz) > radius + 0.5 || this.loaded.has(chunkKey(coordinates))) continue;
-                if (!this.layout.isGone(coordinates)) this.pending.push(coordinates);
-            }
-        }
-        this.pending.sort(
-            (a, b) => Math.hypot(a.x - center.x, a.z - center.z) - Math.hypot(b.x - center.x, b.z - center.z),
-        );
-        for (const [key, chunk] of this.loaded) {
-            const away = Math.hypot(chunk.coordinates.x - center.x, chunk.coordinates.z - center.z);
-            if (away > radius + 1.5 || this.layout.isGone(chunk.coordinates)) this.unload(key);
+        const centers = this.ahead ? [center, this.ahead] : [center];
+        const awayFrom = (from: ChunkCoordinates, { x, z }: ChunkCoordinates) => Math.hypot(x - from.x, z - from.z);
+        this.pending = centers.flatMap((each) => this.missingRound(each));
+        for (const [key, { coordinates }] of this.loaded) {
+            const isFar = centers.every((each) => awayFrom(each, coordinates) > radius + 1.5);
+            if (isFar || this.layout.isGone(coordinates)) this.unload(key);
         }
         const inPlace = !Number.isFinite(budgetMilliseconds) || !this.drawers.size;
         const deadline = performance.now() + budgetMilliseconds;
@@ -160,6 +158,20 @@ export class ChunkStreamer {
         for (const key of this.warming.keys()) if (!wanted.has(key)) this.dropWarming(key);
     }
 
+    /** The chunks in range of `center` that are not loaded, nearest first. */
+    private missingRound(center: ChunkCoordinates): ChunkCoordinates[] {
+        const radius = worldConfig.loadRadius;
+        const missing: { coordinates: ChunkCoordinates; away: number }[] = [];
+        for (let dx = -radius; dx <= radius; dx++)
+            for (let dz = -radius; dz <= radius; dz++) {
+                const coordinates = { x: center.x + dx, z: center.z + dz };
+                const away = Math.hypot(dx, dz);
+                if (away > radius + 0.5 || this.loaded.has(chunkKey(coordinates))) continue;
+                if (!this.layout.isGone(coordinates)) missing.push({ coordinates, away });
+            }
+        return missing.sort((a, b) => a.away - b.away).map(({ coordinates }) => coordinates);
+    }
+
     /** The loaded chunk, building it now if needed. */
     ensure(coordinates: ChunkCoordinates): LoadedChunk {
         const key = chunkKey(coordinates);
@@ -169,6 +181,11 @@ export class ChunkStreamer {
             (warming && this.show(key, warming)) ??
             this.load(coordinates, this.held.get(key) ?? this.drawNow(coordinates))
         );
+    }
+
+    /** Whether a chunk and all that would be built at once round someone in it are loaded. */
+    isBuiltRound(center: ChunkCoordinates): boolean {
+        return this.missingRound(center).every(({ x, z }) => Math.hypot(x - center.x, z - center.z) > urgentRadius);
     }
 
     /** The loaded chunk at chunk coordinates, if any. */

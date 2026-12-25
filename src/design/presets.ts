@@ -56,6 +56,7 @@ const everyFamily: Record<FamilyId, number> = {
     art: 1,
     frozen: 1,
     industry: 1,
+    mire: 1,
 };
 
 export const worldPresets = {
@@ -69,8 +70,15 @@ export const worldPresets = {
     longWinter: {
         name: 'Long Winter',
         start: 'frozen',
-        families: { frozen: 1.6, depths: 0.8, land: 0.5 },
+        families: { frozen: 1.6, depths: 0.8, land: 0.5, mire: 0.5 },
         themes: { desert: 0 },
+    },
+    /** The Swamps of Sadness and whatever is as dark beside them: old woods, caves, graves, the edge of the snow, the burning yards. */
+    heavyGround: {
+        name: 'Heavy Ground',
+        start: 'mire',
+        families: { mire: 2.4, depths: 0.6, frozen: 0.6, sacred: 0.4, industry: 0.4 },
+        themes: { desert: 0, skyway: 0 },
     },
     /** Machines that were never told to stop: the works and their burning yards, the megastructure, the sewers and hell under them. */
     ironLung: {
@@ -88,7 +96,7 @@ export const worldPresets = {
     farWeather: {
         name: 'Far Weather',
         start: 'land',
-        families: { land: 1, depths: 1, frozen: 1, overgrown: 1, gardens: 0.6, fairground: 1 },
+        families: { land: 1, depths: 1, frozen: 1, overgrown: 1, gardens: 0.6, fairground: 1, mire: 1 },
     },
     /**
      * The fairs from day into night: a park the birches took back, a fair left at dusk, then one still running

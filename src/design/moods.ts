@@ -86,6 +86,7 @@ export const moodConfig = {
         forest: { solitary: 2, eerie: 2, creepy: 2, serene: 1.5, curious: 1.5, menacing: 1 },
         sea: { melancholy: 3, solitary: 2.5, dreamy: 2, eerie: 2, lonely: 1.5, serene: 1.5, menacing: 1 },
         winter: { solitary: 3, melancholy: 2, eerie: 1.8, lonely: 1.5, menacing: 1.5, serene: 1.2, dreamy: 0.8 },
+        swamp: { melancholy: 4, eerie: 2.5, lonely: 2.5, solitary: 2, creepy: 1.5, menacing: 1 },
         works: { menacing: 4, eerie: 2, creepy: 1.5, curious: 1.5, solitary: 0.8 },
         gasworks: { menacing: 3.5, solitary: 2, eerie: 2, melancholy: 1.5, lonely: 1 },
         cemetery: { melancholy: 3, eerie: 2.5, solitary: 2, creepy: 2, serene: 1, menacing: 0.8 },
@@ -314,6 +315,7 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'columbarium',
             'labyrinthFloor',
             'kiteMeadow',
             'hangingZiggurat',
@@ -409,6 +411,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'columbarium',
             'breakRoom',
             'meetingPods',
             'conference',
@@ -458,6 +461,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'standingDead',
             'boneTree',
             'lateSupper',
             'greatFanShaft',

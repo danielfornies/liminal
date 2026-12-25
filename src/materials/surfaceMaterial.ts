@@ -143,7 +143,8 @@ type WaterOver = { drowned: Node<'float'>; daylight: Node<'vec3'> };
 
 const waterOver = (shared: SharedUniforms): WaterOver => {
     const drowned = seaDepthAt(shared, positionWorld).toVar();
-    return { drowned, daylight: daylightLeft(drowned).toVar() };
+    // Shut in a lock, no day comes in however little water is left overhead.
+    return { drowned, daylight: daylightLeft(drowned).mul(shared.u_seaOutward.w.oneMinus()).toVar() };
 };
 
 class SurfaceLightingModel extends PhysicalLightingModel {

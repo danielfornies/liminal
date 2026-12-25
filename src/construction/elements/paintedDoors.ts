@@ -79,7 +79,7 @@ export const addPaintedDoor = (
 };
 
 /** How a prop's own door hangs: how far open it was left, in radians, and how far it goes, if further than that. */
-export type PropDoorLook = Pick<Door, 'style' | 'manner'> & { stands: number; widest?: number };
+export type PropDoorLook = Pick<Door, 'style' | 'manner' | 'sealed'> & { stands: number; widest?: number };
 
 /**
  * A door that is part of a prop, as a stall's, a hut's or a gate's is, which opens and shuts like any other: `draw` draws

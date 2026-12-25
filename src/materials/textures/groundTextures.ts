@@ -71,6 +71,41 @@ export const photoGroundTexture = ({
 };
 
 /**
+ * Thick wet mud from a photograph of it, toned to `color`: churned into folds and lumps that glisten, with slurry
+ * standing dark and smooth in the hollows between them. `slurry` is about the share of it that lies under that.
+ */
+export const wetMudTexture = ({
+    seed,
+    color,
+    meters,
+    slurry,
+    size = 1024,
+}: GroundOptions & { meters: Vec2; slurry: number }) => {
+    const noise = new PeriodicNoise(seed);
+    const canvas = new TexelCanvas(size);
+    const mud = scatteredPhoto({ seed, meters, photo: 'mud', patch: 1.2, canvas });
+    return canvas
+        .paint((texel, { u, v }) => {
+            // Folds where it was dragged and closed over again, bent by a slower noise so none runs straight.
+            const bend = (noise.fractal(u, v, 3, 3) - 0.5) * 0.35;
+            const fold = 1 - Math.abs(noise.fractal(u + bend, v - bend, 9, 3) - 0.5) * 2;
+            const lump = noise.fractal(u, v, 5, 4);
+            const height = lump * 0.7 + fold ** 3 * 0.3;
+            const level = 0.36 + slurry * 0.32;
+            const drowned = 1 - smoothstep(level - 0.015, level + 0.02, height);
+            const damp = 1 - smoothstep(level, level + 0.16, height);
+            paintPhoto(texel, mud.photo, mud.at(u, v), { color, roughness: 0.33, contrast: 1 });
+            const shade = (0.78 + height * 0.42) * (1 - damp * 0.24) * (1 - drowned * 0.32);
+            texel.color = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
+            texel.roughness = Math.max(0.05, (texel.roughness - damp * 0.16) * (1 - drowned) + drowned * 0.05);
+            texel.tilt[0] *= 1 - drowned;
+            texel.tilt[1] *= 1 - drowned;
+            texel.relief = Math.max(height, level) * 9;
+        })
+        .toTextureSet(1);
+};
+
+/**
  * Sand the sea has combed: crooked ripples `crests` to a repeat, running into and out of one another, steep on one
  * side, with coarse dark grit lying between them. `size` is in texels.
  */

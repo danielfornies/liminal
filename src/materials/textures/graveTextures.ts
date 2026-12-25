@@ -8,59 +8,100 @@ type Options = { seed: number; color: Rgb; size?: number };
 
 const gap: Rgb = [0.07, 0.05, 0.035];
 
+/** What a point of a stacked wall shows: how far it stands out, and how much light it takes, 0 in a socket or a gap. */
+type Relief = { height: number; lit: number; id: number };
+
+const nothing: Relief = { height: 0, lit: 0, id: 0 };
+
 /**
- * Bones stacked as an ossuary stacks them: courses of long bones laid with their knuckled ends out, and
- * between them a course of skulls, eye sockets black, the gaps behind them darker still. Each knob and
- * skull is a little browner or paler than the next.
+ * A skull facing out at `[x, y]` from its middle, in halves of its breadth, y up: a dome, sockets under a brow, a nose and a
+ * row of teeth. One in seven is turned to the wall and shows only the back of its head.
+ */
+const skullRelief = (x: number, y: number, id: number, isTurned: boolean): Relief => {
+    const dome = Math.hypot(x * 0.98, (y - 0.16) * 1.02);
+    const jawHalf = 0.5 + (y + 0.95) * 0.16;
+    const onJaw = y < -0.2 && y > -0.95 && Math.abs(x) < jawHalf;
+    if (dome > 0.86 && !(onJaw && !isTurned)) return nothing;
+
+    const bulge = Math.sqrt(Math.max(0, 1 - Math.min(1, dome) ** 2));
+    const height = Math.max(bulge * 0.85, onJaw ? 0.42 - Math.abs(x) * 0.3 : 0) + 0.12;
+    if (isTurned) return { height, lit: 0.42 + bulge * 0.55, id };
+
+    const across = Math.abs(x);
+    // Sockets droop outwards, and the brow over them throws them into the dark.
+    const socket = Math.hypot((across - 0.36) / 0.235, (y + 0.1 + (across - 0.36) * 0.35) / 0.225);
+    const nose = y < -0.24 && y > -0.52 && across < 0.02 + (-0.24 - y) * 0.34;
+    if (socket < 0.86 || nose) return { height: 0.03, lit: 0, id };
+
+    const rim = smoothstep(0.86, 1.25, socket);
+    const tooth = y < -0.62 && y > -0.88 && across < 0.4;
+    const between = tooth && (Math.abs(((across * 9) % 1) - 0.5) > 0.36 || Math.abs(y + 0.75) < 0.025);
+    return {
+        height: height * (0.75 + rim * 0.25),
+        lit: between ? 0.12 : (0.42 + bulge * 0.58) * (0.62 + rim * 0.38),
+        id,
+    };
+};
+
+/** The knuckled end of a long bone, two knobs side by side with a cleft between, at `[x, y]` from its middle. */
+const knuckleRelief = (x: number, y: number, id: number): Relief => {
+    const knob = Math.hypot((Math.abs(x) - 0.4) / 0.52, y / 0.78);
+    if (knob > 1) return nothing;
+
+    const bulge = Math.sqrt(1 - knob * knob);
+    return { height: bulge * 0.6 + 0.05, lit: 0.34 + bulge * 0.6, id };
+};
+
+/**
+ * Bones stacked as an ossuary stacks them: a course of skulls shoulder to shoulder, and between it and the next two courses of
+ * long bones laid with their knuckled ends out. No two are of a size, a shade or quite upright, and some look away.
  */
 export const boneStackTexture = ({ seed, color, size = 512 }: Options) => {
     const noise = new PeriodicNoise(seed);
-    const rows = 8;
-    const knobs = 8;
-    const skulls = 8;
-    const stain: Rgb = [0.45, 0.33, 0.2];
+    const [courses, skulls, knuckles] = [4, 8, 14];
+    const skullShare = 0.56;
+    const stain: Rgb = [0.42, 0.29, 0.16];
+    const wrap = (index: number, count: number) => ((index % count) + count) % count;
+    const skullsAt = (cell: number, course: number, up: number): Relief => {
+        let best = nothing;
+        for (let column = Math.floor(cell) - 1; column <= Math.floor(cell) + 1; column++) {
+            const own = (salt: number) => hashUnit(seed, wrap(column, skulls), course, salt);
+            const scale = 0.94 + own(1) * 0.2;
+            const [x, y] = [
+                ((cell - column - 0.5 - (own(2) - 0.5) * 0.16) * 2) / scale,
+                (up * 2 - 1 - (own(3) - 0.5) * 0.14) / scale,
+            ];
+            const tilt = (own(4) - 0.5) * 0.5;
+            const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+            const found = skullRelief(x * cos + y * sin, y * cos - x * sin, own(5), own(6) < 0.14);
+            if (found.height > best.height) best = found;
+        }
+        return best;
+    };
+    const knucklesAt = (cell: number, course: number, up: number): Relief => {
+        const row = up < 0.5 ? 0 : 1;
+        const shifted = cell + row * 0.5;
+        const column = Math.floor(shifted);
+        const own = (salt: number) => hashUnit(seed, wrap(column, knuckles), course * 2 + row, salt + 20);
+        if (own(1) < 0.05) return nothing;
+
+        const scale = 0.84 + own(2) * 0.22;
+        const [x, y] = [((shifted - column) * 2 - 1) / scale, (((up * 2) % 1) * 2 - 1 - (own(3) - 0.5) * 0.2) / scale];
+        const tilt = (own(4) - 0.5) * 1.4;
+        return knuckleRelief(x * Math.cos(tilt) + y * Math.sin(tilt), y * Math.cos(tilt) - x * Math.sin(tilt), own(5));
+    };
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
-            const row = Math.floor(v * rows);
-            const skullRow = row % 2 === 1;
-            const columns = skullRow ? skulls : knobs;
-            const cell = u * columns;
-            const column = Math.floor(cell);
-            const [localX, localY] = [(cell - column) * 2 - 1, (v * rows - row) * 2 - 1];
-            const id = hashUnit(seed, column, row);
-            const tone = mixRgb(color, stain, id * 0.55 + noise.fractal(u, v, 6, 3) * 0.3);
-            let shade = gap;
-            let lit = 0;
-            let height = 0;
-            if (skullRow) {
-                const crown = Math.hypot(localX * 0.9, (localY - 0.1) * 1.05);
-                const jaw = Math.abs(localX) < 0.42 && localY > 0.35 && localY < 0.82;
-                if (crown < 0.86 || jaw) {
-                    height = Math.max(0, 1 - crown) * 0.8 + 0.2;
-                    const eyes = [-0.36, 0.36].some((eye) => Math.hypot(localX - eye, localY - 0.12) < 0.2);
-                    const nose = Math.abs(localX) < 0.07 && localY > 0.34 && localY < 0.52;
-                    const teeth = jaw && localY > 0.6 && Math.sin(localX * 34) > 0.2;
-                    lit = eyes || nose ? 0 : teeth ? 0.55 : 0.6 + height * 0.5;
-                    if (eyes || nose) height = 0;
-                    shade = mixRgb(gap, tone, lit);
-                }
-            } else {
-                // Two knuckled ends side by side in each cell.
-                const [pairX, pairY] = [localX - Math.sign(localX || 1) * 0.5, localY];
-                const knob = Math.hypot(pairX, pairY);
-                if (knob < 0.46) {
-                    height = 1 - knob * 2;
-                    const ring = smoothstep(0.25, 0.42, knob);
-                    lit = 0.5 + height * 0.55 - ring * 0.22;
-                    shade = mixRgb(gap, tone, lit);
-                }
-            }
-            writeRgb(
-                texel.color,
-                shade,
-                0.9 + (hashUnit(seed, Math.floor(u * size), Math.floor(v * size)) - 0.5) * 0.08,
-            );
-            texel.relief = height * 0.9 + noise.sample(u, v, 64) * 0.08;
+            const course = Math.floor(v * courses);
+            const up = v * courses - course;
+            const { height, lit, id } =
+                up < skullShare
+                    ? skullsAt(u * skulls, course, up / skullShare)
+                    : knucklesAt(u * knuckles, course, (up - skullShare) / (1 - skullShare));
+            const age = id * 0.6 + noise.fractal(u, v, 6, 3) * 0.35;
+            const grain = 0.9 + (hashUnit(seed, Math.floor(u * size), Math.floor(v * size)) - 0.5) * 0.08;
+            writeRgb(texel.color, mixRgb(gap, mixRgb(color, stain, age), lit), grain);
+            texel.relief = height * 0.9 + noise.sample(u, v, 64) * 0.06;
             texel.roughness = lit > 0 ? 0.7 : 0.95;
         })
         .toTextureSet(3);

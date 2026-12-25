@@ -13,7 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
-| `soundBeds.ts`, `water.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
@@ -42,6 +42,8 @@ evenly in both ears (`heard` in `bedVoices`):
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and something groaning a long way down.
+In a lock at the bottom of the sea the bolts go home, a pump hums, and the water pours in or runs out, until the drain sucks at
+the last of it (`lockSound.ts`).
 In the deep, iron settles somewhere and something clicks, faster and faster, and stops (`deepVoices.ts`). At the lip down
 there the sound itself gives out (`leftOfSound`).
 
@@ -288,7 +290,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | Part | What it is | Where it belongs |
 | --- | --- | --- |
 | `drone` | One low note held, then a few sparse ones, the last sliding down | The night pools, caves, the sauna, the cathedral |
-| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest |
+| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest, the swamps |
 | `falling` | A sudden step up, then notes that slide down and hang there | Catacombs, sewers, alleys, hell, the works |
 | `turning` | The bass itself drops away and moves from chord to chord | The megastructure, the megablocks, the canyon |
 
@@ -298,7 +300,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | --- | --- | --- |
 | `ascent-climb` | A low note held while the air above it slowly opens | The clouds, the canyon, the winter, the fields |
 | `ascent-plateau` | One deep chord, hardly moving | The clouds, heaven, the amber halls |
-| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the sea, the abandoned park |
+| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the swamps, the sea, the abandoned park |
 | `staring-at-the-world-haze` | A warm drone coming up under a thin high one | The spa, the bedroom, the night pools |
 | `staring-at-the-world-rocking` | The bass rocks slowly between two notes, always as loud | Heaven, the meadows, the hills |
 | `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the botanical gardens |

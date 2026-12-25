@@ -110,6 +110,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     in two files, each with something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
   - One stretch of it has one thing showing through the snow (`windfall`, `throughSnow`): rocks, trunks a storm laid all
     one way, dead grass, or nothing. `bootPrints` leaves a line of steps along a trail.
+- **The Swamps of Sadness** (`swamp.ts`, props in `swampProps.ts` and `swampWays.ts`, family `mire`, a pocket of most
+  dark families): thick wet mud and standing water from one side to the other, in a cold fog that never lifts. The
+  ground is the swamp in every room of it (`design/mire.ts`), so **never call `context.flatten` on it**. Each room adds
+  one thing and nothing else, and all that is here is going under.
+  - Open mire with a dead tree or two; a wood that drowned standing; one tree so old that its roots stand over the way.
+  - A herd that was crossing in single file, the last of it rearing and only a muzzle left of the first; someone still
+    hauling on the rope of a horse that stopped; a crowd half under, all of them turned to the one tree that stands.
+  - A causeway of planks gone down in the mud; rows of posts, one for each of those it took; a tortoise as big as a hill.
+  - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
+    `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
   the forest, a stone `bothy` in the fields and an `adobeRoom` in the desert (`openCabins.ts`).
   - One that is `kept` or `empty` has a real door to open and shut, and is a refuge: the haze, the wind and the
@@ -558,11 +568,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     sealed with a slab, some open on bones. Cubicula, square chambers of three metres, open off them with no
     door, arcosolia round their walls (`addArcosolium`) or a tomb along one. A branch ends in a cubiculum or
     a bricked-up niche. A maze of galleries is the same with the walls brushing both shoulders.
-  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A hall of effigies holds
-    stone coffins in rows under groin vaults on squat piers, one lid pushed ajar, and mourners in stone at the
-    walls.
-  - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
-    in skulls, its stair winding down to the galleries below.
+  - **There is always a light to make for.** A stretch of galleries keeps one lamp burning where they meet, or one by each tomb
+    (`addVaultLamp`); every hall is lit from one place, and candles on ledges only help.
+  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A well of bones is a shaft walled
+    in skulls, the same chandelier let down into its mouth so the light comes up out of the floor, its stair winding
+    down to the galleries below. A flooded crypt lies under black
+    water but for a deck along the walls, two rows of piers in it and candles adrift.
+  - A hall of effigies holds stone coffins in ranks under groin vaults on squat piers, everybody carved lying as that stretch
+    buried people (`drawRecumbent`: praying, hands crossed, or under a sheet), one lid pushed aside and a light in it.
+  - Two halls have their walls full of people (`catacombWalls.ts`). The tower of the dead goes up 25 m, niche over niche, a small
+    lamp in every fourth, its floor bare but for a ladder to a niche made up as a bed. In the corridor of the dead they stand in
+    two rows of stalls in robes, heads bowed; one stall is empty, and one of them is looking up.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
   bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
   - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is
@@ -783,6 +799,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).
+  - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore, comes out in a pump room of
+    a place under a roof (`lockRoom`, laid only by the layout). See `design/AGENTS.md` § The sea.
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water
