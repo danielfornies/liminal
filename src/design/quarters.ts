@@ -4,6 +4,8 @@ import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 import { moodedOdds, wingCellOf } from './moods';
+import type { EdgeOdds } from './worldConfig';
+import { zones } from './zones';
 
 type RoomOdds = Partial<Record<ArchetypeId, number>>;
 
@@ -40,7 +42,6 @@ export const quarterConfig = {
         meadow: [
             ['flowerHill', 'sunflowers', 'giantFlowers'],
             ['flowerHill', 'gardenTemple', 'whiteArches'],
-            ['poppyWalls', 'flowerHill'],
         ],
         cemetery: [
             ['graveRows', 'familyPlots', 'openGrave', 'lychGate'],
@@ -146,7 +147,22 @@ export const quarterConfig = {
             ['scorchedSqueeze', 'hotSqueeze', 'hellWarren', 'firePits'],
         ],
     },
+    /**
+     * How the edges of a zone change at the border between two wings: a zone under the sky that is walled in keeps its
+     * walls for there, with gates in them, and indoors a door leads from one quarter to the next, where the rooms within
+     * one run on into each other.
+     */
+    borders: {
+        walled: {
+            cemetery: { door: 0.3, wide: 0.3, wall: 0.4 },
+            backyards: { door: 0.15, wide: 0.45, wall: 0.4 },
+            gasworks: { open: 0.15, wide: 0.5, wall: 0.35 },
+            ghostPark: { open: 0.3, wide: 0.45, wall: 0.25 },
+        },
+        indoors: { open: 0.15, wide: 0.6, door: 2, wall: 1.2 },
+    },
 } as const satisfies {
+    borders: { walled: Partial<Record<ZoneId, EdgeOdds>>; indoors: EdgeOdds };
     beyond: number;
     sights: { atHeart: number; elsewhere: number; apart: number };
     zones: Partial<Record<ZoneId, readonly (readonly ArchetypeId[])[]>>;
@@ -161,6 +177,7 @@ export const greatSights = [
     'cornPicture',
     'doorRing',
     'kiteMeadow',
+    'poppyWalls',
     'balloonField',
     'rainbowFoot',
     'veiledProcession',
@@ -283,4 +300,14 @@ export const quarterOdds = (
             typedEntries(kept).map(([id]) => id),
         ) - (kept[sight] ?? 0);
     return { ...kept, [sight]: others > 0 ? (others * share.atHeart) / (1 - share.atHeart) : 1 };
+};
+
+/** The odds of an edge between two chunks of `zone`, by whether they lie in one wing: `odds`, its zone's own, elsewhere. */
+export const quarterEdgeOdds = (zone: ZoneId, odds: EdgeOdds, isWithin: boolean): EdgeOdds => {
+    const { walled, indoors } = quarterConfig.borders;
+    const fence = (walled as Partial<Record<ZoneId, EdgeOdds>>)[zone];
+    if (fence) return isWithin ? { open: odds.open, wide: odds.wide } : fence;
+    if (isWithin || zones[zone].enclosure === 'outdoor' || !(zone in quarterConfig.zones)) return odds;
+
+    return Object.fromEntries(typedEntries(odds).map(([kind, weight = 0]) => [kind, weight * indoors[kind]]));
 };

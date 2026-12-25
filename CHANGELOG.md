@@ -2,7 +2,7 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 25 December 2026, 01:05
+## 25 December 2026, 01:40
 
 Nine more places, and less lying about in all of them.
 
@@ -19,9 +19,13 @@ Nine more places, and less lying about in all of them.
 - Places keep together now. A stretch of the empty lots is all allotments, or all pylons, or the estate they never
   finished pulling down, and round a corner it is another part of the place. It is the same in the gallery, the offices,
   the woods and most other places.
+- In the flower hills there is a white house with no roof, and rooms inside its rooms. The poppies have come in.
 - The great sights stand further apart, one to a stretch, with the rest of the place laid round them.
+- A hedge in the graveyard goes somewhere now: round a part of it, with a gate in it. Garden walls and works fences too.
 - The back gardens and the corn lie on wide level shelves, so there are far fewer steps between them.
 - Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
+
+
 
 
 

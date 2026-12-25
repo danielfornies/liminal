@@ -364,8 +364,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
   - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
-  - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path
-    where that is the way on.
+  - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
+    Its doorways stand in line, or each room is entered from another side. Green arrows on its whole walls point along
+    them where that is the way on.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
