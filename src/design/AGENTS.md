@@ -984,7 +984,7 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   land and passes overhead before the first of the rain (`frontKinds`).
   Under it everything hushes (`fronts.hush`): the wind drops, the trees and the grass stand still and the birds stop. Then
   the first gust strikes, harder than the storm behind it.
-- **Squalls.** Rain, snow and blown sand come in sheets, harder in each wall of haze and easing between two, so the player
+- **Squalls.** Rain, snow and blown sand come in sheets, in full in each wall of haze and easing between two, so the player
   sees a grey wall cross the land and then it pours.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
   metres to see by, and thins in its lulls. The aurora comes on hard clear nights.
