@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addWaterSheet } from '../../construction/elements/fallingWater';
-import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
+import type { RaisedOpening } from '../../construction/elements/levels';
 import { addBulb } from '../../construction/elements/lighting';
 import { addEdgeGuard } from '../../construction/elements/organic';
 import { addGrating } from '../../construction/props/sprawlProps';
@@ -8,9 +8,9 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { solidForms, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { roofWithBarrel } from './grandKit';
-import { buildStairHall, raisedCeiling, raisedOpeningWithin } from './levels';
+import { raisedCeiling } from './levels';
 import { axisFrame } from './recipes';
-import { buildFlight, type FlightGround, flightReach, headDepth, layFlight, layGreatSteps } from './straightFlight';
+import { buildFlight, type FlightGround, headDepth, layGreatSteps, layOnlyFlight } from './straightFlight';
 
 /** How wide the flight may be, the widest first, and half the width of the water down its middle. */
 const flightWidths = [8.4, 7.2, 6.2] as const;
@@ -62,16 +62,13 @@ export const flightSewer: Archetype = {
     zone: 'sewer',
     label: 'Flight sewer',
     weight: 0,
-    connector: 2.6,
+    connector: 1.6,
     takesStairs: false,
     build: (context) => {
-        const opening = raisedOpeningWithin(context, flightReach);
-        const isOnly = raisedOpenings(context).length === 1;
-        const ground = opening && isOnly ? layFlight(context, opening, flightWidths) : undefined;
-        if (!opening || !ground) {
-            buildStairHall(context);
-            return;
-        }
+        const flight = layOnlyFlight(context, flightWidths);
+        if (!flight) return;
+
+        const { opening, ground } = flight;
         const { frame, middle, run } = ground;
         const spring = Math.max(opening.level + 2.4, raisedCeiling(context, 2.6));
         const axis = opening.side === 'n' || opening.side === 's' ? 'z' : 'x';

@@ -35,6 +35,7 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
 import { wingRandom } from '../moods';
+import { keyboardSteps } from './arcadeSteps';
 import type { Archetype } from './archetype';
 import { alikeInWing, innerRect, lowerCeiling, placeBeastIn } from './cityRecipes';
 import { alongRoomWall, backWallOf, freeInRoom, placeHall, roomShape, roomSides } from './planRecipes';
@@ -847,6 +848,7 @@ const gamesAnnex: Archetype = {
 };
 
 export const arcadeArchetypes = {
+    keyboardSteps,
     gameHall,
     neonPassage,
     boothHall,

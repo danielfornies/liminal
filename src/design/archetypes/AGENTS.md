@@ -1362,6 +1362,11 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       height, or too many others to reach, it is a stair hall;
     - the sewer's **flight sewer** (`sewerFlight.ts`): one broad stair up a brick tunnel the height of two, the water coming down the
       middle of it by steps of its own;
+    - one flight with one idea to each zone, where a single doorway stands a storey up, and the stair hall anywhere else
+      (`layOnlyFlight`): the poolrooms' **steps out of the water** (`poolSteps.ts`), the sauna's **benches for a hundred**
+      (`saunaSteps.ts`), the furniture store's **steps of beds** (`storeSteps.ts`), the arcade's **keyboard**
+      (`arcadeSteps.ts`) and the club's **red frames** (`clubSteps.ts`). A new one takes its idea from its zone, and
+      nothing else stands in the room;
     - the school's **sitting steps** (`sittingSteps` in `schoolStairs.ts`): one broad flight, more than half of it oak tiers as tall as
       a seat, a cushion in every place, for the whole school to be told something;
     - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a

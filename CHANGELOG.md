@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, one flight up
+
+- The way up in the arcade is now a keyboard. It is lit, and it does not play. Several people have tried hopping.
+- The club has put up nine red frames over its stairs. The dark goes up them first. Follow it.
+- The furniture store keeps some of its beds on the stairs, one to a step, all made. None of them is the comfortable one.
+- One sauna now seats a hundred. There is still only the one stove, and everybody is looking at it.
+- In the tiled pools some stairs begin under the water. The swimming pool with the door in it has agreed to appear less.
+
 ## 25 December 2026, on the school steps
 
 - Some schools have stairs meant for sitting on. There is a cushion for everybody.

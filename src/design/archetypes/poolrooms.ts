@@ -26,6 +26,7 @@ import type { Archetype } from './archetype';
 import { addCubicleRow, addPaceClockOn, addRaceFittings, furnishPoolside, municipalSides } from './bathRecipes';
 import { dreamPlaceArchetypes } from './dreamPlaces';
 import { addLightPanel, addPillar, dreamFinishOf } from './dreamRecipes';
+import { waterSteps } from './poolSteps';
 import { axisFrame, isSolidAt, nudged, preferredAxis, randomTurns } from './recipes';
 
 /**
@@ -386,6 +387,7 @@ const tiledQuarters: Archetype = {
 };
 
 export const poolroomArchetypes = {
+    waterSteps,
     wadingHall,
     skyBasin,
     slideHall,

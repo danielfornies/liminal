@@ -56,6 +56,7 @@ import {
     solidSides,
     twinsIn,
 } from './recipes';
+import { bedSteps } from './storeSteps';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead: 0.18 } });
@@ -781,6 +782,7 @@ const checkouts: Archetype = {
 };
 
 export const furnitureStoreArchetypes = {
+    bedSteps,
     ...furnitureStoreHallArchetypes,
     showroomPath,
     warehouse,

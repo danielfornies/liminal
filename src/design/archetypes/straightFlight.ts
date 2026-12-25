@@ -9,6 +9,7 @@ import { rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
 import { type StairLook, stairOf } from '../stairLooks';
+import { buildStairHall, raisedOpeningWithin } from './levels';
 
 /**
  * One flight straight from the floor to a platform before a doorway a storey up: the stair a temple, a steep lane and a
@@ -102,6 +103,22 @@ export const layFlight = (
 
 export type FlightGround = NonNullable<ReturnType<typeof layFlight>>;
 
+/**
+ * The doorway and the ground of the one flight a room is built round, where a single doorway stands within its reach.
+ * Anywhere else it builds the zone's stair hall in the room's place, and returns nothing.
+ */
+export const layOnlyFlight = (
+    context: ChunkContext,
+    widths: readonly number[],
+): { opening: RaisedOpening; ground: FlightGround } | undefined => {
+    const opening = raisedOpeningWithin(context, flightReach);
+    const ground = opening && raisedOpenings(context).length === 1 ? layFlight(context, opening, widths) : undefined;
+    if (opening && ground) return { opening, ground };
+
+    buildStairHall(context);
+    return undefined;
+};
+
 /** Builds the flight on its `ground`, and the platform at its head, all of `stone`, guarded as the stair's `look` has it. */
 export const buildFlight = (
     context: ChunkContext,
@@ -136,6 +153,19 @@ export const buildFlight = (
 
 /** How far a great step stands out from the flight beneath it, so no two faces lie at one depth. */
 const proud = 0.015;
+
+/** The steps of the flight, from the foot up: the top of each, and how far from the doorway's wall its front and back are. */
+export const stepsOf = (
+    { level }: RaisedOpening,
+    { run }: FlightGround,
+): { top: number; front: number; back: number }[] => {
+    const count = Math.round(run / flightTread);
+    return Array.from({ length: count }, (_, step) => ({
+        top: (level * (step + 1)) / count,
+        front: headDepth + run - step * flightTread,
+        back: headDepth + run - (step + 1) * flightTread,
+    }));
+};
 
 /**
  * Steps as tall as a seat laid over the flight, from `across[0]` to `across[1]` along its wall, `count` of them, each as

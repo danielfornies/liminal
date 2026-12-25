@@ -501,12 +501,16 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     amberHalls: grandFlight,
     celestial: grandFlight,
     gallery: grandFlight,
-    poolrooms: grandFlight,
+    poolrooms: { stairHall: 0.8, ...grandFlight },
     nightPools: grandFlight,
     sewer: { stairHall: 0.8, spiralHall: 0.8 },
     alley: { terraces: 1 },
     street: { stepLane: 1.6 },
     megablock: { stepLane: 1.8 },
+    sauna: { stairHall: 1, spiralHall: 0.8 },
+    furnitureStore: { stairHall: 1, spiralHall: 0.8 },
+    arcade: { stairHall: 1, spiralHall: 0.8 },
+    club: { stairHall: 1, spiralHall: 0.8 },
 };
 
 /**
