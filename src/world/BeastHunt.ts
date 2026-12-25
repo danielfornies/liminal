@@ -1,5 +1,6 @@
 import {
     advanceHunt,
+    type BeastCry,
     beastOf,
     beasts,
     eyesOf,
@@ -59,6 +60,8 @@ export type BeastHooks = {
     tread: (kind: Beast, at: Vec3, weight: number) => void;
     /** What it drags after it scraping over the ground. */
     scrape: (kind: Beast, at: Vec3) => void;
+    /** What it cries as its hunt takes a turn. */
+    cry: (kind: Beast, at: Vec3, cry: BeastCry) => void;
     /** It has the player: its snarl, broken off after `seconds`. */
     maul: (kind: Beast, at: Vec3, seconds: number) => void;
     /** Looks for the way on foot from it to the player, round everything and through shut doors. */
@@ -138,12 +141,20 @@ type Hunter = BeastStanding & {
     /** Of one that finds its own way: the seconds since it last looked, and the look under way, with where the player has walked since. */
     soughtFor: number;
     seeking?: { finder: Pick<WayFinder, 'advance'>; since: Vec3[] };
+    /** Of one whose motor catches: the seconds until it does, below 0 while it is thrown forward. */
+    catchesIn: number;
     /** What hangs over it and its way just ahead. */
     roof: Roof;
     /** Where its hindquarters end over the ground, trailing after the rest of it. */
     trailing?: Vec2;
     /** The door it strikes at, for how long, and how many times it has. */
     door?: { key: string; seconds: number; blows: number };
+};
+
+/** Seconds until the motor of one of `kind` catches again. */
+const untilItCatches = (kind: Beast): number => {
+    const { catches } = beasts[kind];
+    return catches ? lerp(...catches.every, Math.random()) : 0;
 };
 
 /** A beast of `kind` at `feet`, about to set out for the player at `to`. */
@@ -162,6 +173,7 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     eagerness: 1,
     blocks: false,
     soughtFor: 0,
+    catchesIn: untilItCatches(kind),
     roof: 'high',
 });
 
@@ -332,6 +344,7 @@ export class BeastHunt {
         this.follow(beast, feet, deltaSeconds);
         if (pace) this.seek(beast, feet, deltaSeconds);
         const before = beast.hunt;
+        const thrown = this.thrownForward(beast, deltaSeconds);
         beast.hunt = advanceHunt(before, {
             deltaSeconds,
             distance: beast.distance,
@@ -341,7 +354,8 @@ export class BeastHunt {
             barred: beast.barred,
             reaches: beast.direct && Math.abs(beast.feet[1] - feet[1]) < sameFloor,
             eagerness: beast.eagerness,
-            pace: pace && lerp(pace, crawls?.pace ?? pace, beast.pose.low) * beast.eagerness,
+            pace: pace && (thrown?.pace ?? lerp(pace, crawls?.pace ?? pace, beast.pose.low) * beast.eagerness),
+            gathers: thrown?.gathers,
             lasts: wrecked?.lasts,
         });
         this.enact(beast, before, player, offCentre !== undefined);
@@ -387,11 +401,26 @@ export class BeastHunt {
         figure.pose(beast, beast.pose, eyesOf(hunt), isSeen);
     }
 
+    /** How it is thrown forward while its motor catches, if it does now. */
+    private thrownForward(beast: Hunter, deltaSeconds: number): { pace: number; gathers: number } | undefined {
+        const { catches } = beasts[beast.kind];
+        if (!catches || beast.hunt.state !== 'hunting') return undefined;
+
+        const before = beast.catchesIn;
+        beast.catchesIn -= deltaSeconds;
+        if (before > 0 && beast.catchesIn <= 0) this.hooks.cry(beast.kind, beast.feet, 'catches');
+        if (beast.catchesIn > 0) return undefined;
+        if (beast.catchesIn < -catches.seconds) beast.catchesIn = untilItCatches(beast.kind);
+        return catches;
+    }
+
     /** Gets it up from where it lay, `share` more of the way, its head turning to the player as it comes up. */
     private getUp(beast: Hunter, { feet }: Hunted, share: number, isSeen: boolean): void {
         const { pose } = beast;
-        const { figure, growl, tread } = this.hooks;
+        const { figure, growl, tread, cry } = this.hooks;
         const low = Math.max(0, pose.low - share);
+        if (pose.low === 1) cry(beast.kind, beast.feet, 'rouses');
+        if (low === 0) cry(beast.kind, beast.feet, 'stands');
         const towards = turnTo(beast.turn, Math.atan2(feet[0] - beast.feet[0], feet[2] - beast.feet[2]));
         beast.pose = { ...pose, low, headYaw: clamp(towards, -0.55, 0.55) * smoothFraction(1 - low) };
         // Its knee comes down under it, and then its foot.
@@ -412,6 +441,7 @@ export class BeastHunt {
         const { low } = beast.pose;
         if (!wrecked || low >= 1) return;
 
+        if (low === 0) this.hooks.cry(beast.kind, beast.feet, 'falls');
         beast.pose = { ...beast.pose, low: Math.min(1, low + deltaSeconds / wrecked.falls) };
         if ((low < 0.5 && beast.pose.low >= 0.5) || beast.pose.low === 1) this.hooks.tread(beast.kind, beast.feet, 1.6);
     }

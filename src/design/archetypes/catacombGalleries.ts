@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { buildSweep, type Swept, type WayField } from '../../construction/elements/sweep';
+import { addVaultLamp } from '../../construction/props/buriedProps';
 import {
     addArcosolium,
     addCandleLedge,
@@ -7,10 +8,12 @@ import {
     addSarcophagus,
     addSkullShelf,
 } from '../../construction/props/catacombProps';
+import { reposes } from '../../construction/props/recumbent';
 import { distanceToSegment } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import { facingAlong } from '../seating';
 import { candleBurns } from './catacombKit';
 import {
@@ -240,7 +243,11 @@ const furnishChamber = (context: ChunkContext, chamber: Chamber): void => {
             context.placement.claim(rectAround(add(tomb, back, 0.7), 0.55)) &&
             context.placement.claim(rectAround(add(tomb, back, -0.7), 0.55))
         )
-            addSarcophagus(context, asleep, { effigy: random.chance(0.55), ajar: random.chance(0.3) });
+            addSarcophagus(
+                context,
+                asleep,
+                random.chance(0.25) ? 'ajar' : wingRandom(context.info, 'repose').pick([...reposes, 'plain']),
+            );
         onWall(add([0, 0], across, -tombSide), 1.5);
         return;
     }
@@ -264,6 +271,9 @@ export const buildGalleries = (context: ChunkContext, style: GalleryStyle): void
     const finish = { lower: materials.wallLower, upper: materials.wallUpper, wainscot: wainscotHeight };
     const swept = buildSweep(context, galleries.field, finish, context.ceilingHeight);
     keepWayClear(context, { field: galleries.field, spines: galleries.paths });
+    // One lamp is kept burning where the galleries meet, or one by each tomb, so there is always a light to make for.
+    const kept = wingRandom(context.info, 'kept lamps').chance(0.5) ? galleries.chambers.map(centreOf) : [];
+    for (const at of kept.length ? kept : [galleries.hub]) addVaultLamp(context, at, 2.15);
     dressWalls(context, swept, style);
     for (const chamber of galleries.chambers) furnishChamber(context, chamber);
     for (const path of galleries.paths) {

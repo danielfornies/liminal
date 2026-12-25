@@ -10,6 +10,7 @@ import { addColumnStump, addLotChair, addSwingSet } from '../../construction/pro
 import { addRowBoat } from '../../construction/props/rockProps';
 import { addBathingCabin } from '../../construction/props/seaProps';
 import { addLounger } from '../../construction/props/spaProps';
+import { addSinkingPerson, sinkingPersonFrom } from '../../construction/props/swampProps';
 import { addSled } from '../../construction/props/winterProps';
 import { outFrom } from '../../construction/terrain';
 import { smoothstep } from '../../shared/math';
@@ -206,6 +207,22 @@ const tales: Record<ShoreStyle, readonly (readonly Line[])[]> = {
                 radius: 1.1,
                 kept: 0.94,
                 lay: (context, placement) => addObelisk(context, placement, 5.5),
+            },
+        ],
+    ],
+    // They were all making for the sea.
+    mudflat: [
+        [
+            {
+                along: { offsets: [-1.6, 1.6] },
+                out: { from: -13, to: 5, every: 3 },
+                radius: 0.6,
+                kept: 0.8,
+                lay: (context, placement) =>
+                    addSinkingPerson(context, placement, {
+                        person: sinkingPersonFrom(context.random),
+                        gone: context.random.pick([0, 1] as const),
+                    }),
             },
         ],
     ],

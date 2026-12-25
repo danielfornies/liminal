@@ -2,13 +2,14 @@ import { coastLand, outAt, readCoast } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
 import { landHeight } from '../design/elevation';
+import { mireGround, mireWater } from '../design/mire';
 import { bedSoil } from '../design/seaFloors';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
-import type { CoastGround, CornerAmplitudes, GroundInfo, Soils } from '../types/chunk';
+import type { CoastGround, CornerAmplitudes, GroundInfo, Soils, StandingWater } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 
 /** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
@@ -256,9 +257,12 @@ const acrossChunk = (origin: Vec2, point: Vec2): Vec2 => {
     return [smoothstep(0, 1, (point[0] - origin[0]) / size), smoothstep(0, 1, (point[1] - origin[1]) / size)];
 };
 
+/** What `shares` at the corners of the chunk come to at a world point, from 0 to 1. */
+const shareAt = (origin: Vec2, shares: CornerAmplitudes, point: Vec2): number =>
+    shares.some((share) => share > 0) ? betweenCorners(shares, ...acrossChunk(origin, point)) : 0;
+
 /** How far the ground at a world point lies as the downs do, from 0 to 1. */
-const woldAt = (origin: Vec2, { wold }: GroundInfo, point: Vec2): number =>
-    wold.some((share) => share > 0) ? betweenCorners(wold, ...acrossChunk(origin, point)) : 0;
+const woldAt = (origin: Vec2, { wold }: GroundInfo, point: Vec2): number => shareAt(origin, wold, point);
 
 /** The world height of the land at a world point, bent towards the floors it meets, and how `free` of them it lies there. */
 const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): { height: number; free: number } => {
@@ -289,18 +293,30 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
     const { height, free } = settledLand(seed, origin, ground, point);
     const amplitude = betweenCorners(ground.dunes, ...acrossChunk(origin, point));
     const wold = woldAt(origin, ground, point);
-    return (
+    const mire = shareAt(origin, ground.mire, point) * free;
+    const rolling =
         height +
         (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
-        (wold > 0 ? wold * free * downlandLift(seed, point) : 0)
-    );
+        (wold > 0 ? wold * free * downlandLift(seed, point) : 0);
+    return mire > 0 ? mireGround(seed, point, rolling, mire) : rolling;
 };
 
-/** The height of a brook's water at a chunk-local point, from the chunk's floor plane; none away from any brook. */
-export const brookSurface = ({ seed, ground, origin, elevation }: TerrainShape, [x, z]: Vec2): number | undefined => {
+/** Whether a chunk's ground is swamp anywhere, so that water may stand on it. */
+export const isMire = ({ ground }: TerrainShape): boolean => !!ground?.mire.some((share) => share > 0);
+
+/**
+ * The height of the water that may lie on the ground at a chunk-local point, from the chunk's floor plane: a swamp's or
+ * a brook's. None away from both; where the ground stands higher, it is dry.
+ */
+export const landWater = ({ seed, ground, origin, elevation }: TerrainShape, [x, z]: Vec2): number | undefined => {
     if (!ground) return undefined;
 
     const point: Vec2 = [x + origin[0], z + origin[1]];
+    const mire = shareAt(origin, ground.mire, point);
+    if (mire > 0) {
+        const surface = mireWater(seed, point, mire * settledLand(seed, origin, ground, point).free);
+        return surface === undefined ? undefined : surface - elevation;
+    }
     if (woldAt(origin, ground, point) <= 0 || !inBrook(seed, point)) return undefined;
 
     return settledLand(seed, origin, ground, point).height - downlandConfig.brook.surface - elevation;
@@ -352,8 +368,28 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
 export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number =>
     groundHeight(shape, [x - shape.origin[0], z - shape.origin[1]]) + shape.elevation;
 
-/** World height of a brook's water at a world point inside the chunk, where one runs. */
-export const worldBrookSurface = (shape: TerrainShape, [x, z]: Vec2): number | undefined => {
-    const surface = brookSurface(shape, [x - shape.origin[0], z - shape.origin[1]]);
+/** Cells of a chunk's {@link StandingWater} along each side: as many as its ground is drawn in. */
+const standingCells = 32;
+
+/** The water standing on a swampy chunk's ground, worked out once for whatever asks of every point of it. */
+export const standingWaterOf = (shape: TerrainShape): StandingWater | undefined => {
+    if (!isMire(shape)) return undefined;
+
+    const row = standingCells + 1;
+    const [surface, deep] = [new Float32Array(row * row), new Float32Array(row * row)];
+    for (let index = 0; index < surface.length; index++) {
+        const point: Vec2 = [index % row, Math.floor(index / row)].map(
+            (cell) => (cell * worldConfig.chunkSize) / standingCells,
+        ) as Vec2;
+        const [water, ground] = [landWater(shape, point), groundHeight(shape, point)];
+        surface[index] = (water ?? ground) + shape.elevation;
+        deep[index] = water === undefined ? -1 : water - ground;
+    }
+    return { cells: standingCells, surface, deep };
+};
+
+/** World height of the water lying on the ground at a world point inside the chunk, where any may (see {@link landWater}). */
+export const worldLandWater = (shape: TerrainShape, [x, z]: Vec2): number | undefined => {
+    const surface = landWater(shape, [x - shape.origin[0], z - shape.origin[1]]);
     return surface === undefined ? undefined : surface + shape.elevation;
 };

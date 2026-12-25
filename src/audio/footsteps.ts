@@ -26,6 +26,7 @@ const footstepVoices = {
     grass: { level: 0.2, reverb: 0.15, ground: 'loose' },
     snow: { level: 0.29, reverb: 0.1, ground: 'loose' },
     ice: { level: 0.23, reverb: 0.6, ground: 'hard' },
+    mud: { level: 0.3, reverb: 0.15, ground: 'loose' },
 } as const satisfies Record<Floor, StepVoice>;
 
 /** The floor a puddle lies on, heard through the water over it. */

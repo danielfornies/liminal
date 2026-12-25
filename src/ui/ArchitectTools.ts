@@ -113,7 +113,10 @@ export class ArchitectTools {
         const edits: Partial<Record<string, Edit>> = {
             KeyZ: {
                 apply: () => layout.cycleZone(chunk, step),
-                describe: () => `Zone: ${zones[layout.chunk(chunk).zone].label}`,
+                describe: () => {
+                    const { label, enclosure } = zones[layout.chunk(chunk).zone];
+                    return `Zone: ${label}, ${enclosure}`;
+                },
             },
             BracketRight: { apply: () => layout.cycleArchetype(chunk, 1), describe: archetypeLabel },
             BracketLeft: { apply: () => layout.cycleArchetype(chunk, -1), describe: archetypeLabel },

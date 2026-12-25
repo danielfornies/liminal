@@ -23,7 +23,7 @@ import { beastAmong, crackInset, crackOutline, crackPlace, waysToBridge } from '
 import { besideTrail, lanternPost, markTrails, sunThrough, undergrowth } from './forest';
 import { leaveLoneLight } from './loneLights';
 import { scatterTrees } from './openLand';
-import { askew, crossingOf, layTrails, randomTurns, type Trail } from './recipes';
+import { askew, crossingOf, layTrails, nearMiddle, randomTurns, type Trail } from './recipes';
 
 /**
  * The wild country of the woods, where the land itself is the room: gorges, sunken lanes, ravines, holes in the
@@ -36,11 +36,6 @@ const rimWood = { trees: 16, height: [5, 9.5] } satisfies CrownPlanting;
 const polar = ([x, z]: Vec2, angle: number, reach: number): Vec2 => [
     x + Math.cos(angle) * reach,
     z + Math.sin(angle) * reach,
-];
-
-const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2 => [
-    size / 2 + random.range(-wander, wander),
-    size / 2 + random.range(-wander, wander),
 ];
 
 const pathsOf = (trails: readonly Trail[]) => trails.map(({ points }) => points);

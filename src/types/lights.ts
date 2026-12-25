@@ -42,7 +42,8 @@ export type Hang = { pivot: Vec3; length: number };
  * - `cone`: a hooded lamp at `apex` shining straight down, `radius` wide where it reaches `bottom`; swinging
  *   with the wind where it `hang`s.
  * - `flood`: a work lamp at `apex` aimed along the unit `axis`, its beam widening by `spread` metres for
- *   every metre it travels, out to `reach`: it throws a soft-edged patch onto whatever it is aimed at.
+ *   every metre it travels, out to `reach`: it throws a soft-edged patch onto whatever it is aimed at. One that is
+ *   `hooded` lights nothing outside its beam, which costs a frame far less.
  * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
  *   at `water`: they light the basin, and the water throws their shimmer up onto the ceiling and walls.
  * - `window`: day falling through a great window of coloured glass, throwing the shape of its lancets and the
@@ -78,6 +79,7 @@ export type Spot =
           apex: Vec3;
           axis: Vec3;
           spread: number;
+          hooded?: boolean;
           reach: number;
           color: number;
           candela: number;

@@ -213,6 +213,7 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     hell: { odds: 0 },
     canyon: { odds: 0 },
     winter: { odds: 0 },
+    swamp: { odds: 0 },
     works: { forms: { newel: 3, core: 1 } },
     gasworks: { odds: 0 },
     downs: { odds: 0 },

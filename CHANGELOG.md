@@ -2,6 +2,52 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the mud
+
+There is low ground now. Please do not stand still on it.
+
+- The Swamps of Sadness lie beside the darker places: the old woods, the caves, the graves, the edge of the snow. The mud does not stop where they begin.
+- It is thick, and you will walk slowly. The black water between is not as shallow as it looks, and not as deep as you will think.
+- The fog there does not lift. We have stopped asking it.
+- Others came this way before you, with their horses. Some of them are still nearly out.
+- There are posts in rows. Do not count them.
+- One of the hills is asleep.
+- You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
+
+## 25 December 2026, in the catacombs
+
+Somebody has been round with a lamp. It has not made it any less of a catacomb.
+
+- There is always one light on now. You will see it before you see what it is for.
+- One room goes up a good deal further than the hill it is under. There are people in the walls all the way, and most of them have kept a light on. A ladder has been left out. The bed is made. No one is saying whose it is.
+- In another they were never laid down at all. They stand along the walls in their robes and look at the floor. One place is free. One of them is not looking at the floor.
+- The stone people on the tombs have been carved again, by someone who had seen a person. Some of them are under a sheet.
+- The skulls in the walls are no longer all the same skull. We apologise to the skull.
+- In the well of bones they have let the chandelier down the hole. The light comes from under you now. Mind the edge.
+- The candles in the flooded crypt have got away from the walls and are holding a meeting.
+
+## 25 December 2026, on the night shift
+
+The works have been made more efficient. There is less light and more machine.
+
+- The works and the burning yards are one place now, The Works. You go in under a roof and come out in the smoke, and it is all the same shift.
+- There is a way between the machines. They have left you room. They did not have to.
+- There are assembly lines. We do not know what is being made. It is nearly finished.
+- There is a shaft where everything goes up, comes down or turns round. Do look up.
+- Most of the lamps have been taken away. The ones on the floor are pointing at something.
+- You can hear all of it now. Each press lands exactly when you see it land. That is the part we can explain.
+- The broken machine lying on its face has found its voice. When the lights dip, it is getting up.
+- It is slow. Every so often its motor catches, and then it is not. This is true indoors and out.
+- The people in the pods have gone. There is no need to ask where.
+
+## 25 December 2026, later still
+
+Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.
+
+- Dreams that begin over the clouds begin over the clouds again. The hall outside your door had been leading to a wall.
+- If one of yours ended before it started, it will start from your bed. There was nothing past the hall to lose.
+- You will have to go the long way round now. Everyone does.
+
 ## 25 December 2026, in the cathedral
 
 The windows have been sorted. They had all been wearing everything at once.

@@ -1,6 +1,7 @@
 import type { Archetype } from './archetype';
 import { buildGalleries, type GalleryStyle } from './catacombGalleries';
 import { catacombHallArchetypes } from './catacombHalls';
+import { catacombWallArchetypes } from './catacombWalls';
 
 /** Galleries a body and a half wide, bending where the rock let them, burial chambers cut off their sides. */
 const galleryStyle: GalleryStyle = {
@@ -52,7 +53,9 @@ const boneMaze: Archetype = {
     build: (context) => buildGalleries(context, mazeStyle),
 };
 
-export const catacombsArchetypes = { burialGallery, boneMaze, ...catacombHallArchetypes } satisfies Record<
-    string,
-    Archetype
->;
+export const catacombsArchetypes = {
+    burialGallery,
+    boneMaze,
+    ...catacombHallArchetypes,
+    ...catacombWallArchetypes,
+} satisfies Record<string, Archetype>;

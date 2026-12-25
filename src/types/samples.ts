@@ -25,6 +25,16 @@ export const nearKinds = [
     'ringing',
     'bats',
     'sizzle',
+    'press',
+    'ram',
+    'engine',
+    'conveyor',
+    'robot',
+    'welding',
+    'transformer',
+    'fan',
+    'steam',
+    'hoist',
 ] as const;
 
 /** What a place hears from far off all the time, looping: birds, traffic, insects, a factory, a fair. */
@@ -39,6 +49,7 @@ export const distantBedKinds = [
     'amusements',
     'funfair',
     'pounding',
+    'factory',
 ] as const;
 export type DistantBedKind = (typeof distantBedKinds)[number];
 
@@ -84,6 +95,13 @@ export const distantCallKinds = [
     'groan',
     'crane',
     'fallingIron',
+    'clang',
+    'screech',
+    'stomp',
+    'drag',
+    'motor',
+    'roar',
+    'grinder',
     /** A fairground organ playing a whole tune somewhere far off. */
     'organ',
 ] as const;
@@ -114,6 +132,16 @@ export const emitterKinds = [
     'telephone',
     'bats',
     'stall',
+    'press',
+    'ram',
+    'engine',
+    'conveyor',
+    'robot',
+    'welder',
+    'transformer',
+    'greatFan',
+    'steamTrap',
+    'hoist',
 ] as const;
 /**
  * Something in a room that may sound: a gramophone, a radio or a television left playing, a group of
@@ -122,5 +150,8 @@ export const emitterKinds = [
  */
 export type EmitterKind = (typeof emitterKinds)[number];
 
-/** Where something may sound, in world metres. */
-export type SoundEmitter = { kind: EmitterKind; position: Vec3 };
+/** When a machine strikes: how many times a second, and where in its turn it is at the start, from 0 to 1, a blow landing at 0. */
+export type Blows = { rate: number; phase: number };
+
+/** Where something may sound, in world metres, and when, if it is heard only as it strikes. */
+export type SoundEmitter = { kind: EmitterKind; position: Vec3; blows?: Blows };

@@ -1,5 +1,5 @@
-import type { ArchetypeId } from '../design/archetypes';
-import { pictureOf, roomsOf, stepLabel, stepZones } from '../design/dreamSteps';
+import { type ArchetypeId, archetypes } from '../design/archetypes';
+import { pictureOf, roomsOfPlace, stepLabel, stepPlaces } from '../design/dreamSteps';
 import type { DreamStep } from '../design/presets';
 import type { ZoneId } from '../types/world';
 import { element } from './dom';
@@ -16,9 +16,9 @@ export const thumbnail = (room: ArchetypeId): HTMLImageElement => {
 };
 
 /**
- * The places a custom dream can hold, shown as prints to choose from. Every place is a zone, and lasts a
- * stretch of the walk. Opening one shows its rooms: take the place as it comes, or ask for every room of
- * its stretch to be one of them.
+ * The places a custom dream can hold, shown as prints to choose from. Every place lasts a stretch of the
+ * walk. Opening one shows its rooms: take the place as it comes, or ask for every room of its stretch to be
+ * one of them.
  */
 export class DreamGallery {
     private readonly backButton = element('button', { className: 'back', text: '‹ all places' });
@@ -47,11 +47,11 @@ export class DreamGallery {
         this.frame.hint.textContent = 'Each place you add is a stretch of the walk, in the order you add them.';
         this.backButton.hidden = true;
         this.frame.show(
-            stepZones.map((zone) =>
+            stepPlaces.map((zone) =>
                 printOf(
                     thumbnail(pictureOf({ zone })),
                     stepLabel({ zone }).place,
-                    [`${roomsOf(zone).length} rooms`],
+                    [`${roomsOfPlace(zone).length} rooms`],
                     () => this.showRooms(zone),
                 ),
             ),
@@ -69,12 +69,12 @@ export class DreamGallery {
         };
         this.frame.show([
             printOf(thumbnail(pictureOf({ zone })), 'Any room', ['its rooms as they come'], take({ zone })),
-            ...roomsOf(zone).map((room) =>
+            ...roomsOfPlace(zone).map((room) =>
                 printOf(
                     thumbnail(room),
-                    stepLabel({ zone, archetype: room }).room ?? room,
+                    stepLabel({ zone: archetypes[room].zone, archetype: room }).room ?? room,
                     ['this room all the way'],
-                    take({ zone, archetype: room }),
+                    take({ zone: archetypes[room].zone, archetype: room }),
                 ),
             ),
         ]);

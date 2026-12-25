@@ -27,6 +27,9 @@ export const stepZones: readonly ZoneId[] = zoneIds
             shareOfFamily(b) - shareOfFamily(a),
     );
 
+/** The places the dreamer chooses from: every zone a step may name, but those that are part of another's place. */
+export const stepPlaces: readonly ZoneId[] = stepZones.filter((zone) => !zones[zone].partOf);
+
 const besideLanes: readonly ArchetypeId[] = [...Object.values(openSkies), ...Object.values(laneChutes)];
 
 /**
@@ -42,6 +45,13 @@ export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
                 !archetypes[id].seafront &&
                 !besideLanes.includes(id),
         )
+        .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+
+/** The rooms of a whole place, the commonest first: its own zone's, and those of every zone that is part of it. */
+export const roomsOfPlace = (place: ZoneId): ArchetypeId[] =>
+    stepZones
+        .filter((zone) => zone === place || zones[zone].partOf === place)
+        .flatMap(roomsOf)
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 
 /** What the dreamer calls a step: its place, and the room it asks for, if any. */

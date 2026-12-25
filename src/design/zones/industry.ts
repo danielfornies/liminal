@@ -1,5 +1,8 @@
 import type { ZoneDefinition } from '../../types/zones';
 
+/** What the works are called and how they are mapped, under their roofs and in their yards alike. */
+const theWorks = { label: 'The Works', mapColor: '#7a4a24' };
+
 /**
  * Industry that has outlived whoever it worked for, and never been told to stop. Indoors the works go on without
  * end: presses, engines, gear trains and robots, warehouses past counting, cables slung from everything to
@@ -8,8 +11,7 @@ import type { ZoneDefinition } from '../../types/zones';
  */
 export const industryZones = {
     works: {
-        label: 'The Works',
-        mapColor: '#7a4a24',
+        ...theWorks,
         enclosure: 'indoor',
         ceilingHeight: 13,
         wainscotHeight: 3.2,
@@ -18,7 +20,7 @@ export const industryZones = {
             floor: 'worksFloor',
             ceiling: 'worksSheeting',
             wallLower: 'worksPlate',
-            wallUpper: 'worksConcrete',
+            wallUpper: 'sootedConcrete',
         },
         finishes: [
             // The old shops, painted a hospital green once, under sick fluorescent light.
@@ -26,8 +28,8 @@ export const industryZones = {
                 floor: 'worksFloor',
                 ceiling: 'worksSheeting',
                 wallLower: 'worksPlateGreen',
-                wallUpper: 'worksConcrete',
-                grade: { tint: [0.96, 1.03, 0.9], shade: [0.8, 0.96, 0.78] },
+                wallUpper: 'sootedConcrete',
+                grade: { tint: [0.96, 1.03, 0.92], shade: [0.74, 0.94, 0.84] },
             },
             // Floors of tread plate and walls of sheeting, black with oil, in a colder light.
             {
@@ -35,35 +37,36 @@ export const industryZones = {
                 ceiling: 'worksSheeting',
                 wallLower: 'worksPlate',
                 wallUpper: 'worksSheeting',
-                grade: { tint: [0.96, 1, 1.03], shade: [0.88, 0.92, 0.98] },
+                grade: { tint: [0.97, 1, 1.02], shade: [0.76, 0.9, 1.04] },
             },
         ],
-        edges: { open: 0.42, wide: 0.38, door: 0.12, wall: 0.08 },
+        edges: { open: 0.26, wide: 0.42, door: 0.18, wall: 0.14 },
         footsteps: 'concrete',
-        soundscape: { beds: { machines: 0.85, drone: 0.4, hum: 0.25 }, reverb: 0.8, eventsPerMinute: 2 },
+        soundscape: { beds: { machines: 0.3, drone: 0.45, hum: 0.12 }, reverb: 0.8, eventsPerMinute: 2 },
         atmosphere: {
-            fog: { color: '#3a2c1c', densityPerMeter: 0.02 },
-            sky: { zenithColor: '#1c140c', stars: 0, clouds: 0 },
+            fog: { color: '#17130f', densityPerMeter: 0.026 },
+            sky: { zenithColor: '#120e0b', stars: 0, clouds: 0 },
             smog: 1,
-            hemisphere: { skyColor: '#a8835a', groundColor: '#2a1d14', intensity: 0.32 },
+            // Next to no light comes from nowhere: a hall is as bright as what burns in it.
+            hemisphere: { skyColor: '#6f7a80', groundColor: '#2a1d14', intensity: 0.1 },
             sun: { intensity: 2.4, color: '#ffcf96' },
-            environment: { intensity: 0.09 },
+            environment: { intensity: 0.04 },
             exposure: 1.1,
-            darkness: 0.8,
+            darkness: 0.92,
             reflection: { intensity: 0.3 },
             grade: {
-                tint: [1.07, 1, 0.86],
-                shade: [1.04, 0.86, 0.66],
-                saturation: 0.82,
-                contrast: 1.18,
-                vignette: 0.75,
+                tint: [1.04, 1, 0.93],
+                shade: [0.84, 0.92, 0.98],
+                saturation: 0.86,
+                contrast: 1.2,
+                vignette: 0.8,
             },
             particles: { dust: 0.3, ash: 0.16, embers: 0.03 },
         },
     },
     gasworks: {
-        label: 'Burning Yards',
-        mapColor: '#b0601c',
+        ...theWorks,
+        partOf: 'works',
         enclosure: 'outdoor',
         ceilingHeight: 10,
         wainscotHeight: 2.4,

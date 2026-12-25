@@ -55,6 +55,8 @@ export type GroundInfo = {
     dunes: CornerAmplitudes;
     /** How far the ground lies as the downs do (`design/downland.ts`) at each corner of the chunk, from 0 to 1. */
     wold: CornerAmplitudes;
+    /** How far the ground is swamp (`design/mire.ts`) at each corner of the chunk, from 0 to 1. */
+    mire: CornerAmplitudes;
     /** Floors nearby that the ground settles to, around their openings. */
     anchors: GroundAnchor[];
     /**
@@ -143,6 +145,12 @@ export type ChunkInfo = {
     overgrowth?: number;
 };
 
+/**
+ * The water standing on a chunk's open ground, at the corners of a square grid over it, `cells` each way and row by row
+ * from its corner: the world height of its `surface`, and how `deep` it is, negative on ground above it.
+ */
+export type StandingWater = { cells: number; surface: Float32Array; deep: Float32Array };
+
 /** What a built chunk tells the simulation, in world coordinates. */
 export type ChunkContents = {
     colliders: Collider[];
@@ -154,8 +162,10 @@ export type ChunkContents = {
     elevation: number;
     /** World height of the open ground at a world point inside the chunk; the elevation on a flat floor. */
     ground: (position: Vec2) => number;
-    /** World height of a brook's water at a world point, where one runs. */
-    brook?: (position: Vec2) => number | undefined;
+    /** World height of the water lying on the open ground at a world point, a brook's or a swamp's, where any may. */
+    landWater?: (position: Vec2) => number | undefined;
+    /** The standing water of a swamp, for it to be stirred by whoever wades it; none elsewhere. */
+    standingWater?: StandingWater;
     /** The world height of the sea that lies over the chunk's ground, where it is lower. */
     seaLevel?: number;
     /** Where the player starts, at world height `height`. */

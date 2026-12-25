@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec3 } from './geometry';
-import type { EdgeKind, FootstepSurface } from './world';
+import type { EdgeKind, FootstepSurface, ZoneId } from './world';
 
 export const particleKinds = [
     'dust',
@@ -256,11 +256,11 @@ export type ZoneForm = {
 /**
  * What stands along a closed edge of open land in place of a wall, toward a neighbour under the sky: a grassy
  * bank with a drystone wall and a hedge along it, a stand of corn, a long bank grown over with
- * flowers, or iron railings on a low wall. `cliff` stands only between
+ * flowers, iron railings on a low wall, or a bank of mud and roots. `cliff` stands only between
  * two rooms of the one zone, where the rock both are cut from runs on across the edge, so nothing is built there at all
  * (`construction/elements/landBorders.ts`).
  */
-export type LandBorder = 'hedgebank' | 'corn' | 'flowerbank' | 'railings' | 'cliff';
+export type LandBorder = 'hedgebank' | 'corn' | 'flowerbank' | 'railings' | 'cliff' | 'mire';
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {
@@ -284,6 +284,8 @@ export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
     mapColor: string;
+    /** The zone it is one place with to the dreamer, as the yards are with the works: chosen with it, under its name. */
+    partOf?: ZoneId;
     /** Outdoor zones have no ceiling: their walls rise as façades `ceilingHeight` tall, open to the sky. */
     enclosure: 'indoor' | 'outdoor';
     /**
@@ -308,6 +310,8 @@ export type ZoneDefinition = {
         amplitude: number;
         /** Set where the ground lies in the long waves of the downs, with their brooks and paths (`design/downland.ts`). */
         wold?: true;
+        /** Set where the ground is swamp: mud and standing water to wade (`design/mire.ts`). */
+        mire?: true;
     };
     /** Relative odds of each opening kind on an edge between two chunks of this zone. */
     edges: Partial<Record<EdgeKind, number>>;

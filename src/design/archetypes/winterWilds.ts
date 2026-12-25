@@ -27,7 +27,9 @@ import { besideTrail } from './forest';
 import { caveInto } from './forestWilds';
 import { leaveLoneLight } from './loneLights';
 import { scatterTrees } from './openLand';
-import { askew, crossingOf, layTrails, type Trail } from './recipes';
+
+import { askew, crossingOf, layTrails, nearMiddle, type Trail } from './recipes';
+
 import { bootPrints, windfall } from './winter';
 
 /** The barren winter's rock and rivers: canyons with ice for a floor, icefalls, dens, mines, crevasses and ridges. */
@@ -38,11 +40,6 @@ const thinWood = { trees: 5, height: [3.5, 7] } satisfies CrownPlanting;
 const polar = ([x, z]: Vec2, angle: number, reach: number): Vec2 => [
     x + Math.cos(angle) * reach,
     z + Math.sin(angle) * reach,
-];
-
-const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2 => [
-    size / 2 + random.range(-wander, wander),
-    size / 2 + random.range(-wander, wander),
 ];
 
 /** The rooms a frozen river runs through, from one to the next. */

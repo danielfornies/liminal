@@ -70,7 +70,8 @@ export type FigurePose =
     | 'drinking'
     | 'writhing'
     | 'screaming'
-    | 'clawingUp';
+    | 'clawingUp'
+    | 'hauling';
 
 const mirrored = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 
@@ -504,6 +505,30 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.12, 0.08, -0.4],
         ]),
     },
+    // Leaning back against a rope, both hands on it and the heels dug in.
+    hauling: {
+        pelvis: [0, 0.84, -0.24],
+        neck: [0, 1.24, -0.5],
+        head: [0, 1.38, -0.51],
+        crown: [0, 1, -0.15],
+        arms: pair([
+            [0.19, 1.19, -0.48],
+            [0.2, 1.05, -0.18],
+            [0.045, 1.1, 0.1],
+        ]),
+        legs: [
+            [
+                [-0.1, 0.82, -0.24],
+                [-0.13, 0.46, 0.05],
+                [-0.14, 0.08, 0.24],
+            ],
+            [
+                [0.1, 0.82, -0.24],
+                [0.16, 0.42, -0.02],
+                [0.17, 0.08, -0.1],
+            ],
+        ],
+    },
 };
 
 /** Floor each pose stands on, `[x, z, radius]` circles, for its colliders. */
@@ -535,6 +560,7 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     writhing: [[0, 0.03, 0.38]],
     screaming: [[0, 0.05, 0.34]],
     clawingUp: [[0, -0.05, 0.38]],
+    hauling: [[0, -0.1, 0.38]],
 };
 
 /** How tall each pose stands, for fitting under a ceiling. */
@@ -566,6 +592,7 @@ export const figureHeight: Record<FigurePose, number> = {
     writhing: 1.98,
     screaming: 1.6,
     clawingUp: 1.9,
+    hauling: 1.52,
 };
 
 export const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
