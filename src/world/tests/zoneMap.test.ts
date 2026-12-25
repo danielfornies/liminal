@@ -44,19 +44,20 @@ describe('proceduralZone', () => {
 });
 
 describe('theme areas', () => {
-    const zoneAt = (x: number, z: number) => proceduralZone(4242, { x, z });
-
     test('a theme lasts: on average a zone runs for more than six chunks in a line', () => {
         let edges = 0;
         let changes = 0;
-        for (let x = -40; x < 40; x++) {
-            for (let z = -40; z < 40; z++) {
-                edges += 2;
-                if (zoneAt(x, z) !== zoneAt(x + 1, z)) changes++;
-                if (zoneAt(x, z) !== zoneAt(x, z + 1)) changes++;
+        for (const seed of [4242, 1, 2, 3, 4, 5]) {
+            const zone = (x: number, z: number) => proceduralZone(seed, { x, z });
+            for (let x = -40; x < 40; x++) {
+                for (let z = -40; z < 40; z++) {
+                    edges += 2;
+                    if (zone(x, z) !== zone(x + 1, z)) changes++;
+                    if (zone(x, z) !== zone(x, z + 1)) changes++;
+                }
             }
         }
-        expect(changes / edges).toBeLessThan(0.15);
+        expect(changes / edges).toBeLessThan(1 / 6);
     });
 
     test('a district is hardly ever a lone chunk of its theme', () => {

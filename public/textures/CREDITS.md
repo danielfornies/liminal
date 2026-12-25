@@ -17,6 +17,7 @@ list.
 - `dryStone/`: "Stacked Stone Wall" by Dimitrios Savva, https://polyhaven.com/a/stacked_stone_wall, 2 m across
 - `concrete/`: "Concrete Wall 008" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/concrete_wall_008, 2.71 m across
 - `asphalt/`: "Asphalt 01" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/asphalt_01, 2.08 m across
+- `mud/`: "Brown Mud 03" by Rob Tuytel, https://polyhaven.com/a/brown_mud_03, 1.3 m across
 - `bark/`: "Bark Willow 02" by Charlotte Baglioni, https://polyhaven.com/a/bark_willow_02, 2.15 m across
 - `snow/`: "Snow 02" by Rob Tuytel, https://polyhaven.com/a/snow_02, 2 m across
 - `troddenSnow/`: "Snow 01" by Rob Tuytel, https://polyhaven.com/a/snow_01, 2 m across

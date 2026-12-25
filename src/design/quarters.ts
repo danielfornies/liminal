@@ -76,6 +76,11 @@ export const quarterConfig = {
             ['burntHomestead', 'poleLine', 'mineMouth', 'watchtower', 'deadWood'],
             ['icefall', 'iceDen', 'crevasse', 'wolfRidge'],
         ],
+        swamp: [
+            ['openMire', 'sinkingCrowd', 'sinkingHerd', 'lastHaul'],
+            ['drownedWood', 'openMire'],
+            ['openMire', 'sunkenCauseway', 'markedDead'],
+        ],
         gasworks: [
             ['stackField', 'coolingShell', 'pipeRacks'],
             ['flareYard', 'tankFarm', 'pipeRacks', 'wellField', 'wastePools'],
@@ -196,6 +201,8 @@ export const greatSights = [
     'buriedChurch',
     'planeWreck',
     'crowTree',
+    'greatTree',
+    'ancientOne',
     'weldedTitan',
     'boringMachine',
     'frameTunnel',

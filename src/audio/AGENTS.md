@@ -288,7 +288,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | Part | What it is | Where it belongs |
 | --- | --- | --- |
 | `drone` | One low note held, then a few sparse ones, the last sliding down | The night pools, caves, the sauna, the cathedral |
-| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest |
+| `undertow` | A deep bass drops in under the drone, and the notes fall again | The sea, streets, car parks, the forest, the swamps |
 | `falling` | A sudden step up, then notes that slide down and hang there | Catacombs, sewers, alleys, hell, the works |
 | `turning` | The bass itself drops away and moves from chord to chord | The megastructure, the megablocks, the canyon |
 
@@ -298,7 +298,7 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | --- | --- | --- |
 | `ascent-climb` | A low note held while the air above it slowly opens | The clouds, the canyon, the winter, the fields |
 | `ascent-plateau` | One deep chord, hardly moving | The clouds, heaven, the amber halls |
-| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the sea, the abandoned park |
+| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the swamps, the sea, the abandoned park |
 | `staring-at-the-world-haze` | A warm drone coming up under a thin high one | The spa, the bedroom, the night pools |
 | `staring-at-the-world-rocking` | The bass rocks slowly between two notes, always as loud | Heaven, the meadows, the hills |
 | `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the botanical gardens |

@@ -77,6 +77,7 @@ export const uneaseConfig = {
         forest: 1.1,
         sea: 1.2,
         winter: 1.25,
+        swamp: 1.35,
         works: 1.3,
         gasworks: 1.2,
         cemetery: 1.3,

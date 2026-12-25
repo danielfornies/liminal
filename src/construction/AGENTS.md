@@ -24,7 +24,7 @@ directory holds the pieces it is made from.
 | `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
-| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`) |
+| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
@@ -532,6 +532,7 @@ Open land of a zone with `form.border` has no walls toward a neighbour under the
 drystone wall and a hedge, low enough to look over. A `flowerbank` is a long round bank of turf, thick with the flower of its field.
 `railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
 their own edges with rock, so between two of them only the collider stands, and the rock runs on.
+`mire` is a bank of mud with roots out of it.
 `corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set

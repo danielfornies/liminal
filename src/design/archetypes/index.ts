@@ -154,6 +154,7 @@ import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
+import { swampArchetypes } from './swamp';
 import { sweepArchetypes } from './sweeps';
 import { thousandMouthsArchetypes } from './thousandMouths';
 import { tiledWaveArchetypes } from './tiledWave';
@@ -323,6 +324,7 @@ export const archetypes = dressed({
     ...forestWildArchetypes,
     ...openCabinArchetypes,
     ...winterArchetypes,
+    ...swampArchetypes,
     ...winterWildArchetypes,
     ...worksHallArchetypes,
     ...worksDepthArchetypes,

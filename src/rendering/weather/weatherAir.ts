@@ -9,6 +9,7 @@ import {
     If,
     int,
     max,
+    min,
     mix,
     normalize,
     pow,
@@ -29,9 +30,9 @@ import { raisedByBreak, sunBreakConfig } from './sunBreaks';
 
 /**
  * How a wall of fog thickens the haze in the middle of it, and how much of the haze is left in the clear between two,
- * where the weather gathers all it has into walls.
+ * where the weather gathers all it has into walls. A place keeps at least `ownKept` of the haze that is its own.
  */
-const fogWallConfig = { clear: 0.14, thickest: 2.1 } as const;
+const fogWallConfig = { clear: 0.14, thickest: 2.1, ownKept: 0.8 } as const;
 
 /**
  * How much brighter thick fog is than thin, as a share of its light, by the banks and billows it lies in and by its walls.
@@ -103,7 +104,8 @@ const thickenedByWalls = (shared: SharedUniforms, lies: Node<'vec3'>): Node<'flo
 const weatheredHaze = (shared: SharedUniforms, density: Node<'float'>, lies: Node<'vec3'>): Node<'float'> => {
     const { u_weatherAir, u_weatherWind } = shared;
     const thick = max(density.mul(u_weatherAir.z), u_weatherAir.w);
-    return thick.mul(u_weatherWind.y.mul(lies.x.mul(2).sub(1)).add(1)).mul(thickenedByWalls(shared, lies));
+    const gathered = thick.mul(u_weatherWind.y.mul(lies.x.mul(2).sub(1)).add(1)).mul(thickenedByWalls(shared, lies));
+    return max(gathered, density.mul(min(u_weatherAir.z, 1)).mul(fogWallConfig.ownKept));
 };
 
 /** TSL: how brightly fog that lies so is lit, as a factor on its colour. */

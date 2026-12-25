@@ -16,6 +16,7 @@ single steps or breaths, levelled, made mono and encoded as AAC.
 | `grass.m4a` | Grass_Footsteps | Adielees9 | https://freesound.org/people/Adielees9/sounds/331167/ |
 | `snow.m4a` | Footsteps or Walking in Hard Crunchy Snow | mshahen | https://freesound.org/people/mshahen/sounds/559459/ |
 | `ice.m4a` | footsteps crunchy ice.wav | lwdickens | https://freesound.org/people/lwdickens/sounds/263491/ |
+| `mud.m4a` | walking through thick wet mud 2.wav | walthamstow_walker | https://freesound.org/people/walthamstow_walker/sounds/543930/ |
 | `wading.m4a` | Wading in Shallow Water.wav | ryansitz | https://freesound.org/people/ryansitz/sounds/342932/ |
 | `wadingDeep.m4a` | water movements more sudden leg out of water.flac | kyles | https://freesound.org/people/kyles/sounds/637953/ |
 | `breathing.m4a` | Man breathing regularly then faster | exe2be | https://freesound.org/people/exe2be/sounds/512741/ |

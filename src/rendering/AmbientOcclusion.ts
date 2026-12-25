@@ -43,7 +43,9 @@ import {
     type TextureNode,
     Vector2,
 } from 'three/webgpu';
+import { fadeIntoHaze } from '../materials/nodes/air';
 import { nodeOf } from '../materials/nodes/nodeOf';
+import type { SharedUniforms } from '../materials/sharedUniforms';
 import { viewDistanceOf } from './LensBlur';
 
 /**
@@ -277,11 +279,16 @@ const evenedOut = (rough: TextureNode, seen: Seen): Node<'vec4'> => {
  * it), at half the view's size, from the `depth` the view of `camera` left.
  *
  * Its looks are read from a half-size copy of the distances rather than from the view's own depth, since they lie
- * far apart, and a small texture stays in the GPU's cache.
+ * far apart, and a small texture stays in the GPU's cache. What is lost in the haze is not darkened, since
+ * the haze lies in front of its corners.
  */
-export const ambientOcclusion = (depth: TextureNode, camera: PerspectiveCamera): Node<'float'> => {
+export const ambientOcclusion = (
+    depth: TextureNode,
+    camera: PerspectiveCamera,
+    shared: SharedUniforms,
+): Node<'float'> => {
     const seen = seenIn(depth, camera);
     const rough = kept(roughlyOpen(seen), { type: HalfFloatType, format: RedFormat });
     const evened = rtt(evenedOut(rough, seen), null, null, { resolutionScale: 1 / reduction, format: RedFormat });
-    return evened.r;
+    return mix(1, evened.r, fadeIntoHaze(shared, viewDistanceOf(depth.r, camera)));
 };

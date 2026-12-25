@@ -671,6 +671,12 @@ export const mouthAcross = (context: ChunkContext, side: Side): Vec2 => {
     return [middle - half, middle + half];
 };
 
+/** A point no more than `wander` metres from the middle of the room, either way. */
+export const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2 => [
+    size / 2 + random.range(-wander, wander),
+    size / 2 + random.range(-wander, wander),
+];
+
 /** Every point along the trails. */
 export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
 

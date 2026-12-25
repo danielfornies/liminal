@@ -31,6 +31,8 @@ export const photoCatalog = {
     concrete: { asset: 'concrete_wall_008', meters: 2.71 },
     /** Worn asphalt, its stones showing. */
     asphalt: { asset: 'asphalt_01', meters: 2.08 },
+    /** Wet brown mud, churned into lumps. */
+    mud: { asset: 'brown_mud_03', meters: 1.3 },
     /** The deep-furrowed bark of an old willow, its furrows running down the image. */
     bark: { asset: 'bark_willow_02', meters: 2.15 },
     /** Powder snow, wind-pocked and untrodden. */

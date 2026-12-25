@@ -5,6 +5,8 @@ const wading = {
     /** How much harder each metre of depth makes a stride, down to `deepest`, where the water is about the chest. */
     dragPerMeter: 1.35,
     deepest: 1.2,
+    /** Thick mud holds the legs as water this deep does, wherever less than that stands on it. */
+    mud: 0.2,
     /** The speed factor on a pool's steps, which lift the legs out of the water stride by stride. */
     stepsPace: 0.8,
     /** The depth at which the water has all its hold over the stride, about the waist. */
@@ -22,6 +24,9 @@ const wading = {
     /** Where the sea drops away the water grows heavy: this far above the brink and below it, a step down stops coming. */
     abyss: { above: 1.5, below: 0.7 },
 } as const;
+
+/** The depth of water that slows a stride as much as what the feet are in: `depth` metres of water, `inMud` or not. */
+export const dragDepth = (depth: number, inMud: boolean): number => (inMud ? Math.max(depth, wading.mud) : depth);
 
 /** How much hold water `depth` metres deep has over the stride, from 0 (dry) to 1 (waist-deep). */
 export const holdOfWater = (depth: number): number => clamp(depth / wading.waist, 0, 1);

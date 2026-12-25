@@ -473,6 +473,8 @@ export const weatherConfig = {
         },
         // Snow more often than not, a blizzard to be sat out, and the nights in between hard and clear.
         winter: { snowfall: 3, blizzard: 1.8, northernLights: 2.2, clear: 1.6, overcast: 1.4, gale: 1.4, fog: 1 },
+        // The fog never lifts off the swamps.
+        swamp: { fog: 1 },
         // Smog that never lifts, and rain that comes down black.
         gasworks: {
             overcast: 3,

@@ -15,6 +15,18 @@ There is something on the horizon. It has been there a while. It is taller than 
 - In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
 - Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
 
+## 25 December 2026, in the mud
+
+There is low ground now. Please do not stand still on it.
+
+- The Swamps of Sadness lie beside the darker places: the old woods, the caves, the graves, the edge of the snow. The mud does not stop where they begin.
+- It is thick, and you will walk slowly. The black water between is not as shallow as it looks, and not as deep as you will think.
+- The fog there does not lift. We have stopped asking it.
+- Others came this way before you, with their horses. Some of them are still nearly out.
+- There are posts in rows. Do not count them.
+- One of the hills is asleep.
+- You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
+
 ## 25 December 2026, in the catacombs
 
 Somebody has been round with a lamp. It has not made it any less of a catacomb.

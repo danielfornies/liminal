@@ -47,6 +47,7 @@ import {
     groundHeight,
     levelledAmong,
     type Relief,
+    standingWaterOf,
     type TerrainShape,
     worldGroundHeight,
 } from './terrain';
@@ -1640,6 +1641,7 @@ export class ChunkContext {
         const [ox, oz] = origin;
         const { elevation } = this.info;
         const terrain = this.terrain;
+        const standingWater = standingWaterOf(terrain);
         return {
             colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
             floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
@@ -1652,6 +1654,7 @@ export class ChunkContext {
             elevation,
             ...(this.info.seaLevel === undefined ? {} : { seaLevel: this.info.seaLevel }),
             ground: (position) => worldGroundHeight(terrain, position),
+            ...(standingWater ? { standingWater } : {}),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
