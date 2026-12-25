@@ -1,5 +1,5 @@
-import type { ArchetypeId } from '../design/archetypes';
-import { pictureOf, roomsOf, stepLabel, stepZones } from '../design/dreamSteps';
+import { type ArchetypeId, archetypes } from '../design/archetypes';
+import { pictureOf, roomsOfPlace, stepLabel, stepPlaces } from '../design/dreamSteps';
 import type { DreamStep } from '../design/presets';
 import type { ZoneId } from '../types/world';
 import { element } from './dom';
@@ -29,9 +29,9 @@ const print = (room: ArchetypeId, name: string, note: string, choose: () => void
 };
 
 /**
- * The places a custom dream can hold, shown as prints to choose from. Every place is a zone, and lasts a
- * stretch of the walk. Opening one shows its rooms: take the place as it comes, or ask for every room of
- * its stretch to be one of them.
+ * The places a custom dream can hold, shown as prints to choose from. Every place lasts a stretch of the
+ * walk. Opening one shows its rooms: take the place as it comes, or ask for every room of its stretch to be
+ * one of them.
  */
 export class DreamGallery {
     private readonly title = element('h2');
@@ -76,8 +76,8 @@ export class DreamGallery {
         this.hint.textContent = 'Each place you add is a stretch of the walk, in the order you add them.';
         this.backButton.hidden = true;
         this.grid.replaceChildren(
-            ...stepZones.map((zone) => {
-                const count = roomsOf(zone).length;
+            ...stepPlaces.map((zone) => {
+                const count = roomsOfPlace(zone).length;
                 return print(pictureOf({ zone }), stepLabel({ zone }).place, `${count} rooms`, () =>
                     this.showRooms(zone),
                 );
@@ -97,14 +97,10 @@ export class DreamGallery {
         };
         this.grid.replaceChildren(
             print(pictureOf({ zone }), 'Any room', 'its rooms as they come', take({ zone })),
-            ...roomsOf(zone).map((room) =>
-                print(
-                    room,
-                    stepLabel({ zone, archetype: room }).room ?? room,
-                    'this room all the way',
-                    take({ zone, archetype: room }),
-                ),
-            ),
+            ...roomsOfPlace(zone).map((room) => {
+                const step = { zone: archetypes[room].zone, archetype: room };
+                return print(room, stepLabel(step).room ?? room, 'this room all the way', take(step));
+            }),
         );
         this.grid.scrollTop = 0;
         this.focusFirst();

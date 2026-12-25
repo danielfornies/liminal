@@ -6,6 +6,7 @@ import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
+import { slamBeat } from '../shared/drives';
 import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
@@ -1108,7 +1109,14 @@ export class ChunkContext {
      * a statue, which murmurs only among others (see {@link groupStatues}).
      */
     addEmitter(kind: EmitterKind | 'statue', position: Vec3): void {
-        this.emitters.push({ kind, position: this.mesh.toChunk(position) });
+        const at = this.mesh.toChunk(position);
+        this.emitters.push(kind === 'statue' ? { kind, position: at } : { kind, position: at });
+    }
+
+    /** Something at `position` that sounds only as it strikes: a press driven to `tempo`, each blow as its ram lands. */
+    addStriker(kind: EmitterKind, position: Vec3, { rate, phase }: { rate: number; phase: number }): void {
+        const blows = { rate, phase: phase - slamBeat.lands };
+        this.emitters.push({ kind, position: this.mesh.toChunk(position), blows });
     }
 
     private isOneThing = false;
@@ -1462,12 +1470,13 @@ export class ChunkContext {
 
     /**
      * A work lamp at `apex` aimed at `target`, its beam widening by `spread` metres for every metre it
-     * travels. It throws a soft-edged patch where it lands, and the lit patch glows back into the room.
+     * travels. It throws a soft-edged patch where it lands, and the lit patch glows back into the room. Where
+     * several burn in one room, have them `hooded` (see {@link Spot}).
      */
     addFloodlight(
         apex: Vec3,
         target: Vec3,
-        light: { spread: number; color: number; candela: number; behavior: LightBehavior },
+        light: { spread: number; color: number; candela: number; behavior: LightBehavior; hooded?: boolean },
     ): void {
         const from = this.mesh.toChunk(apex);
         const to = this.mesh.toChunk(target);

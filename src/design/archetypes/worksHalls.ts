@@ -13,11 +13,11 @@ import {
     drivenGear,
     engineFootprint,
     type Gear,
-    gearRadius,
+    gearPitch,
+    gearTrain,
 } from '../../construction/props/machineProps';
 import { addDeadRobot, addRobot, type RobotTool, robotReach } from '../../construction/props/robotProps';
 import { addLadle, addTallRacking } from '../../construction/props/worksProps';
-import type { SeededRandom } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -28,8 +28,8 @@ import {
     finishHall,
     lampSpots,
     layAisles,
+    layGrates,
     layRingWay,
-    paintAisles,
     standMachine,
     standMachines,
 } from './industryKit';
@@ -65,8 +65,8 @@ const pressHall: Archetype = {
         standMachines(context, 1, [1.6, 1.6], ({ position }) =>
             addRam(context, position, { radius: 0.42, reach: 2.6, tempo: { rate: 0.3, phase: random.next() } }),
         );
-        paintAisles(context, aisles);
-        finishHall(context, anchors, { lamps: lampSpots(context, 4), cables: 57 });
+        layGrates(context, aisles);
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), cables: 57 });
     },
 };
 
@@ -87,8 +87,8 @@ const engineHall: Archetype = {
                 tempo: { rate: random.range(0.28, 0.5), phase: index * 0.3 },
             }),
         );
-        paintAisles(context, aisles);
-        finishHall(context, anchors, { lamps: lampSpots(context, 4), cables: 57 });
+        layGrates(context, aisles);
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), cables: 57 });
         if (random.chance(0.6)) hangCrane(context);
     },
 };
@@ -142,40 +142,9 @@ const pistonForest: Archetype = {
                     anchors.push([at[0], ceilingHeight - 1.8, at[1]]);
                 }
             }
-        paintAisles(context, aisles);
-        finishHall(context, anchors, { lamps: lampSpots(context, 4), lampHeight: 8.4, cables: 44, litter: 2 });
+        layGrates(context, aisles);
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), lampHeight: 8.4, cables: 44, litter: 2 });
     },
-};
-
-/** The pitch every gear of the works is cut to, in metres: any two of them mesh. */
-const gearPitch = 0.3;
-
-/** A train of gears filling the space between `[-half, half]` and `[low, high]`, all driven by the first. */
-const gearTrain = (random: SeededRandom, half: number, [low, high]: Vec2, most: number): Gear[] => {
-    const first = random.integer(34, 42);
-    const start = gearRadius(first, gearPitch);
-    const train: Gear[] = [
-        {
-            center: [random.range(-half + start, half - start), low + start + 0.1],
-            teeth: first,
-            rate: random.range(0.05, 0.08) * random.pick([-1, 1]),
-            set: 0,
-        },
-    ];
-    for (let attempt = 0; attempt < 90 && train.length < most; attempt++) {
-        const driver = random.pick(train);
-        const next = drivenGear(driver, random.integer(9, 40), random.range(0, Math.PI * 2), gearPitch);
-        const radius = gearRadius(next.teeth, gearPitch) + 0.1;
-        const [x, y] = next.center;
-        const inside = Math.abs(x) + radius < half && y - radius > low && y + radius < high;
-        const apart = train.every(
-            (gear) =>
-                gear === driver ||
-                Math.hypot(gear.center[0] - x, gear.center[1] - y) > gearRadius(gear.teeth, gearPitch) + radius + 0.1,
-        );
-        if (inside && apart) train.push(next);
-    }
-    return train;
 };
 
 /** A frame of girders as wide as a lorry with a train of gears turning in it, along x and facing +z. */
@@ -184,7 +153,7 @@ const addGearFrame = (context: ChunkContext, placement: PropPlacement, width: nu
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh, random } = context;
         const half = width / 2;
-        for (const [index, gear] of gearTrain(random, half - 0.15, [0.35, height - 0.3], 9).entries())
+        for (const [index, gear] of gearTrain(random, half - 0.15, [0.35, height - 0.3], { most: 9 }).entries())
             drawGear(
                 mesh,
                 gear,
@@ -205,6 +174,7 @@ const addGearFrame = (context: ChunkContext, placement: PropPlacement, width: nu
                     mesh.box('sootyIron', [x - 0.19, y, z - 0.04], [x + 0.19, y + 0.08, z + 0.04]);
         for (const z of [-0.44, 0.44])
             mesh.tube('sootyIron', [-half, height * 0.5, z], [half, height * 0.5, z], 0.05, 5);
+        context.addEmitter('conveyor', [0, 1.6, 0]);
         for (const x of [-half, 0, half]) anchors.push(mesh.toChunk([x, height + 0.4, 0]));
         context.addBoxCollider({ x0: -half - 0.2, z0: -0.56, x1: half + 0.2, z1: 0.56 });
     });
@@ -241,8 +211,8 @@ const gearworks: Archetype = {
             ceilingHeight - 2.6,
         );
         mesh.cylinder('wornSteel', [size / 2, size / 2], 0.3, [ceilingHeight - 2.4, ceilingHeight], { segments: 12 });
-        paintAisles(context, aisles);
-        finishHall(context, anchors, { lamps: lampSpots(context, 4), lampHeight: 8.2, cables: 40 });
+        layGrates(context, aisles);
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), lampHeight: 8.2, cables: 40 });
     },
 };
 
@@ -343,7 +313,7 @@ const robotLine: Archetype = {
                     addBeacon(context, [...frame.point(along, size / 2 + side * 4.9)].toSpliced(1, 0, 1.2) as Vec3);
                 }
         } else {
-            paintAisles(context, layAisles(context, nearMiddle(context)));
+            layGrates(context, layAisles(context, nearMiddle(context)));
             standMachines(context, 4, [5, 5], (spot) => addRobotCell(context, spot, 2.45));
         }
         const hung = random.shuffle<Vec2>([
@@ -355,7 +325,7 @@ const robotLine: Archetype = {
         for (const at of hung.slice(0, 2))
             if (context.clearOfStairs(footprintOf({ position: at, turns: 0 }, [4, 4]))) hangRobot(context, at);
         for (const [x, z] of hung) anchors.push([x, context.ceilingHeight - 2.6, z]);
-        finishHall(context, anchors, { lamps: lampSpots(context, 3), lampHeight: 8.2, cables: 44, litter: 2 });
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), lampHeight: 8.2, cables: 44, litter: 2 });
     },
 };
 
@@ -384,7 +354,7 @@ const endlessWarehouse: Archetype = {
             }
         const lamps = [4, 8, 12].flatMap((across) => [4, 12].map((along) => frame.point(along, across)));
         finishHall(context, anchors, {
-            lamps: random.shuffle(lamps).slice(0, 4),
+            lamps: random.shuffle(lamps).slice(0, 3),
             lampHeight: 8.6,
             cables: 30,
             litter: 3,
@@ -406,6 +376,7 @@ const addMoltenTrench = (context: ChunkContext, rect: Rect, gaps: Partial<Record
         { behavior: { kind: 'pulse', periodSeconds: 9, minimum: 0.7 }, lightPosition: middle, candela: 70 },
         (slot) => mesh.level(slot, rect, -1.1),
     );
+    context.addEmitter('stove', middle);
     const crust = context.random;
     for (let plate = 0; plate < 26; plate++) {
         const at: Vec3 = [crust.range(rect.x0 + 0.3, rect.x1 - 0.3), -1.09, crust.range(rect.z0 + 0.3, rect.z1 - 0.3)];
@@ -599,7 +570,7 @@ const collapsedFloor: Archetype = {
         );
         const dead = standMachine(context, [2.2, 3.4]);
         if (dead) anchors.push(addDeadRobot(context, anyWay(random, dead.position), 0.85));
-        finishHall(context, anchors, { lamps: lampSpots(context, 3), lampHeight: 8, cables: 40, litter: 3 });
+        finishHall(context, anchors, { lamps: lampSpots(context, 2), lampHeight: 8, cables: 40, litter: 3 });
     },
 };
 

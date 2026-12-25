@@ -1,4 +1,4 @@
-import { parseStep, parseSteps, roomsOf, stepZones } from '../dreamSteps';
+import { parseStep, parseSteps, roomsOf, roomsOfPlace, stepLabel, stepPlaces, stepZones } from '../dreamSteps';
 import { homeFamily } from '../journey';
 
 describe('the steps of a custom dream', () => {
@@ -26,5 +26,13 @@ describe('the steps of a custom dream', () => {
             expect(parseStep(zone)).toEqual({ zone });
             for (const room of roomsOf(zone)) expect(parseStep(room)).toEqual({ zone, archetype: room });
         }
+    });
+
+    test('offer the works and their yards as one place, with the rooms of both', () => {
+        expect(stepPlaces).toContain('works');
+        expect(stepPlaces).not.toContain('gasworks');
+        expect(new Set(roomsOfPlace('works'))).toEqual(new Set([...roomsOf('works'), ...roomsOf('gasworks')]));
+        expect(stepLabel({ zone: 'gasworks' })).toEqual(stepLabel({ zone: 'works' }));
+        expect(new Set(stepPlaces.flatMap(roomsOfPlace))).toEqual(new Set(stepZones.flatMap(roomsOf)));
     });
 });

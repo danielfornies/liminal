@@ -123,6 +123,9 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   arcade cabinet or a clock whose pendulum swings. Statues sound only in groups, which `contents()` forms.
   Whether anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws
   nothing from `random`.
+- **A machine that strikes calls `context.addStriker`** with the rate and phase of its drive, so each blow is heard as it is seen to land.
+- **Hood the floodlights of a room with several** (`hooded` on `addFloodlight`). A bare one spills light to every side, and the
+  shader follows it through the walls for every pixel in its reach, which cost over a millisecond a lamp at 1080p.
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
@@ -227,6 +230,13 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   one eye still lit. A `MachineHold` says how one holds itself, so the statue on its plinth, the wreck on the ground and
   the one that gets up are the same shape. `heldAs` puts one in the pose of a person.
   They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
+- `elements/worksLights.ts`: the light of the works, always in hard shapes: `addTaskLamp` hangs a narrow cold cone over whatever is
+  being made, `addFloorLamp` aims a caged lamp up from the floor, `addSootyWindow` and `addSootyRoofLight` let day through
+  half-painted glass in a beam, and `addFloorGrate` lays a grating, dark or with fire far under it.
+- `props/plantBlocks.ts`: `addPlantBlock` fills a block of any size and height with one kind of plant (gears, rams, a boiler,
+  manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
+- `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
+  `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
   cars, gears, springs. All of a chunk's junk and wrecks wear one old paint (`wreckPaintOf`), so they are one draw.
 - `props/statueManners.ts`: the manners each place carves its people in, from hooded to stacked of blocks

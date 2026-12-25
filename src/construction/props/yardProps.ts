@@ -247,6 +247,7 @@ export const addTransformer = (context: ChunkContext, placement: PropPlacement, 
     const tips: Vec3[] = [];
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
+        context.addEmitter('transformer', [0, 1.2, 0]);
         mesh.box('worksConcrete', [-1.75, 0, -1.15], [1.75, 0.22, 1.15], ['bottom']);
         mesh.box('machineGreen', [-1.3, 0.22, -0.62], [1.3, 2.1, 0.62], ['bottom']);
         mesh.box('sootyIron', [-1.36, 2.02, -0.68], [1.36, 2.14, 0.68]);
