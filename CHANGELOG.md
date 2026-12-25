@@ -16,6 +16,11 @@ Nine more places, and less lying about in all of them.
 - One of the saunas has a stove the size of a hill. Somebody has to pour the water on.
 - A plane has landed in the corn, very gently. The lights are on and the steps are down.
 - The desert is mostly sand now, and the dunes are higher. Now and then a row of street lamps goes off over them. One or two are still lit.
+- Places keep together now. A stretch of the empty lots is all allotments, or all pylons, or the estate they never
+  finished pulling down, and round a corner it is another part of the place. It is the same in the gallery, the offices,
+  the woods and most other places.
+- The great sights stand further apart, one to a stretch, with the rest of the place laid round them.
+- The back gardens and the corn lie on wide level shelves, so there are far fewer steps between them.
 - Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
 
 

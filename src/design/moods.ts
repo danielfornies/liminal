@@ -656,9 +656,13 @@ export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: Zone
     return random.weighted(moodOdds(zone, strangeness, deadEnd));
 };
 
+/** The wing a chunk lies in, by its cell, and the wing's heart, in chunks. */
+export const wingCellOf = (seed: number, { x, z }: ChunkCoordinates) =>
+    voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+
 /** The wing a chunk lies in, by its cell, and how strange the world is at the wing's heart. */
-const wingOf = (seed: number, { x, z }: ChunkCoordinates) => {
-    const { cell, point } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+const wingOf = (seed: number, coordinates: ChunkCoordinates) => {
+    const { cell, point } = wingCellOf(seed, coordinates);
     const size = worldConfig.chunkSize;
     return { cell, strangeness: strangenessAt(seed, [point.x * size, point.z * size]) };
 };

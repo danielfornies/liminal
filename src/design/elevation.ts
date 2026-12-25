@@ -121,8 +121,9 @@ export const elevationConfig = {
         amberHalls: { perChunk: 1.5, limit: 9, jitter: 0.3 },
         field: { perChunk: 0, limit: 0, jitter: 0 },
         downs: { perChunk: 0, limit: 0, jitter: 0 },
-        cornfield: { perChunk: 0, limit: 0, jitter: 0 },
-        backyards: { perChunk: 0, limit: 0, jitter: 0 },
+        /** The corn and the back gardens lie on wide level shelves of the hills, a few steps from one to the next. */
+        cornfield: { perChunk: 0, limit: 0, jitter: 0, wing: 7, follow: 1 },
+        backyards: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1 },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */
@@ -279,7 +280,7 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
         laysFairHalls(journeyEditionOf(seed)) && fairZonesUnderRoof.has(zone) && hallBlockAt(seed, coordinates);
     if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
 
-    const { wing }: LevelProfile = elevationConfig.profiles[zone];
+    const { wing, follow = 0 }: LevelProfile = elevationConfig.profiles[zone];
     if (wing) {
         const { point: middle } = voronoiCell(
             coordinates.x + 0.5,
@@ -287,8 +288,9 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
             wing,
             hash(seed, 'wings', zone),
         );
-        const at = { x: Math.floor(middle.x), z: Math.floor(middle.z) };
-        return Math.round(driftHeight(seed, chunkCenter(at)) / elevationConfig.storey) * elevationConfig.storey;
+        const center = chunkCenter({ x: Math.floor(middle.x), z: Math.floor(middle.z) });
+        const height = follow * landHeight(seed, center) + (1 - follow) * driftHeight(seed, center);
+        return Math.round(height / elevationConfig.storey) * elevationConfig.storey;
     }
 
     const wings = hash(seed, 'wings');

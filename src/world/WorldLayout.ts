@@ -57,6 +57,7 @@ import {
 import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
+import { quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
 import { type ShoreShares, sharesOf } from '../design/seaFloors';
 import { finishOfShore, type ShoreStyle, shoreOf, shoreOfFinish, shoreStyles } from '../design/shores';
@@ -1970,7 +1971,7 @@ export class WorldLayout {
         const zone = this.zoneOf(to);
         const random = new SeededRandom(hash(this.seed, to.x, to.z, 'archetype'));
         const wing = wingMood(this.seed, to, zone, false);
-        const archetype = random.weighted(moodedOdds(this.archetypeOdds(to, zone, level, wing), wing));
+        const archetype = random.weighted(moodedOdds(this.archetypeOdds(to, zone, level, { mood: wing }), wing));
         this.save.chunks[chunkKey(to)] = {
             zone,
             archetype,
@@ -2057,7 +2058,7 @@ export class WorldLayout {
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
-        const odds = this.archetypeOdds(coordinates, zone, elevation, ruledWing);
+        const odds = this.archetypeOdds(coordinates, zone, elevation, { mood: ruledWing, deadEnd });
         const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
@@ -2265,11 +2266,19 @@ export class WorldLayout {
      * The odds of each room for a new chunk. Where a custom dream asks for one archetype, that one, unless
      * it cannot climb to a higher neighbour. Below a higher neighbour, only rooms that climb to it: now and
      * then one built for it, otherwise any of the zone's rooms with space for a stair, or where there are
-     * none, one built for it after all. Rooms built to be strange come up only as the world frays, and the
+     * none, one built for it after all. A wing keeps to one quarter of its zone (`design/quarters.ts`). Rooms built to be strange come up only as the world frays, and the
      * wing's `mood` and the strangeness lean them to the rooms that wind.
      */
-    private archetypeOdds(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number, mood: Mood) {
+    private archetypeOdds(
+        coordinates: ChunkCoordinates,
+        zone: ZoneId,
+        elevation: number,
+        { mood, deadEnd = false }: { mood: Mood; deadEnd?: boolean },
+    ) {
         const strangeness = chunkStrangeness(this.seed, coordinates);
+        const plausible = plausibleOdds(archetypeWeights(zone), strangeness);
+        // The last room of a dead end is the rarest of the whole zone, whatever its wing keeps to.
+        const rooms = deadEnd ? plausible : quarterOdds(this.seed, coordinates, zone, plausible, mood);
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
@@ -2290,7 +2299,7 @@ export class WorldLayout {
                     this.seed,
                     coordinates,
                     zone,
-                    streetOdds(this.seed, coordinates, zone, plausibleOdds(archetypeWeights(zone), strangeness)),
+                    streetOdds(this.seed, coordinates, zone, rooms),
                     (id) => archetypes[id].blockPlace,
                 ),
                 { strangeness, mood },
@@ -2299,9 +2308,7 @@ export class WorldLayout {
         if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);
 
-        const climbing = typedEntries(plausibleOdds(archetypeWeights(zone), strangeness)).filter(
-            ([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone),
-        );
+        const climbing = typedEntries(rooms).filter(([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone));
         return climbing.length ? Object.fromEntries(climbing) : connectorWeights(zone);
     }
 
