@@ -256,6 +256,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     the steps in the middle. Each chunk builds a quarter (`plazaAt`);
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
+  - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
+    cooling units (`roofCrops` in `megablock.ts`);
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and

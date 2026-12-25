@@ -13,6 +13,7 @@ The sand and the wood have both been tidied. The wind did one of them.
 - The long white walls in the desert were not holding anything. They are gone.
 - If the lanterns in the wood are lit, follow them. If they are not, somebody else has.
 - The spruces have been planted very straight. Look down the row. Do not look down the next one.
+- On the roofs of the blocks the masts have been planted in rows too. They blink one after another, like people being polite.
 
 ## 25 December 2026, in the corn
 
