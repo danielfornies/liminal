@@ -63,6 +63,7 @@ export const quarterConfig = {
         ],
         desert: [
             ['saltPan', 'buriedCar'],
+            ['yardangs', 'desertHoodooGarden'],
             ['sandRuins', 'obeliskCourt', 'stepwell'],
             ['oasis', 'caravanserai', 'adobeRoom'],
             ['motel', 'waterTowerYard', 'drainedPool'],

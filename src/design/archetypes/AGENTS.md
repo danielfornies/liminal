@@ -77,11 +77,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 ## Some places at the edges of the map
 
 - **Forest paths** (`forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked
-  trails, fallen logs and ferns, and now and then a lantern still lit on a crook. The ground rolls under it, and
+  trails. The ground rolls under it, and
   crags stand where other places have walls (`construction/AGENTS.md` § Crags). `relief` says how much the ground
   of a room rolls; a room that shapes its ground and raises its rock itself sets `relief: 'own'`.
+  - **One stretch of the wood grows one thing on its floor** (`woodFloors`): ferns, trunks a storm laid all one way,
+    mossy stones, toadstools or nothing. Its waymarks are one colour, and where it has lanterns, each place along it has
+    one, all lit or all out, so they lead on through the dark.
+  - The birch grove is birches and nothing else, and the autumn wood broad rusty trees well apart, both over bare ground.
   - A clearing has a ring of stones, a cairn, a doorframe or a table laid for supper in the middle.
-  - A spruce plantation stands in straight rows, with a hunter's high seat looking down a ride.
+  - A spruce plantation stands on one grid that runs on from chunk to chunk, its trunks bare to well over head height,
+    with a hunter's high seat looking down a ride.
   - The wild country (`forestWilds.ts`): a narrow gorge with trees high along both rims, which runs on into the
     next gorge; a lane sunk between banks hung with roots; a ravine under a rope bridge; a swallow hole whose
     trails lead down to the mouths of caves; a den, a crag with caves right through it that meet at a court open
@@ -161,6 +166,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
     well, a dome and a windcatcher on its roof.
+
+  Every other place in the desert is one thing in bare sand, with no scrub or rubble set round it:
+  - Yardangs are keels of rock the wind has carved (`addWindKeel` in `rockProps.ts`), their prows all to one wind across
+    a whole stretch, with lanes between them. They stand in for `desertSweep`, whose weight is 0.
+  - Cars are planted nose down in a row (`form: 'planted'`), or one alone is going under.
+  - A salt pan has its salt raked into ranks of cones, or a boat, or a chair, or nothing: one to a stretch (`saltSights`).
+  - A row of columns beside the arcade goes under the sand, each deeper than the last.
 - **Empty lots** (`field.ts`): waste ground between panel blocks, each room one arrangement that makes sense.
   Its timber buildings are in `construction/elements/farmBuildings.ts`:
   - A pulled-down house left as its floor, the bath, cooker, armchairs, bed and stair each where they stood.

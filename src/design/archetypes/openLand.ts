@@ -65,7 +65,7 @@ export const plantAt = (
     kind: TreeKind,
     height: number,
     spacing: number,
-    decay?: PropDecay,
+    { decay, brashed }: { decay?: PropDecay; brashed?: number } = {},
 ): boolean => {
     const girth = girthOf(kind, context);
     if (!context.placement.claim(rectAround(position, girth + spacing), { borderMargin: 0.3 })) return false;
@@ -84,7 +84,7 @@ export const plantAt = (
     addTree(
         context,
         { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
-        { kind, girth, height, bare: hasShed(context, kind) || standsBare(context, position) },
+        { kind, girth, height, brashed, bare: hasShed(context, kind) || standsBare(context, position) },
     );
     return true;
 };

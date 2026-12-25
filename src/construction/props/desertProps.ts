@@ -159,86 +159,6 @@ export const addPalm = (context: ChunkContext, placement: PropPlacement, height 
         context.addCircleCollider([0, 0], 0.25);
     });
 
-/** The spines and fruit on a prickly pear's pads. */
-const drawPricklyPearDetails = (context: ChunkContext): void => {
-    const { mesh } = context;
-    for (let spine = 0; spine < 14; spine++) {
-        const [x, y, z] = [
-            context.random.range(-0.3, 0.3),
-            context.random.range(0.2, 1.2),
-            context.random.range(-0.05, 0.05),
-        ];
-        mesh.tube('plasticWhite', [x, y, z + 0.035], [x, y + 0.03, z + 0.06], 0.004, 3);
-    }
-    for (let fruit = 0; fruit < 2; fruit++)
-        mesh.ellipsoid(
-            'fairRed',
-            [context.random.range(-0.2, 0.2), context.random.range(0.5, 1.2), 0.03],
-            [0.04, 0.06, 0.04],
-            [0, 1, 0],
-            0,
-            5,
-        );
-};
-
-/** A prickly pear: a chain of flat green pads climbing and leaning, spined and fruiting. */
-const drawPricklyPear = (context: ChunkContext): void => {
-    const { mesh, random } = context;
-    for (let pad = 0, pads = random.integer(3, 7), at: Vec3 = [0, 0.2, 0]; pad < pads; pad++) {
-        mesh.ellipsoid('cropGreen', [at[0], at[1], at[2]], [0.22, 0.28, 0.04], [0, 1, 0], random.range(0, 3), 7);
-        at = [at[0] + random.range(-0.25, 0.25), at[1] + random.range(0.2, 0.35), at[2] + random.range(-0.05, 0.05)];
-    }
-    context.withDetail('pricklyPear', () => drawPricklyPearDetails(context), true);
-};
-
-/** The ribs of a saguaro, a few spines in rings and a yellow flower on its top. */
-const drawSaguaroDetails = (context: ChunkContext, height: number): void => {
-    const { mesh } = context;
-    for (let rib = 0; rib < 8; rib++) {
-        const angle = (rib / 8) * Math.PI * 2;
-        const [c, s] = [Math.cos(angle), Math.sin(angle)];
-        mesh.taperedTube('cropGreen', [c * 0.205, 0.05, s * 0.205], [c * 0.155, height, s * 0.155], [0.03, 0.025], 4);
-    }
-    for (let ring = 0; ring < 7; ring++) {
-        const y = context.random.range(0.5, height - 0.1);
-        const angle = context.random.range(0, Math.PI * 2);
-        const radius = 0.22 - (0.05 * y) / height;
-        for (let spine = 0; spine < 3; spine++)
-            mesh.tube(
-                'plasticWhite',
-                [Math.cos(angle) * radius, y + spine * 0.02, Math.sin(angle) * radius],
-                [Math.cos(angle) * (radius + 0.05), y + spine * 0.02 - 0.015, Math.sin(angle) * (radius + 0.05)],
-                0.004,
-                3,
-            );
-    }
-    mesh.ellipsoid('fairYellow', [0.05, height + 0.15, 0], [0.07, 0.04, 0.07], [0, 1, 0], 0, 5);
-};
-
-/** A saguaro or a prickly pear: ribbed green arms rising off a trunk, or a stack of flat pads. */
-export const addCactus = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        if (random.chance(0.35)) {
-            drawPricklyPear(context);
-            context.addCircleCollider([0, 0], 0.3);
-            return;
-        }
-        const height = random.range(2.2, 4.2);
-        mesh.cylinder('cropGreen', [0, 0], 0.22, [0, height], { topRadius: 0.17, segments: 10 });
-        mesh.sphere('cropGreen', [0, height, 0], 0.17, 8);
-        for (let arm = random.integer(0, 3); arm > 0; arm--) {
-            const [side, y] = [random.pick([-1, 1]), random.range(0.9, height * 0.65)];
-            const rise = random.range(0.7, 1.4);
-            mesh.tube('cropGreen', [0, y, 0], [side * 0.55, y + 0.1, 0], 0.11, 8);
-            mesh.tube('cropGreen', [side * 0.55, y + 0.1, 0], [side * 0.55, y + rise, 0], 0.11, 8);
-            mesh.sphere('cropGreen', [side * 0.55, y + 0.1, 0], 0.11, 6);
-            mesh.sphere('cropGreen', [side * 0.55, y + rise, 0], 0.11, 6);
-        }
-        context.withDetail('ribs', () => drawSaguaroDetails(context, height), true);
-        context.addCircleCollider([0, 0], 0.35);
-    });
-
 /** What a water tower has besides its tank and legs: a catwalk with its rail, riveted seams, a hatch and a vent on the roof, gussets and footings. */
 const addTowerFittings = (
     context: ChunkContext,
@@ -549,115 +469,23 @@ export const addMotelBlock = (
         context.addBoxCollider({ x0: -half, z0: -3, x1: half, z1: -0.15 });
     });
 
-/** The rest of the beast's bones: vertebrae along the spine with their spines, and a skull with sockets, a muzzle and teeth. */
-const addBoneFittings = (context: ChunkContext, { ribs, spacing }: { ribs: number; spacing: number }): void => {
-    const { mesh } = context;
-    for (let bone = 0; bone <= ribs; bone++) {
-        const x = (bone - ribs / 2) * spacing;
-        mesh.cylinder('bleachedWood', [x, 0], 0.095, [0.04, 0.17], { topRadius: 0.075, segments: 7 });
-        mesh.taperedTube('bleachedWood', [x, 0.16, 0], [x, 0.32, 0], [0.03, 0.01], 4);
-    }
-    const skull = ribs * spacing * 0.5 + 0.6;
-    for (const z of [-0.12, 0.12])
-        mesh.ellipsoid('darkPaint', [skull + 0.3, 0.33, z], [0.07, 0.08, 0.05], [0, 1, 0], 0, 6);
-    mesh.ellipsoid('bleachedWood', [skull + 0.55, 0.2, 0], [0.25, 0.1, 0.12], [0, 1, 0], 0, 6);
-    context.withDetail(
-        'teeth',
-        () => {
-            for (let tooth = 0; tooth < 6; tooth++)
-                for (const z of [-0.07, 0.07])
-                    mesh.taperedTube(
-                        'bleachedWood',
-                        [skull + 0.4 + tooth * 0.05, 0.13, z],
-                        [skull + 0.4 + tooth * 0.05, 0.07, z],
-                        [0.012, 0.004],
-                        3,
-                    );
-            for (const rib of [0.3, 0.6])
-                mesh.ellipsoid(
-                    'bleachedWood',
-                    [(rib - 0.5) * ribs * spacing, 0.04, context.random.range(-0.8, 0.8)],
-                    [0.05, 0.02, 0.07],
-                    [0, 1, 0],
-                    0,
-                    5,
-                );
-        },
-        true,
-    );
-};
-
-/** A great ribcage half sunk in the sand: curved bones standing up from a spine that runs along x. */
-export const addRibcage = (context: ChunkContext, placement: PropPlacement): void =>
+/** Salt raked up into a cone `radius` wide at its foot, slumped a little at the top, on the skirt of what ran down it. */
+export const addSaltCone = (context: ChunkContext, placement: PropPlacement, radius: number): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const ribs = random.integer(5, 9);
-        const [size, spacing] = [random.range(0.9, 1.7), random.range(0.4, 0.6)];
-        mesh.tube('bleachedWood', [-ribs * spacing * 0.5 - 0.3, 0.1, 0], [ribs * spacing * 0.5 + 0.3, 0.1, 0], 0.07, 6);
-        for (let rib = 0; rib < ribs; rib++) {
-            if (random.chance(0.12)) continue;
-
-            const x = (rib - (ribs - 1) / 2) * spacing;
-            const reach = size * (1 - Math.abs(rib - ribs / 2) / ribs);
-            for (const side of [-1, 1]) {
-                const points: Vec3[] = [0, 0.3, 0.6, 0.85, 1].map((t) => [
-                    x,
-                    0.1 + Math.sin(t * Math.PI * 0.55) * reach * 1.1,
-                    side * (Math.sin(t * Math.PI * 0.5) * reach * 0.7),
-                ]);
-                for (let index = 0; index + 1 < points.length; index++)
-                    mesh.taperedTube(
-                        'bleachedWood',
-                        points[index],
-                        points[index + 1],
-                        [0.04 - index * 0.007, 0.035 - index * 0.007],
-                        5,
-                    );
-            }
-        }
-        mesh.ellipsoid('bleachedWood', [ribs * spacing * 0.5 + 0.6, 0.25, 0], [0.45, 0.25, 0.22], [0, 1, 0], 0, 8);
-        addBoneFittings(context, { ribs, spacing });
-        context.addCircleCollider([0, 0], 0.5);
-    });
-
-/** Shards of salt: a heap of white crystal plates, edge-up, pink at the foot, or a single crusted block. */
-export const addSaltHeap = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        for (let shard = random.integer(6, 14); shard > 0; shard--) {
-            const reach = random.range(0, 0.7);
-            const angle = random.range(0, Math.PI * 2);
-            const size = random.range(0.18, 0.5);
-            mesh.orientedBox(
-                'saltCrust',
-                [Math.cos(angle) * reach, size * 0.45, Math.sin(angle) * reach],
-                [size, size * random.range(0.8, 1.6), 0.05],
-                [random.range(-0.5, 0.5), random.range(0, 3.1), random.range(-0.6, 0.6)],
-                0.01,
-            );
-        }
-        mesh.disc('saltCrust', [0, 0], [0.3, 0.85], 0.01);
-        context.withDetail(
-            'crystals',
-            () => {
-                for (let crystal = context.random.integer(8, 14); crystal > 0; crystal--) {
-                    const [angle, reach] = [context.random.range(0, Math.PI * 2), context.random.range(0.1, 0.8)];
-                    mesh.taperedTube(
-                        'saltCrust',
-                        [Math.cos(angle) * reach, 0.01, Math.sin(angle) * reach],
-                        [
-                            Math.cos(angle) * reach + context.random.range(-0.03, 0.03),
-                            0.03 + context.random.range(0.03, 0.12),
-                            Math.sin(angle) * reach,
-                        ],
-                        [0.02, 0.004],
-                        4,
-                    );
-                }
-            },
-            true,
+        const height = radius * 1.25;
+        context.mesh.lathe(
+            'saltCrust',
+            [0, 0, 0],
+            [
+                [radius * 1.18, 0],
+                [radius * 0.95, height * 0.08],
+                [radius * 0.42, height * 0.68],
+                [radius * 0.14, height * 0.96],
+                [0, height],
+            ],
+            14,
         );
-        context.addCircleCollider([0, 0], 0.55);
+        context.addCircleCollider([0, 0], radius);
     });
 
 /** An old petrol pump with a glass dial and its hose hanging to the ground, the sand banked against its foot. */

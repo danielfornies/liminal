@@ -310,6 +310,7 @@ export const moodConfig = {
             'roundSauna',
             'dunes',
             'saltPan',
+            'yardangs',
             'slot',
             'wash',
             'pinewood',

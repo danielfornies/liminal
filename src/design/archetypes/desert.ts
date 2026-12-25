@@ -11,52 +11,38 @@ import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addFlight } from '../../construction/elements/stairs';
 import { addArcade } from '../../construction/elements/vaults';
 import { signedArea } from '../../construction/MeshBatcher';
-import { addBrazier, addGranaryJar, addWellHead } from '../../construction/props/amberProps';
+import { addGranaryJar, addWellHead } from '../../construction/props/amberProps';
 import { addCar, addStrayCar, carPaints } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import {
-    addCactus,
     addMotelBlock,
     addMotelSign,
     addObelisk,
     addPalm,
-    addRibcage,
-    addSaltHeap,
+    addSaltCone,
     addWaterTower,
 } from '../../construction/props/desertProps';
 import { addHangingLantern } from '../../construction/props/forestProps';
 import { addRug } from '../../construction/props/homeFurniture';
-import {
-    addColumnStump,
-    addDrum,
-    addLotChair,
-    addParkBench,
-    addTyres,
-    addWallFragment,
-} from '../../construction/props/outdoorProps';
-import {
-    addAnimalSkull,
-    addBalancedRock,
-    addBoulder,
-    addHoodoo,
-    addRowBoat,
-    addSandDrift,
-    addTumbleweed,
-} from '../../construction/props/rockProps';
+import { addColumnStump, addLotChair } from '../../construction/props/outdoorProps';
+import { addHoodoo, addRowBoat, addSandDrift, addWindKeel } from '../../construction/props/rockProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { addReeds } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hash } from '../../shared/random';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Side } from '../../types/world';
+import { wingRandom } from '../moods';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import { nearestOnLine, wanderingLine } from '../worldLines';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
 import { freeSpot } from './openLand';
 import {
-    anyWay,
+    type AxisFrame,
     askew,
     axisFrame,
     axisFrameTowards,
@@ -65,24 +51,28 @@ import {
     layTrails,
     preferredAxis,
     randomTurns,
+    twinsIn,
 } from './recipes';
 
-/** Drums of the colonnade's columns standing about it, sunk in the sand as they settled, up to `count` of them. */
-const strewColumns = (context: ChunkContext, count: number): void => {
-    const { random } = context;
+/** The colonnade's second row, `across` along `frame`: columns a stride apart, each sunk deeper than the one before it. */
+const sinkingRow = (context: ChunkContext, frame: AxisFrame, across: number): void => {
+    const { random, size } = context;
+    const alike = twinsIn(context);
+    const [count, height] = [6, random.range(3.4, 4)];
+    const deeperAhead = random.chance(0.5);
     for (let column = 0; column < count; column++) {
-        const position = freeSpot(context, 0.9);
-        if (position)
+        const t = column / (count - 1);
+        const position = frame.point(lerp(2.6, size - 2.6, deeperAhead ? t : 1 - t), across);
+        if (!context.placement.claim(rectAround(position, 0.6))) continue;
+
+        const elevation = context.groundHeight(position) - t * (height - 0.5);
+        alike(() =>
             addColumnStump(
                 context,
-                {
-                    position,
-                    turns: 0,
-                    elevation: context.groundHeight(position) - random.range(0.2, 0.8),
-                    pose: askew(random, Math.PI, 0.18),
-                },
-                { height: random.range(1, 3.6) },
-            );
+                { position, turns: 0, elevation, pose: { yaw: 0, pitch: 0.02 + t * 0.1, roll: 0 } },
+                { height },
+            ),
+        );
     }
 };
 
@@ -123,12 +113,13 @@ const dunes: Archetype = {
     build: lampOfLostRoad,
 };
 
+/** A pool drained to its tiles, and four loungers in a line along its edge, all turned to look at it. */
 const drainedPool: Archetype = {
     zone: 'desert',
     label: 'Drained pool',
     weight: 1,
     build: (context) => {
-        const { size, random } = context;
+        const { size } = context;
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         const pit = frame.rect([middle - 4.6, middle + 4.6], [middle - 2.4, middle + 2.4]);
@@ -158,44 +149,17 @@ const drainedPool: Archetype = {
                 0.022,
             );
         }
-        for (const along of [middle - 3, middle, middle + 3]) {
-            const position = frame.point(along, middle - 4.2);
-            if (random.chance(0.65) && context.placement.claim(rectAround(position, 1.3)))
-                addLounger(context, {
-                    position: [position[0] + random.range(-0.3, 0.3), position[1] + random.range(-0.3, 0.3)],
-                    turns: frame.facingAcross(1),
-                    elevation: 0,
-                    pose: askew(random, 0.3),
-                });
+        // Four loungers in a line along the edge, all turned to a pool with nothing in it, and nothing else about it.
+        const alike = twinsIn(context);
+        for (const step of [0, 1, 2, 3]) {
+            const position = frame.point(middle - 3.6 + step * 2.4, middle - 4);
+            if (context.placement.claim(rectAround(position, 0.8)))
+                alike(() => addLounger(context, { position, turns: frame.facingAcross(1), elevation: 0 }));
         }
-        // A bench or chairs on the far deck, facing the pit, drifted over with sand.
-        const far = frame.point(random.range(middle - 3, middle + 3), middle + 4.3);
-        if (random.chance(0.6) && context.placement.claim(rectAround(far, 1.2, 0.8)))
-            addParkBench(
-                context,
-                { position: far, turns: frame.facingAcross(-1), elevation: 0, pose: askew(random, 0.1) },
-                random.range(1.5, 2),
-            );
-        const chair = frame.point(random.range(middle - 4, middle + 4), middle - random.range(3.4, 3.8));
-        if (random.chance(0.4) && context.placement.claim(rectAround(chair, 0.5)))
-            addLotChair(context, {
-                position: chair,
-                turns: randomTurns(random),
-                elevation: 0,
-                pose: askew(random, 0.6),
-            });
-        // Whatever was left in the deep end when the water went.
-        const deep = frame.point(middle + random.range(1.5, 3.4), middle + random.range(-1.2, 1.2));
-        if (random.chance(0.6))
-            (random.chance(0.5) ? addTyres : addDrum)(context, {
-                position: deep,
-                turns: randomTurns(random),
-                elevation: -1.7,
-                pose: askew(random, Math.PI),
-            });
     },
 };
 
+/** An arcade still standing whole, and over from it a row of columns going under the sand, each deeper than the last. */
 const sandRuins: Archetype = {
     zone: 'desert',
     label: 'Ruined colonnade',
@@ -214,23 +178,7 @@ const sandRuins: Archetype = {
             material: 'sandstone',
         });
         context.placement.reserve(frame.rect([start, end], [across - 0.6, across + 0.6]));
-        const fragmentAcross = across > 8 ? across - 4 : across + 4;
-        const fragmentStart = random.range(3, 7);
-        context.flatten(
-            frame.rect([fragmentStart - 1, fragmentStart + 5], [fragmentAcross - 1.5, fragmentAcross + 1.5]),
-        );
-        addWallFragment(
-            context,
-            frame.point(fragmentStart, fragmentAcross),
-            frame.point(fragmentStart + random.range(2.5, 4), fragmentAcross),
-            {
-                height: random.range(1.5, 3),
-            },
-        );
-        context.placement.reserve(
-            frame.rect([fragmentStart, fragmentStart + 4], [fragmentAcross - 0.5, fragmentAcross + 0.5]),
-        );
-        strewColumns(context, random.integer(1, 4));
+        sinkingRow(context, frame, across > 8 ? across - 4.2 : across + 4.2);
     },
 };
 
@@ -335,45 +283,26 @@ const stepwell: Archetype = {
                 right: false,
             });
         });
+        // Four columns of one height at its corners, or none: the well is the thing.
+        if (!random.chance(0.5)) return;
+
+        const [alike, height] = [twinsIn(context), random.range(2.4, 3.4)];
         for (const [dx, dz] of [
             [-1, -1],
             [1, -1],
             [1, 1],
             [-1, 1],
         ]) {
-            if (random.chance(0.6)) {
-                const position: Vec2 = [center[0] + dx * 7.2, center[1] + dz * 7.2];
-                addColumnStump(
-                    context,
-                    {
-                        position,
-                        turns: randomTurns(random),
-                        elevation: context.groundHeight(position) - random.range(0, 0.3),
-                        pose: askew(random, Math.PI, 0.1),
-                    },
-                    { height: random.range(0.6, 3.4) },
-                );
-            }
+            const position: Vec2 = [center[0] + dx * 7.2, center[1] + dz * 7.2];
+            const elevation = context.groundHeight(position) - 0.1;
+            alike(() => addColumnStump(context, { position, turns: 0, elevation }, { height }));
         }
     },
 };
 
-/** Plants at the edge of a spring, or things the wind brought: tumbleweed and the odd cactus in free sand. */
-export const dryScrub = (context: ChunkContext, count: number): void => {
-    const { random } = context;
-    for (let each = 0; each < count; each++) {
-        const at = freeSpot(context, 0.8, 2);
-        if (!at) continue;
-
-        const ground = context.groundHeight(at);
-        if (random.chance(0.6)) addCactus(context, { position: at, turns: randomTurns(random), elevation: ground });
-        else addTumbleweed(context, { position: at, turns: 0, elevation: ground }, random.range(0.25, 0.5));
-    }
-};
-
 /**
- * An oasis: a still green pool sunk in the sand, palms leaning over it, reeds at its lip, a lounger or two left
- * on the bank. The only green for a long way, and not quite real.
+ * An oasis: a still green pool sunk in the sand, palms leaning over it, reeds at its lip and nothing
+ * else on the bank. The only green for a long way, and not quite real.
  */
 const oasis: Archetype = {
     zone: 'desert',
@@ -414,18 +343,49 @@ const oasis: Archetype = {
             const position: Vec2 = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
             if (context.placement.isFree(rectAround(position, 0.4))) addReeds(context, { position, turns: 0 });
         }
-        for (let each = random.integer(0, 2); each > 0; each--) {
-            const at = freeSpot(context, 1.1, 2.5);
-            if (at) addLounger(context, { position: at, turns: randomTurns(random), pose: askew(random, 0.3) });
-        }
-        dryScrub(context, random.integer(0, 3));
-        beastAmong(context, 0.3);
+        beastAmong(context, 0.12);
     },
 };
 
+/** Salt raked into cones and left in ranks across the pan, every one the same, as far apart as a rake reaches. */
+const saltRanks = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const [alike, radius, spacing] = [twinsIn(context), random.range(0.62, 0.8), random.range(2.5, 2.9)];
+    const count = Math.floor((size - 3) / spacing);
+    const first = (size - (count - 1) * spacing) / 2;
+    for (let row = 0; row < count; row++)
+        for (let column = 0; column < count; column++) {
+            const position: Vec2 = [first + column * spacing, first + row * spacing];
+            if (context.placement.claim(rectAround(position, radius + 0.1))) {
+                const elevation = context.groundHeight(position) - 0.03;
+                alike(() => addSaltCone(context, { position, turns: 0, elevation }, radius));
+            }
+        }
+};
+
+/** What one stretch of the salt holds, and no pan in it holds anything else. */
+const saltSights = {
+    ranks: saltRanks,
+    /** A rowing boat a long way from any water. */
+    boat: (context: ChunkContext, position: Vec2) => {
+        if (context.placement.claim(rectAround(position, 1.4), { ignoreWays: true }))
+            addRowBoat(context, {
+                position,
+                turns: randomTurns(context.random),
+                pose: askew(context.random, 0.4, 0.05),
+            });
+    },
+    /** One chair, set facing the shine. */
+    chair: (context: ChunkContext, position: Vec2) => {
+        if (context.placement.claim(rectAround(position, 0.6), { ignoreWays: true }))
+            addLotChair(context, { position, turns: randomTurns(context.random) });
+    },
+    bare: () => {},
+} as const satisfies Record<string, (context: ChunkContext, position: Vec2) => void>;
+
 /**
- * A salt pan: a white crust broken into plates over the flat between two dunes, shards heaped, a rowing boat
- * left a long way from any water, a lone chair set facing the shine.
+ * A salt pan: a white crust broken into plates over the flat between two dunes. One stretch of it was worked, and
+ * its salt stands in ranks of cones; another has a boat in the middle, or a chair, or only the white.
  */
 const saltPan: Archetype = {
     zone: 'desert',
@@ -434,32 +394,19 @@ const saltPan: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
-        const outline = ragged(context, centre, [random.range(5.2, 6.4), random.range(4.2, 5.4)], {
+        const outline = ragged(context, centre, [random.range(6.4, 7.2), random.range(6, 7)], {
             turn: random.range(0, Math.PI),
-            rough: 0.2,
+            rough: 0.14,
             corners: 20,
         });
         context.flatten(boundsOf(outline));
         context.mesh.polygon('saltCrust', outline, 0.012, 'up');
-        layTrails(context, centre, 0.9);
-        for (let heap = random.integer(3, 7); heap > 0; heap--) {
-            const at = freeSpot(context, 0.7, 3);
-            if (at) addSaltHeap(context, { position: at, turns: randomTurns(random) });
-        }
-        const boat = freeSpot(context, 1.4, 4);
-        if (boat && random.chance(0.5))
-            addRowBoat(context, { position: boat, turns: randomTurns(random), pose: askew(random, 0.4, 0.05) });
-        const chair = freeSpot(context, 0.6, 3);
-        if (chair && random.chance(0.6)) addLotChair(context, anyWay(random, chair));
-        for (let each = random.integer(0, 3); each > 0; each--) {
-            const at = freeSpot(context, 0.8, 2);
-            if (at) addAnimalSkull(context, { position: at, turns: randomTurns(random), pose: askew(random, 1) });
-        }
-        beastAmong(context, 0.2);
+        const sight = wingRandom(context.info, 'saltSight').weighted({ ranks: 3, boat: 1, chair: 1, bare: 1 });
+        saltSights[sight](context, centre);
     },
 };
 
-/** A rusted water tower on its legs over a shed and a pump, drums left under it, the ladder missing its first rungs. */
+/** A rusted water tower standing on its legs in empty sand, the only upright thing for a long way. */
 const waterTowerYard: Archetype = {
     zone: 'desert',
     label: 'Water tower',
@@ -473,10 +420,8 @@ const waterTowerYard: Archetype = {
         addWaterTower(
             context,
             { position: centre, turns: randomTurns(random), pose: askew(random, 0.05, 0.015) },
-            random.range(7, 11),
+            random.range(9, 14),
         );
-        dryScrub(context, random.integer(1, 4));
-        beastAmong(context, 0.12);
     },
 };
 
@@ -522,94 +467,131 @@ const motel: Archetype = {
             );
         const car = frame.point(random.range(4, size - 4), across + 7.4);
         const parked = footprintOf({ position: car, turns: frame.facingAcross(1) }, [2.2, 4.6]);
-        if (random.chance(0.6) && claimAcrossWays(context, parked, { round: 0.7 }))
+        if (random.chance(0.6) && claimAcrossWays(context, parked, { round: 0.7 })) {
+            context.flatten(expandRect(parked, 0.4));
             addStrayCar(
                 context,
                 { position: car, turns: frame.facingAcross(random.chance(0.5) ? 1 : -1), pose: askew(random, 0.15) },
                 random,
             );
-        dryScrub(context, random.integer(1, 3));
-        beastAmong(context, 0.1);
+        }
     },
 };
 
-/** A car the dune has nearly finished with: nose down in the drift, roof and one mirror showing, lamp and signs beside it. */
+/**
+ * Cars planted nose down in the sand in a row, one to every few paces, all leaning at one angle with their tails to the
+ * sky. Nobody drove them there.
+ */
+const plantedCars = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const frame = axisFrame(preferredAxis(context));
+    const across = size / 2 + random.range(-1.5, 1.5);
+    const [alike, turns] = [twinsIn(context, 0.7), frame.facingAlong(1)];
+    for (const along of [2.9, 5.45, 8, 10.55, 13.1]) {
+        const position = frame.point(along, across);
+        const paint = random.pick(carPaints);
+        if (!context.placement.claim(rectAround(position, 1.1))) continue;
+
+        const elevation = context.groundHeight(position);
+        alike(() => addCar(context, { position, turns, elevation }, paint, { form: 'planted' }));
+    }
+};
+
+/** One car the dune has nearly finished with, its roof and a mirror showing. */
+const drownedCar = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const position: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+    if (!context.placement.claim(rectAround(position, 2.4))) return;
+
+    addCar(
+        context,
+        {
+            position,
+            turns: randomTurns(random),
+            elevation: context.groundHeight(position) - random.range(0.3, 0.55),
+            pose: { yaw: random.range(-0.5, 0.5), pitch: random.range(0.08, 0.2), roll: random.range(-0.18, 0.18) },
+        },
+        random.pick(carPaints),
+        { model: random.chance(0.4) ? 'estate' : 'saloon', worn: true },
+    );
+    addSandDrift(context, [position[0] + 1.6, position[1]], random.range(1.6, 2.6), random.range(0, Math.PI), 'sand');
+};
+
+/** Cars and the sand: in one stretch a row of them planted nose down, in another a single one going under. */
 const buriedCar: Archetype = {
     zone: 'desert',
     label: 'Buried car',
     weight: 1.3,
-    build: (context) => {
-        const { size, random } = context;
-        const centre: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        // Claimed ahead of the trails, which cross where the car lies.
-        const room = rectAround(centre, 2.4);
-        if (context.placement.claim(room)) {
-            const sink = random.range(0.3, 0.55);
-            addCar(
-                context,
-                {
-                    position: centre,
-                    turns: randomTurns(random),
-                    elevation: context.groundHeight(centre) - sink,
-                    pose: {
-                        yaw: random.range(-0.5, 0.5),
-                        pitch: random.range(0.08, 0.2),
-                        roll: random.range(-0.18, 0.18),
-                    },
-                },
-                random.pick(carPaints),
-                { model: random.chance(0.4) ? 'estate' : 'saloon', worn: true },
-            );
-            addSandDrift(
-                context,
-                [centre[0] + 1.6, centre[1]],
-                random.range(1.6, 2.6),
-                random.range(0, Math.PI),
-                'sand',
-            );
-        }
-        dryScrub(context, random.integer(0, 2));
-        beastAmong(context, 0.12);
-    },
+    build: (context) => (wingRandom(context.info, 'buriedCar').chance(0.6) ? plantedCars : drownedCar)(context),
 };
 
-/** A garden of hoodoos: thin spires carrying caps too big for them, balanced boulders, a ribcage half sunk, bones. */
+/** A garden of hoodoos: thin spires carrying caps too big for them, low at its edges and as tall as houses at its heart. */
 const desertHoodooGarden: Archetype = {
     zone: 'desert',
     label: 'Hoodoo garden',
     weight: 1.5,
     build: (context) => {
         const { size, random } = context;
-        const centre: Vec2 = [size / 2, size / 2];
-        layTrails(context, centre, 0.9);
-        const stone = random.pick(['canyonRock', 'canyonRockPale'] as const);
-        for (let spire = random.integer(6, 11); spire > 0; spire--) {
-            const height = random.range(2.2, 6.5);
-            const radius = random.range(0.4, 0.8);
-            const at = freeSpot(context, radius * 1.8 + 0.4, 2.2);
+        layTrails(context, [size / 2, size / 2], 0.9);
+        const stone = wingRandom(context.info, 'hoodoos').pick(['canyonRock', 'canyonRockPale'] as const);
+        for (let spire = random.integer(7, 11); spire > 0; spire--) {
+            const at = freeSpot(context, 1.5, 2.2);
             if (!at) continue;
 
-            const placement = {
-                position: at,
-                turns: randomTurns(random),
-                elevation: context.groundHeight(at) - 0.2,
-                pose: askew(random, Math.PI, 0.03),
-            };
-            if (random.chance(0.18)) addBalancedRock(context, placement, height, stone);
-            else addHoodoo(context, placement, height, radius, stone);
+            const inward = 1 - Math.min(1, Math.hypot(at[0] - size / 2, at[1] - size / 2) / (size / 2));
+            const height = 2.4 + inward * 7.5 + random.range(-0.3, 0.3);
+            addHoodoo(
+                context,
+                {
+                    position: at,
+                    turns: randomTurns(random),
+                    elevation: context.groundHeight(at) - 0.2,
+                    pose: askew(random, Math.PI, 0.03),
+                },
+                height,
+                0.4 + inward * 0.45,
+                stone,
+            );
         }
-        const ribs = freeSpot(context, 1.8, 3);
-        if (ribs && random.chance(0.6))
-            addRibcage(context, {
-                position: ribs,
-                turns: randomTurns(random),
-                elevation: context.groundHeight(ribs) - 0.1,
-            });
-        for (let boulder = random.integer(1, 4); boulder > 0; boulder--) {
-            const at = freeSpot(context, 1, 2);
-            if (at) addBoulder(context, at, random.range(0.4, 0.9), stone);
+        beastAmong(context, 0.1);
+    },
+};
+
+/** The turns that point a keel's tail, at its own +x, towards each side. */
+const keelTurns = { e: 0, n: 1, w: 2, s: 3 } as const satisfies Record<Side, QuarterTurns>;
+
+/**
+ * Yardangs: keels of rock as long as buses that the wind has carved, lying side by side with their prows all to the
+ * same wind, like a fleet run aground. The sand between them is bare, and the lanes go on into the next chunk.
+ */
+const yardangs: Archetype = {
+    zone: 'desert',
+    label: 'Yardangs',
+    weight: 1.6,
+    build: (context) => {
+        const { size, random } = context;
+        const wing = wingRandom(context.info, 'yardangs');
+        const frame = axisFrameTowards(wing.pick(['e', 'w', 'n', 's'] as const));
+        const stone = wing.pick(['canyonRock', 'canyonRockPale', 'sandstone'] as const);
+        for (const across of [2.7, 8, 13.3]) {
+            const [length, height] = [random.range(7, 11), random.range(2.4, 5.6)];
+            const halfWidth = lerp(0.95, 1.45, (height - 2.4) / 3.2);
+            const along = random.range(2.2 + length / 2, size - 2.2 - length / 2);
+            const lying = frame.rect(
+                [along - length / 2, along + length / 2],
+                [across - halfWidth - 0.1, across + halfWidth + 0.1],
+            );
+            if (!context.placement.claim(lying)) continue;
+
+            const ends = [-0.4, 0, 0.4].map((t) => context.groundHeight(frame.point(along + t * length, across)));
+            const elevation = Math.min(...ends);
+            addWindKeel(
+                context,
+                { position: frame.point(along, across), turns: keelTurns[frame.endSide], elevation },
+                [length, height + Math.max(...ends) - elevation, halfWidth],
+                stone,
+            );
         }
-        beastAmong(context, 0.2);
     },
 };
 
@@ -669,14 +651,13 @@ const obeliskCourt: Archetype = {
             );
             gone++;
         }
-        dryScrub(context, random.integer(1, 3));
-        beastAmong(context, 0.3);
+        beastAmong(context, 0.2);
     },
 };
 
 /**
  * A caravanserai: mud walls and a tiled gate, and inside the arched galleries where the caravans slept,
- * round a court with its well. Rugs, jars and a cold brazier are laid out as if they were expected.
+ * round a court with its well and one palm. Rugs lie in rows with jars at their ends, as if they were expected.
  */
 const caravanserai: Archetype = {
     zone: 'desert',
@@ -704,9 +685,7 @@ const caravanserai: Archetype = {
             const back = middle + side * 4.4;
             for (const along of [-2.6, 0, 2.6]) {
                 const position = frame.point(middle + along + random.range(-0.2, 0.2), back);
-                if (random.chance(0.85))
-                    addRug(context, { position, turns: frame.axis === 'x' ? 0 : 1, elevation: 0.03 }, [2, 1.3]);
-                if (random.chance(0.35)) addBrazier(context, { position, turns: 0, elevation: 0.03 }, 0.38);
+                addRug(context, { position, turns: frame.axis === 'x' ? 0 : 1, elevation: 0.03 }, [2, 1.3]);
             }
             for (const along of [-4.9, 4.9])
                 for (let jar = random.integer(1, 3); jar > 0; jar--)
@@ -725,8 +704,6 @@ const caravanserai: Archetype = {
             const [x, z] = frame.point(middle, middle + side * 4.4);
             addHangingLantern(context, [x, 3.6, z], random.chance(0.6));
         }
-        dryScrub(context, random.integer(0, 2));
-        beastAmong(context, 0.1);
     },
 };
 
@@ -741,6 +718,7 @@ export const desertArchetypes = {
     motel,
     buriedCar,
     desertHoodooGarden,
+    yardangs,
     obeliskCourt,
     caravanserai,
 } satisfies Record<string, Archetype>;

@@ -618,10 +618,10 @@ export type CarState = 'parked' | 'covered' | 'cast' | 'wrecked';
 
 /**
  * What a dream makes of a car: the car itself, `stretched` into a limousine that goes on too long,
- * `twoFaced` with a front at both ends, `melted` with one end slumped into a puddle of itself, or
- * `upended`, stood on its tail with its nose to the sky.
+ * `twoFaced` with a front at both ends, `melted` with one end slumped into a puddle of itself,
+ * `upended`, stood on its tail with its nose to the sky, or `planted`, driven nose first into the ground.
  */
-export type CarForm = 'whole' | 'stretched' | 'twoFaced' | 'melted' | 'upended';
+export type CarForm = 'whole' | 'stretched' | 'twoFaced' | 'melted' | 'upended' | 'planted';
 
 /** How long a stretched car's cabin is drawn out, a few lengths so the same few bodies are lofted. */
 const stretches = [2.2, 2.8] as const;
@@ -938,6 +938,13 @@ export const addCar = (
             const pose = { pitch: -Math.PI / 2 };
             context.mesh.withFrame({ position: [0, 0.7], turns: 0, pose }, () => drawCar(context.mesh, spec), 2.32);
             context.addBoxCollider({ x0: -0.95, z0: -0.78, x1: 0.95, z1: 0.5 });
+            return;
+        }
+        if (form === 'planted') {
+            // Driven nose first into the ground, its tail in the air, filling the ground under it.
+            const pose = { pitch: 1.05 };
+            context.mesh.withFrame({ position: [0, 0], turns: 0, pose }, () => drawCar(context.mesh, spec), 0.95);
+            context.addBoxCollider({ x0: -0.95, z0: -1.4, x1: 0.95, z1: 0.75 });
             return;
         }
         drawCar(context.mesh, spec);

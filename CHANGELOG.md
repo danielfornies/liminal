@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, 00:30
+
+The sand and the wood have both been tidied. The wind did one of them.
+
+- Five cars have been planted in the desert, nose first. They should be up by spring.
+- The salt has been raked into heaps, all the same height. Nobody is holding the rake.
+- The rocks have turned to face the wind. They do that together.
+- There is a row of columns going down into the sand, one after another, in good order.
+- The long white walls in the desert were not holding anything. They are gone.
+- If the lanterns in the wood are lit, follow them. If they are not, somebody else has.
+- The spruces have been planted very straight. Look down the row. Do not look down the next one.
+
 ## 25 December 2026, in the corn
 
 The corn has been left standing. Nobody came for it.

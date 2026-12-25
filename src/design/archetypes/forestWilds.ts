@@ -75,7 +75,7 @@ const gorge: Archetype = {
         });
         sunThrough(context, hub, 1.2, 0.5);
         undergrowth(context, { ferns: random.integer(18, 34), deadwood: random.integer(1, 2) });
-        if (random.chance(0.35)) lanternPost(context, trails);
+        lanternPost(context, trails);
         plantCrags(context, crags, rimWood);
     },
 };
@@ -132,7 +132,7 @@ const holloway: Archetype = {
             spacing: 0.35,
         });
         undergrowth(context, { ferns: random.integer(24, 42), deadwood: random.integer(1, 2) });
-        if (random.chance(0.45)) lanternPost(context, trails);
+        lanternPost(context, trails);
         plantCrags(context, crags, { trees: 5, height: [3.5, 7] });
     },
 };

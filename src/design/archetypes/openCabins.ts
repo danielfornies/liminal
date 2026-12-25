@@ -1,7 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCabin, type CabinState, cabinSize } from '../../construction/elements/cabin';
-import { addGranaryJar } from '../../construction/props/amberProps';
-import { addCactus } from '../../construction/props/desertProps';
 import { addBeehives, addFruitTree, addWell, addWheelbarrow } from '../../construction/props/farmProps';
 import { addStump } from '../../construction/props/forestProps';
 import { addRowBoat } from '../../construction/props/rockProps';
@@ -137,19 +135,10 @@ const adobeRoom: Archetype = {
     label: 'Adobe room',
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
+        const { size } = context;
         standCabin(context, stateOf(context));
-        nearby(context, [
-            [
-                1.6,
-                (at) => addRowBoat(context, { position: at, turns: turnsToward([size / 2 - at[0], size / 2 - at[1]]) }),
-            ],
-            [0.6, (at) => addGranaryJar(context, { position: at, turns: 0 })],
-        ]);
-        for (let cactus = random.integer(1, 3); cactus > 0; cactus--) {
-            const at = freeSpot(context, 0.7, 1.7);
-            if (at) addCactus(context, anyWay(random, at));
-        }
+        const at = freeSpot(context, 1.6, 2.6);
+        if (at) addRowBoat(context, { position: at, turns: turnsToward([size / 2 - at[0], size / 2 - at[1]]) });
     },
 };
 

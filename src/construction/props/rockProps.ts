@@ -1,4 +1,4 @@
-import { IcosahedronGeometry, Matrix4 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
@@ -1115,6 +1115,76 @@ export const addHoodoo = (
         });
         scatterTalus(context, material, r);
         context.addCircleCollider([0, 0], r * 1.1);
+    });
+
+/**
+ * How a keel of rock is bedded, from its foot to its crest: how far up each bed starts, as a share of the height, and
+ * how far out it stands, as a share of the width at that place. The wind has eaten its foot back.
+ */
+const keelBeds: readonly Vec2[] = [
+    [0, 0.78],
+    [0.12, 0.6],
+    [0.2, 0.94],
+    [0.36, 1],
+    [0.4, 0.84],
+    [0.6, 0.86],
+    [0.64, 0.66],
+    [0.84, 0.5],
+    [0.88, 0.32],
+    [1, 0],
+];
+
+/** How wide and how high a keel stands `t` of the way from its prow to its tail, as shares of its greatest. */
+const keelAt = (t: number): { width: number; height: number } => ({
+    width: Math.min(1, (t / 0.22) ** 0.6) * (1 - Math.max(0, (t - 0.22) / 0.78) ** 1.5),
+    height: Math.min(1, 0.5 + (t / 0.16) * 0.5) * (1 - 0.88 * Math.max(0, (t - 0.16) / 0.84) ** 1.35),
+});
+
+/**
+ * A yardang: a keel of rock the wind has carved, high and blunt at its prow, which lies towards -x, and running out
+ * into the sand behind, its beds standing out of its flanks in ledges. `foot` is how far it goes on below the ground.
+ */
+export const addWindKeel = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    [length, height, halfWidth]: Vec3,
+    material: MaterialKey,
+    foot = 1.2,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [sections, seed] = [18, random.integer(0, 2 ** 30)];
+        const corner = (section: number, bed: number, side: number): Vec3 => {
+            const t = section / sections;
+            const [rise, out] = keelBeds[bed];
+            const { width, height: crest } = keelAt(t);
+            // The two sides of a bed's edge move together, so its ledges run unbroken along the flank.
+            const gnaw = 1 + 0.2 * (hashUnit(seed, section, Math.ceil(bed / 2), side) - 0.5);
+            const y = bed === 0 ? -foot : rise * crest * height * (1 + 0.05 * (hashUnit(seed, section, bed) - 0.5));
+            return [(t - 0.5) * length, y, side * width * out * gnaw * halfWidth];
+        };
+        for (let bed = 0; bed + 1 < keelBeds.length; bed++)
+            for (const side of [-1, 1]) {
+                const positions: number[] = [];
+                const index: number[] = [];
+                for (let section = 0; section <= sections; section++) {
+                    positions.push(...corner(section, bed, side), ...corner(section, bed + 1, side));
+                    if (section === sections) continue;
+
+                    const [low, high, nextLow, nextHigh] = [0, 1, 2, 3].map((offset) => section * 2 + offset);
+                    if (side > 0) index.push(low, nextLow, nextHigh, low, nextHigh, high);
+                    else index.push(low, nextHigh, nextLow, low, high, nextHigh);
+                }
+                const strip = new BufferGeometry();
+                strip.setAttribute('position', new Float32BufferAttribute(positions, 3));
+                strip.setIndex(index);
+                strip.computeVertexNormals();
+                mesh.geometry(material, strip, new Matrix4(), 'planar');
+            }
+        const outline = [0, 0.06, 0.22, 0.5, 0.8, 1].map(
+            (t): Vec2 => [(t - 0.5) * length, keelAt(t).width * halfWidth],
+        );
+        context.addPolygonCollider([...outline, ...outline.map(([x, z]): Vec2 => [x, -z]).reverse()]);
     });
 
 /** Rubble shed from a spire of soft rock: small fragments strewn round its foot, `radius` metres out. */

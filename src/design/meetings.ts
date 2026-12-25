@@ -390,6 +390,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     caravanserai: ['amberHalls', 'palace', 'canyon'],
     adobeRoom: ['canyon', 'amberHalls'],
     desertHoodooGarden: ['canyon', 'cave'],
+    yardangs: ['canyon', 'field'],
     tombFront: ['desert', 'amberHalls', 'catacombs'],
     leviathan: ['desert', 'nightPools', 'catacombs', 'hell'],
     rockDen: ['cave', 'winter'],
