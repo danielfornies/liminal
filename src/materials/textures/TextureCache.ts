@@ -1,23 +1,11 @@
 import { textureVersion } from 'virtual:texture-version';
+import { committed, settled } from '../../shared/indexedDb';
 import type { TextureSet } from './TexelCanvas';
 
 const databaseName = 'wake-up-textures';
 const storeName = 'textures';
 /** The key under which the store names the version of the recipes that baked what it holds. */
 const versionKey = '#version';
-
-const settled = <Result>(request: IDBRequest<Result>): Promise<Result> =>
-    new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-
-const committed = (transaction: IDBTransaction): Promise<void> =>
-    new Promise((resolve, reject) => {
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-    });
 
 /**
  * Textures baked on an earlier visit, kept in the browser's IndexedDB so the next visit, or the next world,

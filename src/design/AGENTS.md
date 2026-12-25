@@ -71,7 +71,7 @@ The world is a grid of 16 m chunks. `WorldLayout` answers two questions. What is
 archetype, variant and the height of its floor? And what is each shared edge between two chunks: wall,
 door, wide opening or open? It checks these sources in order:
 
-1. **The save** (`localStorage`, per seed).
+1. **The save**, one per seed and kind of dream (see [Where worlds are kept](#where-worlds-are-kept)).
 2. **Fixed chunks** in `worldConfig.ts`.
 3. **The curated world's plan** (`curated/`), in that world alone.
 4. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
@@ -79,6 +79,22 @@ door, wide opening or open? It checks these sources in order:
 When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before
 levels existed stand at 0). Places you have visited never change, even if you edit the rules later. Only
 unvisited places pick up new rules. Architect edits write straight to the save.
+
+### Where worlds are kept
+
+Every world the player has walked is kept, one save to a world, in two places:
+
+- **The world being walked is in `localStorage`** (`world/worldSave.ts`), saved every few seconds. Only there is a
+  save certain to be written as the tab closes, but there is room for only a few worlds.
+- **The others are on the shelf** (`world/WorldShelf.ts`), in IndexedDB (`shelfDatabase.ts`). Opening a world puts
+  the last one away and brings the new one out. A world leaves `localStorage` only once the shelf has it, and one
+  nobody walked is not kept.
+
+A world in both is newer in `localStorage`. The shelf keeps a small card beside each save, so the gallery of
+dreams (`ui/KeptDreams.ts`) never reads whole worlds.
+
+As the player pauses or closes the tab, `App.leaveOff` draws the view once more and keeps it in the save, as a
+small JPEG with the time (`save.left`). A world left before there were pictures shows a photograph of its room.
 
 ## The curated world
 

@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
-import { emptySave, lastPlayedWorld, loadSave, parseSave, storeSave } from '../worldSave';
+import { emptySave, lastPlayedWorld, loadSave, parseSave, storedWorlds, storeSave } from '../worldSave';
+import { stubStorage } from './fakeStorage';
 
 describe('worldSave', () => {
     test('keeps whether the player has woken, home through the exit', () => {
@@ -253,29 +254,39 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), rises: [{ along: 'far', by: 9 }] }).rises).toBeUndefined();
     });
 
-    test('keeps one world at a time: storing a world forgets every other, and nothing else', () => {
-        const items = new Map<string, string>([['liminal.quality', 'high']]);
-        vi.stubGlobal('localStorage', {
-            get length() {
-                return items.size;
-            },
-            key: (index: number) => [...items.keys()][index] ?? null,
-            getItem: (key: string) => items.get(key) ?? null,
-            setItem: (key: string, value: string) => items.set(key, value),
-            removeItem: (key: string) => items.delete(key),
+    test('keeps when the player left and the picture of it, less one that is no JPEG', () => {
+        const left = { at: 1_700_000_000_000, picture: 'data:image/jpeg;base64,AAAA' };
+        expect(parseSave({ ...emptySave(), left }).left).toEqual(left);
+        expect(parseSave({ ...emptySave(), left: { ...left, picture: 'https://example.com/a.jpg' } }).left).toEqual({
+            at: left.at,
         });
-        try {
-            const walked = { ...emptySave(), playSeconds: 60 };
-            storeSave(1, walked);
-            storeSave(2, { ...emptySave(), preset: 'greyHours' });
+        expect(parseSave({ ...emptySave(), left: { picture: left.picture } }).left).toBeUndefined();
+    });
+
+    describe('in the browser', () => {
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+
+        test('storing a world leaves the others, and names it the last played', () => {
+            const items = stubStorage();
+            items.set('liminal.quality', 'high');
+            storeSave(1, { ...emptySave(), playSeconds: 60 });
             storeSave(2, { ...emptySave(), preset: 'greyHours', playSeconds: 5 });
-            expect(loadSave(1).playSeconds).toBeUndefined();
+            expect(loadSave(1).playSeconds).toBe(60);
             expect(loadSave(2, { kind: 'preset', preset: 'greyHours' }).playSeconds).toBe(5);
             expect(lastPlayedWorld()).toEqual({ seed: 2, dream: { kind: 'preset', preset: 'greyHours' } });
-            expect([...items.keys()].filter((key) => key.startsWith('liminal.world.'))).toHaveLength(1);
+            expect(storedWorlds().map(({ seed }) => seed)).toEqual([1, 2]);
+        });
+
+        test('with no room left, the world being walked takes the place of the others, and of nothing else', () => {
+            const items = stubStorage(400);
+            items.set('liminal.quality', 'high');
+            const discovered = Array.from({ length: 30 }, (_, index) => `${index},0`);
+            storeSave(1, { ...emptySave(), discovered });
+            storeSave(2, { ...emptySave(), discovered });
+            expect(storedWorlds().map(({ seed }) => seed)).toEqual([2]);
             expect(items.get('liminal.quality')).toBe('high');
-        } finally {
-            vi.unstubAllGlobals();
-        }
+        });
     });
 });

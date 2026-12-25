@@ -126,6 +126,8 @@ export type WorldSave = {
     dreamer?: Dreamer;
     /** What the dream left in the house, made once the player came home through the exit. */
     echo?: DreamEcho;
+    /** When the player last left off, in milliseconds since 1970, and the view before them, as a JPEG data URL. */
+    left?: { at: number; picture?: string };
 };
 
 /**
@@ -149,8 +151,8 @@ export const emptySave = (): WorldSave => ({ chunks: {}, edges: {} });
 
 const worldKeyPrefix = 'liminal.world.';
 
-/** Where a world is kept. Worlds that drift keep the key they had before there were presets. */
-const storageKey = (seed: number, dream: Dream = defaultDream) =>
+/** The key a world is kept under. Worlds that drift keep the key they had before there were presets. */
+export const worldKey = (seed: number, dream: Dream = defaultDream) =>
     dream.kind === 'preset' && dream.preset === defaultPreset
         ? `${worldKeyPrefix}${seed}`
         : `${worldKeyPrefix}${seed}.${dreamKey(dream)}`;
@@ -415,6 +417,15 @@ const parseEscape = (value: unknown): WorldSave['escaped'] => {
     return seconds === undefined || places === undefined ? undefined : { seconds, places };
 };
 
+const picturePrefix = 'data:image/jpeg;base64,';
+
+const parseLeft = (value: unknown): WorldSave['left'] => {
+    if (!isRecord(value) || !isAmount(value.at)) return undefined;
+
+    const { at, picture } = value;
+    return { at, ...(typeof picture === 'string' && picture.startsWith(picturePrefix) ? { picture } : {}) };
+};
+
 /** Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. */
 export const parseSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
@@ -452,6 +463,7 @@ export const parseSave = (value: unknown): WorldSave => {
         statue: parseStatue(value.statue),
         dreamer: parseDreamer(value.dreamer),
         echo: parseEcho(value.echo),
+        left: parseLeft(value.left),
     };
 };
 
@@ -467,31 +479,42 @@ export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave =
         curated: dream.kind === 'curated' ? (save.curated ?? planVersion(curatedWorld)) : undefined,
     });
     try {
-        const stored = localStorage.getItem(storageKey(seed, dream));
+        const stored = localStorage.getItem(worldKey(seed, dream));
         return named(stored ? parseSave(JSON.parse(stored)) : emptySave());
     } catch {
         return named(emptySave());
     }
 };
 
-/** Forgets every world kept but the one under this key. */
-const forgetOtherWorlds = (kept: string): void => {
-    const others = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '').filter(
-        (key) => key.startsWith(worldKeyPrefix) && key !== kept,
-    );
-    for (const key of others) localStorage.removeItem(key);
-};
+/** A world in `localStorage`: its key, its seed and its save as it was written. */
+type StoredWorld = { key: string; seed: number; text: string };
+
+/** The worlds in `localStorage`: the one played last, and any not yet put on the shelf (`WorldShelf.ts`). */
+export const storedWorlds = (): StoredWorld[] =>
+    Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '')
+        .filter((key) => key.startsWith(worldKeyPrefix))
+        .map((key) => ({
+            key,
+            seed: Number.parseInt(key.slice(worldKeyPrefix.length), 10) >>> 0,
+            text: localStorage.getItem(key) ?? '',
+        }));
 
 /**
- * Keeps the world, and only it: one world is kept at a time, so a walk of hours has the room it needs, and
- * starting another world forgets the last.
+ * Writes a world where it outlasts a tab closed the next moment. There is room for only a few, so the rest are
+ * put on the shelf (`WorldShelf.ts`). Where they could not be and the room runs out, the world being walked
+ * takes their place.
  */
 export const storeSave = (seed: number, save: WorldSave): void => {
+    const dream = savedDream(save);
+    const key = worldKey(seed, dream);
+    const text = JSON.stringify(save);
     try {
-        const dream = savedDream(save);
-        const key = storageKey(seed, dream);
-        forgetOtherWorlds(key);
-        localStorage.setItem(key, JSON.stringify(save));
+        try {
+            localStorage.setItem(key, text);
+        } catch {
+            for (const other of storedWorlds()) if (other.key !== key) localStorage.removeItem(other.key);
+            localStorage.setItem(key, text);
+        }
         localStorage.setItem(lastSeedKey, String(seed));
         localStorage.setItem(lastPresetKey, dreamKey(dream));
     } catch (error) {
@@ -507,15 +530,13 @@ export const lastPlayedWorld = (): { seed: number; dream: Dream } | undefined =>
     return { seed: Number(stored) >>> 0, dream: dreamOfKey(localStorage.getItem(lastPresetKey)) };
 };
 
-export const forgetSave = (seed: number, dream: Dream = defaultDream): void =>
-    localStorage.removeItem(storageKey(seed, dream));
+/** A world with its seed, as a file or the shelf holds one, or undefined if it is none. */
+export const parseWorld = (value: unknown): WorldExport | undefined =>
+    isRecord(value) && typeof value.seed === 'number' ? { seed: value.seed >>> 0, ...parseSave(value) } : undefined;
 
 export const parseExport = (text: string): WorldExport | undefined => {
     try {
-        const value: unknown = JSON.parse(text);
-        if (!isRecord(value) || typeof value.seed !== 'number') return undefined;
-
-        return { seed: value.seed >>> 0, ...parseSave(value) };
+        return parseWorld(JSON.parse(text));
     } catch {
         return undefined;
     }

@@ -117,6 +117,7 @@ import { Eyes } from './ui/Eyes';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
+import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
@@ -173,7 +174,7 @@ import { WayFinder } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, homeSave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
@@ -224,6 +225,8 @@ export type AppHost = {
     /** The music under the title card, playing until the player enters; none for a pinned camera. */
     titleMusic?: TitleMusic;
     openWorld: (seed: number, dream: Dream) => void;
+    /** Opens a world read from a file, in place of any kept of the same seed and dream. */
+    openCopy: (world: WorldExport) => void;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -619,7 +622,7 @@ export class App {
                 this.ocean.invalidate();
                 this.save();
             },
-            openWorld: (world) => this.openWorld(world),
+            openWorld: (world) => this.host.openCopy(world),
             signal: this.listening.signal,
         });
     }
@@ -1254,7 +1257,10 @@ export class App {
         document.addEventListener(
             'pointerlockchange',
             () => {
-                if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
+                if (this.options.debugView) return;
+
+                if (!this.input.locked) this.leaveOff();
+                this.title.visible = !this.input.locked && !this.ending.visible;
             },
             { signal },
         );
@@ -1272,7 +1278,7 @@ export class App {
             },
             { signal },
         );
-        window.addEventListener('beforeunload', () => this.save(), { signal });
+        window.addEventListener('beforeunload', () => (this.input.locked ? this.leaveOff() : this.save()), { signal });
     }
 
     /** Steps into the world from the title card, or back in from a pause. */
@@ -2825,10 +2831,21 @@ export class App {
         this.layout.dirty = false;
     }
 
-    private openWorld(world: WorldExport): void {
-        const { seed, ...save } = world;
-        storeSave(seed, save);
-        this.host.openWorld(seed, savedDream(save));
+    /** Saves the world as the player steps out of it, with the view they had, for its print among the dreams kept. */
+    private leaveOff(): void {
+        this.layout.save.left = { at: Date.now(), picture: this.photograph() };
+        this.save();
+    }
+
+    /** The view as it stands, drawn again, since the canvas keeps nothing once a frame is shown. */
+    private photograph(): string | undefined {
+        try {
+            this.draw();
+            return photographOf(this.renderer.domElement);
+        } catch (error) {
+            console.warn('The view could not be photographed', error);
+            return undefined;
+        }
     }
 }
 

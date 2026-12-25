@@ -56,16 +56,16 @@ Several sessions change this repository at once, and `main` moves many times a d
 | Path | What it holds | Read |
 | --- | --- | --- |
 | `src/types/` | Shared types: geometry, world, chunk, zones, lights | |
-| `src/shared/` | Pure helpers: seeded random, maths, rects, door motion | |
+| `src/shared/` | Pure helpers: seeded random, maths, rects, door motion, IndexedDB requests | |
 | `src/design/` | World rules: layout, journey, zones, oddities, unease, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
-| `src/world/` | `WorldLayout` (the plan), saves, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
+| `src/world/` | `WorldLayout` (the plan), saves, the shelf of worlds kept, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/construction/` | Chunk building: `ChunkContext`, `MeshBatcher`, shell, elements, props, floor plans | [`src/construction/AGENTS.md`](src/construction/AGENTS.md) |
 | `src/materials/` | Material catalog, procedural textures, node materials, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `src/player/` | Input, controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up | |
-| `src/ui/` | Title, eyelids, HUD, minimap, prompts, architect tools, and the typefaces, Megrim for titles and Jura for the rest | |
+| `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, architect tools, and the typefaces, Megrim for titles and Jura for the rest | |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
