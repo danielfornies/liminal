@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the changing rooms under the water
+
+- The cabins have been straightened and shut. All of them are empty except the one with the light on, which we have not checked.
+
 ## 25 December 2026, where it is all tiles
 
 - The statues and the pot plants have been asked to leave the tiled rooms. The water has the place to itself again.

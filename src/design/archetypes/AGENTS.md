@@ -1417,6 +1417,8 @@ square of water, and the one dry bay holds one thing.
   with a walk behind it, their doors onto the poolside, a lowered gallery over each row and a way left through it.
 - **Dry walk and slide hall**: a lifeguard's chair, a foot bath, a shower post and a kickboard rack stand in the corners
   of the wading hall, and the slide ends in a pool as deep as a child's chest with an attendant's chair beside it.
+- **Sunken cabins** (`nightPlaces.ts`, `addShutCabins`): two rows of louvred cabins face one another across a flooded hall, all
+  shut, a light on behind one door.
 - **Night pools** take the same real fittings: the lagoon has a rinse at its entry and a lifeguard's chair, the vaulted
   baths a row of cubicles against the wall of each aisle, and the lap lanes are 1.8 m wide with flags, clock and rack.
 

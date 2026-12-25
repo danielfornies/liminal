@@ -74,14 +74,9 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         ],
     },
     nightPools: {
-        art: { chance: 0.15, scales: { small: 2, large: 1 } },
-        inWater: { chance: 0.35, kinds: { statue: 3, veiled: 1.4, heroicStatue: 1 } },
-        toys: { chance: 0.3, most: 3, kinds: { ring: 2, lilo: 1.5, ball: 1.5, noodle: 1, duck: 0.4 } },
-        wall: { chance: 0.2, most: 2, set: hangings.bath },
-        pools: [
-            { chance: 0.3, pool: 'poolside', most: 2 },
-            { chance: 0.08, pool: 'dreamlike', most: 1 },
-        ],
+        inWater: { chance: 0.25, kinds: { statue: 3, veiled: 1.4, heroicStatue: 1 } },
+        toys: { chance: 0.3, most: 2, kinds: { ring: 2, lilo: 1.5, ball: 1.5, noodle: 1, duck: 0.4 } },
+        pools: [{ chance: 0.15, pool: 'poolside', most: 2 }],
     },
     // Nothing but tile and water, and what somebody left floating in it, or who.
     poolrooms: {

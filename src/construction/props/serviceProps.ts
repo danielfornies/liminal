@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
+import { addGlow } from '../elements/lighting';
 import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addPuddle } from '../elements/puddles';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -470,6 +471,60 @@ export const addChangingCabin = (context: ChunkContext, placement: PropPlacement
                 mesh.cylinder('chrome', [x, depth - 0.04], 0.034, [0, 0.014], { segments: 8 });
             }
         });
+    });
+
+/** One cabin of a shut row, in metres: how wide it is and how deep, how high its foot stands off the floor, and its top. */
+const shutCabin = { width: 1.1, depth: 1.25, foot: 0.2, top: 2.85 } as const;
+
+/** A louvred door across a shut cabin's front at `x`, what is behind it showing between the slats: the dark, or a lamp left on. */
+const addLouvredDoor = (context: ChunkContext, x: number, wood: MaterialKey, lit: boolean): void => {
+    const { mesh } = context;
+    const { width, depth, foot, top } = shutCabin;
+    const [left, right] = [x - width / 2, x + width / 2];
+    for (const post of [left, right]) mesh.box(wood, [post - 0.04, 0, depth - 0.07], [post + 0.04, top, depth]);
+    for (const [from, to] of [
+        [foot, foot + 0.12],
+        [1.3, 1.4],
+        [top - 0.14, top - 0.02],
+    ])
+        mesh.box(wood, [left + 0.04, from, depth - 0.05], [right - 0.04, to, depth - 0.01]);
+    for (let y = foot + 0.17; y < top - 0.16; y += 0.085) {
+        if (y > 1.24 && y < 1.44) continue;
+
+        mesh.orientedBox(wood, [x, y, depth - 0.03], [width - 0.08, 0.075, 0.012], [0.75, 0, 0]);
+    }
+    mesh.sphere('brass', [right - 0.12, 1.35, depth + 0.02], 0.028, 8);
+    if (!lit) {
+        mesh.box('metalDark', [left + 0.04, foot, depth - 0.1], [right - 0.04, top - 0.1, depth - 0.08], ['n']);
+        return;
+    }
+    addGlow(context, 'lanternGlow', { lightPosition: [x, 1.2, depth + 0.6], candela: 9 }, (slot) =>
+        mesh.box(slot, [left + 0.04, foot, depth - 0.1], [right - 0.04, top - 0.1, depth - 0.08], ['n']),
+    );
+};
+
+/**
+ * `count` cabins side by side with every louvred door shut, the row's back at the placement and its doors facing out. With `lit`, a
+ * lamp is on behind that one of them.
+ */
+export const addShutCabins = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { count, wood, lit }: { count: number; wood: MaterialKey; lit?: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const { width, depth, foot, top } = shutCabin;
+        const half = (count * width) / 2;
+        mesh.box(wood, [-half, foot, 0], [half, top, 0.04]);
+        for (const end of [-1, 1]) {
+            const x = end * half;
+            mesh.box(wood, [x - 0.02, foot, 0], [x + 0.02, top, depth - 0.07]);
+        }
+        mesh.box(wood, [-half - 0.08, top, -0.05], [half + 0.08, top + 0.09, depth + 0.07]);
+        for (let cabin = 0; cabin < count; cabin++)
+            addLouvredDoor(context, -half + (cabin + 0.5) * width, wood, cabin === lit);
+        context.addBoxCollider({ x0: -half - 0.04, z0: 0, x1: half + 0.04, z1: depth });
     });
 
 /** How a washstand's body and top come out: tiled or painted below, stone, teak or laminate above. */
