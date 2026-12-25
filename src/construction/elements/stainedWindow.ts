@@ -18,6 +18,9 @@ const glassOf = {
     jewel: 'glassJewel',
     sunset: 'glassSunset',
     tide: 'glassTide',
+    pearl: 'glassPearl',
+    night: 'glassNight',
+    verdant: 'glassVerdant',
 } as const satisfies Record<WindowPalette, MaterialKey>;
 
 /** How far the stone of a window stands out of the wall, and how far back in it the glass lies. */

@@ -19,16 +19,17 @@ import {
     drawWallGiant,
     giantPoses,
 } from '../../construction/props/rockFigures';
-import { addCandelabrum, addLedgerStone, addNavePew } from '../../construction/props/sacredProps';
+import { addCandelabrum, addLedgerStone } from '../../construction/props/sacredProps';
 import { addColossalHead } from '../../construction/props/sculptureProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { WindowDesign, WindowPalette } from '../../shared/windowDesign';
+import type { WindowDesign } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
+import { churchGlassOf } from '../churchGlass';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
@@ -41,12 +42,6 @@ const grownStoneOf = (context: ChunkContext): MaterialKey =>
 const sawnStoneOf = (context: ChunkContext): MaterialKey =>
     grownStoneOf(context) === 'grownStoneAsh' ? 'sawnStoneAsh' : 'sawnStone';
 
-/**
- * The glass of each side, as in the Sagrada Família: the sunrise walls cool, in blues and greens, and the sunset
- * walls burning, so two lights meet in the middle of the floor.
- */
-const glassOfSide = { n: 'jewel', e: 'tide', s: 'ember', w: 'sunset' } as const satisfies Record<Side, WindowPalette>;
-
 type WindowWall = { style: WindowDesign['style']; stone: MaterialKey; widest: number; sill: number; top: number };
 
 /**
@@ -55,6 +50,7 @@ type WindowWall = { style: WindowDesign['style']; stone: MaterialKey; widest: nu
  */
 const glazeWalls = (context: ChunkContext, { style, stone, widest, sill, top }: WindowWall): void => {
     const middle = context.size / 2;
+    const glass = churchGlassOf(context.info);
     for (const side of sides) {
         const { shape } = context.info.edges[side];
         if (shape.kind === 'open') continue;
@@ -70,7 +66,7 @@ const glazeWalls = (context: ChunkContext, { style, stone, widest, sill, top }: 
             addStainedWindow(
                 context,
                 { style, width, height, lights },
-                { palette: glassOfSide[side], stone, sill: foot, x: middle },
+                { palette: glass[side], stone, sill: foot, x: middle },
             ),
         );
     }
@@ -436,7 +432,6 @@ const glassChapel: Archetype = {
             context.addCircleCollider(spot, 1.1);
             context.addSight(spot, 1.1, 'sombre');
         }
-        rankOf(context, random.integer(1, 2), [1.2, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.8);
         for (let slab = random.integer(1, 3); slab > 0; slab--)
             addLedgerStone(context, {
                 position: [random.range(3, size - 3), random.range(3, size - 3)],

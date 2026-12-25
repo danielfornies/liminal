@@ -180,6 +180,7 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'labyrinthFloor',
             'emberMound',
             'greatHarp',
             'birchBath',
@@ -313,6 +314,7 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'labyrinthFloor',
             'kiteMeadow',
             'hangingZiggurat',
             'buriedChurch',
@@ -370,6 +372,7 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'drownedNave',
             'openHouse',
             'swanLake',
             'toppledWheel',

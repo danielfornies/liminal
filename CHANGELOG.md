@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the cathedral
+
+The windows have been sorted. They had all been wearing everything at once.
+
+- Each part of the church now keeps to one glass: gold, crimson, sea, clear, leaf green, or a night with stars in it. You will be that colour while you are there. It comes off.
+- In one part the sun comes up on one side and goes down on the other, and the two meet in the middle of the floor. They are being civil about it.
+- Water has come up in a nave and stayed for the service. The pews have not moved. Someone lit candles and let them go.
+- There is a hall with nothing in it but a path laid seven times round the floor to a candle. You could walk straight across. People do. Nothing has been said.
+- The pews are back in their rows, or gone altogether. There was one that would not join in. It has been spoken to.
+
 ## 25 December 2026, in the caves
 
 Some of the lamps in the caves have been taken away. You will find you can see better.

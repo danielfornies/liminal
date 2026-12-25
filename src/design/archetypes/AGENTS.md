@@ -440,8 +440,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     `construction/elements/vaults.ts`). The bell tower is a spiral stair up to a bell frame.
   - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
     burnt chapel holds charred pews, fallen beams and embers.
-  - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família. Their glass runs
-    from cool blues and greens on the sunrise walls to crimson and amber on the sunset ones.
+  - **A stretch of the church has one glass** (`design/churchGlass.ts`): gold, crimson, sea blue, clear grey, starry night or
+    leaf green on every wall of every room, or the sunrise and sunset of the Sagrada Família, cool on the walls the sun comes
+    up behind and burning where it goes down. The mood leans it. Small panes follow it (`smallGlassOf` in `sacredKit.ts`).
+  - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
+    has the whole floor, candles adrift down the aisle; and a labyrinth, a bare hall with a way of pale stone laid seven
+    times round its floor to one candle.
+  - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família.
     - The forest of stone: columns that branch from glowing knots into a vault of folded stars, tiers of windows
       round it. Giants stand half in the rock, and bodies have grown into the feet of some trees. Where the world
       frays, the knots are eyes.
