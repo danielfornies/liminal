@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the corn
+
+The corn has been left standing. Nobody came for it.
+
+- It is over your head now, and quite dead. Mind the leaves. They reach out over the path.
+- It is always getting dark there. Often there is fog as well.
+- There are rows. They are very straight, and they all go the same way. In some of them the corn has closed over the top.
+- We looked for what was behind the corn. It is more corn.
+- Some of the paths do not go anywhere. Somebody is standing at the end of one.
+- The porch light is still on.
+- Fields you have already walked through may have moved a chair. It was not us.
+
 ## 25 December 2026, 23:30
 
 Deep in the dream, a few rooms have been put in order. It has not helped.
