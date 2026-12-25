@@ -12,6 +12,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { dodgems, type FairStyle, fairPaint, festoonPole, lightsOf, stringFestoons } from './fair';
+import { slideSteps } from './fairSteps';
 import { footprintOf, palmInTub, turnsToward } from './recipes';
 
 /** The old part of the fair: its bulbs mostly still warm, its paint kept from the weather. */
@@ -230,4 +231,7 @@ const ballroomDodgems: Archetype = {
     },
 };
 
-export const hallRideArchetypes = { domeCarousel, pennyArcade, ballroomDodgems } satisfies Record<string, Archetype>;
+export const hallRideArchetypes = { domeCarousel, pennyArcade, ballroomDodgems, slideSteps } satisfies Record<
+    string,
+    Archetype
+>;

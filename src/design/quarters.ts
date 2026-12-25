@@ -41,10 +41,7 @@ export const quarterConfig = {
             ['cornWays', 'scarecrowField'],
             ['cornWays', 'combineSwath', 'windPumpClearing', 'titheBarn', 'porchLight'],
         ],
-        meadow: [
-            ['flowerHill', 'sunflowers', 'giantFlowers'],
-            ['flowerHill', 'gardenTemple', 'whiteArches'],
-        ],
+        meadow: [['flowerHill', 'whiteArches'], ['bulbFields'], ['flowerHill', 'sunflowers', 'giantFlowers']],
         cemetery: [
             ['graveRows', 'familyPlots', 'openGrave', 'lychGate'],
             ['mausoleumRow', 'familyVault', 'gatehouse'],
@@ -196,6 +193,8 @@ export const greatSights = [
     'doorRing',
     'poppyWalls',
     'rainbowFoot',
+    'gardenTemple',
+    'spiralHill',
     'veiledProcession',
     'fallenBell',
     'tombCircle',

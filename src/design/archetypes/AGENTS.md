@@ -28,6 +28,8 @@ its zone's order along its walls, and the room is dressed, has things left on it
 land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
 `coverGround` itself. A hall of statues found turned gets its crowd instead of the dressing and what follows it
 (`src/design/AGENTS.md` § Statues turned away).
+**A new room of an old zone is spread last.** A room's stairs follow its place among its zone's rooms, so one put in
+before others changes the stairs of all of them, in places already visited too.
 
 | Field | Meaning |
 | --- | --- |
@@ -524,10 +526,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     metres across, which meet along ragged lines (`design/flowerFields.ts`). A bed never mixes them. The trees in
     blossom are all pink or all white over a stretch.
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
-  - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
+  - The garden temple, a great sight, is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
     Its doorways stand in line, or each room is entered from another side. Green arrows on its whole walls point along
     them where that is the way on.
+  - In `heavenLandforms.ts`, somebody has drawn on the hills. The bulb fields are sown in ruled stripes, a colour to each,
+    which run on over the whole world, with one straight lane down a furrow; they are a quarter of their own. The spiral hill,
+    a great sight, is cut into one path that winds up to a bench. Both stand alone, so no wild flowers grow among theirs.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
@@ -1371,8 +1376,10 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     - one flight with one idea to each zone, where a single doorway stands a storey up, and the stair hall anywhere else
       (`layOnlyFlight`): the poolrooms' **steps out of the water** (`poolSteps.ts`), the sauna's **benches for a hundred**
       (`saunaSteps.ts`), the furniture store's **steps of beds** (`storeSteps.ts`), the arcade's **keyboard**
-      (`arcadeSteps.ts`) and the club's **red frames** (`clubSteps.ts`). A new one takes its idea from its zone, and
-      nothing else stands in the room;
+      (`arcadeSteps.ts`), the club's **red frames** (`clubSteps.ts`), the office's hills of **filing cabinets**
+      (`officeSteps.ts`), the car park's **ramp with a car stopped on it** (`parkingRamp.ts`), the service corridors'
+      **throat of pipes** (`serviceSteps.ts`) and the fair hall's **steps up and slides down** (`fairSteps.ts`). A new one
+      takes its idea from its zone, and nothing else stands in the room;
     - the school's **sitting steps** (`sittingSteps` in `schoolStairs.ts`): one broad flight, more than half of it oak tiers as tall as
       a seat, a cushion in every place, for the whole school to be told something;
     - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a

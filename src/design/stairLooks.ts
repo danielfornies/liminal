@@ -374,8 +374,9 @@ const guardsOf = (palette: readonly StairLook[]): GuardOptions[] => [
 
 /**
  * The look of the stairs of a zone's room recipe number `seat`, out of `palette`. The first recipes take the looks as
- * they stand; once every look has gone round, each takes the next guard along, and at last the next way of turning. So
- * no two recipes of a zone share a stair, unless there are more of them than ways to combine the zone's own pieces.
+ * they stand; once every look has gone round, each takes the next guard along, then the next way of turning, and at last the
+ * other underside. So no two recipes of a zone share a stair, unless there are more of them than ways to combine the
+ * zone's own pieces.
  */
 export const seatedLook = (palette: readonly StairLook[], seat: number): StairLook => {
     const guards = guardsOf(palette);
@@ -384,7 +385,9 @@ export const seatedLook = (palette: readonly StairLook[], seat: number): StairLo
     const look = palette[own];
     const guard = guards.findIndex((each) => JSON.stringify(each) === JSON.stringify(look.guard)) + round;
     const turn = stairTurns[(own + (round % guards.length) + Math.floor(round / guards.length)) % stairTurns.length];
-    return { ...look, guard: guards[guard % guards.length], finish: { ...look.finish, turn } };
+    const isSpent = Math.floor(round / (guards.length * stairTurns.length)) % 2 === 1;
+    const soffit = isSpent === (look.finish.soffit === 'raked') ? 'stepped' : 'raked';
+    return { ...look, guard: guards[guard % guards.length], finish: { ...look.finish, turn, soffit } };
 };
 
 /** Forms that keep a solid mass under their steps, for stairs sunk in wells or wading into water. */
