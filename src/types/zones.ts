@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec3 } from './geometry';
-import type { EdgeKind, FootstepSurface } from './world';
+import type { EdgeKind, FootstepSurface, ZoneId } from './world';
 
 export const particleKinds = [
     'dust',
@@ -284,6 +284,8 @@ export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
     mapColor: string;
+    /** The zone it is one place with to the dreamer, as the yards are with the works: chosen with it, under its name. */
+    partOf?: ZoneId;
     /** Outdoor zones have no ceiling: their walls rise as façades `ceilingHeight` tall, open to the sky. */
     enclosure: 'indoor' | 'outdoor';
     /**

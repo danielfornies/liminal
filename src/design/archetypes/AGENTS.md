@@ -129,9 +129,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     keeper is an entry in `cabinKeepers.ts`.
   - `standCabin` stands one clear of every way through the room, its door in reach, with its wood stacked against the back
     wall unless it is `lost`. One other thing at most tells who lives there (`nearby`): a well, a stump, some beehives.
-- **The works** (`worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
-  the neon blocks and the `underworld`): machines that have outlived whoever they worked for, under sodium lamps
-  and more cable than air. No one is there, and nothing has stopped.
+- **The works** (`worksDepths.ts`, `worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
+  the neon blocks and the `underworld`): machines that have outlived whoever they worked for, in near darkness
+  under more cable than air. No one is there, and nothing has stopped.
+  - **It presses in, runs on and goes up** (`worksDepths.ts`), and the three come up more than any other room of it:
+    - between the machines, a warren whose walls are plant from floor to roof, turning and pounding at arm's length;
+    - the assembly lines, two of them side by side, robots bent over half-made machines under hard cold lamps, and a third
+      line carrying more of them through furnaces overhead;
+    - the machine shaft, 28 m of decks, cages, bucket chains and cranes round one drive column, all of it moving.
   - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
     rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
   - Robots patched with whatever lay about, welding and clawing at a line of glowing billets behind a yellow fence that
@@ -139,9 +144,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
   - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
     below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
-    hall arcing in the dark; towers of pods, someone asleep in nearly every one.
+    hall arcing in the dark.
+  - **Its light is never even** (`construction/elements/worksLights.ts`). It comes in hard shapes with black between them: a
+    narrow cone on the work, two caged lamps on the floor aimed up at the plant, fire under a grating, and now and then a
+    beam through a sooty window. `finishHall` gives a hall all of it. Light what is worth seeing and leave the rest dark.
+  - The ways of a hall are laid with gratings (`layGrates`), some with fire far under them.
 - **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground. The two
   stand within one another (`design/precincts.ts`), so a walk goes in under a factory's roof and out into the smoke again.
+  They are one place to the player, called The Works in the gallery and on screen (`partOf` of the zone). They stay two
+  zones in the code, since a zone is either indoors or outdoors and its light, sky and sound follow from that.
   - A ceiling of smog hangs over the yards (`smog` of the zone, `rendering/AGENTS.md`). The tallest chimneys stand together
     like the piers and spires of a cathedral, and go up into it. Keep anything meant to be swallowed over 33 m high
     (`smogHides` in `plantFacades.ts`).
@@ -152,7 +163,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
-    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, waste
+    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds light, lesser plant, waste
     and the cables between whatever anchors the machines returned: a web overhead, trunks as thick as a body, and
     roots that snake over the ground.
   - A yard is given over to one kind of waste (`props/wasteProps.ts`): slag, burst drums or cut plate. Never mix them.

@@ -265,7 +265,7 @@ const spotCone = (
 
 /**
  * A work lamp at `apex.xyz` aimed along `axis.xyz` for `axis.w` metres: brightest at the heart of the beam,
- * full inside the cone whose slope is `shape.y`, soft out to `shape.x`, with a little spill round it. The walls
+ * full inside the cone whose slope is `shape.y`, soft out to `shape.x`, with a spill of `shape.z` round it. The walls
  * are read only up to a little short of the surface, back along the beam, so rock it is aimed at is lit where
  * the foot of that same rock stands out under it.
  */
@@ -289,7 +289,7 @@ const spotFlood = (
                 .toVar();
             const beam = smoothstep(shape.y, shape.x, slope).oneMinus();
             const heart = smoothstep(0, shape.y, slope).oneMinus().mul(0.5);
-            const spill = smoothstep(0, 0.6, along.mul(inverseSqrt(rangeSquared))).mul(0.05);
+            const spill = smoothstep(0, 0.6, along.mul(inverseSqrt(rangeSquared))).mul(shape.z);
             const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0);
             const window = rangeSquared.div(reachSquared).oneMinus().toVar();
             const lit = beam

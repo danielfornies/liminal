@@ -87,9 +87,9 @@ export const quarterConfig = {
             ['scrapyard', 'reactorRuin', 'substation'],
         ],
         works: [
-            ['pressHall', 'engineHall', 'pistonForest', 'gearworks'],
-            ['robotLine', 'endlessWarehouse', 'podTowers', 'controlRoom'],
-            ['smelter', 'collapsedFloor', 'switchHall'],
+            ['pressHall', 'engineHall', 'pistonForest', 'gearworks', 'machineShaft'],
+            ['assemblyLines', 'robotLine', 'endlessWarehouse', 'controlRoom'],
+            ['machineWarren', 'smelter', 'collapsedFloor', 'switchHall'],
         ],
         gallery: [
             ['salonHang', 'longGallery', 'gildedGallery', 'cabinetEnfilade', 'panelRoom', 'printRoom', 'museumLibrary'],

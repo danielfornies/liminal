@@ -197,8 +197,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
     passed by. Steps give way over a short `stepBlend`.
   - The back-of-house still runs between unrelated indoor places.
-  - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepZones`, kin
-    together, then its rooms (`roomsOf`), each pictured by a photograph in `public/thumbnails/`.
+  - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepPlaces`, kin
+    together, then its rooms (`roomsOfPlace`), each pictured by a photograph in `public/thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. **From edition 6 on they are one or two rooms deep, fewer
   and never plain** (`shortBlindWays`): most end in one of their zone's surreal rooms, where it has any
@@ -1067,9 +1067,12 @@ a room far off some time after the player comes into hell, and always knows wher
 move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
 
 - **It gets up**, onto its knees and then its feet, in `rises` seconds, its eye and its furnace lighting.
+- **It draws on the lamps round it** each time it cries out, so they sag and stutter as it gets up (`powerDrawn` in `App.ts`).
 - **It lurches after them**, stamping with one foot and scraping the other after it. No stare stops it. It is slower than
   the goat (`pace`), finds its way as the goat does and breaks down doors, so it is easy to walk away from and hard to be
   rid of.
+- **Its motor catches** every so often (`catches`), and it is thrown forward for a second or so, roaring, faster than a walk. That
+  reaches someone who lingers near it, not someone who walks on.
 - **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
   keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the

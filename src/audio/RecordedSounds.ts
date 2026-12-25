@@ -1,10 +1,18 @@
 import { loopPadding, type SampleId } from '../design/sampleLibrary';
-import { type DistantSounds, type Programme, presenceOf, sampleConfig, samplesFor } from '../design/samples';
+import {
+    type DistantSounds,
+    type EmitterVoice as EmitterTuning,
+    type Programme,
+    presenceOf,
+    sampleConfig,
+    samplesFor,
+} from '../design/samples';
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { randomSeed, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import {
+    type Blows,
     type DistantBedKind,
     type DistantCallKind,
     distantBedKinds,
@@ -20,6 +28,7 @@ import {
     type Output,
     type PassingSounds,
     Somewhere,
+    thump,
     turnAround,
 } from './soundEvents';
 
@@ -27,7 +36,15 @@ import {
  * Something sounding within earshot: what it plays, where it is as the player hears it, and how far off in
  * metres. `key` tells it from the others from one frame to the next.
  */
-export type HeardEmitter = { key: string; kind: EmitterKind; programme: Programme; at: Heard; distance: number };
+export type HeardEmitter = {
+    key: string;
+    kind: EmitterKind;
+    programme: Programme;
+    at: Heard;
+    distance: number;
+    /** When it strikes, if that is all that is heard of it. */
+    blows?: Blows;
+};
 
 /** One thing playing: its sound, how loud and where it is heard, and how to stop it. */
 type EmitterVoice = {
@@ -37,7 +54,11 @@ type EmitterVoice = {
     panner: PannerNode;
     stop: () => void;
     repertoire?: Repertoire;
+    striker?: Striker;
 };
+
+/** Something heard only as it strikes: which blow it last struck. */
+type Striker = { bus: AudioNode; struck: number };
 
 /** A carousel's organ going through its tunes: which it last played, when the next is due and how faint this one is. */
 type Repertoire = { kind: SampleKind; bus: AudioNode; last?: SampleId; due: number; playing: boolean; faint: boolean };
@@ -169,8 +190,11 @@ export class RecordedSounds {
         this.hearCalls(`${zone} ${mood}`, distant, mood);
     }
 
-    /** Plays what is sounding within earshot, fading in what has come into reach and out what has left it. */
-    hear(heard: readonly HeardEmitter[]): void {
+    /**
+     * Plays what is sounding within earshot, fading in what has come into reach and out what has left it. What
+     * strikes does so as its machine is seen to, `seconds` being how long the machines have turned.
+     */
+    hear(heard: readonly HeardEmitter[], seconds: number): void {
         const now = this.context.currentTime;
         const { fade } = sampleConfig;
         const keys = new Set(heard.map((each) => each.key));
@@ -187,7 +211,8 @@ export class RecordedSounds {
             if (!voice) continue;
 
             const held = this.underMusic && heldUnderMusic(each.programme.kind);
-            const { repertoire } = voice;
+            const { repertoire, striker } = voice;
+            if (striker) this.strike(striker, each, seconds);
             if (repertoire) this.takeUpTune(repertoire, held);
             const faint = repertoire?.faint ? sampleConfig.repertoire.faint : undefined;
             const silent = repertoire && !repertoire.playing;
@@ -271,7 +296,7 @@ export class RecordedSounds {
     }
 
     /** Starts something playing, silent at first; nothing yet if its recording has still to load. */
-    private startEmitter({ key, kind, programme, at }: HeardEmitter): EmitterVoice | undefined {
+    private startEmitter({ key, kind, programme, at, blows }: HeardEmitter): EmitterVoice | undefined {
         const takesTurns = programme.kind === 'organ';
         const buffer = takesTurns ? undefined : this.buffer(programme.sample);
         if (!takesTurns && !buffer) return undefined;
@@ -286,7 +311,10 @@ export class RecordedSounds {
         bus.connect(level);
         let stop = () => {};
         let repertoire: Repertoire | undefined;
-        if (buffer) {
+        const striker = blows && { bus, struck: Number.NaN };
+        if (striker) {
+            stop = () => bus.disconnect();
+        } else if (buffer) {
             const played = this.play(buffer, programme.warp);
             played.source.connect(bus);
             stop = played.stop;
@@ -317,7 +345,8 @@ export class RecordedSounds {
             near,
             dull,
             panner,
-            repertoire,
+            ...(repertoire && { repertoire }),
+            ...(striker && { striker }),
             stop: () => {
                 stop();
                 surface?.stop();
@@ -325,6 +354,30 @@ export class RecordedSounds {
         };
         this.voices.set(key, voice);
         return voice;
+    }
+
+    /**
+     * Sounds each blow of a machine as it lands: its own recording, never quite at one pitch, and a low tone under it.
+     * A blow missed while it was out of earshot is not made up for.
+     */
+    private strike(striker: Striker, { kind, programme, blows }: HeardEmitter, seconds: number): void {
+        if (!blows) return;
+
+        const blow = Math.floor(seconds * blows.rate + blows.phase);
+        const isNew = blow === striker.struck + 1;
+        striker.struck = blow;
+        const buffer = isNew ? this.buffer(programme.sample) : undefined;
+        if (!buffer) return;
+
+        const { context } = this;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = between(0.88, 0.96);
+        source.connect(striker.bus);
+        source.start();
+        const { weight }: EmitterTuning = sampleConfig.emitters[kind];
+        if (weight)
+            thump(context, (node) => node.connect(striker.bus), { frequency: weight, seconds: 0.5, level: 0.9 });
     }
 
     /**

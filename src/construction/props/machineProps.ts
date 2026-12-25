@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rodLength } from '../../shared/drives';
+import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
@@ -65,7 +66,7 @@ export const addPress = (
             boltCircle(mesh, [x * at, 0], 0.36, height + travel * 0.55, 6);
             anchors.push(mesh.toChunk([x * at, height + travel * 0.5, 0]));
         }
-        addGlow(context, 'moltenSteel', { lightPosition: [0, bed + 0.75, z + 0.3], candela: 34 }, (slot) =>
+        addGlow(context, 'moltenSteel', { lightPosition: [0, bed + 0.75, z + 0.3], candela: 16 }, (slot) =>
             mesh.box(slot, [-x * 0.34, bed, -z * 0.36], [x * 0.34, bed + 0.34, z * 0.36], ['bottom']),
         );
         // Pressure lines looping up the side to the crown.
@@ -73,6 +74,7 @@ export const addPress = (
             mesh.tube('rustBright', [-x - 0.1, 0.5, side * z], [-x - 0.1, crown + 0.7, side * z], 0.045, 6);
             mesh.cylinder('wornSteel', [-x - 0.1, side * z], 0.08, [1.4, 1.55], { segments: 8 });
         }
+        context.addStriker('press', [0, bed + 0.4, 0], tempo);
         context.addBoxCollider({ x0: -x - 0.15, z0: -z - 0.05, x1: x + 0.05, z1: z + 0.05 });
     });
     return anchors;
@@ -166,6 +168,7 @@ export const addEngine = (
         }
         drawFlywheel(mesh, [x0 + 0.55, shaft + 0.35], shaft + 0.2, tempo);
         mesh.tube('rustBright', [x0 + 1.4, deck + 1.2, half * 0.8], [x1, deck + 1.2, half * 0.8], 0.11, 8, true);
+        context.addEmitter('engine', [0, shaft, 0]);
         context.addBoxCollider({ x0, z0: -half, x1, z1: half });
     });
     return anchors;
@@ -247,6 +250,101 @@ export const drawGear = (
         mesh.tube('wornSteel', [x, y, z0 - 0.1], [x, y, z1 + 0.12], hub, 10, true);
     });
 
+/** The pitch every great gear of the works is cut to, in metres: any two of them mesh. */
+export const gearPitch = 0.3;
+
+/**
+ * A train of up to `most` gears filling the space between `[-half, half]` and `[low, high]`, all driven by the first,
+ * which has a number of teeth between `first`. Cut finer than {@link gearPitch}, the same train fits a smaller machine.
+ */
+export const gearTrain = (
+    random: SeededRandom,
+    half: number,
+    [low, high]: Vec2,
+    { most, first = [34, 42], pitch = gearPitch }: { most: number; first?: Vec2; pitch?: number },
+): Gear[] => {
+    const teeth = random.integer(...first);
+    const start = gearRadius(teeth, pitch);
+    const train: Gear[] = [
+        {
+            center: [random.range(-half + start, half - start), low + start + pitch / 3],
+            teeth,
+            rate: random.range(0.05, 0.08) * random.pick([-1, 1]),
+            set: 0,
+        },
+    ];
+    for (let attempt = 0; attempt < 90 && train.length < most; attempt++) {
+        const driver = random.pick(train);
+        const next = drivenGear(driver, random.integer(9, first[1] - 2), random.range(0, turnRound), pitch);
+        const radius = gearRadius(next.teeth, pitch) + pitch / 3;
+        const [x, y] = next.center;
+        const inside = Math.abs(x) + radius < half && y - radius > low && y + radius < high;
+        const apart = train.every(
+            (gear) =>
+                gear === driver ||
+                Math.hypot(gear.center[0] - x, gear.center[1] - y) > gearRadius(gear.teeth, pitch) + radius + pitch / 3,
+        );
+        if (inside && apart) train.push(next);
+    }
+    return train;
+};
+
+/**
+ * Line shafts under the roof of a hall, along x in the current frame from `[from, to]`: two of them one over the other,
+ * their pulleys turning, flat belts running from each to the next. Hung over 4 m up, out of anyone's reach.
+ */
+export const drawLineShafts = (
+    mesh: MeshBatcher,
+    random: SeededRandom,
+    [from, to]: Vec2,
+    [low, high]: Vec2,
+    tempo: Tempo,
+): void => {
+    const apart = random.range(1.2, 2.2);
+    const shafts = [
+        { y: low, z: 0 },
+        { y: high, z: apart },
+    ];
+    for (const { y, z } of shafts) {
+        mesh.tube('wornSteel', [from, y, z], [to, y, z], 0.07, 8);
+        for (let x = from + 0.8; x < to; x += 3.4) {
+            mesh.box('sootyIron', [x - 0.1, y - 0.2, z - 0.16], [x + 0.1, y + 0.2, z + 0.16]);
+            mesh.box('sootyIron', [x - 0.05, y + 0.2, z - 0.05], [x + 0.05, high + 2.4, z + 0.05]);
+        }
+    }
+    for (let x = from + 1.9; x < to - 0.4; x += random.range(2.2, 3.6)) {
+        const radii = [random.range(0.35, 0.8), random.range(0.35, 0.8)];
+        shafts.forEach(({ y, z }, index) => {
+            const radius = radii[index];
+            // Pulleys joined by one belt turn at the rate their sizes ask.
+            const rate = (tempo.rate * radii[0]) / radius;
+            mesh.driven({ kind: 'turn', pivot: [x, y, z], axis: [1, 0, 0], rate, phase: tempo.phase }, () => {
+                mesh.tube('rustBright', [x - 0.13, y, z], [x + 0.13, y, z], radius, 16, true);
+                for (let spoke = 0; spoke < 4; spoke++)
+                    mesh.orientedBox('sootyIron', [x, y, z], [0.3, radius * 1.96, 0.1], [(spoke * Math.PI) / 4, 0, 0]);
+            });
+        });
+        const [rise, run] = [high - low, apart];
+        const long = Math.hypot(rise, run);
+        for (const side of [-1, 1]) {
+            // The belt leaves each pulley square to the line between the shafts.
+            const off = (radius: number): Vec2 => [(side * radius * run) / long, (-side * radius * rise) / long];
+            const [[y0, z0], [y1, z1]] = [off(radii[0]), off(radii[1])];
+            const [a, b]: Vec2[] = [
+                [low + y0, z0],
+                [high + y1, apart + z1],
+            ];
+            const slant = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            mesh.orientedBox(
+                'megaBelt',
+                [x, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+                [0.2, Math.hypot(b[0] - a[0], b[1] - a[1]), 0.03],
+                [slant, 0, 0],
+            );
+        }
+    }
+};
+
 /**
  * A ram standing in a collar in the floor: a cylinder `radius` thick that rises and sinks without end, its head
  * from nearly level with the collar up to `reach` over it. The collar stops anyone standing on it.
@@ -270,6 +368,7 @@ export const addRam = (
         mesh.cylinder('greasyIron', [x, z], radius + 0.09, [middle - 0.35, middle], { segments: 16 });
     });
     // Its shaft passes through the floor's plane while it is down: hidden in the collar, which is solid to look at.
+    context.addEmitter('ram', [x, collar, z]);
     context.addCircleCollider([x, z], radius + 0.3);
 };
 
@@ -313,6 +412,7 @@ export const addBilletLine = (
             mesh.box('greasyIron', [b - end * 0.02, height - 0.1, -0.5], [b + end * 0.02, height + 0.75, 0.5]);
             mesh.cylinder('sootyIron', [end * (half - 0.55), 0], 0.24, [height + 1.25, height + 2.6], { segments: 10 });
         }
+        context.addEmitter('conveyor', [0, height, 0]);
         const travel = length - 1.4;
         for (let billet = 0; billet < count; billet++)
             mesh.driven({ kind: 'convey', travel: [travel, 0, 0], rate, phase: billet / count }, () => {
@@ -342,6 +442,7 @@ export const addGantryCrane = (
         const { mesh, random } = context;
         const half = span / 2;
         const load = random.range(-half * 0.5, half * 0.5);
+        context.addEmitter('hoist', [load, height, 0]);
         mesh.driven({ kind: 'slide', travel: [0, 0, travel], ...tempo }, () => {
             for (const z of [-0.6, 0.6]) {
                 mesh.box('hazardYellow', [-half, height + 0.1, z - 0.13], [half, height + 0.8, z + 0.13]);

@@ -42,6 +42,8 @@ export type EmitterVoice = {
     band: readonly [number, number];
     hiss: number;
     presence: number;
+    /** The low tone, in hertz, that lands with each blow of a thing heard only as it strikes, felt more than heard. */
+    weight?: number;
 };
 
 /**
@@ -162,6 +164,42 @@ export const sampleConfig = {
         beehives: { chance: 1, plays: { bees: 1 }, level: 0.28, reach: 9, band: [100, 6000], hiss: 0, presence: 0 },
         reeds: { chance: 0.8, plays: { frogs: 1 }, level: 0.32, reach: 16, band: [150, 8000], hiss: 0, presence: 0 },
         bats: { chance: 0.6, plays: { bats: 1 }, level: 0.22, reach: 10, band: [400, 9000], hiss: 0, presence: 0 },
+        // The machines of the works. A press is heard from its blows alone, each as its ram lands.
+        press: {
+            chance: 1,
+            plays: { press: 1 },
+            level: 0.95,
+            reach: 30,
+            band: [30, 9000],
+            hiss: 0,
+            presence: 0,
+            weight: 38,
+        },
+        ram: { chance: 0.6, plays: { ram: 1 }, level: 0.3, reach: 11, band: [40, 6000], hiss: 0, presence: 0 },
+        engine: { chance: 1, plays: { engine: 1 }, level: 0.62, reach: 20, band: [30, 7000], hiss: 0, presence: 0 },
+        conveyor: { chance: 1, plays: { conveyor: 1 }, level: 0.45, reach: 13, band: [40, 6000], hiss: 0, presence: 0 },
+        robot: { chance: 1, plays: { robot: 1 }, level: 0.42, reach: 15, band: [60, 9000], hiss: 0, presence: 0 },
+        welder: { chance: 1, plays: { welding: 1 }, level: 0.4, reach: 15, band: [150, 9000], hiss: 0, presence: 0 },
+        transformer: {
+            chance: 1,
+            plays: { transformer: 1 },
+            level: 0.42,
+            reach: 11,
+            band: [40, 5000],
+            hiss: 0,
+            presence: 0,
+        },
+        greatFan: { chance: 1, plays: { fan: 1 }, level: 0.36, reach: 15, band: [40, 5000], hiss: 0, presence: 0 },
+        steamTrap: {
+            chance: 0.45,
+            plays: { steam: 1 },
+            level: 0.34,
+            reach: 16,
+            band: [200, 9000],
+            hiss: 0,
+            presence: 0,
+        },
+        hoist: { chance: 0.8, plays: { hoist: 1 }, level: 0.4, reach: 24, band: [80, 7000], hiss: 0, presence: 0 },
         stall: { chance: 0.6, plays: { sizzle: 1 }, level: 0.26, reach: 8, band: [200, 8000], hiss: 0, presence: 0 },
     } satisfies Record<EmitterKind, EmitterVoice>,
     /**
@@ -173,8 +211,10 @@ export const sampleConfig = {
     /** Statues that stand together murmur as one: at least `least` of them, each within `reach` metres of another. */
     statueGroup: { least: 2, reach: 5 },
     /** How many things are heard sounding at once, the nearest first, and how many of them of one kind. */
-    voices: 6,
+    voices: 9,
     ofAKind: 2,
+    /** How many of one kind of thing are heard at once that sounds only as it strikes, such as a hall's presses. */
+    strikingOfAKind: 4,
     /**
      * What waits while a piece of music plays, so no voice breaks into it: a whisper does not come, a set,
      * a statue group or a cabinet playing one of these falls silent until the piece is over, and a far call
@@ -212,6 +252,7 @@ export const sampleConfig = {
             funfair: 3000,
             // Felt through the ground more than heard.
             pounding: 900,
+            factory: 4200,
         } satisfies Record<DistantBedKind, number>,
         call: { level: 0.2, faintest: 0.3, hertz: [6500, 1400] as const },
         /**
@@ -309,14 +350,23 @@ export const sampleConfig = {
             },
             // Shutters, hammers and a shift bell for a shift that never comes.
             works: {
-                beds: { industry: 0.8, pounding: 0.7 },
-                calls: { slam: 2, groan: 2, crane: 1.5, foghorn: 1, alarm: 1, fallingIron: 1 },
-                callsPerMinute: 1.4,
+                beds: { factory: 1, industry: 0.5, pounding: 0.7 },
+                calls: {
+                    clang: 4,
+                    groan: 2.5,
+                    screech: 1.2,
+                    crane: 1.5,
+                    slam: 1,
+                    foghorn: 0.8,
+                    alarm: 0.5,
+                    fallingIron: 1.5,
+                },
+                callsPerMinute: 3,
             },
             gasworks: {
-                beds: { industry: 0.35, pounding: 1 },
-                calls: { groan: 3, fallingIron: 2, crane: 2, foghorn: 2, slam: 1, siren: 0.7 },
-                callsPerMinute: 1.3,
+                beds: { factory: 0.35, industry: 0.35, pounding: 1 },
+                calls: { groan: 3, clang: 2, screech: 0.8, fallingIron: 2, crane: 2, foghorn: 2, siren: 0.7 },
+                callsPerMinute: 2,
             },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
             fair: {

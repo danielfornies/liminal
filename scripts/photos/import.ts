@@ -6,9 +6,11 @@
  *   node scripts/photos/import.ts <name>...  fetches these again
  *
  * Each becomes public/textures/<name>/ with its 1K colour, OpenGL normal and AO/roughness/metal maps, and
- * public/textures/CREDITS.md is written again to list every one. A photograph whose size on Poly Haven
+ * public/textures/CREDITS.md is written again to list every one. `jpegtran` (brew install jpeg-turbo) packs each
+ * image a tenth smaller with every pixel kept, since the site is nearly full (infra/AGENTS.md). A photograph whose size on Poly Haven
  * differs from the metres the catalogue gives it is reported, for the catalogue to be put right.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { type PhotoName, photoCatalog } from '../../src/materials/textures/photoCatalog.ts';
@@ -54,7 +56,11 @@ for (const name of names) {
         const response = await fetch(files[map]['1k'].jpg.url);
         if (!response.ok) throw new Error(`${asset} ${map}: ${response.status}`);
 
-        writeFileSync(join(folder, file), Buffer.from(await response.arrayBuffer()));
+        const packed = execFileSync('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], {
+            input: Buffer.from(await response.arrayBuffer()),
+            maxBuffer: 16 * 1024 * 1024,
+        });
+        writeFileSync(join(folder, file), packed);
     }
     console.log(`${name}: ${asset}`);
 }

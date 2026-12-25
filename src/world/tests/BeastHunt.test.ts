@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { beasts, goneAfter, huntConfig, overAfter, stalkConfig } from '../../design/huntingBeasts';
+import { type BeastCry, beasts, goneAfter, huntConfig, overAfter, stalkConfig } from '../../design/huntingBeasts';
 import type { BeastStone, ChunkContents } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
@@ -48,6 +48,7 @@ const clearing = (
         place: 'stands',
         treads: 0,
         scrapes: 0,
+        cries: [] as BeastCry[],
         reared: 0,
         poses: [] as { x: number; z: number; low: number; reared: number; turn: number; bend: number }[],
         heights: [] as number[],
@@ -69,6 +70,7 @@ const clearing = (
         mayRear: () => true,
         tread: () => log.treads++,
         scrape: () => log.scrapes++,
+        cry: (_kind, _at, cry) => log.cries.push(cry),
         couldBeSeen: () => view.offCentre !== undefined,
         offCentre: () => view.offCentre,
         figure: {
@@ -526,6 +528,7 @@ describe('the wreck in the works', () => {
         run(20);
         expect(log.mauled).toBe(1);
         expect(log.place).toBe('lost');
+        expect(log.cries.slice(0, 2)).toEqual(['rouses', 'stands']);
     });
 
     test('is stopped by no stare, and slower than someone who walks', () => {
@@ -537,8 +540,23 @@ describe('the wreck in the works', () => {
             player.feet = [0, 0, player.feet[2] - 1.45 * frame];
         });
         expect(state()).toBe('hunting');
-        expect(hunt.now?.hunt.speed).toBeCloseTo(beasts.wreck.pace ?? 0);
-        expect(hunt.now?.distance).toBeGreaterThan(18);
+        expect(hunt.now?.distance).toBeGreaterThan(16);
+    });
+
+    test('is thrown forward each time its motor catches, and falls back to its usual pace', () => {
+        const { hunt, log, run, begin, player } = clearing([], undefined, wreck);
+        const { pace = 0, catches } = beasts.wreck;
+        begin();
+        run(rises);
+        const speeds: number[] = [];
+        run(40, () => {
+            const { at: [x, z] = [0, 0], hunt: { speed } = { speed: 0 } } = hunt.now ?? {};
+            player.feet = [x, 0, z - 8];
+            speeds.push(speed);
+        });
+        expect(log.cries.filter((cry) => cry === 'catches').length).toBeGreaterThanOrEqual(2);
+        expect(Math.max(...speeds)).toBeCloseTo(catches?.pace ?? 0);
+        expect(speeds.filter((speed) => Math.abs(speed - pace) < 0.01).length / speeds.length).toBeGreaterThan(0.6);
     });
 
     test('breaks down in the end, and lies in the way', () => {

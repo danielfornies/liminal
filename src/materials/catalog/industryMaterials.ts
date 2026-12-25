@@ -18,9 +18,12 @@ const textures = {
     toxicSludge: laidAt([3, 3], (meters) =>
         photoGroundTexture({ seed: 9402, color: hex('#545230'), meters, ground: 'sand', roughness: 0.35 }),
     ),
-    worksFloor: recipe(() => waterStainedConcreteTexture({ seed: 9403, color: hex('#55524c'), stain: hex('#1f1b17') })),
+    worksFloor: recipe(() => waterStainedConcreteTexture({ seed: 9403, color: hex('#37342f'), stain: hex('#12100e') })),
     worksConcrete: recipe(() =>
         waterStainedConcreteTexture({ seed: 9404, color: hex('#6a655b'), stain: hex('#42301f') }),
+    ),
+    sootedConcrete: recipe(() =>
+        waterStainedConcreteTexture({ seed: 9417, color: hex('#423e37'), stain: hex('#1d150e') }),
     ),
     worksPlate: recipe(() => rivetedPlateTexture({ seed: 9405, color: hex('#46433e'), rust: hex('#6b3a1e') })),
     worksPlateGreen: recipe(() => rivetedPlateTexture({ seed: 9406, color: hex('#46574c'), rust: hex('#5d3a22') })),
@@ -74,6 +77,8 @@ export const industryMaterials = {
         reflection: { intensity: 0.25 },
     },
     worksConcrete: { kind: 'standard', textures: textures.worksConcrete, repeatMeters: [5, 5] },
+    /** The upper walls of the halls, black with what has risen past them. */
+    sootedConcrete: { kind: 'standard', textures: textures.sootedConcrete, repeatMeters: [5, 5] },
     worksPlate: { kind: 'standard', textures: textures.worksPlate, repeatMeters: [4, 6] },
     worksPlateGreen: { kind: 'standard', textures: textures.worksPlateGreen, repeatMeters: [4, 6] },
     /** Brick black with a century of soot. */
@@ -101,14 +106,19 @@ export const industryMaterials = {
     /** The red of the bands painted round a chimney, faded. */
     warningPaint: plain('#7d2a1c', 0.75),
     insulatorGlaze: plain('#6f3a24', 0.22),
-    podShell: plain('#5a2326', 0.3, 0.1),
-    moltenSteel: glow('#ff8a2a', 7),
+    moltenSteel: glow('#ff7a1e', 4.2),
     furnaceMouth: glow('#ff5a14', 4.5),
+    /** What burns under the gratings of the works' floors, seen from above. */
+    underfloorFire: glow('#c4480f', 1.5),
+    /** Steel-framed glass no one has washed in a century, the day a long way behind it. */
+    sootyGlass: glow('#93a8ae', 1.5),
     arcBlue: glow('#a8c8ff', 16),
     warningAmber: glow('#ffa01e', 6),
     screenGreen: glow('#5dff8a', 1.7),
+    /** The air of a hall where a lamp's light crosses it: thin, or the dark behind it goes grey. */
+    worksHazeWarm: { kind: 'volume', color: '#ffb066', intensity: 0.11 },
+    worksHazeCold: { kind: 'volume', color: '#b9d8ee', intensity: 0.09 },
     sodiumLamp: glow('#ffb45a', 9),
-    podGlow: glow('#ff2c1a', 0.75),
     sootSmoke: { kind: 'plume', substance: 'smoke', color: '#2b2725', opacity: 0.93 },
     ashSmoke: { kind: 'plume', substance: 'smoke', color: '#8c8378', opacity: 0.82 },
     acidSmoke: { kind: 'plume', substance: 'smoke', color: '#a8943c', opacity: 0.8 },
