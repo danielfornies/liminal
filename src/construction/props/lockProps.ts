@@ -94,6 +94,9 @@ const addEnd = (context: ChunkContext, end: End, skin: (typeof skins)[LockEnd]):
         [0, -1, 0],
     );
     mesh.level(frame, { x0: -side, x1: side, z0: near, z1: far }, 0.008);
+    // The door comes home against a sill, or the sea outside shows under it.
+    const sill = [(outer - 0.06) * end, (outer + 0.052) * end];
+    mesh.box(frame, [-side, 0, Math.min(...sill)], [side, 0.05, Math.max(...sill)]);
     // A heavy frame stands proud of the plate, inside and out.
     for (const [face, out, material] of [
         [outer * end, end, skin.ribs],
