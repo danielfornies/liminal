@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 05:50
+
+The arcades have settled on a colour.
+
+- A whole stretch of them is lit in one neon now: all cyan, all amber, all red. You will know when you have crossed into
+  another.
+- Every machine in a row is the same machine, and no machine is missing.
+- In some halls they have all been switched off. All but one.
+- The shops of a passage sell the same thing. In some passages that is nothing.
+
 ## 25 December 2026, 05:15
 
 Somebody has put the city away for the winter.

@@ -26,17 +26,7 @@ import {
     addTrayReturn,
 } from '../../construction/props/arcadeProps';
 import { addShelving } from '../../construction/props/basementProps';
-import {
-    addArcadeCabinet,
-    addArcadeStool,
-    addCafeChair,
-    addCrateStack,
-    addNewspaperBox,
-    addStreetBin,
-    addTrashBags,
-    addVendingMachine,
-    neonColors,
-} from '../../construction/props/cityProps';
+import { addArcadeCabinet, addArcadeStool, addVendingMachine, neonColors } from '../../construction/props/cityProps';
 import { addDiningTable, addSofa, addTelevision } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addLockerBank, addWashstand } from '../../construction/props/serviceProps';
@@ -46,25 +36,31 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { innerRect, lowerCeiling, placeBeastIn, scatterIn } from './cityRecipes';
+import { alikeInWing, innerRect, lowerCeiling, placeBeastIn } from './cityRecipes';
 import { alongRoomWall, backWallOf, freeInRoom, placeHall, roomShape, roomSides } from './planRecipes';
 import {
     type AxisFrame,
     alongWall,
-    anyWay,
     axisFrame,
     cellularPlan,
     claimAgainstRoomWall,
     fixtureState,
     nudged,
     preferredAxis,
-    randomTurns,
     solidSides,
+    twinsIn,
 } from './recipes';
 
 /** How often a game floor's ceiling comes down to a hand or two over the head, the neon all but on your hair. */
 const crushingOdds = 0.3;
+
+/** The one colour of neon a whole stretch of arcades is lit in. */
+const neonOf = ({ info }: ChunkContext): MaterialKey => wingRandom(info, 'arcadeNeon').pick(neonColors);
+
+/** Whether a stretch of arcades has been switched off, all but one machine in each row. */
+const switchedOff = ({ info }: ChunkContext): boolean => wingRandom(info, 'arcadeSwitchedOff').chance(0.3);
 
 const neonBehavior = (context: ChunkContext): LightBehavior =>
     context.random.chance(0.85) ? { kind: 'buzz' } : { kind: 'flicker' };
@@ -90,53 +86,36 @@ export const ceilingNeon = (
     );
 };
 
-/** Cabinets back to back down the axis at `across`, each pair facing out into an aisle, `lit` of them switched on. */
+/**
+ * Cabinets back to back down the axis at `across`, each pair facing out into an aisle, every one of a row the same
+ * cabinet. `lit` of them are switched on, or, left unsaid, all of them, or a single one where the stretch is off.
+ */
 export const cabinetRow = (
     context: ChunkContext,
     frame: AxisFrame,
     across: number,
     [from, to]: Vec2 = [2.2, context.size - 2.2],
-    lit = 0.85,
+    lit?: number,
 ): void => {
     const { random } = context;
-    // Some rows are packed tight and some have been picked over, a cabinet or two gone from every few.
-    const missing = random.range(0.04, 0.22);
-    for (let along = from; along < to; along += 0.8) {
-        for (const sign of [-1, 1] as const) {
-            const center = across + sign * 0.45;
-            const footprint = frame.rect(
-                [along - 0.38, along + 0.38],
-                sign > 0 ? [center - 0.42, center + 0.56] : [center - 0.56, center + 0.42],
-            );
-            if (random.chance(missing) || !context.placement.claim(footprint)) continue;
+    const alike = twinsIn(context);
+    const count = Math.ceil((to - from) / 0.8);
+    const left = lit === undefined && switchedOff(context) ? random.integer(0, count * 2 - 1) : undefined;
+    for (let index = 0; index < count * 2; index++) {
+        const sign = index % 2 ? 1 : -1;
+        const along = from + Math.floor(index / 2) * 0.8;
+        const center = across + sign * 0.45;
+        const footprint = frame.rect(
+            [along - 0.38, along + 0.38],
+            sign > 0 ? [center - 0.42, center + 0.56] : [center - 0.56, center + 0.42],
+        );
+        const isOn = left === undefined ? random.chance(lit ?? 1) : index === left;
+        if (!context.placement.claim(footprint)) continue;
 
-            // Back to back they have been shoved about: a few degrees off, one a little out of the row.
-            const placement = nudged(
-                random,
-                { position: frame.point(along, center), turns: frame.facingAcross(sign) },
-                0.05,
-                0.03,
-            );
-            addArcadeCabinet(context, placement, random.pick(neonColors), {
-                isOn: random.chance(lit),
-                castsLight: random.chance(0.25),
-            });
-            if (random.chance(0.15)) stool(context, frame, along, center + sign * random.range(0.9, 1.3));
-        }
+        const placement = { position: frame.point(along, center), turns: frame.facingAcross(sign) };
+        const castsLight = index === left || index % 12 === 2 || index % 12 === 9;
+        alike(() => addArcadeCabinet(context, placement, neonOf(context), { isOn, castsLight }));
     }
-};
-
-/** A stool left at a cabinet, pushed back from it and turned a little. */
-const stool = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
-    const { random } = context;
-    const position = frame.point(along + random.range(-0.2, 0.2), across);
-    if (!context.placement.claim(rectAround(position, 0.22))) return;
-
-    addArcadeStool(context, {
-        position,
-        turns: random.pick([0, 1, 2, 3] as const),
-        pose: { yaw: random.range(-0.5, 0.5) },
-    });
 };
 
 /** Centres of cells `pitch` wide along a room, starting `margin` in from either end. */
@@ -151,7 +130,7 @@ const gridCentersWithin = (size: number, pitch: number, margin: number): number[
  * game centre, where the prizes show from the street.
  */
 const craneRank = (context: ChunkContext, side: Side): void => {
-    const { random } = context;
+    const alike = twinsIn(context);
     let placed = 0;
     alongWall(
         context,
@@ -159,30 +138,39 @@ const craneRank = (context: ChunkContext, side: Side): void => {
         1.15,
         [1.1, 1.1],
         (position, turns) => {
-            if (placed >= 4 || random.chance(0.12)) return;
+            if (placed >= 4) return;
 
             placed++;
-            addClawMachine(context, { position, turns });
+            alike(() => addClawMachine(context, { position, turns }));
         },
         0.55,
     );
 };
 
-/** Change machines in a pair or alone against a wall, where whoever came with notes feeds them in. */
+/** Two change machines side by side against a wall, where whoever came with notes feeds them in. */
 const changeCorner = (context: ChunkContext, side: Side): void => {
-    const { random } = context;
+    const alike = twinsIn(context);
     let placed = 0;
     alongWall(context, side, 1.1, [0.7, 0.6], (position, turns) => {
-        if (placed >= 2 || random.chance(0.6)) return;
+        if (placed >= 2) return;
 
         placed++;
-        addChangeMachine(context, nudged(random, { position, turns }, 0.03, 0.02));
+        alike(() => addChangeMachine(context, { position, turns }));
     });
+};
+
+/** Drinks machines spaced out down a wall, all the same. */
+const drinksRank = (context: ChunkContext, side: Side): void => {
+    const body = context.random.pick(['plasticRed', 'metalPaint', 'plasticYellow', 'paintGreen'] as const);
+    const alike = twinsIn(context);
+    alongWall(context, side, 3.2, [0.9, 0.8], (position, turns) =>
+        alike(() => addVendingMachine(context, { position, turns }, body)),
+    );
 };
 
 /**
  * A game centre floor: cabinets back to back in rows with a service aisle between, neon over every aisle, a
- * rank of crane games and the change machines against a wall, and a drinks machine or two.
+ * rank of crane games against one wall, change machines against the next and drinks machines down a third.
  */
 const gameHall: Archetype = {
     zone: 'arcade',
@@ -194,27 +182,13 @@ const gameHall: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         for (const across of [4.8, 8.8, 12.8]) cabinetRow(context, frame, across);
         for (const across of [2.8, 6.8, 10.8, 14.8]) {
-            if (random.chance(0.8)) ceilingNeon(context, frame, across, random.pick(neonColors));
+            ceilingNeon(context, frame, across, neonOf(context));
         }
         const walls = random.shuffle([...solidSides(context)]);
-        const [craneWall, changeWall] = walls;
+        const [craneWall, changeWall, drinksWall] = walls;
         if (craneWall) craneRank(context, craneWall);
         if (changeWall) changeCorner(context, changeWall);
-        for (const side of walls) {
-            alongWall(context, side, 3.2, [0.9, 0.8], (position, turns) => {
-                const placement = nudged(random, { position, turns }, 0.06, 0.05);
-                const kind = random.weighted({ vending: 4, news: 0.6, streetBin: 0.8, crates: 0.5, none: 4 });
-                if (kind === 'vending')
-                    addVendingMachine(
-                        context,
-                        placement,
-                        random.pick(['plasticRed', 'metalPaint', 'plasticYellow', 'paintGreen'] as const),
-                    );
-                else if (kind === 'news') addNewspaperBox(context, placement);
-                else if (kind === 'streetBin') addStreetBin(context, placement);
-                else if (kind === 'crates') addCrateStack(context, placement);
-            });
-        }
+        if (drinksWall) drinksRank(context, drinksWall);
         if (random.chance(0.5)) context.mesh.level('fabricDark', frame.rect([1.5, size - 1.5], [2.8, 13.2]), 0.005);
     },
 };
@@ -241,13 +215,13 @@ const neonSign = (
     );
 };
 
-/** Shapes a shop sign may take, fitted into `[start, end]` along and `[bottom, top]` high. */
+/** The shape every shop sign of a stretch takes, fitted into `[start, end]` along and `[bottom, top]` high. */
 const signOutlines = (
     context: ChunkContext,
     [start, end]: Vec2,
     [bottom, top]: Vec2,
 ): { points: Vec2[]; closed: boolean } => {
-    const shape = context.random.integer(0, 2);
+    const shape = wingRandom(context.info, 'shopSign').integer(0, 2);
     if (shape === 0)
         return {
             points: [
@@ -279,24 +253,23 @@ const signOutlines = (
     };
 };
 
-/** What a shop still holds: a drinks machine, a pair of cabinets against its back wall, a stool, or nothing. */
-const stockShop = (context: ChunkContext, room: Rect, back: Side): void => {
-    const { random } = context;
-    const contents = random.integer(0, 4);
-    if (contents === 0) {
-        const spot = claimAgainstRoomWall(context, room, back, [0.9, 0.8], 0.45);
-        if (spot) addVendingMachine(context, spot, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
-    } else if (contents < 3) {
-        for (const offset of [-0.45, 0.45]) {
-            const spot = claimAgainstRoomWall(context, room, back, [0.76, 1], 0.45, offset);
-            if (spot) addArcadeCabinet(context, spot, random.pick(neonColors), { castsLight: offset > 0 });
-        }
-        const seat = claimAgainstRoomWall(context, room, back, [0.4, 0.4], 1.4, random.range(-0.6, 0.6));
-        if (seat && random.chance(0.4)) addArcadeStool(context, nudged(random, seat, 0.5));
-    } else if (contents === 3) {
-        const spot = claimAgainstRoomWall(context, room, back, [1, 0.8], 0.45, random.range(-0.5, 0.5));
-        if (spot) addCrateStack(context, nudged(random, spot, 0.1, 0.05));
+/** Two cabinets side by side against the back wall of a room. */
+const pairOfCabinets = (context: ChunkContext, room: Rect, back: Side): void => {
+    const alike = twinsIn(context);
+    for (const offset of [-0.45, 0.45]) {
+        const spot = claimAgainstRoomWall(context, room, back, [0.76, 1], 0.45, offset);
+        if (spot) alike(() => addArcadeCabinet(context, spot, neonOf(context), { castsLight: offset > 0 }));
     }
+};
+
+/** What a shop still holds, the same in every shop of the stretch: a drinks machine, a pair of cabinets or nothing. */
+const stockShop = (context: ChunkContext, room: Rect, back: Side): void => {
+    const stock = wingRandom(context.info, 'shopStock').pick(['drinks', 'cabinets', 'nothing'] as const);
+    if (stock === 'cabinets') pairOfCabinets(context, room, back);
+    if (stock !== 'drinks') return;
+
+    const spot = claimAgainstRoomWall(context, room, back, [0.9, 0.8], 0.45);
+    if (spot) alikeInWing(context, 'shopDrinks', () => addVendingMachine(context, spot, 'metalPaint'));
 };
 
 const neonPassage: Archetype = {
@@ -311,21 +284,19 @@ const neonPassage: Archetype = {
         // Over the shop fronts if the room is tall enough, squeezed into the strip over their doors if not.
         const signTop = Math.min(3.55, context.headroom - 0.1);
         const signs: Vec2 = [Math.min(2.65, signTop - 0.2), signTop];
-        ceilingNeon(context, frame, corridor[0] + 0.5, random.pick(neonColors));
-        if (random.chance(0.6)) ceilingNeon(context, frame, corridor[1] - 0.5, random.pick(neonColors));
+        ceilingNeon(context, frame, corridor[0] + 0.5, neonOf(context));
+        if (random.chance(0.6)) ceilingNeon(context, frame, corridor[1] - 0.5, neonOf(context));
         for (const room of rooms) {
             const along: Vec2 = frame.axis === 'x' ? [room.rect.x0, room.rect.x1] : [room.rect.z0, room.rect.z1];
             const acrossRange: Vec2 = frame.axis === 'x' ? [room.rect.z0, room.rect.z1] : [room.rect.x0, room.rect.x1];
             const facesHigher = acrossRange[1] <= corridor[0] + 0.01;
             const wall = facesHigher ? corridor[0] + 0.09 : corridor[1] - 0.09;
-            if (random.chance(0.85)) {
-                const outline = signOutlines(context, [along[0] + 0.5, along[1] - 0.5], signs);
-                neonSign(context, frame, wall, outline.points, {
-                    material: random.pick(neonColors),
-                    closed: outline.closed,
-                    towards: facesHigher ? 1 : -1,
-                });
-            }
+            const outline = signOutlines(context, [along[0] + 0.5, along[1] - 0.5], signs);
+            neonSign(context, frame, wall, outline.points, {
+                material: neonOf(context),
+                closed: outline.closed,
+                towards: facesHigher ? 1 : -1,
+            });
             const back = frame.acrossSides[facesHigher ? 0 : 1];
             stockShop(context, room.rect, back);
         }
@@ -485,32 +456,12 @@ const staffRoom = (context: ChunkContext, room: PlanRoom): void => {
         });
 };
 
-/** Boxes of spare parts and tokens stacked about a store. */
+/** Boxes of spare parts and tokens, one stack like the next, down the back wall of a store. */
 const arcadeStore = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
-    const { interior } = room;
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
-            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
-        ];
-        if (freeInRoom(room, at, [0.75, 0.75]) && context.placement.claim(rectAround(at, 0.35)))
-            addBoxStack(context, anyWay(random, at));
-    }
-    const extras = random.integer(0, 3);
-    for (let attempt = 0, placed = 0; attempt < 5 && placed < extras; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 0.9, interior.x1 - 0.9),
-            random.range(interior.z0 + 0.9, interior.z1 - 0.9),
-        ];
-        if (!freeInRoom(room, at, [0.9, 0.9]) || !context.placement.claim(rectAround(at, 0.55))) continue;
-        const kind = random.pick(['crates', 'bags', 'chair', 'stool'] as const);
-        if (kind === 'crates') addCrateStack(context, anyWay(random, at));
-        else if (kind === 'bags') addTrashBags(context, anyWay(random, at));
-        else if (kind === 'chair') addCafeChair(context, anyWay(random, at));
-        else addArcadeStool(context, anyWay(random, at));
-        placed++;
-    }
+    const alike = twinsIn(context);
+    alongRoomWall(context, room, backWallOf(room), 0.8, [0.7, 0.7], (placement) =>
+        alike(() => addBoxStack(context, placement)),
+    );
 };
 
 type BoothKind = 'prizes' | 'karaoke' | 'toilets' | 'staff' | 'cabinets' | 'store';
@@ -531,14 +482,14 @@ const furnishBooth = (context: ChunkContext, room: PlanRoom): void => {
     else if (kind === 'karaoke') karaokeBooth(context, room);
     else if (kind === 'toilets') toilets(context, room);
     else if (kind === 'staff') staffRoom(context, room);
-    else if (kind === 'cabinets') stockShop(context, room.rect, backWallOf(room));
+    else if (kind === 'cabinets') pairOfCabinets(context, room.rect, backWallOf(room));
     else arcadeStore(context, room);
     if (kind === 'karaoke' || kind === 'cabinets')
         ceilingNeon(
             context,
             axisFrame(axis),
             axis === 'x' ? roomCentre(room)[1] : roomCentre(room)[0],
-            random.pick(neonColors),
+            neonOf(context),
             axis === 'x'
                 ? [room.interior.x0 + 0.6, room.interior.x1 - 0.6]
                 : [room.interior.z0 + 0.6, room.interior.z1 - 0.6],
@@ -570,7 +521,7 @@ const boothHall: Archetype = {
         for (let aisle = 0; aisle <= rows; aisle++) {
             const at = first + (aisle - 0.5) * pitch;
             if (at > c0 + 0.8 && at < c1 - 0.8 && random.chance(0.85))
-                ceilingNeon(context, frame, at, random.pick(neonColors), [a0 + 1.2, a1 - 1.2]);
+                ceilingNeon(context, frame, at, neonOf(context), [a0 + 1.2, a1 - 1.2]);
         }
         if (random.chance(0.5)) context.mesh.level('fabricDark', frame.rect([a0 + 1, a1 - 1], [c0 + 1, c1 - 1]), 0.005);
         for (const room of openRooms(plan)) furnishBooth(context, room);
@@ -632,14 +583,17 @@ const bowlingAlley: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const lanes = random.pick([4, 6]);
         const centres = laneCentres(size, lanes);
+        const alike = twinsIn(context);
         const [first, last] = [centres[0] ?? size / 2, centres[lanes - 1] ?? size / 2];
         const start = 5.6;
         const length = 7;
         context.mesh.level('arcadeCarpetChecker', frame.rect([3.9, start], [first - 1, last + 1]), 0.004);
         for (const across of centres) {
             context.placement.reserve(frame.rect([start, start + length + 0.7], [across - 0.8, across + 0.8]));
-            addBowlingLane(context, { position: frame.point(start, across), turns: frame.facingAlong(1) }, length);
-            ceilingNeon(context, frame, across, random.pick(neonColors), [start, start + length]);
+            alike(() =>
+                addBowlingLane(context, { position: frame.point(start, across), turns: frame.facingAlong(1) }, length),
+            );
+            ceilingNeon(context, frame, across, neonOf(context), [start, start + length]);
         }
         const top = context.headroom - 0.05;
         const masking = frame.rect([start + length - 0.2, start + length + 0.7], [first - 0.9, last + 0.9]);
@@ -648,12 +602,7 @@ const bowlingAlley: Archetype = {
             const across = ((centres[pair * 2] ?? 0) + (centres[pair * 2 + 1] ?? 0)) / 2;
             const bench = frame.point(3.5, across);
             if (context.placement.claim(frame.rect([3.0, 4.0], [across - 1.2, across + 1.2])))
-                addSofa(
-                    context,
-                    { position: bench, turns: frame.facingAlong(1) },
-                    random.pick(['velvet', 'fabricDark'] as const),
-                    2.4,
-                );
+                alike(() => addSofa(context, { position: bench, turns: frame.facingAlong(1) }, 'velvet', 2.4));
             const rack = frame.point(start - 0.4, across);
             if (context.placement.claim(frame.rect([start - 0.7, start - 0.1], [across - 0.5, across + 0.5])))
                 addBallRack(context, { position: rack, turns: frame.facingAlong(-1) }, 1);
@@ -673,7 +622,7 @@ const bowlingAlley: Archetype = {
 };
 
 /**
- * A pachinko hall: long islands of machines back to back under a roar no one is making, a stool at almost every
+ * A pachinko hall: long islands of machines back to back under a roar no one is making, a stool at every
  * one, boxes of balls stacked at the island ends, an aisle of checkered carpet between, change machines and the
  * prize exchange along the walls. In the dream most of the machines have gone soft, or stretched, or been cut
  * into slabs, all alike, with a few still whole among them.
@@ -690,41 +639,34 @@ const pachinkoHall: Archetype = {
         const islands = decay ? [8] : [3.6, 8, 12.4];
         context.mesh.level('arcadeCarpetChecker', frame.rect([1.4, size - 1.4], [1.4, size - 1.4]), 0.004);
         let lit = 0;
+        const alike = twinsIn(context);
         for (const across of islands)
             for (let along = 3; along < size - 2.6; along += 0.9) {
                 for (const sign of [-1, 1] as const) {
                     const center = across + sign * 0.3;
-                    if (
-                        random.chance(0.1) ||
-                        !context.placement.claim(frame.rect([along - 0.3, along + 0.3], [center - 0.3, center + 0.3]))
-                    )
+                    if (!context.placement.claim(frame.rect([along - 0.3, along + 0.3], [center - 0.3, center + 0.3])))
                         continue;
 
                     const lights = lit < 5 && random.chance(0.15);
                     if (lights) lit++;
                     // The dream gets at most of the row, not every machine in it.
                     const decayed = decay && random.chance(0.75);
-                    addPachinkoMachine(
-                        context,
-                        {
-                            position: frame.point(along, center),
-                            turns: frame.facingAcross(-sign as 1 | -1),
-                            ...(decayed ? { decay } : {}),
-                        },
-                        lights,
-                    );
+                    const placement = {
+                        position: frame.point(along, center),
+                        turns: frame.facingAcross(-sign as 1 | -1),
+                        ...(decayed ? { decay } : {}),
+                    };
+                    alike(() => addPachinkoMachine(context, placement, lights));
                     const stool = frame.point(along, center - sign * 0.95);
-                    if (random.chance(0.88) && context.placement.claim(rectAround(stool, 0.22)))
-                        addArcadeStool(context, {
-                            position: stool,
-                            turns: randomTurns(random),
-                            pose: { yaw: random.range(-0.4, 0.4) },
-                        });
+                    const turns = frame.facingAcross(sign);
+                    if (context.placement.claim(rectAround(stool, 0.22)))
+                        alike(() => addArcadeStool(context, { position: stool, turns }));
                 }
             }
         for (const across of islands) {
             const boxes = frame.point(2.2, across);
-            if (context.placement.claim(rectAround(boxes, 0.4))) addBoxStack(context, anyWay(random, boxes));
+            if (context.placement.claim(rectAround(boxes, 0.4)))
+                alike(() => addBoxStack(context, { position: boxes, turns: frame.facingAlong(-1) }));
         }
         const [exchangeWall, changeWall] = random.shuffle([...solidSides(context)]);
         if (exchangeWall) {
@@ -733,7 +675,7 @@ const pachinkoHall: Archetype = {
         }
         if (changeWall) changeCorner(context, changeWall);
         for (const across of decay ? [2.2, 8, 13.8] : [1.6, 6, 10.2, 14.4])
-            if (random.chance(0.7)) ceilingNeon(context, frame, across, random.pick(neonColors));
+            ceilingNeon(context, frame, across, neonOf(context));
         blockLight(context, 0.15);
     },
 };
@@ -750,7 +692,7 @@ const foodStall = (context: ChunkContext, placement: PropPlacement): void => {
         const { mesh } = context;
         addGlow(
             context,
-            random.pick(neonColors),
+            neonOf(context),
             { behavior: { kind: 'buzz' }, lightPosition: [0, top - 0.2, -1.2], candela: 3 },
             (slot) => mesh.box(slot, [-1.1, top - 0.45, -1.46], [1.1, top, -1.44]),
         );
@@ -773,13 +715,13 @@ const foodCourt: Archetype = {
         lowerCeiling(context, context.ceilingHeight, crushingOdds);
         blockLight(context, 1);
         const frame = axisFrame(preferredAxis(context));
+        const alike = twinsIn(context);
         const columns = gridCentersWithin(size, 3.2, 3.2);
         for (const along of columns)
             for (const across of [4.8, 8, 11.2]) {
                 const position = frame.point(along, across);
-                if (random.chance(0.12) || !context.placement.claim(rectAround(position, 1.0))) continue;
-
-                addFoodCourtTable(context, { position, turns: randomTurns(random) });
+                if (context.placement.claim(rectAround(position, 1.0)))
+                    alike(() => addFoodCourtTable(context, { position, turns: 0 }));
             }
         const walls = solidSides(context);
         for (const side of walls) {
@@ -788,19 +730,7 @@ const foodCourt: Archetype = {
                 side,
                 3.2,
                 [2.6, 1.8],
-                (position, turns) => {
-                    const kind = random.weighted({ stall: 5, vending: 1.5, crates: 0.5, bin: 1 });
-                    const placement = nudged(random, { position, turns }, 0.04, 0.04);
-                    if (kind === 'stall') foodStall(context, placement);
-                    else if (kind === 'vending')
-                        addVendingMachine(
-                            context,
-                            placement,
-                            random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const),
-                        );
-                    else if (kind === 'crates') addCrateStack(context, placement);
-                    else addStreetBin(context, placement);
-                },
+                (position, turns) => alike(() => foodStall(context, { position, turns })),
                 1.5,
             );
             neonStrip(context, side);
@@ -818,7 +748,7 @@ const foodCourt: Archetype = {
             if (spot) addTrayReturn(context, spot);
         }
         if (random.chance(0.3) && context.headroom > 3.5) placeBeastIn(context, innerRect(context, 4));
-        ceilingNeon(context, frame, size / 2, random.pick(neonColors));
+        ceilingNeon(context, frame, size / 2, neonOf(context));
     },
 };
 
@@ -826,7 +756,7 @@ const foodCourt: Archetype = {
 const neonStrip = (context: ChunkContext, side: Side): void => {
     const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
     const across = side === 'n' || side === 'w' ? 0.4 : context.size - 0.4;
-    ceilingNeon(context, frame, across, context.random.pick(neonColors), [1.5, context.size - 1.5]);
+    ceilingNeon(context, frame, across, neonOf(context), [1.5, context.size - 1.5]);
 };
 
 /**
@@ -855,17 +785,17 @@ const karaokeRow: Archetype = {
             [middle + 5.5, size - 0.2],
         ])
             context.mesh.level('arcadeCarpetChecker', frame.rect([1, size - 1], [from ?? 0, to ?? 0]), 0.004);
+        const alike = twinsIn(context);
         for (const { across, facing } of ranks)
             for (let along = 3.4; along < size - 2.4; along += 2.5) {
-                if (
-                    random.chance(0.1) ||
-                    !context.placement.claim(frame.rect([along - 1.2, along + 1.2], [across - 1.0, across + 1.0]), {
-                        borderMargin: 0.2,
-                    })
-                )
-                    continue;
-
-                addKaraokeBooth(context, { position: frame.point(along, across), turns: frame.facingAcross(facing) });
+                const footprint = frame.rect([along - 1.2, along + 1.2], [across - 1.0, across + 1.0]);
+                if (context.placement.claim(footprint, { borderMargin: 0.2 }))
+                    alike(() =>
+                        addKaraokeBooth(context, {
+                            position: frame.point(along, across),
+                            turns: frame.facingAcross(facing),
+                        }),
+                    );
             }
         const end = frame.point(size - 1.6, middle);
         if (context.placement.claim(rectAround(end, 0.7)))
@@ -876,15 +806,15 @@ const karaokeRow: Archetype = {
         const drinks = claimAgainstRoomWall(context, room, frame.endSide, [0.9, 0.8], 0.45, random.pick([-4, 4]));
         if (drinks)
             addVendingMachine(context, drinks, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
-        for (const across of [middle, 2.2, size - 2.2]) ceilingNeon(context, frame, across, random.pick(neonColors));
+        for (const across of [middle, 2.2, size - 2.2]) ceilingNeon(context, frame, across, neonOf(context));
         for (const side of solidSides(context)) neonStrip(context, side);
         blockLight(context, 0.15);
     },
 };
 
 /**
- * A games annex: claw machines in a row with their plush heaped inside, air hockey tables mid-game, medal
- * pushers and a dance machine in the corners, carpet gone grey where feet have been. A strip of glass block lets in the day.
+ * A games annex: two rows of one claw machine with the same plush heaped inside, air hockey tables between
+ * them, medal pushers, and a dance machine at the end of the middle way, carpet gone grey where feet have been. A strip of glass block lets in the day.
  */
 const gamesAnnex: Archetype = {
     zone: 'arcade',
@@ -896,14 +826,13 @@ const gamesAnnex: Archetype = {
         blockLight(context, 0.5);
         const frame = axisFrame(preferredAxis(context));
         context.mesh.level('arcadeCarpetChecker', frame.rect([1.4, size - 1.4], [1.4, size - 1.4]), 0.004);
-        let clawLights = 0;
+        const alike = twinsIn(context);
         for (let along = 2.8; along < size - 2; along += 1.4)
             for (const across of [3.2, 12.8]) {
                 const position = frame.point(along, across);
-                if (random.chance(0.15) || !context.placement.claim(rectAround(position, 0.55))) continue;
-
-                if (clawLights < 4) clawLights++;
-                addClawMachine(context, { position, turns: frame.facingAcross(across < size / 2 ? 1 : -1) });
+                const turns = frame.facingAcross(across < size / 2 ? 1 : -1);
+                if (context.placement.claim(rectAround(position, 0.55)))
+                    alike(() => addClawMachine(context, { position, turns }));
             }
         for (const along of [4.6, 8, 11.4]) {
             const position = frame.point(along, size / 2);
@@ -912,17 +841,17 @@ const gamesAnnex: Archetype = {
                     borderMargin: 0.4,
                 })
             )
-                addAirHockeyTable(context, { position, turns: frame.facingAcross(1) });
+                alike(() => addAirHockeyTable(context, { position, turns: frame.facingAcross(1) }));
         }
         for (const along of [3.4, 12.6]) {
             const position = frame.point(along, size / 2 + 3.4);
             if (context.placement.claim(rectAround(position, 0.9)))
-                addMedalPusher(context, { position, turns: frame.facingAcross(-1) });
+                alike(() => addMedalPusher(context, { position, turns: frame.facingAcross(-1) }));
         }
-        scatterIn(context, innerRect(context, 2), 1, 1.1, (position) =>
-            addDanceMachine(context, { position, turns: randomTurns(random) }),
-        );
-        for (const across of [2, 14]) ceilingNeon(context, frame, across, random.pick(neonColors));
+        const stage = frame.point(13.8, size / 2);
+        if (context.placement.claim(rectAround(stage, 1.1)))
+            addDanceMachine(context, { position: stage, turns: frame.facingAlong(-1) });
+        for (const across of [2, 14]) ceilingNeon(context, frame, across, neonOf(context));
     },
 };
 
