@@ -3,6 +3,7 @@ import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
+import { above, ellipsoid, roundCone, type Solid, smoothUnion, sphere, subtract } from '../sculpt/sdf';
 
 /**
  * More furniture for rooms that have been lived in: sideboards and desks, a tea trolley, a screen, a harp,
@@ -1079,29 +1080,22 @@ export const addDeckchair = (context: ChunkContext, placement: PropPlacement): v
         context.addSurface(rectOf(-0.2, 0.0, 0.2, 0.4), 0.3, 'seat');
     });
 
-/** A bean bag, slumped, one corner flopped over. */
+/** A bean bag as one sewn sack: broad where the beans have run, drawn up to a peak behind, dented where someone sat. */
+const beanBagSolid = (): Solid => {
+    const sack = smoothUnion(
+        0.16,
+        ellipsoid([0, 0.2, 0.05], [0.5, 0.23, 0.47]),
+        roundCone([0, 0.32, -0.18], [0.03, 0.74, -0.3], 0.28, 0.05),
+    );
+    return above(subtract(sack, sphere([0, 0.78, 0.2], 0.36), 0.14), 0);
+};
+
+/** A bean bag facing +z, its peak behind whoever sits in it. */
 export const addBeanBag = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const skin = random.pick([
-            'plasticRed',
-            'fairBlue',
-            'leaf',
-            'plumVelvet',
-            'tealVelvet',
-            'carMustard',
-            'tartan',
-            'velvet',
-        ] as const);
-        mesh.ellipsoid(skin, [0, 0.22, 0], [0.45, 0.24, 0.4], [0, 1, 0], random.range(0, 3), 10);
-        mesh.ellipsoid(skin, [0.05, 0.4, -0.2], [0.4, 0.2, 0.25], [0.2, 1, 0.1], random.range(0, 3), 10);
-        mesh.ellipsoid(skin, [0.0, 0.1, 0.0], [0.5, 0.1, 0.46], [0, 1, 0], 0, 8);
-        context.withDetail('beanBagFittings', () => {
-            mesh.torus(skin, [0.05, 0.58, -0.2], 0.05, 0.012, { axis: 'x' });
-            mesh.torus(skin, [0, 0.1, 0], 0.48, 0.012, { axis: 'y' });
-            mesh.tube('chrome', [-0.2, 0.18, 0.4], [0.1, 0.2, 0.4], 0.004, 3);
-            mesh.sphere('chrome', [0.1, 0.2, 0.4], 0.01, 5);
-        });
+        const skin = random.pick(['feltRed', 'fairBlue', 'plumVelvet', 'tealVelvet', 'carMustard'] as const);
+        mesh.withoutRefinement(() => mesh.sculpture(skin, 'beanBag', 0.08, beanBagSolid));
         context.addCircleCollider([0, 0], 0.5);
         context.addSurface(rectOf(-0.2, 0.0, 0.2, 0.35), 0.4, 'seat');
     });

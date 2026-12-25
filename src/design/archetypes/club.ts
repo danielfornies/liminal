@@ -4,7 +4,7 @@ import { addBulb, addGlow } from '../../construction/elements/lighting';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addDanceMachine } from '../../construction/props/arcadeProps';
-import { addArcadeCabinet, addCrateStack, addVendingMachine, neonColors } from '../../construction/props/cityProps';
+import { addCrateStack, addVendingMachine } from '../../construction/props/cityProps';
 import {
     addBlinder,
     addClubSign,
@@ -23,34 +23,35 @@ import {
 } from '../../construction/props/clubProps';
 import { addFusedBodies, type FusedForm, fusedFootprint } from '../../construction/props/fusedBodies';
 import { addAshStand } from '../../construction/props/hallProps';
-import { addBeanBag, addRug } from '../../construction/props/homeFurniture';
+import { addBeanBag } from '../../construction/props/homeFurniture';
 import { addSofa } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addMopBucket, addWashstand } from '../../construction/props/serviceProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
+import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
-import type { Side } from '../../types/world';
+import { oppositeSide, type Side } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { innerRect, lowerCeiling, randomSolidSide } from './cityRecipes';
+import { facingInto, innerRect, lowerCeiling, pointOnSide, randomSolidSide } from './cityRecipes';
 import { dancerStyle, dancersIn, headingTo, hysteriaOf } from './clubCrowd';
 import { clubCrushArchetypes } from './clubCrushes';
 import { clubHallArchetypes } from './clubHalls';
 import { clubVenueArchetypes } from './clubVenues';
+import { rankOf } from './grandKit';
 import {
     alongWall,
-    anyWay,
     axisFrame,
     type CellularPlan,
     type CellularRoom,
     cellularPlan,
     claimAgainstRoomWall,
     claimFreeSpot,
-    nudged,
     preferredAxis,
     solidSides,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -167,32 +168,35 @@ const addCoatRail = (context: ChunkContext, placement: PropPlacement, length: nu
 
 type CellKind = 'coats' | 'store' | 'cleaner' | 'smoking' | 'bare';
 
-/** What a small room off a corridor holds, against its back wall `back`. */
+/** What a small room off a corridor holds, against its back wall `back`: a `bare` one, a person with their face to it. */
 const furnishCell = (context: ChunkContext, rect: Rect, back: Side, kind: CellKind): void => {
     const { random } = context;
     if (kind === 'coats') {
         const rail = claimAgainstRoomWall(context, rect, back, [2.6, 0.7], 0.45, random.range(-0.4, 0.4));
         if (rail) addCoatRail(context, rail, 2.4);
-        const crate = claimAgainstRoomWall(context, rect, back, [0.5, 0.5], 1.6, random.range(-0.8, 0.8));
-        if (crate) addCrateStack(context, nudged(random, crate, 0.4));
     } else if (kind === 'store') {
-        for (let pile = 0; pile < 3; pile++) {
-            const spot = claimAgainstRoomWall(context, rect, back, [0.9, 0.9], 0.5, random.range(-1, 1));
-            if (spot) addBoxStack(context, nudged(random, spot, 0.15));
+        const alike = twinsIn(context);
+        for (const offset of [-1, 0, 1]) {
+            const spot = claimAgainstRoomWall(context, rect, back, [0.9, 0.9], 0.5, offset);
+            if (spot) alike(() => addBoxStack(context, spot, false));
         }
-        const speaker = claimAgainstRoomWall(context, rect, back, [0.9, 0.8], 0.45, random.range(-1, 1));
-        if (speaker) addSpeakerStack(context, speaker, 2);
     } else if (kind === 'cleaner') {
         const bucket = claimAgainstRoomWall(context, rect, back, [0.6, 0.6], 0.4, random.range(-0.8, 0.8));
         if (bucket) addMopBucket(context, bucket);
     } else if (kind === 'smoking') {
-        for (const offset of [-0.7, 0.7]) {
+        for (const offset of [-0.9, 0.9]) {
             const spot = claimAgainstRoomWall(context, rect, back, [0.5, 0.5], 0.3, offset);
             if (spot) addAshStand(context, spot, 0.9);
         }
-        const machine = claimAgainstRoomWall(context, rect, back, [0.9, 0.8], 1.9, random.range(-0.3, 0.3));
+        const machine = claimAgainstRoomWall(context, rect, back, [0.9, 0.8], 0.45);
         if (machine) addVendingMachine(context, machine, random.pick(['plasticRed', 'metalPaint'] as const));
         addSmokeBank(context, rect, [1.7, 2.4]);
+    } else {
+        const spot = claimAgainstRoomWall(context, rect, back, [0.6, 0.6], 0.45);
+        if (spot)
+            addDancer(context, { ...spot, turns: ((spot.turns + 2) % 4) as QuarterTurns }, 'dancingHands', {
+                crowd: 'packed',
+            });
     }
 };
 
@@ -286,7 +290,8 @@ const lineTheWay = (context: ChunkContext, { rooms, frame, corridor: span }: Cel
 
 /**
  * A black corridor with a row of doors down it: the coat check, a store of cases and cables, a mop cupboard,
- * a room of ash stands where the smokers go. A hatch of red light sits over each door, and the tubes down
+ * a room of ash stands where the smokers go, or a bare room where someone stands with their face to the wall. All
+ * down a wing the doors open on the same one. A hatch of red light sits over each door, and the tubes down
  * the corridor buzz and flicker.
  */
 const corridor: Archetype = {
@@ -305,12 +310,13 @@ const corridor: Archetype = {
             hungTube(context, at, ceiling, frame.axis, random.chance(0.4) ? { kind: 'flicker' } : { kind: 'buzz' });
         }
         lineTheWay(context, plan, random.integer(7, 10));
+        // Every door of a wing opens on the same small room.
+        const cells: Record<CellKind, number> = { coats: 2, store: 1.5, cleaner: 0.7, smoking: 1.4, bare: 1.5 };
+        const behindTheDoors = wingRandom(context.info, 'cells').weighted(cells);
         for (const room of rooms) {
             if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
-            const kind = random.weighted<CellKind>({ coats: 2, store: 2, cleaner: 1, smoking: 1.4, bare: 1.5 });
+            const kind = random.chance(0.25) ? 'bare' : behindTheDoors;
             furnishCell(context, room.rect, backOf(room, frame, span), kind);
-            if (kind === 'smoking' || kind === 'bare')
-                dancersIn(context, expandRect(room.rect, -0.7), random.integer(1, 3), { crowd: 'packed' });
             const lamp: Vec2 = [(room.rect.x0 + room.rect.x1) / 2, (room.rect.z0 + room.rect.z1) / 2];
             if (random.chance(0.5))
                 context.addLight([lamp[0], ceiling - 0.4, lamp[1]], {
@@ -394,8 +400,6 @@ const toilets: Archetype = {
                 'x',
                 random.pick<LightBehavior>([{ kind: 'buzz' }, { kind: 'flicker' }, steadyLight]),
             );
-        const mess = claimFreeSpot(context, random, [0.4, 0.4], { clearance: 0.8 });
-        if (mess) addBoxStack(context, anyWay(random, mess));
         dancersIn(context, innerRect(context, 2.4), random.integer(5, 8), { crowd: 'packed', watching: 0.6 });
     },
 };
@@ -489,10 +493,58 @@ const vip: Archetype = {
     },
 };
 
+/** A lava lamp on the floor at `at`, `height` tall, swelling and dimming slowly. */
+const addLavaLamp = (context: ChunkContext, at: Vec2, height: number): void => {
+    if (!context.placement.claim(rectAround(at, 0.3))) return;
+
+    const behavior: LightBehavior = { kind: 'pulse', periodSeconds: 7, minimum: 0.3 };
+    const radius = 0.1 + height * 0.09;
+    addGlow(context, 'lavaLamp', { behavior, lightPosition: [at[0], height + 0.35, at[1]], candela: 8 }, (slot) =>
+        context.mesh.cylinder(slot, at, radius, [0.05, height], { segments: 12, topRadius: radius * 0.6 }),
+    );
+    context.mesh.cylinder('chrome', at, radius * 1.2, [0, 0.05], { segments: 12 });
+    context.addCircleCollider(at, radius * 1.4);
+};
+
+/** Bean bags all of one colour in two rings round a lava lamp as tall as a person, every one turned to it. */
+const ringOfBeanBags = (context: ChunkContext): void => {
+    const middle = context.size / 2;
+    addLavaLamp(context, [middle, middle], 1.7);
+    const alike = twinsIn(context);
+    for (const { count, radius } of [
+        { count: 8, radius: 2.7 },
+        { count: 13, radius: 4.9 },
+    ])
+        for (let bag = 0; bag < count; bag++) {
+            const angle = (bag / count) * Math.PI * 2;
+            const position: Vec2 = [middle + Math.sin(angle) * radius, middle + Math.cos(angle) * radius];
+            if (context.placement.claim(rectAround(position, 0.5)))
+                alike(() => addBeanBag(context, { position, turns: 0, pose: { yaw: angle + Math.PI } }));
+        }
+};
+
+/** Two dance machines against the wall at `side`, and bean bags of one colour drawn up before them like a cinema. */
+const rowsOfBeanBags = (context: ChunkContext, side: Side): void => {
+    const { size } = context;
+    const alike = twinsIn(context);
+    for (const offset of [-1.6, 1.6]) {
+        const spot = claimAgainstRoomWall(context, rectOf(0, 0, size, size), side, [2.1, 2.1], 1.1, offset);
+        if (spot) alike(() => addDanceMachine(context, spot));
+    }
+    const alikeBags = twinsIn(context);
+    for (const depth of [5, 7.2, 9.4, 11.6])
+        for (const along of [3.8, 5.2, 6.6, 9.4, 10.8, 12.2]) {
+            const position = pointOnSide(context, side, along, depth);
+            if (context.placement.claim(rectAround(position, 0.5)))
+                alikeBags(() => addBeanBag(context, { position, turns: facingInto(oppositeSide[side]) }));
+        }
+    for (const along of [2, size - 2]) addLavaLamp(context, pointOnSide(context, side, along, 2.4), 1.2);
+};
+
 /**
- * A low room of beanbags and slumped sofas where the night comes to rest, lava lamps pulsing on the floor, a
- * string of small bulbs across the ceiling, and against one wall two dance machines still waiting for someone
- * to match their arrows.
+ * A low room where the night comes to rest, a string of small bulbs across its ceiling. Its bean bags are all of
+ * one colour and all turned one way: to a lava lamp as tall as a person, in rings, or in rows to two dance
+ * machines that play to them. All over a wing it is one or the other.
  */
 const chillOut: Archetype = {
     zone: 'club',
@@ -504,40 +556,9 @@ const chillOut: Archetype = {
         const ceiling = lowerCeiling(context, 3.2, crushingOdds);
         context.mesh.level('clubCarpet', innerRect(context, 1), 0.006);
         const frame = axisFrame(preferredAxis(context));
-        const wall = rectOf(0, 0, size, size);
-        const solid = random.pick(solidSides(context).length ? solidSides(context) : (['n'] as Side[]));
-        for (let machine = 0; machine < random.integer(0, 2); machine++) {
-            const offset = (machine - 0.5) * 3.6 + random.range(-0.3, 0.3);
-            const spot = claimAgainstRoomWall(context, wall, solid, [2.1, 2.1], 1.1, offset);
-            if (spot) addDanceMachine(context, spot);
-        }
-        const cabinet = claimAgainstRoomWall(context, wall, solid, [0.9, 0.8], 0.45, -5);
-        if (cabinet) addArcadeCabinet(context, cabinet, random.pick(neonColors));
-        for (let sofa = 0; sofa < 2; sofa++) {
-            const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-            if (context.placement.claim(rectAround(at, 1.2, 0.8)))
-                addSofa(context, anyWay(random, at), random.pick(['clubVelvet', 'fabricDark'] as const), 2);
-        }
-        for (let bag = 0; bag < 9; bag++) {
-            const at: Vec2 = [random.range(2.4, size - 2.4), random.range(2.4, size - 2.4)];
-            if (context.placement.claim(rectAround(at, 0.55))) addBeanBag(context, anyWay(random, at));
-        }
-        for (let rug = 0; rug < 2; rug++) {
-            const at: Vec2 = [random.range(4, size - 4), random.range(4, size - 4)];
-            if (context.placement.claim(rectAround(at, 1.6, 1.2), { borderMargin: 0 }))
-                addRug(context, anyWay(random, at), [3, 2.2]);
-        }
-        for (let lamp = 0; lamp < 3; lamp++) {
-            const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-            if (!context.placement.claim(rectAround(at, 0.3))) continue;
-
-            const behavior: LightBehavior = { kind: 'pulse', periodSeconds: 5 + lamp * 1.7, minimum: 0.3 };
-            addGlow(context, 'lavaLamp', { behavior, lightPosition: [at[0], 0.9, at[1]], candela: 5 }, (slot) =>
-                context.mesh.cylinder(slot, at, 0.1, [0.05, 0.55], { segments: 8, topRadius: 0.06 }),
-            );
-            context.mesh.cylinder('chrome', at, 0.12, [0, 0.05], { segments: 8 });
-            context.addCircleCollider(at, 0.14);
-        }
+        const [solid] = random.shuffle(solidSides(context));
+        if (solid && wingRandom(context.info, 'chillOut').chance(0.5)) rowsOfBeanBags(context, solid);
+        else ringOfBeanBags(context);
         for (let bulb = 0; bulb < 9; bulb++) {
             const [x, z] = frame.point(1.8 + bulb * 1.55, 8 + Math.sin(bulb) * 3);
             addBulb(context, [x, ceiling - 0.45, z], { candela: 2.5, cableTop: ceiling });
@@ -548,8 +569,8 @@ const chillOut: Archetype = {
 };
 
 /**
- * Behind the stage: a DJ's practice decks on a table against the wall, flight cases and crates of records
- * stacked about, a speaker, a slumped sofa, and a mirror ringed with bulbs where someone made up their face.
+ * Behind the stage: a DJ's practice decks on a table against the wall, a speaker either side and a sofa drawn up
+ * before them, a rank of the same crates of records, and a mirror ringed with bulbs where someone made up their face.
  */
 const djRoom: Archetype = {
     zone: 'club',
@@ -559,10 +580,18 @@ const djRoom: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const ceiling = lowerCeiling(context, 3);
+        const room = rectOf(0, 0, size, size);
         const [deckSide, mirrorSide] = random.shuffle([...solidSides(context)]);
         if (deckSide) {
-            const booth = claimAgainstRoomWall(context, rectOf(0, 0, size, size), deckSide, [2.8, 1.1], 0.6);
+            const booth = claimAgainstRoomWall(context, room, deckSide, [2.8, 1.1], 0.6);
             if (booth) addDjBooth(context, booth, 2.4);
+            for (const offset of [-2.1, 2.1]) {
+                const speaker = claimAgainstRoomWall(context, room, deckSide, [0.9, 0.8], 0.45, offset);
+                if (speaker) addSpeakerStack(context, speaker, 2);
+            }
+            const position = pointOnSide(context, deckSide, size / 2, 4.6);
+            if (context.placement.claim(rectAround(position, 1.1)))
+                addSofa(context, { position, turns: facingInto(oppositeSide[deckSide]) }, 'fabricDark', 1.9);
         }
         if (mirrorSide) {
             const along = random.range(5, size - 5);
@@ -573,17 +602,7 @@ const djRoom: Archetype = {
                 addBulb(context, [x + inward[0], 2.35, z + inward[1]], { material: 'bulbWarm', candela: 2 });
             }
         }
-        for (let pile = 0; pile < 5; pile++) {
-            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (!context.placement.claim(rectAround(at, 0.6))) continue;
-
-            if (random.chance(0.6)) addBoxStack(context, anyWay(random, at));
-            else addCrateStack(context, anyWay(random, at));
-        }
-        const speaker = claimFreeSpot(context, random, [0.5, 0.45], { clearance: 0.7 });
-        if (speaker) addSpeakerStack(context, anyWay(random, speaker), 2);
-        const seat = claimFreeSpot(context, random, [1.1, 0.7], { clearance: 0.8 });
-        if (seat) addSofa(context, anyWay(random, seat), 'fabricDark', 1.9);
+        rankOf(context, 5, [0.45, 0.45], (placement) => addCrateStack(context, placement), 0.7);
         hungTube(context, [size / 2, size / 2], ceiling, 'x', { kind: 'flicker' });
         dancersIn(context, innerRect(context, 2), random.integer(5, 8), { crowd: 'packed', watching: 0.8 });
     },

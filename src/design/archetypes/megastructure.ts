@@ -7,19 +7,13 @@ import { addFlight, addWellStair, wellStairEntry } from '../../construction/elem
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addSlabPile } from '../../construction/props/outdoorProps';
-import {
-    addCableDrum,
-    addCrateStack,
-    addFallenBarrier,
-    addPipeOffcuts,
-    addRubble,
-} from '../../construction/props/sculptureProps';
-import { addServiceDrum, addWetFloorSign } from '../../construction/props/serviceProps';
-import { addSmallThing, smallThingReach } from '../../construction/props/smallThings';
+import { addCableDrum } from '../../construction/props/sculptureProps';
+import { addServiceDrum } from '../../construction/props/serviceProps';
 import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -44,45 +38,12 @@ import {
     type AxisFrame,
     alongHeading,
     anyWay,
-    askew,
     axisFrame,
     axisFrameTowards,
     footprintOf,
     preferredAxis,
+    twinsIn,
 } from './recipes';
-
-/**
- * A builders' trestle: a plank or two on a pair of sawhorses left in the structure, a hard hat, a flask or a
- * toolbox on it, the rest of the plank bare to leave things on.
- */
-const addTrestle = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const length = random.range(1.2, 1.9);
-        const half = length / 2;
-        const height = random.range(0.72, 0.88);
-        const wood = random.pick(['woodPanel', 'teak', 'metalRust', 'metalDark'] as const);
-        for (const x of [-half + 0.25, half - 0.25]) {
-            for (const side of [-1, 1]) {
-                mesh.tube('woodPanel', [x, height - 0.05, 0], [x, 0, side * 0.28], 0.025, 5);
-            }
-            mesh.box('woodPanel', [x - 0.03, height - 0.1, -0.06], [x + 0.03, height - 0.05, 0.06]);
-        }
-        const planks = random.integer(1, 2);
-        for (let plank = 0; plank < planks; plank++) {
-            const z = (plank - (planks - 1) / 2) * 0.24;
-            mesh.box(wood, [-half, height - 0.05, z - 0.11], [half, height, z + 0.11]);
-        }
-        const depth = planks * 0.24;
-        const left = random.pick(['hardHat', 'toolbox', 'thermos', 'lunchbox', 'gloves', 'rag', 'none'] as const);
-        let end = half - 0.05;
-        if (left !== 'none') {
-            addSmallThing(context, { position: [half - 0.2, 0], turns: 0, elevation: height }, left, random);
-            end = half - 0.2 - smallThingReach[left];
-        }
-        context.addSurface({ x0: -half + 0.05, z0: -depth / 2 + 0.03, x1: end, z1: depth / 2 - 0.03 }, height, 'table');
-        context.addBoxCollider({ x0: -half, z0: -0.3, x1: half, z1: 0.3 });
-    });
 
 /** A work lamp on its tripod, its cable trailing away, long dead. */
 const addWorkLamp = (context: ChunkContext, placement: PropPlacement): void =>
@@ -99,48 +60,15 @@ const addWorkLamp = (context: ChunkContext, placement: PropPlacement): void =>
         context.addCircleCollider([0, 0], 0.3);
     });
 
-/**
- * One thing the builders left on a floor or walkway at `elevation`: a drum, a trestle, a lamp, a sign, a reel,
- * crates, offcuts or a heap of rubble, and sometimes `narrow` kinds only.
- */
-const leaveSiteThing = (context: ChunkContext, placement: PropPlacement, narrow: boolean): void => {
-    const { random } = context;
-    const kind = random.weighted(
-        narrow
-            ? { reel: 2, rubble: 1.5, drum: 1.4, lamp: 1, sign: 0.8 }
-            : { reel: 2, crates: 2, pipes: 2, rubble: 1.5, barrier: 0.6, drum: 1.8, trestle: 1.8, lamp: 1, sign: 0.8 },
-    );
-    if (kind === 'reel') addCableDrum(context, placement, random.range(0.22, 0.32));
-    else if (kind === 'crates') addCrateStack(context, placement);
-    else if (kind === 'pipes') addPipeOffcuts(context, placement, random.pick(['metalRust', 'metalDark'] as const));
-    else if (kind === 'rubble') addRubble(context, placement, random.range(0.22, 0.32), 'megaConcrete');
-    else if (kind === 'drum') addServiceDrum(context, placement);
-    else if (kind === 'trestle') addTrestle(context, placement);
-    else if (kind === 'lamp') addWorkLamp(context, placement);
-    else if (kind === 'sign') addWetFloorSign(context, placement);
-    else addFallenBarrier(context, placement);
-};
-
-/**
- * Small things dropped on a walkway at `elevation` inside `area`, a hard hat, a flask, a glove, left where a
- * hand let go. On a floor that is `claimed`, each takes its own patch of it.
- */
-const dropSmallThings = (
-    context: ChunkContext,
-    area: Rect,
-    elevation: number,
-    count: number,
-    claimed = false,
-): void => {
-    const { random } = context;
-    for (let item = 0; item < count; item++) {
-        const thing = random.pick(['hardHat', 'thermos', 'gloves', 'rag', 'paintTin', 'lunchbox', 'tapeRoll'] as const);
-        const position: Vec2 = [random.range(area.x0, area.x1), random.range(area.z0, area.z1)];
-        if (claimed && !context.placement.claim(rectAround(position, smallThingReach[thing] + 0.05))) continue;
-
-        addSmallThing(context, anyWay(random, position, elevation), thing, random);
-    }
-};
+/** What the builders set out along the walkways of a stretch of the structure and never came back for. */
+const walkwayThings = {
+    lamps: { spacing: 2.6, add: addWorkLamp },
+    reels: { spacing: 1.7, add: (context, placement) => addCableDrum(context, placement, 0.27) },
+    drums: { spacing: 1.5, add: addServiceDrum },
+} as const satisfies Record<
+    string,
+    { spacing: number; add: (context: ChunkContext, placement: PropPlacement) => void }
+>;
 
 /**
  * Two grated bridges `half * 2` wide crossing over the middle of `pit` from rim to rim, railed along both
@@ -169,31 +97,30 @@ const crossBridges = (context: ChunkContext, pit: Rect, half: number): void => {
 };
 
 /**
- * Things the builders left at the edge of a walkway at `elevation`, `count` of them along `from`–`to` on
- * set in from the rail on either side: a cable reel, a few crates, offcuts of pipe, a rubble of concrete.
- * On a `narrow` bridge only the smallest, so the way past stays open.
+ * A line of one thing along the edge of a walkway `half` wide each side of `from`–`to`, set in from its rail on the
+ * side `out` and evenly spaced: dead work lamps, cable reels or drums, the same all over a stretch of the structure,
+ * and in most stretches nothing. It keeps off the middle of the walkway, where another may cross it.
  */
 const alongTheEdge = (
     context: ChunkContext,
     [from, to]: [Vec2, Vec2],
-    count: number,
-    { half, elevation, narrow }: { half: number; elevation: number; narrow: boolean },
+    { half, elevation, out }: { half: number; elevation: number; out: -1 | 1 },
 ): void => {
-    const { random } = context;
+    const kind = wingRandom(context.info, 'walkway').weighted({ nothing: 4, lamps: 1.5, reels: 1, drums: 1 });
+    if (kind === 'nothing') return;
+
+    const { spacing, add } = walkwayThings[kind];
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
     const length = Math.hypot(dx, dz);
-    const normal: Vec2 = [-dz / length, dx / length];
-    const placed: Vec2[] = [];
-    for (let item = 0; item < count; item++) {
-        const t = narrow ? random.pick([random.range(0.12, 0.3), random.range(0.7, 0.88)]) : random.range(0.15, 0.85);
-        const side = random.chance(0.5) ? 1 : -1;
-        const out = side * (half - (narrow ? 0.5 : 0.7) - random.range(0, 0.1));
-        const position: Vec2 = [from[0] + dx * t + normal[0] * out, from[1] + dz * t + normal[1] * out];
-        // Each piece is dropped clear of the others.
-        if (placed.some(([x, z]) => Math.hypot(x - position[0], z - position[1]) < 1)) continue;
-        placed.push(position);
-        const placement = { ...anyWay(random, position, elevation), pose: askew(random, Math.PI / 4) };
-        leaveSiteThing(context, placement, narrow);
+    const inset = out * (half - 0.35);
+    const alike = twinsIn(context);
+    const count = Math.floor((length - 1.2) / spacing) + 1;
+    for (let index = 0; index < count; index++) {
+        const along = length / 2 + (index - (count - 1) / 2) * spacing;
+        if (length > 6 && Math.abs(along - length / 2) < half + 0.6) continue;
+
+        const [x, z] = [from[0] + (dx * along - dz * inset) / length, from[1] + (dz * along + dx * inset) / length];
+        alike(() => add(context, { position: [x, z], turns: 0, elevation }));
     }
 };
 
@@ -213,33 +140,14 @@ const shaftBulbs = (context: ChunkContext, pit: Rect, depth: number): void => {
     coldBulb(context, [middle + 0.4, 2.6, middle + 0.4], 7);
 };
 
-/** Reels and rubble along the two bridges over `pit`, each `half` wide each side of its middle. */
-const bridgeLitter = (context: ChunkContext, pit: Rect, half: number): void => {
-    const { random, size } = context;
-    const middle = size / 2;
-    const rim = (along: number): [Vec2, Vec2] => [
-        [pit.x0 - 0.5, along],
-        [pit.x1 + 0.5, along],
+/** What the builders left along one of the two bridges over `pit`, each `half` wide each side of its middle. */
+const lineBridge = (context: ChunkContext, pit: Rect, half: number): void => {
+    const middle = context.size / 2;
+    const bridge: [Vec2, Vec2] = [
+        [pit.x0 + 0.5, middle],
+        [pit.x1 - 0.5, middle],
     ];
-    const edge = { half, elevation: 0.02, narrow: true };
-    if (random.chance(0.7)) alongTheEdge(context, rim(middle), random.integer(1, 3), edge);
-    if (random.chance(0.5))
-        dropSmallThings(
-            context,
-            { x0: pit.x0, z0: middle - half + 0.2, x1: pit.x1, z1: middle + half - 0.2 },
-            0.02,
-            random.integer(1, 2),
-        );
-    if (random.chance(0.7))
-        alongTheEdge(
-            context,
-            [
-                [middle, pit.z0 - 0.5],
-                [middle, pit.z1 + 0.5],
-            ],
-            random.integer(1, 3),
-            edge,
-        );
+    alongTheEdge(context, bridge, { half, elevation: 0.02, out: 1 });
 };
 
 /**
@@ -279,7 +187,7 @@ const voidCrossing: Archetype = {
         });
         crossBridges(context, pit, half);
         const middle = size / 2;
-        bridgeLitter(context, pit, half);
+        lineBridge(context, pit, half);
         leftBehind(context);
         const [near, far]: Vec2[] = [
             [pit.x0 + stairWidth + 0.6, middle - half - 0.6],
@@ -338,8 +246,8 @@ const addLanding = (
     }
 };
 
-/** Things left on the landing's flanks, where the flight does not arrive and the doorway does not open. */
-const landingLitter = (
+/** What the builders left down both flanks of the landing, where the flight does not arrive and the doorway does not open. */
+const lineLanding = (
     context: ChunkContext,
     frame: AxisFrame,
     {
@@ -350,29 +258,15 @@ const landingLitter = (
         height,
     }: { arrival: number; across: Vec2; middle: number; width: number; height: number },
 ): void => {
-    const { random, size } = context;
-    const flank = Math.max(0.9, width / 2 + 0.9);
-    for (const side of [-1, 1]) {
-        if (random.chance(0.45)) continue;
-        const [reachFrom, reachTo] = [arrival + 1.4, size - 3.4];
-        if (reachTo - reachFrom < 1) continue;
-        const row = middle + side * (flank + random.range(0, 0.4));
+    const [reachFrom, reachTo] = [arrival + 1.4, context.size - 3.4];
+    if (reachTo - reachFrom < 1) return;
+
+    for (const side of [-1, 1] as const) {
+        const row = middle + side * Math.max(0.9, width / 2 + 0.9);
         if (row < across[0] + 0.7 || row > across[1] - 0.7) continue;
-        alongTheEdge(context, [frame.point(reachFrom, row), frame.point(reachTo, row)], random.integer(1, 2), {
-            half: 0.4,
-            elevation: height,
-            narrow: false,
-        });
-    }
-    if (random.chance(0.5)) {
-        const [a, b] = [frame.point(arrival + 1.2, across[0] + 0.8), frame.point(size - 3.6, across[1] - 0.8)];
-        const area = {
-            x0: Math.min(a[0], b[0]),
-            z0: Math.min(a[1], b[1]),
-            x1: Math.max(a[0], b[0]),
-            z1: Math.max(a[1], b[1]),
-        };
-        dropSmallThings(context, area, height, random.integer(1, 3));
+
+        const flank: [Vec2, Vec2] = [frame.point(reachFrom, row), frame.point(reachTo, row)];
+        alongTheEdge(context, flank, { half: 0.35, elevation: height, out: 1 });
     }
 };
 
@@ -438,7 +332,7 @@ const stairCanyon: Archetype = {
             width,
             height,
         });
-        landingLitter(context, frame, { arrival, across, middle, width, height });
+        lineLanding(context, frame, { arrival, across, middle, width, height });
         leftBehind(context);
         const [lx, lz] = frame.point(size - 2.4, middle);
         coldBulb(context, [lx, height + 3.2, lz], context.ceilingHeight);
@@ -494,19 +388,6 @@ const highLines = (context: ChunkContext, frame: AxisFrame, across: number, outw
     }
 };
 
-/** `count` things the builders left standing about the floor, each clear of the others and the way through. */
-const siteThings = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
-    for (let item = 0; item < count; item++) {
-        const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-        if (!context.placement.claim(rectAround(position, 0.9))) continue;
-
-        leaveSiteThing(context, { ...anyWay(random, position), pose: askew(random, 0.12) }, false);
-    }
-    if (random.chance(0.4))
-        dropSmallThings(context, { x0: 2, z0: 2, x1: size - 2, z1: size - 2 }, 0, random.integer(1, 3), true);
-};
-
 /**
  * A gallery of pipes: ducts as wide as a corridor lying on concrete saddles along one wall, a bundle of
  * smaller lines high on the other, cables slung across between them, and a drain channel down the middle.
@@ -556,7 +437,6 @@ const pipeGallery: Archetype = {
             if (context.placement.claim(rectAround(position, 1.7)))
                 addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
-        siteThings(context, random.integer(0, 3));
         leftBehind(context);
         cellWalls(context, 5.4);
     },
@@ -610,7 +490,6 @@ const colonnade: Archetype = {
             if (context.placement.claim(rectAround(position, 1.7)))
                 addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
-        siteThings(context, random.integer(0, 2));
         leftBehind(context);
         addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, ['x', 'z'], {
             spacing: size / 2,

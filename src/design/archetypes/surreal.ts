@@ -23,7 +23,7 @@ import {
     addTelevision,
 } from '../../construction/props/homeProps';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { addMattress, addRubble, drawPainting } from '../../construction/props/sculptureProps';
+import { addMattress, drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
@@ -118,32 +118,7 @@ const invertedOffice: Archetype = {
                 );
             }
         }
-        for (let chair = random.pick([0, 1, 1, 1, 2, 2, 3]); chair > 0; chair--) {
-            const spot = claimFreeSpot(context, random, [0.5, 0.5]);
-            if (!spot) break;
-
-            const placement = anyWay(random, spot);
-            const lying = random.weighted({ office: 2, plain: 1, toppled: 1 });
-            if (lying === 'office') addOfficeChair(context, placement);
-            else if (lying === 'plain') addPlainChair(context, placement);
-            else addToppledChair(context, placement);
-        }
-        // Ceiling tiles from above lie broken on the floor where the lights shine up through them.
-        leftBehind(context);
     },
-};
-
-/** What the marble hall round a room within a room keeps: a heap of fallen plaster, a chair, a mattress. */
-const hallLitter = (context: ChunkContext): void => {
-    const { random } = context;
-    const spot = claimFreeSpot(context, random, [1, 1], { margin: 0.6 });
-    if (spot && random.chance(0.6)) {
-        const placement = anyWay(random, spot);
-        const kind = random.weighted({ rubble: 2, chair: 1, mattress: 1 });
-        if (kind === 'rubble') addRubble(context, placement, random.range(0.4, 0.8), 'plasterWall');
-        else if (kind === 'chair') addPlainChair(context, placement);
-        else addMattress(context, placement);
-    }
 };
 
 /** What the little room holds: a made bed, a sitting room's sofa and television, or a desk left mid-work. */
@@ -237,7 +212,6 @@ const roomInRoom: Archetype = {
             addPendant(context, [0, 0], 2.5);
         });
         if (random.chance(0.5)) addPaintedSky(context, rectOf(2, 2, size - 2, size - 2));
-        hallLitter(context);
         for (const side of solidSides(context))
             addWallPanel(context, side, [size / 2 - 1.1, size / 2 + 1.1], [1, ceilingHeight - 2.8], 'chrome', 'gold');
     },

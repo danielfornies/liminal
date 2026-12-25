@@ -239,6 +239,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a junction chamber round a deep sump under a manhole's beam;
   - a storm cistern of massive pillars standing in water;
   - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.
+  - Its walkways are mostly bare. In some wings one of the two holds a row of one thing (`lineWalkway`): the same chair
+    drawn up to the water, the same bin along the wall, or crates.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
     on a switchback stair, a landing and a steep flight to each storey.
@@ -520,11 +522,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
     behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of
-    beanbags, lava lamps and dance machines; the DJ's back room; and a hall of mirrors where a frozen dancer
+    beanbags in one colour, all turned to a lava lamp as tall as a person or, in other wings, to two dance machines;
+    the DJ's back room; and a hall of mirrors where a frozen dancer
     on one side of the glass has its twin on the other.
   - The corridors, the strobe run and the tunnel of light are about two metres wide, and people line them
     (`lineTheWay`) against one wall and then the other, never two abreast. Most watch you come. More stand
-    about in every small room.
+    about in the toilets, the chill-out room and the DJ's.
+  - Every door of a black corridor opens on the same small room, all over a wing (`furnishCell`): a coat rail, boxes, a
+    smokers' room, or someone standing with their face to the back wall.
   - Rooms packed from wall to wall (`clubCrushes.ts`), where winding ways a body wide are all that is left:
     - The crush: low, under LED dots and chasing strobes, nearly everyone along the way turned to look at you.
     - The circle: the crowd has drawn back round a hard white light, every way crosses the middle of it, and
@@ -755,7 +760,12 @@ The concrete halls follow the civic buildings of the 1960s and 70s, on an 8 m co
 in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds what they share: `addRibs` hangs downstand beams
 or waffle ribs from a soffit, and `dimLights` hangs the troffers. `leftBehind` leaves one thing in a hall, in a line, the
 same in every hall of the stretch (chairs, blocks, plinths, mattresses, a fallen slab), and in as many stretches nothing.
-The megastructure and the surreal rooms use it too.
+The megastructure and the surreal rooms use it too. The megastructure's bridges and landings carry a line of one thing
+down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps, cable reels or drums.
+
+**Behind every door of a service wing is the same room.** `furnishServiceRoom` in `service.ts` draws once to a wing what
+stands along the back walls, lockers, workbenches, shelves, drums, laundry carts, showers, boxes or nothing, and leaves
+a quarter of the rooms empty. `leaveCleaning` does the same for what the cleaners left.
 
 **Things set down on a floor go in ranks.** `rankOf` in `grandKit.ts` stands up to `count` of one thing one behind
 another or side by side, all alike and all facing one way, wherever the room has the floor for it. The palace, hotel,

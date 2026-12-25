@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 07:10
+
+Behind every door, the same room.
+
+- Down the service passages you can open one door after another and find the same shelf, or the same four stacks of boxes,
+  against the same wall. Some of the rooms are empty. They are the same empty room.
+- The people in the nightclub's small rooms have stopped dancing. There is one to a room now, and it faces the wall.
+- The bean bags have been put in rows, or in rings. They all look at the lamp.
+- Somebody has set chairs out in the sewers.
+- On the bridges of the great structure the builders' lamps still stand in line. None of them has been lit for years.
+
 ## 25 December 2026, 06:20
 
 Everything has been put back in line.
