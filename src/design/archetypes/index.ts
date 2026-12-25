@@ -27,6 +27,7 @@ import type { Archetype, Descender } from './archetype';
 import { backyardArchetypes } from './backyards';
 import { balloonFieldArchetypes } from './balloonField';
 import { bedroomArchetypes } from './bedroom';
+import { bellWellArchetypes } from './bellWell';
 import { betweenLandArchetypes } from './betweenLands';
 import { betweenRoomArchetypes } from './betweenRooms';
 import { birchBathArchetypes } from './birchBath';
@@ -91,6 +92,7 @@ import { hallRideArchetypes } from './hallRides';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
+import { hellCirclesArchetypes } from './hellCircles';
 import { hellMouthArchetypes } from './hellMouth';
 import { hologramCarpArchetypes } from './hologramCarp';
 import { homeHallwayArchetypes } from './homeHallway';
@@ -287,6 +289,7 @@ export const archetypes = dressed({
     ...skySwingsArchetypes,
     ...giantFlowersArchetypes,
     ...moltenWayArchetypes,
+    ...hellCirclesArchetypes,
     ...buriedChurchArchetypes,
     ...orreryArchetypes,
     ...cloudLighthouseArchetypes,
@@ -344,6 +347,7 @@ export const archetypes = dressed({
     ...caveFallArchetypes,
     ...canyonWayArchetypes,
     ...caveArchetypes,
+    ...bellWellArchetypes,
     ...furnitureStoreArchetypes,
     ...stackedShowroomArchetypes,
     ...fairArchetypes,

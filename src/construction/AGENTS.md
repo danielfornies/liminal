@@ -440,6 +440,8 @@ levels:
 - `windingShaft.ts`: a hole broken through a floor, its walls bulging, a ledge of rock winding down against them behind a
   broken lip. No floor may run on under ground that is walked on, or whoever steps there drops to it (`footing` in
   `ramps.ts`).
+  `addPillarShaft` leaves rock standing in the middle of the hole, and winds the ledge round that.
+- `roundWell.ts`: a stair winding down the wall of a round well, round an open eye.
 - `breach.ts`: a floor or an edge wall broken round something gone through it by force, dished in or heaved
   out (`addFloorBreach`, `addWallBreach`). See `design/AGENTS.md` § Dreams and oddities.
 - `crossings.ts`: a line that runs on through the wall from one place into the next, each room laying its own half.

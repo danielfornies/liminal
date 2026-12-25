@@ -117,6 +117,43 @@ const addBrokenWalls = (
     }
 };
 
+/** A hole broken through the floor: its outline, how deep it falls, and the way the doorway at its foot lies, as an angle. */
+type BrokenHole = { outline: Vec2[]; depth: number; below: number | undefined };
+
+/** Opens the hole itself, its walls of broken rock falling to the doorway below, or to a floor of its own. */
+const openHole = (context: ChunkContext, center: Vec2, options: WindingShaftOptions): BrokenHole => {
+    const { reach, wall, floor } = options;
+    const descent = shaftDescent(context);
+    const below = descent && sideAngle[descent.side];
+    const outline = brokenOutline(context.random, center, options, below);
+    const { depth } = addDescendingShaft(context, rectAround(center, reach), {
+        fallback: options.fallback,
+        wall,
+        floor,
+        round: outline,
+        unwalled: true,
+    });
+    const doorway = descent && {
+        side: descent.side,
+        span: [descent.span[0] - passageMargin, descent.span[1] + passageMargin] satisfies Vec2,
+    };
+    addBrokenWalls(context, center, outline, {
+        depth,
+        reach,
+        wall,
+        isCut: (index) => !!doorway && !!doorwayCut(outline, index, doorway),
+    });
+    return { outline, depth, below };
+};
+
+/** A point of `ledge` a share of the way down it, at its own height, `out` from the shaft's middle. */
+const alongLedge =
+    ({ center, startAngle, sweep, to }: Ledge) =>
+    (share: number, out: number): Vec3 => {
+        const [x, z] = polar(center, startAngle + sweep * share, out);
+        return [x, to * share, z];
+    };
+
 /**
  * A hole broken through the floor of a cave, open down its middle, a ledge of its own rock winding down against its
  * wall to the doorway below, or to a floor of its own where there is none behind a broken lip. Build it before
@@ -125,29 +162,10 @@ const addBrokenWalls = (
 export const addWindingShaft = (context: ChunkContext, center: Vec2, options: WindingShaftOptions): WindingShaft => {
     const { random } = context;
     const { reach, wall, floor } = options;
-    const below = shaftDescent(context);
-    const outline = brokenOutline(random, center, options, below && sideAngle[below.side]);
-    const { depth } = addDescendingShaft(context, rectAround(center, reach), {
-        fallback: options.fallback,
-        wall,
-        floor,
-        round: outline,
-        unwalled: true,
-    });
-    const doorway = below && {
-        side: below.side,
-        span: [below.span[0] - passageMargin, below.span[1] + passageMargin] satisfies Vec2,
-    };
-    addBrokenWalls(context, center, outline, {
-        depth,
-        reach,
-        wall,
-        isCut: (index) => !!doorway && !!doorwayCut(outline, index, doorway),
-    });
-
+    const { outline, depth, below } = openHole(context, center, options);
     const direction = random.pick([1, -1]);
     const sweep = direction * (depth / fallPerTurn(depth)) * Math.PI * 2;
-    const foot = below ? sideAngle[below.side] - direction * footGap : random.range(0, Math.PI * 2);
+    const foot = below === undefined ? random.range(0, Math.PI * 2) : below - direction * footGap;
     const ledge = {
         center,
         radii: [reach - options.ledge, reach + 0.32] satisfies Vec2,
@@ -165,22 +183,68 @@ export const addWindingShaft = (context: ChunkContext, center: Vec2, options: Wi
     addHelixRamp(context, ledge);
     const lip = { heights: options.lip, wall };
     layHead(context, ledge, direction, { reach, lip, floor });
-    guardBrink(context, ledge, { ...lip, heights: [options.lip[0] * 0.7, options.lip[1] * 0.7] });
-    guardMouth(context, outline, ledge, direction, lip);
-    return {
-        depth,
+    guardBrink(context, ledge, lowered(lip), (turned) => raggedInside(ledge, turned) + 0.1, 1);
+    guardMouth(context, outline, { center, from: ledge.startAngle - direction * headAngle, to: ledge.startAngle }, lip);
+    return { depth, center, along: alongLedge(ledge) };
+};
+
+/** How far the ledge round a pillar falls in one turn, and the wedge of rock left bridging to it, as an angle. */
+const pillarFall = (depth: number): number => Math.min(6.5, 4.2 + depth * 0.1);
+const bridgeAngle = 0.72;
+
+/**
+ * The same hole with rock left standing in the middle of it, `pillar` in radius: the ledge winds down round that, the
+ * open drop on its outside, and a wedge of the floor still bridges to it. The caller draws the pillar.
+ */
+export const addPillarShaft = (
+    context: ChunkContext,
+    center: Vec2,
+    { pillar, ...options }: WindingShaftOptions & { pillar: number },
+): WindingShaft => {
+    const { random } = context;
+    const { reach, wall, floor } = options;
+    const { outline, depth, below } = openHole(context, center, options);
+    const direction = random.pick([1, -1]);
+    const sweep = direction * (depth / pillarFall(depth)) * Math.PI * 2;
+    const brink = pillar + options.ledge;
+    const ledge = {
         center,
-        along: (share, out) => {
-            const [x, z] = polar(center, ledge.startAngle + sweep * share, out);
-            return [x, -depth * share, z];
-        },
+        radii: [pillar - 0.5, brink] satisfies Vec2,
+        startAngle: (below ?? random.range(0, Math.PI * 2)) - sweep,
+        sweep,
+        from: 0,
+        to: -depth,
+        thickness: 1,
+        haunch: -0.65,
+        material: floor,
+        sideMaterial: wall,
     };
+    addHelixRamp(context, ledge);
+    const lip = { heights: options.lip, wall };
+    const back = ledge.startAngle - direction * bridgeAngle;
+    addSlab(
+        context,
+        [
+            ...arcPath(center, reach + 0.1, back, ledge.startAngle, 6),
+            ...arcPath(center, pillar - 0.3, ledge.startAngle, back, 3),
+        ],
+        0,
+        { thickness: 0.6, material: floor, sideMaterial: wall, guard: false },
+    );
+    guardSpoke(context, center, back, [pillar, reach], -direction, lip);
+    guardSpoke(context, center, ledge.startAngle, [brink, reach], direction, lip);
+    guardBrink(context, ledge, lowered(lip), () => brink - 0.1, -1);
+    guardMouth(context, outline, { center, from: back, to: ledge.startAngle }, lip);
+    return { depth, center, along: alongLedge(ledge) };
 };
 
 type Ledge = Parameters<typeof addHelixRamp>[1];
 
 /** How high the lip of rock along a brink stands, from its lowest to its highest: the wider apart, the more jagged. */
 type Lip = { heights: Vec2; wall: MaterialKey };
+
+/** The same lip, a little lower, as it stands along a ledge. */
+const lowered = ({ heights: [low, high], wall }: Lip): Lip => ({ heights: [low * 0.7, high * 0.7], wall });
 
 /**
  * Rock left standing along the brink `path`, `away` 1 where it leans out from `center` and -1 where it leans in: sheer
@@ -264,27 +328,52 @@ const layHead = (
     addBrokenLip(context, center, pointsAlong(level, 0.45), 1, lip);
 };
 
-/** Rock standing along the ledge's open side the whole way down, but for the last step of it. */
-const guardBrink = (context: ChunkContext, ledge: Ledge, lip: Lip): void => {
-    const { center, startAngle, sweep, from, to } = ledge;
+/**
+ * Rock standing along the ledge's open side the whole way down, but for the last step of it: as far out as `outAlong`
+ * gives, leaning `away` from the middle or in to it.
+ */
+const guardBrink = (
+    context: ChunkContext,
+    { center, startAngle, sweep, from, to }: Ledge,
+    lip: Lip,
+    outAlong: (turned: number) => number,
+    away: 1 | -1,
+): void => {
     const pieces = Math.ceil(Math.abs(sweep) / 0.16);
     const path = Array.from({ length: pieces - 1 }, (_, piece): Vec3 => {
         const turned = (sweep * piece) / pieces;
-        const [x, z] = polar(center, startAngle + turned, raggedInside(ledge, turned) + 0.1);
+        const [x, z] = polar(center, startAngle + turned, outAlong(turned));
         return [x, from + ((to - from) * piece) / pieces, z];
     });
-    addBrokenLip(context, center, path, 1, lip);
+    addBrokenLip(context, center, path, away, lip);
 };
 
-/** Rock standing round the mouth of the hole, all but where the ledge sets out from it. */
+/** How far off the drop beside a spoke is looked at from, so that the rock along it leans squarely away. */
+const spokeLean = 14;
+
+/** Rock standing along a spoke of level ground over the drop, between two radii; the drop lies to the side `turn` goes. */
+const guardSpoke = (
+    context: ChunkContext,
+    center: Vec2,
+    angle: number,
+    [inner, outer]: Vec2,
+    turn: number,
+    lip: Lip,
+): void => {
+    const [from, to] = [polar(center, angle, inner), polar(center, angle, outer)];
+    const over = polar(polar(center, angle, (inner + outer) / 2), angle + (Math.sign(turn) * Math.PI) / 2, spokeLean);
+    const path = [from, to].map(([x, z]): Vec3 => [x, 0, z]);
+    addBrokenLip(context, over, pointsAlong(path, 0.45), 1, lip);
+};
+
+/** Rock standing round the mouth of the hole, all but where the way in goes over it, between two angles. */
 const guardMouth = (
     context: ChunkContext,
     outline: readonly Vec2[],
-    { center, startAngle }: Ledge,
-    direction: number,
+    { center, from, to }: { center: Vec2; from: number; to: number },
     lip: Lip,
 ): void => {
-    const middle = startAngle - (direction * headAngle) / 2;
+    const [middle, half] = [(from + to) / 2, Math.abs(to - from) / 2];
     const closed = [...outline, outline[0]].map(([x, z]): Vec3 => [x, 0, z]);
     // The angle past the way in, once round: the brink is walked from one side of it to the other.
     const past = ([x, , z]: Vec3) => {
@@ -293,7 +382,7 @@ const guardMouth = (
     };
     const brink = pointsAlong(closed, 0.45)
         .slice(0, -1)
-        .filter((point) => past(point) > headAngle / 2 && past(point) < Math.PI * 2 - headAngle / 2)
+        .filter((point) => past(point) > half && past(point) < Math.PI * 2 - half)
         .sort((a, b) => past(a) - past(b));
     addBrokenLip(context, center, brink, 1, lip);
 };

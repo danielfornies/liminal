@@ -1,4 +1,4 @@
-import { beasts, type Hunt } from '../design/huntingBeasts';
+import { beasts } from '../design/huntingBeasts';
 import type { Variation } from '../design/reactions';
 import { distanceBetween } from '../shared/geometry';
 import { lerp } from '../shared/math';
@@ -18,6 +18,16 @@ export type PackPlace = {
 
 const between = ([from, to]: Vec2): number => lerp(from, to, Math.random());
 const isHunting = ({ now }: BeastHunt): boolean => now?.hunt.state === 'hunting';
+
+type HuntNow = NonNullable<BeastHunt['now']>;
+
+/** The one of `out` that has the player, or else the nearest that is after them. */
+const foremost = (out: readonly HuntNow[]): HuntNow | undefined => {
+    const nearest = out
+        .filter(({ hunt }) => hunt.state === 'hunting')
+        .reduce<HuntNow | undefined>((best, each) => (best && best.distance <= each.distance ? best : each), undefined);
+    return out.find(({ hunt }) => hunt.state === 'caught') ?? nearest ?? out[0];
+};
 
 /**
  * The beasts that hunt together: the one that woke, and those of its kind lying about that get up after it
@@ -42,15 +52,17 @@ export class BeastPack {
     }
 
     /** The hunt as it goes: of the one that has the player, or else of the nearest that is after them. */
-    get now(): { kind: Beast; hunt: Hunt; distance: number; at: Vec2 } | undefined {
-        const out = this.hunters.flatMap(({ now }) => now ?? []);
-        const nearest = out
-            .filter(({ hunt }) => hunt.state === 'hunting')
-            .reduce<(typeof out)[number] | undefined>(
-                (best, each) => (best && best.distance <= each.distance ? best : each),
-                undefined,
-            );
-        return out.find(({ hunt }) => hunt.state === 'caught') ?? nearest ?? out[0];
+    get now(): HuntNow | undefined {
+        return foremost(this.out);
+    }
+
+    /** The same among those of `kind` alone. */
+    nowOf(kind: Beast): HuntNow | undefined {
+        return foremost(this.out.filter((each) => each.kind === kind));
+    }
+
+    private get out(): HuntNow[] {
+        return this.hunters.flatMap(({ now }) => now ?? []);
     }
 
     private get lead(): BeastHunt {

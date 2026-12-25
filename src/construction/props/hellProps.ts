@@ -1,3 +1,4 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
@@ -5,6 +6,7 @@ import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
 import { addPaintedDoor } from '../elements/paintedDoors';
+import { drawBlock } from './cubistFigures';
 import { addFigure, drawMoltenFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
@@ -475,4 +477,87 @@ export const addIronDoor = (context: ChunkContext, { position, normal }: RockSpo
     addGlow(context, 'lavaSeam', { behavior: fire, lightPosition: at(0, 1.4, 1.2), candela: 24 }, (slot) =>
         mesh.orientedBox(slot, at(0, height / 2, 0.19), [0.05, height - 0.1, 0.02], [0, turn, 0]),
     );
+};
+
+/** A slice across a body: how high it is and how far forward, half how wide, and half how thick. */
+type Slice = readonly [y: number, z: number, wide: number, thick: number];
+
+/** Somebody up to the neck, from where the rock has begun to let go of their legs. */
+const banked = [
+    [-1.9, -0.13, 0.04, 0.08],
+    [-1.05, 0.02, 0.14, 0.1],
+    [-0.4, 0.06, 0.2, 0.13],
+    [0.22, 0.12, 0.25, 0.11],
+    [0.38, 0.17, 0.075, 0.07],
+] as const satisfies readonly Slice[];
+
+/** A head bowed to look down, and one lifted: the jaw hanging, the cheeks, the brow and the crown. */
+const heads = {
+    bowed: [
+        [0.4, 0.27, 0.05, 0.07],
+        [0.52, 0.29, 0.085, 0.1],
+        [0.64, 0.3, 0.095, 0.12],
+        [0.76, 0.24, 0.05, 0.08],
+    ],
+    lifted: [
+        [0.44, 0.2, 0.05, 0.08],
+        [0.55, 0.2, 0.085, 0.1],
+        [0.69, 0.18, 0.095, 0.11],
+        [0.82, 0.14, 0.05, 0.08],
+    ],
+} as const satisfies Record<string, readonly Slice[]>;
+
+/** The corners of each slice: an arris down the middle of the front, and narrower at the back. */
+const cutAcross = (slices: readonly Slice[], leaning: number): Vec3[][] =>
+    slices.map(([y, z, wide, thick]) => {
+        const x = Math.max(0, y + 0.4) * leaning;
+        return [
+            [x - wide, y, z + thick * 0.5],
+            [x, y, z + thick * 1.15],
+            [x + wide, y, z + thick * 0.5],
+            [x + wide * 0.75, y, z - thick],
+            [x - wide * 0.75, y, z - thick],
+        ];
+    });
+
+/** Where the arms of somebody banked in rock go: let hang down it, or up, the hands held to the head. */
+const drawBankedArms = ({ mesh, random }: ChunkContext, material: MaterialKey, leaning: number): void => {
+    const isHolding = random.chance(0.22);
+    for (const side of [-1, 1]) {
+        const shoulder: Vec3 = [side * 0.24 + leaning * 0.6, 0.18, 0.12];
+        const [elbow, hand]: Vec3[] = isHolding
+            ? [
+                  [side * random.range(0.34, 0.4), random.range(0.3, 0.42), 0.32],
+                  [side * 0.1 + leaning, 0.58, 0.36],
+              ]
+            : [
+                  [side * random.range(0.26, 0.34), random.range(-0.28, -0.1), 0.24],
+                  [side * random.range(0.05, 0.28), random.range(-0.75, -0.35), 0.2],
+              ];
+        mesh.taperedTube(material, shoulder, elbow, [0.065, 0.045], 4);
+        mesh.taperedTube(material, elbow, hand, [0.045, 0.025], 4);
+    }
+};
+
+/**
+ * Somebody turned to rock where they stood in a bank, in a few flat planes, out of it from the waist up: facing +z, the bank
+ * behind them, their head and shoulders standing over the ground at its top like a wall. They look down with their mouth open,
+ * or up where `isLifted`.
+ */
+export const drawBanked = (context: ChunkContext, material: MaterialKey, isLifted = false): void => {
+    const { mesh, random } = context;
+    const leaning = random.range(-0.14, 0.14);
+    const head = isLifted ? heads.lifted : heads.bowed;
+    drawBlock(mesh, material, cutAcross([...banked, ...head], leaning));
+    drawBankedArms(context, material, leaning);
+    const [[, , , chin], [cheek, cheekZ, , cheekOut], [brow, browZ, , browOut]] = head;
+    const x = (cheek + 0.4) * leaning;
+    mesh.orientedBox('inkBlack', [x, cheek - 0.045, cheekZ + cheekOut], [0.055, 0.1, chin], [0, 0, 0]);
+    for (const side of [-1, 1])
+        mesh.orientedBox(
+            'inkBlack',
+            [x + side * 0.045, brow - 0.03, browZ + browOut * 0.78],
+            [0.04, 0.045, 0.06],
+            [0, 0, 0],
+        );
 };

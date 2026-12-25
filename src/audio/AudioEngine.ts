@@ -561,6 +561,11 @@ export class AudioEngine {
         this.beasts?.goat.scream(at, far);
     }
 
+    /** The goat's scream dying away, where one still sounds. */
+    hushScream(): void {
+        this.beasts?.goat.hushScream();
+    }
+
     /** The player dragged off over the floor for `seconds`, by a beast of `kind`. */
     drag(kind: Beast, seconds: number): void {
         const { context, noise } = this;
