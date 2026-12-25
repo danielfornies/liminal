@@ -32,17 +32,9 @@ import {
     addServiceTrolley,
     addUrn,
 } from '../../construction/props/grandProps';
-import {
-    addBookcase,
-    addCoatStand,
-    addDiningTable,
-    addSofa,
-    addSuitcases,
-    addWardrobe,
-} from '../../construction/props/homeProps';
+import { addBookcase, addCoatStand, addSofa, addSuitcases, addWardrobe } from '../../construction/props/homeProps';
 import { addDesk } from '../../construction/props/officeProps';
 import { addBunkBed } from '../../construction/props/salonProps';
-import { addWashstand } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
@@ -56,7 +48,6 @@ import { wingRandom } from '../moods';
 import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { maybeDaylight } from './grandKit';
 import { hotelHallArchetypes } from './hotelHalls';
 import { hotelRoomArchetypes } from './hotelRooms';
 import {
@@ -64,7 +55,6 @@ import {
     doorwayApproach,
     furnishStay,
     layRunners,
-    privateDining,
     type Stay,
     type StaySite,
     siteOfPlanRoom,
@@ -85,7 +75,6 @@ import {
     alongRoomWall,
     backWallOf,
     dressCore,
-    freeInRoom,
     lightPlan,
     lowerCorridors,
     lowerRoomCeiling,
@@ -94,7 +83,6 @@ import {
     roomSides,
 } from './planRecipes';
 import {
-    anyWay,
     askew,
     cellularPlan,
     claimAgainstRoomWall,
@@ -315,27 +303,7 @@ const managerOffice = (context: ChunkContext, room: PlanRoom): void => {
     furnishAgainstWall(context, random, room.rect, side, 'guestRoom', random.range(-0.6, 0.6));
 };
 
-/** Counters down the walls, trolleys left standing, crates of stores. */
-const hotelKitchen = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
-    for (const side of roomSides(room).long) {
-        const length = Math.min(4, roomShape(room).long - 1.4);
-        const counter = length >= 1.4 && claimAgainstRoomWall(context, room.rect, side, [length, 0.6], 0);
-        if (counter) addWashstand(context, counter, length);
-    }
-    const { interior } = room;
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
-            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
-        ];
-        if (!freeInRoom(room, at, [0.7, 0.7]) || !context.placement.claim(rectAround(at, 0.5))) continue;
-        addServiceTrolley(context, anyWay(random, at));
-        return;
-    }
-};
-
-type PublicRoomKind = 'lounge' | 'luggage' | 'cloak' | 'office' | 'dining' | 'kitchen';
+type PublicRoomKind = 'lounge' | 'luggage' | 'cloak' | 'office';
 
 /** How low the ceiling of a room off a tall hall is, in metres. */
 const sideRoomCeiling = 3;
@@ -353,11 +321,9 @@ const furnishPublicRoom = (
     ceiling = context.ceilingHeight,
 ) => {
     const kind = context.random.weighted(odds);
-    if (kind === 'dining' && privateDining(context, room)) return;
     if (kind === 'luggage') luggageRoom(context, room);
     else if (kind === 'cloak') cloakroom(context, room);
     else if (kind === 'office') managerOffice(context, room);
-    else if (kind === 'kitchen') hotelKitchen(context, room);
     else loungeRoom(context, room);
     if (!context.random.chance(0.75)) return;
 
@@ -432,61 +398,6 @@ const lobby: Archetype = {
             furnishPublicRoom(context, room, { lounge: 3, luggage: 1.5, cloak: 1, office: 1.5 }, sideRoomCeiling);
         if (random.chance(0.45)) addArtwork(context, random, 'small');
         hangPaintings(context, random, { count: random.integer(0, 2), frame: 'gold', width: [0.8, 1.6] });
-    },
-};
-
-/**
- * The dining room: tables laid in rows down a hall under chandeliers, every place set, nobody served; off
- * it the kitchen, private dining rooms and a lounge to wait in.
- */
-const diningRoom: Archetype = {
-    zone: 'hotel',
-    label: 'Dining room',
-    weight: 1.2,
-    build: (context) => {
-        const { random } = context;
-        context.raiseCeiling(random.pick([4.8, 5.4]));
-        const { frame, along, across, rect } = placeHall(context, [8, 11], 0.4);
-        const plan = layFloorPlan(context, publicRooms, { halls: [rect] });
-        buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0.8 });
-        lowerSideRooms(context, openRooms(plan), sideRoomCeiling);
-        addCeilingBeams(context, rect, [frame.axis === 'x' ? 'z' : 'x'], {
-            spacing: 2.4,
-            width: 0.3,
-            depth: 0.45,
-            material: 'woodPanel',
-        });
-        const daylit = maybeDaylight(context, 0.45, {
-            walls: 1,
-            glass: ['backlitPanesWarm', 'backlitLeaded', 'backlitMilk'],
-            layout: 'tall',
-            frame: 'brass',
-        });
-        const [a0, a1] = along;
-        const [c0, c1] = across;
-        // One hall, one kind of table: dark panelled wood, teak, or the pale laminate of a dining car.
-        const tableWood = random.pick(['woodPanel', 'woodPanel', 'teak', 'laminate'] as const);
-        const columns = Math.floor((a1 - a0 - 2) / 2.4);
-        const rows = Math.floor((c1 - c0 - 2) / 3);
-        for (let column = 0; column < columns; column++) {
-            for (let row = 0; row < rows; row++) {
-                const at = (a0 + a1) / 2 + (column - (columns - 1) / 2) * 2.4;
-                const by = (c0 + c1) / 2 + (row - (rows - 1) / 2) * 3;
-                const centre = frame.point(at, by);
-                const footprint = frame.rect([at - 0.8, at + 0.8], [by - 1.25, by + 1.25]);
-                if (!random.chance(0.9) || !context.placement.claim(footprint)) continue;
-                addDiningTable(context, nudged(random, { position: centre, turns: frame.facingAlong(1) }, 0.06), {
-                    seats: 4,
-                    material: tableWood,
-                });
-            }
-        }
-        for (const at of [a0 + (a1 - a0) / 4, (a0 + a1) / 2, a0 + ((a1 - a0) * 3) / 4])
-            if (random.chance(daylit ? 0.3 : 0.85))
-                addChandelier(context, frame.point(at, (c0 + c1) / 2), context.ceilingHeight - 1.6, 0.6);
-        for (const room of openRooms(plan))
-            furnishPublicRoom(context, room, { dining: 3, kitchen: 2, lounge: 1.5, luggage: 0.5 }, sideRoomCeiling);
-        hangPaintings(context, random, { count: random.integer(0, 2), frame: 'gold', width: [0.8, 1.4] });
     },
 };
 
@@ -939,7 +850,6 @@ export const hotelArchetypes = {
     spiralGallery,
     hotelWing,
     ballroomGallery,
-    diningRoom,
     ...hotelHallArchetypes,
     ...hotelRoomArchetypes,
     ...hotelStayArchetypes,

@@ -21,8 +21,22 @@ import { addTier, maybeDaylight } from './grandKit';
 import { axisFrame, axisFrameTowards, ceilingLightGrid, footprintOf, preferredAxis, twinsIn } from './recipes';
 import { claimClear, hangOnWall } from './schoolKit';
 
-/** Where the benches of the lab stand, and how long each is: in line both ways, with a way through the middle. */
-const lab = { along: [2.9, 5.7, 10.3, 13.1], across: [4.35, 11.65], long: 5.2, burners: 4 } as const;
+/**
+ * Where the benches of the lab stand, in line both ways, with a way through the middle; and how long one may be, and how far
+ * from the middle of its place, the longest that is clear of the doorways first. A burner goes on every `pitch` of it.
+ */
+const lab = {
+    along: [2.9, 5.7, 10.3, 13.1],
+    across: [4.35, 11.65],
+    fits: [
+        [5.2, 0],
+        [3.9, 0.65],
+        [3.9, -0.65],
+        [2.6, 1.3],
+        [2.6, -1.3],
+    ],
+    pitch: 1.3,
+} as const;
 
 /**
  * A science lab after the lesson. The blinds are down and the lamps are off, and on every black bench, in line from one
@@ -44,11 +58,15 @@ const scienceLab: Archetype = {
         if (board) addClassroomBoard(context, board, 3.2, 'chalk');
         for (const along of lab.along)
             for (const across of lab.across) {
-                const bench = { position: frame.point(along, across), turns } as const;
-                if (!claimClear(context, footprintOf(bench, [lab.long, 1.6]), 0.1, { ignoreCorners: true })) continue;
+                const placed = (off: number) => ({ position: frame.point(along, across + off), turns }) as const;
+                const fit = lab.fits.find(([long, off]) =>
+                    claimClear(context, footprintOf(placed(off), [long, 1.6]), 0.1, { ignoreCorners: true }),
+                );
+                if (!fit) continue;
 
-                alike(() => addLabBench(context, bench, lab.long));
-                addBurners(context, bench, lab.long, lab.burners);
+                const [long, off] = fit;
+                alike(() => addLabBench(context, placed(off), long));
+                addBurners(context, placed(off), long, long / lab.pitch);
             }
         context.addLight([size / 2, 2.6, size / 2], { color: 0x9db8ff, candela: 4, behavior: steadyLight, fill: true });
     },

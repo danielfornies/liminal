@@ -116,6 +116,8 @@ const textures = {
 
 /** The hotel, the palace and the brutalist halls. */
 export const grandMaterials = {
+    /** The red silk shade of a lamp on a supper table. */
+    supperShade: { kind: 'emissive', color: '#ff5638', luminance: 3 },
     hotelCarpet: { kind: 'standard', textures: textures.hotelCarpet, repeatMeters: [2, 2] },
     damask: {
         kind: 'standard',

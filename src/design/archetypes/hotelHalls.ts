@@ -2,12 +2,20 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addArmchair, addFlushLight, addReceptionDesk } from '../../construction/props/grandProps';
-import { addCoatConveyor, addLongBar, addSheetHill, addTableForOne } from '../../construction/props/hotelHallProps';
+import {
+    addCoatConveyor,
+    addLongBar,
+    addSheetHill,
+    addSupperBooth,
+    addTableForOne,
+    supperBooth,
+} from '../../construction/props/hotelHallProps';
 import { addLinenShelves } from '../../construction/props/salonProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { oppositeSide, sides } from '../../types/world';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
 import { alongSolidWalls, maybeDaylight } from './grandKit';
@@ -204,7 +212,52 @@ const cloakroomHall: Archetype = {
     },
 };
 
+/** The supper club's measures: how many booths, how far out each may stand, the first that is clear of the doorways, and how wide its dance floor is. */
+const club = { booths: 8, out: [5.65, 5.3, 4.95, 4.6], floor: 3.2 } as const;
+
+/**
+ * The dining room, which is a supper club. Eight high-backed booths of one velvet stand in a ring, all of them open to a round
+ * dance floor, a small red lamp on the table in each. A spotlight is on the middle of the floor, and there is nobody in it.
+ */
+const diningRoom: Archetype = {
+    zone: 'hotel',
+    label: 'Supper club',
+    weight: 1.4,
+    takesStairs: false,
+    build: (context) => {
+        context.standAlone();
+        context.raiseCeiling(4.8);
+        const { size, mesh, placement } = context;
+        const middle = size / 2;
+        const velvet = wingRandom(context.info, 'supper velvet').pick([
+            'velvet',
+            'grandVelvetGreen',
+            'plumVelvet',
+        ] as const);
+        mesh.disc('officeParquet', [middle, middle], [0, club.floor], 0.012);
+        mesh.disc('brass', [middle, middle], [club.floor, club.floor + 0.07], 0.014);
+        for (let booth = 0; booth < club.booths; booth++) {
+            const angle = ((booth + 0.5) / club.booths) * Math.PI * 2;
+            const [out, off] = [Math.cos(angle), Math.sin(angle)];
+            const position = club.out
+                .map((radius): Vec2 => [middle + out * radius, middle + off * radius])
+                .find((at) => placement.claim(rectAround(at, supperBooth.back * 0.92), { ignoreCorners: true }));
+            if (position)
+                addSupperBooth(context, { position, turns: 0, pose: { yaw: Math.atan2(-out, -off) } }, velvet);
+        }
+        placement.reserve(rectAround([middle, middle], club.floor));
+        context.addFloodlight([middle, 4.7, middle], [middle, 0, middle], {
+            spread: 0.3,
+            color: 0xfff2dc,
+            candela: 60,
+            behavior: steadyLight,
+        });
+        context.addSight([middle, middle], club.floor, 'nostalgic');
+    },
+};
+
 export const hotelHallArchetypes = {
+    diningRoom,
     barLounge,
     breakfastRoom,
     linenStore,
