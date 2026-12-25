@@ -506,16 +506,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
   for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
   - Lava runs brim-full in a channel just below the floor, lipped with a rim of rock and crossed by a bridge
-    of rock or of iron hung on chains. Rills of it wander across the crust beside the ways, rows of little
-    fires line them, and the foot of every wall smoulders, its cracks burning orange and cooling as they climb
-    (`hellBasaltHot`). It lies in a lake round black islets, pours down a wall into a pool, and glows in
-    cracks across the crust. An abyss with a red glow far down it is crossed on chains. The lava creeps and
+    of rock or of iron hung on chains. The foot of every wall smoulders, its cracks burning orange and cooling as they
+    climb (`hellBasaltHot`). It lies in a lake round black islets and pours down a wall into a pool. An abyss with a red glow far down it is crossed on chains. The lava creeps and
     glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
   - Its stairs are hewn, never built: every flight, landing, tower and balcony is left standing in the rock as
     the cave is carved, the flights climbing in tunnels and ledges cut into it, lipped with rock rather than
     railed (`hews` in `carvings`, `levels.ts`; `construction/elements/hewn.ts`).
-  - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
-    sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
+  - **A stretch of hell is made of one ordeal** (`ordeals` in `hell.ts`), thick in every room of it and nothing beside
+    it: thorns and spikes of basalt overhead, little fires down both sides of every way, the damned sunk to the hips in
+    the walls with every third one molten, rills and seams of lava, walls scored by nails, or hooks on chains. The
+    commonest is none, bare hot rock. A room with something of its own says so (`ordeal` in its `Dressing`).
+  - **Nothing of an ordeal stands on the floor** but fires no taller than a hand: the ways fill most of it, and a spike
+    in the way is only in the way.
+  - A figure in the rock leans out further than the rock overhangs (`addSunkFigure`). Set straight in, it is buried whole.
   - A hall of cages hung in ranks at one height, fires burning beneath them; a hall with a ring of hearths nobody tends. In
     both the hearths are the light, and the fires at the mouths only glow (`dimMouths`); a great iron
     gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;

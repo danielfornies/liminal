@@ -1,3 +1,4 @@
+import { clamp } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -239,6 +240,9 @@ export const damnedPoses = [
     'huddled',
 ] as const satisfies readonly FigurePose[];
 
+/** How high the hips of a figure are off its feet. */
+const hipHeight = 0.9;
+
 /**
  * A damned soul half swallowed by the rock at `spot`: its legs and hips lost in the stone, its body
  * straining out of it into the room, clawing or screaming, in black stone or, one of many,
@@ -252,16 +256,19 @@ export const addSunkFigure = (
     const { random } = context;
     const out = Math.hypot(normal[0], normal[2]) || 1;
     const [ux, uz] = [normal[0] / out, normal[2] / out];
-    const sink = random.range(0.2, 0.32);
+    // It leans further out than the rock overhangs, so the rock cuts it at the hips and its head and arms are clear.
+    const lean = clamp(Math.atan2(-normal[1], out) + random.range(0.4, 0.6), 0.25, 1.1);
+    const scale = random.range(1.1, 1.35);
+    const sink = Math.sin(lean) * hipHeight * scale + 0.12;
     const pose = random.pick(['writhing', 'screaming', 'reaching'] as const);
     context.mesh.withFrame(
         {
             position: [position[0] - ux * sink, position[2] - uz * sink],
             turns: 0,
-            pose: { yaw: Math.atan2(ux, uz), pitch: random.range(-0.25, 0.1) },
+            pose: { yaw: Math.atan2(ux, uz), pitch: lean, scale },
         },
         () => drawSunkFigure(context.mesh, pose, molten ? 'hellMolten' : 'hellStatue', molten),
-        position[1] - random.range(0.85, 1.05),
+        position[1] - Math.cos(lean) * hipHeight * scale,
     );
 };
 

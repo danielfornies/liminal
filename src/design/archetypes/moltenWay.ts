@@ -130,7 +130,7 @@ const moltenWay: Archetype = {
             ),
         );
         glowOver(context, random.shuffle(lit).slice(0, mostLights), 16);
-        dressRock(context, cave, trails, { cracks: random.integer(0, 2) });
+        dressRock(context, cave, trails, { ordeal: 'bare' });
         context.addSight([hub[0], hub[1]], 2.5, 'dreadful');
     },
 };
