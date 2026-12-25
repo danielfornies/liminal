@@ -16,6 +16,14 @@ The works have been made more efficient. There is less light and more machine.
 - It is slow. Every so often its motor catches, and then it is not. This is true indoors and out.
 - The people in the pods have gone. There is no need to ask where.
 
+## 25 December 2026, later still
+
+Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.
+
+- Dreams that begin over the clouds begin over the clouds again. The hall outside your door had been leading to a wall.
+- If one of yours ended before it started, it will start from your bed. There was nothing past the hall to lose.
+- You will have to go the long way round now. Everyone does.
+
 ## 25 December 2026, in the cathedral
 
 The windows have been sorted. They had all been wearing everything at once.

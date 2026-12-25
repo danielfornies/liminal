@@ -3,7 +3,8 @@ import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { homecomings } from '../design/dreamerStatue';
 import { parseSteps, readStep } from '../design/dreamSteps';
-import { type DreamtStretch, isJourneyEdition, type JourneyEdition } from '../design/journey';
+import { hallwayConfig } from '../design/hallways';
+import { type DreamtStretch, hallwaysFrom, isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
     curatedDream,
     type Dream,
@@ -439,8 +440,39 @@ const parseLeft = (value: unknown): WorldSave['left'] => {
     return { at, ...(typeof picture === 'string' && picture.startsWith(picturePrefix) ? { picture } : {}) };
 };
 
-/** Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. */
+/**
+ * Whether a world never opened past the hallway out of the home, its last door walled up and the exit laid in the
+ * hallway itself: `hallwayOut` led to rooms over the clouds no way crossed to.
+ */
+const isShutIn = ({ exit, exitFrom, journey, escaped }: WorldSave): boolean =>
+    !!exit &&
+    !exitFrom &&
+    !escaped &&
+    !!journey &&
+    !!hallwaysFrom(journey) &&
+    Math.abs(exit.x) + Math.abs(exit.z) <= hallwayConfig.rooms + 1;
+
+/** The same dream from its start, keeping what is known of the dreamer: a world shut in held nothing past the hallway. */
+const begunAgain = ({ preset, steps, playSeconds, reactions, dreamer, left }: WorldSave): WorldSave => ({
+    ...emptySave(),
+    preset,
+    steps,
+    playSeconds,
+    reactions,
+    dreamer,
+    left,
+});
+
+/**
+ * Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. A world shut in
+ * begins again.
+ */
 export const parseSave = (value: unknown): WorldSave => {
+    const save = readSave(value);
+    return isShutIn(save) ? begunAgain(save) : save;
+};
+
+const readSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
 
     const steps = Array.isArray(value.steps) ? value.steps.flatMap((step) => readStep(step) ?? []) : [];

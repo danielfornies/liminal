@@ -1,15 +1,19 @@
+import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
-import { type Act, type ChunkCoordinates, oppositeSide, type Side, sides } from '../types/world';
+import { type Act, type ChunkCoordinates, oppositeSide, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import { proceduralZone } from '../world/zoneMap';
 import { isLand, landHeight, proceduralElevation } from './elevation';
-import { type JourneyPlan, placeOf } from './journey';
+import { type JourneyPlan, placeOf, skyLinesOf } from './journey';
+import { skyCrossing } from './skyLanes';
+import { isSkyway } from './skyLines';
+import { transitionConfig } from './transitions';
 import { bedroomConfig, type HomeDoor, homeDoors, worldConfig } from './worldConfig';
 
 /**
  * The walk out of the home and the walk to the exit: the same hallway of the player's own home, too long and
  * turning where no house could. It has one way through, and nothing strange ever stands in it. Lengths are in
- * metres, but for `rooms`, in chunks.
+ * metres, but for `rooms` and `clearOfHome`, in chunks.
  */
 export const hallwayConfig = {
     /** How many rooms each hallway runs through, the exit's own among them. */
@@ -23,8 +27,13 @@ export const hallwayConfig = {
     dreamDoor: { along: 8, width: 1.4 },
     /** Between its walls: as wide as the hall of the house. */
     width: 1.86,
-    /** The way out of the home turns this often at least, its first room's turn off the way in among them. */
+    /**
+     * The way out of the home turns this often at least, its first room's turn off the way in among them, and once
+     * at least where only then it comes to a way over the clouds.
+     */
     leastTurns: 2,
+    /** How far along the walk a way over the clouds is clear of the rooms of the home, in chunks. */
+    clearOfHome: 7,
     /** The furthest the open land may lie above or below the door the hallway out of the home leads to. */
     steepestLanding: 5,
     /** How far into its last room the exit stands. */
@@ -52,17 +61,15 @@ const isSame = (a: ChunkCoordinates, b: ChunkCoordinates): boolean => a.x === b.
 /** The three ways on from a room walked into heading `heading`. */
 const waysOn = (heading: Side): Side[] => sides.filter((side) => side !== oppositeSide[heading]);
 
-/** Every way a hallway could wind `from` a door of the home, turning often enough, as the sides it leaves each room by. */
-const windings = (from: HomeDoor): Side[][] => {
+/** Every way a hallway could wind `from` a door of the home, turning `leastTurns` times or more, as the sides it leaves each room by. */
+const windings = (from: HomeDoor, leastTurns: number): Side[][] => {
     const { side } = homeDoors[from].door;
     let walks: Side[][] = [[side]];
     for (let room = 0; room < hallwayConfig.rooms; room++)
         walks = walks.flatMap((walk) => waysOn(walk[walk.length - 1]).map((next) => [...walk, next]));
     const turns = (walk: Side[]) => walk.filter((next, index) => index > 0 && next !== walk[index - 1]).length;
     // It never heads back past the bedroom.
-    return walks.filter(
-        (walk) => !walk.includes(oppositeSide[bedroomConfig.door.side]) && turns(walk) >= hallwayConfig.leastTurns,
-    );
+    return walks.filter((walk) => !walk.includes(oppositeSide[bedroomConfig.door.side]) && turns(walk) >= leastTurns);
 };
 
 /** How far the open land lies from the bedroom's floor where a hallway's last door gives onto it. */
@@ -84,31 +91,83 @@ const isOverlooked = (seed: number, plan: JourneyPlan, { rooms, beyond }: Hallwa
             return !isLand(zone) && proceduralElevation(seed, neighbor, zone) > 0;
         });
 
-/**
- * The hallway `from` a door of the home into the world of `seed`: over the first rooms of its band, to a room of the band
- * the land lies level enough with, whatever is built there, and with no room beside it any higher where there is
- * one. The first room of the dream is then all on one floor, without a stair across it.
- */
-export const hallwayOut = (seed: number, plan: JourneyPlan, from: HomeDoor): HallwayOut | undefined => {
-    const onBand = (chunk: ChunkCoordinates) => {
-        const place = placeOf(plan, chunk);
-        return !!place && place.deadEnd === undefined;
-    };
-    const hallways = windings(from)
+const isOnBand = (plan: JourneyPlan, chunk: ChunkCoordinates): boolean => {
+    const place = placeOf(plan, chunk);
+    return !!place && place.deadEnd === undefined;
+};
+
+/** Every hallway `from` a door of the home over the band that turns `leastTurns` times or more, the levelest landing first. */
+const hallwaysOut = (seed: number, plan: JourneyPlan, from: HomeDoor, leastTurns: number): HallwayOut[] =>
+    windings(from, leastTurns)
         .map((walk): HallwayOut => {
             const chunks: ChunkCoordinates[] = [];
             for (const side of walk) chunks.push(neighborOf(chunks[chunks.length - 1] ?? homeDoors[from].chunk, side));
             return { leads: 'out', from, rooms: chunks.slice(0, -1), beyond: chunks[chunks.length - 1] };
         })
-        .filter(({ rooms, beyond }) => [...rooms, beyond].every(onBand))
-        .map((hallway) => ({ hallway, slope: landingSlope(seed, hallway) }))
-        .sort((a, b) => a.slope - b.slope);
+        .filter(({ rooms, beyond }) => [...rooms, beyond].every((chunk) => isOnBand(plan, chunk)))
+        .sort((a, b) => landingSlope(seed, a) - landingSlope(seed, b));
+
+/** One of `hallways`, the levelest landing first: on level land with no room beside it any higher, where one is. */
+const pickLanding = (seed: number, plan: JourneyPlan, hallways: HallwayOut[]): HallwayOut => {
+    const level = hallways.filter((hallway) => landingSlope(seed, hallway) <= hallwayConfig.steepestLanding);
+    const open = level.filter((hallway) => !isOverlooked(seed, plan, hallway));
+    const choice = [open, level, hallways.slice(0, 1)].find(({ length }) => length > 0) ?? hallways;
+    return new SeededRandom(hash(seed, 'hallway', 'out')).pick(choice);
+};
+
+/**
+ * Whether the dream can be walked into and on from the room a hallway leads to. Over the clouds only air lies between
+ * two rooms no lane crosses between, so there a lane has to come to the hallway's last door, and run on until it is
+ * clear of the home, whose rooms may stand across it.
+ */
+const leadsOn = (seed: number, plan: JourneyPlan, { from, rooms, beyond }: HallwayOut): boolean => {
+    const isAloft = (chunk: ChunkCoordinates) => isSkyway(landingZone(seed, plan, chunk));
+    if (skyLinesOf(plan.edition) !== 'lanes' || !isAloft(beyond)) return true;
+    if (!skyCrossing(seed, rooms[rooms.length - 1], beyond)) return false;
+
+    const walked = [beyond];
+    const seen = new Set([bedroomConfig.chunk, homeDoors[from].chunk, ...rooms, beyond].map(chunkKey));
+    for (const chunk of walked) {
+        const along = placeOf(plan, chunk)?.along ?? 0;
+        if (along >= hallwayConfig.clearOfHome || !isAloft(chunk)) return true;
+
+        for (const next of sides.map((side) => neighborOf(chunk, side))) {
+            if (seen.has(chunkKey(next)) || !isOnBand(plan, next) || !skyCrossing(seed, chunk, next)) continue;
+
+            seen.add(chunkKey(next));
+            walked.push(next);
+        }
+    }
+    return false;
+};
+
+/** The zone of the first room of the dream: never back-of-house, but of the commonest theme the dream starts with. */
+export const landingZone = (seed: number, plan: JourneyPlan, landing: ChunkCoordinates): ZoneId => {
+    const own = proceduralZone(seed, landing);
+    if (own !== transitionConfig.buffer) return own;
+
+    const [[commonest]] = typedEntries(plan.stretches[0].zones).sort(([, a = 0], [, b = 0]) => b - a);
+    return commonest;
+};
+
+/**
+ * The hallway `from` a door of the home into the world of `seed`: over the first rooms of its band, to a room of the band
+ * the land lies level enough with, whatever is built there, and with no room beside it any higher where there is
+ * one. The first room of the dream is then all on one floor, without a stair across it. Where that room cannot be
+ * walked on from, it leads to one that can, turning less often if it must.
+ */
+export const hallwayOut = (seed: number, plan: JourneyPlan, from: HomeDoor): HallwayOut | undefined => {
+    const { leastTurns } = hallwayConfig;
+    const hallways = hallwaysOut(seed, plan, from, leastTurns);
     if (!hallways.length) return undefined;
 
-    const level = hallways.filter(({ slope }) => slope <= hallwayConfig.steepestLanding);
-    const open = level.filter(({ hallway }) => !isOverlooked(seed, plan, hallway));
-    const choice = [open, level, hallways.slice(0, 1)].find(({ length }) => length > 0) ?? hallways;
-    return new SeededRandom(hash(seed, 'hallway', 'out')).pick(choice).hallway;
+    const chosen = pickLanding(seed, plan, hallways);
+    if (leadsOn(seed, plan, chosen)) return chosen;
+
+    const walkable = [hallways, hallwaysOut(seed, plan, from, 1)]
+        .map((candidates) => candidates.filter((hallway) => leadsOn(seed, plan, hallway)))
+        .find(({ length }) => length > 0);
+    return walkable ? pickLanding(seed, plan, walkable) : chosen;
 };
 
 /** The hallway that runs straight on from the room `beyond` through its `side`, the exit in its last room. */
