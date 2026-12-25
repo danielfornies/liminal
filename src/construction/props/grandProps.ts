@@ -1473,9 +1473,14 @@ const drawChairBack = (
  * A ballroom chair with a padded seat, facing +z: its back a panel, a medallion, a ladder or a lyre, its
  * frame gilt, brass or dark wood, its seat velvet or damask. `fallen` it lies on its side, offering no seat.
  */
-export const addGiltChair = (context: ChunkContext, placement: PropPlacement, fallen = false): void => {
+export const addGiltChair = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    fallen = false,
+    frame?: MaterialKey,
+): void => {
     const { random } = context;
-    const trim = random.pick(trims);
+    const trim = frame ?? random.pick(trims);
     const cover = random.pick(upholsteries);
     const back = random.weighted({ panel: 3, medallion: 1.5, ladder: 1.2, lyre: 1 });
     const draw = () => {

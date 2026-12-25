@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { sunGranulesTexture, writtenScrollTexture } from '../textures/amberTextures';
 import { courseStoneTexture, wovenTextileTexture } from '../textures/grandTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -74,6 +75,9 @@ const textures = {
     amberClothIndigo: recipe(() =>
         wovenTextileTexture({ seed: 8045, warp: hex('#2a3250'), weft: hex('#b09a70'), pattern: hex('#d8b060') }),
     ),
+    amberGrain: recipe(() => plasterTexture({ seed: 8047, color: hex('#c4964a') })),
+    writtenScroll: recipe(() => writtenScrollTexture(8048)),
+    restingSun: recipe(() => sunGranulesTexture(8049)),
     amberPlaster: recipe(() => plasterTexture({ seed: 8046, color: hex('#d8b88a') })),
 };
 
@@ -120,6 +124,21 @@ export const amberMaterials = {
     amberClayPale: plain('#c8a070', 0.8),
     /** Raw grain and flax: sacks and threads. */
     amberSack: plain('#b09866', 0.97),
+    /** Threads of raw flax, and the one in twelve dyed with madder. */
+    amberThread: { ...plain('#dcbf86', 0.7), castShadow: false },
+    amberThreadRed: { ...plain('#a03a24', 0.7), castShadow: false },
+    /** Threshed grain, heaped. */
+    amberGrain: { kind: 'standard', textures: textures.amberGrain, repeatMeters: [0.8, 0.8], normalScale: 2 },
+    /** Parchment written over from edge to edge. */
+    writtenScroll: { kind: 'standard', textures: textures.writtenScroll, repeatMeters: [2.4, 2.4] },
+    /** The face of the sun seen from close to, burnt down low enough to look at. */
+    restingSun: {
+        kind: 'emissive',
+        color: '#ffb055',
+        luminance: 2.6,
+        textures: textures.restingSun,
+        repeatMeters: [1, 1],
+    },
     amberParchment: plain('#d8c490', 0.9),
     /** Still water over a dark floor, the colour of tea. */
     amberWater: { kind: 'water', color: '#4a3412', clarity: 0.55 },

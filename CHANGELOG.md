@@ -2,6 +2,22 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 13:00
+
+They have redecorated the palace, and the amber halls. No two halls are alike now.
+
+- There are a great many steps up to the throne. It looks smaller from the top.
+- The doorways in the pink rooms get smaller as you go. You will fit through the last one, just.
+- Every portrait in the gallery is of the same person. We have never seen their face.
+- The library has been filled up to the ceiling. Remember which way you came in.
+- There are nine pianos in the music room, all open.
+- The chandeliers in the hall of mirrors have been let down. Somebody was going to light them.
+- Behind the red curtains there are doors.
+- In the amber halls the sun has come down as far as the floor, and stopped.
+- There is a hill of grain under a hole in the roof. It is still coming down.
+- Somebody has written one very long letter, and hung it up to dry.
+- One loom has its threads across a whole hall. You may walk underneath.
+
 ## 25 December 2026, 11:30
 
 The furniture store has been rearranged. So have the saunas.

@@ -236,55 +236,32 @@ export const addGreatPlinth = (context: ChunkContext, [x, z]: Vec2, half: number
     return height;
 };
 
-/** The finer parts of a stone basin, drawn only where detail allows. */
-const drawStoneBasinDetails = (
-    context: ChunkContext,
-    radius: number,
-    stone: 'amberDarkStone' | 'amberSand' | 'amberStone',
-    high: number,
-): void => {
-    const { mesh } = context;
-    // A footing under the stem, bronze collars on it, a bead of bronze round the lip and four lugs under the bowl.
-    mesh.cylinder(stone, [0, 0], radius * 0.5, [0, 0.06], { segments: 14 });
-    band(mesh, 'amberBronze', [0, 0.1, 0], radius * 0.4, 0.014 * 2);
-    band(mesh, 'amberBronze', [0, high - 0.16, 0], radius * 0.27, 0.014 * 2);
-    band(mesh, 'amberBronze', [0, high + 0.08, 0], radius - 0.045, 0.012 * 2);
-    for (let lug = 0; lug < 4; lug++) {
-        const turn = (lug / 4) * Math.PI * 2 + Math.PI / 4;
-        mesh.sphere(
-            'amberBronze',
-            [Math.cos(turn) * radius * 0.78, high - 0.04, Math.sin(turn) * radius * 0.78],
-            0.03,
-            6,
-        );
-    }
-    mesh.ellipsoid('amberDarkStone', [radius * 0.7, high + 0.1, 0], [0.02, 0.03, 0.12], [0, 1, 0], 0, 5);
-};
-
-/** A broad stone basin on a stem, `radius` across, its still water the colour of tea: round, or cut square with a lip of bronze. */
+/** A broad stone basin on a stem, `radius` across, its still water black and level with the lip. */
 export const addStoneBasin = (context: ChunkContext, placement: PropPlacement, radius = 0.8): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const stone = random.pick(['amberStone', 'amberSand', 'amberDarkStone'] as const);
-        const high = random.range(0.55, 0.85);
-        mesh.cylinder(stone, [0, 0], radius * 0.4, [0, high - 0.12], { segments: 12, topRadius: radius * 0.25 });
+        const high = random.range(0.6, 0.8);
+        mesh.cylinder(stone, [0, 0], radius * 0.46, [0, 0.06], { segments: 18 });
+        mesh.cylinder(stone, [0, 0], radius * 0.36, [0.06, high - 0.1], {
+            segments: 18,
+            topRadius: radius * 0.24,
+            capped: false,
+        });
         mesh.lathe(
             stone,
             [0, high - 0.12, 0],
             [
-                [0, 0],
+                [radius * 0.2, 0],
                 [radius * 0.6, 0.02],
                 [radius, 0.14],
                 [radius, 0.2],
                 [radius - 0.08, 0.2],
-                [radius - 0.1, 0.1],
-                [0, 0.1],
+                [radius - 0.1, 0.15],
             ],
-            random.pick([6, 16, 16]),
+            28,
         );
-        mesh.cylinder('amberBronze', [0, 0], radius - 0.09, [high - 0.03, high - 0.025], { segments: 16 });
-        mesh.cylinder('amberGlowDim', [0, 0], 0.06, [high - 0.03, high - 0.02], { segments: 8 });
-        context.withDetail('basinMouldings', () => drawStoneBasinDetails(context, radius, stone, high));
+        mesh.cylinder('stillBlackWater', [0, 0], radius - 0.09, [high + 0.02, high + 0.045], { segments: 28 });
         context.addCircleCollider([0, 0], radius + 0.05);
     });
 
@@ -328,38 +305,6 @@ export const addGranaryJar = (context: ChunkContext, placement: PropPlacement, h
         if (random.chance(0.5))
             mesh.cylinder('amberStone', [0, 0], belly * 0.42, [height, height + 0.06], { segments: 10 });
         context.addCircleCollider([0, 0], belly);
-    });
-
-/** A heap of sacks of grain or flax, `count` of them piled in a pyramid with their mouths tied, a few slumped and split. */
-export const addSackHeap = (context: ChunkContext, placement: PropPlacement, count = 6): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        let placed = 0;
-        for (let row = 0; placed < count; row++)
-            for (let sack = 0; sack < Math.max(1, 3 - row) && placed < count; sack++, placed++) {
-                const x = (sack - (Math.max(1, 3 - row) - 1) / 2) * 0.55 + random.range(-0.04, 0.04);
-                const [y, z] = [0.14 + row * 0.26, random.range(-0.05, 0.05)];
-                const [yaw, roll] = [random.range(-0.2, 0.2), random.range(-0.08, 0.08)];
-                mesh.orientedBox('amberSack', [x, y, z], [0.5, 0.26, 0.34], [0, yaw, roll], 0.1);
-                context.withDetail(
-                    `sack${placed}`,
-                    () => {
-                        // The mouth gathered and tied with cord, a seam up the middle and a lumpy fill.
-                        mesh.withFrame(
-                            { position: [x, z], turns: 0, pose: { yaw, roll } },
-                            () => {
-                                mesh.ellipsoid('amberSack', [0.27, 0.01, 0], [0.07, 0.07, 0.09], [1, 0, 0], 0, 6);
-                                mesh.ellipsoid('amberSack', [0.32, 0.02, 0.01], [0.05, 0.03, 0.04], [1, 0.4, 0], 0, 5);
-                                mesh.box('amberClothIndigo', [-0.2, 0.127, -0.004], [0.2, 0.131, 0.004]);
-                                mesh.ellipsoid('amberSack', [-0.08, 0.08, 0.1], [0.12, 0.07, 0.09], [0, 1, 0], 0.4, 5);
-                            },
-                            y,
-                        );
-                    },
-                    true,
-                );
-            }
-        context.addBoxCollider({ x0: -0.9, z0: -0.25, x1: 0.9, z1: 0.25 }, { top: 0.9 });
     });
 
 /** The finer parts of a loom, drawn only where detail allows. */
@@ -472,60 +417,6 @@ export const addScribeDesk = (context: ChunkContext, placement: PropPlacement, l
         context.addBoxCollider({ x0: -half, z0: -0.35, x1: half, z1: 0.38 });
         context.addCircleCollider([0, 0.75], 0.2);
         context.addSeat([0, 0.45, 0.75], { backless: true });
-    });
-
-/** The finer parts of a scroll rack, drawn only where detail allows. */
-const drawScrollRackDetails = (
-    context: ChunkContext,
-    length: number,
-    half: number,
-    columns: number,
-    scrolls: Vec2[],
-): void => {
-    const { mesh } = context;
-    // A cornice and a plinth, a stone seal on each scroll's end and a bronze tag under each cubby.
-    mesh.box('amberWood', [-half - 0.04, 2.1, -0.22], [half + 0.04, 2.18, 0.16]);
-    mesh.box('amberWood', [-half - 0.02, 0, -0.2], [half + 0.02, 0.07, 0.14]);
-    for (const [x, y] of scrolls) {
-        mesh.cylinder('amberParchment', [x, 0.085], 0.02, [y - 0.04, y + 0.04], { segments: 5 });
-        rivet(mesh, 'amberClay', [x + 0.03, y + 0.02, 0.115], 0.014);
-    }
-    for (let column = 0; column < columns; column++)
-        mesh.box(
-            'amberBronze',
-            [-half + (column + 0.5) * (length / columns) - 0.025, 0.31, 0.12],
-            [-half + (column + 0.5) * (length / columns) + 0.025, 0.325, 0.125],
-        );
-};
-
-/** A rack of pigeonholes `length` along x against a wall, facing +z, each holding a scroll end-on, a few left empty or spilling. */
-export const addScrollRack = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const half = length / 2;
-        const rows = 6;
-        const columns = Math.round(length / 0.25);
-        mesh.box('amberWood', [-half, 0, -0.18], [half, 2.1, -0.12]);
-        for (let row = 0; row <= rows; row++)
-            mesh.box('amberWood', [-half, row * 0.33, -0.18], [half, row * 0.33 + 0.025, 0.12]);
-        for (let column = 0; column <= columns; column++)
-            mesh.box(
-                'amberWood',
-                [-half + column * (length / columns) - 0.012, 0, -0.18],
-                [-half + column * (length / columns) + 0.012, 2.0, 0.12],
-            );
-        const scrolls: Vec2[] = [];
-        for (let row = 0; row < rows; row++)
-            for (let column = 0; column < columns; column++)
-                if (random.chance(0.35)) {
-                    const x = -half + (column + 0.5) * (length / columns);
-                    mesh.cylinder('amberParchment', [x, 0.08], 0.045, [row * 0.33 + 0.04, row * 0.33 + 0.12], {
-                        segments: 6,
-                    });
-                    scrolls.push([x, row * 0.33 + 0.08]);
-                }
-        context.withDetail('rackFittings', () => drawScrollRackDetails(context, length, half, columns, scrolls));
-        context.addBoxCollider({ x0: -half, z0: -0.2, x1: half, z1: 0.14 });
     });
 
 /** The finer parts of a well head, drawn only where detail allows. */

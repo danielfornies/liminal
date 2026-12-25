@@ -783,27 +783,6 @@ export const addPew = (context: ChunkContext, placement: PropPlacement, length =
             context.addSeat([-half + (length * (seat + 0.5)) / seats, 0.46, 0], { span: 0 });
     });
 
-/** A copper pot on a hook or on the floor of a kitchen: a stock pot, a pan or a kettle, burnished or gone green. */
-export const addCopperPots = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const metal = random.pick(['grandCopper', 'grandCopper', 'brass', 'verdigris'] as const);
-        for (let pot = 0; pot < random.integer(1, 3); pot++) {
-            const radius = random.range(0.12, 0.26);
-            const x = pot * 0.5 - 0.3;
-            mesh.cylinder(metal, [x, 0], radius, [0, radius * 1.4], { segments: 12, topRadius: radius * 1.05 });
-            mesh.torus(metal, [x + radius + 0.04, radius, 0], 0.05, 0.012, { axis: 'z', arc: Math.PI });
-            context.withDetail('copperPotFittings', () => {
-                mesh.torus(metal, [x, radius * 1.4, 0], radius * 1.05, 0.01, { axis: 'y' });
-                mesh.torus('brass', [x, radius * 0.35, 0], radius * 1.01, 0.006, { axis: 'y' });
-                mesh.cylinder(metal, [x, 0], radius * 1.0, [radius * 1.4, radius * 1.43], { segments: 12 });
-                mesh.sphere('brass', [x, radius * 1.43 + 0.02, 0], 0.025, 6);
-                mesh.sphere('brass', [x + radius * 1.03, radius * 1.2, 0.0], 0.012, 4);
-            });
-        }
-        context.addBoxCollider({ x0: -0.5, z0: -0.3, x1: 0.5, z1: 0.3 }, { top: 0.4 });
-    });
-
 /** The finer parts of a kitchen range, drawn only where detail allows. */
 const drawKitchenRangeDetails = (context: ChunkContext): void => {
     const { mesh } = context;

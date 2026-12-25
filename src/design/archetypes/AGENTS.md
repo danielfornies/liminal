@@ -264,10 +264,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a stepped atrium three storeys high with a beam of light on one plinth;
   - a gallery of stone fins with bars of sun across the floor;
   - an archive of bronze drawer stacks round a single lamp-lit table.
-  - Its rooms (`amberRooms.ts`): a scriptorium with one row of carrels facing the glazed wall; a cistern of
-    columns on a 4.8 m grid out of dark water, with two timber walks; a chapel of light, benches in rows either
-    side of an aisle facing a wall cut through with a cross of sun; a granary of jars in two ranks down the long
-    walls; and stone baths, four pools (or a resting slab) in blocks cut by a cross of dry walkways under slits of sun.
+  - Its rooms (`amberRooms.ts`) are each made of one thing, drawn in `amberHallProps.ts`: a **scriptorium** of one desk and
+    the scroll written at it, hung in loops from the floor to the roof down both sides; a **loom room** whose one loom lets
+    its threads out over the whole hall; a **granary** that is a hill of grain under the stream it still grows from; the
+    **hall of the stopped sun**, where it rests on the floor in a ring of stone and is the only light; a **terrace** of
+    nine bowls of black water; a cistern of columns on a 4.8 m grid out of dark water, with two timber walks; a chapel of
+    light, benches in rows either side of an aisle facing a wall cut through with a cross of sun; and stone baths, four
+    pools (or a resting slab) in blocks cut by a cross of dry walkways under slits of sun.
+  - A thread or a shaft of sun costs more than it looks: thirty-two threads are enough for the loom, and one shaft for a room.
 - **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Brutalism at a scale
   no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
   a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
@@ -760,8 +764,8 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Offices | `officeHalls.ts`, with `officeKit.ts` for what the floors share | a boardroom, a mail room, a reception and a break room, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); ranks of glass meeting rooms (`addGlassRoom`); a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room of glazed cold aisles, an atrium, a floor half moved out, an office of one desk |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
-| Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
-| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun, stone baths |
+| Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
+| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
@@ -816,6 +820,23 @@ down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps
 - **Lakeside sauna**: a floor of still black water, a boardwalk over it and a wall of white glass. The water is a skin
   of `stillBlackWater`, since a real pool costs the whole neighbourhood over a millisecond a frame.
 - **Cooling terrace**: ranks of black tubs, a bulb over each, most of them dead.
+
+**And each hall of the palace, in stuffs of its own**, laid with `context.finishIn`, so that no two share a floor and walls
+(`palaceHalls.ts`, `palace.ts` and `palaceRooms.ts`, drawn in `palaceHallProps.ts`):
+
+- **Hall of mirrors**: a gilded vault between arches of glass, its chandeliers let down to the height of your chest.
+- **Enfilade**: five gilt doorways one behind another in rose silk, from a gateway down to one your own height.
+- **State apartments**: blue damask, and in every room the same gilt chair.
+- **Salon**: a street between red velvet curtains nine metres high. The doors to its cabinets are behind them.
+- **Throne hall**: a flight of red velvet steps in a black hall, up to one small throne under the only light. It climbs
+  4 m against a solid wall. Where there is none it stands free, climbed from both ends.
+- **Library**: stacks of books 7.6 m high with lanes between them, a gap through each. The books are painted (`bookWall`).
+- **Portrait gallery**: one sitter in every frame, whose face you cannot see.
+- **Music salon**: nine black concert grands in ranks.
+- **Kitchen**: a bare table 11 m long under a rail of copper pans, from one you could sit in to one for an egg.
+- **Gilded ring**: gold walls, and sixteen gilt chairs looking in at nothing.
+- **Orangery**: an orchard of clipped trees in tubs, five by five.
+- **State bedroom**: a bed railed off under a lowered ceiling, and nothing else.
 
 **A hall made of one thing says `context.standAlone()`**, so no dressing, dais or passing oddity comes in beside it.
 
@@ -1216,7 +1237,7 @@ The pieces these rooms share are in `construction/elements/surreal.ts`.
   the strip behind. The gallery's long and gilded halls, the palace's hall of mirrors and the sculpture hall
   all build on them; the arcaded wall faces its wall with blind arches and puts the doorway in the nearest bay.
 - **Nave** (`buildNave`): arcades down both sides of a hall, a lowered ceiling over each aisle and a clerestory
-  wall rising to the nave's ceiling, glazed on request. The palace's throne hall and chapel are naves.
+  wall rising to the nave's ceiling, glazed on request. The palace's chapel is a nave.
   Rooms that use it set `takesStairs: false`, since its arcades run the room's length.
 - The palace's **grand staircase** (`palaceStair.ts`) is an imperial stair: one flight to a half landing, two
   returns up to a gallery that crosses the hall over the stair's foot.
