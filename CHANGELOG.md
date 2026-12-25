@@ -7,6 +7,7 @@ What changed in the game with each update of the live site, newest first.
 This applies to dreams you have not started yet. The old ones stay how you left them.
 
 - The night streets now have buildings between them: car parks, arcades, shops, clubs, a hotel. You go in from one street and come out on another. The street does not mention it.
+- Each of them has put something up over its door, so you know. The club has gone with a red line. The hotel has a canopy, in case you arrive by car. There are no cars.
 - The megastructure has holes in it, and there is weather in them. There are also people's streets, without the people.
 - In the neon rain, some of the blocks have an inside. It is larger than the block.
 - Churches have been put back in their graveyards. A few graveyards have been put in the churches.
