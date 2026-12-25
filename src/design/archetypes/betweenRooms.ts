@@ -65,6 +65,7 @@ import {
     nudged,
     preferredAxis,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -238,17 +239,17 @@ const fillCrypt = (context: ChunkContext, basement: Basement, height: number): v
         }
     }
     const kind: CryptKind = random.pick(['ossuary', 'tombs', 'fallen'] as const);
-    let candles = 0;
+    const alike = twinsIn(context);
     for (const x of [2.4, 6, 10, 13.6])
         for (const z of [2.4, 6, 10, 13.6]) {
-            const at: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-            const roll = random.next();
-            if (roll > 0.62 || !claim(rectAround(at, 0.75))) continue;
+            const at: Vec2 = [x, z];
+            const inner = x > 4 && x < 12 && z > 4 && z < 12;
+            if (!claim(rectAround(at, 0.75))) continue;
 
-            if (roll < 0.2) addCandelabra(context, anyWay(random, at), candles++ < 5);
-            else if (kind === 'tombs' && claim(rectAround(at, 0.7, 1.25)))
-                addSarcophagus(context, { position: at, turns: 0 }, sarcophagusOf(random));
-            else if (kind === 'fallen' && random.chance(0.6)) addRubbleHeap(context, at, random.range(0.4, 0.7));
+            if (inner) addCandelabra(context, { position: at, turns: 0 }, true);
+            else if (kind === 'tombs')
+                alike(() => addSarcophagus(context, { position: at, turns: 0 }, sarcophagusOf(context.random)));
+            else if (kind === 'fallen') addRubbleHeap(context, at, random.range(0.4, 0.7));
             else addBoneHeap(context, anyWay(random, at), random.range(0.3, 0.6));
         }
     if (random.chance(0.6)) addBoneChandelier(context, [6, 10], { top: height, drop: 0.9, lit: true });

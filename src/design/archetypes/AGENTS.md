@@ -102,7 +102,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Somebody's life is still inside. A cabin has one of nine keepers, such as a naturalist, a radio operator or a
     mender of clocks, and the keeper says what lies on the table and the shelves and hangs on the walls. A new
     keeper is an entry in `cabinKeepers.ts`.
-  - `standCabin` stands one clear of every way through the room, its door in reach.
+  - `standCabin` stands one clear of every way through the room, its door in reach, with its wood stacked against the back
+    wall unless it is `lost`. One other thing at most tells who lives there (`nearby`): a well, a stump, some beehives.
 - **The works** (`worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
   the neon blocks and the `underworld`): machines that have outlived whoever they worked for, under sodium lamps
   and more cable than air. No one is there, and nothing has stopped.
@@ -495,7 +496,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
     In the larger rooms a goat may stand reared up among them, all planes and claws, one horn snapped (`goat` in a
     room's `Dressing`), and it may wake once passed (`design/AGENTS.md` § The beasts that hunt).
-  - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
+  - A hall of cages hung in ranks at one height, fires burning beneath them; a hall with a ring of hearths nobody tends. In
+    both the hearths are the light, and the fires at the mouths only glow (`dimMouths`); a great iron
     gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;
     and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
@@ -782,6 +784,8 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   their floor.
 - The hotel lobby has plants, urns or luggage carts down both long sides, the furniture store one thing at the end of
   every rack (`leaveFlatPacks`), and the neon lanes bins or vending machines along their walls (`lineWalls`).
+- A ranger station has a row of tents, of charcoal mounds or of woodpiles about it, and the sky tunnel's side rooms have
+  loungers or benches, never both.
 
 - **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.

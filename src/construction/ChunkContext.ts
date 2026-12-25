@@ -483,15 +483,15 @@ export class ChunkContext {
         return this.floorRegions.filter((region) => region.water);
     }
 
-    /**
-     * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
-     * below the plane, no hole in floor or ceiling. Chunk coordinates.
-     */
     /** Whether `rect` keeps out of every stairwell. */
     clearOfStairs(rect: Rect): boolean {
         return !this.stairwells.some((stairwell) => rectsOverlap(stairwell, rect));
     }
 
+    /**
+     * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
+     * below the plane, no hole in floor or ceiling. Chunk coordinates.
+     */
     isClear(rect: Rect): boolean {
         const open = !this.glazed && this.ceilingHoles.some((hole) => rectsOverlap(hole, rect));
         return !open && this.isUnoccupied(rect);

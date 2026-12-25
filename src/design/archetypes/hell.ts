@@ -19,8 +19,6 @@ import {
     addLavaSeam,
     addLittleFire,
     addScratches,
-    addSpikeRack,
-    addStandingCage,
     addSunkFigure,
     addThorns,
     addWallFire,
@@ -54,7 +52,6 @@ import {
     mouthLamps,
     outlineOf,
     passagesAlong,
-    pillars,
     scree,
     waysToBridge,
 } from './cave';
@@ -101,6 +98,8 @@ type Dressing = {
     cracks?: number;
     /** Ways lined on both sides with little fires on stones. */
     fires?: number;
+    /** The fires at the mouths only glow, in a room its own hearths light. */
+    dimMouths?: boolean;
     /** Ways with a thread of lava running over the floor beside them. */
     rills?: number;
 };
@@ -181,7 +180,7 @@ export const dressRock = (
     dressing: Dressing = {},
 ): void => {
     const { random, placement, size } = context;
-    mouthLamps(context, cave, trails, (spot) => addWallFire(context, spot));
+    mouthLamps(context, cave, trails, (spot) => addWallFire(context, spot, !dressing.dimMouths));
     scree(context, cave, dressing.stones ?? 6);
     if (dressing.spires) spires(context, cave, dressing.spires);
     for (const spot of cave.wallSpots(dressing.seams ?? 0, [0.6, 2.4]))
@@ -673,8 +672,8 @@ const lavaFall: Archetype = {
 };
 
 /**
- * A hall of cages: iron cages hung from a low roof on chains over the dark, some with what was left in them,
- * others standing on the floor with their doors open, racks of spikes, hooks, and fires at the mouths.
+ * A hall of cages: iron cages hung in ranks from a low roof, all at one height, some with what was left in them,
+ * fires burning on the floor beneath those the ways leave room under.
  */
 const cageHall: Archetype = {
     zone: 'hell',
@@ -684,51 +683,32 @@ const cageHall: Archetype = {
         const { random, placement } = context;
         const roof = random.range(6, 8);
         context.raiseCeiling(roof + 1.2);
-        const hub = hubOf(context, 1.5);
+        const hub = hubOf(context, 0.6);
         const trails = layTrails(context, hub, 0.9);
-        const cave = carve(context, [
-            ...chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }),
-            ...pillars(context, random.integer(1, 3)),
-        ]);
-        for (let cage = random.integer(4, 7); cage > 0; cage--) {
-            const at = anywhere(context, 2.5);
+        const cave = carve(context, chamberWithPassages(context, { hub, trails, roof, passageRoof: 3, inset: 1.4 }));
+        const [bottom, height] = [random.range(2.3, 2.8), random.range(1.2, 1.6)];
+        const places = [3.2, 5.6, 8, 10.4, 12.8].flatMap((x) => [4, 8, 12].map((z): Vec2 => [x, z]));
+        let lit = 2;
+        for (const at of random.shuffle(places)) {
             const top = cave.roofAt(at);
-            const bottom = random.range(2.2, 3.2);
             if (top === undefined || top < bottom + 2.4) continue;
 
-            addHangingCage(context, at, {
-                top: top + 0.1,
-                bottom,
-                height: random.range(1.2, 1.7),
-                radius: random.range(0.32, 0.46),
-            });
+            addHangingCage(context, at, { top: top + 0.1, bottom, height, radius: 0.4 });
+            if (placement.claim(rectAround(at, 0.75))) addFirePit(context, { position: at, turns: 0 }, 0.55, lit-- > 0);
         }
-        for (let cage = random.integer(1, 2); cage > 0; cage--) {
-            const at = anywhere(context, 2.5);
-            if (placement.claim(rectAround(at, 1.1))) addStandingCage(context, anyWay(random, at));
-        }
-        for (let rack = random.integer(1, 3); rack > 0; rack--) {
-            const at = anywhere(context, 2.5);
-            if (placement.claim(rectAround(at, 1.2))) addSpikeRack(context, anyWay(random, at), random.range(1.5, 2.2));
-        }
-        for (let brazier = random.integer(1, 2); brazier > 0; brazier--) brazierAt(context, anywhere(context, 2.5));
         hangChains(context, cave, random.integer(5, 9));
         dressRock(context, cave, trails, {
             goat: 0.5,
             stones: random.integer(6, 10),
             scratches: random.integer(2, 4),
-            figures: random.integer(1, 3),
-            damned: random.integer(0, 1),
-            bones: random.integer(2, 4),
-            thorns: random.integer(1, 3),
-            fires: 1,
+            dimMouths: true,
         });
     },
 };
 
 /**
- * A hall of fire pits under a low, smoky vault: great hearths burning in rings of blackened stone with no
- * one to tend them, braziers between, the heat shaking the air and the damned kneeling round them.
+ * A hall of fire pits under a low, smoky vault: great hearths burning in a ring with no one to tend them, the heat
+ * shaking the air and the damned kneeling round them.
  */
 const firePits: Archetype = {
     zone: 'hell',
@@ -738,29 +718,25 @@ const firePits: Archetype = {
         const { random, placement } = context;
         const roof = random.range(4.5, 6.5);
         context.raiseCeiling(roof + 1.2);
-        const hub = hubOf(context, 1.5);
+        const hub = hubOf(context, 0.6);
         const trails = layTrails(context, hub, 0.9);
-        const cave = carve(context, [
-            ...chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }),
-            ...pillars(context, random.integer(1, 3)),
-        ]);
-        for (let pit = random.integer(3, 5); pit > 0; pit--) {
-            const at = anywhere(context, 2.8);
-            const radius = random.range(0.6, 1.1);
-            if (placement.claim(rectAround(at, radius + 0.9))) addFirePit(context, anyWay(random, at), radius);
+        const cave = carve(context, chamberWithPassages(context, { hub, trails, roof, passageRoof: 3, inset: 1.4 }));
+        // A ring of hearths, all of one size, wherever the ways leave room for one; two of them throw light.
+        let lit = 2;
+        for (let pit = 0; pit < 12; pit++) {
+            const angle = (pit / 12) * Math.PI * 2;
+            const at = [3.7, 4.4, 5.1]
+                .map((reach): Vec2 => [hub[0] + Math.cos(angle) * reach, hub[1] + Math.sin(angle) * reach])
+                .find((each) => placement.claim(rectAround(each, 0.95)));
+            if (at) addFirePit(context, { position: at, turns: 0 }, 0.8, lit-- > 0);
         }
-        for (let brazier = random.integer(1, 2); brazier > 0; brazier--) brazierAt(context, anywhere(context, 2.5));
         hangChains(context, cave, random.integer(1, 3));
         dressRock(context, cave, trails, {
             goat: 0.5,
             spires: [random.integer(3, 6), random.integer(10, 16)],
-            stones: random.integer(8, 14),
-            scratches: random.integer(1, 3),
-            bones: random.integer(2, 4),
+            stones: random.integer(6, 10),
             damned: random.integer(1, 2),
-            cracks: random.integer(1, 3),
-            rills: random.integer(0, 1),
-            fires: random.integer(0, 1),
+            dimMouths: true,
         });
     },
 };

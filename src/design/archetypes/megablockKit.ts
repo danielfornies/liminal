@@ -25,7 +25,7 @@ import {
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { oppositeSide, type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import { cornersOf, guardRim, outsideOf, railing } from './megastructureParts';
 import { type AxisFrame, fixtureState, isSolidAt, mouthAcross, turnsToward, twinsIn } from './recipes';
@@ -130,7 +130,7 @@ const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevatio
             if (shops) shopsAlong(context, { face, along: [along[0] + 0.3, along[1] - 0.3], height: top });
             plainWindows(
                 context,
-                faceOfRect(rect, oppositeSide(side), size),
+                faceOfRect(rect, oppositeSide[side], size),
                 [along[0] + 0.4, along[1] - 0.4],
                 [4.6, top],
             );
@@ -303,9 +303,6 @@ export const canyonElevations = (context: ChunkContext, frame: AxisFrame): Eleva
     }
     return elevations;
 };
-
-/** The side a face looks away from, across the chunk from `side`. */
-export const oppositeSide = (side: Side): Side => (({ n: 's', s: 'n', w: 'e', e: 'w' }) as const)[side];
 
 /** The face of a block `rect` that looks towards `towards`, in the frame of a wall behind it. */
 export const faceOfRect = (rect: Rect, towards: Side, size: number): Face =>

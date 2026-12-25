@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 08:40
+
+The fires in hell are lit.
+
+- There is a hall down there where the cages hang in rows, all at one height, with fires burning underneath them.
+- In another the hearths burn in a ring. Nobody tends them.
+- Every cabin has its wood stacked against the back wall. If there is no wood, nobody is coming back.
+- In the crypt under the sacristy four candles stand round the middle, and the tombs lie round them in a square.
+- At the top of the hotel an armchair has been drawn up to each window, facing out.
+- The palace has been emptied a little more. Your steps carry further in there now.
+
 ## 25 December 2026, 08:00
 
 Somebody is still tidying.

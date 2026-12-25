@@ -39,7 +39,7 @@ import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, pickPiece } from '../artworks';
 import { placeSeat } from '../seating';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -141,9 +141,6 @@ const planter = (context: ChunkContext, center: Vec2): void => {
     });
 };
 
-/** The side opposite each side of the hall. */
-const opposite = { n: 's', s: 'n', w: 'e', e: 'w' } as const;
-
 /** The raised floor `depth` out from the wall at `side`, across the middle of it. */
 const terraceRect = (side: Side, depth: number, size: number): Rect => {
     const span: Vec2 = [2.6, size - 2.6];
@@ -162,7 +159,7 @@ const addTerrace = (context: ChunkContext, side: Side, height: number, depth: nu
         height,
         material: 'polishedConcrete',
         sideMaterial: 'boardConcrete',
-        stairs: [{ side: opposite[side], width: context.random.range(4.2, 6) }],
+        stairs: [{ side: oppositeSide[side], width: context.random.range(4.2, 6) }],
         railing: { material: 'metalDark', postSpacing: 2 },
     });
     return rect;
@@ -216,8 +213,14 @@ const terraceAtrium: Archetype = {
         if (side) {
             const height = random.pick([1.7, 2.04]);
             furnishTerrace(context, side, addTerrace(context, side, height, 3.6), height, true);
-            if (walls.includes(opposite[side]))
-                furnishTerrace(context, opposite[side], addTerrace(context, opposite[side], 1.02, 3.2), 1.02, false);
+            if (walls.includes(oppositeSide[side]))
+                furnishTerrace(
+                    context,
+                    oppositeSide[side],
+                    addTerrace(context, oppositeSide[side], 1.02, 3.2),
+                    1.02,
+                    false,
+                );
         } else {
             const middle = size / 2;
             const frame = axisFrame(preferredAxis(context));
@@ -862,7 +865,6 @@ const concourse: Archetype = {
     label: 'Concourse with seminar rooms',
     weight: 2.5,
     build: (context) => {
-        const { random } = context;
         const { frame, along, across, rect } = placeHall(context, [7.5, 10.5]);
         const plan = layFloorPlan(context, concourseRooms, { halls: [rect] });
         buildFloorPlan(context, plan, { leaf: 'metal', casing: 'boardConcrete', leafOpen: 0.85 });

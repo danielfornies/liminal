@@ -9,7 +9,6 @@ import { addCrow, addCutWolf, addKill, addWolfLeap, killHalf, leapHalf } from '.
 import { addFirePit } from '../../construction/props/hellProps';
 import { addSuitcases } from '../../construction/props/homeProps';
 import { addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
-import { addAnimalSkull } from '../../construction/props/rockProps';
 import {
     addFishingHut,
     addFrozenBlock,
@@ -345,15 +344,8 @@ const trapperCabin: Archetype = {
         const state = random.weighted<CabinState>({ kept: 3, empty: 1.4, lost: 1.8 });
         const trails = standCabin(context, state);
         bootPrints(context, state === 'kept' ? trails[0] : undefined);
-        for (const [radius, odds, draw] of [
-            [1.3, 0.85, (at: Vec2) => addWoodpile(context, anyWay(random, at), random.range(1.6, 2.4))],
-            [1.1, 0.6, (at: Vec2) => addSled(context, anyWay(random, at), random.chance(0.5))],
-            [0.7, 0.4, (at: Vec2) => addSnowshoes(context, anyWay(random, at))],
-            [0.6, 0.35, (at: Vec2) => addAnimalSkull(context, anyWay(random, at))],
-        ] as const) {
-            const at = random.chance(odds) && freeSpot(context, radius, 1 + radius);
-            if (at) draw(at);
-        }
+        const sled = random.chance(0.6) && freeSpot(context, 1.1, 2.1);
+        if (sled) addSled(context, anyWay(random, sled), random.chance(0.5));
         scatterTrees(context, {
             attempts: 26,
             kinds: { conifer: 2, dead: 2, birch: 1 },

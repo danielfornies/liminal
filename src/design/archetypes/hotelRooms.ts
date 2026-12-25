@@ -43,7 +43,6 @@ import { lowerCeiling } from './cityRecipes';
 import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
 import { addCeilingGlobe } from './planRecipes';
 import {
-    anyWay,
     askew,
     axisFrame,
     claimAgainstRoomWall,
@@ -433,7 +432,6 @@ const receptionEchoes: Archetype = {
         rankOf(context, 2, [0.5, 0.5], (placement) =>
             addUrn(context, { ...placement, decay: randomPropDecay(random) }, 1.4),
         );
-        void anyWay;
     },
 };
 

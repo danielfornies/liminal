@@ -23,9 +23,7 @@ import {
     addBoardwalk,
     addCharcoalMound,
     addFallenGiant,
-    addForestSignpost,
     addForestTent,
-    addHunterHide,
     addMushroomRing,
     addRangerHut,
     addReeds,
@@ -37,8 +35,10 @@ import { boundsOf } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
+import { rankOf } from './grandKit';
 import { leaveLoneLight } from './loneLights';
 import { plantAt, scatterTrees } from './openLand';
 import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
@@ -577,28 +577,11 @@ const rangerStation: Archetype = {
                 : random.chance(0.5);
             addRangerHut(context, { position: hut, turns, pose: askew(random, 0.05) }, 3.4, window);
         }
-        const spots = [
-            (at: Vec2) => addWoodpile(context, anyWay(random, at), random.range(1.8, 3)),
-            (at: Vec2) =>
-                addForestTent(context, { position: at, turns: randomTurns(random), pose: askew(random, 0.3) }),
-            (at: Vec2) => addHunterHide(context, { position: at, turns: randomTurns(random) }),
-            (at: Vec2) =>
-                addForestSignpost(context, {
-                    position: at,
-                    turns: randomTurns(random),
-                    pose: askew(random, 0.3, 0.03),
-                }),
-            (at: Vec2) => addCharcoalMound(context, { position: at, turns: 0 }, random.range(1.4, 2)),
-        ];
-        for (const make of random.shuffle(spots).slice(0, random.integer(2, 4))) {
-            for (let attempt = 0; attempt < 6; attempt++) {
-                const at: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-                if (!context.placement.claim(rectAround(at, 1.8), { borderMargin: 0.3 })) continue;
-
-                make(at);
-                break;
-            }
-        }
+        // The camp round the station is one thing in a row: tents all pitched one way, charcoal mounds or stacked wood.
+        const camp = wingRandom(context.info, 'rangerCamp').weighted({ tents: 2, mounds: 1, wood: 1, nothing: 1 });
+        if (camp === 'tents') rankOf(context, 3, [1.4, 1.1], (at) => addForestTent(context, at), 0.9);
+        else if (camp === 'mounds') rankOf(context, 3, [1.7, 1.7], (at) => addCharcoalMound(context, at, 1.6), 0.9);
+        else if (camp === 'wood') rankOf(context, 4, [1.3, 0.5], (at) => addWoodpile(context, at, 2.4), 0.9);
         scatterTrees(context, {
             attempts: 90,
             kinds: { conifer: 2, broadleaf: 1.5, dead: 0.8, birch: 1 },

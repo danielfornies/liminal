@@ -26,7 +26,6 @@ import {
     addFlushLight,
     addGiltChair,
     addLampTable,
-    addServiceTrolley,
     addUrn,
 } from '../../construction/props/grandProps';
 import { addBookcase, addGramophone, addStandingMirror, addUprightPiano } from '../../construction/props/homeProps';
@@ -57,7 +56,6 @@ import {
 } from './planRecipes';
 import {
     type AxisFrame,
-    anyWay,
     askew,
     axisFrame,
     claimAgainstRoomWall,
@@ -198,15 +196,6 @@ const mirrorGallery: Archetype = {
         banquettes(context, frame);
         // A cheval glass someone leant against the light, giving the hall back once more.
         const glass = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-        // Gilt chairs set in a row along the mirrors, and one the dancers knocked over.
-        if (context.random.chance(0.4)) {
-            const spot = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-            if (spot) addGiltChair(context, anyWay(context.random, spot), context.random.chance(0.25));
-        }
-        if (context.random.chance(0.2)) {
-            const spot = claimFreeSpot(context, context.random, [0.6, 0.9], { clearance: 0.5, margin: 1.5 });
-            if (spot) addServiceTrolley(context, anyWay(context.random, spot));
-        }
         if (glass && context.random.chance(0.5))
             addStandingMirror(
                 context,
@@ -354,18 +343,6 @@ const stateApartments: Archetype = {
             if (random.chance(0.5)) {
                 const urn = claimUrn(context, room.rect, back);
                 if (urn) addUrn(context, urn, random.range(1.3, 1.7));
-            }
-            if (random.chance(0.35)) {
-                const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-                if (chair) {
-                    if (random.chance(0.75))
-                        addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
-                    else addGiltChair(context, anyWay(random, chair), random.chance(0.15));
-                }
-            }
-            if (random.chance(0.3)) {
-                const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5, margin: 1.5 });
-                if (table) addLampTable(context, { position: table, turns: 0 }, random.chance(0.5), random.chance(0.5));
             }
             if (random.chance(0.4))
                 furnishAgainstWall(context, random, room.rect, oppositeSide[back], 'palace', random.range(-1.5, 1.5));

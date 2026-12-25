@@ -5,7 +5,7 @@ import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addWindowRows } from '../../construction/props/sprawlProps';
 import { rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     addMass,
@@ -20,7 +20,6 @@ import {
     foodStall,
     layDecks,
     neonLine,
-    oppositeSide,
     plainWindows,
     scatterSigns,
     services,
@@ -108,7 +107,7 @@ const addBank = (context: ChunkContext, side: Side, depth: number): Bank => {
         const elevation: Elevation = { face: { side, depth: depth - wall }, along, height: shoulder, base };
         bank.low.push(elevation);
         bank.high.push(upperBlock(context, side, along, { depth, from: shoulder, top }));
-        plainWindows(context, faceOfRect(rect, oppositeSide(side), size), [along[0] + 0.4, along[1] - 0.4], [4, top]);
+        plainWindows(context, faceOfRect(rect, oppositeSide[side], size), [along[0] + 0.4, along[1] - 0.4], [4, top]);
         const ends = side === 'n' || side === 's' ? (['w', 'e'] as const) : (['n', 's'] as const);
         for (const end of ends) {
             const [from, to] = alongOfRect(rect, end);
@@ -295,7 +294,7 @@ const hangBlocks = (context: ChunkContext): Elevation[] => {
             plainWindows(context, face, [along[0] + 0.4, along[1] - 0.4], [from, top], 0.24);
             plainWindows(
                 context,
-                faceOfRect(rect, oppositeSide(side), size),
+                faceOfRect(rect, oppositeSide[side], size),
                 [along[0] + 0.4, along[1] - 0.4],
                 [from, top],
             );

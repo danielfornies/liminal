@@ -24,7 +24,6 @@ import {
 import {
     addBench,
     addLounger,
-    addPlant,
     addPoolsideTable,
     addSpaStool,
     addTowelStand,
@@ -35,6 +34,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { againstWall, fitSauna, maybeDaylight } from './bathRecipes';
+import { rankOf } from './grandKit';
 import {
     backWallOf,
     doorApproaches,
@@ -44,7 +44,7 @@ import {
     placeHall,
     roomShape,
 } from './planRecipes';
-import { anyWay, axisFrame, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged, randomTurns } from './recipes';
+import { axisFrame, claimAgainstRoomWall, gridCenters, nudged, randomTurns } from './recipes';
 
 /** What a house of steam is made of: a hall for resting, and rooms off it for the heat and the wash. */
 type SaunaHouse = {
@@ -369,26 +369,13 @@ const coolingTerrace: Archetype = {
     build: (context) => {
         const { random } = context;
         maybeDaylight(context, 0.9, { glass: 'backlitPaper', layout: 'squares', walls: 2 });
-        for (let tub = 0; tub < random.integer(1, 2); tub++) {
-            const at = claimFreeSpot(context, random, [1.2, 1.6], { clearance: 0.9 });
-            if (at) addWoodenTub(context, anyWay(random, at), random.range(0.7, 0.9));
-        }
-        for (let lounger = 0; lounger < random.integer(2, 4); lounger++) {
-            const at = claimFreeSpot(context, random, [0.4, 1], { clearance: 0.7 });
-            if (at) addLounger(context, anyWay(random, at));
-        }
+        rankOf(context, 2, [1.2, 1.2], (placement) => addWoodenTub(context, placement, 0.8), 0.9);
+        rankOf(context, 5, [0.4, 1], (placement) => addLounger(context, placement), 0.7);
         for (const side of random.shuffle([...sides]).slice(0, 2))
             againstWall(context, side, [1.4, 0.5], (placement) => addLogStack(context, placement, 1.2), {
                 stand: 0.25,
                 offset: random.range(-3, 3),
             });
-        for (let thing = 0; thing < 3; thing++) {
-            const at = claimFreeSpot(context, random, [0.3, 0.3], { clearance: 0.5 });
-            if (!at) continue;
-            if (random.chance(0.5)) addPlant(context, { position: at, turns: 0 }, random.range(0.9, 1.5));
-            else if (random.chance(0.5)) addSpaStool(context, anyWay(random, at));
-            else addBucket(context, anyWay(random, at));
-        }
         againstWall(context, random.pick(sides), [0.4, 0.3], (placement) => addHourglass(context, placement, 1.3), {
             stand: 0.1,
             offset: random.range(-3, 3),

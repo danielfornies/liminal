@@ -46,16 +46,7 @@ import { addArtwork, hangPaintings, linePlinths } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { alongSolidWalls, buildNave, fullRect, maybeDaylight, rankOf } from './grandKit';
-import {
-    askew,
-    axisFrame,
-    claimAgainstRoomWall,
-    claimFreeSpot,
-    gridCenters,
-    preferredAxis,
-    solidSides,
-    turnsToward,
-} from './recipes';
+import { askew, axisFrame, claimAgainstRoomWall, gridCenters, preferredAxis, solidSides, turnsToward } from './recipes';
 
 /** Chandeliers down the room's length, hung `drop` under the ceiling, unless the day lights it. */
 const chandeliersAlong = (
@@ -530,7 +521,6 @@ const gildedRing: Archetype = {
         rankOf(context, 2, [0.5, 0.5], (placement) =>
             addStandingMirror(context, { ...placement, decay: randomPropDecay(random) }),
         );
-        void claimFreeSpot;
     },
 };
 

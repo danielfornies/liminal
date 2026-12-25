@@ -283,10 +283,6 @@ const liftLobby: Archetype = {
     },
 };
 
-/**
- * A round pit in the deck where a ramp spirals down round a concrete core, two turns and more, to a
- * level the rest of the car park does not have.
- */
 /** Tube lights on a 4 m grid over the deck, except within `clearance` of `center`. */
 export const addTubesAround = (context: ChunkContext, center: Vec2, clearance: number): void => {
     for (const x of gridCenters(context.size, 4)) {
