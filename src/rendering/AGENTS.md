@@ -22,7 +22,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `RoomCapture.ts` | Six low views of the world round a point, which both of those draw |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
-| `DayClock.ts` | Moves the sun through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
+| `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
@@ -89,6 +89,11 @@ Every surface is lit by the air of its own place. The haze is marched along each
 place it crosses, in a step for every few metres, so what is near costs little (`fogSteps` in
 `materials/nodes/air.ts`). The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
+
+**The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
+`DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
+under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
+canyon that keeps no hours, it dims for a moment as behind a cloud and moves while it is out (`follow`).
 
 Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
 (`structureBeyond.ts`):
@@ -532,7 +537,7 @@ and showers come and go with it:
   banks build and thin away. The mist banks along the horizon and the sea of cloud ride the same wind
   (`cloudConfig` in `weather/WeatherRig.ts`).
 - **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
-  eye (`heat` in the grade pass).
+  eye (`heat` in the grade pass). It dies down with the evening, and by night the air is still (`HourLight.heat`).
 
 All of it is cheap:
 

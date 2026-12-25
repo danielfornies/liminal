@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026
+
+The sun has been asked to keep moving. It used to stop when it thought you were not looking.
+
+- It goes down slowly now, all the way, and does not wait for you.
+- There is a moon. It comes up over the sea, and there is a path on the water towards it.
+- The shadows stay out at night now. They are longer than they were by day.
+- The desert holds still after dark. What you saw shaking out there was only the heat.
+- The streets have had a moon all along. Look up.
+
 ## 25 December 2026, 14:30
 
 There has been a reorganisation at the office. Please find your new floor.

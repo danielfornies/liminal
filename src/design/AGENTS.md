@@ -339,6 +339,12 @@ Open places with `hours` in their atmosphere share one slow clock (`hours.ts`), 
 gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morning on the other side of the sky.
 
 - A walk begins by day, so its first evening comes within minutes. The sun sets over the sea where there is one.
+- **The sun never stops on its way** (`sunHeights`): the light of an hour holds while the sun goes on through it, and
+  it sinks out of sight under the horizon.
+- **By night the moon stands in its place** (`moonWay`), low enough to be met by an eye looking ahead, and over the sea
+  where there is one. The two change places while neither shines. A place whose own time is night, such as the night
+  streets, shows the moon at all hours.
+- The heat that shakes the air over the desert goes with the light, and by night it is still.
 - An hour is a set of factors on a place's own light, so a grey field has a grey evening and a desert a burning one.
 - Under a roof the hour stands as it was outside. A place whose light is its whole mood, such as hell, the neon
   rain or the canyon with its cut beams, keeps no hours: leave `hours` out.

@@ -135,9 +135,9 @@ export class AtmosphereRig {
         return this.adapted[channels.open];
     }
 
-    /** How strongly the air shimmers with heat in the places in view, from 0 to 1. */
+    /** How strongly the air shimmers with heat in the places in view, from 0 to 1: less as the evening cools it. */
     get heat(): number {
-        return this.adapted[channels.heat];
+        return this.adapted[channels.heat] * this.clock.light.heat;
     }
 
     /** The most of `kind` there is in the air near the eye, lately. */
@@ -207,7 +207,7 @@ export class AtmosphereRig {
         const open = this.adapted[channels.open];
         const inOpen = this.target[channels.open];
         const keeps = inOpen > 0.05 ? this.target[channels.hours] / inOpen : undefined;
-        const sunMoved = this.clock.update(deltaSeconds, keeps, !this.settled);
+        const sunTurned = this.clock.update(deltaSeconds, keeps, !this.settled);
         this.settled = true;
         this.renderer.toneMappingExposure =
             this.adapted[channels.exposure] *
@@ -216,7 +216,7 @@ export class AtmosphereRig {
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
         const haze = this.adapted[channels.fogDensity];
         this.shared.u_fogDensity.value = weather ? weatheredHazeDensity(haze, open, weather) : haze;
-        this.shadowStale = this.followFocus(position, sunMoved) || castersMoved || this.shadowStale;
+        this.shadowStale = this.followFocus(position, sunTurned) || castersMoved || this.shadowStale;
         if (this.shadowStale && this.map.sunNearby) {
             this.sun.shadow.needsUpdate = true;
             this.shadowStale = false;
@@ -287,9 +287,9 @@ export class AtmosphereRig {
     /**
      * Keeps the sun's shadow box around the player. It moves in steps of whole shadow texels, against
      * shimmer, and about `shadowStepMetres` long, so its shadows are redrawn only now and then as the player walks.
-     * Returns whether it moved, or the sun over it did.
+     * The light itself turns with the sun every frame. Returns whether the shadows need drawing again.
      */
-    private followFocus(focus: Vector3, sunMoved: boolean): boolean {
+    private followFocus(focus: Vector3, sunTurned: boolean): boolean {
         const texel = (shadowBox.halfExtent * 2) / this.sun.shadow.mapSize.x;
         const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
         const x = Math.round(focus.x / step) * step;
@@ -297,11 +297,12 @@ export class AtmosphereRig {
         // Levels follow in whole storeys, so climbing a stair does not redraw the shadows at every step.
         const y = Math.round(focus.y / 4) * 4;
         const { position } = this.sun.target;
-        if (!sunMoved && x === position.x && y === position.y && z === position.z) return false;
-
-        this.sun.target.position.set(x, y, z);
-        this.sun.position.set(x, y, z).addScaledVector(this.clock.direction, sunEyeMetres);
-        this.sun.target.updateMatrixWorld();
-        return true;
+        const moved = x !== position.x || y !== position.y || z !== position.z;
+        if (moved) {
+            position.set(x, y, z);
+            this.sun.target.updateMatrixWorld();
+        }
+        this.sun.position.copy(position).addScaledVector(this.clock.shining, sunEyeMetres);
+        return moved || sunTurned;
     }
 }

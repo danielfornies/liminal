@@ -145,6 +145,8 @@ const hourUniforms = () => ({
     /** The light the sun has left low in the sky, on the side `u_sunsetWay` points, a unit vector along `x` and `z`. */
     u_hourGlow: sharedVector3(new Vector3(0, 0, 0)),
     u_sunsetWay: uniform(new Vector2(0, 1)).setGroup(renderGroup),
+    /** How plainly the moon stands where the sun does by day, from 0 to 1. */
+    u_moon: sharedNumber(0),
 });
 
 /**
@@ -160,7 +162,7 @@ export const createSharedUniforms = () => ({
     ...hourUniforms(),
     /** Strength of daylight where the player is, about 0 at night to 1 under a clear sun. */
     u_daylight: sharedNumber(1),
-    /** Unit vector towards the sun. */
+    /** Unit vector towards the sun, or by night the moon. */
     u_sunDirection: sharedVector3(new Vector3(0, 1, 0)),
     u_sunColor: uniform(new Color(1, 1, 1)).setGroup(renderGroup),
     /** The depth the sun sees from above, for what stands in its light: see `AtmosphereRig`. */

@@ -1,36 +1,56 @@
 import { Vector3 } from 'three';
-import { firstSecond, type HourLight, hourAt, hourKept } from '../design/hours';
+import { firstSecond, type HourLight, hourAt, hourKept, moonWay, noonElevation, skyBodyAt } from '../design/hours';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 
 /**
- * How the sun goes about its way: at most `fastest` radians a second while it can be seen, so that no shadow is ever
- * seen to swing, in steps of `step` radians, each of which draws its shadows again. Below `unseen` of its own light it
- * goes straight to where it should be. `settles` is how fast, a second, places take on the hour or let go of it.
+ * How the sun and the moon go about their way:
+ *
+ * - `settles` is how fast, a second, places take on the hour or let go of it;
+ * - where the light has to come from elsewhere altogether, more than `near` radians off, it dims over `veils` seconds as
+ *   behind a passing cloud, and moves once it is under `unseen` of a place's own light, so no shadow is seen to swing;
+ * - it never shines from under `lowest`, the height of a unit vector, though the sun is seen to sink further.
  */
-const pace = { fastest: 0.012, step: 0.005, unseen: 0.06, settles: 0.35 } as const;
+const pace = { settles: 0.35, near: 0.08, veils: 1.6, unseen: 0.02, lowest: 0.012 } as const;
+
+/**
+ * How far the light turns, in radians, before its shadows are drawn again: less the lower it stands, as a shadow's end
+ * runs the faster then. `perHeight` is by the square of the height of its unit vector.
+ */
+const shadowStep = { perHeight: 0.012, least: 0.0008, most: 0.003 } as const;
 
 const noon = new Vector3(...worldConfig.sunDirection).normalize();
 const radians = Math.PI / 180;
+const brightest = (light: HourLight): number => Math.max(...light.sun);
+const moonlight = brightest(hourAt((moonWay.rises + moonWay.sets) / 2).light);
 
 /**
- * The one clock of the dream's open places (`design/hours.ts`): moves the sun across the sky and hands the light of the
- * hour to every shader. Under a roof the hour stands as it was outside, so a window looks out on the evening one came
- * in from.
+ * The one clock of the dream's open places (`design/hours.ts`): moves the sun and the moon across the sky and hands the
+ * light of the hour to every shader. Under a roof the hour stands as it was outside, so a window looks out on the
+ * evening one came in from.
  */
 export class DayClock {
-    /** Unit vector towards the sun, or the moon. */
-    readonly direction = noon.clone();
+    /** Unit vector the light comes from: towards the sun or the moon, but never from under the ground. */
+    readonly shining = noon.clone();
     /** The light of the hour, as far as the places in view keep it. */
     light: HourLight = hourAt(0).light;
-    private readonly wanted = new Vector3();
+    /** Unit vector towards the sun, or the moon, as it is seen in the sky. */
+    private readonly direction = noon.clone();
+    private readonly wanted = noon.clone();
     private readonly setting: Vector3;
+    private readonly horizon = new Vector3();
     private readonly axis = new Vector3();
+    /** Where the light came from when its shadows were last drawn. */
     private readonly drawn = noon.clone();
     private second: number;
     private kept = 0;
+    /** Whether the light comes from where the hour has it, rather than from the noon of places that keep none. */
+    private byTheHour = false;
+    private body: 'sun' | 'moon' = 'sun';
+    /** How much of the light comes through while the sun or the moon goes elsewhere: 1 but for that moment. */
+    private unveiled = 1;
 
     /** `setsTowards` is the way the sun goes down, a unit vector along `x` and `z`; `heldAt` holds the clock at a second of the day. */
     constructor(
@@ -47,48 +67,84 @@ export class DayClock {
 
     /**
      * Moves the clock on. `keeps` is how far the open places in view keep hours, from 0 to 1, or undefined where none is
-     * open. Returns whether the sun moved, and its shadows with it.
+     * open. Returns whether the light has turned far enough for its shadows to be drawn again.
      */
     update(deltaSeconds: number, keeps: number | undefined, whole = false): boolean {
         if (this.heldAt === undefined) this.second += deltaSeconds;
         const { light, rising } = hourAt(this.second);
         if (keeps !== undefined)
             this.kept += (keeps - this.kept) * (whole ? 1 : dampFactor(pace.settles, deltaSeconds));
+        // Two marks apart, so a look along a border does not send the sun to and fro.
+        this.byTheHour = this.kept > (this.byTheHour ? 0.4 : 0.6);
         this.light = hourKept(light, this.kept);
+        this.follow(deltaSeconds, this.aim(rising), whole);
         this.show(rising);
-        return this.follow(deltaSeconds, rising, whole);
+        return this.outgrewShadows();
     }
 
     private show(rising: boolean): void {
         const { sun, fill, haze, zenith, glow, stars, clears } = this.light;
         const { u_hourSun, u_hourFill, u_hourHaze, u_hourZenith, u_hourGlow, u_sunsetWay } = this.shared;
-        u_hourSun.value.set(...sun);
+        u_hourSun.value.set(...sun).multiplyScalar(this.unveiled);
         u_hourFill.value.set(...fill);
         u_hourHaze.value.set(...haze, 1 - clears);
         u_hourZenith.value.set(...zenith, stars);
         u_hourGlow.value.set(...glow);
         const side = rising ? -1 : 1;
         u_sunsetWay.value.set(this.setting.x * side, this.setting.z * side);
+        this.shared.u_sunDirection.value.copy(this.direction);
+        this.shared.u_moon.value =
+            this.body === 'moon' ? clamp(brightest(this.light) / moonlight, 0, 1) * this.unveiled : 0;
     }
 
-    /** Takes the sun towards where the hour has it, along the arc from noon down to where it sets or rises. */
-    private follow(deltaSeconds: number, rising: boolean, whole: boolean): boolean {
-        const down = clamp(1 - this.light.elevation / (Math.asin(noon.y) / radians), 0, 1);
-        const horizon = this.wanted.copy(this.setting).multiplyScalar(rising ? -1 : 1);
-        const arc = noon.angleTo(horizon);
-        this.axis.crossVectors(noon, horizon).normalize();
-        this.wanted.copy(noon).applyAxisAngle(this.axis, arc * down);
-        const left = this.direction.angleTo(this.wanted);
-        const jumps = whole || Math.max(...this.light.sun) < pace.unseen;
-        const turn = jumps ? left : Math.min(left, pace.fastest * deltaSeconds);
-        if (turn > 1e-6) {
-            this.axis.crossVectors(this.direction, this.wanted).normalize();
-            this.direction.applyAxisAngle(this.axis, turn).normalize();
+    /** Works out where the light should come from now, into `wanted`, and says from what. */
+    private aim(rising: boolean): 'sun' | 'moon' {
+        const up = skyBodyAt(this.second);
+        if (!this.byTheHour) {
+            this.wanted.copy(noon);
+            return 'sun';
         }
-        if (this.drawn.angleTo(this.direction) < pace.step) return false;
+        if (up.body === 'sun') {
+            // Along the arc from noon down to where it sets or rises, and a little on under the horizon.
+            this.horizon.copy(this.setting).multiplyScalar(rising ? -1 : 1);
+            this.axis.crossVectors(noon, this.horizon).normalize();
+            const down = noon.angleTo(this.horizon) * (1 - up.elevation / noonElevation);
+            this.wanted.copy(noon).applyAxisAngle(this.axis, down);
+            return 'sun';
+        }
+        // From one flank of where the sun went down round to it, so the moon hangs over the sea where there is one.
+        const [along, height] = [up.along * radians, moonWay.height * radians];
+        this.wanted
+            .set(this.setting.z, 0, -this.setting.x)
+            .multiplyScalar(Math.cos(along))
+            .addScaledVector(this.setting, Math.sin(along) * Math.cos(height));
+        this.wanted.y = Math.sin(along) * Math.sin(height);
+        return 'moon';
+    }
 
-        this.drawn.copy(this.direction);
-        this.shared.u_sunDirection.value.copy(this.direction);
+    /** Keeps the light with where it should come from, veiling it first where that is elsewhere altogether. */
+    private follow(deltaSeconds: number, body: 'sun' | 'moon', whole: boolean): void {
+        const isThere = whole || (body === this.body && this.direction.angleTo(this.wanted) < pace.near);
+        this.unveiled = clamp(this.unveiled + ((isThere ? 1 : -1) * deltaSeconds) / pace.veils, 0, 1);
+        if (!isThere && this.isSeen) return;
+
+        this.body = body;
+        this.direction.copy(this.wanted);
+        this.shining.copy(this.direction);
+        this.shining.y = Math.max(this.shining.y, pace.lowest);
+        this.shining.normalize();
+    }
+
+    private get isSeen(): boolean {
+        return brightest(this.light) * this.unveiled >= pace.unseen;
+    }
+
+    private outgrewShadows(): boolean {
+        const { perHeight, least, most } = shadowStep;
+        const step = clamp(perHeight * this.shining.y ** 2, least, most);
+        if (!this.isSeen || this.drawn.angleTo(this.shining) < step) return false;
+
+        this.drawn.copy(this.shining);
         return true;
     }
 }

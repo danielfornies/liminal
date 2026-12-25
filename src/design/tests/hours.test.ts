@@ -1,6 +1,8 @@
-import { dayLength, firstSecond, hourAt, hourKept, hourNames } from '../hours';
+import { dayLength, firstSecond, hourAt, hourKept, hourNames, moonWay, type SkyBody, skyBodyAt } from '../hours';
 
 const seconds = Array.from({ length: Math.floor(dayLength) }, (_, second) => second);
+
+const heightOf = (body: SkyBody): number => (body.body === 'sun' ? body.elevation : Number.NaN);
 
 describe('the hours of the dream', () => {
     test('go round without a jump, noon to noon', () => {
@@ -19,13 +21,33 @@ describe('the hours of the dream', () => {
     });
 
     test('each named hour is what it is called', () => {
-        expect(hourAt(hourNames.day).light.elevation).toBeGreaterThan(50);
-        expect(hourAt(hourNames.gold).light.elevation).toBeCloseTo(15);
-        expect(hourAt(hourNames.sunset).light.elevation).toBeLessThan(5);
+        expect(heightOf(skyBodyAt(hourNames.day))).toBeGreaterThan(35);
+        expect(heightOf(skyBodyAt(hourNames.gold))).toBeCloseTo(18);
+        expect(heightOf(skyBodyAt(hourNames.sunset))).toBeLessThan(5);
         expect(Math.max(...hourAt(hourNames.dusk).light.sun)).toBe(0);
         expect(hourAt(hourNames.night).light.stars).toBeGreaterThan(1);
+        expect(skyBodyAt(hourNames.night).body).toBe('moon');
         expect(hourAt(hourNames.dawn).rising).toBe(true);
-        expect(hourAt(hourNames.morning).light.elevation).toBeCloseTo(5);
+        expect(heightOf(skyBodyAt(hourNames.morning))).toBeCloseTo(3.5);
+    });
+
+    test('the sun never stands still nor leaps, but goes up to noon and down again', () => {
+        const byDay = seconds.filter((second) => second < hourNames.dusk - 1 || second >= hourNames.morning);
+        for (const second of byDay) {
+            const moves = heightOf(skyBodyAt(second + 1)) - heightOf(skyBodyAt(second));
+            expect(Math.abs(moves)).toBeLessThan(0.3);
+            const isClimbing = second < 170 || second >= hourNames.morning;
+            expect(isClimbing ? moves : -moves).toBeGreaterThan(0);
+        }
+    });
+
+    test('the moon and the sun change places while neither shines', () => {
+        for (const second of [moonWay.rises, moonWay.sets]) expect(hourAt(second).light.sun).toEqual([0, 0, 0]);
+    });
+
+    test('the heat of the day is gone by night', () => {
+        expect(hourAt(hourNames.day).light.heat).toBe(1);
+        expect(hourAt(hourNames.night).light.heat).toBe(0);
     });
 
     test('a place that keeps none stays at its own time, and a walk begins by day', () => {
