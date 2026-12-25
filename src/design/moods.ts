@@ -454,6 +454,7 @@ export const moodConfig = {
             'cloakroomHall',
             'mattressHall',
             'carWash',
+            'floodedDeck',
             'lowPassage',
             'slabGallery',
             'chapel',

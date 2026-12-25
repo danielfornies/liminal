@@ -105,6 +105,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     rooftopDeck: ['field', 'street', 'megablock', 'alley', 'sea'],
     bayHall: ['furnitureStore', 'megastructure', 'brutalist', 'works'],
     carWash: ['service', 'poolrooms', 'alley'],
+    floodedDeck: ['poolrooms', 'sewer', 'nightPools'],
     serviceDeck: ['service'],
     // The grand interiors and the galleries
     linenStore: ['service'],

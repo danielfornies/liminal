@@ -949,8 +949,9 @@ chamber with day falling into it (`piledBlocks`).
   (`addNightGlass`, painted in `backlitNightCity`).
 - **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
 
-**And four decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
+**And five decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
 
+- **Flooded deck**: the bottom one, three of the same car side by side under green water, their headlamps on, and no other light;
 - **Ticket hall**: a lane through six pairs of gates, every arm raised on green but for one pair, down on red.
 - **Car wash**: three gantries in a tunnel of brushes over a sheet of water, a car still in the middle one.
 - **Rooftop deck**: a birch parked in every bay, under a ceiling of glass.

@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the car park
+
+- The bottom deck is closed. It has flooded. There are three cars down there and somebody has left their lights on.
+- The pipes under the ceilings now go somewhere. Where they go into a wall they come out of it in the next room, which has surprised several rooms.
+- The orange floor has been taken up. It was from a kitchen.
+
 ## 25 December 2026, in the school
 
 Term is over. Several lessons have not been told.

@@ -245,6 +245,7 @@ export const greatSights = [
     'clawPit',
     'cloudLighthouse',
     'carTower',
+    'floodedDeck',
     'foldedStreet',
     'hologramCarp',
     'umbrellaRoof',

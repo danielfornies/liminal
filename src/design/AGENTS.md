@@ -625,8 +625,9 @@ its themes to `dressings` in `dressing.ts`, and the odds of all of them together
 
 Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
 indoor zones hang ducts, round ducts, jet fans, cable trays, sprinkler lines, bundles of pipes, conduits and loose
-wiring (`ceilingPlant.ts`, drawn by `construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds, in a stream of its own, and a
-run keeps clear of the lamps. A new zone with a ceiling to hang things from adds its entry there.
+wiring (`ceilingPlant.ts`, drawn by `construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds. A
+wing draws its services once (`servicesOf`) and runs them side by side along one line, so that they go into a wall and come
+out of it in the next room; a run keeps clear of the lamps. A new zone with a ceiling to hang things from adds its entry there.
 
 What hangs on the edge walls comes from a set for each kind of place (`hangings` in `hangings.ts`), and goes
 up in arrangements, not one piece at a time:

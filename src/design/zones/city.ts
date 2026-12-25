@@ -207,7 +207,7 @@ export const cityZones = {
                 grade: { tint: [1.04, 1, 0.9], shade: [0.84, 0.92, 1.02] },
             },
             {
-                floor: 'parkingLino',
+                floor: 'garageFloor',
                 ceiling: 'garageConcrete',
                 wallLower: 'garageTileGreen',
                 wallUpper: 'streakedConcrete',
