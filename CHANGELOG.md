@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, on the stairs
+
+- The hall of stairs was found to have no stairs. It now has too many, and some of them are for people who walk on the underside.
+- The sculpture hall has been given a sculpture. It came up through the floor.
+
 ## 25 December 2026, among the golden spires and under them
 
 - The casket is now in a casket. You are also in it.

@@ -368,6 +368,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     with stairs zigzagging down its walls; a spire well, whose walls close in overhead round a spire hung
     out of the light; and a slab stair, a hall of shattered blocks round a floating stair to a door under
     a red sign.
+  - The stair lattice (`megastructureLattice.ts`) is all stairs to nowhere: flights that end on landings in the air, and
+    over them others crossing from wall to wall with lit rails, every third with its steps on the underside.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
     their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
@@ -472,7 +474,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - The cloister walks round a mossy garth with a well, and the crypt is an undercroft of groin vaults ribbed
     over squat piers on a square grid, running on past the walls into the next crypt (`addCrossVaults`, in
     `construction/elements/vaults.ts`), without a window, lit by its candles alone. The bell tower is a spiral stair up to a bell frame.
-  - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
+  - The ruined nave stands open to the sky, its piers whole, broken or gone, one heap of fallen vault under the hole it left, among moss and ivy. The
     burnt chapel holds charred pews and fallen beams, dark but for embers all the way up its aisle.
   - **A stretch of the church has one glass** (`design/churchGlass.ts`): gold, crimson, sea blue, clear grey, starry night or
     leaf green on every wall of every room, or the sunrise and sunset of the Sagrada Família, cool on the walls the sun comes
@@ -784,7 +786,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - a white cube, now and then walled in grey, lilac, blue or ochre, with one show in it (`whiteCubeShows`): a
       series of one subject, a single piece in the middle of a bare room, or a line of pictures no bigger than a
       hand (`hangInLine`); a salon hang in silk;
-    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, holding a column in two
+    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch and one colossal piece on its axis (`standCentrepiece` in `design/artworks.ts`); a cast court of plaster, holding a column in two
       lengths or one traveller with a suitcase twelve times over (`castCourtWorks`);
     - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
     - an installation hall with nothing in it but one work that takes the whole floor (`installations`): a thicket
@@ -908,7 +910,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
-| Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
+| Megastructure | `megastructureHalls.ts` | a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
 | Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `spaFalls.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a ring of water falling from an eye in the ceiling round a dry stone (`waterCurtain`, `addFallRing`), a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 

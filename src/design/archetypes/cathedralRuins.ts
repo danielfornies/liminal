@@ -15,14 +15,14 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { rankOf } from './grandKit';
-import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
+import { axisFrame, claimAcrossWays, preferredAxis } from './recipes';
 
 /** How a pier of a ruin stands: whole, or broken off at some height, or gone to its stump of plinth. */
 type Ruin = { kind: 'whole' } | { kind: 'broken'; height: number } | { kind: 'gone' };
 
 /**
  * A ruined nave: the roof fallen and the sky showing through the vault, its arcades standing here and
- * there on whole piers and elsewhere broken off at the knee, heaps of masonry and fallen drums where the
+ * there on whole piers and elsewhere broken off at the knee, a heap of masonry and fallen drums where the
  * roof came down, moss and grass in the cracks of the floor, ivy up the piers that stand, pews left askew.
  */
 const ruinedNave: Archetype = {
@@ -72,10 +72,9 @@ const ruinedNave: Archetype = {
                 addArchRib(context, [frame.point(along, middle - half), frame.point(along, middle + half)], 14.4, {
                     material: stone,
                 });
-        for (let heap = random.integer(3, 5); heap > 0; heap--) {
-            const spot = claimFreeSpot(context, random, [1.4, 1.4], { clearance: 0.9 });
-            if (spot) addRubbleHeap(context, spot, random.range(1, 1.5));
-        }
+        // The vault lies where it fell, in one heap under the hole it left.
+        const fallen = frame.point(random.range(6.5, 9.5), middle);
+        if (claimAcrossWays(context, rectAround(fallen, 1.5))) addRubbleHeap(context, fallen, 1.7);
         rankOf(
             context,
             random.integer(2, 3),
@@ -143,8 +142,8 @@ const dropBeam = (context: ChunkContext): void => {
 };
 
 /**
- * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the floor
- * among heaps of blackened stone. It has no windows left: a rent in the burnt roof lets in one shaft of day,
+ * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the
+ * floor. It has no windows left: a rent in the burnt roof lets in one shaft of day,
  * and embers smoulder all the way up the aisle.
  */
 const burntChapel: Archetype = {
@@ -182,10 +181,6 @@ const burntChapel: Archetype = {
                     [rafter - 0.15, context.ceilingHeight - 0.5, 0.2],
                     [rafter + 0.15, context.ceilingHeight - 0.1, size - 0.2],
                 );
-        for (let heap = random.integer(2, 4); heap > 0; heap--) {
-            const spot = claimFreeSpot(context, random, [1.3, 1.3], { clearance: 0.9 });
-            if (spot) addRubbleHeap(context, spot, random.range(0.9, 1.3), 'gothicSoot');
-        }
         // The aisle still smoulders from the doors to the altar, so the ribs of the pews stand black against it.
         for (const along of [4.4, 8, 11.6]) {
             const [x, z] = frame.point(along, middle + random.range(-0.3, 0.3));

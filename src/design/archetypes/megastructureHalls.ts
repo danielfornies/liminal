@@ -2,9 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling, addBacklitPanel, letDaylightIn } from '../../construction/elements/backlit';
 import { wallFrame } from '../../construction/elements/levels';
 import { addCableAnchor, addPortalGantry, addRakingPier, pierSize } from '../../construction/elements/megaPieces';
-import { addSlab } from '../../construction/elements/organic';
 import { addPaintedDoor, doorwayOnWall } from '../../construction/elements/paintedDoors';
-import { addFlight } from '../../construction/elements/stairs';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addArmchair, addBed, addLampTable } from '../../construction/props/grandProps';
 import { addBookcase, addRockingChair, addSideTable, addTelevision } from '../../construction/props/homeProps';
@@ -15,22 +13,19 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pieceOf, placePiece } from '../artworks';
-import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalistKit';
 import { slungCable } from './megastructureFacades';
+import { stairLattice } from './megastructureLattice';
 import {
     cellWalls,
     coldBulb,
-    cornersOf,
-    guard,
     guardRim,
     hangingCables,
     highCells,
     openingRandom,
     openOntoStructure,
     overOpening,
-    railing,
 } from './megastructureParts';
 import { addBridge, addChasm } from './megastructureSpaces';
 import {
@@ -61,92 +56,6 @@ const highSlits = (context: ChunkContext, strength = 1): number =>
         top: context.ceilingHeight,
         strength,
     });
-
-/**
- * A hall of flights climbing out of the floor in every direction, each ending on a landing in the air, and
- * from many of those another flight going on, one over another, until the haze takes them.
- */
-const stairLattice: Archetype = {
-    zone: 'megastructure',
-    label: 'Stair lattice',
-    weight: 1.6,
-    build: (context) => {
-        const { size, random } = context;
-        context.raiseCeiling(random.pick([34, 40]));
-        const open = openingRandom(context).chance(0.6);
-        if (open) openOntoStructure(context, rectAround([size / 2, size / 2], 3.4));
-        const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
-        const flights = random.integer(3, 5);
-        const treads = random.pick(['megaFloor', 'megaPlate', 'concrete'] as const);
-        for (let attempt = 0, placed = 0; attempt < 16 && placed < flights; attempt++) {
-            const rise = random.range(2.4, 4);
-            const width = random.range(1.3, 2);
-            const length = Math.ceil(rise / 0.18) * 0.3;
-            const turns = randomTurns(random);
-            const heading = (turns * Math.PI) / 2;
-            const [dx, dz] = [Math.round(Math.cos(heading)), Math.round(Math.sin(heading))];
-            const total = length + 2.2;
-            const half: Vec2 = dx ? [total / 2, width / 2 + 0.2] : [width / 2 + 0.2, total / 2];
-            const center = claimFreeSpot(context, random, half, { margin: 0.6 });
-            if (!center) continue;
-
-            placed++;
-            const start: Vec2 = [center[0] - (dx * total) / 2, center[1] - (dz * total) / 2];
-            addFlight(context, {
-                start,
-                heading,
-                width,
-                from: 0,
-                to: rise,
-                material: treads,
-                sideMaterial: 'megaConcrete',
-                finish: stairLookFor(context, { salt: `lattice${placed}` }).finish,
-                support: { kind: 'solid', base: 0 },
-                left: guard,
-                right: guard,
-            });
-            const top: Vec2 = [start[0] + dx * length, start[1] + dz * length];
-            const landing: Vec2 = [top[0] + dx * 1.1, top[1] + dz * 1.1];
-            addSlab(context, cornersOf(rectAround(landing, dx ? 1.1 : width / 2, dx ? width / 2 : 1.1)), rise, {
-                material: treads,
-                sideMaterial: 'megaConcrete',
-                thickness: 0.6,
-                guard: false,
-            });
-            // From a landing a second flight goes on above, seen from below as a stair that holds nothing up.
-            const onward = heading + random.pick([Math.PI / 2, -Math.PI / 2]);
-            const [ox, oz] = [Math.round(Math.cos(onward)), Math.round(Math.sin(onward))];
-            const climb = random.range(2, 3.2);
-            const reach = Math.ceil(climb / 0.18) * 0.3 + 0.8;
-            const second = rectOf(
-                Math.min(landing[0], landing[0] + ox * reach) - 0.6,
-                Math.min(landing[1], landing[1] + oz * reach) - 0.6,
-                Math.max(landing[0], landing[0] + ox * reach) + 0.6,
-                Math.max(landing[1], landing[1] + oz * reach) + 0.6,
-            );
-            const inside = second.x0 > 0.8 && second.z0 > 0.8 && second.x1 < size - 0.8 && second.z1 < size - 0.8;
-            if (inside && random.chance(0.6) && context.placement.claim(second)) {
-                addFlight(context, {
-                    start: [landing[0] + ox * 0.6, landing[1] + oz * 0.6],
-                    heading: onward,
-                    width: width * 0.8,
-                    from: rise,
-                    to: rise + climb,
-                    material: treads,
-                    sideMaterial: 'megaConcrete',
-                    support: { kind: 'floating', thickness: 0.5 },
-                    left: railing,
-                    right: railing,
-                });
-            }
-            coldBulb(context, [landing[0], rise + 2.8, landing[1]], hungFrom);
-        }
-        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 8, hungFrom);
-        if (random.chance(0.5)) highSlits(context, 0.8);
-        leftBehind(context);
-        cellWalls(context);
-    },
-};
 
 /**
  * The inside of a cooling tower: ribs leaning in from a ring on the floor to a ring far overhead, and in the
