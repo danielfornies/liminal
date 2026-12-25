@@ -70,6 +70,61 @@ export class SeaLock {
     private isArmed = true;
     private stood = 0;
 
+    /** What each phase waits for, and what comes after it. */
+    private readonly goOn: Record<LockPhase, (visit: LockVisit) => void> = {
+        open: ({ end, openness }) => {
+            // Shut by hand from inside, or left shut on someone when the dream was last left.
+            if (openness === 0) this.begin('bolting');
+            else if (end === 'sea' && this.isArmed && this.stood > seaLockTiming.enters) {
+                this.begin('shutting');
+                this.deeds.work(false);
+            }
+        },
+        shutting: ({ openness }) => {
+            if (openness === 0) this.begin('bolting');
+        },
+        bolting: (visit) => {
+            if (this.seconds < seaLockTiming.bolts) return;
+            if (visit.end === 'land') {
+                if (this.mayGo(visit)) this.begin(visit.leads ? 'dimming' : 'releasing');
+                return;
+            }
+            this.basin.fill(seaLockConfig.height);
+            this.begin('draining');
+        },
+        draining: () => {
+            if (this.basin.level < emptied) this.begin('dripping');
+        },
+        dripping: (visit) => {
+            if (this.seconds > seaLockTiming.drips && this.mayGo(visit))
+                this.begin(visit.leads ? 'dimming' : 'filling');
+        },
+        dimming: () => {
+            if (this.seconds < seaLockTiming.dark / 2) return;
+
+            this.basin.fill(0);
+            this.deeds.cross();
+            this.begin('lighting');
+        },
+        lighting: ({ end }) => {
+            if (this.seconds > seaLockTiming.dark / 2) this.begin(end === 'sea' ? 'filling' : 'releasing');
+        },
+        filling: () => {
+            if (this.basin.level > filled) this.begin('releasing');
+        },
+        releasing: ({ openness }) => {
+            if (this.seconds < seaLockTiming.release) return;
+
+            // Its door stands shut a moment longer, until its latch has been worked.
+            this.deeds.work(true);
+            if (openness === 0) return;
+
+            // It stays open until they have gone out of it.
+            this.isArmed = false;
+            this.begin('open');
+        },
+    };
+
     constructor(private readonly deeds: LockDeeds) {}
 
     /** Whether it is about its work, and its doors answer nobody. */
@@ -112,7 +167,7 @@ export class SeaLock {
         this.stood += deltaSeconds;
         this.seconds += deltaSeconds;
         if (this.flow !== 'still') this.basin.update(deltaSeconds, this.flow, visit.body);
-        this.goOn(visit);
+        this.goOn[this.phase](visit);
     }
 
     /** Nobody is in it: it stands open for the next, from wherever it was left. */
@@ -123,62 +178,9 @@ export class SeaLock {
         this.stood = 0;
     }
 
-    private goOn({ end, openness, leads, isReady }: LockVisit): void {
-        const { enters: waits, bolts, drips, dark, release } = seaLockTiming;
-        const isShut = openness === 0;
-        const { seconds } = this;
-        const { level } = this.basin;
-        const mayGo = isReady || seconds > longestWait;
-        switch (this.phase) {
-            case 'open':
-                // Shut by hand from inside, or left shut on someone when the dream was last left.
-                if (isShut) this.begin('bolting');
-                else if (end === 'sea' && this.isArmed && this.stood > waits) {
-                    this.begin('shutting');
-                    this.deeds.work(false);
-                }
-                return;
-            case 'shutting':
-                if (isShut) this.begin('bolting');
-                return;
-            case 'bolting':
-                if (seconds < bolts) return;
-                if (end === 'land') {
-                    if (!mayGo) return;
-
-                    this.begin(leads ? 'dimming' : 'releasing');
-                    return;
-                }
-                this.basin.fill(seaLockConfig.height);
-                this.begin('draining');
-                return;
-            case 'draining':
-                if (level < emptied) this.begin('dripping');
-                return;
-            case 'dripping':
-                if (seconds > drips && mayGo) this.begin(leads ? 'dimming' : 'filling');
-                return;
-            case 'dimming':
-                if (seconds < dark / 2) return;
-                this.basin.fill(0);
-                this.deeds.cross();
-                this.begin('lighting');
-                return;
-            case 'lighting':
-                if (seconds > dark / 2) this.begin(end === 'sea' ? 'filling' : 'releasing');
-                return;
-            case 'filling':
-                if (level > filled) this.begin('releasing');
-                return;
-            case 'releasing':
-                if (seconds < release) return;
-                // Its door stands shut a moment longer, until its latch has been worked.
-                this.deeds.work(true);
-                if (isShut) return;
-                // It stays open until they have gone out of it.
-                this.isArmed = false;
-                this.begin('open');
-        }
+    /** Whether its far end is there to be let out into, or has been waited for long enough. */
+    private mayGo({ isReady }: LockVisit): boolean {
+        return isReady || this.seconds > longestWait;
     }
 
     private begin(phase: LockPhase): void {
