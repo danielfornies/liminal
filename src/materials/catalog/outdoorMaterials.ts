@@ -207,9 +207,9 @@ export const outdoorMaterials = {
     },
     /**
      * The stand behind the nearest plants: its ragged top, and its foot, too thick to see through. The foot is drawn
-     * without holes, at half the cost. It throws the shadow of the whole stand.
+     * without holes, at half the cost. It alone throws the stand's shadow.
      */
-    cornStand: { ...cornSheet, cutout: true },
+    cornStand: { ...cornSheet, cutout: true, castShadow: false },
     cornThicket: { ...cornSheet, thin: true },
     /** A field of corn seen from too far off to tell one stalk from the next. */
     cornFar: plain('#4c4627', 1),

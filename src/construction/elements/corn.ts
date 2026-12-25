@@ -4,7 +4,7 @@ import { type CornStrip, cornStandSize, cornStandSolid, cornStrips } from '../..
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import type { CornLine } from './cornOutline';
+import { type CornLine, cornGrowthAt } from './cornOutline';
 
 /**
  * A stand of corn taller than a head. Whole plants stand in two ranks along each face it shows, their leaves arching
@@ -12,24 +12,20 @@ import type { CornLine } from './cornOutline';
  * through (`cornStand`). Only the faces have plants, so a field costs what its ways are long.
  */
 
-/**
- * The metres between the plants of each rank, how far in it stands (the front one in two halves), and `within` how many
- * metres of its chunk it is drawn. Further off the haze and the painted rank stand for it.
- */
+/** The metres between the plants of each rank, and how far in it stands. */
 const ranks = [
-    { spacing: 0.62, inset: 0.08, kind: 'full', within: 14 },
-    { spacing: 0.62, inset: 0.1, kind: 'full', within: 8 },
-    { spacing: 0.34, inset: 0.36, kind: 'spare', within: 8 },
+    { spacing: 0.31, inset: 0.09, kind: 'full' },
+    { spacing: 0.46, inset: 0.36, kind: 'spare' },
 ] as const;
 
 /**
- * Corn seen across a clearing, where a long face of it stands in view at once: how many times further apart its plants
- * stand, and the most metres of its chunk they are drawn.
+ * From how many metres off their chunk the plants and the leaves lying on the ground are drawn. Further off the haze
+ * and the painted rank stand for them, and mostly there is other corn in the way.
  */
-const sparse = { spread: 1.4, within: 8 } as const;
+const plantsWithin = 8;
 
-/** From how far off the leaves lying on the ground are drawn, in metres. */
-const fallenWithin = 8;
+/** How many times further apart plants stand round a clearing, where a long face of corn is in view at once. */
+const sparseSpread = 1.4;
 
 /** How far behind a face its painted rank stands, in metres: deep in a broad stand, close where the stand is narrow. */
 const paintedInset = { broad: 0.62, narrow: 0.36 } as const;
@@ -241,6 +237,9 @@ const growPlant = (kind: PlantKind, variant: number, segments: number): BufferGe
     return growing.shape.geometry();
 };
 
+/** How tall the corn grows at `point` of the chunk, against its usual height. */
+const growthAt = ({ origin }: ChunkContext, [x, z]: Vec2): number => cornGrowthAt(origin[0] + x, origin[1] + z);
+
 type Setting = { at: Vec2; outward: Vec2; isArched: boolean };
 
 /** Sets a plant of `kind` in the ground, its leaves reaching out over the way and back the other way. */
@@ -264,7 +263,7 @@ const setPlant = (context: ChunkContext, random: SeededRandom, kind: PlantKind, 
         new Vector3(0, 1, 0),
         -Math.atan2(outward[1], outward[0]) + random.range(-0.65, 0.65) + (random.chance(0.5) ? Math.PI : 0),
     );
-    const tall = random.range(0.9, 1.14) * (isArched ? arching.taller : 1);
+    const tall = random.range(0.9, 1.14) * growthAt(context, at) * (isArched ? arching.taller : 1);
     mesh.prepared(
         'corn',
         `corn:${kind}:${variant}:${segments}`,
@@ -304,7 +303,8 @@ const dropLeaf = (context: ChunkContext, random: SeededRandom, at: Vec2): void =
 };
 
 /**
- * An upright sheet of the painted stand from `from` to `to`, `height` metres tall, without its solid foot if `topOnly`.
+ * An upright sheet of the painted stand from `from` to `to`, `height` metres tall where the
+ * corn grows to its usual height, without its solid foot if `topOnly`.
  * `start` is how many repeats of the drawing lie before it. It is lit as the ground is, whichever way it faces, so no
  * turn of it shows as a corner.
  */
@@ -320,14 +320,15 @@ const addPaintedCorn = (
 
     const [a, b] = [context.groundHeight(from) - 0.05, context.groundHeight(to) - 0.05];
     const end = start + length / cornStandSize[0];
+    const [tallA, tallB] = [height * growthAt(context, from), height * growthAt(context, to)];
     const band = (material: MaterialKey, low: number, high: number) =>
         context.mesh.quad(
             material,
             [
-                [from[0], a + height * low, from[1]],
-                [to[0], b + height * low, to[1]],
-                [to[0], b + height * high, to[1]],
-                [from[0], a + height * high, from[1]],
+                [from[0], a + tallA * low, from[1]],
+                [to[0], b + tallB * low, to[1]],
+                [to[0], b + tallB * high, to[1]],
+                [from[0], a + tallA * high, from[1]],
             ],
             [(dz / length) * 0.1, 0.995, (-dx / length) * 0.1],
             [
@@ -391,7 +392,7 @@ const backWithPaint = (context: ChunkContext, line: CornLine, isBroad: (point: V
 /**
  * The corn along the `line` where a stand meets a way: ranks of plants, the painted rank behind them, and dead leaves
  * dropped at their feet. `isBroad` says whether a point still lies within the stand, and `isArched` whether the corn
- * at a point leans out to close over the way. `isSparse` thins it (`sparse`).
+ * at a point leans out to close over the way. `isSparse` thins it (`sparseSpread`).
  */
 export const addCornFace = (
     context: ChunkContext,
@@ -407,11 +408,11 @@ export const addCornFace = (
     if (length < 0.2) return;
 
     const { mesh } = context;
-    const spread = isSparse ? sparse.spread : 1;
+    const spread = isSparse ? sparseSpread : 1;
     mesh.weighing(weightOf(length), () => {
-        for (const { spacing, inset, kind, within } of ranks) {
+        for (const { spacing, inset, kind } of ranks) {
             const count = Math.max(1, Math.round(length / (spacing * spread)));
-            mesh.within(isSparse ? Math.min(within, sparse.within) : within, () => {
+            mesh.within(plantsWithin, () => {
                 for (let index = 0; index < count; index++) {
                     const spot = walked(line, ((index + random.range(0.1, 0.9)) * length) / count);
                     const at = movedOut(spot, random.range(-0.12, 0.08) - inset);
@@ -423,7 +424,7 @@ export const addCornFace = (
         }
         backWithPaint(context, line, isBroad);
         const fallen = Math.round((length * 1.6) / spread);
-        mesh.within(fallenWithin, () => {
+        mesh.within(plantsWithin, () => {
             for (let leaf = 0; leaf < fallen; leaf++) {
                 const out = random.range(-0.3, 1) * random.range(0.2, 0.9);
                 dropLeaf(context, random, movedOut(walked(line, random.range(0, length)), out));

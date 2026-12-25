@@ -46,7 +46,7 @@ const chainsOf = (steps: readonly Step[]): Step[][] => {
 };
 
 /** Cuts the corners off a line, once. */
-const eased = (points: readonly Vec2[], isRing: boolean): Vec2[] => {
+export const eased = (points: readonly Vec2[], isRing = false): Vec2[] => {
     const last = points.length - 1;
     const cut = points.flatMap((point, index): Vec2[] => {
         if (index === last && !isRing) return [];
@@ -65,6 +65,13 @@ const strayAt = (x: number, z: number): Vec2 => [
     stray * (0.6 * Math.sin(x * 1.31 + z * 2.17) + 0.4 * Math.sin(z * 4.3 - x * 2.9)),
     stray * (0.6 * Math.sin(z * 1.47 - x * 1.93) + 0.4 * Math.sin(x * 4.7 + z * 2.3)),
 ];
+
+/**
+ * How tall the corn grows at world point `x`, `z`, against its usual height: it rises and falls over a few strides, so
+ * no stand has a level top.
+ */
+export const cornGrowthAt = (x: number, z: number): number =>
+    1.02 + 0.12 * Math.sin(x * 0.37 + z * 0.23) + 0.08 * Math.sin(z * 0.71 - x * 0.53);
 
 /** The line through `points`, walked with its stand on the right hand as seen from above. */
 export const cornLine = (points: readonly Vec2[], isRing = false): CornLine => {

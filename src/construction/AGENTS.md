@@ -526,7 +526,9 @@ once, `isSparse` sets them further apart. Much thinner than that bares the paint
 **Nothing in the corn may look like a wall.** Its colliders keep to a grid, but the plants follow lines smoothed out of it
 (`elements/cornOutline.ts`), which slant, round their corners and wander. The painted rank bends along the same lines, is
 lit the same whichever way it faces, is dark between bright leaves and ends in litter at its foot. A smooth or evenly
-coloured one shows as a curtain.
+coloured one shows as a curtain. The corn grows taller and shorter over a few strides (`cornGrowthAt`), so no stand has a
+level top. No edge between two fields is left bare, as that draws the grid of chunks: `plantCorn` plants right over it but
+for the crossings both sides agree on.
 
 ### Crags
 

@@ -183,10 +183,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
   a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on (its corn planted thinner, `isSparse`), a windpump, a
   tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
-  - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
+  - On an open side both chunks pick the same spot for the way, so it runs on unbroken. The corn closes the rest of the
+    edge (`openingsOf`), so a prop as long as the chunk needs a way round it of its own, as the airliner has (`crossings`).
   - **Between the rows** (`cornRows`): long straight lanes, all one way over the whole world and at the same places in every
     chunk, so they run on through a wing into the haze. Over about half of them the corn leans in and closes overhead.
     Nothing stands in them.
+  - **Lost in the corn** (`cornMaze`): a maze of narrow ways, most of them blind, with now and then a scarecrow at the end of
+    one. It has wings of its own (`design/quarters.ts`), so only some of the fields are mazes.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
