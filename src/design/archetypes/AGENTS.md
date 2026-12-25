@@ -1255,10 +1255,18 @@ Some rooms are surreal by design (`surreal.ts`). They come up only where the wor
 - a hotel dormitory;
 - a living room left out in the field, on the street or in the desert.
 
-More are in `surrealDreams.ts`: a room of doors, a forest of stairs going nowhere, an office where every desk
-lists the same way, a beach indoors, a heap of furniture come apart, walls closing to a point, a floor overhead with its
-furniture hanging, and a salon where everything stands
-twice.
+More are in `surrealDreams.ts`. **Each is one thing gone wrong, set out in order**, and stands alone:
+
+- **Room of doors** (hotel): twenty-five of the same empty frame in ranks. One in the middle opens on a sky.
+- **Stair forest** (concrete halls): four flights side by side, each higher than the last, and over each its reflection
+  hanging from the ceiling. The light falls between them.
+- **Listing office**: every desk leans the same way.
+- **Indoor beach** (spa): one row of loungers along the water, each under its parasol.
+- **Furniture graveyard** (furniture store): the same wardrobe in ranks like headstones, a mound of earth before each.
+- **Narrowing corridor** (hotel): walls that close to a point.
+- **Floor overhead** (hotel): a dinner laid on the ceiling, and the chandelier growing out of the floor. It is drawn the
+  right way up in a frame rolled over at ceiling height, so anything can be hung head down that way.
+- **Doubled salon** (palace): a salon laid out twice, the other way about, either side of a gilt frame with no glass.
 
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a

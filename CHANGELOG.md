@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 23:30
+
+Deep in the dream, a few rooms have been put in order. It has not helped.
+
+- There are twenty-five doors and you may go through any of them. Only one goes anywhere, and that is up.
+- We have found where the wardrobes are buried. Please keep to the lanes.
+- Dinner is served. You will have to look up.
+- The stairs have been joined by the other stairs.
+- The mirror in the salon has been taken away for cleaning. What was in it has stayed.
+- The loungers have been put out along the water, one each. There is no each.
+
 ## 25 December 2026, lower down
 
 Something has been taken out of hell.
