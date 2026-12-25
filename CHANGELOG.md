@@ -15,6 +15,7 @@ There is something on the horizon. It has been there a while. It is taller than 
 - In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
 - Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
 - Storms bring a lid. It slides over from one side, quite slowly, until all of you is under it. Then it rains.
+- Just before that, the wind stops and so do the birds. They have not gone anywhere. They are listening.
 
 ## 25 December 2026, above the clouds
 

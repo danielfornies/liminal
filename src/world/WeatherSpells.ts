@@ -11,7 +11,14 @@ type WeatherOdds = Partial<Record<WeatherState, number>>;
  * between the weather it is turning from and the one it turns into, and how far the wind's heading is
  * turned off its usual line, in radians.
  */
-export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number; front?: WeatherFront };
+export type WeatherNow = {
+    state: WeatherState;
+    traits: WeatherTraits;
+    veer: number;
+    /** How much of their song the weather leaves the birds and insects, from 0 to 1. */
+    birdsong: number;
+    front?: WeatherFront;
+};
 
 /**
  * The front a weather comes on behind: whether it is a shelf of cloud rather than a wall, how far it has come, from 0 on
@@ -61,6 +68,18 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
         strikesPerMinute: mix('strikesPerMinute'),
         strikeMeters: [lerp(strikeFrom[0], strikeTo[0], t), lerp(strikeFrom[1], strikeTo[1], t)],
     };
+};
+
+/**
+ * How hard the wind blows `turned` of the way into a storm that comes under a shelf of cloud, out of a wind of `from` into
+ * one of `to`, and how far everything has hushed: the wind drops to almost nothing, then strikes all at once.
+ */
+const underShelf = (from: number, to: number, turned: number): { wind: number; hush: number } => {
+    const { falls, leaves, strikes, hardest } = weatherConfig.fronts.hush;
+    const hush = smoothstep(falls[0], falls[1], turned);
+    const struck = smoothstep(strikes[0], strikes[1], turned);
+    const spent = smoothstep(strikes[1], 1, turned);
+    return { wind: lerp(from * lerp(1, leaves, hush), to * lerp(hardest, 1, spent), struck), hush };
 };
 
 /**
@@ -117,13 +136,17 @@ export class WeatherSpells {
         const [from, to] = [traitsOf(this.from), traitsOf(this.to)];
         const traits = blendTraits(from, to, t);
         if (isFront) for (const key of aheadOfFront) traits[key] = lerp(from[key], to[key], turned);
+        const isShelf = isFront && fronts.kinds[this.to.state] === 'shelf';
+        const { wind, hush } = isShelf ? underShelf(from.wind, to.wind, this.turned) : { wind: traits.wind, hush: 0 };
+        traits.wind = wind;
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
             traits,
             veer: lerp(this.from.veer, this.to.veer, turned),
+            birdsong: 1 - Math.max(hush, Math.min(1, traits.rain)),
             ...(isFront && {
                 front: {
-                    isShelf: fronts.kinds[this.to.state] === 'shelf',
+                    isShelf,
                     comes: Math.min(1, this.turned / here),
                     shows: smoothstep(0, 0.12, this.turned) * (1 - smoothstep(0.86, 1, this.turned)),
                     tint: to.hazeTint,

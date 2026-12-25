@@ -1567,7 +1567,12 @@ export class App {
             coversVersion: this.streamer.version,
             crowSigns: () => Array.from(this.streamer.chunks, ({ crowSigns }) => crowSigns).flat(),
         });
-        this.audio.weather({ ...heard, sheltered: this.shelter.amount, leaves: this.atmosphere.densityNear('leaves') });
+        this.audio.weather({
+            ...heard,
+            birdsong: sky.birdsong,
+            sheltered: this.shelter.amount,
+            leaves: this.atmosphere.densityNear('leaves'),
+        });
         if (heard.strike) this.hearThunder(heard.strike);
     }
 

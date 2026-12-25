@@ -547,6 +547,11 @@ export const weatherConfig = {
         kinds: frontKinds,
         turnSeconds: 85,
         here: 0.68,
+        /**
+         * The hush under a shelf of cloud, as shares of the turn: when the wind drops and how much of it is left, then when
+         * the first gust of the storm strikes and how much harder than the storm itself.
+         */
+        hush: { falls: [0.2, 0.36], leaves: 0.12, strikes: [0.53, 0.64], hardest: 1.35 },
     },
     /**
      * How thick the haze of a spell lies against its weather's own, at the least and the most: one fog hangs as a pale
