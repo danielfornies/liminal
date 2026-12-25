@@ -17,9 +17,9 @@ const moundProfile: Vec2[] = [
 
 /**
  * How a tuft spreads: `cards` of blades crossed at its middle, `width` across at their tops in metres. A
- * low tuft of two cards is a wisp of sward.
+ * low tuft of two cards is a wisp of sward. `raised` is how far over the ground it roots, as on a bank.
  */
-type TuftSpread = { cards?: number; width?: number };
+type TuftSpread = { cards?: number; width?: number; raised?: number };
 
 /**
  * A tuft of grass at `position` on the ground, `height` tall: cards crossed about its middle, three unless
@@ -31,10 +31,10 @@ export const addGrassTuft = (
     random: SeededRandom,
     position: Vec2,
     height: number,
-    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft' | 'frostTuft' | 'flowerTuft' | 'poppyTuft' | 'windGrass'>,
-    { cards = 3, width = height * random.range(0.95, 1.35) }: TuftSpread = {},
+    material: Extract<MaterialKey, `${string}Tuft` | 'windGrass'>,
+    { cards = 3, width = height * random.range(0.95, 1.35), raised = 0 }: TuftSpread = {},
 ): void => {
-    const ground = context.groundHeight(position) - rootDepth;
+    const ground = context.groundHeight(position) + raised - rootDepth;
     const start = random.range(0, Math.PI);
     for (let card = 0; card < cards; card++) {
         const angle = start + (card * Math.PI) / cards + random.range(-0.25, 0.25);

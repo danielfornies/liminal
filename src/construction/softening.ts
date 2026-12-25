@@ -4,6 +4,7 @@ import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { WallLean } from '../types/zones';
+import { borderOf } from './borderOf';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf } from './edgeFrame';
 import {
@@ -57,10 +58,10 @@ const clearOfOpenings = ({ edges }: ChunkInfo, corner: Corner, radius: number): 
 /**
  * The radii a corner may round over, largest first: the zone's, then smaller ones for when columns or
  * stairs stand close, never tighter than the ceiling cove that follows it round. Empty for a sharp
- * corner; `none` where a side is open and there is no corner at all.
+ * corner; `none` where a side is open, or has a border in place of its wall, and there is no corner at all.
  */
 const radiusChoices = (info: ChunkInfo, corner: Corner): number[] | 'none' => {
-    if (!cornerLayout[corner].sides.every((side) => wallAt(info, side))) return 'none';
+    if (!cornerLayout[corner].sides.every((side) => wallAt(info, side) && !borderOf({ info }, side))) return 'none';
 
     const { form, enclosure } = info.zone;
     const wanted = form?.cornerRadius ?? 0;

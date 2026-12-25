@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, among the flowers
+
+Somebody has been gardening, in heaven and among the graves. They have opinions.
+
+- The flowers on the hills have been sorted by colour. The poppies did not want to stand with the daisies.
+- The white walls in the meadow have gone. There are long banks of flowers instead, and you can see over them to where you are not.
+- The grass is green again. It had been the wrong green for a while and was too polite to say.
+- The cemetery has taken down its walls and put up railings. You can see further. That was not a kindness.
+- There is a ground of white stones, all alike and all facing one way. Please do not look for the one that is not.
+- Ten tombs stand in a ring with a tree on their heads. One has left its door open for some air.
+- The mausoleums have been put in a street. It is a quiet street.
+
 ## 25 December 2026, in the gardens
 
 It is nearly evening in the gardens. It has been nearly evening for some time.
@@ -27,7 +39,7 @@ There is somebody at the door. It is quite late.
 - Outside the front door is your hall.
 - If you were already asleep when we changed this, you will not have noticed. Start a new world to be woken.
 
-## 26 December 2026, 00:30
+## 25 December 2026, in the sand and the wood
 
 The sand and the wood have both been tidied. The wind did one of them.
 
@@ -54,7 +66,7 @@ The corn has been left standing. Nobody came for it.
 - The porch light is still on.
 - Fields you have already walked through may have moved a chair. It was not us.
 
-## 25 December 2026, 23:30
+## 25 December 2026, further in
 
 Deep in the dream, a few rooms have been put in order. It has not helped.
 

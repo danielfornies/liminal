@@ -452,8 +452,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     basin. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
-  sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
+  sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
+  - The hills are sown in fields of one flower each, poppies, cornflowers, daisies, lavender or buttercups, tens of
+    metres across, which meet along ragged lines (`design/flowerFields.ts`). A bed never mixes them. The trees in
+    blossom are all pink or all white over a stretch.
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
   - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
@@ -531,13 +534,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
     in skulls, its stair winding down to the galleries below.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
-  walled in old stone and yew, laid out as Victorian garden cemeteries and parish churchyards are.
-  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`); family
-    plots behind iron railings round a cross, an obelisk or an urn; an avenue of mausolea of one size in two
-    ranks, their fronts to a gravel way, one grille hanging open; an open grave shored and bearered, a runway of
-    boards to its edge and a spade in the clay.
+  bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
+  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is
+    of one age, and one thing at most stands among them: yews, dead trees or an angel.
+  - Four railed family plots of one size squared off by grass walks, the same monument in each over a whole stretch; a
+    street of mausolea of one size and stone in two ranks, their fronts to a gravel way that runs on through the next
+    rooms; an open grave shored and bearered, a runway of boards to its edge and a spade in the clay.
+  - **A ground of white stones** (`whiteStones` in `burialGrounds.ts`): plain stones all alike in ranks that run on from chunk
+    to chunk, and nothing else. Now and then one has its back to the rest and a lantern lit at it.
+  - **A circle of tombs** (`tombCircle`, a great sight): ten doors facing out under one cornice, an old tree grown out of the
+    turf on top, one door ajar on a light. The way goes round it.
   - The ways in: a lych-gate set in the churchyard wall (`boundaryWall`) with an avenue of yews, and the gate
-    chapels, two small chapels for the two faiths under one lintel over the drive (`addGateChapels`).
+    chapels, two small chapels for the two faiths under one lintel in the middle of the room, a gravel drive running
+    through between them and yews down both its sides (`addGateChapels`).
   - A ruined Cistercian abbey on its real plan: the church, an aisled nave between two broken arcades with a
     square east end of three lancets (`ruinedAbbey`), and the cloister, a garth with a lavabo ringed by an arcade
     and walked round, the church wall to the north, chapter house east, refectory south, cellarer west (`abbeyCloister`).

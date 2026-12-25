@@ -448,6 +448,8 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     cornPicture: ['downs', 'field', 'arcade'],
     waxHill: ['cathedral', 'cave', 'hell'],
     veiledProcession: ['cathedral', 'catacombs', 'field'],
+    whiteStones: ['field', 'downs', 'cathedral'],
+    tombCircle: ['forest', 'cathedral', 'catacombs'],
     doorRing: ['field', 'house', 'hotel'],
     poisedStones: ['desert', 'cave'],
     hellMouth: ['catacombs', 'cathedral', 'cave'],

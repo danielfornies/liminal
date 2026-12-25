@@ -14,7 +14,7 @@ export const heavenZones = {
         // The white walls that stand in the flowers, about twice a body's height.
         ceilingHeight: 4.2,
         wainscotHeight: 0,
-        form: { cornerRadius: 1.6, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
+        form: { cornerRadius: 1.6, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04, border: 'flowerbank' },
         materials: { floor: 'heavenLawn', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
         terrain: { amplitude: 2.8 },
         edges: { open: 0.85, wide: 0.15 },

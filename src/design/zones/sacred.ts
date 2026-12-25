@@ -175,8 +175,8 @@ export const sacredZones = {
         enclosure: 'outdoor',
         ceilingHeight: 4.2,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1.6, edgeRadius: 0.05 },
-        // An old stone wall under a clipped yew hedge, the boundary of the churchyard.
+        form: { cornerRadius: 1.6, edgeRadius: 0.05, border: 'railings' },
+        // Toward a building, an old stone wall under a clipped yew hedge.
         materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'yewHedge' },
         finishes: [
             {

@@ -9,6 +9,7 @@ import { rectAround } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
 import { askew, standsBare } from './archetypes/recipes';
+import { flowerAt } from './flowerFields';
 
 /**
  * What grows out of one kind of open ground, as odds per spot (spots stand about `coverConfig.spacing`
@@ -72,11 +73,11 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         moss: 0,
         stray: { fern: 0, tree: 0.05, kinds: { birch: 2, dead: 2, conifer: 1 } },
     },
-    // Heaven's hills: a deep sward, and flowers of every colour all through it.
+    // Heaven's hills: a deep sward, and the flower of its field all through it.
     heavenLawn: {
         grass: 0.3,
         edgeGrass: 0.4,
-        tuft: 'grassTuft',
+        tuft: 'windGrass',
         height: [0.25, 0.5],
         sward: 14,
         moss: 0,
@@ -247,7 +248,7 @@ export const coverGround = (context: ChunkContext): void => {
             const flowers = (growth.flowers?.odds ?? 0) * (0.4 + 0.9 * drift);
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));
             else if (growth.flowers && roll < moss + flowers)
-                addGrassTuft(context, random, point, random.range(...growth.flowers.height), 'flowerTuft');
+                addGrassTuft(context, random, point, random.range(...growth.flowers.height), flowerAt(context, point));
             else if (roll < moss + flowers + grass) addTussock(context, random, point, growth, drift);
             else if (soil !== own) addStray(context, random, point, growth.stray);
             addSward(context, random, point, growth, drift);

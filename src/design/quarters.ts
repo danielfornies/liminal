@@ -48,6 +48,7 @@ export const quarterConfig = {
         cemetery: [
             ['graveRows', 'familyPlots', 'openGrave', 'lychGate'],
             ['mausoleumRow', 'familyVault', 'gatehouse'],
+            ['whiteStones'],
             ['ruinedAbbey', 'abbeyCloister', 'crumblingChapel'],
         ],
         forest: [
@@ -185,6 +186,7 @@ export const greatSights = [
     'rainbowFoot',
     'veiledProcession',
     'fallenBell',
+    'tombCircle',
     'stairInTheWoods',
     'poisedStones',
     'wedgedCarriage',

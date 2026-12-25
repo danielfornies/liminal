@@ -157,6 +157,8 @@ export const moodConfig = {
         stairsToNowhere: 'eerie',
         scarecrowField: 'eerie',
         veiledProcession: 'eerie',
+        whiteStones: 'eerie',
+        tombCircle: 'eerie',
         dreamOffice: 'dreamy',
         invertedOffice: 'dreamy',
         dreamShowroom: 'dreamy',

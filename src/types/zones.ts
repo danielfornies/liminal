@@ -255,9 +255,10 @@ export type ZoneForm = {
 
 /**
  * What stands along a closed edge of open land in place of a wall, toward a neighbour under the sky: a grassy
- * bank with a drystone wall and a hedge along it, or a stand of corn (`construction/elements/landBorders.ts`).
+ * bank with a drystone wall and a hedge along it, a stand of corn, a long bank grown over with
+ * flowers, or iron railings on a low wall (`construction/elements/landBorders.ts`).
  */
-export type LandBorder = 'hedgebank' | 'corn';
+export type LandBorder = 'hedgebank' | 'corn' | 'flowerbank' | 'railings';
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {
