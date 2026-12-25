@@ -235,6 +235,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
     on a switchback stair, a landing and a steep flight to each storey.
+  - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
+    bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
+    tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
   drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
   from desert granaries and cisterns.

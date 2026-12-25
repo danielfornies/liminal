@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
+import type { ChunkInfo } from '../types/chunk';
 import { type Mood, type MoodTint, moods } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
@@ -659,6 +660,16 @@ export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: Zone
 /** The wing a chunk lies in, by its cell, and the wing's heart, in chunks. */
 export const wingCellOf = (seed: number, { x, z }: ChunkCoordinates) =>
     voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+
+/** A stream of its own for one choice, named by `salt`, that every room of a wing makes alike. */
+export const wingRandom = (
+    { worldSeed, coordinates, sameInEveryWorld }: Pick<ChunkInfo, 'worldSeed' | 'coordinates' | 'sameInEveryWorld'>,
+    salt: string,
+): SeededRandom => {
+    const seed = sameInEveryWorld ? 0 : worldSeed;
+    const { cell } = wingCellOf(seed, coordinates);
+    return new SeededRandom(hash(seed, cell.x, cell.z, salt));
+};
 
 /** The wing a chunk lies in, by its cell, and how strange the world is at the wing's heart. */
 const wingOf = (seed: number, coordinates: ChunkCoordinates) => {
