@@ -1203,7 +1203,9 @@ export class MeshBatcher {
         );
         const arc = options.arc ?? Math.PI * 2;
         const wanted = Math.max(8, Math.round((radius * 48 * arc) / (Math.PI * 2)));
-        const around = this.segments(wanted, 4);
+        // Joints as far apart as leaves a wide ring within 2 mm of a true circle.
+        const enough = Math.max(8, Math.round((50 * Math.sqrt(radius) * arc) / (Math.PI * 2)));
+        const around = this.segments(Math.min(wanted, enough), 4);
         // A thin wire needs few sides round its section: a plate's rim or a napkin ring is a millimetre or two.
         const radial = this.segments(Math.min(8, Math.max(4, Math.round(tube * 400))), 3);
         const shape = cachedShape(

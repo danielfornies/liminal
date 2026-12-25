@@ -95,10 +95,12 @@ export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale
     );
 
 /** A long bone from `from` to `to`, knuckled at both ends. */
-export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void => {
-    mesh.tube('bone', from, to, radius, 4, true);
-    for (const end of [from, to]) mesh.sphere('bone', end, radius * 1.7, 4);
-};
+export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void =>
+    mesh.weighing(176 / 3, () => {
+        mesh.tube('bone', from, to, radius, 4);
+        const knuckle = radius * 1.7;
+        for (const end of [from, to]) mesh.ellipsoid('bone', end, [knuckle, knuckle, knuckle], [0, 1, 0], 0, 4);
+    });
 
 /** `count` long bones lying across one another round `centre`, in a spill `radius` wide on the floor. */
 const scatterBones = (
