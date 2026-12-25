@@ -14,7 +14,13 @@ const petal = (
     { mesh }: ChunkContext,
     material: MaterialKey,
     heart: Vec3,
-    { angle, lift, long, wide }: { angle: number; lift: number; long: number; wide: number },
+    {
+        angle,
+        lift,
+        long,
+        wide,
+        segments,
+    }: { angle: number; lift: number; long: number; wide: number; segments: number },
 ): void => {
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
     const [out, up] = [Math.cos(lift), Math.sin(lift)];
@@ -25,7 +31,7 @@ const petal = (
         [long / 2, 0.028, wide / 2],
         [-c * up, out, -s * up],
         -angle,
-        12,
+        segments,
     );
 };
 
@@ -87,12 +93,13 @@ const poppy = (context: ChunkContext, foot: Vec3): void => {
                 lift: lift + random.range(-0.1, 0.1),
                 long: long * (ring ? 0.88 : 1),
                 wide: long * 1.05,
+                segments: 12,
             });
     mesh.ellipsoid('fairPlum', [heart[0], heart[1] + 0.32, heart[2]], [0.24, 0.34, 0.24], [0, 1, 0], 0, 10);
-    for (let hair = 0; hair < 14; hair++) {
-        const [x, z] = polar([heart[0], heart[2]], (hair / 14) * Math.PI * 2, 0.42);
+    for (let hair = 0; hair < 10; hair++) {
+        const [x, z] = polar([heart[0], heart[2]], (hair / 10) * Math.PI * 2, 0.42);
         mesh.tube('fairSoot', [heart[0], heart[1] + 0.1, heart[2]], [x, heart[1] + 0.62, z], 0.014, 3);
-        mesh.sphere('fairSoot', [x, heart[1] + 0.64, z], 0.045, 5);
+        mesh.sphere('fairSoot', [x, heart[1] + 0.64, z], 0.05, 4);
     }
 };
 
@@ -106,6 +113,7 @@ const daisy = (context: ChunkContext, foot: Vec3): void => {
             lift: random.range(-0.12, 0.2) + (each % 2) * 0.1,
             long,
             wide: 0.42,
+            segments: 7,
         });
     mesh.ellipsoid('fairYellow', [heart[0], heart[1] + 0.05, heart[2]], [0.44, 0.24, 0.44], [0, 1, 0], 0, 16);
 };
@@ -135,7 +143,7 @@ const ladybird = ({ mesh }: ChunkContext, [x, y, z]: Vec3, yaw: number): void =>
 const giantFlowers: Archetype = {
     zone: 'meadow',
     label: 'Smaller than the flowers',
-    weight: 1.7,
+    weight: 1.2,
     build: (context) => {
         const { random, size, placement, mesh } = context;
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];

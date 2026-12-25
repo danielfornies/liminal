@@ -91,6 +91,7 @@ import { greatScalesArchetypes } from './greatScales';
 import { hallRideArchetypes } from './hallRides';
 import { hangingZigguratArchetypes } from './hangingZiggurat';
 import { heavenFieldArchetypes } from './heavenFields';
+import { heavenLandformArchetypes } from './heavenLandforms';
 import { hellArchetypes } from './hell';
 import { hellCirclesArchetypes } from './hellCircles';
 import { hellMouthArchetypes } from './hellMouth';
@@ -373,6 +374,7 @@ export const archetypes = dressed({
     ...cathedralArchetypes,
     ...celestialArchetypes,
     ...heavenFieldArchetypes,
+    ...heavenLandformArchetypes,
     ...skywayArchetypes,
     ...catacombsArchetypes,
     ...cemeteryArchetypes,

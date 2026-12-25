@@ -2,12 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, in rows
+
+- The flowers have been asked to stand in rows, one colour to a row. They run over the hills like that, and so does the path.
+- One hill has been wound up. There is a bench at the end of it. By the time you sit down you will have walked past it twice.
+- There are fewer temples in the flowers. You could see five from one of them, which is not what a temple is for.
+
 ## 25 December 2026, on the way up
 
 - The fair has put in four slides. The stairs are for going back up. No mat is required, and none is provided.
 - A car has stopped halfway down the ramp of the car park with its lights on. It has right of way.
 - The office stairs run between two hills of filing cabinets. Everything is in there. One drawer has been left open, and it is yours.
 - Behind the walls, the pipes have been going upstairs all along. You may now go with them.
+
 ## 25 December 2026, heard through iron
 
 - The iron rooms on the sea bed now make the sound they were always making. It is mostly bath.

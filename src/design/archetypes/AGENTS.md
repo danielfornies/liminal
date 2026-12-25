@@ -524,10 +524,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     metres across, which meet along ragged lines (`design/flowerFields.ts`). A bed never mixes them. The trees in
     blossom are all pink or all white over a stretch.
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
-  - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
+  - The garden temple, a great sight, is a ring of white columns under a dome, open all round, the paths meeting beneath it.
   - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
     Its doorways stand in line, or each room is entered from another side. Green arrows on its whole walls point along
     them where that is the way on.
+  - In `heavenLandforms.ts`, somebody has drawn on the hills. The bulb fields are sown in ruled stripes, a colour to each,
+    which run on over the whole world, with one straight lane down a furrow; they are a quarter of their own. The spiral hill,
+    a great sight, is cut into one path that winds up to a bench. Both stand alone, so no wild flowers grow among theirs.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.

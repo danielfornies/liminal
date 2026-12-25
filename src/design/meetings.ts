@@ -317,6 +317,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     reliquary: ['cathedral', 'palace'],
     whiteArches: ['cathedral', 'celestial', 'palace', 'sea', 'japaneseGarden'],
     flowerHill: ['field', 'forest', 'sea', 'japaneseGarden'],
+    bulbFields: ['field', 'cornfield', 'downs'],
     scorchedHillside: ['hell', 'fallenSky', 'catacombs', 'sea'],
     // The far north, where it thins towards woods, rock and warmth
     winterBirches: ['forest', 'field', 'sea'],

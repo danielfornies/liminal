@@ -52,7 +52,7 @@ export const drawPaths = (context: ChunkContext, trails: readonly Trail[], hub: 
 };
 
 /** Whether a tuft may grow at `point`: on the ground, off the paths and clear of anything standing there. */
-const isOpenGround = (context: ChunkContext, point: Vec2): boolean => {
+export const isOpenGround = (context: ChunkContext, point: Vec2): boolean => {
     const rect = rectAround(point, 0.12);
     return (
         point[0] > 0.2 &&
@@ -126,7 +126,7 @@ const hubNear = (context: ChunkContext, spread: number): Vec2 => {
 const flowerHill: Archetype = {
     zone: 'meadow',
     label: 'Flowering hillside',
-    weight: 3,
+    weight: 1.8,
     build: (context) => {
         const { random } = context;
         const hub = hubNear(context, 2.5);

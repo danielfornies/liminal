@@ -289,7 +289,8 @@ export const coverGround = (context: ChunkContext): void => {
             const drift = driftAt(context, point);
             const moss = growth.moss * (1 - edge);
             const grass = (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * drift);
-            const flowers = (growth.flowers?.odds ?? 0) * (0.4 + 0.9 * drift);
+            // Ground that a room has sown itself bears nothing wild among it.
+            const flowers = context.standsAlone ? 0 : (growth.flowers?.odds ?? 0) * (0.4 + 0.9 * drift);
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));
             else if (growth.flowers && roll < moss + flowers)
                 addGrassTuft(context, random, point, random.range(...growth.flowers.height), flowerAt(context, point));
