@@ -28,6 +28,8 @@ its zone's order along its walls, and the room is dressed, has things left on it
 land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
 `coverGround` itself. A hall of statues found turned gets its crowd instead of the dressing and what follows it
 (`src/design/AGENTS.md` § Statues turned away).
+**A new room of an old zone is spread last.** A room's stairs follow its place among its zone's rooms, so one put in
+before others changes the stairs of all of them, in places already visited too.
 
 | Field | Meaning |
 | --- | --- |

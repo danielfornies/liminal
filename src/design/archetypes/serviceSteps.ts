@@ -92,7 +92,7 @@ const layThroat = (context: ChunkContext, opening: RaisedOpening, ground: Flight
  * A stair up the inside of everything the building runs on: pipes packed side by side round the flight, over it and down its
  * other side, all going the same way as whoever is on it. They are warm.
  */
-export const pipeThroat: Archetype = {
+const pipeThroat: Archetype = {
     zone: 'service',
     label: 'Pipe throat',
     weight: 0,
@@ -119,3 +119,5 @@ export const pipeThroat: Archetype = {
         context.addSight(halfway, 2, 'sombre');
     },
 };
+
+export const serviceStepArchetypes = { pipeThroat } satisfies Record<string, Archetype>;

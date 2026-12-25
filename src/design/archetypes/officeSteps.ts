@@ -50,7 +50,7 @@ const bankCabinets = (context: ChunkContext, { level }: RaisedOpening, ground: F
  * The records of somebody very thorough: a flight up to the next floor between two hills of filing cabinets, one drawer higher
  * with every rank, the same label on all of them. One has been left open.
  */
-export const cabinetSteps: Archetype = {
+const cabinetSteps: Archetype = {
     zone: 'office',
     label: 'Cabinet steps',
     weight: 0,
@@ -72,3 +72,5 @@ export const cabinetSteps: Archetype = {
         context.addSight(frame.point(middle, headDepth + run / 2), 2.5, 'sombre');
     },
 };
+
+export const officeStepArchetypes = { cabinetSteps } satisfies Record<string, Archetype>;

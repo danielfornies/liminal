@@ -119,6 +119,7 @@ import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { officeRingArchetypes } from './officeRings';
+import { officeStepArchetypes } from './officeSteps';
 import { openCabinArchetypes } from './openCabins';
 import { openHouseArchetypes } from './openHouse';
 import { organWalkArchetypes } from './organWalk';
@@ -126,6 +127,7 @@ import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
+import { parkingRampArchetypes } from './parkingRamp';
 import { parkingSetArchetypes } from './parkingSets';
 import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
@@ -147,6 +149,7 @@ import { seafrontArchetypes } from './seafrontRooms';
 import { seaLockArchetypes } from './seaLocks';
 import { seaRoomArchetypes } from './seaRooms';
 import { serviceArchetypes } from './service';
+import { serviceStepArchetypes } from './serviceSteps';
 import { sewerArchetypes } from './sewer';
 import { skyAnchorArchetypes } from './skyAnchor';
 import { skySwingsArchetypes } from './skySwings';
@@ -374,7 +377,6 @@ export const archetypes = dressed({
     ...cathedralArchetypes,
     ...celestialArchetypes,
     ...heavenFieldArchetypes,
-    ...heavenLandformArchetypes,
     ...skywayArchetypes,
     ...catacombsArchetypes,
     ...cemeteryArchetypes,
@@ -403,6 +405,11 @@ export const archetypes = dressed({
     ...seaRoomArchetypes,
     ...seafrontArchetypes,
     ...seaLockArchetypes,
+    // A new room of an old zone goes last, so that the rooms before it keep the stairs they have (`stairSeatOf`).
+    ...officeStepArchetypes,
+    ...parkingRampArchetypes,
+    ...serviceStepArchetypes,
+    ...heavenLandformArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

@@ -27,7 +27,6 @@ import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import { carIdeaOf, parkCar } from './cityRecipes';
-import { carRamp } from './parkingRamp';
 import { alongRoomWall, backWallOf, freeInRoom, halfMetres, roomShape, roomSides } from './planRecipes';
 import {
     type AxisFrame,
@@ -537,7 +536,6 @@ const motorcycleBays: Archetype = {
 };
 
 export const parkingArchetypes = {
-    carRamp,
     parkingDeck,
     liftLobby,
     helixRamp,

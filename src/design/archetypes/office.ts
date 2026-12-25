@@ -45,7 +45,6 @@ import {
     strayThings,
     swivelled,
 } from './officeKit';
-import { cabinetSteps } from './officeSteps';
 import { stairwellVoid } from './officeWell';
 import { dressCore, freeInRoom, lightPlan, lowerCorridors, placeHall } from './planRecipes';
 import {
@@ -479,7 +478,6 @@ const archiveBasement: Archetype = {
 };
 
 export const officeArchetypes = {
-    cabinetSteps,
     ...officeHallArchetypes,
     ...officeFloorArchetypes,
     openPlan,

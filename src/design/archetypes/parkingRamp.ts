@@ -35,7 +35,7 @@ const stopCar = (context: ChunkContext, { level }: RaisedOpening, ground: Flight
 };
 
 /** The ramp to the next deck, as steep as they are allowed to be, and one car that has stopped on it facing down. */
-export const carRamp: Archetype = {
+const carRamp: Archetype = {
     zone: 'parking',
     label: 'Car ramp',
     weight: 0,
@@ -72,3 +72,5 @@ export const carRamp: Archetype = {
         context.addSight(frame.point(middle, headDepth + run / 2), 2.5, 'sombre');
     },
 };
+
+export const parkingRampArchetypes = { carRamp } satisfies Record<string, Archetype>;
