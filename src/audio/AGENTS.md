@@ -95,6 +95,7 @@ dragging (`dragging.ts`).
 - **The goat** screams only from rooms away, a scream slowed until it is nobody's, with the halls round it. Close by it never
   does: there is its breath, a muttering under it and a pressure in the ears. Each hoof lands with a low thump, told by the
   gait (`hoovesFallen` in `rendering/goatGait.ts`), or by the metres walked while it is still far off (`world/Stalker.ts`).
+  All of it is heard only by a player in hell: a step out of there, and even a scream still sounding dies away.
   With distance its sounds grow quieter, duller and more echoing (`away` in `beastVoice.ts`), the scream least dull of all.
 - **A wreck** is a worn engine that labours and catches, with something under it that has a throat, and breath drawn
   through a machine once it is close. Everything in it is a recording slowed until it is nobody's (`voices` in `beastVoice.ts`):

@@ -230,6 +230,8 @@ const hum = (context: AudioContext, hertz: number, into: AudioNode): OscillatorN
 export class BeastVoice {
     private readonly voice: Voice;
     private sounding?: Sounding;
+    /** The level of its last scream. */
+    private screaming?: GainNode;
 
     constructor(
         kind: Beast,
@@ -338,8 +340,15 @@ export class BeastVoice {
         const { sinks, dullest } = shared.scream;
         const out = this.from(bearing, far, dullest);
         const all = gain(context, 1);
+        this.screaming = all;
         out(all, 1);
         for (const layer of screams.layers) this.utter(layer.id, layer, all, level, sinks);
+    }
+
+    /** Lets its last scream die away, if it still sounds. */
+    hushScream(): void {
+        this.screaming?.gain.setTargetAtTime(0, this.context.currentTime, shared.dies / 4);
+        this.screaming = undefined;
     }
 
     /** It leaps: its cry in the player's face, cut off dead after `seconds`. */

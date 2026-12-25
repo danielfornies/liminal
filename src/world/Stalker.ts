@@ -23,11 +23,13 @@ export type StalkerHooks = {
     findUnseen: (from: Vec3, chunk: ChunkCoordinates) => Pick<WayFinder, 'advance'>;
     /** Stands it at the start of `way`, to come along it; false where it cannot be there yet. */
     comeAlong: (way: Vec3[]) => boolean;
-    /** How far off it is out in the world, and where, once it is. */
+    /** How far off the goat itself is out in the world, and where, once it is; never another beast that hunts. */
     out: () => { distance: number; at: Vec2 } | undefined;
     /** A hoof coming down, `distance` metres of way off. */
     tread: (at: Vec2, distance: number, weight: number) => void;
     scream: (at: Vec2, distance: number) => void;
+    /** Lets a scream still sounding die away. */
+    hush: () => void;
 };
 
 /** What it needs to know each frame. */
@@ -82,6 +84,7 @@ export class Stalker {
     private untilScream = 0;
     private step = 0;
     private strayedFor = 0;
+    private wasHunting = false;
 
     /** @param isTrial For trying it out: soon, and from near by. */
     constructor(
@@ -101,11 +104,13 @@ export class Stalker {
     }
 
     update({ deltaSeconds, feet, isHunting }: StalkerState): void {
+        if (this.wasHunting && !isHunting) this.hooks.hush();
+        this.wasHunting = isHunting;
         if (deltaSeconds <= 0) return;
 
         const out = this.hooks.out();
         if (out) {
-            this.cry(deltaSeconds, out.at, out.distance);
+            if (isHunting) this.cry(deltaSeconds, out.at, out.distance);
             return;
         }
         if (!isHunting) {

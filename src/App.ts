@@ -700,7 +700,7 @@ export class App {
             statues: this.standingBeasts,
             growl: (from) => {
                 if (!isHeard()) return;
-                if (!from) {
+                if (!from || !this.hears(from.kind)) {
                     this.audio.growl(undefined);
                     return;
                 }
@@ -760,9 +760,10 @@ export class App {
                     );
                 },
                 comeAlong: (way) => this.beastHunt.comeAlong(stone, way),
-                out: () => this.beastHunt.now,
+                out: () => this.beastHunt.nowOf('goat'),
                 tread: (at, distance, weight) => this.hearTread('goat', at, distance, weight),
                 scream: (at, distance) => this.audio.scream(this.heardOff(at, distance), farness(distance)),
+                hush: () => this.audio.hushScream(),
             },
             isTrial,
         );
@@ -797,11 +798,23 @@ export class App {
 
     /** A foot of a beast of `kind` coming down at `at`, `distance` metres off by the way it comes. */
     private hearTread(kind: Beast, at: Vec2, distance: number, weight: number): void {
-        this.audio.tread(kind, this.heardOff(at, distance), weight, farness(distance));
+        if (this.hears(kind)) this.audio.tread(kind, this.heardOff(at, distance), weight, farness(distance));
+    }
+
+    /**
+     * Whether a beast of `kind` can be heard from where the player is: the goat only in hell, the others from outside
+     * their places too.
+     */
+    private hears(kind: Beast): boolean {
+        const { x, z } = this.player.position;
+        return !beasts[kind].isFromAfar || this.huntsAt([x, z], kind);
     }
 
     /** The shut door right before a beast of `kind` at `at` going `towards` somewhere, for it to break down. */
     private doorBefore(kind: Beast, [x, , z]: Vec3, towards: Vec3): HeldDoor | undefined {
+        // Nor does the goat beat on the door out of hell once they have shut it behind them.
+        if (!this.hears(kind)) return undefined;
+
         const [dx, dz] = [towards[0] - x, towards[2] - z];
         const door = this.streamer
             .around([x, z])

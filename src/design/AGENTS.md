@@ -1107,7 +1107,8 @@ a room far off some time after the player comes into hell, and always knows wher
   they get away down one too. It goes down before the mouth and rises only once all of it is out. It squares up to the
   mouth, folds round the corner at its waist and keeps to the middle (`world/crawling.ts`). There it lunges low instead of
   leaping.
-- **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
+- **It gives up only where they leave hell**, and nothing of it is heard anywhere else (`hears` in `App.ts`). Once
+  it has caught them it rests a while, and sets out again from far off.
 
 **A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
 move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
