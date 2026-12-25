@@ -73,6 +73,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Say what keeps the weather out.** `context.addRefuge(rect, height, door)` marks the inside of a small shelter in the
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
+- **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
+  further off (`world/nearby.ts`). Stand something behind them that carries their look on, and let them throw no shadow.
 - **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it
   (`rendering/weather/CrowFlight.ts`).
 - **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
@@ -514,8 +516,17 @@ undercut at the foot and overhanging or stepping back as they rise (`addRockMass
 Open land of a zone with `form.border` has no walls toward a neighbour under the sky (`borderOf`,
 `elements/landBorders.ts`); toward a building it keeps its wall. A `hedgebank` is a grassy bank with a
 drystone wall and a hedge, low enough to look over. `corn` is a stand of corn. Both stop a body as a wall does,
-and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) is two ranks of cards along each face
-it shows, a dark heart and tassels over it, so a whole field costs less than a tree.
+and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
+plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
+way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set
+turned, leant and scaled. They show only from near by (`mesh.within`), since the haze and the painted rank stand for them
+further off, and draw from a stream of their own (`cornStream`). Round a clearing, where a long face stands in view at
+once, `isSparse` sets them further apart. Much thinner than that bares the painted rank.
+
+**Nothing in the corn may look like a wall.** Its colliders keep to a grid, but the plants follow lines smoothed out of it
+(`elements/cornOutline.ts`), which slant, round their corners and wander. The painted rank bends along the same lines, is
+lit the same whichever way it faces, is dark between bright leaves and ends in litter at its foot. A smooth or evenly
+coloured one shows as a curtain.
 
 ### Crags
 

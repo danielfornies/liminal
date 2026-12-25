@@ -36,6 +36,7 @@ export const quarterConfig = {
             ['orchard', 'treeHouse', 'playGarden'],
         ],
         cornfield: [
+            ['cornRows'],
             ['cornWays', 'scarecrowField'],
             ['cornWays', 'combineSwath', 'windPumpClearing', 'titheBarn', 'porchLight'],
         ],

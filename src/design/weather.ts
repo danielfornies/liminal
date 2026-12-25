@@ -313,9 +313,9 @@ export const weatherConfig = {
             rain: 0.5,
         },
         cornfield: {
-            clear: 5,
-            overcast: 2,
-            fog: 1.5,
+            clear: 3,
+            overcast: 3,
+            fog: 3,
             gale: 1,
             distantStorm: 1.5,
             drizzle: 0.5,

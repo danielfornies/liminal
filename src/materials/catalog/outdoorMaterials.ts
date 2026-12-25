@@ -1,5 +1,6 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
+import { cornLeafTexture, cornStandSize, cornStandTexture } from '../textures/cornTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -7,7 +8,6 @@ import {
     adobeTexture,
     birchBarkTexture,
     clippedHedgeTexture,
-    cornStalkTexture,
     frondTexture,
     furrowTexture,
     grassTuftTexture,
@@ -42,6 +42,9 @@ const downsMeters: Vec2 = [2.5, 2.5];
 const downsSurface = () =>
     photoGroundTexture({ seed: 8240, color: hex('#4f8c14'), meters: downsMeters, ground: 'grass' });
 
+/** Corn at the end of its year: still green at the head, straw lower down, brown where it is dead. */
+const cornTones = { green: hex('#56642f'), turning: hex('#87803f'), dry: hex('#b39a68'), dead: hex('#6e5638') };
+
 const textures = {
     downsTurf: recipe(downsSurface),
     downsPath: laidAt([2, 2], (meters) =>
@@ -51,7 +54,11 @@ const textures = {
         photoGroundTexture({ seed: 8245, color: hex('#2c5f3c'), meters, ground: 'gravel', contrast: 0.7 }),
     ),
     windGrass: recipe(() => grassTuftTexture({ seed: 8241, color: hex('#3a7010'), tip: hex('#5c9819'), foot: 1 })),
-    cornStalk: recipe(() => cornStalkTexture({ seed: 8242, color: hex('#6b7a26'), tip: hex('#e6c25a') })),
+    corn: recipe(() => cornLeafTexture({ seed: 8242, tones: cornTones })),
+    cornStand: recipe(() => cornStandTexture({ seed: 8246, tones: cornTones })),
+    cornEarth: laidAt([3, 3], (meters) =>
+        photoGroundTexture({ seed: 8247, color: hex('#4b463c'), meters, ground: 'soil', roughness: 0.96 }),
+    ),
     sand: recipe(sandSurface),
     grass: recipe(grassSurface),
     gravel: laidAt([2, 2], (meters) =>
@@ -144,6 +151,14 @@ const forestFloor = {
     patches: { cover: 0.12, meters: 0.8, amount: 0.65, color: '#263317', roughness: -0.08 },
 } satisfies StandardSpec;
 
+const cornSheet = {
+    kind: 'standard',
+    textures: textures.cornStand,
+    repeatMeters: [...cornStandSize],
+    sway: 0.12,
+    litFromAbove: true,
+} satisfies StandardSpec;
+
 const leafCard = {
     kind: 'standard',
     repeatMeters: [1, 1],
@@ -181,18 +196,29 @@ export const outdoorMaterials = {
         wave: 0.3,
         castShadow: false,
     },
-    /** Stalks of corn over head height, their leaves and cobs, and the dark heart of a stand behind them. */
-    cornStalk: {
+    /** The leaves, stalks and tassels of corn over head height. */
+    corn: {
         kind: 'standard',
-        textures: textures.cornStalk,
+        textures: textures.corn,
         repeatMeters: [1, 1],
-        cutout: true,
-        wave: 0.14,
+        thin: true,
+        sway: 0.16,
         castShadow: false,
     },
-    cornShade: plain('#26280f', 0.95),
+    /**
+     * The stand behind the nearest plants: its ragged top, and its foot, too thick to see through. The foot is drawn
+     * without holes, at half the cost. It throws the shadow of the whole stand.
+     */
+    cornStand: { ...cornSheet, cutout: true },
+    cornThicket: { ...cornSheet, thin: true },
     /** A field of corn seen from too far off to tell one stalk from the next. */
-    cornFar: plain('#8a7c2c', 0.95),
+    cornFar: plain('#4c4627', 1),
+    /** The earth between the rows, trodden and crumbled. */
+    cornEarth: {
+        kind: 'standard',
+        ...textures.cornEarth,
+        footstep: 'grass',
+    },
     combineRed: plain('#a63a22', 0.55),
     sunYellow: plain('#d8a824', 0.55),
     grass,

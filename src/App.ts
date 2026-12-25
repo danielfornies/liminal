@@ -134,6 +134,7 @@ import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
+import { showNearby } from './world/nearby';
 import { Obstacles } from './world/Obstacles';
 import {
     type AimedSeat,
@@ -1440,6 +1441,7 @@ export class App {
             openness,
         );
         if (showIndoors(chunks, position, openness)) this.indoorsShown++;
+        showNearby(this.streamer.chunks, position);
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 

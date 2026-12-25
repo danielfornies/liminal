@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { distanceToPath } from '../../construction/elements/caveHollow';
-import { addCornCard, addCornCards } from '../../construction/elements/corn';
+import { addCornFace, addCornTop, cornStream } from '../../construction/elements/corn';
+import { cornLines } from '../../construction/elements/cornOutline';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -70,43 +71,6 @@ const rectsOf = (count: number, filled: (i: number, j: number) => boolean): Rect
     return rects;
 };
 
-/** Calls `run` with each unbroken stretch of the `count` places where `shows` holds. */
-const eachRun = (count: number, shows: (k: number) => boolean, run: (start: number, end: number) => void): void => {
-    for (let k = 0; k < count; k++) {
-        if (!shows(k)) continue;
-
-        const start = k;
-        while (k + 1 < count && shows(k + 1)) k++;
-        run(start, k + 1);
-    }
-};
-
-/** Cards along every side a stand of corn shows, run by run. */
-const drawCornFaces = (context: ChunkContext, count: number, stands: (i: number, j: number) => boolean): void => {
-    const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < count && j < count;
-    const sidesShown: Vec2[] = [
-        [0, -1],
-        [0, 1],
-        [-1, 0],
-        [1, 0],
-    ];
-    for (const out of sidesShown) {
-        const [ox, oz] = out;
-        const alongX = oz !== 0;
-        for (let line = 0; line < count; line++) {
-            const shows = (k: number): boolean => {
-                const [i, j] = alongX ? [k, line] : [line, k];
-                return inside(i, j) && stands(i, j) && inside(i + ox, j + oz) && !stands(i + ox, j + oz);
-            };
-            const across = (line + (ox + oz > 0 ? 1 : 0)) * cell;
-            eachRun(count, shows, (start, end) => {
-                const [a, b] = [start * cell, end * cell];
-                addCornCards(context, alongX ? [a, across] : [across, a], alongX ? [b, across] : [across, b], out);
-            });
-        }
-    }
-};
-
 /** Whether a point of a corn field is left open: a way, a clearing, a swath. */
 export type Open = (point: Vec2) => boolean;
 
@@ -145,53 +109,61 @@ const cropCircle = (context: ChunkContext): Open => {
 
 /**
  * Fills the chunk with corn over head height but for what `opens` leave open, the ways from every opening and
- * whatever the great crop circles press flat. The corn stops a body and hides what lies round the next bend.
+ * whatever the great crop circles press flat. The corn stops a body and hides what lies round the next bend. Where
+ * `isArched` says so, it leans out from both sides to close over the way. `isSparse` thins it (`addCornFace`).
  */
-export const plantCorn = (context: ChunkContext, opens: readonly Open[], half = 1.05): void => {
-    const { size, random } = context;
+export const plantCorn = (
+    context: ChunkContext,
+    opens: readonly Open[],
+    { isArched, circles = true, isSparse }: { isArched?: Open; circles?: boolean; isSparse?: boolean } = {},
+): void => {
+    const { size } = context;
     const count = Math.round(size / cell);
     const gates = gatesOf(context);
-    const all = [...opens, cropCircle(context), ...gates.map(({ at }) => around(at, 1.5))];
-    // Room left for the stand along a bordered side, which the shell raises itself.
+    const all = [...opens, ...(circles ? [cropCircle(context)] : []), ...gates.map(({ at }) => around(at, 1.5))];
+    // Along a bordered side the shell raises the stand's collider itself. What stands there is drawn with the rest.
     const margin = 1;
-    const bordered = (x: number, z: number) =>
-        (context.bordered('w') && x < margin) ||
-        (context.bordered('n') && z < margin) ||
-        (context.bordered('e') && x > size - margin) ||
-        (context.bordered('s') && z > size - margin);
-    const stands: boolean[] = [];
+    const spans = sides.flatMap((side) => {
+        const span = context.bordered(side) ? openSpanOf(context.info.edges[side].shape) : undefined;
+        return context.bordered(side) ? [{ side, span }] : [];
+    });
+    const borders = ([x, z]: Vec2) =>
+        spans.filter(({ side }) => ({ w: x, n: z, e: size - x, s: size - z })[side] < margin);
+    const isShut = (point: Vec2) =>
+        borders(point).some(({ side, span }) => {
+            const place = side === 'n' || side === 's' ? point[0] : point[1];
+            return !span || place < span[0] || place > span[1];
+        });
+    const planted: boolean[] = [];
+    const drawn: boolean[] = [];
     for (let j = 0; j < count; j++)
         for (let i = 0; i < count; i++) {
             const point: Vec2 = [(i + 0.5) * cell, (j + 0.5) * cell];
-            stands.push(
-                !bordered(...point) && !all.some((open) => open(point)) && context.isClear(rectAround(point, cell / 2)),
-            );
+            const isField = !borders(point).length;
+            const stands = isField && !all.some((open) => open(point)) && context.isClear(rectAround(point, cell / 2));
+            planted.push(stands);
+            drawn.push(stands || isShut(point));
         }
-    const at = (i: number, j: number) => stands[j * count + i];
-    for (const rect of rectsOf(count, at)) {
+    for (const rect of rectsOf(count, (i, j) => planted[j * count + i])) {
         context.addBoxCollider(rect);
         context.placement.reserve(rect);
     }
-    const deep = (i: number, j: number) =>
-        at(i, j) &&
-        [-1, 0, 1].every((dj) =>
-            [-1, 0, 1].every((di) => {
-                const [a, b] = [i + di, j + dj];
-                return a < 0 || b < 0 || a >= count || b >= count || at(a, b);
-            }),
-        );
-    for (const { x0, z0, x1, z1 } of rectsOf(count, deep))
-        context.mesh.box('cornShade', [x0, 0, z0], [x1, 1.75, z1], ['bottom']);
-    drawCornFaces(context, count, at);
-    // Tassels ragged over the tops.
-    const spacing = 1.35;
+    for (const { side } of spans) context.builtOver.add(side);
+    const at = (i: number, j: number) => drawn[j * count + i];
+    const isStood = ([x, z]: Vec2) => {
+        const [i, j] = [x, z].map((value) => Math.min(count - 1, Math.max(0, Math.floor(value / cell))));
+        return at(i, j);
+    };
+    const random = cornStream(context, 'field');
+    for (const line of cornLines({ count, cell, origin: context.origin }, at))
+        addCornFace(context, random, line, { isBroad: isStood, isArched, isSparse });
+    const spacing = 3.1;
     for (let x = 0.6; x < size - 0.4; x += spacing)
         for (let z = 0.6; z < size - 0.4; z += spacing) {
             const spot: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-            if (!at(Math.floor(spot[0] / cell), Math.floor(spot[1] / cell))) continue;
-
-            const angle = random.range(0, Math.PI);
-            const [dx, dz] = [Math.cos(angle) * 0.55, Math.sin(angle) * 0.55];
-            addCornCard(context, [spot[0] - dx, spot[1] - dz], [spot[0] + dx, spot[1] + dz], random.range(2.4, 3.05));
+            const isDeep = [-1, 0, 1].every((dx) =>
+                [-1, 0, 1].every((dz) => isStood([spot[0] + dx * 1.2, spot[1] + dz * 1.2])),
+            );
+            if (isDeep) addCornTop(context, random, spot);
         }
 };

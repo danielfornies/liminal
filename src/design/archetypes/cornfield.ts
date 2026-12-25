@@ -9,12 +9,13 @@ import { addHayBales, addScarecrow, addWheelbarrow } from '../../construction/pr
 import { addRockingChair } from '../../construction/props/homeProps';
 import { addLoneDoorframe, addLotChair } from '../../construction/props/outdoorProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
-import { along, around, plantCorn, waysTo } from './countryKit';
+import { along, around, gatesOf, plantCorn, waysTo } from './countryKit';
 import { anyWay, askew, axisFrame, footprintOf, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 /**
@@ -42,7 +43,7 @@ const cornWays: Archetype = {
         // Blind turnings off the ways, each ending in a little trodden room with something left in it.
         const dens: Vec2[] = [0, 1, 2].map(() => [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)]);
         for (const den of dens) ways.push([hub, [(hub[0] + den[0]) / 2 + random.range(-2, 2), den[1]], den]);
-        plantCorn(context, [along(ways, 0.9), around(hub, 1.7), ...dens.map((den) => around(den, 1.5))], 0.9);
+        plantCorn(context, [along(ways, 0.9), around(hub, 1.7), ...dens.map((den) => around(den, 1.5))]);
         const leavings = [
             (at: Vec2) => addLotChair(context, anyWay(random, at)),
             (at: Vec2) => addScarecrow(context, anyWay(random, at)),
@@ -55,13 +56,47 @@ const cornWays: Archetype = {
     },
 };
 
+/** Where the lanes between the rows run across a chunk, so that they run on into the next, and half their width. */
+const lanes = { places: [4.4, 12.4], half: 1 } as const;
+
+/**
+ * Corn sown in rows, and long straight lanes between them that run on from chunk to chunk into the haze, all one way over
+ * the whole world. Over some the corn has closed. The only turnings are the odd gap through to the next lane.
+ */
+const cornRows: Archetype = {
+    zone: 'cornfield',
+    label: 'Between the rows',
+    weight: 2.2,
+    holdsOddities: false,
+    build: (context) => {
+        const { size, random, info, origin } = context;
+        const isAlongX = hash(info.worldSeed, 'corn rows') % 2 === 0;
+        const spot = (run: number, across: number): Vec2 => (isAlongX ? [run, across] : [across, run]);
+        const nearestLane = (across: number) => (across < size / 2 ? lanes.places[0] : lanes.places[1]);
+        const ways: Vec2[][] = lanes.places.map((place) => [spot(0, place), spot(size, place)]);
+        const gap = random.range(3, size - 3);
+        ways.push([spot(gap, lanes.places[0]), spot(gap + random.range(-1, 1), lanes.places[1])]);
+        for (const { at } of gatesOf(context)) {
+            const [run, across] = isAlongX ? at : [at[1], at[0]];
+            // In at the end of the rows, a step or two along before it slips into a lane; from the side, straight in.
+            const inside = Math.min(size - 1.6, Math.max(1.6, run));
+            ways.push([at, spot(inside, across), spot(inside, nearestLane(across))]);
+        }
+        const isArched = ([x, z]: Vec2) => {
+            const across = isAlongX ? origin[1] + z : origin[0] + x;
+            return hashUnit(info.worldSeed, 'corn closes over', Math.floor(across / (size / 2))) < 0.55;
+        };
+        plantCorn(context, [along(ways, lanes.half)], { isArched, circles: false });
+    },
+};
+
 /** A ring of scarecrows in a trodden round, every one of them turned in to where a chair stands. */
 const scarecrowField: Archetype = {
     zone: 'cornfield',
     label: 'Gathering of scarecrows',
     weight: 1.6,
     build: (context) => {
-        const { size, random } = context;
+        const { size, random, mesh } = context;
         const hub = middleOf(size, random, 0.8);
         plantCorn(context, [around(hub, 5.6), along(waysTo(context, hub), 1)]);
         context.placement.reserve(rectAround(hub, 1));
@@ -73,11 +108,10 @@ const scarecrowField: Archetype = {
             const position: Vec2 = [hub[0] + Math.cos(angle) * reach, hub[1] + Math.sin(angle) * reach];
             if (!context.placement.claim(rectAround(position, 0.45), { borderMargin: 0.3 })) continue;
 
-            addScarecrow(context, {
-                position,
-                turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]),
-                pose: askew(random, 0.15, 0.06),
-            });
+            const turns = turnsToward([hub[0] - position[0], hub[1] - position[1]]);
+            const pose = askew(random, 0.15, 0.06);
+            // So many together, with corn all round them, are drawn no finer than they need be.
+            mesh.withoutRefinement(() => addScarecrow(context, { position, turns, pose }));
         }
         context.addSight(hub, 2, 'sombre');
     },
@@ -130,12 +164,16 @@ const porchLight: Archetype = {
             centre[0] + facing[1] * side * 4.2,
             centre[1] - facing[0] * side * 4.2,
         ]);
-        plantCorn(context, [
-            around(centre, 4.8),
-            around(yard, 3),
-            ...behind.map((spot) => around(spot, 1.6)),
-            along(waysTo(context, yard), 1),
-        ]);
+        plantCorn(
+            context,
+            [
+                around(centre, 4.8),
+                around(yard, 3),
+                ...behind.map((spot) => around(spot, 1.6)),
+                along(waysTo(context, yard), 1),
+            ],
+            { isSparse: true },
+        );
         context.placement.reserve(footprint);
         addFarmHouse(context, placement);
         const chair: Vec2 = [
@@ -385,6 +423,7 @@ const titheBarn: Archetype = {
 
 export const cornfieldArchetypes = {
     cornWays,
+    cornRows,
     scarecrowField,
     combineSwath,
     porchLight,

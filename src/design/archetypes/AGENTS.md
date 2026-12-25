@@ -178,11 +178,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Now and then another path, off over the hills.
   - One great tree by itself, very rarely (`loneTree`).
   - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No art, beasts, furniture or flowers.
-- **Corn fields** (`cornfield.ts`, family `land`): corn over head height is the wall. `plantCorn`
+- **Corn fields** (`cornfield.ts`, family `land`): corn at the end of its year, over head height, is the wall, under a dim
+  grey-green dusk that is often fog. `plantCorn`
   (`countryKit.ts`) fills the chunk but for the ways from every opening (`waysTo`) and each room's clearings:
-  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
+  a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on (its corn planted thinner, `isSparse`), a windpump, a
   tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
   - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
+  - **Between the rows** (`cornRows`): long straight lanes, all one way over the whole world and at the same places in every
+    chunk, so they run on through a wing into the haze. Over about half of them the corn leans in and closes overhead.
+    Nothing stands in them.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one

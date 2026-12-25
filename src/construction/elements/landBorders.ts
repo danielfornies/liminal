@@ -1,3 +1,5 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { borderOf } from '../borderOf';
@@ -5,7 +7,8 @@ import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, wallSegments } from '../walls';
-import { addCornCards, addCornCore } from './corn';
+import { addCornBack, addCornFace, cornStream } from './corn';
+import { cornLine } from './cornOutline';
 
 /** How thick a border is at its foot, from the chunk's edge, and how high its collider keeps a body in. */
 const reach = { hedgebank: 0.9, corn: 1.1 } as const;
@@ -89,16 +92,16 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
         context.mesh.withoutHolding(() => {
             if (border === 'hedgebank') drawHedgeBank(context, side, [from, to]);
             else {
-                const inner = wallFacePoint(side, (from + to) / 2, 0, 1);
-                const outer = wallFacePoint(side, (from + to) / 2, 0, 0);
-                addCornCore(context, rect);
-                addCornCards(
-                    context,
-                    [ax, az],
-                    side === 'n' || side === 's' ? [bx, az] : [ax, bz],
-                    [inner[0] - outer[0], inner[2] - outer[2]],
-                    depth - 0.15,
-                );
+                const isLengthwise = side === 'n' || side === 's';
+                addCornBack(context, [ax, az], isLengthwise ? [bx, az] : [ax, bz]);
+                // A field draws the stand along its edges with the rest of its corn.
+                if (context.builtOver.has(side)) return;
+
+                const [inX, , inZ] = wallFacePoint(side, from, 0, depth - 0.15);
+                const face: [Vec2, Vec2] = [[inX, inZ], isLengthwise ? [bx, inZ] : [inX, bz]];
+                // Walked with the stand on the right hand, so that its plants face the room.
+                if (side === 'n' || side === 'e') face.reverse();
+                addCornFace(context, cornStream(context, `border ${side} ${from}`), cornLine(face));
             }
         });
     }
@@ -109,7 +112,6 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
     const corn = borderOf(owner, side) === 'corn';
     // The rest of a corn field, seen over its edge: a level top of tassels.
     if (corn && side === 'n') mesh.level('cornFar', { x0: 0, z0: 0, x1: owner.size, z1: owner.size }, 2.2);
-    const height = corn ? 2.4 : 1.2;
     for (const [from, to] of stretches(owner, side)) {
         const corner = (along: number, up: number) => wallFacePoint(side, along, up, 0.4);
         const [nx, , nz] = wallFacePoint(side, 0, 0, 1);
@@ -118,15 +120,28 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
             const [x, , z] = corner(along, 0);
             return owner.groundHeight([x, z]);
         };
-        mesh.quad(
-            corn ? 'cornShade' : 'clippedHedge',
-            [
-                corner(from, ground(from) - 0.3),
-                corner(to, ground(to) - 0.3),
-                corner(to, ground(to) + height),
-                corner(from, ground(from) + height),
-            ],
-            [nx - ox, 0, nz - oz],
-        );
+        const band = (material: MaterialKey, low: number, high: number) =>
+            mesh.quad(
+                material,
+                [
+                    corner(from, ground(from) + low),
+                    corner(to, ground(to) + low),
+                    corner(to, ground(to) + high),
+                    corner(from, ground(from) + high),
+                ],
+                [nx - ox, 0, nz - oz],
+                corn
+                    ? [
+                          [from / cornStandSize[0], low / cornStandSize[1]],
+                          [to / cornStandSize[0], low / cornStandSize[1]],
+                          [to / cornStandSize[0], high / cornStandSize[1]],
+                          [from / cornStandSize[0], high / cornStandSize[1]],
+                      ]
+                    : undefined,
+            );
+        if (corn) {
+            band('cornThicket', 0, cornStandSolid);
+            band('cornStand', cornStandSolid, cornStandSize[1] - 0.01);
+        } else band('clippedHedge', -0.3, 1.2);
     }
 };
