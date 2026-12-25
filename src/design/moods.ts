@@ -314,6 +314,7 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'columbarium',
             'labyrinthFloor',
             'kiteMeadow',
             'hangingZiggurat',
@@ -409,6 +410,7 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'columbarium',
             'breakRoom',
             'meetingPods',
             'conference',
@@ -458,6 +460,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'standingDead',
             'boneTree',
             'lateSupper',
             'greatFanShaft',

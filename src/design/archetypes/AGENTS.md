@@ -557,11 +557,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     sealed with a slab, some open on bones. Cubicula, square chambers of three metres, open off them with no
     door, arcosolia round their walls (`addArcosolium`) or a tomb along one. A branch ends in a cubiculum or
     a bricked-up niche. A maze of galleries is the same with the walls brushing both shoulders.
-  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A hall of effigies holds
-    stone coffins in rows under groin vaults on squat piers, one lid pushed ajar, and mourners in stone at the
-    walls.
-  - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
-    in skulls, its stair winding down to the galleries below.
+  - **There is always a light to make for.** A stretch of galleries keeps one lamp burning where they meet, or one by each tomb
+    (`addVaultLamp`); every hall is lit from one place, and candles on ledges only help.
+  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A well of bones is a shaft walled
+    in skulls, the same chandelier let down into its mouth so the light comes up out of the floor, its stair winding
+    down to the galleries below. A flooded crypt lies under black
+    water but for a deck along the walls, two rows of piers in it and candles adrift.
+  - A hall of effigies holds stone coffins in ranks under groin vaults on squat piers, everybody carved lying as that stretch
+    buried people (`drawRecumbent`: praying, hands crossed, or under a sheet), one lid pushed aside and a light in it.
+  - Two halls have their walls full of people (`catacombWalls.ts`). The tower of the dead goes up 25 m, niche over niche, a small
+    lamp in every fourth, its floor bare but for a ladder to a niche made up as a bed. In the corridor of the dead they stand in
+    two rows of stalls in robes, heads bowed; one stall is empty, and one of them is looking up.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
   bounded by iron railings on a low wall (`form.border`) that let the next graves show through, laid out as Victorian garden cemeteries and parish churchyards are.
   - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`). A stretch of them is
