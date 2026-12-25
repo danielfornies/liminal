@@ -41,12 +41,12 @@ import {
     addMass,
     adverts,
     bandRect,
+    binsPutOut,
     bladeSigns,
     canyonElevations,
     type Elevation,
     foodStall,
     holoColors,
-    litter,
     overhead,
     scatterSigns,
     services,
@@ -83,7 +83,7 @@ const neonCanyon: Archetype = {
         adverts(context, elevations, random.integer(1, 3));
         services(context, elevations);
         foodStall(context, elevations);
-        for (let item = 0; item < random.integer(2, 4); item++) litter(context, random.pick(elevations), 1.8);
+        binsPutOut(context, elevations, 0.6);
         wetStreet(context, random.integer(1, 3), random.integer(5, 8));
         overhead(context, frame, random.chance(0.7) ? 1 : 2);
     },
@@ -272,7 +272,7 @@ export const blockPlaza: Archetype = {
         plazaCentre(context);
         plazaFixtures(context);
         if (random.chance(0.4)) foodStall(context, elevations);
-        for (let item = 0; item < 2; item++) litter(context, random.pick(elevations), 1.8);
+        binsPutOut(context, elevations, 0.6);
         wetStreet(context, 1, random.integer(6, 9));
         overhead(context, axisFrame(random.chance(0.5) ? 'x' : 'z'), random.chance(0.5) ? 1 : 0);
     },

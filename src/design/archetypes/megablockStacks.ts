@@ -13,12 +13,12 @@ import {
     airBridge,
     alongOfRect,
     bandRect,
+    binsPutOut,
     bladeSigns,
     type Elevation,
     faceOfRect,
     foodStall,
     layDecks,
-    litter,
     neonLine,
     oppositeSide,
     plainWindows,
@@ -249,13 +249,11 @@ const stackedStreet: Archetype = {
         scatterSigns(context, [...low, ...ends], random.integer(5, 8), [2.8, 15]);
         bladeSigns(context, high, random.integer(3, 6));
         adverts(context, [...high, ...ends], random.integer(1, 3));
-        services(context, [...low.filter(({ base: foot }) => !foot), ...ends]);
+        const atStreet = low.filter(({ base: foot }) => !foot);
+        services(context, [...atStreet, ...ends]);
         highBridges(context, base, random.integer(2, 3));
-        foodStall(
-            context,
-            low.filter(({ base: foot }) => !foot),
-        );
-        for (let item = 0; item < 3; item++) litter(context, random.pick(low), 0.95);
+        foodStall(context, atStreet);
+        binsPutOut(context, atStreet, 0.6);
         wetStreet(context, 1, random.integer(4, 7));
     },
 };

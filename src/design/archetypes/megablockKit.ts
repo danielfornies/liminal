@@ -3,13 +3,7 @@ import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
 import { addSlab } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
-import {
-    addCrateStack,
-    addDumpster,
-    addTrashBags,
-    addWheelieBin,
-    neonColors,
-} from '../../construction/props/cityProps';
+import { addWheelieBin, neonColors } from '../../construction/props/cityProps';
 import { addBanner, addChaser, addRoundel, addWallMotif, drawAdvertArt } from '../../construction/props/neonSigns';
 import { addShopRow, shopRowHeight } from '../../construction/props/shopFronts';
 import {
@@ -29,12 +23,12 @@ import {
     type HoloColor,
 } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import { cornersOf, guardRim, outsideOf, railing } from './megastructureParts';
-import { type AxisFrame, fixtureState, isSolidAt, mouthAcross, randomTurns, turnsToward } from './recipes';
+import { type AxisFrame, fixtureState, isSolidAt, mouthAcross, turnsToward, twinsIn } from './recipes';
 
 /** The shared pieces of the neon rain's rooms: its blocks, their windows and signs, and the walkways between them. */
 
@@ -192,14 +186,24 @@ export const adverts = (context: ChunkContext, elevations: Elevation[], count: n
     }
 };
 
-/** Air-conditioning boxes, pipes and drains stuck up the elevations. */
+/** Metres from one air conditioner of a stack to the next: a storey of the flats behind. */
+const unitPitch = 3.1;
+
+/**
+ * Air conditioners in stacks up the elevations, one to a storey, straight over one another, and pipes and drains
+ * beside them.
+ */
 export const services = (context: ChunkContext, elevations: Elevation[]): void => {
     const { random } = context;
-    for (let unit = 0; unit < random.integer(3, 7); unit++) {
+    for (let stack = 0; stack < 2; stack++) {
         const elevation = random.pick(elevations);
         const along = random.range(elevation.along[0] + 0.8, elevation.along[1] - 0.8);
-        if (isBacked(context, elevation.face, along, 0.8))
-            addAirConditioner(context, elevation.face, along, random.range(4, Math.min(20, elevation.height - 2)));
+        if (!isBacked(context, elevation.face, along, 0.8)) continue;
+
+        const units = Math.min(stack ? 2 : 4, Math.floor((Math.min(20, elevation.height - 2) - 4.4) / unitPitch) + 1);
+        const alike = twinsIn(context);
+        for (let unit = 0; unit < units; unit++)
+            alike(() => addAirConditioner(context, elevation.face, along, 4.4 + unit * unitPitch));
     }
     for (let riser = 0; riser < 2; riser++) {
         const elevation = random.pick(elevations);
@@ -209,19 +213,34 @@ export const services = (context: ChunkContext, elevations: Elevation[]): void =
     }
 };
 
-/** Something left on the wet paving, `reach` metres off `face`, unless that spot is taken. */
-export const litter = (context: ChunkContext, elevation: Elevation, reach: number): void => {
-    const { random } = context;
-    const along = random.range(elevation.along[0] + 0.8, elevation.along[1] - 0.8);
-    const [x, , z] = wallFacePoint(elevation.face.side, along, 0, elevation.face.depth + reach);
-    if (!isBacked(context, elevation.face, along, 1.2) || !context.placement.claim(rectAround([x, z], 0.8))) return;
+/** How many bins stand in a row, and how far apart. */
+const binRow = { count: 5, pitch: 0.74 };
 
-    const placement = { position: [x, z] as Vec2, turns: randomTurns(random), pose: { yaw: random.range(-0.4, 0.4) } };
-    const kind = random.weighted({ bin: 3, bags: 3, crates: 2, skip: 1 });
-    if (kind === 'bin') addWheelieBin(context, placement);
-    else if (kind === 'bags') addTrashBags(context, placement);
-    else if (kind === 'crates') addCrateStack(context, placement);
-    else addDumpster(context, placement);
+/** A row of bins put out for collection, `reach` metres off one of the elevations, every one of them the same. */
+export const binsPutOut = (context: ChunkContext, elevations: Elevation[], reach: number): void => {
+    const { random, placement } = context;
+    const half = (binRow.count * binRow.pitch) / 2;
+    for (let attempt = 0; attempt < 8; attempt++) {
+        const { face, along } = random.pick(elevations);
+        if (along[1] - along[0] < half * 2 + 1.2) continue;
+
+        const middle = random.range(along[0] + half + 0.6, along[1] - half - 0.6);
+        const spotOf = (bin: number): Vec2 => {
+            const at = middle + (bin - (binRow.count - 1) / 2) * binRow.pitch;
+            const [x, , z] = wallFacePoint(face.side, at, 0, face.depth + reach);
+            return [x, z];
+        };
+        const spots = Array.from({ length: binRow.count }, (_, bin) => spotOf(bin));
+        const [first, last] = [spots[0], spots[spots.length - 1]];
+        const ground = expandRect(rectOf(first[0], first[1], last[0], last[1]), 0.4);
+        if (!isBacked(context, face, middle, half) || !placement.claim(ground)) continue;
+
+        const [nx, , nz] = wallFaceNormal(face.side);
+        const alike = twinsIn(context);
+        for (const position of spots)
+            alike(() => addWheelieBin(context, { position, turns: turnsToward([nx, nz]) }, { standing: true }));
+        return;
+    }
 };
 
 /** A food stall with its back to one of the elevations, if a free stretch of paving turns up. */

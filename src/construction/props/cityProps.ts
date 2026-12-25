@@ -636,9 +636,9 @@ const drawBinMoulding = (mesh: MeshBatcher, body: MaterialKey): void => {
 
 /**
  * A wheelie bin on two wheels, facing +z: lid shut or flung open, or lying on its side with its litter
- * about it.
+ * about it. A bin put out `standing` is never found on its side.
  */
-export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): void =>
+export const addWheelieBin = (context: ChunkContext, placement: PropPlacement, { standing = false } = {}): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const body = random.pick([
@@ -650,7 +650,7 @@ export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): 
             'plasticBeige',
         ] as const);
         const lidPaint = random.chance(0.6) ? body : random.pick(['darkPaint', 'plasticYellow', 'paintGreen'] as const);
-        const state = random.weighted({ shut: 4, open: 2, fallen: 1, ajar: 1.5 });
+        const state = random.weighted({ shut: 4, open: 2, fallen: standing ? 0 : 1, ajar: 1.5 });
         const tag = random.weighted({ none: 4, number: 2, sticker: 1 });
         const draw = () => {
             mesh.extrudeSide(

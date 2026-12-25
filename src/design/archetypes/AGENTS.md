@@ -222,6 +222,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
+  - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
+    the only rubbish is one row of bins, all alike, put out for collection (`binsPutOut`).
   - Blocks built against an open edge leave the way over it free where `mouthAcross` puts it, as the sweeps do, so
     the streets of two chunks meet. A room that covers an edge wall with blocks names it in `context.builtOver`, and no front is
     drawn behind them.
