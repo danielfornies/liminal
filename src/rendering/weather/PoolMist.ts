@@ -62,7 +62,7 @@ export const wispsOver = (pools: SteamingPool[]): Wisp[] => {
  * draw for every pool near.
  */
 export class PoolMist {
-    private readonly mesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
+    readonly mesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
     private placed = '';
 
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {

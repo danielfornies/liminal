@@ -93,7 +93,8 @@ export class CoverMap {
 
     /**
      * Draws the map round the eye when rain or sand is near and the map is out of date: `covers` are the chunks' groups, and
-     * `version` changes whenever they do.
+     * `version` changes whenever they do. The first is drawn whatever the weather, behind the title, since its shaders
+     * would otherwise freeze the frame the first drop falls in.
      */
     update(
         renderer: WebGPURenderer,
@@ -103,7 +104,8 @@ export class CoverMap {
         covers: Iterable<Object3D>,
         version: number,
     ): void {
-        if (!needed) return;
+        if (!needed && this.center) return;
+
         const moved = !this.center || Math.hypot(eye.x - this.center[0], eye.z - this.center[1]) > coverConfig.recenter;
         if (!moved && version === this.drawnVersion) return;
 

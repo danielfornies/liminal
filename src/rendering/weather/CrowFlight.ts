@@ -129,7 +129,7 @@ const drawOf = (salt: number): Node<'float'> => crowOf().mul(0.61803).add(salt).
  * they hang in the air without a wingbeat, for nothing near the player is alive.
  */
 export class CrowFlight {
-    private readonly mesh: InstancedMesh;
+    readonly mesh: InstancedMesh;
     private readonly center = uniform(new Vector3(0, -1000, 0));
     private readonly gathered = uniform(0);
     /** How long they have flown by their own time, and how fast it runs now. */

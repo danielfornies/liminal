@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera, Scene } from 'three';
+import type { Mesh, Object3D, PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor, lerp } from '../../shared/math';
@@ -127,6 +127,11 @@ export class WeatherRig {
         this.cover = new CoverMap(shared, coverLayers);
         this.splashes = new RainSplashes(scene, shared, layer, particleShare);
         this.thunderheads = new Thunderheads(renderer, shared, noise);
+    }
+
+    /** All that comes and goes with the weather, hidden most of the time. */
+    get meshes(): Mesh[] {
+        return [...this.air.meshes, this.splashes.mesh, this.mist.mesh, this.crows.mesh];
     }
 
     update(world: WeatherWorld): WeatherHeard {

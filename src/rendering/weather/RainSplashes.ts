@@ -111,7 +111,7 @@ const crown = (
  * the world, in a square kept round the eye, so walking never drags them along.
  */
 export class RainSplashes {
-    private readonly mesh: Mesh;
+    readonly mesh: Mesh;
     /** The eye, round which the square of landing spots is kept. */
     private readonly center = uniform(new Vector3());
     /** Radians of view one pixel spans: no droplet is drawn smaller than that, or it would shimmer. */

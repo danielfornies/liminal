@@ -70,6 +70,8 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
   are compiled, a piece at a time between frames, before a streamed chunk joins the scene;
 - loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene;
+- what comes and goes with the weather is hidden then, so it is compiled apart (`WeatherRig.meshes`), and the cover map is
+  drawn once behind the title. The first rain froze WebGL for half a second without either;
 - three.js compiles one scene at a time, so warmings take turns, and between its steps it leaves its own
   target bound: each frame starts by binding the screen again.
 
