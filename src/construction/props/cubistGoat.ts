@@ -1,20 +1,20 @@
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
-import type { MeshBatcher } from '../MeshBatcher';
 import { type BarEnd, bar } from './dreamer/frames';
-import { dot, meshStones, movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
+import { dot, movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
 import { cross, lerp3, minus, plus, times, unit } from './figures';
 import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis, yAxis, zAxis } from './jointed';
 
 /**
  * The goat of hell, cut from black stone in slabs and splinters: starved to its ribs, its face split down the middle
- * and slipped, one horn curled round on itself and the other snapped, its forelegs a joint too long. It stands on its
- * hind legs among the damned, and goes on all fours.
+ * and slipped, one horn curled round on itself and the other snapped, its forelegs a joint too long. It goes on
+ * all fours, and rears up on its hind legs once it is near.
  *
- * Every piece of it is cut about its own joint and hung from the joints of a {@link GoatHold}, so the statue and the
- * goat that comes after the player (`props/huntingGoat.ts`) are the same stones.
+ * Every piece of it is cut about its own joint and hung from the joints of a {@link GoatHold}, which
+ * `rendering/goatGait.ts` moves. It comes after the player (`props/huntingGoat.ts`) and stands nowhere as a statue, so
+ * that nothing gives it away.
  */
 
 const sides = [0, 1] as const;
@@ -713,113 +713,4 @@ export const goatStance = (hold: GoatHold): Map<GoatPiece, PieceStance> => {
         ];
     });
     return new Map([['hips', hips], ['chest', chest], ['neck', neck], ['head', skull], ['jaw', jaw], ...arms, ...legs]);
-};
-
-/** The ways a goat of hell stands: among the damned on its hind legs, clawing at the air, or down on all fours. */
-export const goatPoses = ['looming', 'clawing', 'stalking'] as const;
-export type GoatPose = (typeof goatPoses)[number];
-
-export const goatHolds: Record<GoatPose, GoatHold> = {
-    looming: {
-        hips: [0, 1.02, -0.06],
-        lean: { hips: 0.08, chest: 0.42, neck: 0.62 },
-        roll: 0.07,
-        head: { pitch: 0.3, yaw: 0.05, roll: -0.16 },
-        gape: 0.22,
-        claws: [
-            [-0.42, 0.52, 0.34],
-            [0.36, 0.6, 0.2],
-        ],
-        upper: [
-            [-0.55, -0.8, -0.1],
-            [0.5, -0.85, -0.22],
-        ],
-        pointing: [
-            [0.1, -1, 0.25],
-            [-0.1, -1, 0.12],
-        ],
-        hooves: [
-            [-0.17, 0, 0.1],
-            [0.16, 0, -0.12],
-        ],
-        folded: [0, 0],
-        splay: 1,
-    },
-    clawing: {
-        hips: [0, 1.04, -0.1],
-        lean: { hips: 0, chest: 0.22, neck: 0.3 },
-        roll: -0.1,
-        head: { pitch: 0.1, yaw: 0, roll: 0.22 },
-        gape: 0.62,
-        claws: [
-            [-0.4, 1.66, 0.74],
-            [0.36, 1.18, 0.78],
-        ],
-        upper: [
-            [-0.85, 0.12, 0.5],
-            [0.75, -0.5, 0.45],
-        ],
-        pointing: [
-            [0.35, 0.1, 0.9],
-            [-0.3, -0.1, 0.9],
-        ],
-        hooves: [
-            [-0.18, 0, 0.16],
-            [0.17, 0, -0.16],
-        ],
-        folded: [0, 0],
-        splay: 1,
-    },
-    stalking: {
-        hips: [0, 0.925, -0.52],
-        lean: { hips: 1.5, chest: 1.72, neck: 1.45 },
-        roll: 0.1,
-        head: { pitch: 0.2, yaw: 0.06, roll: -0.2 },
-        gape: 0.25,
-        claws: [
-            [-0.4, 0, 0.56],
-            [0.36, 0, 0.1],
-        ],
-        upper: [
-            [-0.85, 0.34, 0],
-            [0.8, 0.36, -0.3],
-        ],
-        pointing: [
-            [0.05, -1, 0.14],
-            [-0.05, -1, 0.05],
-        ],
-        hooves: [
-            [-0.18, 0, -0.62],
-            [0.18, 0, -0.3],
-        ],
-        folded: [0, 0],
-        splay: 1,
-    },
-};
-
-/** How high the horn of one that has reared up stands, at most. */
-export const goatHeight = 2.65;
-
-/** A stone as it is once the piece it belongs to stands so. */
-const stood = (stone: Stone, { at, turn }: PieceStance): Stone => ({
-    ...stone,
-    planes: stone.planes.map(({ facing, reach }) => {
-        const { x, y, z } = new Vector3(...facing).applyQuaternion(turn);
-        const turned: Vec3 = [x, y, z];
-        return { facing: turned, reach: reach + dot(turned, at) };
-    }),
-});
-
-/** A goat of hell, its hooves at the origin, facing +z. */
-export const drawCutGoat = (mesh: MeshBatcher, pose: GoatPose): void => {
-    for (const stuff of ['stone', 'teeth', 'eyes'] as const)
-        mesh.faceted(goatStuffs[stuff], `cutGoat:${pose}:${stuff}`, () => {
-            const stance = goatStance(goatHolds[pose]);
-            return meshStones(
-                goatCuts().flatMap((cut) => {
-                    const standing = stance.get(cut.piece);
-                    return cut.stuff === stuff && standing ? cut.stones.map((stone) => stood(stone, standing)) : [];
-                }),
-            );
-        });
 };

@@ -516,8 +516,6 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     railed (`hews` in `carvings`, `levels.ts`; `construction/elements/hewn.ts`).
   - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
     sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
-    In the larger rooms a goat may stand reared up among them, all planes and claws, one horn snapped (`goat` in a
-    room's `Dressing`), and it may wake once passed (`design/AGENTS.md` § The beasts that hunt).
   - A hall of cages hung in ranks at one height, fires burning beneath them; a hall with a ring of hearths nobody tends. In
     both the hearths are the light, and the fires at the mouths only glow (`dimMouths`); a great iron
     gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;

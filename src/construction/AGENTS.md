@@ -578,7 +578,7 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 - Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
   material and a `surface` just below the floor) whose lip is a rim of rock that no one steps over, broken
   only where a bridge meets it. Its fires little and great, chains, cages, bones, thorns, cracks and rills of
-  lava, statues of the damned and of the goat (`addCutGoat`) are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  lava, and statues of the damned are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
   `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
   The molten (`drawMoltenFigure`) are the `melting` style from the thighs up, in `hellMolten`, a black skin split by fire.
 
@@ -785,9 +785,8 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
 - **The wolf** (`props/huntingWolf.ts`) is the standing wolf of `cubistBeasts.ts` cut at its joints, so a change to that
   wolf changes this one too.
 - **The goat** (`props/cubistGoat.ts`) is cut piece by piece from the start. A `GoatHold` says where its trunk, head,
-  claws and hooves are held, and `goatStance` bends the limbs to reach them. The statue's `goatPoses` and the holds of
-  its gait are both such holds, so one shape serves the statue and the hunt.
-  Its statues never wake, and are drawn with the rest of their chunk.
+  claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
+  `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
 - **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
   (`wreckPatches`), so the one that gets up looks the same as the one that lay there.
 

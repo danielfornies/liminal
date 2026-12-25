@@ -2,12 +2,10 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import type { Cave, CaveSpace, RockSpot } from '../../construction/elements/caveHollow';
 import { addPathGuard, addSlab, type GuardOptions } from '../../construction/elements/organic';
 import { addFissure, discKeepout, type Keepout, ragged, rectKeepout } from '../../construction/elements/rock';
-import { goatHeight } from '../../construction/props/cubistGoat';
 import { figureHeightOf } from '../../construction/props/figures';
 import {
     addBonePile,
     addChain,
-    addCutGoat,
     addDamnedFigure,
     addFirePit,
     addHangingCage,
@@ -89,8 +87,6 @@ type Dressing = {
     figures?: number;
     /** The damned standing free on the floor, in black stone. */
     damned?: number;
-    /** The odds that a goat stands reared up among them. */
-    goat?: number;
     bones?: number;
     /** Clusters of thorns raking out of the rock overhead. */
     thorns?: number;
@@ -199,22 +195,6 @@ export const dressRock = (
     let lights = litFires;
     for (const trail of random.shuffle([...trails]).slice(0, dressing.fires ?? 0))
         lights -= lineWithFires(context, cave, trail, lights);
-    if (random.chance(dressing.goat ?? 0)) goatIn(context, cave);
-};
-
-/** A goat of hell reared up somewhere in the open, turned towards the middle of the room, where the roof clears its horn. */
-const goatIn = (context: ChunkContext, cave: Cave): void => {
-    const { random, placement, size } = context;
-    const pose = random.pick(['looming', 'looming', 'clawing'] as const);
-    for (let attempt = 0; attempt < 24; attempt++) {
-        const at = anywhere(context, 2.5);
-        const top = cave.roofAt(at);
-        if (top === undefined || top < goatHeight + 0.3 || !placement.claim(rectAround(at, 0.75))) continue;
-
-        const yaw = Math.atan2(size / 2 - at[0], size / 2 - at[1]) + random.range(-0.6, 0.6);
-        addCutGoat(context, { position: at, turns: 0, pose: { yaw } }, pose);
-        return;
-    }
 };
 
 /**
@@ -554,7 +534,6 @@ const lavaLake: Archetype = {
             ...clearings(kept, 3),
         ]);
         dressRock(context, cave, trails, {
-            goat: 0.3,
             spires: [random.integer(2, 4), random.integer(10, 16)],
             stones: random.integer(6, 10),
             seams: random.integer(1, 3),
@@ -693,7 +672,6 @@ const lavaFall: Archetype = {
         const cave = carve(context, chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }));
         pourLava(context, cave, roof) || pourLava(context, cave, roof, 0.7) || pourLava(context, cave, roof, 0.5);
         dressRock(context, cave, trails, {
-            goat: 0.35,
             spires: [random.integer(2, 4), random.integer(8, 12)],
             stones: random.integer(6, 10),
             seams: 1,
@@ -734,7 +712,6 @@ const cageHall: Archetype = {
         }
         hangChains(context, cave, random.integer(5, 9));
         dressRock(context, cave, trails, {
-            goat: 0.5,
             stones: random.integer(6, 10),
             scratches: random.integer(2, 4),
             dimMouths: true,
@@ -768,7 +745,6 @@ const firePits: Archetype = {
         }
         hangChains(context, cave, random.integer(1, 3));
         dressRock(context, cave, trails, {
-            goat: 0.5,
             spires: [random.integer(3, 6), random.integer(10, 16)],
             stones: random.integer(6, 10),
             damned: random.integer(1, 2),
@@ -811,7 +787,6 @@ const ironGate: Archetype = {
             }
         }
         dressRock(context, cave, trails, {
-            goat: 0.5,
             stones: random.integer(6, 10),
             scratches: random.integer(3, 5),
             figures: random.integer(2, 4),
@@ -933,7 +908,6 @@ const infernoHall: Archetype = {
                     seams: random.integer(2, 4),
                     figures: random.integer(2, 3),
                     damned: random.integer(1, 2),
-                    goat: 0.8,
                     thorns: random.integer(3, 6),
                     cracks: random.integer(6, 9),
                     bones: random.integer(1, 3),

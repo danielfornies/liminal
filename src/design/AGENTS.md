@@ -997,7 +997,7 @@ It sets out straight for them or for the way they walked past it, and follows th
 the kinds of place it hunts in, enters water or comes within `fromRefuge` metres of a cabin. Held up by any of these, or by something it
 cannot get round, for `patience` seconds, it turns to stone where it stands.
 
-**The goat** wakes from no statue. The goats that stand in hell are only stone, and warn of what walks there. It sets out from
+**The goat** wakes from no statue. No goat stands in hell as a statue, for that would give away what walks there. It sets out from
 a room far off some time after the player comes into hell, and always knows where they are (`stalkConfig`):
 
 - **Far off it is only heard**, its hooves and now and then a scream. `world/Stalker.ts` walks it from room to room over the
