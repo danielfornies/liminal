@@ -42,7 +42,7 @@ test('opens a plaza from end to end, and leaves other zones their own edges', ()
 });
 
 test('builds a plaza on one floor, all four quarters of it, in the middle of the neon rain', () => {
-    const seed = 7;
+    const seed = 4;
     const around = ({ x, z }: ChunkCoordinates) =>
         Array.from({ length: 49 }, (_, index) => ({ x: x + (index % 7) - 3, z: z + Math.floor(index / 7) - 3 }));
     const layout = new WorldLayout(seed, emptySave());
