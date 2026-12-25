@@ -1,3 +1,4 @@
+import type { BeastCry } from '../design/huntingBeasts';
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import { typedEntries } from '../shared/objects';
@@ -405,9 +406,9 @@ export class AudioEngine {
         beatWalls.frequency.setTargetAtTime(cutoff * (cutoffHertz / cutoff) ** presence, now, 0.6);
     }
 
-    /** Plays the things sounding within earshot (see `RecordedSounds`). */
-    emitters(heard: readonly HeardEmitter[]): void {
-        this.recorded?.hear(heard);
+    /** Plays the things sounding within earshot (see `RecordedSounds`), their machines `seconds` into their turning. */
+    emitters(heard: readonly HeardEmitter[], seconds: number): void {
+        this.recorded?.hear(heard, seconds);
     }
 
     /**
@@ -535,6 +536,11 @@ export class AudioEngine {
     /** What a beast that hunts drags after it, scraping over the ground at `at`, `far` off as in `tread`. */
     scrape(kind: Beast, at: Heard, far: number): void {
         this.beasts?.[kind].scrape(at, far);
+    }
+
+    /** What a beast cries at a turn of its hunt, at `at`, `far` off as in `tread`. */
+    cry(kind: Beast, cry: BeastCry, at: Heard, far: number): void {
+        this.beasts?.[kind].cry(cry, at, far);
     }
 
     /** The goat screaming, `far` off. */

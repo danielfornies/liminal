@@ -2,10 +2,12 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addCableRoots, addCableTrunks, addCableWeb } from '../../construction/elements/cables';
 import { addGlow } from '../../construction/elements/lighting';
+import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addPuddle } from '../../construction/elements/puddles';
+import { addFloorGrate, addFloorLamp, addSootyWindow } from '../../construction/elements/worksLights';
 import { wreckPatches } from '../../construction/props/brokenMachine';
 import { drawJunk, wreckPaintOf } from '../../construction/props/junkProps';
-import { addRam, drawGreatFan } from '../../construction/props/machineProps';
+import { addRam, drawGreatFan, drawLineShafts } from '../../construction/props/machineProps';
 import { addMachineWreck } from '../../construction/props/robotProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addWaste, yardWastes } from '../../construction/props/wasteProps';
@@ -19,7 +21,7 @@ import { type Side, sides } from '../../types/world';
 import { type AxisFrame, anyWay, axisFrame, footprintOf, forwardOf, preferredAxis, turnsToward } from './recipes';
 
 /** Half the width of the ways kept open between machines, in metres. */
-const aisleHalf = 0.95;
+const aisleHalf = 0.85;
 
 /** The strip `half` wide from `a` to `b`, which differ along one axis only. */
 const strip = (a: Vec2, b: Vec2, half: number): Rect =>
@@ -27,9 +29,10 @@ const strip = (a: Vec2, b: Vec2, half: number): Rect =>
 
 /**
  * Straight ways from every opening to `hub`, turning one square corner at most, kept clear of machines. An open side
- * is entered level with the hub, so the ways of a room open all round make a cross. Returns what they cover.
+ * is entered level with the hub, so the ways of a room open all round make a cross. Each is `half` metres
+ * either side of its middle. Returns what they cover.
  */
-export const layAisles = (context: ChunkContext, hub: Vec2): Rect[] => {
+export const layAisles = (context: ChunkContext, hub: Vec2, half = aisleHalf): Rect[] => {
     const { size } = context;
     const aisles = sides.flatMap((side): Rect[] => {
         const { shape } = context.info.edges[side];
@@ -42,7 +45,7 @@ export const layAisles = (context: ChunkContext, hub: Vec2): Rect[] => {
             context.stairFeet[side] ??
             ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] } satisfies Record<Side, Vec2>)[side];
         const corner: Vec2 = runsAlongZ ? [entry[0], hub[1]] : [hub[0], entry[1]];
-        return [strip(entry, corner, aisleHalf), strip(corner, hub, aisleHalf)];
+        return [strip(entry, corner, half), strip(corner, hub, half)];
     });
     for (const aisle of aisles) context.placement.reserve(aisle);
     return aisles;
@@ -61,29 +64,28 @@ export const layRingWay = (context: ChunkContext, width: number): Rect[] => {
     return ring;
 };
 
-/** Yellow lines down both edges of the ways across a works' floor, scuffed away in stretches. */
-export const paintAisles = (context: ChunkContext, aisles: readonly Rect[]): void => {
-    const { random, mesh } = context;
-    const kept = 0.12;
-    for (const aisle of aisles) {
-        const alongX = aisle.x1 - aisle.x0 > aisle.z1 - aisle.z0;
-        const frame = axisFrame(alongX ? 'x' : 'z');
-        const [from, to] = alongX ? [aisle.x0, aisle.x1] : [aisle.z0, aisle.z1];
-        const [low, high] = alongX ? [aisle.z0, aisle.z1] : [aisle.x0, aisle.x1];
-        for (const across of [low, high - kept])
-            for (let at = Math.max(from, 0.3); at < to - 0.3; at += 1.1) {
-                const dash = frame.rect([at, Math.min(at + 1.1, to)], [across, across + kept]);
-                const crossesAnother = aisles.some(
-                    (other) =>
-                        other !== aisle &&
-                        dash.x0 > other.x0 - 0.01 &&
-                        dash.x1 < other.x1 + 0.01 &&
-                        dash.z0 > other.z0 - 0.01 &&
-                        dash.z1 < other.z1 + 0.01,
-                );
-                const onFloor = !context.floorHoles.some((hole) => subtractRects(dash, [hole]).length !== 1);
-                if (random.chance(0.72) && !crossesAnother && onFloor) mesh.level('hazardYellow', dash, 0.005);
-            }
+/** Iron gratings along the middle of the ways across a works' floor, a few of them over fire. */
+export const layGrates = (context: ChunkContext, aisles: readonly Rect[]): void => {
+    const { random } = context;
+    let fires = 2;
+    for (const { x0, x1, z0, z1 } of aisles) {
+        const alongX = x1 - x0 > z1 - z0;
+        const long = Math.max(x1 - x0, z1 - z0);
+        if (long < 3.4 || !random.chance(0.7)) continue;
+
+        const length = Math.min(long - 1.4, random.range(2.4, 5));
+        const slide = random.range(-0.5, 0.5) * (long - length - 0.8);
+        const [x, z] = [(x0 + x1) / 2 + (alongX ? slide : 0), (z0 + z1) / 2 + (alongX ? 0 : slide)];
+        const covers = rectAround([x, z], (alongX ? length : 0.8) / 2, (alongX ? 0.8 : length) / 2);
+        const isInside =
+            covers.x0 > 0.3 && covers.z0 > 0.3 && covers.x1 < context.size - 0.3 && covers.z1 < context.size - 0.3;
+        if (!isInside || !context.isClear(covers) || !context.clearOfStairs(covers)) continue;
+
+        const lit = fires > 0 && random.chance(0.55);
+        if (lit) fires--;
+        context.withFrame({ position: [x, z], turns: alongX ? 0 : 1, decay: 'whole' }, () =>
+            addFloorGrate(context, length, lit),
+        );
     }
 };
 
@@ -116,10 +118,11 @@ export const standMachines = (
     most: number,
     size: Vec2,
     build: (placement: PropPlacement, index: number) => readonly Vec3[] | Vec3 | void,
+    clearance?: number,
 ): Vec3[] => {
     const anchors: Vec3[] = [];
     for (let index = 0; index < most; index++) {
-        const placement = standMachine(context, size);
+        const placement = standMachine(context, size, clearance);
         if (!placement) break;
 
         const made = build(placement, index);
@@ -128,7 +131,7 @@ export const standMachines = (
     return anchors;
 };
 
-/** A lamp under a dented steel hood on a cable, `height` up: sodium, or dead, throwing its pool down on the floor. */
+/** A lamp under a dented steel hood on a cable, `height` up: sodium, or dead, throwing one hard pool down on the floor and leaving the rest dark. */
 export const addHighBay = (context: ChunkContext, [x, z]: Vec2, height: number): void => {
     const { mesh, random, ceilingHeight } = context;
     const lit = !random.chance(0.22 + context.blackoutAt([x, z]) * 0.7);
@@ -147,9 +150,14 @@ export const addHighBay = (context: ChunkContext, [x, z]: Vec2, height: number):
     mesh.disc(lit ? 'sodiumLamp' : 'greasyIron', [x, z], [0, 0.4], height + 0.03, 'down');
     if (!lit) return;
 
-    const light = { color: 0xffb45a, behavior: { kind: random.chance(0.15) ? 'flicker' : 'steady' } } as const;
-    context.addDownlight([x, height, z], 4.4, 0, { ...light, candela: 210 });
-    context.addLight([x, height - 0.7, z], { ...light, candela: 30 });
+    const behavior = { kind: random.chance(0.15) ? 'flicker' : 'steady' } as const;
+    addLightCone(context, [x, height, z], 2.5, {
+        material: 'worksHazeWarm',
+        behavior,
+        topRadius: 0.36,
+        candela: 230,
+    });
+    context.addLight([x, height - 0.7, z], { color: 0xffa648, candela: 7, behavior });
 };
 
 /** Girders right across the hall under its roof, lattice between their chords, four metres apart. */
@@ -174,15 +182,19 @@ const addRoofTrusses = (context: ChunkContext, frame: AxisFrame): void => {
     }
 };
 
-/** Pipes and a great fan high on the walls, over every opening: the plant of a works on whichever sides are solid. */
-const addWallPlant = (context: ChunkContext): void => {
+/**
+ * Pipes and a great fan on the walls, from just over a head or over whatever opens there: the plant of a works on
+ * whichever sides are solid, and no higher than the windows on those in `windowed`.
+ */
+const addWallPlant = (context: ChunkContext, windowed: ReadonlyMap<Side, number>): void => {
     const { mesh, random, size, ceilingHeight } = context;
     for (const side of sides) {
-        const clear = Math.max(4.6, edgeOpeningTop(context, side) + 0.8);
+        const clear = Math.max(2.7, edgeOpeningTop(context, side) + 0.5);
+        const roof = windowed.get(side) ?? ceilingHeight - 2.2;
         if (clear > ceilingHeight - 3 || context.info.edges[side].shape.kind === 'open') continue;
 
         let y = clear;
-        for (let pipe = random.integer(2, 4); pipe > 0 && y < ceilingHeight - 2.2; pipe--) {
+        for (let pipe = random.integer(4, 7); pipe > 0 && y < roof - 0.7; pipe--) {
             const radius = random.pick([0.09, 0.14, 0.22, 0.3]);
             const [from, to] = [0.3, size - 0.3].map((along) => wallFacePoint(side, along, y + radius, radius + 0.12));
             const metal = random.pick(['rustDeep', 'rustBright', 'sootyIron', 'machineGreen'] as const);
@@ -198,7 +210,7 @@ const addWallPlant = (context: ChunkContext): void => {
                 );
             y += radius * 2 + random.range(0.12, 0.5);
         }
-        if (!random.chance(0.55) || ceilingHeight - y < 4) continue;
+        if (windowed.has(side) || !random.chance(0.55) || ceilingHeight - y < 4) continue;
 
         const radius = Math.min(1.7, (ceilingHeight - y - 1) / 2);
         const [x, , z] = wallFacePoint(side, random.range(4, size - 4), 0, 0.05);
@@ -206,6 +218,7 @@ const addWallPlant = (context: ChunkContext): void => {
         mesh.withFrame({ position: [x, z], turns: turnsToward([nx, nz]) }, () =>
             drawGreatFan(mesh, [0, y + radius + 0.4], radius, { rate: random.range(0.15, 0.5), phase: random.next() }),
         );
+        context.addEmitter('greatFan', [x, y + radius + 0.4, z]);
     }
 };
 
@@ -267,19 +280,93 @@ export const layWreck = (context: ChunkContext, chance: number): void => {
     );
 };
 
-/** How a works' hall is lit and hung: how many lamps, how high, and how many cables go from everything to everything. */
-type HallFinish = { lamps: readonly Vec2[]; lampHeight?: number; cables: number; litter?: number };
+/** Windows black with soot high in one of a hall's walls, where one is solid that high up, and how low they reach. */
+const letSootyDayIn = (context: ChunkContext): ReadonlyMap<Side, number> => {
+    const { random, ceilingHeight } = context;
+    const windowed = new Map<Side, number>();
+    for (const side of random.shuffle([...sides])) {
+        const low = Math.max(4.8, edgeOpeningTop(context, side) + 1.4);
+        const alongWall = againstSide(context, side, 1.2);
+        if (context.info.edges[side].shape.kind === 'open' || low > ceilingHeight - 4) continue;
+        if (!context.clearOfStairs(alongWall)) continue;
 
-/** What every hall of the works has once its machines stand: girders, wall plant, lamps, oil on the floor and cables. */
+        const high = Math.min(low + random.range(3.6, 5), ceilingHeight - 1.8);
+        for (const along of [4.4, 11.6]) addSootyWindow(context, side, along, 2.8, [low, high]);
+        windowed.set(side, low - 0.3);
+        break;
+    }
+    return windowed;
+};
+
+/** The strip of floor `deep` along the wall at `side`. */
+export const againstSide = ({ size }: ChunkContext, side: Side, deep: number): Rect =>
+    ({
+        n: rectOf(0, 0, size, deep),
+        s: rectOf(0, size - deep, size, size),
+        w: rectOf(0, 0, deep, size),
+        e: rectOf(size - deep, 0, size, size),
+    })[side];
+
+/** Up to `most` caged lamps on whatever floor is left, each aimed up at the highest part of the machine nearest to it. */
+const lightFromBelow = (context: ChunkContext, anchors: readonly Vec3[], most: number): void => {
+    const { random } = context;
+    standMachines(context, most, [0.6, 0.6], ({ position: [x, z] }) => {
+        const away = ([ax, , az]: Vec3) => Math.hypot(ax - x, az - z);
+        const near = anchors.filter((anchor) => away(anchor) > 0.8).sort((a, b) => away(a) - away(b))[0];
+        const target: Vec3 = near ?? [context.size / 2, 7, context.size / 2];
+        addFloorLamp(context, [x, z], target, { tone: random.chance(0.7) ? 'sodium' : 'cold' });
+    });
+};
+
+/** Line shafts turning under the roof of a hall, `runs` pairs of them across it, clear of any stair. */
+export const hangLineShafts = (context: ChunkContext, runs: number, lowest: number): void => {
+    const { random, size, mesh } = context;
+    if (!context.clearOfStairs(rectOf(0, 0, size, size))) return;
+
+    const turns = preferredAxis(context) === 'x' ? 0 : 1;
+    for (let run = 0; run < runs; run++) {
+        const across = -5 + (10 * (run + 0.5)) / runs + random.range(-0.8, 0.8);
+        const low = lowest + random.range(0, 0.8);
+        mesh.withFrame({ position: [size / 2, size / 2], turns }, () =>
+            mesh.withFrame({ position: [0, across], turns: 0 }, () =>
+                drawLineShafts(mesh, random, [-size / 2 + 0.2, size / 2 - 0.2], [low, low + random.range(1.5, 2.2)], {
+                    rate: random.range(0.5, 0.9),
+                    phase: 0,
+                }),
+            ),
+        );
+    }
+};
+
+/**
+ * How a works' hall is lit and hung: where its high lamps are and how high, how many cables go from everything to
+ * everything, how many lamps are aimed up from the floor, and the odds of windows.
+ */
+type HallFinish = {
+    lamps: readonly Vec2[];
+    lampHeight?: number;
+    cables: number;
+    litter?: number;
+    fromBelow?: number;
+    windows?: number;
+};
+
+/**
+ * What every hall of the works has once its machines stand: girders, line shafts and wall plant, a few hard pools of
+ * light from above and as many from below, oil on the floor and cables.
+ */
 export const finishHall = (
     context: ChunkContext,
     anchors: readonly Vec3[],
-    { lamps, lampHeight = 7.4, cables, litter = 4 }: HallFinish,
+    { lamps, lampHeight = 7.4, cables, litter = 4, fromBelow = 2, windows = 0.45 }: HallFinish,
 ): void => {
-    const { random, size } = context;
+    const { random, size, ceilingHeight } = context;
     addRoofTrusses(context, axisFrame(preferredAxis(context)));
-    addWallPlant(context);
+    lightFromBelow(context, anchors, fromBelow);
+    const windowed = random.chance(windows) ? letSootyDayIn(context) : new Map<Side, number>();
+    addWallPlant(context, windowed);
     for (const lamp of lamps) addHighBay(context, lamp, lampHeight + random.range(-0.4, 0.4));
+    if (ceilingHeight >= 12) hangLineShafts(context, 1, 8.8);
     layWreck(context, 0.5);
     addCableTrunks(context, anchors, 5);
     addCableRoots(context, anchors, 5);
@@ -291,7 +378,7 @@ export const finishHall = (
         if (!context.floorHoles.some((hole) => subtractRects(over, [hole]).length !== 1))
             addPuddle(context, at, radii, { material: 'oilSlick' });
     }
-    standPlant(context, 5);
+    standPlant(context, 8);
     standMachines(context, random.integer(0, litter), [0.7, 0.7], ({ position }) =>
         context.withFrame(anyWay(random, position), () => {
             drawJunk(context, { position: [0, 0], turns: 0 }, 'barrel');

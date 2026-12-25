@@ -22,7 +22,7 @@ import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, f
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
-import { beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
+import { type BeastCry, beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
@@ -257,6 +257,8 @@ const frontDoor = middleOf(bedroomConfig.house, bedroomConfig.frontDoor);
 const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
 const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
+/** Seconds the lamps round a wreck sag and stutter at each of its cries. */
+const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, falls: 0.9 };
 /** How near its open front door someone awake at home goes out through it, in metres. */
 const goesOutWithin = 0.8;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
@@ -365,6 +367,8 @@ export class App {
     private readonly standingBeasts: StandingBeasts;
     private readonly beastFigures: readonly BeastFigure[];
     private readonly beastHunt: BeastPack;
+    /** The wreck that last drew on the lamps round it: where, when and for how many seconds. */
+    private draws: { at: Vec2; since: number; seconds: number } = { at: [0, 0], since: 0, seconds: 0 };
     /** The goat of hell, coming from far off, and the rooms a beast may drag the player back to. */
     private readonly stalker: Stalker;
     private readonly wayCome = new WayCome((feet) =>
@@ -664,12 +668,25 @@ export class App {
             },
             statues: this.standingBeasts,
             growl: (from) => {
-                if (isHeard()) this.audio.growl(from && { ...from, at: sound(from.feet) });
+                if (!isHeard()) return;
+                if (!from) {
+                    this.audio.growl(undefined);
+                    return;
+                }
+                const { feet } = from;
+                const metres = this.metresTo([feet[0], feet[2]]);
+                const carried = { at: this.heardOff([feet[0], feet[2]], metres), metres, far: farness(metres) };
+                this.audio.growl({ ...from, at: sound(feet), carried });
             },
             tread: (kind, [x, , z], weight) => this.hearTread(kind, [x, z], this.metresTo([x, z]), weight),
             scrape: (kind, [x, , z]) => {
                 const distance = this.metresTo([x, z]);
                 this.audio.scrape(kind, this.heardOff([x, z], distance), farness(distance));
+            },
+            cry: (kind, [x, , z], cry) => {
+                const distance = this.metresTo([x, z]);
+                this.audio.cry(kind, cry, this.heardOff([x, z], distance), farness(distance));
+                this.draws = { at: [x, z], since: this.seconds, seconds: powerDrawn[cry] };
             },
             maul: (kind, at, seconds) => this.audio.maul(kind, sound(at), seconds),
             findWay: (kind, from, to) =>
@@ -1418,7 +1435,7 @@ export class App {
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
         const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood, strangeness });
         this.weatherState = sky.state;
-        this.audio.emitters(this.heardEmitters(focus));
+        this.audio.emitters(this.heardEmitters(focus), this.seconds);
         this.takeShelter(deltaSeconds, focus);
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
@@ -2059,7 +2076,7 @@ export class App {
 
     /**
      * The nearest of the things sounding within earshot, each playing what its room's mood has it play, and
-     * no more of a kind than `sampleConfig.ofAKind`: the nearest frogs of a pond, not all of them.
+     * no more of a kind than `sampleConfig` lets be heard: the nearest frogs of a pond, not all of them.
      */
     private heardEmitters(focus: Vec2): HeardEmitter[] {
         const heard: HeardEmitter[] = [];
@@ -2079,7 +2096,8 @@ export class App {
                 if (!programme) continue;
 
                 const key = `${emitter.kind} ${x} ${y} ${z}`;
-                heard.push({ key, kind: emitter.kind, programme, at: this.placeSound([x, z]), distance });
+                const { kind, blows } = emitter;
+                heard.push({ key, kind, programme, at: this.placeSound([x, z]), distance, ...(blows && { blows }) });
             }
         }
         const counted = new Map<EmitterKind, number>();
@@ -2088,7 +2106,7 @@ export class App {
             .filter((each) => {
                 const count = (counted.get(each.kind) ?? 0) + 1;
                 counted.set(each.kind, count);
-                return count <= sampleConfig.ofAKind;
+                return count <= (each.blows ? sampleConfig.strikingOfAKind : sampleConfig.ofAKind);
             });
         return nearest.slice(0, sampleConfig.voices);
     }
@@ -2730,10 +2748,20 @@ export class App {
         return onward && { side: onward, shape: edges[onward].shape, height: elevation + edges[onward].level };
     }
 
-    /** How much light the dark that follows leaves a lamp at `position`, from 0 to 1. */
+    /**
+     * How much light the dark that follows leaves a lamp at `position`, and a wreck that draws on the lamps round it, from
+     * 0 to 1.
+     */
     private suppliedAt([x, , z]: Vec3): number {
         const { front } = this.uneaseEffects;
-        return front ? lampBefore(front, [x, z]) : 1;
+        const left = front ? lampBefore(front, [x, z]) : 1;
+        const { at, since, seconds } = this.draws;
+        const passed = this.seconds - since;
+        if (passed >= seconds) return left;
+
+        const reach = 1 - smoothstep(9, 17, Math.hypot(x - at[0], z - at[1]));
+        const stutter = 0.62 + 0.38 * Math.sin(passed * 31 + Math.sin(passed * 13) * 3);
+        return left * (1 - reach * stutter * (1 - smoothstep(seconds * 0.7, seconds, passed)));
     }
 
     /** How much light a lamp at `position` gives in an uneasy moment: those near the player fail first. */

@@ -129,6 +129,7 @@ export const addRobot = (
             for (const [link, draw] of links)
                 mesh.driven({ kind: 'arm', pivot: [0, 0, 0], link, scale: 1, rate, phase }, draw);
         });
+        context.addEmitter(tool === 'torch' ? 'welder' : 'robot', [0, 1.4 * scale, 0]);
         if (tool === 'torch')
             context.addLight([0, 1.7 * scale, 1.5 * scale], {
                 color: 0xa8c8ff,

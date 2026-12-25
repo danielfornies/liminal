@@ -12,6 +12,20 @@ We have tidied up under the sky. Some of the ground had been following you.
 - There was a dark stripe down one side of a perfectly nice sky. It was a storm nobody could get to. It has been let go.
 - Some of you crossed all of the clouds and found a door standing by itself with no hall behind it. The hall is there now. It is the same hall.
 
+## 25 December 2026, on the night shift
+
+The works have been made more efficient. There is less light and more machine.
+
+- The works and the burning yards are one place now, The Works. You go in under a roof and come out in the smoke, and it is all the same shift.
+- There is a way between the machines. They have left you room. They did not have to.
+- There are assembly lines. We do not know what is being made. It is nearly finished.
+- There is a shaft where everything goes up, comes down or turns round. Do look up.
+- Most of the lamps have been taken away. The ones on the floor are pointing at something.
+- You can hear all of it now. Each press lands exactly when you see it land. That is the part we can explain.
+- The broken machine lying on its face has found its voice. When the lights dip, it is getting up.
+- It is slow. Every so often its motor catches, and then it is not. This is true indoors and out.
+- The people in the pods have gone. There is no need to ask where.
+
 ## 25 December 2026, later still
 
 Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.

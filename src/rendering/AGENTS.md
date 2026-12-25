@@ -313,7 +313,8 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
 - **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
 - **Floods**: a work floodlight aimed at the rock of a cave throws a soft-edged patch where it lands, and
   the lit patch glows back into the chamber as a fixture of the light field (`addFloodlight`). Drips and
-  dust show faintly where they cross its beam.
+  dust show faintly where they cross its beam. One that is `hooded` spills nothing outside its beam, so only the pixels in it
+  pay for the walk through the walls: use it wherever a room has more than one, as the works do.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
   light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows
