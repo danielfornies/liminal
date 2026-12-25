@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 04:30
+
+Rooms with a view of the sea.
+
+- Where the walk runs along the coast, a room may now look out on it through a wall of glass: a hotel ballroom with its chairs set out in rows before the water, a classroom with its desks turned from the board, a boardroom with every chair on one side of the table.
+- There are fifteen, each in its own kind of place, and each with one idea. Look for the throne, the pool that runs out to sea, and the crowd that has stopped dancing.
+- Every one has a way out onto the beach, and it is never locked.
+
 ## 25 December 2026, 04:25
 
 The back streets have been tidied, and nobody can say who did it.
