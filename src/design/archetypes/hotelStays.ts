@@ -52,7 +52,7 @@ import {
     skinWalls,
     stayFrame,
 } from './hotelStayKit';
-import { alongRoomWall, lightPlan, lowerCorridors, roomShape, roomSides } from './planRecipes';
+import { alongRoomWall, freeInRoom, lightPlan, lowerCorridors, roomShape, roomSides } from './planRecipes';
 import { anyWay, askew, cellularPlan, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged } from './recipes';
 
 /** The most lights a floor of flats or staff rooms gives, corridor and rooms together. */
@@ -289,8 +289,9 @@ const furnishSingle = (context: ChunkContext, room: PlanRoom): void => {
     if (lockers) addLockerBank(context, lockers, 1.2);
     const table = claimAgainstRoomWall(context, room.rect, sides.ends[0], [0.8, 0.5], 0.3, random.range(-0.3, 0.3));
     if (table) addLampTable(context, nudged(random, table, 0.1), true, random.chance(0.5));
-    const chair = claimFreeSpot(context, random, [0.35, 0.35], { clearance: 0.3, margin: 1.2 });
-    if (chair && random.chance(0.5)) addGiltChair(context, anyWay(random, chair));
+    const chair = roomCentre(room);
+    if (random.chance(0.5) && freeInRoom(room, chair, [0.35, 0.35]) && context.placement.claim(rectAround(chair, 0.35)))
+        addGiltChair(context, anyWay(random, chair));
 };
 
 /** A common room: a kitchenette along a wall, a table and mismatched chairs, a sofa given by the hotel. */

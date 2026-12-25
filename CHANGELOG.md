@@ -11,6 +11,7 @@ The empty lots have been emptied.
   one bulb lit under the first floor.
 - The glasshouses stand in rows now, all alike and all lit.
 - Somebody has set out picnic tables in a ring round a fire. Every one of them is the same.
+- You can walk between the desks in the classrooms, all the way to the back row.
 
 ## 25 December 2026, 02:05
 

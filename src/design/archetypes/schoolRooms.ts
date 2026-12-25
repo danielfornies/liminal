@@ -136,15 +136,17 @@ export const frontOf = (context: ChunkContext, room: SchoolRoom, ends: readonly 
 const free = (context: ChunkContext, rect: Rect): boolean =>
     context.clearOfStairs(rect) && context.placement.claim(rect, { borderMargin: 0.05 });
 
-/** Lateral offsets of `count` columns `width` wide with `aisle` between, centred on the room's middle line. */
-const columnsOf = (count: number, width: number, aisle: number): number[] =>
-    Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * (width + aisle));
+/** The way left between columns of desks and tables, wide enough to walk even past one set down askew. */
+const aisleMeters = 0.85;
+
+/** Lateral offsets of `count` columns `width` wide with an aisle between, centred on the room's middle line. */
+const columnsOf = (count: number, width: number): number[] =>
+    Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * (width + aisleMeters));
 
 type GridOptions = {
     kind: DeskKind;
     seats?: number;
     width: number;
-    aisle: number;
     pitch: number;
     startBack: number;
     reach: number;
@@ -157,10 +159,10 @@ type GridOptions = {
  */
 const deskRows = (context: ChunkContext, frame: RoomFrame, options: GridOptions): number => {
     const { random } = context;
-    const columns = Math.max(1, Math.floor((frame.width - 0.8 + options.aisle) / (options.width + options.aisle)));
+    const columns = Math.max(1, Math.floor((frame.width - 0.8 + aisleMeters) / (options.width + aisleMeters)));
     let placed = 0;
     for (let back = options.startBack; back + options.reach <= frame.depth - 0.35; back += options.pitch)
-        for (const lateral of columnsOf(columns, options.width, options.aisle)) {
+        for (const lateral of columnsOf(columns, options.width)) {
             const footprint = frame.block(back, lateral, options.width / 2 + 0.05, 0.32, options.reach - 0.32);
             if (!free(context, footprint)) continue;
 
@@ -253,7 +255,7 @@ const secondaryClassroom = (context: ChunkContext, room: SchoolRoom, frame: Room
     });
     teacherDesk(context, frame, random.range(0.6, frame.width / 2 - 1));
     if (!room.passage)
-        deskRows(context, frame, { kind: 'paired', width: 1.2, aisle: 0.6, pitch: 1.3, startBack: 2.25, reach: 1.05 });
+        deskRows(context, frame, { kind: 'paired', width: 1.2, pitch: 1.3, startBack: 2.25, reach: 1.05 });
     const posters = random.integer(2, 4);
     for (let poster = 0; poster < posters; poster++)
         addPoster(
@@ -286,8 +288,7 @@ const grammarClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFr
     const easel = frame.at(1.6, lateral + (random.chance(0.5) ? 2.0 : -2.0));
     if (free(context, rectOf(easel[0] - 0.7, easel[1] - 0.7, easel[0] + 0.7, easel[1] + 0.7)))
         addEaselBoard(context, { position: easel, turns: frame.towardsBack });
-    if (!room.passage)
-        deskRows(context, frame, { kind: 'iron', width: 1.2, aisle: 0.5, pitch: 1.32, startBack: 2.75, reach: 1.0 });
+    if (!room.passage) deskRows(context, frame, { kind: 'iron', width: 1.2, pitch: 1.32, startBack: 2.75, reach: 1.0 });
     const bookcase = claimAgainstRoomWall(
         context,
         room.rect,
@@ -382,14 +383,14 @@ const readingCorner = (context: ChunkContext, room: SchoolRoom, frame: RoomFrame
     }
 };
 
-/** The tables of a modern classroom: one layout picked for the whole room, repeated in rows and columns over the floor the other furniture leaves. */
+/** The tables of a modern classroom: one layout picked for the whole room, repeated in rows and columns, an aisle between, over the floor the other furniture leaves. */
 const layModernTables = (context: ChunkContext, frame: RoomFrame): void => {
     const { random } = context;
     const kind = random.pick(['six', 'six', 'ring', 'kidney', 'sled', 'sled'] as const satisfies TableGroupKind[]);
     const [groupWidth, groupDepth] = tableGroupFootprints[kind];
-    const columns = Math.max(1, Math.floor((frame.width - 0.6) / groupWidth));
-    for (let row = 1.5 + groupDepth / 2; row + groupDepth / 2 <= frame.depth - 0.05; row += groupDepth)
-        for (const column of columnsOf(columns, groupWidth, 0))
+    const columns = Math.max(1, Math.floor((frame.width - 0.6 + aisleMeters) / (groupWidth + aisleMeters)));
+    for (let row = 1.5 + groupDepth / 2; row + groupDepth / 2 <= frame.depth - 0.05; row += groupDepth + 0.2)
+        for (const column of columnsOf(columns, groupWidth))
             for (const [shiftBack, shiftAcross] of [
                 [0, 0],
                 [0.4, 0],
