@@ -1,11 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { type Cave, type CaveSpace, carveCave, type RockSpot } from '../../construction/elements/caveHollow';
-import { addDescendingShaft } from '../../construction/elements/descent';
+import { addFall } from '../../construction/elements/fallingWater';
 import { addIcicles } from '../../construction/elements/ice';
 import { addBulb, addGlow, glowColorOf } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
-import { addPathGuard, addSlab, polar } from '../../construction/elements/organic';
+import { addSlab, polar } from '../../construction/elements/organic';
 import {
     addFissure,
     addRockPool,
@@ -16,7 +16,13 @@ import {
 } from '../../construction/elements/rock';
 import { paintRock } from '../../construction/elements/rockArt';
 import { addSnowdrift } from '../../construction/elements/snowpack';
-import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
+import { addFlight } from '../../construction/elements/stairs';
+import {
+    addBrokenRing,
+    addWindingShaft,
+    type WindingShaft,
+    type WindingShaftOptions,
+} from '../../construction/elements/windingShaft';
 import { addFern } from '../../construction/props/forestProps';
 import { addFirePit } from '../../construction/props/hellProps';
 import {
@@ -589,74 +595,56 @@ export const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
     [x0, z1],
 ];
 
-/** Work lamps down a shaft's corners every few metres of its `depth`, the nearest ones mostly still alight. */
-const shaftLamps = (context: ChunkContext, pit: Rect, depth: number, lamp: MaterialKey): void => {
-    const corners: Vec2[] = [
-        [pit.x1 - 0.5, pit.z0 + 0.5],
-        [pit.x1 - 0.5, pit.z1 - 0.5],
-        [pit.x0 + 0.5, pit.z1 - 0.5],
-        [pit.x0 + 0.5, pit.z0 + 0.5],
-    ];
-    for (let level = 1; level * 4.5 < depth; level++) {
-        const [x, z] = corners[(level - 1) % 4];
-        addBulb(context, [x, -level * 4.5 + 2.2, z], {
-            material: lamp,
-            candela: 9,
-            state: lampState(context, [x, z]),
-        });
-    }
-};
-
-/** What a sinkhole's room is dressed with once its shaft and stair are built and its rock is carved. */
-export type SinkholeParts = { cave: Cave; pit: Rect; depth: number; trails: Trail[]; inset: number };
+/** What a sinkhole's room is dressed with once its shaft is built and its rock is carved. */
+export type SinkholeParts = { cave: Cave; shaft: WindingShaft; trails: Trail[]; reach: number; roof: number };
 
 /**
- * A domed chamber whose floor gives way to a pit that falls to the level below, a stair cut round its walls
- * going down past lamps of `lamp`; with no level beneath it, to a floor of its own. `furnish` dresses the rock.
+ * A domed chamber whose floor has fallen in: a hole broken through to the level below, open the whole way down, a
+ * ledge of rock winding round its wall past lamps of `lamp`; with no level beneath it, to a floor of its own. Its mouth
+ * has `corners`, falling in as far as `broken`, and a `lip`. `furnish` dresses the rock.
  */
 export const buildSinkhole = (
     context: ChunkContext,
-    { lamp, furnish }: { lamp: MaterialKey; furnish: (parts: SinkholeParts) => void },
+    {
+        lamp,
+        mouth,
+        furnish,
+    }: {
+        lamp: MaterialKey;
+        mouth: Pick<WindingShaftOptions, 'corners' | 'broken' | 'lip'>;
+        furnish: (parts: SinkholeParts) => void;
+    },
 ): void => {
     const { random, size } = context;
     const roof = random.range(8.5, 11);
     context.raiseCeiling(roof + 1.2);
-    const inset = random.range(3.3, 3.8);
-    const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-    const trails = layTrails(context, [size / 2, inset - 0.8], 0.9);
-    const stairWidth = 1.4;
-    const stair = {
-        width: stairWidth,
-        ...stairOf(stairLookFor(context)),
-        guard: { style: 'railing', material: 'rope', height: 0.95 },
-    } as const;
-    const { depth, firstWall } = addDescendingShaft(context, pit, {
+    const middle: Vec2 = [size / 2, size / 2];
+    const reach = random.range(4.7, 5);
+    const trails = layTrails(context, [size / 2, size / 2 - reach - 0.8], 0.9);
+    const shaft = addWindingShaft(context, middle, {
+        ...mouth,
+        reach,
+        ledge: 2.3,
         fallback: random.pick([12, 18]),
         wall: wetOf(context),
         floor: floorOf(context),
-        stair,
     });
-    addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-    addPathGuard(context, outlineOf(pit), 0, {
-        closed: true,
-        style: 'railing',
-        material: 'rope',
-        height: 0.95,
-        gaps: [wellStairEntry(pit, firstWall, stairWidth)],
-    });
-    shaftLamps(context, pit, depth, lamp);
+    const lamps = Math.floor(shaft.depth / 4.5);
+    for (let each = 0; each < lamps; each++) {
+        const [x, y, z] = shaft.along((each + 0.6) / lamps, reach - 0.35);
+        addBulb(context, [x, y + 2.3, z], { material: lamp, candela: 9, state: lampState(context, [x, z]) });
+    }
     const cave = hollow(context, [
-        { kind: 'chamber', center: [size / 2, size / 2], radii: [size / 2 - 2, size / 2 - 2], turn: 0, roof },
-        ...clearings([rectKeepout(pit, 1.6)], 4.5),
+        { kind: 'chamber', center: middle, radii: [size / 2 - 2, size / 2 - 2], turn: 0, roof },
+        ...clearings([rectKeepout(rectAround(middle, reach), 1.6)], 4.5),
         ...passagesAlong(trails, 1.2, 3.4),
     ]);
-    furnish({ cave, pit, depth, trails, inset });
+    furnish({ cave, shaft, trails, reach, roof });
 };
 
 /**
- * A sinkhole: the floor of a domed chamber gives way to a pit that falls to the level below, its walls
- * dark with wet, a stair cut round them going down past old work lamps; with no level beneath it, to a
- * floor of its own.
+ * A sinkhole: the floor of a domed chamber has fallen in, and a thread of water falls from the roof down the middle of
+ * the hole, past the ledge that winds round its wet walls and the old work lamps over it, onto the rock at the bottom.
  */
 const sinkhole: Archetype = {
     zone: 'cave',
@@ -668,18 +656,25 @@ const sinkhole: Archetype = {
     build: (context) =>
         buildSinkhole(context, {
             lamp: 'workLamp',
-            furnish: ({ cave, depth, trails, inset }) => {
+            mouth: { corners: 30, broken: 0.6, lip: [0.3, 0.62] },
+            furnish: ({ cave, shaft, trails, reach, roof }) => {
                 const { random, size } = context;
+                const [x, z] = shaft.center;
                 for (let spike = random.integer(8, 12); spike > 0; spike--)
                     stalactiteAt(
                         context,
                         cave,
-                        [random.range(inset + 0.5, size - inset - 0.5), random.range(inset + 0.5, size - inset - 0.5)],
+                        [x + random.range(-reach, reach), z + random.range(-reach, reach)],
                         random.range(1.5, 5),
                         random.range(0.15, 0.45),
                     );
-                // Something bright a little way down, so the pit throws its light up into the dome.
-                context.addLight([size / 2, -Math.min(depth - 1.5, 3.2), size / 2], {
+                const bed = -shaft.depth;
+                addFall(context, [x, (cave.roofAt([x, z]) ?? roof) + 0.3, z], 0.16, bed + 0.1, 'riverFall');
+                context.mesh.disc(wetOf(context), [x, z], [0, 1.5], bed + 0.03);
+                addBrokenRing(context, [x, z], 1.45, bed, { heights: [0.12, 0.34], wall: wetOf(context) });
+                context.addEmitter('fountain', [x, bed + 0.6, z]);
+                // Something bright a little way down, so the hole throws its light up into the dome.
+                context.addLight([x, -Math.min(shaft.depth - 1.5, 3.2), z], {
                     color: glowColorOf('workLamp'),
                     candela: 48,
                     behavior: steadyLight,

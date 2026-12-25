@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, down the holes
+
+- The holes in the floors of the caves used to be square, which caves had complained about. They are now holes.
+- Water falls down the middle of them. In hell it is not water.
+- The handrails have been taken out of both, as nobody could remember putting them in. Keep to the wall.
+
 ## 25 December 2026, up and down the stair halls
 
 - Stair halls were the same hall in every building. Now each has one thing going up the middle of it, and you will know which building you are in.

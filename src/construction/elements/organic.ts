@@ -528,6 +528,8 @@ export type ShaftOptions = {
      * side counts it, `height` tall.
      */
     doorway?: { side: Side; span: Vec2; height: number };
+    /** Whether its walls are built by whoever asked for it, all but those the doorway is cut in. */
+    unwalled?: true;
 };
 
 /** Where `span` falls along segment `a`–`b`, as fractions of its length, lowest first. */
@@ -545,6 +547,21 @@ const facesSide = (a: Vec2, b: Vec2, center: Vec2, side: Side): boolean => {
     return (a[axis] - center[axis]) * sign > 1e-6 && (b[axis] - center[axis]) * sign > 1e-6;
 };
 
+/** The part of the wall from corner `index` of a shaft's `shape` to the next that its doorway takes, as fractions of it. */
+export const doorwayCut = (
+    shape: readonly Vec2[],
+    index: number,
+    { side, span }: Pick<NonNullable<ShaftOptions['doorway']>, 'side' | 'span'>,
+): Vec2 | undefined => {
+    const [a, b] = [shape[index], shape[(index + 1) % shape.length]];
+    const center: Vec2 = [
+        shape.reduce((sum, point) => sum + point[0], 0) / shape.length,
+        shape.reduce((sum, point) => sum + point[1], 0) / shape.length,
+    ];
+    const cut = facesSide(a, b, center, side) ? fractionsAlong(a, b, side, span) : undefined;
+    return cut && cut[1] > cut[0] ? cut : undefined;
+};
+
 /**
  * The walls of a shaft `depth` deep round `shape` and the colliders behind them along `rim`, the wall
  * facing the doorway's side cut round it.
@@ -557,37 +574,31 @@ const addShaftWalls = (
         wall,
         doorway,
         smooth,
-    }: { depth: number; wall: MaterialKey; doorway?: ShaftOptions['doorway']; smooth: boolean },
+        unwalled,
+    }: Pick<ShaftOptions, 'depth' | 'doorway' | 'unwalled'> & { wall: MaterialKey; smooth: boolean },
 ): void => {
     const inward = signedArea(shape) > 0 ? 1 : -1;
     const span = { bottom: -depth - 1, top: -0.02 };
     if (!doorway) {
-        context.mesh.wall(wall, shape, [-depth, 0], inward, { closed: true, smooth });
+        if (!unwalled) context.mesh.wall(wall, shape, [-depth, 0], inward, { closed: true, smooth });
         for (let i = 0; i < rim.length; i++) context.addSegmentCollider(rim[i], rim[(i + 1) % rim.length], 0.06, span);
         return;
     }
     const top = -depth + doorway.height;
-    const center: Vec2 = [
-        shape.reduce((sum, point) => sum + point[0], 0) / shape.length,
-        shape.reduce((sum, point) => sum + point[1], 0) / shape.length,
-    ];
     shape.forEach((a, index) => {
         const b = shape[(index + 1) % shape.length];
         const [rimA, rimB] = [rim[index], rim[(index + 1) % shape.length]];
-        const [from, to] = facesSide(a, b, center, doorway.side)
-            ? fractionsAlong(a, b, doorway.side, doorway.span)
-            : [1, 1];
-        const pieces: [Vec2, number][] =
-            to > from
-                ? [
-                      [[0, from], -depth],
-                      [[from, to], top],
-                      [[to, 1], -depth],
-                  ]
-                : [[[0, 1], -depth]];
+        const cut = doorwayCut(shape, index, doorway);
+        const pieces: [Vec2, number][] = cut
+            ? [
+                  [[0, cut[0]], -depth],
+                  [cut, top],
+                  [[cut[1], 1], -depth],
+              ]
+            : [[[0, 1], -depth]];
         for (const [[from, to], bottom] of pieces) {
             if (to - from < 1e-4) continue;
-            context.mesh.wall(wall, [lerp2(a, b, from), lerp2(a, b, to)], [bottom, 0], inward);
+            if (cut || !unwalled) context.mesh.wall(wall, [lerp2(a, b, from), lerp2(a, b, to)], [bottom, 0], inward);
             context.addSegmentCollider(lerp2(rimA, rimB, from), lerp2(rimA, rimB, to), 0.06, {
                 ...span,
                 bottom: bottom === -depth ? span.bottom : bottom,
@@ -632,7 +643,13 @@ export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOption
     }
     const inward = signedArea(shape) > 0 ? 1 : -1;
     const rim = offsetPath(shape, -inward * 0.06, true);
-    addShaftWalls(context, [shape, rim], { depth, wall, doorway: options.doorway, smooth: !!outline });
+    addShaftWalls(context, [shape, rim], {
+        depth,
+        wall,
+        doorway: options.doorway,
+        smooth: !!outline,
+        unwalled: options.unwalled,
+    });
     context.mesh.polygon(floor, shape, -depth);
     context.addFloorPolygon(shape.map(([x, z]): Vec3 => [x, -depth, z]));
 };

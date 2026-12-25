@@ -14,6 +14,7 @@ import { buildBridge, skyBridges } from '../../construction/elements/skyBridges'
 import { addSlide, type SlideOptions } from '../../construction/elements/slides';
 import { addFlight, addSpiralStair, type FlightOptions, flightLength } from '../../construction/elements/stairs';
 import { traceField, type WayField, wallNormal } from '../../construction/elements/sweep';
+import { sideAngle } from '../../construction/elements/windingShaft';
 import { signedArea } from '../../construction/MeshBatcher';
 import { addAdrift, pickAdrift } from '../../construction/props/adriftDreams';
 import { addGrassTuft } from '../../construction/props/groundCover';
@@ -1058,9 +1059,6 @@ const chuteRun = (context: ChunkContext, depth: number): { corners: Vec2[]; fall
     const best = plans.reduce((chosen, plan) => (plan.clearance > chosen.clearance + 1e-6 ? plan : chosen));
     return { corners: best.corners, fall };
 };
-
-/** The way out of the room at `side`, as an angle on the floor plane round the middle of the room. */
-const sideAngle: Record<Side, number> = { n: -Math.PI / 2, e: 0, s: Math.PI / 2, w: Math.PI };
 
 /**
  * The hollow tower of black rock the slides run round, `depth` down from under the terrace, ringed outside

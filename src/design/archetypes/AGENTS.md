@@ -265,7 +265,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a river fall (`caveFalls.ts`), a river coming down a shaft from the open sky into a black lake, the day that falls with
     it the only light;
   - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
-  - a sinkhole whose stair winds down to the level below, lighting its dome from under the floor;
+  - a sinkhole broken through to the level below, a ledge of rock winding down round it and a thread of water falling
+    down its middle, lit from under the floor;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
   street grid), the fronts of the blocks either side of every street:
@@ -639,8 +640,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     both the hearths are the light, and the fires at the mouths only glow (`dimMouths`); a great iron
     gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;
     and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
-  - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
-    lava far below; and a slope of slag banked into a stair up to a ledge.
+  - A hot squeeze a shoulder's width wide; the descent, a jagged hole with fire falling down the middle of it
+    and a ledge winding down round it, the fire its only light; and a slope of slag banked into a stair up to a ledge.
 - **Nightclub** (`club.ts`, `clubVenues.ts`, `clubHalls.ts`, `clubCrushes.ts`, `clubCrowd.ts`, `clubRigging.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
   arcade and the back alleys): a club that never closes, its crowds cast in black and most of them looking at you, done out in black paint, raw
   brick and slab, or plum velvet. Its beat plays for minutes at a time, a new track each time, and rests a little: a distant thud
@@ -1372,7 +1373,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   - the brutalist **abyss** and the megastructure **void crossing**;
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **overflow cascade** and the caves' **sinkhole**;
-  - the catacombs' **well of bones** and hell's **descent**;
+  - the catacombs' **well of bones** and hell's **descent**. The sinkhole and the descent are `buildSinkhole`: a hole of
+    so many corners, broken so far in, with a ledge down it (`construction/elements/windingShaft.ts`);
   - hell on earth's **slide into hell**, which falls only into hell.
 
   The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
