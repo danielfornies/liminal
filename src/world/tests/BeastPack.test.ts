@@ -77,6 +77,14 @@ describe('the beasts that hunt together', () => {
         expect(woken).toEqual(['first', 'w1', 'w2']);
     });
 
+    test('a wolf that hunts is never taken for the goat', () => {
+        const { beastPack } = pack('wolf', lyingAt(20));
+        beastPack.begin(usual, 'w0', player);
+        expect(beastPack.now?.kind).toBe('wolf');
+        expect(beastPack.nowOf('wolf')?.distance).toBe(20);
+        expect(beastPack.nowOf('goat')).toBeUndefined();
+    });
+
     test('leave alone what lies too far off, and a wolf hunts alone', () => {
         const far = pack('wreck', lyingAt(joined.to + 1));
         far.beastPack.begin(usual, 'first', player);

@@ -8,6 +8,15 @@ What changed in the game with each update of the live site, newest first.
 - A car has stopped halfway down the ramp of the car park with its lights on. It has right of way.
 - The office stairs run between two hills of filing cabinets. Everything is in there. One drawer has been left open, and it is yours.
 - Behind the walls, the pipes have been going upstairs all along. You may now go with them.
+## 25 December 2026, heard through iron
+
+- The iron rooms on the sea bed now make the sound they were always making. It is mostly bath.
+- Some of them had not been going anywhere. They have been taken away. The ones that are left are all going somewhere.
+
+## 25 December 2026, where it belongs
+
+- The screaming in the forest was not coming from the forest. It has been sent back to hell, and you will only hear it there.
+- If you leave hell and shut the door, nothing beats on it any more. This does not mean nothing is behind it.
 
 ## 25 December 2026, the way home from outside
 

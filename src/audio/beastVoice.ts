@@ -1,9 +1,9 @@
 import type { BeastCry } from '../design/huntingBeasts';
-import { loopPadding, type SampleId } from '../design/sampleLibrary';
+import type { SampleId } from '../design/sampleLibrary';
 import { clamp, lerp } from '../shared/math';
 import type { Beast } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
-import { filter, gain, type NoiseBank } from './soundBeds';
+import { filter, gain, type NoiseBank, recordedLoop } from './soundBeds';
 import { aroundTheHead, type Heard, noiseBurst, type Output, thump, turnAround } from './soundEvents';
 
 /** One playing of a recording: how much it is slowed, and how loud. */
@@ -230,6 +230,8 @@ const hum = (context: AudioContext, hertz: number, into: AudioNode): OscillatorN
 export class BeastVoice {
     private readonly voice: Voice;
     private sounding?: Sounding;
+    /** The level of its last scream. */
+    private screaming?: GainNode;
 
     constructor(
         kind: Beast,
@@ -338,8 +340,15 @@ export class BeastVoice {
         const { sinks, dullest } = shared.scream;
         const out = this.from(bearing, far, dullest);
         const all = gain(context, 1);
+        this.screaming = all;
         out(all, 1);
         for (const layer of screams.layers) this.utter(layer.id, layer, all, level, sinks);
+    }
+
+    /** Lets its last scream die away, if it still sounds. */
+    hushScream(): void {
+        this.screaming?.gain.setTargetAtTime(0, this.context.currentTime, shared.dies / 4);
+        this.screaming = undefined;
     }
 
     /** It leaps: its cry in the player's face, cut off dead after `seconds`. */
@@ -405,15 +414,10 @@ export class BeastVoice {
         const start = Math.random();
         const keeping = voice.keeps.layers.map(({ rate: [slowest], closeBy }, index) => {
             const buffer = buffers[index];
-            const source = context.createBufferSource();
-            source.buffer = buffer;
-            source.loop = true;
-            source.loopStart = loopPadding;
-            source.loopEnd = buffer.duration - loopPadding;
+            const source = recordedLoop(context, buffer, start);
             source.playbackRate.value = slowest;
             const own = gain(context, closeBy ? 0 : 1);
             source.connect(own).connect(level);
-            source.start(0, loopPadding + start * (buffer.duration - 2 * loopPadding));
             return { source, level: own };
         });
         const grind = context.createBufferSource();

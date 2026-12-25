@@ -80,6 +80,19 @@ describe('locks between the sea and the dry', () => {
             }
     });
 
+    it('stand on the bed only where they have somewhere to let out', () => {
+        const layout = walked(21, () => false, 60);
+        const near = [...(layout.journey?.places ?? [])].flatMap(([key, { along }]) => {
+            const [x, z] = key.split(',').map(Number);
+            return along > 50 && along < 60 ? [-12, -9, -6].map((d) => ({ x: x + d, z })) : [];
+        });
+        const foreseen = near.filter((bed) => layout.isSea(bed) && layout.chunk(bed).archetype === 'seaHatch');
+        for (const bed of near) if (layout.isSea(bed)) layout.commitInfo(bed);
+        expect(foreseen.some((bed) => layout.chunk(bed).archetype !== 'seaHatch')).toBe(true);
+        for (const [key, { archetype }] of Object.entries(layout.save.chunks))
+            if (archetype === 'seaHatch') expect(layout.save.locks).toHaveProperty([key]);
+    });
+
     it('are settled for good once met from the sea, and read back from the save', () => {
         const layout = walked(7, () => false, 60);
         const { offshore } = archetypes.seaHatch;

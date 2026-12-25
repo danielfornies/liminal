@@ -13,6 +13,7 @@ const hall = ({ rooms = 12, wayOn = undefined as 'e' | 'w' | undefined, built = 
         screams: [] as number[],
         ways: [] as Vec3[][],
         looks: 0,
+        hushes: 0,
         out: undefined as { distance: number; at: Vec2 } | undefined,
     };
     const middle = Math.floor(player.feet[0] / 16);
@@ -38,6 +39,7 @@ const hall = ({ rooms = 12, wayOn = undefined as 'e' | 'w' | undefined, built = 
         out: () => log.out,
         tread: (at, distance) => log.treads.push({ distance, at }),
         scream: (_, distance) => log.screams.push(distance),
+        hush: () => log.hushes++,
     });
     const run = (seconds: number, each = () => undefined as void) => {
         for (let t = 0; t < seconds; t += frame) {
@@ -112,6 +114,19 @@ describe('the goat far off', () => {
         expect(stalker.distance).toBeUndefined();
         run(200);
         expect(stalker.distance).toBeUndefined();
+    });
+
+    test('is not heard outside hell, even while it is still out in the world', () => {
+        const { player, log, run } = hall();
+        log.out = { distance: 30, at: [38, 8] };
+        run(60);
+        const heard = log.screams.length;
+        expect(heard).toBeGreaterThan(0);
+        expect(log.hushes).toBe(0);
+        player.isHunting = false;
+        run(120);
+        expect(log.screams).toHaveLength(heard);
+        expect(log.hushes).toBe(1);
     });
 
     test('looks the rooms over only as they step into another', () => {

@@ -191,6 +191,13 @@ const cuts = {
     'roar-machine': { uploader: '11653850', rate: bright, from: 10.5, to: 13.4, shape: 'once', fades: [0.02, 0.4] },
     'roar-deep': { uploader: '11653850', rate: bright, from: 12, to: 15, shape: 'once', fades: [0.02, 0.4] },
     'grinder-steel': { uploader: '2247456', rate: bright, from: 33.2, to: 36.6, shape: 'once', fades: [0.01, 0.2] },
+    // The locks at the bottom of the sea. The bath's gurgle runs from when its drain first draws air to when it is dry.
+    'pump-basement': { uploader: '71257', rate: clear, from: 0.3, to: 17.8, shape: 'loop' },
+    'drain-bathtub': { uploader: '1756543', rate: clear, from: 6, to: 28, shape: 'loop' },
+    'fill-bathtub': { uploader: '4297074', rate: bright, from: 3, to: 25, shape: 'loop' },
+    'gurgle-bath': { uploader: '854782', rate: bright, from: 11.3, to: 20.9, shape: 'once', fades: [0.7, 0.5] },
+    'bolt-strong-door': { uploader: '13973196', rate: bright, from: 0.23, to: 1.3, shape: 'once', fades: [0.004, 0.2] },
+    'clang-hatch': { uploader: '12458758', rate: clear, from: 1.07, to: 2.5, shape: 'once', fades: [0.004, 0.8] },
 } satisfies Partial<Record<SampleId, Cut>>;
 
 /** Variable-rate AAC at this quality spends bits only where a sound needs them, from 0 to 127. */

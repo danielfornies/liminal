@@ -42,8 +42,10 @@ evenly in both ears (`heard` in `bedVoices`):
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and something groaning a long way down.
-In a lock at the bottom of the sea the bolts go home, a pump hums, and the water pours in or runs out, until the drain sucks at
-the last of it (`lockSound.ts`).
+In a lock at the bottom of the sea the bolts go home, a pump labours, and the water pours in or runs out, until the drain sucks
+at the last of it (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed
+until they are as big as an iron drum. The bath's gurgle starts `gurglesUnder` metres from the bottom and lasts as long as the
+water does, so change it if the draining changes (`LockBasin.ts`).
 In the deep, iron settles somewhere and something clicks, faster and faster, and stops (`deepVoices.ts`). At the lip down
 there the sound itself gives out (`leftOfSound`).
 
@@ -95,6 +97,7 @@ dragging (`dragging.ts`).
 - **The goat** screams only from rooms away, a scream slowed until it is nobody's, with the halls round it. Close by it never
   does: there is its breath, a muttering under it and a pressure in the ears. Each hoof lands with a low thump, told by the
   gait (`hoovesFallen` in `rendering/goatGait.ts`), or by the metres walked while it is still far off (`world/Stalker.ts`).
+  All of it is heard only by a player in hell: a step out of there, and even a scream still sounding dies away.
   With distance its sounds grow quieter, duller and more echoing (`away` in `beastVoice.ts`), the scream least dull of all.
 - **A wreck** is a worn engine that labours and catches, with something under it that has a throat, and breath drawn
   through a machine once it is close. Everything in it is a recording slowed until it is nobody's (`voices` in `beastVoice.ts`):
@@ -223,7 +226,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 126 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 132 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

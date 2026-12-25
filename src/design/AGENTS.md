@@ -356,8 +356,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
   its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
-  - The layout settles where a lock lets out when its hatch is first built, and saves it (`save.locks`): beside a room
-    under a roof that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
+    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can. **Every lock
+    leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
@@ -1107,7 +1108,8 @@ a room far off some time after the player comes into hell, and always knows wher
   they get away down one too. It goes down before the mouth and rises only once all of it is out. It squares up to the
   mouth, folds round the corner at its waist and keeps to the middle (`world/crawling.ts`). There it lunges low instead of
   leaping.
-- **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
+- **It gives up only where they leave hell**, and nothing of it is heard anywhere else (`hears` in `App.ts`). Once
+  it has caught them it rests a while, and sets out again from far off.
 
 **A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
 move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
