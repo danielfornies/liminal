@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, very late
+
+You are nearly home. It is the door at the end of the hall.
+
+- The dream ends at your own front door now. The sign that said EXIT has been taken down. It was never very sure of itself.
+- Nobody has been in while you were out. Your lamps are off, which is not how you left them.
+- You will find that you are tired. We would not fight it.
+- There is one light on in the house. It is by your bed.
+- In the morning there is a front door, and there is a morning behind it.
+- We have not said what your street looks like. You know what your street looks like.
+- You can no longer keep wandering afterwards. You have done enough of that.
+- If you had already woken up at home, you are still awake, and the door is where it was.
+
 ## 25 December 2026, about the doors
 
 We have been round all the doors. Some of them had been waiting to say something.

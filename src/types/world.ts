@@ -213,9 +213,8 @@ export type Stance = { position: Vec2; yaw: number };
 
 /**
  * Where a game starts: standing at `position`, facing `yaw`; first waking in `bed`, when there is one.
- * `homecoming` is where someone coming home through the exit finds themselves: just inside the door.
  */
-export type Spawn = Stance & { bed?: Bed; homecoming?: Stance };
+export type Spawn = Stance & { bed?: Bed };
 
 /**
  * How a seat holds whoever takes it: sitting up, as on a chair or a bench, or lying back, as on a lounger

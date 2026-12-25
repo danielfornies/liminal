@@ -1,7 +1,7 @@
 import { worldConfig } from '../design/worldConfig';
 import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
-import type { Bed, Spawn } from '../types/world';
+import type { Bed, Spawn, Stance } from '../types/world';
 import { curveThrough, wander } from './motion';
 
 /**
@@ -16,8 +16,8 @@ type Key = { at: number; pose: EyePose };
 /** How far open the eyes are, from 0 to 1, `[seconds, openness]`, eased in between. */
 type EyeCurve = Vec2[];
 
-/** A sound a scene of the eye asks for along the way: someone knocking at the door. */
-export type SceneSound = 'knock';
+/** A sound a scene of the eye asks for along the way: someone knocking at the door, or a door shutting behind them. */
+export type SceneSound = 'knock' | 'doorShut';
 
 /** A sound heard `at` seconds into a scene. */
 type Cue = { at: number; sound: SceneSound };
@@ -51,7 +51,8 @@ const aliveness = { breath: 0.006, breathsPerSecond: 0.22, sway: 0.004, turn: 0.
  */
 export class EyeSequence {
     private seconds = 0;
-    private readonly length: number;
+    /** How long it lasts, in seconds. */
+    readonly length: number;
     private readonly channels: Channels;
 
     constructor(
@@ -260,6 +261,99 @@ export const fallingAsleep = (bed: Bed, standing: Spawn, from: EyePose): EyeSequ
             [t + 5.9, 0.22],
             [t + 6.2, 0.2],
             [t + 6.9, 0],
+        ],
+    );
+};
+
+/**
+ * In out of the hallway into the dark house, at `inside`: the lids come down as the eye goes in, the door falls shut
+ * behind, and they part again slowly, on a dark they have to get used to.
+ */
+export const comingIn = ({ position: [x, z], yaw }: Stance): EyeSequence => {
+    const stood: EyePose = { position: [x, worldConfig.eyeHeight, z], yaw, pitch: -0.04 };
+    return new EyeSequence(
+        [
+            { at: 0, pose: stood },
+            { at: 3.4, pose: stood },
+        ],
+        [
+            [0, 0],
+            [1.3, 0],
+            [2, 0.3],
+            [2.3, 0.34],
+            [2.42, 0],
+            [2.5, 0],
+            [3.4, 1],
+        ],
+        [{ at: 0.35, sound: 'doorShut' }],
+    );
+};
+
+/** Dropping off on their feet, or in a chair: the lids fall and flutter, the head sinks, and it is dark. */
+export const noddingOff = (from: EyePose): EyeSequence => {
+    const [x, y, z] = from.position;
+    const sunk = (metres: number, pitch: number, roll: number): EyePose => ({
+        position: [x, y - metres, z],
+        yaw: from.yaw,
+        pitch,
+        roll,
+    });
+    // Someone already sitting or lying has less far to go.
+    const drop = Math.max(0.05, Math.min(1.1, y - 0.55));
+    return new EyeSequence(
+        [
+            { at: 0, pose: from },
+            { at: 1.2, pose: sunk(drop * 0.08, -0.35, 0.05) },
+            { at: 2, pose: sunk(drop * 0.05, -0.12, 0) },
+            { at: 3.4, pose: sunk(drop * 0.6, -0.5, 0.16) },
+            { at: 4.4, pose: sunk(drop, -0.3, 0.5) },
+            { at: 5.4, pose: sunk(drop, -0.3, 0.5) },
+        ],
+        [
+            [0, 1],
+            [0.9, 0.3],
+            [1.3, 0.05],
+            [1.7, 0.7],
+            [2.1, 0.75],
+            [2.9, 0.3],
+            [3.5, 0],
+            [5.4, 0],
+        ],
+    );
+};
+
+/** Fast asleep in `bed`, the eyes shut, for as long as the night takes to pass. */
+export const asleep = ({ pillow, facing }: Bed): EyeSequence => {
+    const lying: EyePose = { position: pillow, yaw: facing, pitch: 1.3, roll: 0 };
+    return new EyeSequence(
+        [
+            { at: 0, pose: lying },
+            { at: 3, pose: lying },
+        ],
+        [
+            [0, 0],
+            [3, 0],
+        ],
+    );
+};
+
+/**
+ * Out of the front door into the morning, `door` its middle and the way out through it: the eye turns to the light and
+ * goes on into it at an easy walk, slower the nearer it comes, for as long as the light takes to fill the view.
+ */
+export const goingOut = (from: EyePose, { position: [x, z], yaw }: Stance): EyeSequence => {
+    const { eyeHeight } = worldConfig;
+    const facing = from.yaw + Math.atan2(Math.sin(yaw - from.yaw), Math.cos(yaw - from.yaw));
+    const short = (metres: number): Vec3 => [x + Math.sin(yaw) * metres, eyeHeight, z + Math.cos(yaw) * metres];
+    return new EyeSequence(
+        [
+            { at: 0, pose: from },
+            { at: 1.6, pose: { position: short(0.42), yaw: facing, pitch: 0.02 } },
+            { at: 3.6, pose: { position: short(0.24), yaw: facing, pitch: 0.06 } },
+        ],
+        [
+            [0, 1],
+            [3.6, 1],
         ],
     );
 };

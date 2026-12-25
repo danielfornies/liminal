@@ -85,10 +85,10 @@ const keepFromTheDream = (context: ChunkContext): void => {
  * The player's bedroom, where every game starts: the same room in every world, as it was when they fell
  * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
  * the night, a desk, a wardrobe, a few shelves of books, slippers waiting by the bed, and a shut door.
- * Out through that door lies the rest of the house; the way back to it is the way to wake.
+ * Out through that door lies the rest of the house; the way back to this bed is the way to wake.
  *
- * Built in the `realBedroom` zone, it is the same room as it really is, found on coming home through the
- * exit: broad daylight through the window, the lamp switched off, and the clock ticking, and something the
+ * Built in the `realBedroom` zone, it is the same room as it really is, once the player has slept off the dream in it
+ * and woken: broad daylight through the window, the lamp switched off, and the clock ticking, and something the
  * dreamer could not stop looking at in the dream, here, ordinary (`keepFromTheDream`).
  */
 const bedroom: Archetype = {
@@ -152,8 +152,8 @@ const bedroom: Archetype = {
         const [doorStart, doorEnd] = bedroomConfig.door.span;
         const door: Vec2 = [(doorStart + doorEnd) / 2, 0];
         context.setSpawn(standing, yawToward([door[0] - standing[0], door[1] - standing[1]]), {
-            bed: { pillow: [...bed.pillow], facing: 0 },
-            homecoming: { position: [door[0], 1], yaw: yawToward([0, 1]) },
+            pillow: [...bed.pillow],
+            facing: 0,
         });
     },
 };

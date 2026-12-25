@@ -6,6 +6,7 @@ import {
     type EyePose,
     type EyeSequence,
     fallingAsleep,
+    goingOut,
     type SceneSound,
     wakingUp,
 } from '../sleep';
@@ -103,5 +104,19 @@ describe('comingRound', () => {
         const { position, yaw } = scene.last;
         expect(position).toEqual([4, feet[1] + worldConfig.eyeHeight, 7]);
         expect(yaw).toBe(1);
+    });
+});
+
+describe('going out in the morning', () => {
+    test('carries the eye up to the open door without a jump, facing out, its eyes open', () => {
+        const from: EyePose = { position: [0.7, worldConfig.eyeHeight, -7.3], yaw: -4.4, pitch: -0.2 };
+        const out = goingOut(from, { position: [0, -7.1], yaw: Math.PI / 2 });
+        playThrough(out, smooth);
+        const { position, yaw } = out.pose;
+        expect(position[0]).toBeGreaterThan(0.15);
+        expect(position[0]).toBeLessThan(0.35);
+        expect(position[2]).toBeCloseTo(-7.1);
+        expect(Math.cos(yaw - Math.PI / 2)).toBeCloseTo(1);
+        expect(out.eyesOpen).toBe(1);
     });
 });

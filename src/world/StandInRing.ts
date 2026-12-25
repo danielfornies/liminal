@@ -53,10 +53,11 @@ type Sector = {
     dissolving: boolean;
 };
 
-/** What the ring needs of the world: each chunk's plan, and whether it is built for real. */
+/** What the ring needs of the world: each chunk's plan, whether it is built for real, and whether nothing is left there. */
 export type StandInWorld = {
     plannedInfo: (coordinates: ChunkCoordinates) => ChunkInfo;
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
+    isGone: (coordinates: ChunkCoordinates) => boolean;
 };
 
 /** A stand-in drawn and waiting on the textures it takes its colours from. */
@@ -102,9 +103,9 @@ export class StandInRing {
 
                 const coordinates = { x: center.x + dx, z: center.z + dz };
                 const standIn = this.standIns.get(chunkKey(coordinates));
-                const built = this.world.isBuilt(coordinates);
-                if (standIn) standIn.leaving = built;
-                else if (!built) missing.push(coordinates);
+                const isUnwanted = this.world.isBuilt(coordinates) || this.world.isGone(coordinates);
+                if (standIn) standIn.leaving = isUnwanted;
+                else if (!isUnwanted) missing.push(coordinates);
             }
         }
         const distance = ({ x, z }: ChunkCoordinates) => Math.hypot(x - center.x, z - center.z);

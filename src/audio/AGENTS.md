@@ -354,8 +354,11 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
   heard from the door's side (`RecordedSounds.knock`). It loads when the sound starts, and a knock whose
   recording is more than a second late is left out rather than played late.
 
+**At home.** The house falls quieter as the player grows drowsy in it (`App.growDrowsy`), and by day the birds are heard
+from the nearest window, or from the front door once it stands open.
+
 **Through the exit.** A low, sour stretch of *The Void* breaks in as the player walks through the exit, and dies
-away as the birds and the clock of the bedroom come in (`homecomingMusic` in `design/music.ts`):
+away in the dark of the house (`homecomingMusic` in `design/music.ts`):
 
 - it loads as the player enters the exit's room, so it sounds the moment they step in;
 - any piece playing fades out under it, and no other comes in that session;

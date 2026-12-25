@@ -363,6 +363,8 @@ export const bedroomConfig = {
     house: { x: 0, z: -1 } satisfies ChunkCoordinates,
     /** The house's front door, in the west wall of its entrance hall. */
     frontDoor: { side: 'w' satisfies Side, span: [8.4, 9.4] satisfies [number, number] },
+    /** Where someone home through the exit finds themselves, in the world: just inside the front door, their back to it. */
+    comesIn: { position: [1.45, -7.4] satisfies [number, number], yaw: -Math.PI / 2 },
     /** Its one window, where the birds are heard in the real bedroom: along the wall, and sill to head. */
     window: {
         side: 'w' satisfies Side,
