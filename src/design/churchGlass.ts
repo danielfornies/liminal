@@ -50,8 +50,8 @@ const roomGlazings: Partial<Record<ArchetypeId, Glazing>> = {
     ruinedNave: 'grisaille',
 };
 
-/** The rooms of the church with no window at all, dark but for what burns or breaks in. */
-const windowless: ReadonlySet<ArchetypeId> = new Set(['crypt', 'burntChapel', 'passionHall']);
+/** The rooms of a church with no window at all, lit by what burns in them or by an open roof. */
+const windowless: ReadonlySet<ArchetypeId> = new Set(['crypt', 'burntChapel', 'passionHall', 'terraceGarden']);
 
 export const isWindowless = (info: ChunkInfo): boolean => windowless.has(info.record.archetype);
 

@@ -679,27 +679,6 @@ export const addReliquary = (context: ChunkContext, placement: PropPlacement): v
         });
     });
 
-/** A screen of gilt lattice `width` wide and `height` tall: slender posts, roundels between rails and a row of finials. */
-export const addGildedScreen = (context: ChunkContext, placement: PropPlacement, width: number, height = 3.2): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const half = width / 2;
-        const bays = Math.max(2, Math.round(width / 0.7));
-        for (const rail of [0.15, height * 0.5, height - 0.15])
-            mesh.box('spireGold', [-half, rail - 0.04, -0.04], [half, rail + 0.04, 0.04]);
-        for (let post = 0; post <= bays; post++) {
-            const x = -half + (width * post) / bays;
-            mesh.box('spireGold', [x - 0.025, 0, -0.025], [x + 0.025, height, 0.025]);
-            mesh.box('spireGold', [x - 0.04, height, -0.04], [x + 0.04, height + 0.25, 0.04]);
-        }
-        for (let bay = 0; bay < bays; bay++) {
-            const x = -half + ((bay + 0.5) * width) / bays;
-            mesh.torus('spireGold', [x, height * 0.75, 0], width / bays / 2 - 0.06, 0.018, { axis: 'z' });
-            mesh.torus('spireGold', [x, height * 0.3, 0], width / bays / 2 - 0.1, 0.014, { axis: 'z' });
-        }
-        context.addBoxCollider({ x0: -half, z0: -0.08, x1: half, z1: 0.08 });
-    });
-
 /** A golden altar: a block of white marble banded in gold, two slender candlesticks of gold, facing +z. */
 export const addGoldenAltar = (context: ChunkContext, placement: PropPlacement, width = 2.2): void =>
     context.withFrame(placement, () => {

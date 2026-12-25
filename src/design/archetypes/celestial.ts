@@ -2,9 +2,9 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGardenBasin, addMarbleBed, addTabernacle } from '../../construction/elements/gardenPieces';
 import { addDome, addDomeRibs, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addClusteredPier } from '../../construction/elements/sacred';
+import { addSkylight } from '../../construction/elements/structure';
 import {
     addBlossomTree,
-    addGildedScreen,
     addGoldenAltar,
     addGoldenTree,
     addLightColumn,
@@ -174,8 +174,8 @@ const sanctuary: Archetype = {
 };
 
 /**
- * A garden under glass: white blossom trees on a marble floor, gilt screens between them and a lawn of soft
- * gold light.
+ * A garden under a roof of nothing but sky: white blossom trees in four marble beds round a basin, in the plain light of
+ * day, the walls without a window going up round them.
  */
 const terraceGarden: Archetype = {
     zone: 'celestial',
@@ -183,8 +183,15 @@ const terraceGarden: Archetype = {
     weight: 1.5,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.pick([7, 8]));
         const middle = size / 2;
+        // Gilded walls would hold the sky dark, so the garden is always walled in white.
+        context.finishIn({ wallLower: 'spireMarble', wallUpper: 'spireMarble' });
+        addSkylight(context, rectAround([middle, middle], 6.4), { mullionSpacing: 3.2, sunbeam: false });
+        for (const [x, z] of [
+            [4, 4],
+            [12, 12],
+        ])
+            context.addLight([x, 11, z], { color: 0xe4efff, candela: 90, fill: true, behavior: steadyLight });
         for (const radius of [3.2, 6])
             context.mesh.disc('spireGoldDeep', [middle, middle], [radius, radius + 0.12], 0.012);
         // Four beds of white marble quarter the garden, as a cloister garth or a paradise garden is quartered,
@@ -203,42 +210,43 @@ const terraceGarden: Archetype = {
             const spot = claimFreeSpot(context, random, [0.8, 0.8], { clearance: 1.2, margin: 1.5 });
             if (spot) addBlossomTree(context, spot, random.range(3.4, 4.6));
         }
-        goldenGlow(context, 3, context.ceilingHeight - 0.4);
     },
 };
 
 /**
- * A small chamber of gold: a reliquary on its plinth under a pool of light, gilt screens either side, lamps
- * low and warm.
+ * A chamber made like the inside of a casket: round, gold from the floor to the point of its hive of a vault, without a
+ * window or a lamp. The small gold house in the middle is lit from within, and is all the light there is.
  */
 const reliquary: Archetype = {
     zone: 'celestial',
     label: 'Reliquary',
     weight: 1,
+    takesStairs: false,
+    worksWalls: true,
     build: (context) => {
-        const { random, size, placement } = context;
-        context.raiseCeiling(random.pick([6, 7]));
+        const { size, placement, mesh } = context;
         const middle = size / 2;
-        const frame = axisFrame(preferredAxis(context));
-        if (placement.claim(rectAround([middle, middle], 1.2))) {
-            addReliquary(context, { position: [middle, middle], turns: frame.facingAcross(1) });
-            context.addBeam(rectAround([middle, middle], 0.8), context.ceilingHeight, 'spireShaft');
-        }
-        inlayRings(
-            context,
-            [middle, middle],
-            [
-                [1.9, 2.05],
-                [4.4, 4.55],
-            ],
+        const centre: Vec2 = [middle, middle];
+        const [radius, spring, rise] = [6.4, 3.9, 9.5];
+        addRoundRoom(context, { radius, height: spring, inner: 'spireGoldDeep' });
+        openCeilingOverCircle(context, radius + 0.2, spring);
+        addDome(context, centre, radius - 0.2, [spring, rise], { rings: 12, material: 'spireGoldDeep' });
+        context.withDetail('domeRibs', () =>
+            addDomeRibs(context, centre, radius - 0.2, [spring, rise], {
+                oculus: 0.5,
+                meridians: 12,
+                hoops: 5,
+                material: 'spireGold',
+            }),
         );
-        cornerTabernacles(context);
-        for (const side of [-1, 1]) {
-            const [x, z] = frame.point(middle, middle + side * 3.2);
-            if (placement.claim(rectAround([x, z], 1.4)))
-                addGildedScreen(context, { position: [x, z], turns: frame.facingAcross(side === 1 ? -1 : 1) }, 2.6);
-        }
-        goldenGlow(context, 2, context.ceilingHeight - 0.4);
+        mesh.torus('spireGold', [middle, spring, middle], radius - 0.22, 0.12, { axis: 'y' });
+        inlayRings(context, centre, [
+            [1.9, 2.05],
+            [4.4, 4.55],
+        ]);
+        placement.reserve(rectAround(centre, 1.2));
+        addReliquary(context, { position: centre, turns: axisFrame(preferredAxis(context)).facingAcross(1) });
+        context.addSight(centre, 1.2, 'tender');
     },
 };
 

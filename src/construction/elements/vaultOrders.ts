@@ -217,6 +217,8 @@ const drawLancet = (site: OrderSite, bay: Bay, style: GothicStyle) => {
         drawBrickArch(site, bay, [style.trim, style.trim]);
         return;
     }
+    if (isWindowless(site.context.info)) return;
+
     const middle = (bay.span[0] + bay.span[1]) / 2;
     const half = Math.min(lancetHalf, (bay.span[1] - bay.span[0]) / 2 - 0.9);
     const crown = site.springing - 0.7;

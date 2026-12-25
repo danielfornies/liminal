@@ -61,20 +61,18 @@ const ossuaryChapel: Archetype = {
         const frame = axisFrame(axis);
         context.raiseCeiling(5.7);
         const hub: Vec2 = [size / 2, size / 2];
-        layTrails(context, hub, 1);
         const [span, band, spring] = [5, 0.4, 2.3];
         const middle = size / 2;
-        const bays = random.integer(3, 4);
+        const bays = random.integer(4, 5);
+        // The arches are wide enough that the nave under them is the way through, so no trail is kept clear of their piers.
         for (let bay = 0; bay < bays; bay++) {
             const along = ((bay + 0.5) * size) / bays;
             const piers = [-1, 1].map((side) =>
-                frame.rect(
-                    [along - 0.3, along + 0.3],
-                    [middle + side * (span / 2 + band / 2) - 0.2, middle + side * (span / 2 + band / 2) + 0.2],
-                ),
+                rectAround(frame.point(along, middle + side * (span / 2 + band / 2)), 0.3),
             );
-            if (!piers.every((rect) => context.placement.isFree(rect, { borderMargin: 0.2 }))) continue;
-            for (const rect of piers) context.placement.claim(rect, { borderMargin: 0.2 });
+            if (!piers.every((rect) => context.placement.isFree(rect, { ignoreCorners: true }))) continue;
+
+            for (const rect of piers) context.placement.claim(rect, { ignoreCorners: true });
             addBoneArch(
                 context,
                 { position: frame.point(along, middle), turns: frame.facingAcross(1) },
@@ -88,14 +86,16 @@ const ossuaryChapel: Archetype = {
             material: 'cryptStone',
         });
         const end = random.chance(0.5) ? 1 : -1;
-        const altar = frame.point(end === 1 ? size - 1.8 : 1.8, middle);
-        if (
-            context.placement.claim(
-                footprintOf({ position: altar, turns: frame.facingAlong(-end as 1 | -1) }, [2.2, 1.2]),
-                { borderMargin: 0.05 },
-            )
-        )
-            addBoneAltar(context, { position: altar, turns: frame.facingAlong(-end as 1 | -1) }, true);
+        // Where a doorway stands at both ends, the altar is in the middle and the ways go round it.
+        [end, -end, 0].some((stand) => {
+            const turns = frame.facingAlong(stand === 1 ? -1 : 1);
+            const altar = frame.point(middle + stand * (middle - 1.8), middle);
+            if (!context.placement.claim(footprintOf({ position: altar, turns }, [2.2, 1.2]), { borderMargin: 0.05 }))
+                return false;
+
+            addBoneAltar(context, { position: altar, turns }, true);
+            return true;
+        });
         addBoneChandelier(context, hub, {
             top: context.ceilingHeight,
             drop: 1.7,

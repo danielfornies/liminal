@@ -477,7 +477,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **A stretch of the church has one glass** (`design/churchGlass.ts`): gold, crimson, sea blue, clear grey, starry night or
     leaf green on every wall of every room, or the sunrise and sunset of the Sagrada Família, cool on the walls the sun comes
     up behind and burning where it goes down. The mood leans it. Small panes follow it (`smallGlassOf` in `sacredKit.ts`).
-  - **A room with a story of its own breaks from its stretch** (`roomGlazings` and `windowless` in the same file). The chapels
+  - **A room with a story of its own breaks from its stretch** (`roomGlazings` and `windowless` in the same file, which the golden spires read too). The chapels
     stand in starry night, the drowned nave in sea blue, the Nativity in leaf green and the ruined nave in clear grey,
     while the crypt, the burnt chapel and the Passion have no window at all. Give a new room its own light there.
   - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
@@ -499,13 +499,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   a light with no source, its walls worked in gilt tracery (the `aureate` order).
   - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid
     with gold rings.
-  - The spire stair winds up round a column of gold light. In its corners, and the reliquary's, stand gabled
-    tabernacles with a gilt niche (`construction/elements/gardenPieces.ts`).
+  - The spire stair winds up round a column of gold light. In its corners stand gabled tabernacles with a gilt niche
+    (`construction/elements/gardenPieces.ts`).
   - The sanctuary is a round hall under a dome on a drum, open at the oculus to one beam that falls on a golden
     altar, a ring of slender piers under a ring beam round it.
   - The blossom garden is quartered like a cloister garth: four marble beds, a white blossom tree in each, round a
-    basin. The reliquary is a small gold chamber with a casket
-    under a beam, between gilt screens.
+    basin, in white walls without a window under a roof of sky.
+  - The reliquary is made like the inside of its own casket: a round chamber gold to the point of its vault, with no
+    window and no lamp but the little gold house in the middle.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
   sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).

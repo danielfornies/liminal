@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, among the golden spires and under them
+
+- The casket is now in a casket. You are also in it.
+- The blossom garden has been given a sky and asked to stop being gold.
+- The bones in the ossuary have found their places again and are holding up the ceiling. Do thank them.
+
 ## 25 December 2026, in the cathedral
 
 - The crypt no longer has windows. It is under the ground, and somebody finally noticed.
