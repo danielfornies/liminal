@@ -111,6 +111,12 @@ export type WorldSave = {
     edits?: { chunks: string[]; edges: string[] };
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
+    /**
+     * Which of the two rooms each door between rooms opens into, by the key of its edge, in the edge's order
+     * (see `chunksOfEdge`): settled as the first of the two is built. A door hung before this was kept has none,
+     * and hangs as it always did.
+     */
+    opensInto?: Record<string, 0 | 1>;
     /** Doors the dream shut behind someone fleeing and will not let open, by key, until a knocking door is opened. */
     locked?: string[];
     /** The chunks the player has stood in, by key: all the map shows. */
@@ -415,6 +421,8 @@ const parseEdits = (value: unknown): WorldSave['edits'] =>
 
 const isOpenness = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
 
+const isFirstOrSecond = (value: unknown): value is 0 | 1 => value === 0 || value === 1;
+
 const parseEscape = (value: unknown): WorldSave['escaped'] => {
     if (!isRecord(value)) return undefined;
 
@@ -460,6 +468,7 @@ export const parseSave = (value: unknown): WorldSave => {
         wentOut: value.wentOut === true ? true : undefined,
         edits: parseEdits(value.edits),
         doors: validEntries(value.doors, isOpenness),
+        ...(isRecord(value.opensInto) ? { opensInto: validEntries(value.opensInto, isFirstOrSecond) } : {}),
         locked: strings(value.locked),
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,

@@ -15,6 +15,17 @@ You are nearly home. It is the door at the end of the hall.
 - You can no longer keep wandering afterwards. You have done enough of that.
 - If you had already woken up at home, you are still awake, and the door is where it was.
 
+## 25 December 2026, about the doors
+
+We have been round all the doors. Some of them had been waiting to say something.
+
+- Every kind of door has its own sound now: the knob, the bolt, the hinge that was never oiled. You will come to know which one that was.
+- They move by their own weight. The garden gate shakes. The old plank doors stick a little, and then change their minds.
+- The fire doors close themselves. They pause just before the end. Then they do not.
+- The doors in the baths swing back and forth for a moment after you have gone through. That is only you.
+- Doors open into the building, or else the way you were going. They would like you to carry on.
+- Doors in places you have already been hang as they did. They remember which way you came.
+
 ## 25 December 2026, kept for you
 
 Your dreams have been kept. All of them. You did not ask, before.

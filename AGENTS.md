@@ -70,7 +70,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
-| `scripts/sounds/` | The imports of the player's recorded steps and breathing, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
+| `scripts/sounds/` | The imports of the player's recorded steps and breathing, of doors, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/photos/` | The import of the photographs of real surfaces some textures lay | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |

@@ -39,6 +39,8 @@ export type ChunkEdge = {
     level: number;
     /** Where the way over the clouds crosses it, in the worlds that lay those in lanes. */
     crossing?: SkyCrossing;
+    /** Which of the two chunks the edge separates a door in it opens into, in the edge's order, where that is settled. */
+    opensInto?: 0 | 1;
 };
 
 /**

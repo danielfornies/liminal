@@ -31,7 +31,8 @@ the save, physics, doors and unease.
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
-| `doors.ts` | Which doorways hang doors, and each zone's kind of door |
+| `doors.ts` | Which doorways hang doors, each zone's kind of door, and which way it opens |
+| `doorManners.ts` | How each kind of door moves: how long it takes, how its weight and hinges show, how it springs back |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `turnedAway.ts`, `turnedCrowd.ts` | The halls of statues found with every back, or every face, to the way in, and the crowd that stands in them |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
@@ -459,8 +460,13 @@ Its doorways are cased, and its windows framed, in its own style (`openingLooks.
 
 Openings wider than 1.5 m hang a pair of leaves.
 
-A door belongs to one of the two rooms it joins (to the building, where one side is outdoors), and opens in
-one of three ways:
+**A door opens into the building, or else with the walk.** Where one side is outdoors it opens indoors, and the
+home's doors open into the home. Between two rooms, or two stretches of open land, it opens ahead of a player on their
+way to the exit, into the room further along. A dead end's opens into the dead end. The first of the two rooms built
+settles it in the save (`WorldLayout.settleDoors`, `save.opensInto`). A door hung before that was kept hangs as it did.
+The doors inside a floor plan open into their rooms, and a toilet stall's outwards, as real ones do.
+
+It belongs to the room it opens into, and opens in one of three ways:
 
 - **Swinging** into that room, as far as the room lets it.
 - **Sliding** into a pocket in the wall beside the opening: one leaf, or a pair parting from the middle.
@@ -474,8 +480,20 @@ one of three ways:
 Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking.
 
 **A door is worked by its handle.** The knob turns, the lever dips, the ring lifts or the bar gives, and only
-then does the latch let the leaf go. It moves off briskly and drifts to its stop, or gathers way and is slowed
-into its frame. The pace, the handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
+then does the latch let the leaf go. The handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
+
+**Each kind of door moves in its own manner** (`doorManners.ts`):
+
+- a bedroom door gives, swings easily and drifts to its stop, and is drawn shut by hand;
+- a fire door gives slowly against its closer, which sweeps it shut, checks it and throws it home;
+- a kitchen's porthole door is flung open, and flaps on its sprung hinges as it comes back;
+- a plank door catches on its old hinges, a garden gate shakes, and bronze and oak must first be got moving;
+- a blast door draws its bolts, and goes at the one pace its motor has.
+
+A pace is a list of speeds along the way, and says nothing of how long it takes: that is `seconds`. A leaf springs back
+into its room only, never through its frame. A door drawn as part of something else can have a manner unlike its style
+(`Door.manner`): a `stall`, a `shutter`, a `lift`. A new `DoorStyle` needs its manner here and its voice in
+`audio/doorSounds.ts`, or `tsc` fails.
 
 **A door that will not open says so.** Tried, its handle is worked three times, its leaf knocks against the
 latch and the gap there flashes open, it rattles, and from then on the prompt says it is locked. A door is `sealed` where nothing lies behind it: a

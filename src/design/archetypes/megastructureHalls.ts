@@ -459,7 +459,7 @@ const shaftField: Archetype = {
                     const z = side === 'n' ? 0.06 : side === 's' ? size - 0.06 : along;
                     const horizontal = side === 'n' || side === 's';
                     const doorway = doorwayOnWall(side, [along - 0.8, along + 0.8], [0.1, 2.5]);
-                    addPaintedDoor(context, doorway, { style: 'metal', motion: 'slide' }, () =>
+                    addPaintedDoor(context, doorway, { style: 'metal', manner: 'lift', motion: 'slide' }, () =>
                         mesh.box(
                             'metalPaint',
                             [x - (horizontal ? 0.8 : 0.04), 0.1, z - (horizontal ? 0.04 : 0.8)],

@@ -57,7 +57,7 @@ const drawBarnDoor = (site: FacadeSite, middle: number, street: number): void =>
     if (!site.isClearOfOpening({ span: [middle - 1.2, middle + 1.2], heights: [street, head + 0.3] })) return;
 
     const doorway = doorwayOnFace([middle - 0.95, middle + 0.95], [street, head], 0.05);
-    addPaintedDoor(context, doorway, { style: 'metal' }, () => {
+    addPaintedDoor(context, doorway, { style: 'plank' }, () => {
         mesh.box('plankOld', [middle - 0.95, street, 0.05], [middle + 0.95, head, 0.09], ['n', 'bottom']);
         mesh.box('darkPaint', [middle - 0.015, street, 0.09], [middle + 0.015, head, 0.094], ['n']);
         for (const y of [street + 0.4, head - 0.45])

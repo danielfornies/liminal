@@ -129,7 +129,7 @@ import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
@@ -1232,7 +1232,8 @@ export class App {
         this.input.consumeLook();
         for (const sound of scene.eye.advance(deltaSeconds)) {
             if (sound === 'knock') this.hearFirstKnock();
-            else this.audio.door('panel', 'swing', 'shut', this.placeSound(frontDoor), 0.5);
+            else if (this.houseFrontDoor)
+                this.audio.door(this.houseFrontDoor, { kind: 'shut' }, this.placeSound(frontDoor));
         }
         // The lids of someone half asleep start no higher than they already hang.
         this.eyes.openness = scene.eye.eyesOpen * this.drowsiness.lidsHang;
@@ -1404,7 +1405,7 @@ export class App {
             const distance = ([x, z]: Vec2) => Math.hypot(x - focus[0], z - focus[1]);
             const window = houseWindowsInWorld.reduce((best, each) => (distance(each) < distance(best) ? each : best));
             // An open front door lets in more of the morning than any window.
-            const door = this.wayOut;
+            const door = this.houseFrontDoor;
             const isOpen = !!door && this.doors.openness(door) > 0.2;
             this.audio.hearFrom('outdoors', this.placeSound(isOpen ? frontDoor : window));
         }
@@ -2005,8 +2006,8 @@ export class App {
             delete save.player;
     }
 
-    /** The house's front door by day, the morning's light behind it. */
-    private get wayOut(): Door | undefined {
+    /** The house's front door once the player is home: locked behind them at night, the morning's light behind it by day. */
+    private get houseFrontDoor(): Door | undefined {
         const [x, z] = frontDoor;
         const { doors } = this.streamer.ensure(bedroomConfig.house);
         return doors.find(({ center }) => Math.hypot(center[0] - x, center[1] - z) < 0.5);
@@ -2021,7 +2022,7 @@ export class App {
 
         const { x, z } = this.player.position;
         if (Math.hypot(x - frontDoor[0], z - frontDoor[1]) > goesOutWithin) return;
-        const door = this.wayOut;
+        const door = this.houseFrontDoor;
         if (!door || this.doors.openness(door) < 0.75) return;
 
         this.repose = undefined;
@@ -2051,9 +2052,9 @@ export class App {
     }
 
     /** Plays a door's sound from where it stands relative to the player. */
-    private hearDoor({ door, kind }: DoorEvent): void {
-        this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
-        if (kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+    private hearDoor({ door, ...deed }: DoorEvent): void {
+        this.audio.door(door, deed, this.placeSound(door.center));
+        if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
     }
 
     /**
@@ -2773,7 +2774,7 @@ export class App {
         const locked = this.layout.save.locked ?? [];
         if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
             this.doors.lock(door.key);
-        return { distance, seconds: doorSeconds(door) };
+        return { distance, seconds: shuttingSeconds(door) };
     }
 
     /**
