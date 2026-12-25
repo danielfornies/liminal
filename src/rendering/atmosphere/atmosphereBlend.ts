@@ -2,7 +2,7 @@ import { Color } from 'three';
 import { finishedZone } from '../../design/finishes';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import { smoothstep } from '../../shared/math';
+import { lerp, smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, ChunkRecord, EdgeShape, Side, ZoneId } from '../../types/world';
 import { type ParticleKind, particleKinds, type ZoneDefinition } from '../../types/zones';
@@ -137,12 +137,44 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     return vector;
 };
 
-/** Whose air a chunk holds: its zone, and the finish its wing is done out in. */
-export type Place = Pick<ChunkRecord, 'zone' | 'finish'>;
+/**
+ * Whose air a chunk holds: its zone, and the finish its wing is done out in. A shore is `litBy` the place it lies below,
+ * by some `share`, from 0 to 1.
+ */
+export type Place = Pick<ChunkRecord, 'zone' | 'finish'> & { litBy?: { zone: ZoneId; share: number } };
+
+/** What a place lends of its air to the shore below it: its light, its sky and the hour it keeps, but not its haze or its wind. */
+const lentChannels: readonly number[] = [
+    ...[
+        channels.sky,
+        channels.ground,
+        channels.sun,
+        channels.fog,
+        channels.zenith,
+        channels.tint,
+        channels.shade,
+    ].flatMap((first) => [first, first + 1, first + 2]),
+    channels.exposure,
+    channels.clouds,
+    channels.stars,
+    channels.sunBreaks,
+    channels.hours,
+    channels.gold,
+];
 
 const placeVectors = new Map<ZoneDefinition, Float32Array>();
 
-const vectorOf = ({ zone, finish = 0 }: Place): Float32Array => {
+const vectorOf = ({ zone, finish, litBy }: Place): Float32Array => {
+    const own = ownVectorOf({ zone, finish });
+    if (!litBy?.share) return own;
+
+    const lender = ownVectorOf({ zone: litBy.zone });
+    const vector = own.slice();
+    for (const channel of lentChannels) vector[channel] = lerp(own[channel], lender[channel], litBy.share);
+    return vector;
+};
+
+const ownVectorOf = ({ zone, finish = 0 }: Place): Float32Array => {
     const definition = finishedZone(zones[zone], finish);
     let vector = placeVectors.get(definition);
     if (!vector) {

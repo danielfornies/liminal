@@ -439,6 +439,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
+- **It looks caught in the moment it breaks, and never quite holds still.** Its crest heaves, tears and comes down in
+  tongues of foam (`crestAlong`, `fallenAlong`), its face is drawn up in long ropes of water (`waterOf`), and all of it moves too
+  slowly to be sure of. Keep every rope wandering, or the face hangs in pleats like a curtain.
+- **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
 - **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks a few metres over about a minute and bares the

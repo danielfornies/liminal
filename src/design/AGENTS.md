@@ -320,6 +320,9 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **It is the same day on both sides of the doorway.** Near an open place the coast is lit by that place's own sky, sun and
+  haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along
+  too (§ Weather), and so does a garden's evening (§ The hours).
 - **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
   front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
   a walk (`WorldLayout.seafrontRoom`):
@@ -386,6 +389,7 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
   none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
   place at another hour the light veils over, and comes back from the west.
+  Whoever leaves it walks out into that same evening: the clock goes on from `heldGoldSecond`.
 - **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
   (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
@@ -949,6 +953,11 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
   slowly. Walk into a place that cannot have the weather, out of the desert in a dust storm, and it gives way
   after `outOfPlaceSeconds`. Each spell turns the wind's heading a little (`veer`).
+- **The sky is settled before the player steps out under it.** Under a roof, the first open place in reach decides the
+  weather (`WeatherSpells.foresee`), so nothing turns in the doorway.
+- **The sea takes whatever weather comes to it** (`weatherConfig.follows`), even one it would never have itself, holds it a
+  while, and only then turns by its own odds.
+- **A glasshouse has the weather of the gardens outside it** (`weatherConfig.underGlass`).
 - **Under a roof** the weather of the last open place goes on, unseen, but heard in the rain and the thunder.
 
 `world/WeatherSpells.ts` runs it. It is a passing thing: nothing of it is saved, though it draws on the seed,

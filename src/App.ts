@@ -44,6 +44,7 @@ import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
+import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -124,7 +125,7 @@ import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
-import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
+import { chunkAt, chunkKey, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
@@ -178,6 +179,9 @@ import { emptySave, homeSave, loadSave, storeSave, type WorldExport } from './wo
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
+
+/** The rooms round the player whose sky a doorway or a window may show, nearest first. */
+const weatherSeenFrom = offsetsWithin(0, 4);
 
 /** What the light of a room is multiplied by once it has warmed round someone beside the statue. */
 const companyTint = [1.12, 1.01, 0.83] as const;
@@ -1059,7 +1063,10 @@ export class App {
     /** The plan as the air reads it: each chunk's zone and finish, and the edges between them. */
     private plan(): AtmosphereWorld {
         return {
-            placeOf: (coordinates) => this.layout.chunk(coordinates),
+            placeOf: (coordinates) => ({
+                ...this.layout.chunk(coordinates),
+                litBy: this.layout.lightAshore(coordinates),
+            }),
             edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
         };
     }
@@ -1358,6 +1365,7 @@ export class App {
 
         this.lastChunk = here;
         this.layout.dreamAhead(here);
+        this.foreseeWeather(here);
         // Finding the way there on foot takes a few milliseconds, so only for those it matters to.
         this.nearExit =
             isPartingDue(this.statueMemory, true) && this.layout.isNearExit(here, statueConfig.parting.rooms);
@@ -1370,6 +1378,23 @@ export class App {
                 this.alongBand,
                 (entrance) => this.layout.edge(entrance).kind !== 'wall',
             );
+    }
+
+    /** A chunk as the weather reads it. */
+    private weatherPlaceAt(chunk: ChunkCoordinates): WeatherPlace {
+        const record = this.layout.chunk(chunk);
+        const { chunkSize } = worldConfig;
+        const middle: Vec2 = [(chunk.x + 0.5) * chunkSize, (chunk.z + 0.5) * chunkSize];
+        return { ...record, mood: moodOf(record), strangeness: strangenessAt(this.layout.seed, middle) };
+    }
+
+    /** Settles the first weather of the walk over the nearest open place, while only a doorway or a window shows it. */
+    private foreseeWeather({ x, z }: ChunkCoordinates): void {
+        for (const [dx, dz] of weatherSeenFrom) {
+            if (!this.weatherSpells.isUndecided) return;
+
+            this.weatherSpells.foresee(this.weatherPlaceAt({ x: x + dx, z: z + dz }));
+        }
     }
 
     private simulate(deltaSeconds: number): void {
@@ -1402,7 +1427,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood, strangeness });
+        const sky = this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here));
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
         this.takeShelter(deltaSeconds, focus);

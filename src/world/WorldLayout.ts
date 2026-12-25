@@ -81,7 +81,7 @@ import {
     zonePairKey,
 } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import { clamp, lerp, toCentimetres } from '../shared/math';
+import { clamp, lerp, smoothstep, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
@@ -114,7 +114,7 @@ import {
     zoneIds,
 } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
-import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf, offsetsWithin } from './chunkKeys';
 import { pocketsOf } from './pockets';
 import { planVersion, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
@@ -185,16 +185,6 @@ const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partia
         Record<K, number>
     >;
 
-/** Offsets of the chunks from `least` to `most` rooms' walk away, nearest first. */
-const offsetsWithin = (least: number, most: number): readonly Vec2[] => {
-    const span = Array.from({ length: 2 * most + 1 }, (_, index) => index - most);
-    const rooms = ([dx, dz]: Vec2) => Math.abs(dx) + Math.abs(dz);
-    return span
-        .flatMap((dx) => span.map((dz): Vec2 => [dx, dz]))
-        .filter((offset) => rooms(offset) >= least && rooms(offset) <= most)
-        .sort((a, b) => rooms(a) - rooms(b));
-};
-
 /**
  * Where the band meets the sea. A floor opens onto the shore from `driest` metres over the water to `highest`, best
  * of all at `drop`. `edges` is how a built place does, under a roof or a sky; open land always runs on down to it.
@@ -211,6 +201,8 @@ const shoreConfig = {
     ownRooms: 3,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
     frontsApart: 3,
+    /** How much of its light a place under the open sky lends its shore at `most`, and between which metres offshore it ends. */
+    lent: { most: 0.85, from: 10, to: 96 },
 } as const;
 
 /** The chunks near enough to a room with its front on the sea that none of them has one too. */
@@ -1507,6 +1499,26 @@ export class WorldLayout {
             this.shoresBy.set(key, shore);
         }
         return shore;
+    }
+
+    /**
+     * The place inland that lights a chunk of the sea, and how far: wholly at the top of the beach, and less the further
+     * out, until the sea has a light of its own. Only a place that lets the sky in has any to lend.
+     */
+    lightAshore(chunk: ChunkCoordinates): { zone: ZoneId; share: number } | undefined {
+        const { coast } = this;
+        if (!coast?.isSea(chunk)) return undefined;
+
+        const inland = coast.inlandOf(chunk);
+        if (!inland) return undefined;
+
+        const zone = this.zoneOf(inland);
+        const { enclosure, atmosphere } = zones[zone];
+        if (enclosure !== 'outdoor' && !atmosphere.hours) return undefined;
+
+        const { most, from, to } = shoreConfig.lent;
+        const share = most * smoothstep(to, from, coast.offshoreAt(middleOf(chunk)));
+        return share > 0 ? { zone, share } : undefined;
     }
 
     /** How wild the land is where four chunks meet: wholly where any of them is open land of the band or beyond it. */

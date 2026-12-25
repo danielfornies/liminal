@@ -53,6 +53,34 @@ describe('weather spells', () => {
         for (const now of walk(spells, office, 3600)) expect(canHave(megablock, now.state)).toBe(true);
     });
 
+    test('the sea takes the weather brought out to it, and only later turns to its own', () => {
+        const sea: WeatherPlace = { zone: 'sea', archetype: 'seaBeach', mood: 'hopeful' };
+        for (let seed = 0; seed < 20; seed++) {
+            const spells = new WeatherSpells(new SeededRandom(seed));
+            const brought = walk(spells, megablock, 400).at(-1)?.traits;
+            const out = walk(spells, sea, 3600);
+            const settled = spells.update(0, sea);
+            expect(out[0].traits.rain).toBeCloseTo(brought?.rain ?? 0, 1);
+            expect(canHave(sea, settled.state)).toBe(true);
+        }
+        const spells = new WeatherSpells(new SeededRandom(2), undefined);
+        const first = spells.update(1, desert).state;
+        const held = walk(spells, sea, weatherConfig.follows.seconds - 5);
+        expect(held.every(({ state }) => state === first)).toBe(true);
+    });
+
+    test('a weather foreseen from under a roof is the one the player steps out into', () => {
+        for (let seed = 0; seed < 20; seed++) {
+            const spells = new WeatherSpells(new SeededRandom(seed));
+            spells.foresee(office);
+            expect(spells.isUndecided).toBe(true);
+            spells.foresee(megablock);
+            const seen = spells.update(0.1, office);
+            expect(canHave(megablock, seen.state)).toBe(true);
+            expect(spells.update(0.1, megablock).traits).toEqual(seen.traits);
+        }
+    });
+
     test('a restless mood turns the weather more often than a calm one', () => {
         const turns = (mood: Mood) => {
             const states = walk(new WeatherSpells(new SeededRandom(11)), field(mood), 4 * 3600).map((now) => now.state);
