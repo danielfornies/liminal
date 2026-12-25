@@ -1059,7 +1059,7 @@ school, church, gallery and concrete recipes all place their loose furniture wit
     stopped overhead and chandeliers at two heights. Galleries above the second are drawn coarsely.
   - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
     offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
-  - **Stairwell void** (`officeWell.ts`): the well goes down through floor after floor of the same office behind glass, and up
+  - **Stairwell void** (`officeWell.ts`): the well goes down through floor after floor of the same office between steel frames, and up
     through three more, each with the same desk in the same place. On one the lights are off and the chair is turned round.
   - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
     town cut out round its foot, tablet chairs in rings about the projector.
@@ -1362,6 +1362,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       height, or too many others to reach, it is a stair hall;
     - the sewer's **flight sewer** (`sewerFlight.ts`): one broad stair up a brick tunnel the height of two, the water coming down the
       middle of it by steps of its own;
+    - the school's **sitting steps** (`sittingSteps` in `schoolStairs.ts`): one broad flight, more than half of it oak tiers as tall as
+      a seat, a cushion in every place, for the whole school to be told something;
     - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a
       wire over each end. It stands whole blocks beside the steps where the room lets it, slim houses where it does not;
     - these and the grand flight stand on one piece, `straightFlight.ts`, which finds the ground for a flight straight up to a doorway

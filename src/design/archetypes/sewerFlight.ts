@@ -22,21 +22,15 @@ const runWater = (context: ChunkContext, opening: RaisedOpening, ground: FlightG
     const across: Vec2 = [middle - channel, middle + channel];
     const [nx, nz] = [Math.cos(frame.heading), Math.sin(frame.heading)];
     const count = Math.max(3, Math.round(opening.level / 0.75));
-    const rise = opening.level / count;
     const at = (along: number, depth: number, y: number): Vec3 => {
         const [x, z] = frame.point(along, depth);
         return [x, y, z];
     };
-    layGreatSteps(context, opening, ground, { across, count, stone: 'sewerSlime' }, ({ top, front, back }) => {
+    layGreatSteps(context, opening, ground, { across, count, stone: 'sewerSlime' }, ({ foot, top, front, back }) => {
         const [a, b] = across;
         addWaterSheet(
             context,
-            [
-                at(a, front + 0.03, top - rise),
-                at(b, front + 0.03, top - rise),
-                at(b, front + 0.03, top),
-                at(a, front + 0.03, top),
-            ],
+            [at(a, front + 0.03, foot), at(b, front + 0.03, foot), at(b, front + 0.03, top), at(a, front + 0.03, top)],
             [nx, 0, nz],
         );
         addWaterSheet(

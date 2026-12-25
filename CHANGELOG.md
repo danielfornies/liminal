@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, on the school steps
+
+- Some schools have stairs meant for sitting on. There is a cushion for everybody.
+- The announcement has not been made yet. You are welcome to wait.
+
 ## 25 December 2026, up the steps
 
 - The city has found its steep lanes. Each goes up between two houses, with a lamp at the top to show how much is left.

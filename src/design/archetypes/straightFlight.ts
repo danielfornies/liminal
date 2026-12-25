@@ -134,23 +134,31 @@ export const buildFlight = (
     }
 };
 
+/** How far a great step stands out from the flight beneath it, so no two faces lie at one depth. */
+const proud = 0.015;
+
 /**
  * Steps as tall as a seat laid over the flight, from `across[0]` to `across[1]` along its wall, `count` of them, each as
- * high at its front as the flight is at its back. Calls `finish` with each one's top, from the foot up. Nobody climbs them.
+ * high at its front as the flight is at its back. Calls `finish` with each one's `top` and the `foot`
+ * it rises from, the lowest first. Nobody climbs them.
  */
 export const layGreatSteps = (
     context: ChunkContext,
     { level }: RaisedOpening,
     { frame, run }: FlightGround,
     { across, count, stone }: { across: Vec2; count: number; stone: MaterialKey },
-    finish: (step: { rect: Rect; top: number; front: number; back: number }) => void,
+    finish: (step: { rect: Rect; foot: number; top: number; front: number; back: number }) => void,
 ): void => {
+    const steps = Math.round(run / flightTread);
+    let foot = 0;
     for (let step = 0; step < count; step++) {
-        const [front, back] = [step, step + 1].map((at) => headDepth + run * (1 - at / count));
-        const top = (level * (step + 1)) / count;
+        const [front, back] = [step, step + 1].map((at) => headDepth + run * (1 - at / count) + proud);
+        // As high as the highest step it lies over, so none shows behind it.
+        const top = (level * Math.ceil(((step + 1) * steps) / count - 1e-6)) / steps + proud;
         const rect = frame.rect(across, [back, front]);
         context.mesh.box(stone, [rect.x0, 0, rect.z0], [rect.x1, top, rect.z1], ['bottom']);
         context.addBoxCollider(rect, { bottom: 0, top });
-        finish({ rect, top, front, back });
+        finish({ rect, foot, top, front, back });
+        foot = top;
     }
 };
