@@ -186,7 +186,11 @@ export type PlumeSpec = { kind: 'plume' } & (
     | { substance: 'fire'; color: string; luminance: number }
 );
 
-export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec | FlameSpec | PlumeSpec;
+/** A sheet of falling water, `opacity` where it is thickest, lit by its place (see `fallsMaterial.ts`). */
+export type FallsSpec = { kind: 'falls'; color: string; opacity: number };
+
+export type MaterialSpec =
+    StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | FallsSpec | VolumeSpec | FlameSpec | PlumeSpec;
 
 /** Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at. */
 export const recipe = (create: TextureRecipe): TextureRecipe => {

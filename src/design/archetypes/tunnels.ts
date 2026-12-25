@@ -278,7 +278,21 @@ export const tunnelArchetypes = {
             runs: () => [pipe('metalRust', 0.09, { height: 1.55 }), cables(3, { height: 2.1 })],
             strip: { material: 'sewerWater', half: 0.45 },
         },
-        2,
+        3.4,
+    ),
+    sewerTrunk: tunnel(
+        'sewer',
+        'Trunk sewer',
+        {
+            shapes: [bored(1.6), vaulted(1.1), bored(2.1)],
+            forms: { curve: 3, angled: 1 },
+            width: [5.8, 7.2],
+            lining: 'upper',
+            light: { lamp: 'wallBulb', wall: 2.3, spacing: 9, odds: neglected, bulb: 'sewerLamp' },
+            hoops: { spacing: 2.6, ring: rib('sewerConcrete', 0.4, 0.12) },
+            strip: { material: 'sewerWater', half: 1.5 },
+        },
+        3.4,
     ),
     poolroomTunnel: tightTunnel('poolrooms', 'Round white tunnel', {
         shapes: [bored(1.2), bored(0.9), vaulted(1.5)],

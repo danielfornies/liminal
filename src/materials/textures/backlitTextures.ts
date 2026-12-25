@@ -231,3 +231,51 @@ export const bottleWallTexture = (seed: number, size = 512): TextureSet => {
             .colorImage(),
     };
 };
+
+/** The rows of towers of a night city, the nearest first: how many to a repeat, how tall, how small their windows and how lit the haze. */
+const towerRows = [
+    { towers: 7, tall: [0.16, 0.5], windows: [5, 46], haze: 0, lit: 0.2 },
+    { towers: 11, tall: [0.28, 0.72], windows: [6, 70], haze: 0.35, lit: 0.26 },
+    { towers: 17, tall: [0.34, 0.86], windows: [5, 96], haze: 0.62, lit: 0.3 },
+] as const;
+
+/**
+ * A city by night, seen from a high floor through haze lit from the streets: three rows of towers, each paler than the one
+ * before it, with a few of their windows lit and a red lamp on the tallest. One repeat across; its top is the sky.
+ */
+export const nightCityTexture = (seed: number, size = 1024): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return {
+        map: new TexelCanvas(size)
+            .paint((texel, { u, v }) => {
+                const up = 1 - v;
+                const glow = Math.exp(-up * 2.6) * (0.85 + noise.fractal(u, v, 3, 3) * 0.3);
+                const sky = mixRgb([0.012, 0.018, 0.045], [0.42, 0.24, 0.13], glow);
+                for (const [index, row] of towerRows.entries()) {
+                    const tower = Math.floor(u * row.towers);
+                    const draw = (salt: number) => hashUnit(seed + index * 31 + salt, tower);
+                    const across = u * row.towers - tower;
+                    const margin = 0.02 + draw(1) * 0.16;
+                    const height = row.tall[0] + draw(2) * (row.tall[1] - row.tall[0]);
+                    const crown =
+                        across > margin * 2 + 0.12 && across < 0.84 - margin ? height + draw(3) * 0.06 : height;
+                    if (across < margin || across > 1 - margin * 0.7 || up > crown) continue;
+
+                    const inside = (across - margin) / (1 - margin * 1.7);
+                    const [columns, floors] = row.windows;
+                    const [column, floor] = [Math.floor(inside * columns), Math.floor(up * floors)];
+                    const [inColumn, inFloor] = [inside * columns - column, up * floors - floor];
+                    const isPane = inColumn > 0.24 && inColumn < 0.78 && inFloor > 0.28 && inFloor < 0.74;
+                    const chance = hashUnit(seed + index, tower * 97 + column, floor);
+                    const facade = mixRgb([0.012, 0.014, 0.024], sky, row.haze + 0.06);
+                    const warm = hashUnit(seed + 5, tower * 53 + column, floor) < 0.75;
+                    const lamp: Rgb = warm ? [1, 0.74, 0.4] : [0.62, 0.78, 1];
+                    const isLit = isPane && up < height - 0.02 && chance < row.lit * (0.5 + draw(4));
+                    writeRgb(texel.color, isLit ? mixRgb(lamp, sky, row.haze * 0.8) : facade);
+                    return;
+                }
+                writeRgb(texel.color, sky);
+            })
+            .colorImage(),
+    };
+};

@@ -2,6 +2,41 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the sewers
+
+Everything that did not need to be in the sewers has been taken out of the sewers.
+
+- They are tunnels again. Brick, round, longer than they look. Somebody has counted the ribs and will not say.
+- At the end of one there is a great barred mouth with the night in it. That is the way out. It is not a way out.
+- One hall has a chandelier. It was put up for a visit. The visitor has not been. It has been kept lit.
+- There is a stair that only water uses. It uses it all day.
+- Where the tunnels meet, all of them arrive at once, and one light comes down from the street to see.
+- Falling water now falls. It had been standing there.
+
+## 25 December 2026, at the hotel
+
+The hotel has more floors than it had. We did not hear any building work.
+
+- One floor is sea green with fans on the carpet, one is black and white and very clean, and one is red. All of it. The ceiling too.
+- The lifts have moved to the middle of the room. Every dial says a different floor. One of them has been holding the door for you, and we do not know for how long.
+- Reception now keeps its keys on the walls, all the way up. Nearly every key is in, so nearly nobody is out, so where are they.
+- There is a room of telephones. In one booth the light is on and somebody was in the middle of saying something.
+- From the penthouse you can see a city, all the way down to the haze. Somebody is up late in most of it. You will not find the way there.
+- The dormitory beds have been given curtains, hung from a ceiling nobody has seen. One bed has moved closer to the lamp.
+
+## 25 December 2026, about the weather
+
+There is something on the horizon. It has been there a while. It is taller than it was.
+
+- Storms now stand up. You will see one from a long way off, with its own light going on and off inside it, as if somebody were looking for something.
+- The lightning comes all the way down. It is not aimed.
+- If the thunder is only a grumble, that is distance. Keep the distance.
+- The fog has started going places. Something you could see is gone, and something else is there instead. It was there before.
+- Some fog is thicker than other fog. We do not decide which.
+- The sky in a storm has gone darker. It was being brave.
+- In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
+- Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
+
 ## 25 December 2026, above the clouds
 
 We have tidied up under the sky. Some of the ground had been following you.

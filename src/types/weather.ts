@@ -9,7 +9,8 @@ import type { Vec2, Vec3 } from './geometry';
  * - `dustStorm`: a brown wall of blown sand, only over the desert.
  * - `snowfall`: snow coming down thick and slow. `blizzard`: a white wall of it driven sideways, nothing to be
  *   seen past a few steps. `northernLights`: a night hard and clear with an aurora over it.
- * - `distantStorm`: thunder rolling round the horizon, flickers in far cloud. `storm`: the storm overhead.
+ * - `distantStorm`: thunder rolling round the horizon, flickers in far cloud. `thunderhead`: a storm cloud towering
+ *   over the land in clear air, lightning going through it, and hardly a breath of wind. `storm`: the storm overhead.
  */
 export const weatherStates = [
     'clear',
@@ -21,6 +22,7 @@ export const weatherStates = [
     'rain',
     'dustStorm',
     'distantStorm',
+    'thunderhead',
     'storm',
     'snowfall',
     'blizzard',
@@ -41,11 +43,13 @@ export const isWeatherState = (value: unknown): value is WeatherState => weather
  * - `groundMist`, from 0 to 1, is how much mist lies over the ground: a low layer rolling on the wind, paler than
  *   the haze's own colour, with the lamps glowing into it.
  * - `wind` scales how hard the wind blows, and `gustiness` how widely it swings between lull and gust.
- * - `banks`, from 0 to 1, is how patchily the haze lies, in banks drifting on the wind.
+ * - `banks`, from 0 to 1, is how patchily the haze lies, in banks drifting on the wind, and `walls`, from 0 to 1, how
+ *   far it gathers into walls a hundred metres across with clearer air between them, which come over one by one.
  * - `dust` scales how thick the blown sand and dust hang.
  * - `rain` is how hard it rains, as a share of a downpour.
  * - `snow` is how hard it snows, as a share of a blizzard, and `aurora` how brightly a polar aurora shows, from 0
  *   to 1, in a place whose sky holds one.
+ * - `thunderheads`, from 0 to 1, is how far storm clouds tower over the horizon.
  * - Lightning strikes `strikesPerMinute` times a minute, between `strikeMeters` away.
  */
 export type WeatherTraits = {
@@ -60,10 +64,12 @@ export type WeatherTraits = {
     wind: number;
     gustiness: number;
     banks: number;
+    walls: number;
     dust: number;
     rain: number;
     snow: number;
     aurora: number;
+    thunderheads: number;
     strikesPerMinute: number;
     strikeMeters: Vec2;
 };

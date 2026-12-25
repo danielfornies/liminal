@@ -253,8 +253,8 @@ export const sprawlMaterials = {
     cisternBeam: { kind: 'volume', color: '#b8d4f0', intensity: 0.26, daylight: true },
     /** The pale glow of the city seen through a street grating from below. */
     streetGlow: glow('#a8c4da', 1.2),
-    /** A thin sheet of water falling from an outflow pipe. */
-    sewerFall: { kind: 'volume', color: '#8e9a78', intensity: 0.22 },
+    /** Water falling from an outflow pipe or over a weir. */
+    sewerFall: { kind: 'falls', color: '#c4cbb4', opacity: 0.85 },
     /** Stained plastic sheeting over a stall, lit from under. */
     stallAwning: { ...plain('#6f2a2a', 0.6), translucency: { color: '#ff8a5c', wrap: 0.5 } },
 } as const satisfies Record<string, MaterialSpec>;

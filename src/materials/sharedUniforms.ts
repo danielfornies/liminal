@@ -273,10 +273,27 @@ export const createSharedUniforms = () => ({
     u_weatherHaze: sharedVector4(new Vector4(1, 1, 1, 0)),
     /** The weather's `gustiness`, how much the haze swells and thins in banks, and how far the air has drifted, `x`, `z`. */
     u_weatherWind: sharedVector4(new Vector4(1, 0, 0, 0)),
+    /** How far the walls of fog have drifted, `x`, `z`, and how far the weather gathers its haze into them, from 0 to 1. */
+    u_fogWalls: sharedVector3(new Vector3()),
     /** How far the clouds have drifted on the wind, `x`, `z`, and how far they have reshaped: see `cloudConfig`. */
     u_cloudDrift: sharedVector3(new Vector3()),
     /** Lightning: the unit vector `x`, `z` towards the strike, how near it is from 0 to 1, and how bright it flashes now. */
     u_weatherFlash: sharedVector4(new Vector4(1, 0, 0, 0)),
+    /** The bolt of the last strike: the two ends of it, each in radians beside the way to the strike and over the horizon. */
+    u_bolt: sharedVector4(new Vector4()),
+    /** That bolt's own seed, how bright it is against the flash, its width in radians, and how high the strike lit the sky. */
+    u_boltLook: sharedVector4(new Vector4(0, 0, 0.002, 0.1)),
+    /** The storm clouds over the horizon as last drawn, and as next (see `Thunderheads`). */
+    u_thunderheads: texture(placeholder([0, 0, 0, 0])),
+    u_thunderheadsNext: texture(placeholder([0, 0, 0, 0])),
+    /** How plainly those clouds show, from 0 to 1, and how far the sky has passed from the one picture to the next. */
+    u_thunder: sharedVector4(new Vector4()),
+    /**
+     * The front the next weather comes on behind (`weather/fronts.ts`): the unit vector `[x, z]` towards it, how far it has
+     * come, from 0 on the horizon to 1 here, and how plainly it shows. Then its colour against the haze's.
+     */
+    u_front: sharedVector4(new Vector4()),
+    u_frontTint: sharedVector3(new Vector3(1, 1, 1)),
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: sharedNumber(0),
     /** The works' smog round the eye (see `nodes/smog.ts`): how much of it hangs there, from 0 to 1, and the height of the land it hangs over. */

@@ -11,6 +11,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
+| `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
@@ -24,7 +25,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
-| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
+| `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
@@ -89,8 +90,9 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - walls keep each side to itself.
 
 Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses, in a step for every few metres, so what is near costs little (`fogSteps` in
-`materials/nodes/air.ts`). The sky dome shows each place's own zenith, with stars over the night. It is drawn after
+place it crosses, in a step for every few metres, so what is near costs little, and no further than fog lets anything
+through (`fogSteps` in `materials/nodes/air.ts`). **Under a roof a step tests once whether it is open to the sky** and
+skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
@@ -137,8 +139,9 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
   relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze
   (`landBelow.ts`).
 
-Their noise is baked the first time a sea of cloud comes near (`u_cloudSeaNear`), and elsewhere the pass
-is not drawn, and costs one comparison a pixel. Lightning lights the deck from within, brightest round where it struck
+Their noise (`CloudNoise.ts`) is baked a few rows a frame from the start of the walk, faster once a sea of cloud comes
+near (`u_cloudSeaNear`), and all at once only behind the title. With no sea of cloud near the pass is not drawn, and costs
+one comparison a pixel. Lightning lights the deck from within, brightest round where it struck
 (`u_weatherFlash`), so a storm below flashes through the clouds under your feet.
 
 Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in its sky (`auroraOver` in
@@ -490,10 +493,16 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
   lifts. Beams of a `fleeting` material stand only then, and are not drawn at all the rest of the time;
 - fog lies low as well (`groundMist`, `groundMistConfig` in `weather/weatherAir.ts`): a layer thickest at the feet,
   its top rising and sinking in billows that roll on the wind. It veils what is near, turns paler than its place,
-  and lamps glow into it. Surfaces and sky fog to one colour (`skyHaze`), so what is far melts into the sky;
+  and lamps glow into it, before the sky (`hazeBefore` in `SkyDome.ts`) as before a wall. Surfaces and sky fog to one colour
+  (`skyHaze`), so what is far melts into the sky;
 - the eye opens a little as the weather takes the open air's light (`weatherExposure`), as it would under
   any grey sky, though a storm stays darker than a clear day;
-- the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air;
+- the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air. In fog it gathers into
+  walls as well (`walls`, `fogWallConfig`), which go their own way at their own pace, so the fog never slides by all of a
+  piece. Thick fog is a little brighter than thin (`fogShadeConfig`): fog of one brightness hides that it moves;
+- how the fog lies is noise drawn once (`atmosphere/fogNoise.ts`) into **a layer of the atmosphere map of its own**, since
+  the surfaces have no texture to spare. Each step of the haze reads it once for all it is used for (`fogLyingAt`). The
+  CPU knows it too (`fogWallAt`), for what fades by the haze round the eye;
 - over a place with `smog`, as the industry has, a ceiling of it hangs from about 19 m over the land there (`smogConfig`
   in `materials/nodes/smog.ts`). It thickens with height until the tallest chimneys are swallowed, and rolls on the wind.
   Surfaces, smoke and the sky are all seen through it, so a chimney fades into it with no edge;
@@ -502,8 +511,21 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 - each weather blows harder or softer (`wind`) and swings wider or narrower between lull and gust
   (`gustiness`), and each spell turns the wind's heading;
 - in a storm, lightning (`weather/Lightning.ts`) flickers a few times a strike. Overhead it lights everything
-  open round the player and the whole cloud deck. Far off it shows only as a glow low in the sky towards
-  it, and the thunder comes long after (`audio/AGENTS.md`).
+  open round the player and the whole cloud deck, and many a strike shows as a forked bolt from the cloud to the ground
+  (`weather/bolts.ts`). Far off it shows only as a glow low in the sky towards it, and the thunder comes long after
+  (`audio/AGENTS.md`). Under a heavy storm the bellies of the clouds go nearly black (`brooding` in `SkyDome.ts`);
+- the front of a dust storm or a blizzard (`weather/fronts.ts`) is a wall drawn in the sky alone, before anything of the
+  storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise;
+- the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
+  haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
+- **storm clouds** tower over the horizon where the weather has `thunderheads` (`weather/Thunderheads.ts`):
+  - they are marched as volumes, but only one tile a frame of a picture of the whole sky, which takes about a second. The
+    sky passes from each picture to the next, so they boil and grow without a step, and cost it two reads a pixel;
+  - the picture holds how they take the sun, the sky and lightning, not their colour, so a flash or a sunset shows on them
+    at once;
+  - lightning strikes in them (`strikable`), and lights them from within by their creases. **Keep that light wide rather
+    than bright**, or it burns out to a white blob that hides the bolt;
+  - they come up a little to one side of where the player looks (`start`), never overhead, and rain hangs under them.
 
 Wind blows from one slowly veering heading, turned by the weather's spell, in gust fronts that travel
 across the world (`weather/wind.ts`). The same function runs on the CPU, in the shaders and in the sound,
@@ -587,6 +609,8 @@ fixed layer.
 
 **Light must not depend on where the eye stands.** To check it, hold the view still and move only the position
 that picks the lamps and captures: any patch of the view that changes brightness at a stroke is a fault.
+
+**A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 
 A surface may read 16 textures, WebGPU's default limit, and the lit surfaces are close to it. A material that
 passes it silently fails to draw, with only an error in the console, so read the console after adding one.

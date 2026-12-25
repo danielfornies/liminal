@@ -1,4 +1,4 @@
-import { Data3DTexture, HalfFloatType, LinearFilter, type PerspectiveCamera, RepeatWrapping, RGFormat } from 'three';
+import { HalfFloatType, type PerspectiveCamera } from 'three';
 import {
     abs,
     Break,
@@ -21,7 +21,6 @@ import {
     select,
     smoothstep,
     sqrt,
-    texture3D,
     uniform,
     uv,
     vec2,
@@ -32,10 +31,9 @@ import type { Node, TextureNode } from 'three/webgpu';
 import { openAt } from '../materials/nodes/air';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { hash, SeededRandom } from '../shared/random';
+import type { CloudNoise } from './CloudNoise';
 import { halfView, startOfMarch, veilAt } from './halfView';
 import { LandBelow } from './landBelow';
-import { periodicLumps, periodicNoise } from './periodicNoise';
 import { skyAir } from './skyAir';
 import { lightningColor } from './weather/weatherAir';
 
@@ -138,61 +136,6 @@ const cloudBase = (land: Node<'float'>, sea: Node<'float'>): Node<'float'> => {
     return land.add(mix(edge, within, smoothstep(0.35, 0.95, sea)));
 };
 
-/** Texels a side of the cloud's noise, which repeats every side. */
-const volumeSize = 48;
-
-/**
- * The cloud's noise, repeating on every side: in red, broad billows (smooth noise heaped into rounded
- * lumps); in green, finer lumps that fray their edges into fluff.
- */
-const cloudVolume = (): Data3DTexture => {
-    const random = new SeededRandom(hash(5113, 'cloud sea'));
-    const lattice = (period: number) => Float32Array.from({ length: period ** 3 }, () => random.next());
-    const points = (period: number) => Float32Array.from({ length: period ** 3 * 3 }, () => random.next());
-    const octaves = [4, 8, 16].map((period) => ({ period, lattice: lattice(period) }));
-    const [coarse, fine] = [
-        { period: 4, points: points(4) },
-        { period: 8, points: points(8) },
-    ];
-    const data = new Uint8Array(volumeSize ** 3 * 2);
-    for (let z = 0; z < volumeSize; z++)
-        for (let y = 0; y < volumeSize; y++)
-            for (let x = 0; x < volumeSize; x++) {
-                const at = (period: number) => [x, y, z].map((value) => ((value + 0.5) / volumeSize) * period);
-                const smooth = octaves.reduce(
-                    (sum, { period, lattice: values }, octave) =>
-                        sum + periodicNoise(values, period, at(period)) * 0.5 ** octave,
-                    0,
-                );
-                const billows = smooth / 1.75;
-                const lumps = periodicLumps(coarse.points, coarse.period, at(coarse.period));
-                const broad = billows * 0.45 + lumps * 0.8 - 0.2;
-                const fluff = periodicLumps(fine.points, fine.period, at(fine.period));
-                const index = (x + y * volumeSize + z * volumeSize * volumeSize) * 2;
-                data[index] = Math.round(Math.min(1, Math.max(0, broad)) * 255);
-                data[index + 1] = Math.round(fluff * 255);
-            }
-    const volume = new Data3DTexture(data, volumeSize, volumeSize, volumeSize);
-    Object.assign(volume, {
-        format: RGFormat,
-        minFilter: LinearFilter,
-        magFilter: LinearFilter,
-        wrapS: RepeatWrapping,
-        wrapT: RepeatWrapping,
-        wrapR: RepeatWrapping,
-        unpackAlignment: 1,
-        needsUpdate: true,
-    });
-    return volume;
-};
-
-/** A one-texel stand-in for the cloud's noise, until a sea of cloud first comes near. */
-const emptyVolume = (): Data3DTexture => {
-    const volume = new Data3DTexture(new Uint8Array([0, 0]), 1, 1, 1);
-    Object.assign(volume, { format: RGFormat, unpackAlignment: 1, needsUpdate: true });
-    return volume;
-};
-
 /** Where the wind has carried the noise over a point, and how far it has reshaped. */
 type CloudDrift = { carried: Node<'vec2'>; churned: Node<'float'> };
 type BroadNoise = (across: number, turn: number, offset: number, pace: number, tall?: number) => Node<'float'>;
@@ -222,9 +165,8 @@ type SeaLie = Record<'land' | 'sea' | 'region' | 'cover', Node<'float'>>;
  * what it would. Where no place near has any (`u_cloudSeaNear`) it is not drawn, and costs one comparison a pixel.
  */
 export class CloudSea {
-    private readonly volume = texture3D(emptyVolume());
     private readonly land: LandBelow;
-    private filled = false;
+    private started = false;
     /** How the sea lies round the eye (see {@link mapOfLies}), once {@link over} has laid it over the view. */
     private lies: ReturnType<typeof rtt> | null = null;
     /** What {@link veil} draws, once {@link over} has laid it over the view. */
@@ -233,20 +175,19 @@ export class CloudSea {
     constructor(
         private readonly shared: SharedUniforms,
         private readonly steps: number,
+        private readonly noise: CloudNoise,
     ) {
         this.land = new LandBelow(shared);
     }
 
-    /** Bakes the cloud's noise the first time a sea of cloud is near, so no other place pays for it. */
+    /** Bakes the clouds' noise ahead, a little a frame, and all of it behind the title where a sea of cloud is in view. */
     update(): void {
         this.land.update();
         const near = this.shared.u_cloudSeaNear.value;
         // Its first drawing goes ahead wherever that is, so its shader is compiled behind the title.
         for (const pass of [this.lies, this.drawn]) if (pass) pass.autoUpdate = near > nearEnough;
-        if (this.filled || near <= 0) return;
-
-        this.volume.value = cloudVolume();
-        this.filled = true;
+        this.noise.bake(near > 0, near > 0 && !this.started);
+        this.started = true;
     }
 
     /** The view `colour`, with the sea of cloud laid over it along every ray out to what `depth` shows. */
@@ -376,7 +317,7 @@ export class CloudSea {
                 .add(offset * 0.7);
             const slice = churned.mul(pace).add(offset * 0.13);
             const lifted = tall ? slice.add(point.y.mul(tall / across)) : slice;
-            return this.volume.sample(vec3(u, lifted, v)).level(float(0)).r;
+            return this.noise.volume.sample(vec3(u, lifted, v)).level(float(0)).r;
         };
     }
 
@@ -401,7 +342,7 @@ export class CloudSea {
         { carried, churned }: CloudDrift,
         { heap, bank, inDeck }: { heap: Node<'float'>; bank: Node<'float'>; inDeck: Node<'float'> },
     ): Node<'float'> {
-        const { volume } = this;
+        const { volume } = this.noise;
         const { fluffScale, banks } = cloudSeaConfig;
         // Far off, finer than a pixel, the fluff evens out to its mean, so distant tops do not sparkle.
         const evened = float(0.4).toVar();
