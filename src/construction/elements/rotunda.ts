@@ -126,9 +126,14 @@ export const addRoundRoom = (context: ChunkContext, options: RoundRoomOptions): 
 
 /**
  * Takes away the chunk's flat ceiling over a round room, for a dome to close it, and ceils only the four
- * corners outside the circle of `radius`, at `height`.
+ * corners outside the circle of `radius`, at `height`, in `material`.
  */
-export const openCeilingOverCircle = (context: ChunkContext, radius: number, height: number): void => {
+export const openCeilingOverCircle = (
+    context: ChunkContext,
+    radius: number,
+    height: number,
+    material: MaterialKey = 'plaster',
+): void => {
     const { size } = context;
     const middle = size / 2;
     context.ceilingHoles.push({ x0: 0, z0: 0, x1: size, z1: size });
@@ -142,7 +147,7 @@ export const openCeilingOverCircle = (context: ChunkContext, radius: number, hei
         const arc = arcPath(center, radius, from, from + Math.PI / 2, 12);
         const diagonal = from + Math.PI / 4;
         const corner = toEdge([middle + Math.cos(diagonal), middle + Math.sin(diagonal)]);
-        context.mesh.polygon('plaster', [...arc, toEdge(arc[arc.length - 1]), corner, toEdge(arc[0])], height, 'down');
+        context.mesh.polygon(material, [...arc, toEdge(arc[arc.length - 1]), corner, toEdge(arc[0])], height, 'down');
     }
 };
 

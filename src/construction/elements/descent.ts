@@ -45,6 +45,8 @@ export type DescendingShaftOptions = {
     stair?: Omit<WellStairOptions, 'from' | 'to'>;
     /** The shaft's outline, where it is not the rect itself but the circle inscribed in it. */
     round?: readonly Vec2[];
+    /** Whether the caller builds the shaft's walls itself, all but those the passage is cut in. */
+    unwalled?: true;
     /** How tall the passage and the gap in the shaft's wall are, at most. */
     height?: number;
 };
@@ -65,17 +67,17 @@ export const addDescendingShaft = (
 ): DescendingShaft => {
     const descent = shaftDescent(context);
     const depth = descent?.depth ?? options.fallback;
-    const outline = options.round;
+    const { round: outline, wall, floor, unwalled } = options;
     if (!descent) {
-        addShaft(context, pit, { depth, wall: options.wall, floor: options.floor }, outline);
+        addShaft(context, pit, { depth, wall, floor, unwalled }, outline);
         return { depth, firstWall: 0 };
     }
     const height = Math.min(options.height ?? 2.7, depth - 0.6);
     const span: Vec2 = [descent.span[0] - passageMargin, descent.span[1] + passageMargin];
     const doorway = { side: descent.side, span, height };
-    addShaft(context, pit, { depth, wall: options.wall, floor: options.floor, doorway }, outline);
+    addShaft(context, pit, { depth, wall, floor, unwalled, doorway }, outline);
     const passage = passageRect(pit, descent.side, span, outline ? roundInset(pit, descent.side, span) : 0);
-    addPassage(context, passage, { side: descent.side, depth, height, wall: options.wall, floor: options.floor });
+    addPassage(context, passage, { side: descent.side, depth, height, wall, floor });
     const firstWall = options.stair
         ? wellStairStartFor(pit, { ...options.stair, from: 0, to: -depth }, wallIndex[descent.side])
         : 0;

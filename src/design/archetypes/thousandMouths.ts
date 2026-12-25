@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
+import { addFall } from '../../construction/elements/fallingWater';
 import { addPool } from '../../construction/elements/pool';
 import { rectOf } from '../../shared/rect';
 import type { Vec3 } from '../../types/geometry';
@@ -7,7 +8,6 @@ import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { axisFrame, preferredAxis } from './recipes';
-import { addFall } from './sewer';
 
 const height = 13;
 /** How far in from the walls the water starts, and how far the pipes that pour into it reach. */

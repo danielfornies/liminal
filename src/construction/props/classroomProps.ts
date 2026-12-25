@@ -20,17 +20,16 @@ const pennantColours = [
 export type DeskKind = 'iron' | 'paired' | 'single' | 'seminar';
 
 /**
- * A pupil's chair facing +z at (`x`, `z`) of the current frame: a moulded plastic seat and back on four steel
- * legs, or a plain wooden one. Its seat is offered to anyone who wants to sit.
+ * A pupil's chair facing +z in `placement`: a moulded plastic seat and back on four steel legs, or a plain wooden one.
+ * Nobody is offered the seat.
  */
-const drawChair = (
+const drawChairFrame = (
     context: ChunkContext,
-    [x, z]: Vec2,
+    placement: PropPlacement,
     kind: 'moulded' | 'wooden',
     shell: MaterialKey,
-    yaw = 0,
 ): void =>
-    context.withFrame({ position: [x, z], turns: 0, pose: { yaw } }, () => {
+    context.withFrame(placement, () => {
         const { mesh } = context;
         const frame = kind === 'wooden' ? 'deskOak' : 'metalPaint';
         mesh.box(kind === 'wooden' ? 'deskOak' : shell, [-0.2, 0.43, -0.2], [0.2, 0.46, 0.2]);
@@ -54,7 +53,45 @@ const drawChair = (
             },
             true,
         );
-        context.addSeat([0, 0.46, 0.02], { span: 0 });
+    });
+
+/** A pupil's chair at (`x`, `z`) of the current frame, its seat offered to anyone who wants to sit. */
+const drawChair = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    kind: 'moulded' | 'wooden',
+    shell: MaterialKey,
+    yaw = 0,
+): void => {
+    const placement: PropPlacement = { position: [x, z], turns: 0, pose: { yaw } };
+    drawChairFrame(context, placement, kind, shell);
+    context.withFrame(placement, () => context.addSeat([0, 0.46, 0.02], { span: 0 }));
+};
+
+/**
+ * Pupils' chairs of one colour stood each on the seat of the last up to `height`, leaning one way and then another as
+ * they go. The last of them is out of reach of anyone who could have put it there.
+ */
+export const addChairTower = (context: ChunkContext, placement: PropPlacement, height: number): void =>
+    context.withFrame(placement, () => {
+        const { random } = context;
+        const shell = random.pick(chairPlastics);
+        const lean = random.range(0, Math.PI * 2);
+        for (let elevation = 0; elevation + 0.9 < height; elevation += 0.46) {
+            const sway = Math.sin(elevation * 0.55) * Math.min(elevation * 0.06, 0.3);
+            drawChairFrame(
+                context,
+                {
+                    position: [Math.cos(lean) * sway, Math.sin(lean) * sway],
+                    turns: 0,
+                    elevation,
+                    pose: { yaw: elevation * 0.9 + random.range(-0.25, 0.25) },
+                },
+                'moulded',
+                shell,
+            );
+        }
+        context.addCircleCollider([0, 0], 0.4);
     });
 
 /** What hangs under a pupil's desk top and shows its use: a wire shelf for books, a dark edge band, a pencil groove, feet. */

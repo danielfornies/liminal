@@ -1,12 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { letDaylightIn } from '../../construction/elements/backlit';
 import { addBasement, type Basement } from '../../construction/elements/basement';
-import { addDescendingShaft } from '../../construction/elements/descent';
 import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
-import { addBulb, addTroffer, addTubeLight, tubeReach } from '../../construction/elements/lighting';
-import { addPathGuard } from '../../construction/elements/organic';
-import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
-import { addColumn, addSkylight } from '../../construction/elements/structure';
+import { addTroffer, addTubeLight, tubeReach } from '../../construction/elements/lighting';
+import { addColumn } from '../../construction/elements/structure';
 import {
     buildFloorPlan,
     hangPlanDoors,
@@ -30,7 +27,7 @@ import {
 } from '../../construction/props/officeProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
+import { expandRect, rectAround, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { furnishAgainstWall } from '../furnishings';
@@ -48,6 +45,7 @@ import {
     strayThings,
     swivelled,
 } from './officeKit';
+import { stairwellVoid } from './officeWell';
 import { dressCore, freeInRoom, lightPlan, lowerCorridors, placeHall } from './planRecipes';
 import {
     type AxisFrame,
@@ -279,63 +277,6 @@ const cellular: Archetype = {
             }
         }
         for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, officeDoor(context.random));
-    },
-};
-
-/**
- * A square hole in the carpet: a stairwell of the same wallpaper winding down three or four storeys that
- * are not there, under a shaft rising just as far into a glow.
- */
-const stairwellVoid: Archetype = {
-    zone: 'office',
-    label: 'Stairwell void',
-    takesStairs: false,
-    weight: 0,
-    descender: { weight: 1, drops: [9, 13.5] },
-    build: (context) => {
-        const { size, random } = context;
-        const half = random.pick([3, 3.4]);
-        const well = rectAround([size / 2, size / 2], half);
-        const width = 1.3;
-        const railing = { style: 'railing', material: 'metalPaint' } as const;
-        const stair = { width, ...stairOf(stairLookFor(context)), guard: railing } as const;
-        const { depth, firstWall } = addDescendingShaft(context, well, {
-            fallback: random.pick([8.64, 11.52]),
-            wall: 'wallpaper',
-            floor: 'carpet',
-            stair,
-        });
-        addWellStair(context, well, { ...stair, from: 0, to: -depth, firstWall });
-        const rim: Vec2[] = [
-            [well.x0, well.z0],
-            [well.x1, well.z0],
-            [well.x1, well.z1],
-            [well.x0, well.z1],
-        ];
-        addPathGuard(context, rim, 0, { ...railing, closed: true, gaps: [wellStairEntry(well, firstWall, width)] });
-        const shaftHeight = random.range(8, 14);
-        addSkylight(context, well, { shaftHeight, mullionSpacing: 99, sunbeam: false });
-        const clear = expandRect(well, 0.8);
-        for (const x of gridCenters(size, 4)) {
-            for (const z of gridCenters(size, 4)) {
-                const inside = x > clear.x0 && x < clear.x1 && z > clear.z0 && z < clear.z1;
-                if (!inside) addTroffer(context, [x, z], 'x', random.chance(0.15) ? 'flickering' : 'lit');
-            }
-        }
-        const [cx, cz] = rectCenter(well);
-        for (let bulb = 0; bulb < 3; bulb++) {
-            const angle = bulb * 2.1 + random.range(0, 0.5);
-            const position: [number, number, number] = [
-                cx + Math.cos(angle) * 0.7,
-                -random.range(0.15, 0.85) * depth,
-                cz + Math.sin(angle) * 0.7,
-            ];
-            addBulb(context, position, {
-                state: random.chance(0.3) ? 'flickering' : 'lit',
-                cableTop: context.ceilingHeight + shaftHeight,
-            });
-        }
-        leftInOffice(context);
     },
 };
 

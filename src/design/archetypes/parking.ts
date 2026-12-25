@@ -6,6 +6,7 @@ import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
 import { wayAlong } from '../../construction/elements/wayOn';
+import { sideAngle } from '../../construction/elements/windingShaft';
 import {
     buildFloorPlan,
     layFloorPlan,
@@ -222,7 +223,7 @@ const liftLobby: Archetype = {
     zone: 'parking',
     label: 'Lift lobby',
     takesStairs: false,
-    weight: 1,
+    weight: 0.7,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -288,9 +289,6 @@ export const addTubesAround = (context: ChunkContext, center: Vec2, clearance: n
         }
     }
 };
-
-/** The way each side lies from a chunk's middle, as an angle on the floor plane. */
-const sideAngle: Record<Side, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
 
 /**
  * Where a helix ramp winding `direction` from a corner starts and how many turns it takes, to end a little
@@ -455,7 +453,7 @@ const storageCage = (context: ChunkContext, room: PlanRoom): void => {
 const serviceDeck: Archetype = {
     zone: 'parking',
     label: 'Bays and plant rooms',
-    weight: 2,
+    weight: 1.4,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));

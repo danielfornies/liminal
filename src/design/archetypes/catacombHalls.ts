@@ -61,20 +61,18 @@ const ossuaryChapel: Archetype = {
         const frame = axisFrame(axis);
         context.raiseCeiling(5.7);
         const hub: Vec2 = [size / 2, size / 2];
-        layTrails(context, hub, 1);
         const [span, band, spring] = [5, 0.4, 2.3];
         const middle = size / 2;
-        const bays = random.integer(3, 4);
+        const bays = random.integer(4, 5);
+        // The arches are wide enough that the nave under them is the way through, so no trail is kept clear of their piers.
         for (let bay = 0; bay < bays; bay++) {
             const along = ((bay + 0.5) * size) / bays;
             const piers = [-1, 1].map((side) =>
-                frame.rect(
-                    [along - 0.3, along + 0.3],
-                    [middle + side * (span / 2 + band / 2) - 0.2, middle + side * (span / 2 + band / 2) + 0.2],
-                ),
+                rectAround(frame.point(along, middle + side * (span / 2 + band / 2)), 0.3),
             );
-            if (!piers.every((rect) => context.placement.isFree(rect, { borderMargin: 0.2 }))) continue;
-            for (const rect of piers) context.placement.claim(rect, { borderMargin: 0.2 });
+            if (!piers.every((rect) => context.placement.isFree(rect, { ignoreCorners: true }))) continue;
+
+            for (const rect of piers) context.placement.claim(rect, { ignoreCorners: true });
             addBoneArch(
                 context,
                 { position: frame.point(along, middle), turns: frame.facingAcross(1) },
@@ -88,14 +86,16 @@ const ossuaryChapel: Archetype = {
             material: 'cryptStone',
         });
         const end = random.chance(0.5) ? 1 : -1;
-        const altar = frame.point(end === 1 ? size - 1.8 : 1.8, middle);
-        if (
-            context.placement.claim(
-                footprintOf({ position: altar, turns: frame.facingAlong(-end as 1 | -1) }, [2.2, 1.2]),
-                { borderMargin: 0.05 },
-            )
-        )
-            addBoneAltar(context, { position: altar, turns: frame.facingAlong(-end as 1 | -1) }, true);
+        // Where a doorway stands at both ends, the altar is in the middle and the ways go round it.
+        [end, -end, 0].some((stand) => {
+            const turns = frame.facingAlong(stand === 1 ? -1 : 1);
+            const altar = frame.point(middle + stand * (middle - 1.8), middle);
+            if (!context.placement.claim(footprintOf({ position: altar, turns }, [2.2, 1.2]), { borderMargin: 0.05 }))
+                return false;
+
+            addBoneAltar(context, { position: altar, turns }, true);
+            return true;
+        });
         addBoneChandelier(context, hub, {
             top: context.ceilingHeight,
             drop: 1.7,
@@ -221,7 +221,7 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
     for (let level = 1; level * 3.4 < depth; level++) {
         const { at, turns } = corners[(level - 1) % 4];
         context.withFrame({ position: at, turns, elevation: -level * 3.4 + 1.1 }, () =>
-            addCandleLedge(context, { position: [0, 0], turns: 0 }, level % 3 === 0, 0.3),
+            addCandleLedge(context, { position: [0, 0], turns: 0 }, level % 2 === 0, 0.3),
         );
     }
 };
@@ -229,7 +229,7 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
 /**
  * A well of bones: the floor opens on a square shaft whose walls are courses of skulls and thigh bones, a stair
  * winding down them past candles set in ledges, away into the dark to the galleries below. A chandelier of bones is
- * let down into its mouth on a long chain, so the light comes up out of the floor.
+ * let down over its mouth on a long chain, and lights the skulls as far as it can reach.
  */
 const boneWell: Archetype = {
     zone: 'catacombs',
@@ -276,9 +276,9 @@ const boneWell: Archetype = {
         shaftLedges(context, pit, depth);
         addBoneChandelier(context, [size / 2, size / 2], {
             top: context.ceilingHeight,
-            drop: context.ceilingHeight + 0.5,
+            drop: context.ceilingHeight - 1.5,
             lit: true,
-            candela: 7,
+            candela: 17,
         });
         stackBones(context, edgeWallPoints(context, 3.5), 0.4, [1, 1.8]);
     },

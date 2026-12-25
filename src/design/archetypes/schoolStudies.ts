@@ -1,82 +1,119 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
+import { addSkylight } from '../../construction/elements/structure';
 import { addBookcase } from '../../construction/props/homeProps';
-import { addModelSkeleton } from '../../construction/props/modelSkeleton';
+import { addOfficeChair } from '../../construction/props/officeProps';
 import {
+    addBurners,
     addClassroomBoard,
-    addFumeCupboard,
     addLabBench,
     addLowShelf,
-    addSchoolCupboard,
     addTinyChair,
 } from '../../construction/props/schoolProps';
+import { addEasel } from '../../construction/props/sculptureProps';
+import { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
-import { axisFrame, axisFrameTowards, ceilingLightGrid, claimAgainstRoomWall, preferredAxis } from './recipes';
+import { addTier, maybeDaylight } from './grandKit';
+import { axisFrame, axisFrameTowards, ceilingLightGrid, footprintOf, preferredAxis, twinsIn } from './recipes';
 import { claimClear, hangOnWall } from './schoolKit';
 
 /**
- * A science lab: rows of black-topped benches each with a sink, brass gas taps and a few stools, a
- * demonstration bench and a board at the front, fume cupboards along the walls, a model skeleton in a corner.
+ * Where the benches of the lab stand, in line both ways, with a way through the middle; and how long one may be, and how far
+ * from the middle of its place, the longest that is clear of the doorways first. A burner goes on every `pitch` of it.
+ */
+const lab = {
+    along: [2.9, 5.7, 10.3, 13.1],
+    across: [4.35, 11.65],
+    fits: [
+        [5.2, 0],
+        [3.9, 0.65],
+        [3.9, -0.65],
+        [2.6, 1.3],
+        [2.6, -1.3],
+    ],
+    pitch: 1.3,
+} as const;
+
+/**
+ * A science lab after the lesson. The blinds are down and the lamps are off, and on every black bench, in line from one
+ * wall to the other, every burner is lit.
  */
 const scienceLab: Archetype = {
     zone: 'school',
     label: 'Science lab',
     weight: 1.5,
+    takesStairs: false,
     build: (context) => {
+        context.standAlone();
+        context.finishIn({ floor: 'schoolTerrazzo', wallLower: 'deskWalnut' });
         const { random, size } = context;
-        const daylit = maybeDaylight(context, 0.5, {
-            walls: 2,
-            glass: 'backlitPanes',
-            layout: 'ribbon',
-            frame: 'metalPaint',
-        });
         const frame = axisFrameTowards(random.pick(sides));
-        const lengthwise = frame.axis === 'x' ? 1 : 0;
-        const board = hangOnWall(context, frame.startSide, size / 2 + random.range(-1, 1), 3.2, [0.9, 1.95]);
-        if (board) addClassroomBoard(context, board, 3.2, random.chance(0.7) ? 'white' : 'chalk');
-        const demonstration = frame.point(2.4, size / 2);
-        if (claimClear(context, rectAround(demonstration, 0.7, 1.7), 0.1))
-            addLabBench(context, { position: demonstration, turns: lengthwise }, 3.2);
-        for (const along of [5.6, 8.3, 11, 13.7])
-            for (const across of [4.2, 11.8]) {
-                if (
-                    !random.chance(0.9) ||
-                    !claimClear(context, frame.rect([along - 1, along + 1], [across - 1.6, across + 1.6]), 0.1)
-                )
-                    continue;
+        const turns = frame.axis === 'x' ? 1 : 0;
+        const alike = twinsIn(context, 0.6);
+        const board = hangOnWall(context, frame.startSide, size / 2 + 3.4, 3.2, [0.9, 1.95]);
+        if (board) addClassroomBoard(context, board, 3.2, 'chalk');
+        for (const along of lab.along)
+            for (const across of lab.across) {
+                const placed = (off: number) => ({ position: frame.point(along, across + off), turns }) as const;
+                const fit = lab.fits.find(([long, off]) =>
+                    claimClear(context, footprintOf(placed(off), [long, 1.6]), 0.1, { ignoreCorners: true }),
+                );
+                if (!fit) continue;
 
-                addLabBench(context, { position: frame.point(along, across), turns: lengthwise }, 3.2);
+                const [long, off] = fit;
+                alike(() => addLabBench(context, placed(off), long));
+                addBurners(context, placed(off), long, long / lab.pitch);
             }
-        alongSolidWalls(
-            context,
-            2.4,
-            [1.7, 0.75],
-            (position, turns) => {
-                if (random.chance(0.3)) addFumeCupboard(context, { position, turns });
-            },
-            frame.acrossSides,
-            0,
-        );
-        const cupboard = claimAgainstRoomWall(
-            context,
-            fullRect(context),
-            frame.endSide,
-            [0.9, 0.5],
-            0,
-            random.range(-4, 4),
-        );
-        if (cupboard) addSchoolCupboard(context, cupboard);
-        if (random.chance(0.6))
-            rankOf(context, 1, [0.35, 0.35], (placement) => addModelSkeleton(context, placement), 0.7);
-        ceilingLightGrid(context, {
-            kind: 'tube',
-            spacing: 4,
-            axis: frame.axis,
-            odds: { flickering: 0.1, dead: daylit ? 0.4 : 0.15 },
-        });
+        context.addLight([size / 2, 2.6, size / 2], { color: 0x9db8ff, candela: 4, behavior: steadyLight, fill: true });
+    },
+};
+
+/** The ring of easels in the art room: how far out they stand, how many, and how near an axis of the room is left open. */
+const easels = { radius: 4.5, count: 16, wayIn: 1.3 } as const;
+
+/**
+ * The art room, under a skylight. A ring of easels stands about one chair, every one of them turned to it, and on every one
+ * is the same portrait of whoever sat there. The chair is empty.
+ */
+const artRoom: Archetype = {
+    zone: 'school',
+    label: 'Art room',
+    weight: 1.4,
+    takesStairs: false,
+    build: (context) => {
+        context.standAlone();
+        context.finishIn({ floor: 'floorboards', wallLower: 'schoolPlasterWhite', wallUpper: 'schoolPlasterWhite' });
+        context.raiseCeiling(4.8);
+        const { random, size } = context;
+        const middle = size / 2;
+        addSkylight(context, rectAround([middle, middle], 1.9), { shaftHeight: 1.6, sunbeam: false });
+        if (addTier(context, rectAround([middle, middle], 1), 0.18, 'floorboards', 0))
+            addOfficeChair(
+                context,
+                { position: [middle, middle], turns: random.pick([0, 1, 2, 3]), elevation: 0.18 },
+                'visitor',
+            );
+        context.placement.reserve(rectAround([middle, middle], easels.radius + 0.8));
+        context.addLight([middle, 3.4, middle], { color: 0xf4f1e6, candela: 22, behavior: steadyLight, fill: true });
+        const [seed, variant] = [random.integer(1, 2 ** 30), random.integer(0, 2)];
+        for (let easel = 0; easel < easels.count; easel++) {
+            const angle = ((easel + 0.5) / easels.count) * Math.PI * 2;
+            const [out, off] = [Math.cos(angle) * easels.radius, Math.sin(angle) * easels.radius];
+            if (Math.min(Math.abs(out), Math.abs(off)) < easels.wayIn) continue;
+
+            const placement = {
+                position: [middle + out, middle + off] as Vec2,
+                turns: 0,
+                pose: { yaw: Math.atan2(-out, -off) },
+            } as const;
+            context.withRandom(new SeededRandom(seed), () =>
+                addEasel(context, placement, 'portrait', { width: 0.72, variant }),
+            );
+        }
     },
 };
 
@@ -151,4 +188,4 @@ const schoolLibrary: Archetype = {
     },
 };
 
-export const schoolStudyArchetypes = { scienceLab, schoolLibrary } satisfies Record<string, Archetype>;
+export const schoolStudyArchetypes = { scienceLab, artRoom, schoolLibrary } satisfies Record<string, Archetype>;

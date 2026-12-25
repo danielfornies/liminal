@@ -2778,7 +2778,9 @@ export class WorldLayout {
             return connectorWeights(zone);
 
         const climbing = typedEntries(rooms).filter(([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone));
-        return climbing.length ? Object.fromEntries(climbing) : connectorWeights(zone);
+        const inPlace = Object.fromEntries(climbing);
+        // Where only one room has space for a stair, those built to climb join it, or it would be nearly every climb.
+        return climbing.length < elevationConfig.fewClimbingRooms ? { ...connectorWeights(zone), ...inPlace } : inPlace;
     }
 
     /** A chunk's level by the rules; previews of one archetype stay on one floor, or on the lie of the land. */

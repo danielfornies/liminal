@@ -94,8 +94,8 @@ const addTrofferLens = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec
 /** How far a troffer and its rim run either way along its long side. */
 export const trofferReach = 0.63;
 
-/** A recessed 0.6 × 1.2 m fluorescent panel, its long side along `axis`. */
-export const addTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
+/** The bare panel of a troffer, for one too far off for its rim and louvres, or its own light, to be told. */
+export const addTrofferPanel = (context: ChunkContext, [x, z]: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
     const [halfX, halfZ] = axis === 'x' ? [0.6, 0.3] : [0.3, 0.6];
     const y = context.ceilingHeight - 0.004;
     const uvs: [Vec2, Vec2, Vec2, Vec2] =
@@ -123,10 +123,16 @@ export const addTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis, stat
         [0, -1, 0],
         uvs,
     );
-    addTrofferTrim(context, [x, z], [halfX, halfZ], axis);
-    if (state !== 'dead') {
-        context.addLight([x, y - 0.3, z], { ...fixtureLights.troffer, behavior: behaviorOf(state) });
-    }
+};
+
+/** A recessed 0.6 × 1.2 m fluorescent panel, its long side along `axis`. */
+export const addTroffer = (context: ChunkContext, at: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
+    addTrofferPanel(context, at, axis, state);
+    addTrofferTrim(context, at, axis === 'x' ? [0.6, 0.3] : [0.3, 0.6], axis);
+    if (state === 'dead') return;
+
+    const light = { ...fixtureLights.troffer, behavior: behaviorOf(state) };
+    context.addLight([at[0], context.ceilingHeight - 0.304, at[1]], light);
 };
 
 /** How far a tube light's housing runs either way along it. */

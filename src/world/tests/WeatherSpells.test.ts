@@ -126,7 +126,7 @@ describe('weather spells', () => {
 describe('fronts', () => {
     /** Every second of a long walk over the desert, whose dust storms come on behind a front. */
     const seconds = () => walk(new WeatherSpells(new SeededRandom(4)), desert, 6 * 3600);
-    const fronts = () => seconds().filter(({ front }) => front);
+    const fronts = () => seconds().filter(({ front }) => front && !front.isShelf);
 
     test('a wall of dust stands over clear air before it is here, the wind running ahead of it', () => {
         const coming = fronts();
@@ -142,13 +142,48 @@ describe('fronts', () => {
         const walked = seconds();
         for (const [index, { front, state }] of walked.entries()) {
             const next = walked[index + 1];
-            if (!front || !next) continue;
+            if (!front || front.isShelf || !next) continue;
 
             if (next.front) expect(next.front.comes).toBeGreaterThanOrEqual(front.comes);
             else {
                 expect(state).toBe('dustStorm');
                 expect(front.shows).toBeLessThan(0.1);
             }
+        }
+    });
+
+    test('a storm slides over behind a shelf of cloud, and it pours only once that is overhead', () => {
+        const stormy: WeatherPlace = { zone: 'field', archetype: 'emptyLot', mood: 'menacing' };
+        const shelves = walk(new WeatherSpells(new SeededRandom(9)), stormy, 8 * 3600).filter(({ front }) => front);
+        expect(shelves.length).toBeGreaterThan(60);
+        for (const { front } of shelves) expect(front?.isShelf).toBe(true);
+        const last = shelves.filter(({ front }) => front?.comes === 1).at(-1);
+        expect(last?.traits.rain).toBeGreaterThan(0.9);
+    });
+
+    test('everything hushes under the shelf, and then the first gust strikes before it pours', () => {
+        const stormy: WeatherPlace = { zone: 'field', archetype: 'emptyLot', mood: 'menacing' };
+        const walked = walk(new WeatherSpells(new SeededRandom(9)), stormy, 8 * 3600);
+        const start = walked.findIndex(({ front }) => front);
+        const storm = walked.slice(start);
+        const { length } = storm.slice(
+            0,
+            storm.findIndex(({ front }) => !front),
+        );
+        const coming = storm.slice(0, length);
+        const hushed = coming.findIndex(({ traits, birdsong }) => traits.wind < 0.4 && birdsong < 0.05);
+        const strikes = coming.findIndex(({ traits }, second) => second > hushed && traits.wind > 1.5);
+        expect(hushed).toBeGreaterThan(0);
+        expect(strikes).toBeGreaterThan(hushed + 5);
+        expect(coming[strikes]?.traits.rain).toBeLessThan(0.3);
+        // The storm mutters far off in the hush, and comes nearer.
+        expect(coming[hushed]?.traits.strikesPerMinute).toBeGreaterThan(0.5);
+        expect(coming[hushed]?.traits.strikeMeters[0]).toBeGreaterThan(2000);
+        expect(coming.at(-1)?.traits.strikeMeters[0]).toBeLessThan(600);
+        // No gust comes at a stroke.
+        for (const [second, { traits }] of coming.entries()) {
+            const next = coming[second + 1]?.traits.wind ?? traits.wind;
+            expect(Math.abs(next - traits.wind)).toBeLessThan(0.8);
         }
     });
 });

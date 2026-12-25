@@ -10,6 +10,7 @@ import {
     clippedHedgeTexture,
     frondTexture,
     furrowTexture,
+    grassBladeTexture,
     grassTuftTexture,
     hedgeFringeAspect,
     hedgeFringeTexture,
@@ -110,6 +111,15 @@ const textures = {
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: laidAt([2, 2], (meters) => furrowTexture({ seed: 8211, color: hex('#4a3626'), meters })),
     grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#8c9850') })),
+    grassBlade: recipe(() =>
+        grassBladeTexture({
+            seed: 8212,
+            color: hex('#46592a'),
+            tip: hex('#8c9850'),
+            dry: hex('#8a7448'),
+            dryTip: hex('#d6c08a'),
+        }),
+    ),
     dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#8a7448'), tip: hex('#d6c08a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
     clippedHedge: recipe(() => clippedHedgeTexture({ seed: 8221, ...hedgeLeaf })),
@@ -160,6 +170,23 @@ const cornSheet = {
 } satisfies StandardSpec;
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
+/** Distemper that has had the desert blowing at it, down to the plaster in blotches. */
+const sandblown = (color: string): StandardSpec => ({
+    ...plain(color, 0.92),
+    patches: { cover: 0.16, meters: 1.5, amount: 0.5, color: '#d8c9a6' },
+});
+
+/** The rooms of a good house left to the dunes, darker below the rail than above it. */
+const housePaints = {
+    houseTeal: sandblown('#3f7f7c'),
+    houseMint: sandblown('#a9cdbb'),
+    houseOchre: sandblown('#b9762c'),
+    houseCream: sandblown('#e6cf96'),
+    houseRose: sandblown('#9c4a44'),
+    houseBlush: sandblown('#dcaa98'),
+    houseTrim: sandblown('#e9e4d6'),
+} as const satisfies Record<string, StandardSpec>;
+
 export const outdoorMaterials = {
     sand,
     sandFringe: fringe(sand, sandSurface, 8230),
@@ -230,6 +257,7 @@ export const outdoorMaterials = {
     forestFloor,
     forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
     bark: { kind: 'standard', ...textures.bark },
+    ...housePaints,
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
@@ -297,11 +325,25 @@ export const outdoorMaterials = {
         sway: 0.14,
         castShadow: false,
     },
+    /**
+     * Long grass and straw cut blade by blade, for where it stands to the waist, since cards of it that high show for what
+     * they are.
+     */
+    grassBlade: {
+        kind: 'standard',
+        textures: textures.grassBlade,
+        repeatMeters: [1, 1],
+        thin: true,
+        litFromAbove: true,
+        sway: 0.14,
+        castShadow: false,
+    },
     dryTuft: {
         kind: 'standard',
         textures: textures.dryTuft,
         repeatMeters: [1, 1],
         cutout: true,
+        litFromAbove: true,
         sway: 0.14,
         castShadow: false,
     },

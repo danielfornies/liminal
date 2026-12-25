@@ -11,7 +11,6 @@ import {
     addMausoleum,
     addObelisk,
     addSpadeAndSpoil,
-    addYew,
 } from '../../construction/props/graveProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -208,15 +207,6 @@ const mausoleumRow: Archetype = {
                     { position, turns },
                     { width, depth, enterable: random.chance(0.3), lit: random.chance(0.5), stone },
                 );
-                const yewSide: Vec2 = [-fz, fx];
-                for (const sign of [-1, 1]) {
-                    const spot: Vec2 = [
-                        position[0] + fx * (depth / 2 + 1.2) + yewSide[0] * sign * (width / 2 + 0.2),
-                        position[1] + fz * (depth / 2 + 1.2) + yewSide[1] * sign * (width / 2 + 0.2),
-                    ];
-                    if (placement.claim(rectAround(spot, 0.6), { borderMargin: 0.2 }))
-                        addYew(context, { position: spot, turns: 0 }, { height: random.range(2.4, 3.1), kind: 'cone' });
-                }
             }
         placement.reserve(walk);
         if (random.chance(0.5)) lanternAt(context, frame.point(random.pick([5.3, 10.1]), size / 2 + 1.6), true);

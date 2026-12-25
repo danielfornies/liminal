@@ -741,15 +741,14 @@ const pictographWall: Archetype = {
 /** How far a block built into the cliff reaches across its front and back into the rock, in metres. */
 type BlockSize = { width: number; depth: number };
 
+/** Where a block built into the cliff faces its court: from `front` along `frame`, its middle at `across`. */
+export type CourtFront = { frame: AxisFrame; front: number; across: number };
+
 /**
  * Where a block `width` across and `depth` deep, built into the cliff, fits between `trails`: against whichever side and however far along it the ways keep
  * furthest off, as near the middle of that side as leaves them a body's width.
  */
-const blockPlace = (
-    context: ChunkContext,
-    trails: readonly Trail[],
-    { width, depth }: BlockSize,
-): { frame: AxisFrame; front: number; across: number } => {
+const blockPlace = (context: ChunkContext, trails: readonly Trail[], { width, depth }: BlockSize): CourtFront => {
     const { size } = context;
     const points = pointsOf(trails);
     const half = width / 2;
@@ -770,8 +769,15 @@ const blockPlace = (
     return places.sort((a, b) => b.clear - a.clear || a.off - b.off)[0];
 };
 
-/** A court of sand with a block of the cliff kept free for something built into it, facing the court from `front`. */
-export const frontCourt = (context: ChunkContext, block: BlockSize) => {
+/**
+ * A court of sand with a block of the cliff kept free for something built into it, facing the court from `front`, and whatever
+ * else `clear` keeps the rock off before it.
+ */
+export const frontCourt = (
+    context: ChunkContext,
+    block: BlockSize,
+    clear: (place: CourtFront) => readonly Keepout[] = () => [],
+) => {
     const { random, size, placement } = context;
     const radius = random.range(3, 3.4);
     const hub: Vec2 = [size / 2, size / 2];
@@ -792,6 +798,7 @@ export const frontCourt = (context: ChunkContext, block: BlockSize) => {
             discKeepout(hub, radius, true),
             rectKeepout(forecourt, 0.1),
             rectKeepout(taken, -0.05),
+            ...clear({ frame, front, across }),
         ],
         { minimum: 13 },
     );

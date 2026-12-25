@@ -61,7 +61,6 @@ const textures = {
             seed: 7131,
             colors: [hex('#3c3e44'), hex('#34363c'), hex('#444850')],
             joint: hex('#0c0d10'),
-            pavers: 9,
         }),
     ),
     blockTerrazzo: recipe(() =>
@@ -253,8 +252,14 @@ export const sprawlMaterials = {
     cisternBeam: { kind: 'volume', color: '#b8d4f0', intensity: 0.26, daylight: true },
     /** The pale glow of the city seen through a street grating from below. */
     streetGlow: glow('#a8c4da', 1.2),
-    /** A thin sheet of water falling from an outflow pipe. */
-    sewerFall: { kind: 'volume', color: '#8e9a78', intensity: 0.22 },
+    /** Water falling from an outflow pipe or over a weir. */
+    sewerFall: { kind: 'falls', color: '#c4cbb4', opacity: 0.85 },
+    /** Clean water falling a long way in a bath house, pale blue against the light. */
+    bathFall: { kind: 'falls', color: '#cfeaf0', opacity: 0.8 },
+    /** A river coming over a cliff, broken white by the drop. */
+    riverFall: { kind: 'falls', color: '#c4ebfb', opacity: 1, whiteness: 3 },
+    /** Clean water falling from a shower or a tap. */
+    tapFall: { kind: 'falls', color: '#dcebf2', opacity: 0.6 },
     /** Stained plastic sheeting over a stall, lit from under. */
     stallAwning: { ...plain('#6f2a2a', 0.6), translucency: { color: '#ff8a5c', wrap: 0.5 } },
 } as const satisfies Record<string, MaterialSpec>;

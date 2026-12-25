@@ -6,7 +6,8 @@ const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 
  * Grand interiors: an empty luxury hotel, a gilded palace, raw concrete halls, and the amber halls of
  * someone who builds on the scale of a god: smooth stone, still water and light the colour of honey.
  * Each sinks into a colour of its own, and so does each wing done out in another finish: the hotel into
- * burgundy, its tartan wings bottle green and its blue damask midnight; the palace into gilt, rose or plum;
+ * burgundy, its tartan wings bottle green, its blue damask midnight, its fans sea green, one storey red all over and
+ * one black, white and silver; the palace into gilt, rose or plum;
  * the concrete into slate, warm sand or a cold green-grey; the amber halls into amber, pale gold or umber.
  */
 export const grandZones = {
@@ -39,6 +40,27 @@ export const grandZones = {
                 wallLower: 'grandLacquer',
                 wallUpper: 'grandBlueDamask',
                 grade: { tint: [1, 0.99, 1.02], shade: [0.82, 0.88, 1.04] },
+            },
+            {
+                floor: 'hotelFans',
+                ceiling: 'hotelCeiling',
+                wallLower: 'grandEbony',
+                wallUpper: 'hotelSeaStripe',
+                grade: { tint: [0.96, 1.02, 0.97], shade: [0.72, 0.98, 0.98] },
+            },
+            {
+                floor: 'hotelRedPile',
+                ceiling: 'hotelRedCeiling',
+                wallLower: 'hotelRedLacquer',
+                wallUpper: 'hotelRedDamask',
+                grade: { tint: [1.1, 0.94, 0.88], shade: [1.16, 0.72, 0.7] },
+            },
+            {
+                floor: 'grandBlackMarbleFloor',
+                ceiling: 'hotelCeiling',
+                wallLower: 'grandEbony',
+                wallUpper: 'hotelSilverDamask',
+                grade: { tint: [0.99, 1, 1.02], shade: [0.88, 0.9, 0.98] },
             },
         ],
         edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },

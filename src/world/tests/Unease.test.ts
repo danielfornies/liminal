@@ -433,6 +433,9 @@ describe('what the dream learns', () => {
     });
 
     test('goes quiet for a player who keeps looking back, but not for ever', () => {
+        // Seeded, so the rests drawn are the same on every run.
+        const random = new SeededRandom(7);
+        vi.spyOn(Math, 'random').mockImplementation(() => random.next());
         const unease = new Unease(recorder({ doors: true, glimpses: true }).hooks);
         // Walks on, looking over a shoulder every ten seconds.
         const nextMoment = (watchful: boolean) => {
@@ -449,6 +452,7 @@ describe('what the dream learns', () => {
         expect(held).toBeGreaterThan(shortest + longestHold - 20);
         expect(held).toBeLessThan(longest + longestHold + 5);
         expect(nextMoment(false)).toBeLessThan(longest + 5);
+        vi.restoreAllMocks();
     });
 });
 

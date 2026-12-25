@@ -78,7 +78,8 @@ only a steady draught (`draught`), whatever blows outside. Outdoors the wind and
 - they swell as each gust front passes, and louder as hard as the weather blows;
 - the rain is heard only as hard as the weather rains: a zone's `rain` bed is its level in a downpour;
 - a gust rushes past as a sweep of filtered noise;
-- where leaves blow, it rustles them.
+- where leaves blow, it rustles them;
+- the birds and insects fall silent in the rain, and in the hush before a storm (`birdsong` in `world/WeatherSpells.ts`).
 
 The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears themselves hear it
 (`aroundTheHead` in `soundEvents.ts`, an HRTF panner), so on headphones a breath or a whisper seems to come

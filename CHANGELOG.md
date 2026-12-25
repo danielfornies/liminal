@@ -10,6 +10,209 @@ You could see the outside of your hallway from up there. It had not been expecti
 - Over the red sky it is the same, in black. Nobody asked for that.
 - The door is in the middle arch. It is still your door.
 
+## 25 December 2026, behind the houses
+
+- Most of the back gardens have been let go. The grass is up to your waist by the fences and has started on the path.
+- The swings are still in there. You can see the tops of them.
+- The houses have been put back into terraces, each street with one roof and one paint. Residents were not consulted, there being none.
+
+## 25 December 2026, one flight up
+
+- The way up in the arcade is now a keyboard. It is lit, and it does not play. Several people have tried hopping.
+- The club has put up nine red frames over its stairs. The dark goes up them first. Follow it.
+- The furniture store keeps some of its beds on the stairs, one to a step, all made. None of them is the comfortable one.
+- One sauna now seats a hundred. There is still only the one stove, and everybody is looking at it.
+- In the tiled pools some stairs begin under the water. The swimming pool with the door in it has agreed to appear less.
+
+## 25 December 2026, on the school steps
+
+- Some schools have stairs meant for sitting on. There is a cushion for everybody.
+- The announcement has not been made yet. You are welcome to wait.
+
+## 25 December 2026, up the steps
+
+- The city has found its steep lanes. Each goes up between two houses, with a lamp at the top to show how much is left.
+- In the megablocks the same lanes are hung with signs. They all say the same thing.
+- The sewer now has a grand staircase. The water has the middle of it and does not give way.
+
+## 25 December 2026, under the block
+
+- A block of concrete the size of a house has been hung down the well in the concrete halls. There are four cables. They are not thick.
+- The only light is under it, and so is the way out.
+
+## 25 December 2026, on every other floor
+
+- The hole in the office carpet has been opened up. It goes through all the other floors, which turn out to be this floor.
+- Every one of them has the same desk. Facilities say this is a coincidence and would like the hole closed.
+- On one floor somebody has worked late, turned out the lights and turned the chair round to see who was coming down.
+
+## 25 December 2026, down the drain
+
+- The ways down through the sewers are now round, as anybody who has met water would expect.
+- In some of them the street lets its light down inside a ring of falling water. You may stand in the middle, where it is dry.
+- Others have lost their water, and somebody has let down a string of lamps to look for it.
+
+## 25 December 2026, in fewer pieces of heaven
+
+- The moon, the swings, the kites and the balloons were turning up in heaven as if they lived there. They have been asked to visit.
+- Where hell has burnt through into the flower hills, the grass now dries, thins and goes black by degrees. It used to stop at a line, which even hell found tidy.
+
+## 25 December 2026, down the holes
+
+- The holes in the floors of the caves used to be square, which caves had complained about. They are now holes.
+- Water falls down the middle of them. In hell it is not water.
+- The handrails have been taken out of both, as nobody could remember putting them in. Keep to the wall.
+
+## 25 December 2026, up and down the stair halls
+
+- Stair halls were the same hall in every building. Now each has one thing going up the middle of it, and you will know which building you are in.
+- The arcade has let down its claw. Kindly do not stand in the ring.
+- The nightclub's mirror ball has come down its stairwell and would like to finish the song.
+- The office has rung. It has rung thirteen times, and all of it is for you.
+- The car park has stacked its tyres, the fair has lost its balloons, and the sewer has left a tap on.
+- The well of bones is lit well enough to count them.
+
+## 25 December 2026, on the school stairs
+
+- The stairwells of the school have been given windows as tall as they are.
+- The primary's paper planes have been thrown up the stairwell. They have not come down, and have not gone any further either.
+- The grammar school's pendulum still proves that the world turns. It has knocked over ten of its pegs, and nobody sets them up again.
+- Nobody at the secondary school will say who stacked the chairs, or how they got down after the last one.
+
+## 25 December 2026, in the squares between
+
+- Every square with steps round it used to be the same square. Each now has one thing in it, or nothing, and has stopped apologising.
+- In the streets it may be a fountain that has run dry, or a kiosk open at an hour when nobody is. Over the alleys somebody has hung out washing, higher than anybody could reach.
+
+## 25 December 2026, round the back
+
+- The back alleys have been narrowed until they are alleys. There is one lamp in each, and it is over the part you have to cross.
+- The brick paving turned out to have been floorboards all along. It has been taken up and laid properly, there and in the streets.
+
+## 25 December 2026, on the stairs
+
+- The hall of stairs was found to have no stairs. It now has too many, and some of them are for people who walk on the underside.
+- The sculpture hall has been given a sculpture. It came up through the floor.
+
+## 25 December 2026, among the golden spires and under them
+
+- The casket is now in a casket. You are also in it.
+- The blossom garden has been given a sky and asked to stop being gold.
+- The bones in the ossuary have found their places again and are holding up the ceiling. Do thank them.
+
+## 25 December 2026, in the cathedral
+
+- The crypt no longer has windows. It is under the ground, and somebody finally noticed.
+- The aisle of the burnt chapel is still warm. Please keep to the pews.
+- The chantry chapels have been moved to the middle of the night, and the Nativity to a wood in spring.
+
+## 25 December 2026, at the gallery
+
+- The rooms on show have been hung properly. There is one of everything, or a great many of one thing. Please do not touch the ferns.
+
+## 25 December 2026, in the changing rooms under the water
+
+- The cabins have been straightened and shut. All of them are empty except the one with the light on, which we have not checked.
+
+## 25 December 2026, where it is all tiles
+
+- The statues and the pot plants have been asked to leave the tiled rooms. The water has the place to itself again.
+- One of the four small rooms is dry. We would rather not say why.
+
+## 25 December 2026, at a house in the desert
+
+- There is a house out there with three rooms, each a different colour. The desert has moved in and seems to like it.
+- You may use the doors or the windows. The sand uses both.
+
+## 25 December 2026, in the canyon and under it
+
+- Somewhere in the canyon there is still a river. It comes over the edge, and there is a light on behind it.
+- Somewhere in the caves there is another one. It has come a long way down and does not say where it is going.
+- Falling water now lands on the water below it. It used to stop just short, which nobody liked to mention.
+
+## 25 December 2026, at the baths
+
+- It is raining in one of the baths, in a circle. There is a dry place in the middle with room for one.
+- There are fewer small rooms with doors. Nobody could remember what the treatment was.
+
+## 25 December 2026, under the edge of it
+
+You will be able to see it coming. We thought that would help.
+
+- The lightning now walks ahead of the storm. It is still sunny where you are. That is not a promise.
+- The thunder is late. It is waiting until it is quiet enough to be heard.
+
+## 25 December 2026, after dinner at the hotel
+
+- The dining room has become a supper club. Eight booths, eight lamps, and a light on the dance floor for whoever it is.
+- Nobody has asked who ordered the light.
+
+## 25 December 2026, in the car park
+
+- The bottom deck is closed. It has flooded. There are three cars down there and somebody has left their lights on.
+- The pipes under the ceilings now go somewhere. Where they go into a wall they come out of it in the next room, which has surprised several rooms.
+- The orange floor has been taken up. It was from a kitchen.
+
+## 25 December 2026, in the school
+
+Term is over. Several lessons have not been told.
+
+- Someone has left the gas on in the science lab. All of them. The lamps are off, to save money.
+- The art class has painted whoever was sitting in the chair. They have all painted the same person. The chair is empty and was empty at the time.
+- Dinner has been moved under a better ceiling. It is the same dinner.
+- The projector in the lecture theatre is still on. There is nothing in it. Attendance is good.
+- Easels no longer stand in front of the paintings they are holding.
+- The terrazzo has been looked at closely, which it had been hoping nobody would do. It has been relaid.
+
+## 25 December 2026, before the storm
+
+It has gone very quiet out there.
+
+- Storms bring a lid. It slides over from one side, quite slowly, until all of you is under it. Then it rains.
+- Just before that, the wind stops and so do the birds. They have not gone anywhere. They are listening.
+- The first drop of rain used to stop the world for a moment, in some browsers. It was only making an entrance. It has been asked to come in quietly.
+
+## 25 December 2026, out in the deep
+
+The things in the deep have been looked at more closely. They looked back.
+
+- There are whales. One has long white arms and is in no hurry. The other is mostly forehead. They come one at a time, every few minutes, if the water is deep enough.
+- When the whales leave, it is not because of you.
+- The sharks have gills now, and white bellies, and they lean into their turns. From far off they are still only a darkness.
+- The great thing past the edge has teeth. It always had. You had not been close enough.
+
+## 25 December 2026, below stairs
+
+We have been behind the door marked Staff Only. There was more of it than the front.
+
+- Nobody has a locker any more. Everyone's clothes go up to the ceiling on a chain. There are several hundred coats up there and no one is in to ask about it.
+- One has been let down. It is still turning.
+- The showers are one room now, with forty-nine of them in it. Forty-eight are off.
+- All the air in the building goes through one pipe. You may stand under it. Please do not listen to it.
+- There are fewer corridors. They have not gone. They are elsewhere, being corridors.
+
+## 25 December 2026, in the sewers
+
+Everything that did not need to be in the sewers has been taken out of the sewers.
+
+- They are tunnels again. Brick, round, longer than they look. Somebody has counted the ribs and will not say.
+- At the end of one there is a great barred mouth with the night in it. That is the way out. It is not a way out.
+- One hall has a chandelier. It was put up for a visit. The visitor has not been. It has been kept lit.
+- There is a stair that only water uses. It uses it all day.
+- Where the tunnels meet, all of them arrive at once, and one light comes down from the street to see.
+- Falling water now falls. It had been standing there.
+
+## 25 December 2026, at the hotel
+
+The hotel has more floors than it had. We did not hear any building work.
+
+- One floor is sea green with fans on the carpet, one is black and white and very clean, and one is red. All of it. The ceiling too.
+- The lifts have moved to the middle of the room. Every dial says a different floor. One of them has been holding the door for you, and we do not know for how long.
+- Reception now keeps its keys on the walls, all the way up. Nearly every key is in, so nearly nobody is out, so where are they.
+- There is a room of telephones. In one booth the light is on and somebody was in the middle of saying something.
+- From the penthouse you can see a city, all the way down to the haze. Somebody is up late in most of it. You will not find the way there.
+- The dormitory beds have been given curtains, hung from a ceiling nobody has seen. One bed has moved closer to the lamp.
+
 ## 25 December 2026, about the weather
 
 There is something on the horizon. It has been there a while. It is taller than it was.

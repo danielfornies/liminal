@@ -37,11 +37,13 @@ import { brutalistArchetypes } from './brutalist';
 import { buriedChurchArchetypes } from './buriedChurch';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { canyonFallArchetypes } from './canyonFalls';
 import { canyonWayArchetypes } from './canyonWays';
 import { carTowerArchetypes } from './carTower';
 import { catacombsArchetypes } from './catacombs';
 import { cathedralArchetypes } from './cathedral';
 import { caveArchetypes } from './cave';
+import { caveFallArchetypes } from './caveFalls';
 import { celestialArchetypes } from './celestial';
 import { cemeteryArchetypes } from './cemetery';
 import { chairWhirlArchetypes } from './chairWhirl';
@@ -126,6 +128,7 @@ import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
 import { poisedStonesArchetypes } from './poisedStones';
 import { poolroomArchetypes } from './poolrooms';
+import { sandHouseArchetypes } from './sandHouse';
 import { saunaArchetypes } from './sauna';
 import { saunaRoundArchetypes } from './saunaRound';
 import { schoolArchetypes } from './school';
@@ -148,9 +151,11 @@ import { skywayArchetypes } from './skyway';
 import { sleepingGiantArchetypes } from './sleepingGiant';
 import { spaArchetypes } from './spa';
 import { spaBathArchetypes } from './spaBaths';
+import { spaFallArchetypes } from './spaFalls';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
+import { stepLaneArchetypes } from './stepLane';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
@@ -238,6 +243,8 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
 export const archetypes = dressed({
     ...spaArchetypes,
     ...spaBathArchetypes,
+    ...spaFallArchetypes,
+    ...stepLaneArchetypes,
     ...spaSuiteArchetypes,
     ...serviceArchetypes,
     ...fanShaftArchetypes,
@@ -332,6 +339,9 @@ export const archetypes = dressed({
     ...worksRoomArchetypes,
     ...gasworksArchetypes,
     ...canyonArchetypes,
+    ...canyonFallArchetypes,
+    ...sandHouseArchetypes,
+    ...caveFallArchetypes,
     ...canyonWayArchetypes,
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
@@ -491,8 +501,16 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     amberHalls: grandFlight,
     celestial: grandFlight,
     gallery: grandFlight,
-    poolrooms: grandFlight,
+    poolrooms: { stairHall: 0.8, ...grandFlight },
     nightPools: grandFlight,
+    sewer: { stairHall: 0.8, spiralHall: 0.8 },
+    alley: { terraces: 1 },
+    street: { stepLane: 1.6 },
+    megablock: { stepLane: 1.8 },
+    sauna: { stairHall: 1, spiralHall: 0.8 },
+    furnitureStore: { stairHall: 1, spiralHall: 0.8 },
+    arcade: { stairHall: 1, spiralHall: 0.8 },
+    club: { stairHall: 1, spiralHall: 0.8 },
 };
 
 /**
@@ -509,6 +527,6 @@ export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
         };
 
     return zones[zone].enclosure === 'outdoor'
-        ? { terraces: 1 }
+        ? { terraces: 1, ...sharedConnectors[zone] }
         : { stairHall: 1, spiralHall: 0.8, ...sharedConnectors[zone] };
 };

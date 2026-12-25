@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addDescendingShaft } from '../../construction/elements/descent';
 import { addLockedDoor } from '../../construction/elements/doors';
 import { addGallery } from '../../construction/elements/galleries';
 import {
@@ -11,16 +10,9 @@ import {
     wallFrame,
 } from '../../construction/elements/levels';
 import { addBulb } from '../../construction/elements/lighting';
-import {
-    addEdgeGuard,
-    addPathGuard,
-    addPathWall,
-    addSlab,
-    orientedRect,
-    polar,
-} from '../../construction/elements/organic';
+import { addEdgeGuard, addPathWall, addSlab, orientedRect, polar } from '../../construction/elements/organic';
 import { addPlatform, addSunkenFloor } from '../../construction/elements/platforms';
-import { addSwitchback, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
+import { addSwitchback } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addCeilingBeams } from '../../construction/elements/vaults';
@@ -49,6 +41,7 @@ import { brutalistCivicArchetypes } from './brutalistCivic';
 import { brutalistHallArchetypes } from './brutalistHalls';
 import { addRibs, leftBehind } from './brutalistKit';
 import { brutalistMassArchetypes } from './brutalistMasses';
+import { abyss } from './brutalistWell';
 import { lowerCeiling } from './cityRecipes';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
@@ -346,121 +339,6 @@ const pillarHall: Archetype = {
                 );
         leftBehind(context);
     },
-};
-
-/**
- * A square shaft falling out of sight, crossed corner to corner by a bridge, with a stair winding down
- * its walls past landings lit by caged bulbs to the floor of the room storeys below, through a passage
- * from its foot.
- */
-const abyss: Archetype = {
-    zone: 'brutalist',
-    label: 'Abyss',
-    takesStairs: false,
-    weight: 0,
-    descender: { weight: 1.5, drops: [9, 18] },
-    build: (context) => {
-        const { size, random } = context;
-        context.raiseCeiling(random.pick([15, 18]));
-        const inset = 3;
-        const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        const stair = {
-            width: 1.5,
-            ...stairOf(stairLookFor(context)),
-            guard: { style: 'parapet', material: 'boardConcrete', height: 0.95 },
-        } as const;
-        const { depth, firstWall } = addDescendingShaft(context, pit, {
-            fallback: random.pick([11.5, 15.5]),
-            wall: 'boardConcrete',
-            floor: 'concrete',
-            stair,
-        });
-        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        // The bridge spans the two corners the stair does not start from.
-        bridgeTheAbyss(
-            context,
-            pit,
-            wellStairEntry(pit, firstWall, stair.width),
-            firstWall % 2 === 0 ? [1, 3] : [0, 2],
-        );
-        shaftLights(context, pit, depth);
-        beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
-        leftBehind(context);
-    },
-};
-
-/**
- * A parapet round the abyss's rim, open at the head of its stair, `entry` along it from its north-west
- * corner, and a bridge across it between two opposite `corners` (0 north-west, round clockwise from above).
- */
-const bridgeTheAbyss = (context: ChunkContext, pit: Rect, entry: Vec2, corners: [number, number]): void => {
-    const span = pit.x1 - pit.x0;
-    const bridgeHalf = 1.1;
-    const gap = bridgeHalf * Math.SQRT2;
-    const perimeter = span * 4;
-    const rim: Vec2[] = [
-        [pit.x0, pit.z0],
-        [pit.x1, pit.z0],
-        [pit.x1, pit.z1],
-        [pit.x0, pit.z1],
-    ];
-    const bridgeGaps = corners.flatMap((corner): Vec2[] =>
-        corner === 0
-            ? [
-                  [0, gap],
-                  [perimeter - gap, perimeter],
-              ]
-            : [[corner * span - gap, corner * span + gap]],
-    );
-    addPathGuard(context, rim, 0, {
-        closed: true,
-        style: 'parapet',
-        material: 'boardConcrete',
-        gaps: [...bridgeGaps, entry],
-    });
-    diagonalBridge(context, rim[corners[0]], rim[corners[1]], bridgeHalf);
-};
-
-/** A slab bridge from rim corner `from` to rim corner `to`, its ends resting on the floor beyond. */
-const diagonalBridge = (context: ChunkContext, from: Vec2, to: Vec2, half: number): void => {
-    const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const overhang = 1.2;
-    const start = polar(from, angle, -overhang);
-    addSlab(context, orientedRect(start, angle, length + overhang * 2, half * 2), 0.02, {
-        thickness: 0.7,
-        material: 'boardConcrete',
-        guard: false,
-    });
-    for (const sign of [-1, 1]) {
-        const edge = (along: number) => polar(polar(start, angle, along), angle + (sign * Math.PI) / 2, half - 0.1);
-        addEdgeGuard(context, edge(overhang + half), edge(overhang + length - half), 0.02, {
-            style: 'parapet',
-            material: 'boardConcrete',
-        });
-    }
-};
-
-/** Bare bulbs down the shaft's walls and one hanging over its floor. */
-const shaftLights = (context: ChunkContext, pit: Rect, depth: number): void => {
-    const { random } = context;
-    const corners: Vec2[] = [
-        [pit.x1 - 0.5, pit.z0 + 0.5],
-        [pit.x1 - 0.5, pit.z1 - 0.5],
-        [pit.x0 + 0.5, pit.z1 - 0.5],
-        [pit.x0 + 0.5, pit.z0 + 0.5],
-    ];
-    for (let level = 1; level * 4.2 < depth; level++) {
-        const [x, z] = corners[(level - 1) % 4];
-        const state = random.chance(0.2) ? 'flickering' : 'lit';
-        addBulb(context, [x, -level * 4.2 + 2.1, z], { material: 'sodium', candela: 5, state });
-    }
-    const [cx, cz] = rectCenter(pit);
-    addBulb(context, [cx + 1.5, -depth + 2.6, cz - 1.5], {
-        material: 'bulbWarm',
-        candela: 9,
-        cableTop: -depth + 6,
-    });
 };
 
 /** A square column built of stacked slabs, each turned a little further than the one below. */

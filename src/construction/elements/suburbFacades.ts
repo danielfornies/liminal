@@ -1,10 +1,11 @@
+import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadeSite } from './facadeSite';
 import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 /**
- * The backs of the houses the gardens belong to: each in its own brick or render under its own pitched roof,
+ * The backs of the houses the gardens belong to: terraces in brick or render, each house under a pitched roof of its own,
  * with a back door and its step, a kitchen window, bedroom windows over them and a chimney. Here and there
  * somebody has left a lamp on upstairs.
  */
@@ -39,12 +40,11 @@ export const drawWindow = (site: FacadeSite, [x0, x1]: Vec2, [sill, height]: Vec
 };
 
 /** The back door with its step, a lamp by it that now and then still burns. */
-const drawBackDoor = (site: FacadeSite, middle: number, street: number): void => {
+const drawBackDoor = (site: FacadeSite, middle: number, street: number, paint: MaterialKey): void => {
     const { mesh, random, context } = site;
     const head = street + 2.1;
     if (!site.isClearOfOpening({ span: [middle - 0.75, middle + 0.75], heights: [street, head + 0.3] })) return;
 
-    const paint = random.pick(doorPaints);
     const doorway = doorwayOnFace([middle - 0.46, middle + 0.46], [street, head], 0.05);
     addPaintedDoor(context, doorway, { style: 'panel' }, () => {
         mesh.box(paint, [middle - 0.46, street, 0.05], [middle + 0.46, head, 0.09], ['n', 'bottom']);
@@ -53,7 +53,7 @@ const drawBackDoor = (site: FacadeSite, middle: number, street: number): void =>
     });
     mesh.box('concrete', [middle - 0.58, head, 0.05], [middle + 0.58, head + 0.12, 0.14], ['n']);
     mesh.box(
-        random.chance(0.3) ? 'litWindow' : 'frostedGlass',
+        random.chance(0.3) ? 'litWindow' : 'darkWindow',
         [middle + 0.62, head - 0.45, 0.05],
         [middle + 0.78, head - 0.22, 0.17],
         ['n'],
@@ -125,12 +125,21 @@ export const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, plan: 
     }
 };
 
+/** What a terrace was built of, all in one go: two walls between its houses, one roof over them all and one paint on their doors. */
+const terraceOf = ({ context }: FacadeSite): { walls: MaterialKey[]; roof: MaterialKey; paint: MaterialKey } => {
+    const terrace = wingRandom(context.info, 'terrace');
+    const first = terrace.integer(0, walls.length - 1);
+    const second = (first + terrace.integer(1, walls.length - 1)) % walls.length;
+    return { walls: [walls[first], walls[second]], roof: terrace.pick(roofs), paint: terrace.pick(doorPaints) };
+};
+
 const drawSuburbBay = (site: FacadeSite, bay: Bay): number => {
     const { mesh, random } = site;
     const [x0, x1] = bay.span;
     const width = x1 - x0;
-    const wall = random.pick(walls);
-    const roof = random.pick(roofs);
+    const terrace = terraceOf(site);
+    const wall = random.pick(terrace.walls);
+    const { roof, paint } = terrace;
     const eaves = Math.max(3.4, site.top - random.range(0, 1.1));
     site.slab(wall, { span: bay.span, heights: [bay.base - 0.5, eaves] }, [0, 0.05]);
     mesh.box('plasticWhite', [x0, eaves - 0.12, 0], [x1, eaves, 0.2], ['n']);
@@ -138,14 +147,14 @@ const drawSuburbBay = (site: FacadeSite, bay: Bay): number => {
     const doorLeft = random.chance(0.5);
     const doorAt = doorLeft ? x0 + width * 0.27 : x1 - width * 0.27;
     const windowAt = doorLeft ? x1 - width * 0.3 : x0 + width * 0.3;
-    drawBackDoor(site, doorAt, bay.street);
+    drawBackDoor(site, doorAt, bay.street, paint);
     drawWindow(site, [windowAt - 0.8, windowAt + 0.8], [bay.street + 0.95, 1.15]);
     if (eaves - bay.street > 4.1)
         for (const at of [doorAt, windowAt]) drawWindow(site, [at - 0.5, at + 0.5], [bay.street + 2.75, 1.05]);
     return 0.05;
 };
 
-/** The backs of a street of houses, no two alike. */
+/** The backs of a terrace of houses. */
 export const suburbFacade: FacadeBuilder = {
     bayWidths: [4.4, 6.8],
     drawBay: drawSuburbBay,

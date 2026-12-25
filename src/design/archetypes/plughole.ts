@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addFall } from '../../construction/elements/fallingWater';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { polar } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
@@ -6,37 +7,39 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { addFall } from './sewer';
 
 /** The bath: the radius of its waste, how low that hangs, and the reach and height of its sides. */
 const bath = { waste: 1.35, bottom: 5.5, reach: 7.2, top: 9.6 };
+
+/** How far out the middle of each paw stands: in under the tub, so that a way to every door is left behind it. */
+const pawReach = 7.3;
 
 /** One of the four iron paws the bath stands on, taller than a person, its leg curving up under the enamel. */
 const clawFoot = (context: ChunkContext, centre: Vec2, angle: number): void => {
     const { mesh } = context;
     const at = (reach: number, height: number, aside = 0): Vec3 => {
-        const [x, z] = polar(centre, angle, reach);
+        const [x, z] = polar(centre, angle, pawReach + reach);
         return [x - Math.sin(angle) * aside, height, z + Math.cos(angle) * aside];
     };
     const iron: MaterialKey = 'brass';
     const leg: readonly [Vec3, number][] = [
-        [at(8.5, 0.75), 0.5],
-        [at(8.15, 2), 0.36],
-        [at(7.75, 3.6), 0.48],
-        [at(6.6, 6.6), 0.95],
+        [at(0.3, 0.75), 0.5],
+        [at(-0.05, 2), 0.36],
+        [at(-0.45, 3.6), 0.48],
+        [at(-1.6, 6.6), 0.95],
     ];
     for (let part = 0; part + 1 < leg.length; part++) {
         const [[from, thick], [to, thin]] = [leg[part], leg[part + 1]];
         mesh.taperedTube(iron, from, to, [thick, thin], 12);
         mesh.sphere(iron, to, thin * 1.02, 12);
     }
-    mesh.ellipsoid(iron, at(8.35, 0.6), [0.78, 0.62, 0.78]);
+    mesh.ellipsoid(iron, at(0.15, 0.6), [0.78, 0.62, 0.78]);
     for (const toe of [-0.62, -0.21, 0.21, 0.62]) {
         const spread = toe * 0.9;
-        mesh.ellipsoid(iron, at(7.75, 0.3, spread), [0.3, 0.32, 0.3], [0, 1, 0], 0, 10);
-        mesh.taperedTube('bone', at(7.56, 0.3, spread), at(7.28, 0.03, spread * 1.05), [0.12, 0.02], 6);
+        mesh.ellipsoid(iron, at(-0.45, 0.3, spread), [0.3, 0.32, 0.3], [0, 1, 0], 0, 10);
+        mesh.taperedTube('bone', at(-0.64, 0.3, spread), at(-0.92, 0.03, spread * 1.05), [0.12, 0.02], 6);
     }
-    context.addCircleCollider(polar(centre, angle, 8.2), 1.1);
+    context.addCircleCollider(polar(centre, angle, pawReach), 1.1);
 };
 
 /** The rubber plug where it fell, wide as a table, and the bead chain that still ties it to the world above. */

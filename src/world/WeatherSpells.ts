@@ -11,13 +11,20 @@ type WeatherOdds = Partial<Record<WeatherState, number>>;
  * between the weather it is turning from and the one it turns into, and how far the wind's heading is
  * turned off its usual line, in radians.
  */
-export type WeatherNow = { state: WeatherState; traits: WeatherTraits; veer: number; front?: WeatherFront };
+export type WeatherNow = {
+    state: WeatherState;
+    traits: WeatherTraits;
+    veer: number;
+    /** How much of their song the weather leaves the birds and insects, from 0 to 1. */
+    birdsong: number;
+    front?: WeatherFront;
+};
 
 /**
- * The front a weather comes on behind: how far it has come, from 0 on the horizon to 1 here, how plainly it still shows,
- * and the colour of the haze it brings, as a factor.
+ * The front a weather comes on behind: whether it is a shelf of cloud rather than a wall, how far it has come, from 0 on
+ * the horizon to 1 here, how plainly it still shows, and the colour of the haze it brings, as a factor.
  */
-export type WeatherFront = { comes: number; shows: number; tint: Vec3 };
+export type WeatherFront = { isShelf: boolean; comes: number; shows: number; tint: Vec3 };
 
 /** What runs ahead of a front, while the air before it is still clear: the wind, and the dust it lifts. */
 const aheadOfFront = ['wind', 'gustiness', 'dust'] as const satisfies readonly (keyof WeatherTraits)[];
@@ -60,6 +67,31 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
         thunderheads: mix('thunderheads'),
         strikesPerMinute: mix('strikesPerMinute'),
         strikeMeters: [lerp(strikeFrom[0], strikeTo[0], t), lerp(strikeFrom[1], strikeTo[1], t)],
+    };
+};
+
+/**
+ * How hard the wind blows `turned` of the way into a storm that comes under a shelf of cloud, out of a wind of `from` into
+ * one of `to`, and how far everything has hushed: the wind drops to almost nothing, then strikes all at once.
+ */
+const underShelf = (from: number, to: number, turned: number): { wind: number; hush: number } => {
+    const { falls, leaves, strikes, hardest } = weatherConfig.fronts.hush;
+    const hush = smoothstep(falls[0], falls[1], turned);
+    const struck = smoothstep(strikes[0], strikes[1], turned);
+    const spent = smoothstep(strikes[1], 1, turned);
+    return { wind: lerp(from * lerp(1, leaves, hush), to * lerp(hardest, 1, spent), struck), hush };
+};
+
+/** The lightning of the storm `to` as it draws near, `turned` of the way into it: far off and seldom, then overhead. */
+const lightningAhead = (
+    to: WeatherTraits,
+    turned: number,
+): Pick<WeatherTraits, 'strikesPerMinute' | 'strikeMeters'> => {
+    const { nears, from } = weatherConfig.fronts.lightning;
+    const near = smoothstep(nears[0], nears[1], turned);
+    return {
+        strikesPerMinute: to.strikesPerMinute * Math.sqrt(near),
+        strikeMeters: [lerp(from[0], to.strikeMeters[0], near), lerp(from[1], to.strikeMeters[1], near)],
     };
 };
 
@@ -109,19 +141,26 @@ export class WeatherSpells {
     update(deltaSeconds: number, place: WeatherPlace): WeatherNow {
         if (!this.forced) this.follow(deltaSeconds, place);
 
-        const { here } = weatherConfig.fronts;
+        const { fronts } = weatherConfig;
+        const { here } = fronts;
         const isFront = this.behindFront();
         const turned = smoothFraction(this.turned);
         const t = isFront ? smoothstep(here * 0.9, 1, this.turned) : turned;
         const [from, to] = [traitsOf(this.from), traitsOf(this.to)];
         const traits = blendTraits(from, to, t);
         if (isFront) for (const key of aheadOfFront) traits[key] = lerp(from[key], to[key], turned);
+        const isShelf = isFront && fronts.kinds[this.to.state] === 'shelf';
+        const { wind, hush } = isShelf ? underShelf(from.wind, to.wind, this.turned) : { wind: traits.wind, hush: 0 };
+        traits.wind = wind;
+        if (isShelf) Object.assign(traits, lightningAhead(to, this.turned));
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
             traits,
             veer: lerp(this.from.veer, this.to.veer, turned),
+            birdsong: 1 - Math.max(hush, Math.min(1, traits.rain)),
             ...(isFront && {
                 front: {
+                    isShelf,
                     comes: Math.min(1, this.turned / here),
                     shows: smoothstep(0, 0.12, this.turned) * (1 - smoothstep(0.86, 1, this.turned)),
                     tint: to.hazeTint,
@@ -132,7 +171,7 @@ export class WeatherSpells {
 
     /** Whether the weather now turning comes on behind a front. */
     private behindFront(): boolean {
-        return this.turned < 1 && weatherConfig.fronts.states.includes(this.to.state);
+        return this.turned < 1 && weatherConfig.fronts.kinds[this.to.state] !== undefined;
     }
 
     private follow(deltaSeconds: number, place: WeatherPlace): void {

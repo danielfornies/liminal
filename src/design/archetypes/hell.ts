@@ -1,7 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { Cave, CaveSpace, RockSpot } from '../../construction/elements/caveHollow';
+import { addFall } from '../../construction/elements/fallingWater';
 import { addPathGuard, addSlab, type GuardOptions } from '../../construction/elements/organic';
 import { addFissure, discKeepout, type Keepout, ragged, rectKeepout } from '../../construction/elements/rock';
+import { addBrokenRing } from '../../construction/elements/windingShaft';
 import { figureHeightOf } from '../../construction/props/figures';
 import {
     addChain,
@@ -851,8 +853,8 @@ const infernoHall: Archetype = {
 };
 
 /**
- * A shaft ringed with fires, a stair winding down it past the glow of lava far below, which lights the rock
- * of its walls red and is seen in cracks.
+ * The descent: a hole split open in the floor, all corners, and fire falling from the roof down the middle of it into a
+ * lake at the bottom. A ledge of rock winds down round it, and there is no other light the whole way.
  */
 const hellDescent: Archetype = {
     zone: 'hell',
@@ -864,22 +866,18 @@ const hellDescent: Archetype = {
     build: (context) =>
         buildSinkhole(context, {
             lamp: 'fireGlow',
-            furnish: ({ cave, pit, depth, trails }) => {
-                const { random } = context;
-                const [cx, cz] = [(pit.x0 + pit.x1) / 2, (pit.z0 + pit.z1) / 2];
+            mouth: { corners: 11, broken: 0.55, lip: [0.15, 1.15] },
+            furnish: ({ cave, shaft, trails, roof }) => {
+                const { depth, center } = shaft;
+                const [x, z] = center;
+                addFall(context, [x, (cave.roofAt(center) ?? roof) + 0.3, z], 0.42, -depth, 'lavaFall');
+                context.mesh.disc('lava', center, [0, 1.7], -depth + 0.06);
+                addBrokenRing(context, center, 1.65, -depth, { heights: [0.1, 0.7], wall: 'hellBasalt' });
                 glowOver(
                     context,
-                    [-4, -10, -18].filter((level) => -level < depth).map((y): Vec3 => [cx, y, cz]),
-                    80,
+                    [1.5, -4, -10, -18].filter((level) => -level < depth).map((y): Vec3 => [x, y, z]),
+                    70,
                 );
-                for (let seam = 0; seam < 3; seam++) {
-                    const position: Vec3 = [
-                        random.range(pit.x0 + 1, pit.x1 - 1),
-                        -random.range(1.5, Math.max(2, depth - 1)),
-                        pit.z0 + 0.03,
-                    ];
-                    addLavaSeam(context, { position, normal: [0, 0, 1] }, random.range(1, 2.5));
-                }
                 dressRock(context, cave, trails);
             },
         }),

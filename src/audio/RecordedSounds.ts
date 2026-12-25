@@ -169,9 +169,9 @@ export class RecordedSounds {
 
     /**
      * Lets whispers come, and what is heard far off, as the place's mood and zone have them, and no voice
-     * while `underMusic` a piece of music plays.
+     * while `underMusic` a piece of music plays. The birds and insects sing as much as `birdsong` leaves them.
      */
-    update(zone: ZoneId, mood: Mood, underMusic: boolean): void {
+    update(zone: ZoneId, mood: Mood, underMusic: boolean, birdsong: number): void {
         this.underMusic = underMusic;
         this.mood = mood;
         const now = this.context.currentTime;
@@ -186,7 +186,7 @@ export class RecordedSounds {
             this.nextWhisper = now + nextInterval(perSecond);
         }
         const distant: DistantSounds = sampleConfig.distant.zones[zone];
-        this.hearBeds(distant, mood);
+        this.hearBeds(distant, mood, birdsong);
         this.hearCalls(`${zone} ${mood}`, distant, mood);
     }
 
@@ -408,8 +408,13 @@ export class RecordedSounds {
         repertoire.faint = Math.random() < sampleConfig.repertoire.faint.odds;
     }
 
-    /** The share of its level a bed is heard at now: all of it, unless it swells and falls back. */
-    private swellOf(kind: DistantBedKind): number {
+    /**
+     * The share of its level a bed is heard at now: all of it, unless it swells and falls back, or is of birds or
+     * insects, which sing as much as `birdsong` leaves them.
+     */
+    private shareOf(kind: DistantBedKind, birdsong: number): number {
+        if (kind === 'birds' || kind === 'insects') return birdsong;
+
         const swell = sampleConfig.distant.swells[kind];
         if (!swell) return 1;
 
@@ -453,7 +458,7 @@ export class RecordedSounds {
      * A bed crossfades to another recording of its kind when the mood no longer suits the one playing: crows
      * where it darkens, songbirds where it lifts. A bed the zone does not hear fades away.
      */
-    private hearBeds(distant: DistantSounds, mood: Mood): void {
+    private hearBeds(distant: DistantSounds, mood: Mood, birdsong: number): void {
         const now = this.context.currentTime;
         const { bedLevel } = sampleConfig.distant;
         for (const kind of distantBedKinds) {
@@ -480,7 +485,7 @@ export class RecordedSounds {
                 this.bedsWanted.delete(kind);
             }
             const swelling = sampleConfig.distant.swells[kind] ? 6 : 2;
-            this.beds.get(kind)?.level.gain.setTargetAtTime(loudness * this.swellOf(kind), now, swelling);
+            this.beds.get(kind)?.level.gain.setTargetAtTime(loudness * this.shareOf(kind, birdsong), now, swelling);
         }
     }
 

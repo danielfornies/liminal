@@ -1,8 +1,11 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { terrazzoTexture } from '../textures/bathTextures';
 import {
     aggregateTexture,
     bookWallTexture,
     bushHammeredTexture,
+    fanCarpetTexture,
+    keyRackTexture,
     lozengeTileTexture,
     ribbedConcreteTexture,
     stripeWallTexture,
@@ -10,7 +13,7 @@ import {
     wovenTextileTexture,
 } from '../textures/grandTextures';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
-import { boardFormedConcreteTexture, marbleTexture, terrazzoTexture } from '../textures/stoneTextures';
+import { boardFormedConcreteTexture, marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { parquetTexture, plankTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
@@ -21,6 +24,20 @@ const textures = {
     ),
     bookWall: recipe(() => bookWallTexture(8030)),
     giltLeaf: recipe(() => damaskTexture({ seed: 8031, ground: hex('#a87f34'), ink: hex('#d9b45e') })),
+    hotelFans: recipe(() =>
+        fanCarpetTexture({ seed: 8040, ground: hex('#16494c'), rib: hex('#4f8f86'), rim: hex('#c9a65a') }),
+    ),
+    hotelSeaStripe: recipe(() =>
+        stripeWallTexture({ seed: 8041, ground: hex('#b9cfbf'), ink: hex('#8fb3a6'), bands: 5 }),
+    ),
+    hotelRedPile: recipe(() => damaskTexture({ seed: 8042, ground: hex('#6e0d14'), ink: hex('#8a141b') })),
+    hotelRedDamask: recipe(() => damaskTexture({ seed: 8043, ground: hex('#8c1219'), ink: hex('#b0242a') })),
+    hotelRedLacquer: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 8044, color: hex('#5c0a10'), boards: 2, gap: 0.01, contrast: 0.06, meters }),
+    ),
+    hotelRedCeiling: recipe(() => plasterTexture({ seed: 8045, color: hex('#7c1016') })),
+    hotelSilverDamask: recipe(() => damaskTexture({ seed: 8046, ground: hex('#c9c8c4'), ink: hex('#efeeea') })),
+    keyRack: recipe(() => keyRackTexture(8047)),
     damask: recipe(() => damaskTexture({ seed: 62, ground: hex('#6f6a4a'), ink: hex('#8f8556') })),
     woodPanel: laidAt([1.8, 1], (meters) =>
         plankTexture({ seed: 63, color: hex('#5a3520'), boards: 3, gap: 0.03, contrast: 0.15, meters }),
@@ -89,7 +106,7 @@ const textures = {
     hallTerrazzo: recipe(() =>
         terrazzoTexture({
             seed: 8024,
-            matrix: hex('#b8b2a6'),
+            base: hex('#b8b2a6'),
             chips: [hex('#6a7a6a'), hex('#d8d0c0'), hex('#8a6a5a')],
         }),
     ),
@@ -99,6 +116,8 @@ const textures = {
 
 /** The hotel, the palace and the brutalist halls. */
 export const grandMaterials = {
+    /** The red silk shade of a lamp on a supper table. */
+    supperShade: { kind: 'emissive', color: '#ff5638', luminance: 3 },
     hotelCarpet: { kind: 'standard', textures: textures.hotelCarpet, repeatMeters: [2, 2] },
     damask: {
         kind: 'standard',
@@ -106,6 +125,22 @@ export const grandMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [1.2, 1.6],
     },
+    /** Three storeys of the hotel in a colour of their own: fans on sea green, everything red, and black, white and silver. */
+    hotelFans: { kind: 'standard', textures: textures.hotelFans, repeatMeters: [3.2, 3.2], footstep: 'carpet' },
+    hotelSeaStripe: { kind: 'standard', textures: textures.hotelSeaStripe, repeatMeters: [1.8, 2] },
+    hotelRedPile: {
+        kind: 'standard',
+        textures: textures.hotelRedPile,
+        repeatMeters: [2, 2.6],
+        roughness: 0.95,
+        footstep: 'carpet',
+    },
+    hotelRedDamask: { kind: 'standard', textures: textures.hotelRedDamask, repeatMeters: [1.2, 1.6] },
+    hotelRedLacquer: { kind: 'standard', ...textures.hotelRedLacquer },
+    hotelRedCeiling: { kind: 'standard', textures: textures.hotelRedCeiling, repeatMeters: [3, 3] },
+    hotelSilverDamask: { kind: 'standard', textures: textures.hotelSilverDamask, repeatMeters: [1.2, 1.6] },
+    /** Eight by eight pigeonholes to a repeat, with their keys, painted. */
+    keyRack: { kind: 'standard', textures: textures.keyRack, repeatMeters: [1.76, 1.76] },
     /** Five shelves of old books to a repeat, painted. */
     bookWall: { kind: 'standard', textures: textures.bookWall, repeatMeters: [1.9, 2.1] },
     /** Walls laid with gold leaf over a damask pattern. */

@@ -1,15 +1,18 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addGlow } from '../../construction/elements/lighting';
+import { addPool } from '../../construction/elements/pool';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addCar, carPaints, openDoorTip } from '../../construction/props/car';
 import { addTree } from '../../construction/props/forestProps';
 import { addCarWashGantry, addTicketBarrier } from '../../construction/props/parkingProps';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { type BayRow, bayWidth, laneArrow, paint, paintBays } from './parking';
-import { axisFrame, preferredAxis, twinsIn } from './recipes';
+import { axisFrame, axisFrameTowards, preferredAxis, twinsIn } from './recipes';
 
 /** The decks of the car park that are each made of one thing: gates, brushes, trees, one car again and again. */
 
@@ -123,6 +126,66 @@ const rooftopDeck: Archetype = {
     },
 };
 
+/** The flooded deck's measures: where the water lies, how deep, and where across it the cars stand. */
+const flood = { reach: rectOf(2.9, 2.9, 13.1, 13.1), depth: 1.25, cars: [4.9, 8, 11.1], standing: 7 } as const;
+
+/** Lit headlamps on the front of a car at `placement`, and the light they throw ahead of it. */
+const lightHeadlamps = (context: ChunkContext, placement: PropPlacement, candela: number): void =>
+    context.withFrame(placement, () => {
+        const lamps = { behavior: steadyLight, lightPosition: [0, 0.7, 2.6] as Vec3, candela };
+        addGlow(context, 'bulbWarm', lamps, (slot) => {
+            for (const x of [-0.62, 0.62]) context.mesh.box(slot, [x - 0.09, 0.56, 2.27], [x + 0.09, 0.7, 2.285]);
+        });
+    });
+
+/**
+ * The bottom deck, which has flooded. Three cars stand side by side under the water, the same car each time, and their
+ * headlamps are still on. There is no other light.
+ */
+const floodedDeck: Archetype = {
+    zone: 'parking',
+    label: 'Flooded deck',
+    weight: 1.8,
+    takesStairs: false,
+    build: (context) => {
+        context.standAlone();
+        context.raiseCeiling(3.4);
+        const { random } = context;
+        const frame = axisFrameTowards(random.pick(sides));
+        addPool(context, flood.reach, {
+            depth: flood.depth,
+            copingWidth: 0.3,
+            stepsFrom: frame.endSide,
+            oneOfMany: true,
+            finish: {
+                coping: 'curb',
+                tile: 'garageConcrete',
+                lane: 'garageConcrete',
+                water: 'floodWater',
+                light: 'garageConcrete',
+            },
+        });
+        const coat = random.pick(carPaints);
+        const alike = twinsIn(context, 1);
+        for (const across of flood.cars) {
+            const car = {
+                position: frame.point(flood.standing, across),
+                turns: frame.facingAlong(1),
+                elevation: -flood.depth,
+            };
+            alike(() => addCar(context, car, coat));
+            lightHeadlamps(context, car, 7);
+        }
+        for (const across of [flood.cars[0] - 1.55, 6.45, 9.55, flood.cars[2] + 1.55])
+            context.mesh.withFrame(
+                { position: [0, 0], turns: 0 },
+                () => paint(context, frame.rect([4.4, 9.4], [across - 0.05, across + 0.05])),
+                -flood.depth,
+            );
+        context.addSight(frame.point(flood.standing, 8), 5, 'sombre');
+    },
+};
+
 /** How far one car of the queue stands from the next, nose to tail. */
 const queuePitch = 5;
 
@@ -139,7 +202,7 @@ const valetLane: Archetype = {
     weight: 1.6,
     takesStairs: false,
     build: (context) => {
-        const { random, size, mesh } = context;
+        const { random, size } = context;
         context.standAlone();
         const frame = axisFrame(preferredAxis(context));
         const heading = random.pick([-1, 1] as const);
@@ -155,13 +218,9 @@ const valetLane: Archetype = {
 
                 const open = { side: 1, doors: ['front'], angle: 1 } as const;
                 alike(() => addCar(context, { position, turns }, coat, { open }));
+                // The lamps of the cars behind shine straight into a boot, so they are dimmer.
+                lightHeadlamps(context, { position, turns }, step * heading > 0 ? 9 : 1.5);
                 context.withFrame({ position, turns }, () => {
-                    // The lamps of the cars behind shine straight into a boot, so they are dimmer.
-                    const candela = step * heading > 0 ? 9 : 1.5;
-                    const lamps = { behavior: steadyLight, lightPosition: [0, 0.7, 2.6] as Vec3, candela };
-                    addGlow(context, 'bulbWarm', lamps, (slot) => {
-                        for (const x of [-0.62, 0.62]) mesh.box(slot, [x - 0.09, 0.56, 2.27], [x + 0.09, 0.7, 2.285]);
-                    });
                     const [[doorX], [, tipZ]] = openDoorTip('saloon', 'front', 1, 1);
                     context.addLight([doorX + 0.2, 1, tipZ + 0.3], {
                         color: 0xffd9a0,
@@ -176,6 +235,7 @@ const valetLane: Archetype = {
 export const parkingSetArchetypes = {
     ticketHall,
     carWash,
+    floodedDeck,
     rooftopDeck,
     valetLane,
 } satisfies Record<string, Archetype>;

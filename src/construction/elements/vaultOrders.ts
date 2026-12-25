@@ -1,4 +1,4 @@
-import { churchGlassOf } from '../../design/churchGlass';
+import { churchGlassOf, isWindowless } from '../../design/churchGlass';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { WindowPalette } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
@@ -98,9 +98,9 @@ const ribbedOrder: OrderBays = {
             );
         mesh.box(wallUpper, [x - 0.24, foot === 0 ? 0.003 : foot, 0], [x + 0.24, springing - 0.2, 0.14], ['n']);
         // The impost the rib springs from, then the rib itself, wherever the head runs on above it.
-        mesh.box('sandstone', [x - 0.3, springing - 0.2, 0], [x + 0.3, springing, 0.2], ['n']);
-        mesh.box('sandstone', [x - 0.27, springing - 0.26, 0], [x + 0.27, springing - 0.2, 0.17], ['n']);
-        mesh.box('sandstone', [x - 0.33, springing, 0], [x + 0.33, springing + 0.04, 0.22], ['n']);
+        mesh.box('sewerConcrete', [x - 0.3, springing - 0.2, 0], [x + 0.3, springing, 0.2], ['n']);
+        mesh.box('sewerConcrete', [x - 0.27, springing - 0.26, 0], [x + 0.27, springing - 0.2, 0.17], ['n']);
+        mesh.box('sewerConcrete', [x - 0.33, springing, 0], [x + 0.33, springing + 0.04, 0.22], ['n']);
         drawBrickCourses(site, [x - 0.24, x + 0.24], [foot === 0 ? 0.1 : foot + 0.05, springing - 0.3], 0.14);
         const reach = head.kind === 'plumb' ? 0 : head.reach;
         if (reach > 0 && site.isStructureClear(span, reach + 0.3, [springing, site.context.ceilingHeight]))
@@ -217,6 +217,8 @@ const drawLancet = (site: OrderSite, bay: Bay, style: GothicStyle) => {
         drawBrickArch(site, bay, [style.trim, style.trim]);
         return;
     }
+    if (isWindowless(site.context.info)) return;
+
     const middle = (bay.span[0] + bay.span[1]) / 2;
     const half = Math.min(lancetHalf, (bay.span[1] - bay.span[0]) / 2 - 0.9);
     const crown = site.springing - 0.7;
@@ -306,11 +308,14 @@ const greatWindow = { height: 3.2, width: 1.5, over: 0.75, sill: 2.7 } as const;
 
 /**
  * The great window of a bay: traceried lancets as tall as the wall lets them be, from above the way through, or
- * from over a man's head, up to where the vault springs. A bay too low for one keeps its plain surround.
+ * from over a man's head, up to where the vault springs. A bay too low for one, or in a room
+ * without windows, keeps its plain surround.
  */
 const drawGreatWindow = (site: OrderSite, bay: Bay, palette: WindowPalette) => {
     const { passage } = bay;
     if (passage) drawBrickArch(site, bay, ['gothicStone', 'gothicStone']);
+    if (isWindowless(site.context.info)) return;
+
     const sill = passage ? passage.heights[1] + Math.max(0.9, site.casing.rise + 0.6) : greatWindow.sill;
     const height = Math.min(site.springing - greatWindow.over - sill, 14);
     if (height < greatWindow.height) return;

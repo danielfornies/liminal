@@ -193,7 +193,7 @@ const orderMouldings = {
     ],
     ribbed: ({ materials }, top) => [
         { outline: band([0.003, 0.32], 0.08), material: materials.wallLower, on: 'all' },
-        { outline: band([top - 0.14, top], 0.1), material: 'sandstone', on: 'all' },
+        { outline: band([top - 0.14, top], 0.1), material: 'sewerConcrete', on: 'all' },
     ],
     thermae: ({ materials }, top) => [
         { outline: band([0.003, 0.42], 0.05), material: materials.wallLower, on: 'all' },

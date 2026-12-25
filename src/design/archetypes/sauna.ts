@@ -19,6 +19,7 @@ import {
     preferredAxis,
 } from './recipes';
 import { saunaPlaceArchetypes } from './saunaPlaces';
+import { benchSteps } from './saunaSteps';
 
 const saunaCabins: Archetype = {
     zone: 'sauna',
@@ -112,4 +113,9 @@ const steamHall: Archetype = {
     },
 };
 
-export const saunaArchetypes = { saunaCabins, steamHall, ...saunaPlaceArchetypes } satisfies Record<string, Archetype>;
+export const saunaArchetypes = {
+    benchSteps,
+    saunaCabins,
+    steamHall,
+    ...saunaPlaceArchetypes,
+} satisfies Record<string, Archetype>;

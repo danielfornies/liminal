@@ -353,17 +353,9 @@ const changingSuite = (
 const lockerRoom: Archetype = {
     zone: 'service',
     label: 'Locker room',
-    weight: 3,
+    weight: 1.2,
     build: (context) =>
         changingSuite(context, 'lockers', { lockers: 3, showers: 2, washroom: 1.5, cabins: 1.5, stores: 0.6 }),
-};
-
-const showers: Archetype = {
-    zone: 'service',
-    label: 'Showers',
-    weight: 2,
-    build: (context) =>
-        changingSuite(context, 'showers', { showers: 3, lockers: 2, washroom: 1.5, cabins: 1, stores: 0.4 }),
 };
 
 /** The runs of a corridor wall, `from` to `to` along it, that no doorway in `blocked` crosses and are at least a metre long. */
@@ -420,7 +412,7 @@ const serviceCorridor: Archetype = {
     zone: 'service',
     label: 'Service corridor',
     takesStairs: false,
-    weight: 2,
+    weight: 1.6,
     build: (context) => {
         maybeDaylight(context, 0.4, { layout: 'ribbon', walls: 1 });
         const plan = cellularPlan(context, {
@@ -486,7 +478,7 @@ const pipeCorridors = (context: ChunkContext, plan: FloorPlan, avoid?: Rect): vo
 const serviceWarren: Archetype = {
     zone: 'service',
     label: 'Service warren',
-    weight: 3,
+    weight: 1.8,
     build: (context) => {
         const plan = layFloorPlan(context, warrenPlan);
         buildFloorPlan(context, plan, { leaf: 'metal', casing: 'metalDark', leafOpen: 0.6, fireDoors: 7 });
@@ -619,7 +611,7 @@ const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
 const plantBasement: Archetype = {
     zone: 'service',
     label: 'Plant basement',
-    weight: 1.5,
+    weight: 1.2,
     holdsOddities: false,
     build: (context) => {
         const basement = addBasement(context, {
@@ -648,7 +640,6 @@ const plantBasement: Archetype = {
 
 export const serviceArchetypes = {
     lockerRoom,
-    showers,
     serviceCorridor,
     serviceWarren,
     plantBasement,

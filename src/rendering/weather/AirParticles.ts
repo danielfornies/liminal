@@ -68,6 +68,11 @@ export class AirParticles {
         });
     }
 
+    /** Each kind's mesh, hidden while none of it is in the air. */
+    get meshes(): Mesh[] {
+        return this.clouds.map(({ mesh }) => mesh);
+    }
+
     update(state: AirState): void {
         const [windX, windZ] = state.windDirection;
         for (const cloud of this.clouds) {

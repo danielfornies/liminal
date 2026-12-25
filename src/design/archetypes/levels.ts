@@ -27,6 +27,8 @@ import { type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
+import { fillWell } from './stairWells';
+import { addTerraceHeart } from './terraceHearts';
 
 /**
  * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
@@ -309,6 +311,10 @@ const raiseOver = (context: ChunkContext, highest: number, headroom: number): vo
     context.raiseCeiling(Math.max(highest + headroom, ...tops.map((top) => top + 0.5)));
 };
 
+/** Lifts the room's ceiling as {@link buildStairHall} will, for windows cut before the hall is built to be as tall as it. */
+export const raiseOverOpenings = (context: ChunkContext): void =>
+    raiseOver(context, raisedOpenings(context)[0]?.level ?? storey, Math.max(context.info.zone.ceilingHeight, 3.6));
+
 /** Pendants hung in the open middle of a tall hall, their globes staggered down through its floors. */
 const hangPendants = (context: ChunkContext, heights: Vec2, count: number): void => {
     const { random, size } = context;
@@ -456,20 +462,19 @@ export const climbTo = (context: ChunkContext, wanted: readonly Side[]): void =>
 export const buildStairHall = (context: ChunkContext): void => stairHall.build(context);
 
 /**
- * A tall hall built round its way up, to bridges and balconies, lit by pendants hung down its middle and by
- * daylight where it has any; its stairs `winds` up in spirals where asked.
+ * A tall hall built round its way up, to bridges and balconies, with one thing in its well that goes the whole way up
+ * (`stairWells.ts`), lit by pendants hung down its middle and by daylight where it has any; its stairs `winds` up in spirals where asked.
  */
 const buildHall =
     (winds: boolean) =>
     (context: ChunkContext): void => {
         const style = levelStyleFor(context);
-        const openings = raisedOpenings(context);
-        const highest = openings[0]?.level ?? storey;
-        raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
+        raiseOverOpenings(context);
         const reached = climbAlongWalls(context, style, { bridges: true, winds });
         const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
         const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);
         if (hasSun && context.isClear(middle)) addSkylight(context, middle, { mullionSpacing: 1.2 });
+        fillWell(context);
         hangPendants(context, [2.6, Math.max(2.8, context.ceilingHeight - 2.4)], hasSun ? 2 : 4);
         lightBalconies(context, reached, style);
     };
@@ -618,8 +623,8 @@ const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
 };
 
 /**
- * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps,
- * with lamps along the street below.
+ * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps, round a
+ * square with lamps and at most one thing in it (see `terraceHearts.ts`).
  */
 const terraces: Archetype = {
     zone: 'street',
@@ -629,6 +634,7 @@ const terraces: Archetype = {
     build: (context) => {
         const { random, size } = context;
         addTerraces(context, terraceStyleFor(context));
+        addTerraceHeart(context);
         for (const along of [size * 0.3, size * 0.7]) {
             const point = wallFrame(random.pick(sides)).point(along, size / 2 - 3);
             if (context.placement.claim(rectAround(point, 0.4)))
@@ -640,5 +646,8 @@ const terraces: Archetype = {
         }
     },
 };
+
+/** The terraces a zone under the sky climbs by, for a room whose own way up has no space here. */
+export const buildTerraces = (context: ChunkContext): void => terraces.build(context);
 
 export const levelArchetypes = { stairHall, spiralHall, balconyBaths, terraces } satisfies Record<string, Archetype>;

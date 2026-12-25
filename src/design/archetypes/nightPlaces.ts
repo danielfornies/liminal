@@ -1,18 +1,8 @@
-import { addBulb } from '../../construction/elements/lighting';
 import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
-import { addChangingCabin, addLockerBank } from '../../construction/props/serviceProps';
-import {
-    addBench,
-    addKickboardRack,
-    addLifeguardChair,
-    addPlant,
-    addSpaStool,
-    addStoneLantern,
-    addTowelStand,
-} from '../../construction/props/spaProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
+import { addShutCabins } from '../../construction/props/serviceProps';
+import { addBench, addKickboardRack, addLifeguardChair, addStoneLantern } from '../../construction/props/spaProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { facingAlong } from '../seating';
@@ -20,7 +10,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { addPaceClockOn, addRaceFittings, furnishPoolside, placeAnimal } from './bathRecipes';
 import { addPiers, darkFinish, glowFromBelow, loungersAlong } from './nightRecipes';
-import { gridCenters, nudged, poolSite, preferredAxis, randomTurns } from './recipes';
+import { axisFrame, gridCenters, nudged, poolSite, preferredAxis } from './recipes';
 
 /** A hall flooded to the shin from wall to wall, piers standing in it in rows, moonlight in long slants. */
 const pierHall: Archetype = {
@@ -130,8 +120,8 @@ const lanternBath: Archetype = {
 };
 
 /**
- * A changing room that is flooded: cabins, locker banks and benches stand in knee-deep water as they always did,
- * some of them already coming apart.
+ * A changing hall under water: two straight rows of cabins face one another across a flooded floor, every louvred door shut, and
+ * behind one of them there is a light on.
  */
 const sunkenCabins: Archetype = {
     zone: 'nightPools',
@@ -139,46 +129,26 @@ const sunkenCabins: Archetype = {
     takesStairs: false,
     weight: 1.3,
     build: (context) => {
-        const { size, random, ceilingHeight } = context;
-        const inset = 2.4;
-        const depth = 0.6;
-        const rect = rectOf(inset, inset, size - inset, size - inset);
-        addPool(context, rect, { depth, copingWidth: 0.25, finish: darkFinish, underwaterLights: false });
-        glowFromBelow(context, rect, 2);
-        const row = (z: number, turns: 0 | 2) => {
-            for (let at = inset + 1.2; at < size - inset - 0.6; at += 1.3) {
-                if (random.chance(0.15)) continue;
-
-                const decay = random.chance(0.3) ? randomPropDecay(random, ceilingHeight) : undefined;
-                context.withoutSeats(() =>
-                    addChangingCabin(context, { position: [at, z], turns, elevation: -depth, decay }, 1.1, 1.2),
-                );
-            }
-        };
-        row(inset + 0.4, 0);
-        row(size - inset - 0.4, 2);
-        for (const z of [size / 2 - 1.1, size / 2 + 1.1])
-            if (random.chance(0.8))
-                addLockerBank(
-                    context,
-                    {
-                        position: [size / 2, z],
-                        turns: z < size / 2 ? 2 : 0,
-                        elevation: -depth,
-                        decay: random.chance(0.35) ? randomPropDecay(random, ceilingHeight) : undefined,
-                    },
-                    3,
-                );
-        context.withoutSeats(() =>
-            addSpaStool(context, { position: [size / 2 + 3, size / 2], turns: randomTurns(random), elevation: -depth }),
-        );
-        addBulb(context, [size / 2, ceilingHeight - 2.6, size / 2], {
-            material: 'poolLightDim',
-            candela: 5,
-            cableTop: ceilingHeight,
-        });
-        if (random.chance(0.5)) addPlant(context, { position: [1.2, 1.2], turns: 0 }, 1.5);
-        if (random.chance(0.5)) addTowelStand(context, { position: [size - 1.2, 1.2], turns: 2 });
+        context.standAlone();
+        const { size, random } = context;
+        const [inset, depth] = [2.2, 0.55];
+        const flooded = rectOf(inset, inset, size - inset, size - inset);
+        addPool(context, flooded, { depth, copingWidth: 0.25, finish: darkFinish, underwaterLights: false });
+        const frame = axisFrame(preferredAxis(context));
+        const count = 7;
+        const lit = { row: random.pick([-1, 1] as const), cabin: random.integer(1, count - 2) };
+        for (const row of [-1, 1] as const)
+            addShutCabins(
+                context,
+                {
+                    position: frame.point(size / 2, size / 2 + row * 3.4),
+                    turns: frame.facingAcross(row === 1 ? -1 : 1),
+                    elevation: -depth,
+                },
+                { count, wood: 'teak', lit: row === lit.row ? lit.cabin : undefined },
+            );
+        glowFromBelow(context, frame.rect([inset, size - inset], [size / 2 - 1, size / 2 + 1]), 2);
+        context.addSight([size / 2, size / 2], 3, 'dreadful');
     },
 };
 

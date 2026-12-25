@@ -625,8 +625,9 @@ its themes to `dressings` in `dressing.ts`, and the odds of all of them together
 
 Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
 indoor zones hang ducts, round ducts, jet fans, cable trays, sprinkler lines, bundles of pipes, conduits and loose
-wiring (`ceilingPlant.ts`, drawn by `construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds, in a stream of its own, and a
-run keeps clear of the lamps. A new zone with a ceiling to hang things from adds its entry there.
+wiring (`ceilingPlant.ts`, drawn by `construction/elements/ceilingPlant.ts`). Each zone has its own odds and kinds. A
+wing draws its services once (`servicesOf`) and runs them side by side along one line, so that they go into a wall and come
+out of it in the next room; a run keeps clear of the lamps. A new zone with a ceiling to hang things from adds its entry there.
 
 What hangs on the edge walls comes from a set for each kind of place (`hangings` in `hangings.ts`), and goes
 up in arrangements, not one piece at a time:
@@ -902,8 +903,9 @@ colour of the shadows changes from building to building:
   rusted alleys into a red like old blood.
 - Autumn birch turns the forest's moss to amber, violet cliffs give the canyon a lavender shade, and the salt
   flats go a cold blue in the desert's ochre.
-- The hotel's blue damask sinks into midnight under its burgundy, the palace's ebony into plum under its gilt,
-  and the megastructure's riveted works into rust under its cold steel.
+- The hotel has six storeys: burgundy, bottle-green tartan, blue damask sunk into midnight, fans on sea green, one that
+  is red from carpet to ceiling, and one in black, white and silver.
+- The palace's ebony sinks into plum under its gilt, and the megastructure's riveted works into rust under its cold steel.
 - The hammam sinks into terracotta among the spa's sea-green, the saunas' salt brick into rose under their
   ember, and the tiled dream's butter and mint wings into butter and mint.
 
@@ -980,8 +982,12 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   - Never close the sky under them (`clouds`), or nobody sees them.
 - **Fronts** (`fronts`). A dust storm and a blizzard come at the player as a wall that stands low on the horizon upwind, then
   climbs the sky over a minute or so, the old weather still clear before it. The wind and the first dust run ahead. Only as
-  it gets here does the haze close in.
-- **Squalls.** Rain, snow and blown sand come in sheets, harder in each wall of haze and easing between two, so the player
+  it gets here does the haze close in. A `storm` comes the same way behind a shelf of black cloud, which slides out over the
+  land and passes overhead before the first of the rain (`frontKinds`).
+  Under it everything hushes (`fronts.hush`): the wind drops, the trees and the grass stand still and the birds stop. Only
+  the storm's lightning goes before it (`fronts.lightning`), far off in the shelf, its thunder late. Then the first gust
+  strikes, harder than the storm behind it.
+- **Squalls.** Rain, snow and blown sand come in sheets, in full in each wall of haze and easing between two, so the player
   sees a grey wall cross the land and then it pours.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
   metres to see by, and thins in its lulls. The aurora comes on hard clear nights.

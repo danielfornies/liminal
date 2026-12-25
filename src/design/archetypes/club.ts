@@ -38,6 +38,7 @@ import { facingInto, innerRect, lowerCeiling, pointOnSide, randomSolidSide } fro
 import { dancerStyle, dancersIn, headingTo, hysteriaOf } from './clubCrowd';
 import { clubCrushArchetypes } from './clubCrushes';
 import { clubHallArchetypes } from './clubHalls';
+import { redFrames } from './clubSteps';
 import { clubVenueArchetypes } from './clubVenues';
 import { rankOf } from './grandKit';
 import {
@@ -777,6 +778,7 @@ const mirrorMaze: Archetype = {
 };
 
 export const clubArchetypes = {
+    redFrames,
     clubCorridor: corridor,
     clubStrobeRun: strobeRun,
     clubToilets: toilets,

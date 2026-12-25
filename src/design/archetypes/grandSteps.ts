@@ -1,11 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
+import { wallFrame } from '../../construction/elements/levels';
 import { addPendant } from '../../construction/elements/lighting';
-import { addEdgeGuard, polar } from '../../construction/elements/organic';
+import { polar } from '../../construction/elements/organic';
 import { addPodium, type PodiumOptions, type PodiumTop, podiumGround } from '../../construction/elements/podium';
 import { addArchRib, addClusteredPier, addRoseWindow } from '../../construction/elements/sacred';
-import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
 import { addChandelier, addUrn } from '../../construction/props/grandProps';
 import {
@@ -18,24 +17,21 @@ import {
 } from '../../construction/props/sacredProps';
 import { addAbstractForm, addGiantEgg, addMonolith, addStatue } from '../../construction/props/sculptureProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
-import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
-import { solidForms, stairLookFor, stairOf } from '../stairLooks';
+import { solidForms, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import { coldBulb } from './megastructureParts';
 import { solidSides, turnsToward } from './recipes';
+import { buildFlight, type FlightGround, flightReach, headDepth, layFlight, structure } from './straightFlight';
 
 /**
  * Broad steps, as before a temple, a cathedral or a great museum: rooms where a short run of steps, as wide
  * as the hall or falling away on every side, goes up to a platform among columns; and a hall whose one wide
  * flight climbs straight to a doorway a storey up.
  */
-
-/** Steps and platforms are laid before the furniture, and may stand against the walls. */
-const structure = { borderMargin: -1, ignoreCorners: true };
 
 /** Something set down on a podium or beside its steps, with the height free above it. */
 type Setting = (context: ChunkContext, placement: PropPlacement, headroom: number) => void;
@@ -389,71 +385,11 @@ const steppedHall = (zone: SteppedZone, label: string, weight: number): Archetyp
     build: buildSteppedHall(styles[zone]),
 });
 
-/** The tread of the wide flight, and how far the floor before the doorway reaches out from its wall. */
-const flightTread = 0.32;
-const headDepth = 3.4;
-/** Metres up a doorway may be for one straight flight to reach it with floor left at its foot. */
-const flightReach: Vec2 = [1.2, 5.2];
-
-/** The ground a wide flight up to `opening` stands on: the platform before the doorway and the steps below it. */
-const flightGround = (
-    context: ChunkContext,
-    { side, level, span }: RaisedOpening,
-    { width, shift, beyond }: { width: number; shift: number; beyond: number },
-) => {
-    const { size } = context;
-    const middle = clamp((span[0] + span[1]) / 2 + shift, width / 2 + 2.4, size - width / 2 - 2.4);
-    const along: Vec2 = [
-        Math.max(0, Math.min(span[0] - 0.4, middle - width / 2 - beyond)),
-        Math.min(size, Math.max(span[1] + 0.4, middle + width / 2 + beyond)),
-    ];
-    const frame = wallFrame(side);
-    const run = flightLength(level, flightTread);
-    return {
-        frame,
-        width,
-        middle,
-        along,
-        run,
-        platform: frame.rect(along, [-0.1, headDepth]),
-        steps: frame.rect([middle - width / 2 - 0.3, middle + width / 2 + 0.3], [headDepth, headDepth + run + 0.4]),
-    };
-};
-
-/** Whether a wide flight to `opening` stands clear of the doorways, and of the floor before every other raised one. */
-const flightFits = (context: ChunkContext, opening: RaisedOpening, rects: readonly Rect[]): boolean => {
-    const others = raisedOpenings(context)
-        .filter((other) => other.side !== opening.side)
-        .map(({ side, span }) => wallFrame(side).rect([span[0] - 0.6, span[1] + 0.6], [0, headDepth]));
-    // With two more to reach, the hall keeps its floor for their stairs.
-    return (
-        others.length < 2 &&
-        rects.every(
-            (rect) => context.placement.isFree(rect, structure) && !others.some((other) => rectsOverlap(rect, other)),
-        )
-    );
-};
-
-/**
- * The widest wide flight to `opening` that fits the room: narrower, or moved along its wall, or with less of
- * its platform either side, where a doorway stands too near.
- */
-const layFlight = (context: ChunkContext, opening: RaisedOpening) => {
-    const widest = clamp(opening.span[1] - opening.span[0] + 2.4, 5.5, 8);
-    return [widest, 4.4]
-        .flatMap((width) =>
-            [1.5, 0.3].flatMap((beyond) =>
-                [0, 1.5, -1.5, 3, -3].map((shift) => flightGround(context, opening, { width, shift, beyond })),
-            ),
-        )
-        .find(({ platform, steps }) => flightFits(context, opening, [platform, steps]));
-};
-
 /** The columns a wide flight climbs between, either side of its head and along its foot, and its lamps. */
 const lineFlight = (
     context: ChunkContext,
     style: StepStyle,
-    { frame, width, middle, along, run }: ReturnType<typeof flightGround>,
+    { frame, width, middle, along, run }: FlightGround,
     level: number,
 ): void => {
     const plain = { ...style, lintels: false };
@@ -487,41 +423,13 @@ const grandFlight: Archetype = {
             return;
         }
         const style: StepStyle = isStepped(zone) ? styles[zone] : styles.palace;
-        const { frame, width, middle, along, run, platform } = ground;
+        const { platform } = ground;
         const { level } = opening;
         context.raiseCeiling(Math.max(context.info.zone.ceilingHeight, raisedCeiling(context, 5)));
         const look = stairLookFor(context, { allowed: solidForms });
         const { stone } = style;
 
-        context.mesh.box(stone, [platform.x0, 0, platform.z0], [platform.x1, level, platform.z1], ['bottom']);
-        context.addFloorRegion(platform, level);
-        context.addBoxCollider(platform, { bottom: 0, top: level - 0.02 });
-        context.placement.reserve(platform);
-        addFlight(context, {
-            ...stairOf(look),
-            material: stone,
-            sideMaterial: stone,
-            start: frame.point(middle, headDepth + run),
-            heading: frame.heading + Math.PI,
-            width,
-            from: 0,
-            to: level,
-            tread: flightTread,
-            left: look.guard,
-            right: look.guard,
-        });
-        const corners = along.map((at) => frame.point(at, headDepth));
-        for (const [index, at] of along.entries()) {
-            addEdgeGuard(
-                context,
-                corners[index],
-                frame.point(middle + (index ? 1 : -1) * (width / 2), headDepth),
-                level,
-                look.guard,
-            );
-            if (at > 0.01 && at < context.size - 0.01)
-                addEdgeGuard(context, frame.point(at, 0), corners[index], level, look.guard);
-        }
+        buildFlight(context, opening, ground, { stone, look });
         climbToTheRest(context, [opening], [platform, ground.steps]);
 
         lineFlight(context, style, ground, level);

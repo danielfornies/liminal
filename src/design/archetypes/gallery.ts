@@ -17,12 +17,13 @@ import {
     classicSubjects,
     hangPainting,
     hangPaintings,
+    standCentrepiece,
     surrealSubjects,
 } from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, dressWalls, hangInLine, hangLabelled, solidSpans, vastSubjects } from './galleryKit';
 import { addSkylightWell } from './galleryVaults';
-import { buildArcadedWall, type InsetHall, rankOf } from './grandKit';
+import { buildArcadedWall, type InsetHall } from './grandKit';
 import { buildStairHall } from './levels';
 import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides, twinsIn } from './recipes';
 
@@ -306,9 +307,9 @@ const sculptureHall: Archetype = {
             springing + Math.sqrt(radius * radius - slot * slot) - 0.1,
         );
         // A turned hall keeps its floor for its crowd, with no beast or great head among them.
-        if (!context.info.record.turned && !addArtwork(context, random, 'colossal', { clearance: 1.6 }))
-            addArtwork(context, random, 'large', { clearance: 1.4 });
-        rankOf(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
+        const turns = frame.facingAlong(random.pick([1, -1] as const));
+        if (!context.info.record.turned && !standCentrepiece(context, random, 'colossal', turns))
+            standCentrepiece(context, random, 'large', turns);
     },
 };
 
@@ -392,7 +393,7 @@ const museumAtrium: Archetype = {
         buildStairHall(context);
         const spot = claimFreeSpot(context, random, [1.4, 0.7], { clearance: 0.9 });
         if (spot) addReceptionDesk(context, { position: spot, turns: random.pick([0, 1, 2, 3] as const) }, 2.6);
-        addArtwork(context, random, 'colossal', { clearance: 1.6 });
+        standCentrepiece(context, random, 'colossal', random.pick([0, 1, 2, 3] as const));
     },
 };
 

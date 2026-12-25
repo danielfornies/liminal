@@ -66,6 +66,8 @@ export type HeardWeather = {
     wind: number;
     rain: number;
     leaves: number;
+    /** How much of their song the weather leaves the birds and insects, from 0 to 1. */
+    birdsong: number;
     /** How far the player is out of it in a cabin, from 0 to 1. */
     sheltered: number;
 };
@@ -211,6 +213,7 @@ export class AudioEngine {
     private gustVoice?: GustVoice;
     private thunder?: Thunder;
     private rain = 0;
+    private birdsong = 1;
     private lastWeather = Number.NEGATIVE_INFINITY;
     private noise?: NoiseBank;
     private zone?: ZoneId;
@@ -319,9 +322,12 @@ export class AudioEngine {
      * Lets the wind rise and fall with the gusts the player sees in the trees and as hard as the weather
      * blows, and the rain with the showers. Called every frame; the sound follows a few times a second.
      */
-    weather({ gust, windHere, wind, rain, leaves, sheltered }: HeardWeather): void {
+    weather({ gust, windHere, wind, rain, leaves, birdsong, sheltered }: HeardWeather): void {
         const { context, gustVoice } = this;
         this.rain = rain;
+        // The birds outside a window sing whatever the weather last was.
+        const indoors = this.zone !== undefined && zones[this.zone].enclosure === 'indoor';
+        this.birdsong = indoors ? 1 : birdsong;
         if (!context || !gustVoice) return;
         const now = context.currentTime;
         if (now - this.lastWeather < 0.1) return;
@@ -330,7 +336,6 @@ export class AudioEngine {
         const throughWalls = 1 - sheltered * weatherVoice.keptOut;
         const { windBed, draught, gale, rainBed, rush, rustle, follow } = weatherVoice;
         const blowing = Math.min(gale, Math.sqrt(wind));
-        const indoors = this.zone !== undefined && zones[this.zone].enclosure === 'indoor';
         const windLevel = indoors ? draught : (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing * throughWalls;
         this.bedScales.get('wind')?.gain.setTargetAtTime(windLevel, now, follow);
         this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain * throughWalls, now, follow * 3);
@@ -608,7 +613,7 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        this.recorded?.update(zone, mood, this.music?.playing ?? false);
+        this.recorded?.update(zone, mood, this.music?.playing ?? false, this.birdsong);
         this.music?.update({ zone, strangeness, mood, tint }, this.recorded?.presence ?? 0, resting);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
@@ -617,7 +622,8 @@ export class AudioEngine {
             ...bedAccents.map(({ bed, voice, perSecond }) => ({
                 key: bed,
                 voice,
-                perSecond: perSecond * (beds[bed] ?? 0) * (bed === 'rain' ? this.rain : 1),
+                perSecond:
+                    perSecond * (beds[bed] ?? 0) * (bed === 'rain' ? this.rain : bed === 'birds' ? this.birdsong : 1),
             })),
         ];
         const now = context.currentTime;

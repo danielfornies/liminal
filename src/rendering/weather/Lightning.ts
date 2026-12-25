@@ -31,6 +31,8 @@ export const lightningConfig = {
     grounded: 0.45,
     /** Strikes inside a storm cloud flicker more often, for longer. */
     inside: { flickers: [4, 9], seconds: [0.6, 1.7] },
+    /** How far to either side of the way to a storm that only comes its strikes fall, in radians. */
+    aside: 0.7,
     /** How much of the light of a strike in a storm cloud reaches the land under the eye, like a near one's. */
     fromCloud: 0.1,
     /** The width of a bolt a kilometre off, in radians, and the least and most there is. */
@@ -72,23 +74,24 @@ export class Lightning {
     private count = 0;
     private due = -Math.log(1 - Math.random());
 
-    /** Follows the storm on to `seconds`, among the storm `clouds` there are; returns the strike that fell, if one did. */
+    /** Follows the storm on to `seconds`, among the storm `clouds` there are and towards `storm` while it only comes; returns the strike that fell, if one did. */
     update(
         seconds: number,
         deltaSeconds: number,
         traits: WeatherTraits,
         clouds: readonly StrikableCloud[] = [],
+        storm?: Vec2,
     ): Strike | undefined {
         this.count += (traits.strikesPerMinute / 60) * deltaSeconds;
         if (this.count < this.due) return undefined;
 
         this.count = 0;
         this.due = -Math.log(1 - Math.random());
-        return this.strike(seconds, traits, clouds);
+        return this.strike(seconds, traits, clouds, storm);
     }
 
-    /** Lets lightning strike at `seconds`. */
-    strike(seconds: number, traits: WeatherTraits, clouds: readonly StrikableCloud[] = []): Strike {
+    /** Lets lightning strike at `seconds`, somewhere round the unit vector `storm` where that is the way to it. */
+    strike(seconds: number, traits: WeatherTraits, clouds: readonly StrikableCloud[] = [], storm?: Vec2): Strike {
         const { nearMeters, width, bolts, grounded, inside, fromCloud } = lightningConfig;
         // The greatest of the clouds comes first, and takes most of the strikes.
         const cloud = clouds.length ? clouds[Math.floor(Math.random() ** 2.2 * clouds.length)] : undefined;
@@ -97,7 +100,9 @@ export class Lightning {
         const isBolt = Math.random() < bolts;
         if (cloud) this.toward = cloud.toward;
         else {
-            const heading = Math.random() * Math.PI * 2;
+            const heading = storm
+                ? Math.atan2(storm[1], storm[0]) + either() * Math.random() * lightningConfig.aside
+                : Math.random() * Math.PI * 2;
             this.toward = [Math.cos(heading), Math.sin(heading)];
         }
         const way = cloud ? boltInCloud(cloud, reachesGround) : boltToGround(meters);

@@ -70,6 +70,8 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
   are compiled, a piece at a time between frames, before a streamed chunk joins the scene;
 - loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
   shadows, the mirror and the passes after the scene;
+- what comes and goes with the weather is hidden then, so it is compiled apart (`WeatherRig.meshes`), and the cover map is
+  drawn once behind the title. The first rain froze WebGL for half a second without either;
 - three.js compiles one scene at a time, so warmings take turns, and between its steps it leaves its own
   target bound: each frame starts by binding the screen again.
 
@@ -437,9 +439,14 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
   `materials/nodes/sea.ts`, `rocking` in `sea/Ocean.ts`).
 - **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.
-- **What swims** (`DeepShapes.ts`) is drawn as a darkness cut out of the water behind it, so it is never paler than
-  that water. Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and leave
-  the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
+- **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts` and `whales.ts`) is a share of the light of the water behind it, so it is
+  never paler than that water. Far off it is all darkness. From near, its back takes the day from above and its skin
+  shows (`skinConfig`). Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and
+  leave the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
+  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it, and
+  makes off as the great thing comes.
+- **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
+  shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
 - **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
@@ -510,7 +517,10 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
   (`weather/bolts.ts`). Far off it shows only as a glow low in the sky towards it, and the thunder comes long after
   (`audio/AGENTS.md`). Under a heavy storm the bellies of the clouds go nearly black (`brooding` in `SkyDome.ts`);
 - the front of a dust storm or a blizzard (`weather/fronts.ts`) is a wall drawn in the sky alone, before anything of the
-  storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise;
+  storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise. The front of a
+  storm is a shelf of cloud instead (`shelfOf`), a lid whose torn edge slides from the horizon to overhead, paler and
+  greener the deeper one looks in under it. The storm's lightning falls only on that side while it comes (`aside` in
+  `weather/Lightning.ts`), and lights the shelf from within;
 - the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
   haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
 - **storm clouds** tower over the horizon where the weather has `thunderheads` (`weather/Thunderheads.ts`):

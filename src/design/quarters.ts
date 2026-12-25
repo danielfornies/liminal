@@ -91,6 +91,11 @@ export const quarterConfig = {
             ['assemblyLines', 'robotLine', 'endlessWarehouse', 'controlRoom'],
             ['machineWarren', 'smelter', 'collapsedFloor', 'switchHall'],
         ],
+        sewer: [
+            ['sewerTube', 'sewerTrunk', 'eggJunction', 'sewerChannel'],
+            ['sewerChannel', 'outfallGrille', 'weirGallery', 'sewerTrunk'],
+            ['sewerJunction', 'siphonChamber', 'pumpingStation', 'sewerTube'],
+        ],
         gallery: [
             ['salonHang', 'longGallery', 'gildedGallery', 'cabinetEnfilade', 'panelRoom', 'printRoom', 'museumLibrary'],
             ['sculptureHall', 'castCourt', 'sculptureCourt', 'rotunda', 'stoneHall', 'sculptureSteps'],
@@ -98,7 +103,7 @@ export const quarterConfig = {
             ['concreteTank', 'brickGallery', 'turbineHall', 'installationHall', 'darkRoom', 'blackBox'],
         ],
         school: [
-            ['lockerCorridor', 'scienceLab', 'infantsClassroom'],
+            ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],
             ['sportsHall', 'dinnerHall', 'assemblyHall', 'schoolLibrary'],
             ['greatHall', 'refectory', 'examHall', 'lectureAmphitheatre', 'lectureTheatre', 'campusQuad'],
         ],
@@ -110,6 +115,7 @@ export const quarterConfig = {
         hotel: [
             ['hotelWing', 'hotelCorridor', 'guestRooms', 'apartmentFloor', 'grandSuite', 'penthouse'],
             ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
+            ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
         ],
         palace: [
@@ -132,7 +138,8 @@ export const quarterConfig = {
             ],
         ],
         service: [
-            ['lockerRoom', 'showers', 'laundry', 'towelStore', 'staffRoom'],
+            ['changingHall', 'showers', 'lockerRoom', 'staffRoom'],
+            ['laundry', 'towelStore', 'serviceCorridor', 'staffRoom'],
             ['plantBasement', 'boilerRoom', 'pumpHall', 'airPlant'],
         ],
         furnitureStore: [
@@ -187,9 +194,7 @@ export const greatSights = [
     'cornAirliner',
     'cornPicture',
     'doorRing',
-    'kiteMeadow',
     'poppyWalls',
-    'balloonField',
     'rainbowFoot',
     'veiledProcession',
     'fallenBell',
@@ -238,9 +243,15 @@ export const greatSights = [
     'clawPit',
     'cloudLighthouse',
     'carTower',
+    'floodedDeck',
     'foldedStreet',
     'hologramCarp',
     'umbrellaRoof',
+    'chandelierHall',
+    'waterCurtain',
+    'blueFall',
+    'riverFall',
+    'sandHouse',
 ] as const satisfies readonly ArchetypeId[];
 
 const sights: ReadonlySet<ArchetypeId> = new Set(greatSights);

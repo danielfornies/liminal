@@ -85,7 +85,7 @@ export const seaOver = (shared: SharedUniforms, height: Node<'float'>, sea: Node
  * The sunlight in the water at a point, about 1: the swell overhead gathers it into shafts that lean with the sun and
  * drift, and break up as they go down.
  */
-const shafts = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
+export const shafts = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
     const { u_sunDirection, u_time } = shared;
     const lean = u_sunDirection.xz.div(max(u_sunDirection.y, 0.35));
     const at = point.xz.add(lean.mul(shared.u_sea.x.sub(point.y))).toVar();

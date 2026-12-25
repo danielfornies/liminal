@@ -637,6 +637,20 @@ export const claimAcrossWays = (
 };
 
 /**
+ * Claims a square of floor `half` wide each way for the one thing a room is about, in the middle of the room or as near
+ * it as the room's stairs leave a walk of `round` all about it. Returns where, or `undefined` where there is no such place.
+ */
+export const claimNearMiddle = (context: ChunkContext, half: number, round?: number): Vec2 | undefined => {
+    const middle = context.size / 2;
+    const steps = Array.from({ length: 9 }, (_, index) => index - 4);
+    return steps
+        .flatMap((x) => steps.map((z): Vec2 => [x, z]))
+        .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+        .map(([x, z]): Vec2 => [middle + x, middle + z])
+        .find((spot) => claimAcrossWays(context, rectAround(spot, half), { round }));
+};
+
+/**
  * Tells things apart on a floor the room's own claims know nothing of, such as a crypt below it or the bed of a pool:
  * takes a spot, unless it overlaps one taken before or one of `taken`.
  */

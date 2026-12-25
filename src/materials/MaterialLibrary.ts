@@ -8,6 +8,7 @@ import type { LightBehavior } from '../types/lights';
 import type { Motion } from '../types/machinery';
 import { createBeamMaterial } from './beamMaterial';
 import { showBedroom } from './bedroomPhotograph';
+import { createFallsMaterial } from './fallsMaterial';
 import { createFlameMaterial } from './flameMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
@@ -38,7 +39,14 @@ export type AnimatedGlow = {
 };
 
 /** How a material's meshes take part in rendering. `air` is glowing air or fire, not a surface. */
-export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean; mirror: boolean };
+export type MaterialRole = {
+    castShadow: boolean;
+    reflective: boolean;
+    air: boolean;
+    mirror: boolean;
+    /** Drawn after the pools, which would otherwise be laid over what falls into them. */
+    overWater?: true;
+};
 
 /** Something that dims with the day: its full glow, and how to show it another. */
 type DaylightGlow = { base: Color; show: (color: Color) => void };
@@ -195,6 +203,8 @@ export class MaterialLibrary {
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             case 'plume':
                 return { castShadow: false, reflective: false, air: true, mirror: false };
+            case 'falls':
+                return { castShadow: false, reflective: false, air: false, mirror: false, overWater: true };
             default:
                 return {
                     castShadow: false,
@@ -312,6 +322,8 @@ export class MaterialLibrary {
                 return createGlass(spec, this.shared, motion, bySea);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
+            case 'falls':
+                return createFallsMaterial(spec, this.shared);
             case 'plume':
                 return spec.substance === 'smoke'
                     ? createSmokeMaterial(spec, this.shared, motion, bySea)

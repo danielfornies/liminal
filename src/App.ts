@@ -1234,6 +1234,8 @@ export class App {
         if (this.layout.hasSea)
             for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes])
                 if (!mesh.visible) void this.shaders.warm(mesh);
+        // Nor does the first rain, or the first of anything else in the air, freeze the frame it comes in.
+        for (const mesh of this.weather.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
         this.simulate(0);
         this.draw();
@@ -1567,7 +1569,12 @@ export class App {
             coversVersion: this.streamer.version,
             crowSigns: () => Array.from(this.streamer.chunks, ({ crowSigns }) => crowSigns).flat(),
         });
-        this.audio.weather({ ...heard, sheltered: this.shelter.amount, leaves: this.atmosphere.densityNear('leaves') });
+        this.audio.weather({
+            ...heard,
+            birdsong: sky.birdsong,
+            sheltered: this.shelter.amount,
+            leaves: this.atmosphere.densityNear('leaves'),
+        });
         if (heard.strike) this.hearThunder(heard.strike);
     }
 

@@ -154,10 +154,11 @@ export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node
 
 /**
  * Stretches of the view ray the haze is marched through: one for every `stretch` metres, or `misty` metres where mist lies
- * over the ground, from `fewest` to `most`. Close by there is too little haze for more to show, and once less than
- * `swallowed` of the light behind comes through, nothing more is looked for.
+ * over the ground, from `fewest` to `most`, or to `walled` where the haze hangs in walls, since each then reads how they
+ * lie as well. Close by there is too little haze for more to show, and once less than `swallowed` of the light behind comes
+ * through, nothing more is looked for.
  */
-const fogSteps = { stretch: 3, misty: 1.5, fewest: 2, most: 6, swallowed: 0.008 } as const;
+const fogSteps = { stretch: 3, misty: 1.5, fewest: 2, most: 6, walled: 5, swallowed: 0.008 } as const;
 
 /** The glow of the lamps round a point in the sea, out as far as the light field is read. */
 export const lampsInSea =
@@ -208,7 +209,8 @@ const throughAir = (
     const ray = position.sub(cameraPosition).toVar();
     const rayLength = length(ray).toVar();
     const stretch = select(shared.u_groundMist.greaterThan(0), fogSteps.misty, fogSteps.stretch);
-    const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, fogSteps.most).toVar();
+    const most = select(shared.u_fogWalls.z.greaterThan(0), fogSteps.walled, fogSteps.most);
+    const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, most).toVar();
     const stepLength = rayLength.div(steps).toVar();
     const opticalDepth = float(0).toVar();
     const transmittance = float(1).toVar();

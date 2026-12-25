@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { tuftClumps } from '../../materials/textures/wildTextures';
+import { bladeTones, tuftClumps } from '../../materials/textures/wildTextures';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -67,6 +67,48 @@ export const addGrassTuft = (
                 [u1 / tuftClumps, 0],
                 [u1 / tuftClumps, 1],
                 [u0 / tuftClumps, 1],
+            ],
+        );
+    }
+};
+
+/** How many blades a tuft of long grass has, how wide each is at its root for its height, and how far its tip leans out. */
+const bladed = { count: [6, 9], breadth: 0.07, lean: [0.12, 0.6] } as const;
+
+/**
+ * A tuft of long grass at `position`, `height` tall, green or gone to straw, cut blade by blade: each one solid sliver out of a
+ * tight root, leaning out. Nothing stops a body walking through it.
+ */
+export const addBladeTuft = (
+    context: ChunkContext,
+    random: SeededRandom,
+    position: Vec2,
+    height: number,
+    isStraw: boolean,
+): void => {
+    const ground = context.groundHeight(position) - rootDepth;
+    const strips: Vec2 = isStraw ? [bladeTones.green, bladeTones.all - 1] : [0, bladeTones.green - 1];
+    for (let blade = random.integer(...bladed.count); blade > 0; blade--) {
+        const angle = random.range(0, Math.PI * 2);
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        const tall = height * random.range(0.55, 1.05);
+        const lean = tall * random.range(...bladed.lean);
+        const root = random.range(0.02, 0.16) * height;
+        const half = tall * bladed.breadth * random.range(0.7, 1.2) * 0.5;
+        const at = (out: number, across: number, y: number): Vec3 => [
+            position[0] + c * (root + out) - s * across,
+            ground + y,
+            position[1] + s * (root + out) + c * across,
+        ];
+        const u = (random.integer(...strips) + 0.5) / bladeTones.all;
+        context.mesh.triangle(
+            'grassBlade',
+            [at(0, -half, 0), at(0, half, 0), at(lean, 0, tall)],
+            [c * 0.3, 0.95, s * 0.3],
+            [
+                [u, 0],
+                [u, 0],
+                [u, 1],
             ],
         );
     }

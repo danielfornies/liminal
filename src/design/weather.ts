@@ -7,6 +7,9 @@ import { evenedOdds } from './fullness';
 import { tintedTraits } from './moods';
 
 type WeatherOdds = Partial<Record<WeatherState, number>>;
+type FrontKinds = Partial<Record<WeatherState, 'wall' | 'shelf'>>;
+
+const frontKinds: FrontKinds = { dustStorm: 'wall', blizzard: 'wall', storm: 'shelf' };
 
 /** Where the player stands, as the weather reads it. */
 export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood; tint?: MoodTint; strangeness?: number };
@@ -536,10 +539,22 @@ export const weatherConfig = {
     /** Seconds one weather takes to turn into the next, before the mood's pace. */
     turnSeconds: 40,
     /**
-     * The weathers that come on behind a front, a wall of them that stands on the horizon and climbs the sky under the old
-     * weather's clear air. How many seconds they take to turn, and how far into that the front is here.
+     * The weathers that come on behind a front, and what it is: a `wall` of dust or snow that stands on the horizon and
+     * climbs the sky, or the `shelf` of cloud along the edge of a storm, which slides over. How many seconds they take to
+     * turn, and how far into that the front is here.
      */
-    fronts: { states: ['dustStorm', 'blizzard'] as readonly WeatherState[], turnSeconds: 85, here: 0.68 },
+    fronts: {
+        kinds: frontKinds,
+        turnSeconds: 85,
+        here: 0.68,
+        /**
+         * The hush under a shelf of cloud, as shares of the turn: when the wind drops and how much of it is left, then when
+         * the first gust of the storm strikes and how much harder than the storm itself.
+         */
+        hush: { falls: [0.2, 0.36], leaves: 0.12, strikes: [0.53, 0.64], hardest: 1.35 },
+        /** Lightning goes before a storm: from when to when in the turn it draws near, and how far off it is at first, in metres. */
+        lightning: { nears: [0.12, 0.8], from: [4500, 8000] },
+    },
     /**
      * How thick the haze of a spell lies against its weather's own, at the least and the most: one fog hangs as a pale
      * veil over the land, and the next shuts out everything past a few steps.

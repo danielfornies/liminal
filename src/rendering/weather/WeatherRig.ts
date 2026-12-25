@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera, Scene } from 'three';
+import type { Mesh, Object3D, PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor, lerp } from '../../shared/math';
@@ -129,6 +129,11 @@ export class WeatherRig {
         this.thunderheads = new Thunderheads(renderer, shared, noise);
     }
 
+    /** All that comes and goes with the weather, hidden most of the time. */
+    get meshes(): Mesh[] {
+        return [...this.air.meshes, this.splashes.mesh, this.mist.mesh, this.crows.mesh];
+    }
+
     update(world: WeatherWorld): WeatherHeard {
         const { seconds, deltaSeconds, camera, sky } = world;
         const { traits, veer } = sky;
@@ -144,7 +149,8 @@ export class WeatherRig {
         this.driftFog(deltaSeconds, windDirection, windSpeed);
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
         this.thunderheads.update(deltaSeconds, traits.thunderheads, camera.rotation.y);
-        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable());
+        const storm: Vec2 | undefined = sky.front?.isShelf ? [-windDirection[0], -windDirection[1]] : undefined;
+        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable(), storm);
         const flash = this.lightning.flashAt(seconds);
         showWeatherAir(this.shared, { traits, drift: this.drift, wallDrift: this.wallDrift, flash });
         // What glows fades by the haze where the eye is, so by the wall of fog it stands in.
@@ -186,7 +192,7 @@ export class WeatherRig {
     /** Stands the front the next weather comes behind upwind, where there is one. */
     private showFront([x, z]: Vec2, front: WeatherFront | undefined): void {
         this.shared.u_front.value.set(-x, -z, front?.comes ?? 0, front?.shows ?? 0);
-        if (front) this.shared.u_frontTint.value.set(...front.tint);
+        if (front) this.shared.u_frontLook.value.set(...front.tint, front.isShelf ? 1 : 0);
     }
 
     /** Carries the haze's banks and walls along the wind, never quite still, however calm it is. */

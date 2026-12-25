@@ -13,7 +13,6 @@ import {
     addKickboardRack,
     addLifeguardChair,
     addLounger,
-    addPlant,
     addPoolsideTable,
 } from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
@@ -27,6 +26,7 @@ import type { Archetype } from './archetype';
 import { addCubicleRow, addPaceClockOn, addRaceFittings, furnishPoolside, municipalSides } from './bathRecipes';
 import { dreamPlaceArchetypes } from './dreamPlaces';
 import { addLightPanel, addPillar, dreamFinishOf } from './dreamRecipes';
+import { waterSteps } from './poolSteps';
 import { axisFrame, isSolidAt, nudged, preferredAxis, randomTurns } from './recipes';
 
 /**
@@ -316,18 +316,10 @@ const cubicleBath: Archetype = {
     },
 };
 
-/** What fills one quarter of the tiled quarters. */
+/** What stands in the one dry quarter of the tiled quarters. */
 type Vignette = (context: ChunkContext, bay: Rect, center: Vec2) => void;
 
 const vignettes: Vignette[] = [
-    (context, _bay, center) =>
-        addPool(context, rectAround(center, 1.5, 1.2), {
-            depth: 1.2,
-            copingWidth: 0.25,
-            stepsFrom: context.random.pick(sides),
-            finish: dreamFinishOf(context),
-            shape: 'varied',
-        }),
     (context, _bay, center) =>
         addDoorToNowhere(context, { position: center, turns: randomTurns(context.random) }, { fill: 'light' }),
     (context, bay, center) => {
@@ -343,22 +335,11 @@ const vignettes: Vignette[] = [
         if (context.placement.claim(rectAround(center, 0.4)))
             addPlainChair(context, { position: center, turns: turnsToMiddle(context, center) });
     },
-    (context, _bay, center) =>
-        addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinishOf(context) }),
-    (context, _bay, center) => {
-        for (const x of [-1.2, 0, 1.2]) {
-            const position: Vec2 = [center[0] + x, center[1]];
-            if (context.placement.claim(rectAround(position, 0.42, 1))) addLounger(context, { position, turns: 0 });
-        }
-    },
-    (context, _bay, center) => {
-        if (context.placement.claim(rectAround(center, 0.6))) addPlant(context, { position: center, turns: 0 }, 2);
-    },
 ];
 
 /**
- * Four tiled rooms that are really one, their walls stopping short of each other: one holds a pool, one
- * a bed, one a sky, one a door full of light. Each time the arrangement is different.
+ * Four tiled rooms that are really one, their walls stopping short of each other: the same square of still water sunk in three of
+ * them, and in the fourth, dry, a bed, or a chair, or a sky, or a door full of light.
  */
 const tiledQuarters: Archetype = {
     zone: 'poolrooms',
@@ -377,7 +358,9 @@ const tiledQuarters: Archetype = {
             buildInteriorWall(context, [from, middle], [to, middle], { height, thickness: 0.3 });
             buildInteriorWall(context, [middle, from], [middle, to], { height, thickness: 0.3 });
         }
-        const choices = random.shuffle([...vignettes]);
+        const vignette = random.pick(vignettes);
+        const dry = random.integer(0, 3);
+        const finish = dreamFinishOf(context);
         const bays = [
             rectOf(1.2, 1.2, middle - 0.8, middle - 0.8),
             rectOf(middle + 0.8, 1.2, size - 1.2, middle - 0.8),
@@ -386,7 +369,14 @@ const tiledQuarters: Archetype = {
         ];
         bays.forEach((bay, index) => {
             const center: Vec2 = [(bay.x0 + bay.x1) / 2, (bay.z0 + bay.z1) / 2];
-            choices[index](context, bay, center);
+            if (index === dry) vignette(context, bay, center);
+            else
+                addPool(context, rectAround(center, 1.7), {
+                    depth: 0.5,
+                    copingWidth: 0.25,
+                    finish,
+                    oneOfMany: true,
+                });
             const light: Vec2 = [
                 center[0] + (center[0] < middle ? -1.4 : 1.4),
                 center[1] + (center[1] < middle ? -1.4 : 1.4),
@@ -397,6 +387,7 @@ const tiledQuarters: Archetype = {
 };
 
 export const poolroomArchetypes = {
+    waterSteps,
     wadingHall,
     skyBasin,
     slideHall,

@@ -74,7 +74,14 @@ import { expandRect, rectAround } from '../shared/rect';
 import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
-import { claimFreeSpot, type FreeSpotOptions, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
+import {
+    claimAcrossWays,
+    claimFreeSpot,
+    type FreeSpotOptions,
+    isSolidAt,
+    randomTurns,
+    turnsToward,
+} from './archetypes/recipes';
 import { type ScanId, type ScanKind, scanIds, scans } from './scans';
 import { type StatueLook, statueLookOf } from './statueLooks';
 
@@ -1201,6 +1208,28 @@ export const addArtwork = (
         if (piece && placePiece(context, random, piece, options)) return true;
     }
     return false;
+};
+
+/**
+ * Stands one piece of `scale` in the very middle of the room, turned `turns`, for a room that is named for it: the ways
+ * through go round it. Returns whether it stands.
+ */
+export const standCentrepiece = (
+    context: ChunkContext,
+    random: SeededRandom,
+    scale: ArtScale,
+    turns: QuarterTurns,
+): boolean => {
+    const piece = pickPiece(context, random, scale);
+    if (!piece) return false;
+
+    const position: Vec2 = [context.size / 2, context.size / 2];
+    const [across, deep] = turns % 2 ? [piece.half[1], piece.half[0]] : piece.half;
+    if (!claimAcrossWays(context, rectAround(position, across, deep), { round: 1.1 })) return false;
+
+    piece.draw({ position, turns });
+    context.addSight(position, Math.max(...piece.half), piece.tone, piece.motif);
+    return true;
 };
 
 /**

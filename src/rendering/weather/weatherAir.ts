@@ -55,8 +55,11 @@ const groundMistConfig = {
     overhead: 1.5,
 } as const;
 
-/** How hard it rains or blows between two walls of haze and in the middle of one, against the weather's own. */
-const squallConfig = { between: 0.4, within: 1.5 } as const;
+/**
+ * How hard it rains or blows between two walls of haze against the weather's own, and how far into a wall it comes down in
+ * full. It never comes down harder than that: rain costs by how hard it falls.
+ */
+const squallConfig = { between: 0.35, fullFrom: 0.6 } as const;
 
 /**
  * The least haze per metre, as the weather's own floor has it, from which it begins to take the sky's colour in front of
@@ -349,11 +352,11 @@ export const thickenedByWall = (wall: number, { walls }: Pick<WeatherTraits, 'wa
     lerp(1, lerp(fogWallConfig.clear, fogWallConfig.thickest, wall), walls);
 
 /**
- * How much harder it rains, snows or blows sand than usual where the walls of haze lie as `wall`, from 0 to 1. So a wall is
+ * The share of the weather's rain, snow or blown sand that comes down where the walls of haze lie as `wall`, from 0 to 1. So a wall is
  * seen crossing the land, and then it pours.
  */
 export const squallAt = (wall: number, { walls }: Pick<WeatherTraits, 'walls'>): number =>
-    lerp(1, lerp(squallConfig.between, squallConfig.within, wall), walls);
+    lerp(1, lerp(squallConfig.between, 1, Math.min(1, wall / squallConfig.fullFrom)), walls);
 
 /** How much wider the eye opens under the weather, in a place `open` to the sky as far as that says. */
 export const weatherExposure = (open: number, traits: WeatherTraits): number => {

@@ -1,7 +1,11 @@
-import { type MaterialSpec } from '../materialSpec';
+import type { Vec2 } from '../../types/geometry';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
-import { glow, hex, laidAt, plain } from './helpers';
+import { fringe, glow, hex, laidAt, plain } from './helpers';
+
+const ashMeters: Vec2 = [2.2, 2.2];
+const ashSurface = () => photoGroundTexture({ seed: 9705, color: hex('#2e2a29'), meters: ashMeters, ground: 'gravel' });
 
 const textures = {
     basalt: laidAt([3.2, 3.2], (meters) =>
@@ -16,9 +20,6 @@ const textures = {
     floor: laidAt([2.6, 2.6], (meters) =>
         caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1, meters }),
     ),
-    ash: laidAt([2.2, 2.2], (meters) =>
-        photoGroundTexture({ seed: 9705, color: hex('#2e2a29'), meters, ground: 'gravel' }),
-    ),
 };
 
 const hellBasalt = {
@@ -27,6 +28,13 @@ const hellBasalt = {
     patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
     normalScale: 1.7,
 } satisfies MaterialSpec;
+
+const hellAsh = {
+    kind: 'standard',
+    textures: recipe(ashSurface),
+    repeatMeters: ashMeters,
+    footstep: 'gravel',
+} satisfies StandardSpec;
 
 /** Hell's black basalt, its lava and its embers, and the iron and bone left lying about. */
 export const infernalMaterials = {
@@ -80,7 +88,8 @@ export const infernalMaterials = {
         normalScale: 1.5,
         footstep: 'concrete',
     },
-    hellAsh: { kind: 'standard', ...textures.ash, footstep: 'gravel' },
+    hellAsh,
+    hellAshFringe: fringe(hellAsh, ashSurface, 9721),
     /** Iron gone black and scaled in the heat. */
     hellIron: plain('#241d1a', 0.62, 0.75),
     hellBone: plain('#8a7e68', 0.8),

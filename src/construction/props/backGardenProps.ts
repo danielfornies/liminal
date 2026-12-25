@@ -1,3 +1,4 @@
+import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -11,7 +12,7 @@ const fenceHeight = 1.85;
 const fencePaints = ['plankOld', 'bleachedWood', 'deadwood'] as const satisfies readonly MaterialKey[];
 
 /**
- * A boarded garden fence from `from` to `to`, a run along x or z, its boards on posts and rails, with a gap
+ * A boarded garden fence from `from` to `to`, a run along x or z, its boards on posts and rails and weathered alike all over its wing, with a gap
  * in it for each `[start, end]` of `gaps`, in metres along it: a board or two left lying by each.
  */
 export const addPaling = (
@@ -19,7 +20,7 @@ export const addPaling = (
     from: Vec2,
     to: Vec2,
     gaps: readonly Vec2[] = [],
-    paint: MaterialKey = context.random.pick(fencePaints),
+    paint: MaterialKey = wingRandom(context.info, 'fence paint').pick(fencePaints),
 ): void => {
     const { mesh, random } = context;
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);

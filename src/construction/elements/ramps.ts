@@ -15,11 +15,25 @@ export type HelixOptions = {
     from: number;
     to: number;
     thickness?: number;
+    /** How much thicker it is at its outside, as a ledge of rock is where it leaves its wall. */
+    haunch?: number;
+    /** How far its inside edge wanders in towards the outside, at most, as a broken ledge's does. */
+    ragged?: number;
+    /**
+     * How far out it can be walked on at an angle, where its outside is sunk in a wall. Ground over a floor that could be
+     * walked on would drop whoever stepped on it through to that floor.
+     */
+    footing?: (angle: number) => number;
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
 };
 
-const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => {
+/** The inside edge of a ragged helix `turned` radians along it. */
+export const raggedInside = ({ radii, ragged = 0 }: Pick<HelixOptions, 'radii' | 'ragged'>, turned: number): number =>
+    radii[0] + ragged * (0.5 + 0.28 * Math.sin(turned * 5.3) + 0.22 * Math.sin(turned * 11.7 + 1.3));
+
+/** The unit normal of a face, by its first three corners. */
+export const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -28,7 +42,7 @@ const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => {
 };
 
 /** Faces `normal` toward `toward`, flipping it if it points away. */
-const facing = (normal: Vec3, toward: Vec3): Vec3 =>
+export const facing = (normal: Vec3, toward: Vec3): Vec3 =>
     normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2] < 0
         ? [-normal[0], -normal[1], -normal[2]]
         : normal;
@@ -42,15 +56,23 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
     const { center, radii, startAngle, sweep, from, to } = options;
     const material = options.material ?? 'concrete';
     const sides = options.sideMaterial ?? material;
-    const thickness = options.thickness ?? 0.35;
+    const { thickness = 0.35, haunch = 0 } = options;
     const pieces = Math.max(4, Math.ceil(Math.abs(sweep) / (Math.PI / 14)));
+    const inside = (piece: number) => raggedInside(options, (sweep * piece) / pieces);
     const at = (piece: number, radius: number, lift = 0): Vec3 => {
         const [x, z] = polar(center, startAngle + (sweep * piece) / pieces, radius);
         return [x, from + ((to - from) * piece) / pieces + lift, z];
     };
     for (let piece = 0; piece < pieces; piece++) {
-        const top: Quad = [at(piece, radii[0]), at(piece, radii[1]), at(piece + 1, radii[1]), at(piece + 1, radii[0])];
-        const bottom = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]) as Quad;
+        const top: Quad = [
+            at(piece, inside(piece)),
+            at(piece, radii[1]),
+            at(piece + 1, radii[1]),
+            at(piece + 1, inside(piece + 1)),
+        ];
+        const bottom = top.map(
+            ([x, y, z], corner): Vec3 => [x, y - thickness - (corner === 1 || corner === 2 ? haunch : 0), z],
+        ) as Quad;
         const { mesh } = context;
         mesh.quad(material, top, facing(normalOf(top), [0, 1, 0]));
         mesh.quad(sides, bottom, facing(normalOf(bottom), [0, -1, 0]));
@@ -64,10 +86,13 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
             const sign = radius === radii[0] ? -1 : 1;
             mesh.quad(sides, edge, facing(normalOf(edge), [outward[0] * sign, 0, outward[2] * sign]));
         }
-        context.addFloorPolygon([top[0], top[1], top[2], top[3]]);
+        const angles = [0, 0.25, 0.5, 0.75, 1].map((share) => startAngle + (sweep * (piece + share)) / pieces);
+        const out = Math.min(radii[1], ...angles.map((angle) => options.footing?.(angle) ?? radii[1]));
+        const floor: Quad = [top[0], at(piece, out), at(piece + 1, out), top[3]];
+        context.addFloorPolygon([...floor]);
         const low = Math.min(top[0][1], top[2][1]);
-        const outline = top.map(([x, , z]): Vec2 => [x, z]);
-        context.addPolygonCollider(outline, { bottom: low - thickness, top: low - 0.02 });
+        const outline = floor.map(([x, , z]): Vec2 => [x, z]);
+        context.addPolygonCollider(outline, { bottom: low - thickness - haunch, top: low - 0.02 });
     }
 };
 
