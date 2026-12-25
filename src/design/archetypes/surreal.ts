@@ -31,7 +31,7 @@ import type { ZoneId } from '../../types/world';
 import { paintingSubjects } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import {
     anyWay,
     askew,
@@ -129,7 +129,7 @@ const invertedOffice: Archetype = {
             else addToppledChair(context, placement);
         }
         // Ceiling tiles from above lie broken on the floor where the lights shine up through them.
-        if (random.chance(0.6)) leftBehind(context, random.integer(1, 2));
+        leftBehind(context);
     },
 };
 
@@ -329,7 +329,7 @@ const stairsToNowhere: Archetype = {
                 });
         }
         hangingBlocks(context);
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
         for (const corner of [3.5, context.size - 3.5])
             addSkylight(context, rectAround([corner, context.size - corner], 1.1), { mullionSpacing: 1.1 });
     },
@@ -403,7 +403,7 @@ const hangingColonnade: Archetype = {
             if (random.chance(0.7)) addPlainChair(context, anyWay(random, chair));
             else addToppledChair(context, anyWay(random, chair));
         }
-        if (random.chance(0.5)) leftBehind(context, random.integer(1, 2));
+        leftBehind(context);
         for (const side of solidSides(context)) addWindowRow(context, side);
     },
 };

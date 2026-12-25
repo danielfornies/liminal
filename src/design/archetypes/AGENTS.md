@@ -753,7 +753,13 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 
 The concrete halls follow the civic buildings of the 1960s and 70s, on an 8 m column grid whose columns stand at 4 and 12 m
 in every chunk, so a bay carries on across the edge. `brutalistKit.ts` holds what they share: `addRibs` hangs downstand beams
-or waffle ribs from a soffit, and `dimLights` hangs the troffers.
+or waffle ribs from a soffit, and `dimLights` hangs the troffers. `leftBehind` leaves one thing in a hall, in a line, the
+same in every hall of the stretch (chairs, blocks, plinths, mattresses, a fallen slab), and in as many stretches nothing.
+The megastructure and the surreal rooms use it too.
+
+**Things set down on a floor go in ranks.** `rankOf` in `grandKit.ts` stands up to `count` of one thing one behind
+another or side by side, all alike and all facing one way, wherever the room has the floor for it. The palace, hotel,
+school, church, gallery and concrete recipes all place their loose furniture with it, so nothing stands anyhow.
 - **Terrace atrium**: a theatre's foyer in split levels. A terrace of 1.7 or 2.04 m against one wall, a bar on it under its
   sign, and a lower one of 1.02 m against the opposite wall, each under a broad flight of 4 to 6 m, café tables on both.
 - **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.

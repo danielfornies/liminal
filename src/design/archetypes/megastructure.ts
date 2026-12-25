@@ -23,7 +23,7 @@ import type { Side } from '../../types/world';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import { slungCable } from './megastructureFacades';
 import { megastructureHalls } from './megastructureHalls';
@@ -280,7 +280,7 @@ const voidCrossing: Archetype = {
         crossBridges(context, pit, half);
         const middle = size / 2;
         bridgeLitter(context, pit, half);
-        if (random.chance(0.5)) leftBehind(context, 1);
+        leftBehind(context);
         const [near, far]: Vec2[] = [
             [pit.x0 + stairWidth + 0.6, middle - half - 0.6],
             [middle + half + 0.6, pit.x1 - stairWidth - 0.6],
@@ -439,7 +439,7 @@ const stairCanyon: Archetype = {
             height,
         });
         landingLitter(context, frame, { arrival, across, middle, width, height });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         const [lx, lz] = frame.point(size - 2.4, middle);
         coldBulb(context, [lx, height + 3.2, lz], context.ceilingHeight);
         const flightFoot = frame.point(start - 1, middle + width / 2 + 1.6);
@@ -557,7 +557,7 @@ const pipeGallery: Archetype = {
                 addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
         siteThings(context, random.integer(0, 3));
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
         cellWalls(context, 5.4);
     },
 };
@@ -611,7 +611,7 @@ const colonnade: Archetype = {
                 addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
         siteThings(context, random.integer(0, 2));
-        leftBehind(context, random.integer(0, 3));
+        leftBehind(context);
         addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, ['x', 'z'], {
             spacing: size / 2,
             width: 1.4,

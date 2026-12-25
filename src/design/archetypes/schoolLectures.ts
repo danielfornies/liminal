@@ -15,7 +15,7 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addTier, alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { addTier, alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
 import { axisFrameTowards, ceilingLightGrid, claimAgainstRoomWall, preferredAxis } from './recipes';
 import { claimClear, hangOnWall } from './schoolKit';
 
@@ -187,7 +187,7 @@ const refectory: Archetype = {
             if (random.chance(0.18)) addVendingMachine(context, { position, turns });
             else if (random.chance(0.2)) addPlant(context, { position, turns }, 1.5);
         });
-        scatter(context, 2, [0.25, 0.25], (placement) => addWasteBin(context, placement), 0.7);
+        rankOf(context, 2, [0.25, 0.25], (placement) => addWasteBin(context, placement), 0.7);
         ceilingLightGrid(context, {
             kind: 'troffer',
             spacing: 4,

@@ -30,7 +30,7 @@ import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { scatter } from './grandKit';
+import { rankOf } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 
 /** The stone a wing's grown rooms are of: honey-coloured, or ashen where the wing is black with smoke. */
@@ -332,7 +332,7 @@ const nativityHall: Archetype = {
                 carveOnWall(context, side, along, crowdSize, () => drawCrowdInRock(mesh, stone, shape)),
             );
         standGiants(context, stone, [2.2, size - 2.2], { most: 2, hewing: 'grown' });
-        scatter(context, random.integer(3, 5), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.7);
+        rankOf(context, random.integer(3, 5), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.7);
     },
 };
 
@@ -436,7 +436,7 @@ const glassChapel: Archetype = {
             context.addCircleCollider(spot, 1.1);
             context.addSight(spot, 1.1, 'sombre');
         }
-        scatter(context, random.integer(1, 2), [1.2, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.8);
+        rankOf(context, random.integer(1, 2), [1.2, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.8);
         for (let slab = random.integer(1, 3); slab > 0; slab--)
             addLedgerStone(context, {
                 position: [random.range(3, size - 3), random.range(3, size - 3)],

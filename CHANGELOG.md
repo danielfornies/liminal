@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 06:20
+
+Everything has been put back in line.
+
+- In the concrete halls there is often nothing at all now. Where there is something, it is one thing, in a line: seven
+  chairs, each facing the back of the next. Four mattresses, side by side.
+- In the palace the orange trees stand in a row. In the churches the tombs lie next to one another, and the pews that
+  were left about are one behind the other again.
+- Hotels, schools and galleries too. Somebody has been round all of them.
+
 ## 25 December 2026, 05:50
 
 The arcades have settled on a colour.

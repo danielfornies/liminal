@@ -18,7 +18,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import { slungCable } from './megastructureFacades';
 import {
     cellWalls,
@@ -161,7 +161,7 @@ const stairLattice: Archetype = {
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(3, 6), 8, hungFrom);
         if (random.chance(0.5)) highSlits(context, 0.8);
         siteLitter(context, random.integer(0, 2));
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         cellWalls(context);
     },
 };
@@ -321,7 +321,7 @@ const conveyorHall: Archetype = {
             coldBulb(context, [x, 3.6, z], ceilingHeight);
         }
         siteLitter(context, random.integer(0, 2));
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         cellWalls(context, 5);
     },
 };

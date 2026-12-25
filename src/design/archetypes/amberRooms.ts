@@ -20,7 +20,7 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
 import { axisFrame, axisFrameTowards, preferredAxis, randomTurns, solidSides } from './recipes';
 
 /** Low gold sun through louvres or leaded panes, strong enough to read by and no more. */
@@ -68,7 +68,7 @@ const scriptorium: Archetype = {
 
             addScribeDesk(context, { position, turns: frame.facingAlong(1) }, 1.6);
         }
-        scatter(context, 1, [0.6, 0.6], (placement) => addBrazier(context, placement), 0.6);
+        rankOf(context, 1, [0.6, 0.6], (placement) => addBrazier(context, placement), 0.6);
         alongSolidWalls(context, 2.4, [2, 0.6], (position, turns, side) => {
             if (side !== lit && random.chance(0.4)) addScrollRack(context, { position, turns }, 2);
         });
@@ -109,7 +109,7 @@ const cistern: Archetype = {
                         radius: 0.45,
                         material: random.pick(['amberStone', 'amberSand', 'amberDarkStone'] as const),
                     });
-        scatter(context, random.integer(0, 2), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.4), 0.5);
+        rankOf(context, random.integer(0, 2), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.4), 0.5);
     },
 };
 
@@ -179,7 +179,7 @@ const basinTerrace: Archetype = {
         }
         const top = frame.point(size - 2.2, size / 2);
         if (context.placement.claim(rectAround(top, 1))) addWellHead(context, { position: top, turns: 0 });
-        scatter(context, random.integer(1, 3), [0.5, 0.5], (placement) => addBrazier(context, placement));
+        rankOf(context, random.integer(1, 3), [0.5, 0.5], (placement) => addBrazier(context, placement));
     },
 };
 
@@ -248,7 +248,7 @@ const granary: Archetype = {
 
                 addGranaryJar(context, { position, turns: randomTurns(random) }, random.range(1.3, 2.1));
             }
-        scatter(
+        rankOf(
             context,
             random.integer(2, 4),
             [0.9, 0.35],
@@ -339,7 +339,7 @@ const stoneBaths: Archetype = {
         ];
         for (const slot of slots)
             addSkylight(context, slot, { mullionSpacing: 30, shaftHeight: 1.6, beam: 'amberShaft' });
-        scatter(context, random.integer(1, 3), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.2), 0.5);
+        rankOf(context, random.integer(1, 3), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.2), 0.5);
     },
 };
 

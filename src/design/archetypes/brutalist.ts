@@ -22,7 +22,7 @@ import {
 import { addPlatform, addSunkenFloor } from '../../construction/elements/platforms';
 import { addSwitchback, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
-import { addPlainChair, addToppledChair } from '../../construction/elements/surreal';
+import { addPlainChair } from '../../construction/elements/surreal';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
@@ -35,16 +35,7 @@ import {
 } from '../../construction/floorPlan';
 import { addCastBench, addCastBlock, addCastTable } from '../../construction/props/castProps';
 import { addConferenceTable, addDesk, addReceptionCounter, addRoundTable } from '../../construction/props/officeProps';
-import {
-    addCableDrum,
-    addCrateStack,
-    addEmptyPlinth,
-    addFallenBarrier,
-    addFallenMonolith,
-    addMattress,
-    addPipeOffcuts,
-    addRubble,
-} from '../../construction/props/sculptureProps';
+import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
@@ -56,7 +47,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { brutalistCivicArchetypes } from './brutalistCivic';
 import { brutalistHallArchetypes } from './brutalistHalls';
-import { addRibs } from './brutalistKit';
+import { addRibs, leftBehind } from './brutalistKit';
 import { lowerCeiling } from './cityRecipes';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
@@ -71,13 +62,9 @@ import {
     roomSides,
 } from './planRecipes';
 import {
-    anyWay,
-    askew,
     axisFrame,
     claimAgainstRoomWall,
-    claimFreeSpot,
     fixtureState,
-    nudged,
     preferredAxis,
     quarterTurns,
     randomTurns,
@@ -85,6 +72,7 @@ import {
     turnedAround,
     turnsToSide,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 /** Deep beams across the room with a strip of sky between each pair, light raking down between them. */
@@ -119,76 +107,11 @@ const monument = (context: ChunkContext, chance: number): void => {
         });
 };
 
-/**
- * What the people who used a hall left in it: heaps of fallen concrete, a lone chair upright or knocked
- * over, a mattress, a cable drum, crates, offcuts of pipe, a barrier thrown down, an empty plinth, a slab
- * of black stone laid on its face. `count` of them, each in a clear spot and turned any way.
- */
-export const leftBehind = (context: ChunkContext, count: number, elevation?: number): void => {
-    const { random } = context;
-    for (let item = 0; item < count; item++) {
-        const kind = random.weighted({
-            rubble: 3,
-            chair: 2,
-            toppled: 1,
-            mattress: 1,
-            drum: 1.5,
-            crates: 1.5,
-            pipes: 1.5,
-            barrier: 1,
-            plinth: 1,
-            slab: 0.6,
-            block: 1.6,
-            castBench: 1,
-            castTable: 0.8,
-        });
-        const reach = {
-            rubble: 1,
-            chair: 0.4,
-            toppled: 0.7,
-            mattress: 1.3,
-            drum: 0.8,
-            crates: 0.7,
-            pipes: 1.2,
-            barrier: 1.2,
-            plinth: 0.55,
-            slab: 1.5,
-            block: 0.4,
-            castBench: 1.1,
-            castTable: 1,
-        }[kind];
-        const spot = claimFreeSpot(context, random, [reach, reach], { clearance: 0.6, margin: 0.4 });
-        if (!spot) continue;
-
-        const placement = anyWay(random, spot, elevation);
-        if (kind === 'rubble')
-            addRubble(context, placement, random.range(0.45, 1), random.pick(['concrete', 'boardConcrete'] as const));
-        else if (kind === 'chair')
-            addPlainChair(context, { ...placement, pose: { yaw: random.range(-Math.PI, Math.PI) } });
-        else if (kind === 'toppled') addToppledChair(context, placement);
-        else if (kind === 'mattress') addMattress(context, placement);
-        else if (kind === 'drum') addCableDrum(context, placement, random.range(0.35, 0.65));
-        else if (kind === 'crates') addCrateStack(context, placement);
-        else if (kind === 'pipes')
-            addPipeOffcuts(context, placement, random.pick(['metalRust', 'metalDark', 'concrete'] as const));
-        else if (kind === 'barrier') addFallenBarrier(context, placement);
-        else if (kind === 'plinth')
-            addEmptyPlinth(context, placement, {
-                material: random.pick(['boardConcrete', 'polishedConcrete'] as const),
-            });
-        else if (kind === 'block') addCastBlock(context, placement);
-        else if (kind === 'castBench') addCastBench(context, placement, random.range(1.4, 2.2));
-        else if (kind === 'castTable')
-            addCastTable(context, placement, [random.range(1.2, 1.8), random.range(0.6, 0.9)]);
-        else addFallenMonolith(context, placement, random.range(1.4, 2.2));
-    }
-};
-
 /** A bench of the hall: a cast one more often than the catalogue's, in any of its lengths. */
 const hallBench = (context: ChunkContext, placement: PropPlacement, length: number): void =>
     context.random.chance(0.45) ? addCastBench(context, placement, length) : addBench(context, placement, length);
 
-/** A concrete planter with a plant in it, or gone to dirt, turned a little off the hall's grid: a box, a trough, a drum, a stepped pair. */
+/** A concrete planter with a plant in it, or gone to dirt, square to the hall's grid: a box, a trough, a drum, a stepped pair. */
 const planter = (context: ChunkContext, center: Vec2): void => {
     const { random } = context;
     const shape = random.weighted({ box: 3, trough: 1.5, drum: 1.5, stepped: 1 });
@@ -198,7 +121,7 @@ const planter = (context: ChunkContext, center: Vec2): void => {
 
     const material = random.pick(['boardConcrete', 'boardConcrete', 'polishedConcrete', 'concrete'] as const);
     context.addSight(center, half);
-    context.withFrame({ position: center, turns: 0, pose: askew(random, shape === 'trough' ? 0.05 : 0.12) }, () => {
+    context.withFrame({ position: center, turns: 0 }, () => {
         const { mesh } = context;
         if (shape === 'trough') {
             mesh.box(material, [-half * 1.7, 0, -half * 0.5], [half * 1.7, height * 0.8, half * 0.5]);
@@ -247,7 +170,7 @@ const addTerrace = (context: ChunkContext, side: Side, height: number, depth: nu
 
 /**
  * What stands on a foyer terrace at `side`: a bar of cast and timber against the wall under a sign, if
- * `bar`, and small café tables in a row before it, each with a chair or two, as many as the terrace seats.
+ * `bar`, and small café tables in a row before it, each laid for two, as many as the terrace seats.
  */
 const furnishTerrace = (context: ChunkContext, side: Side, rect: Rect, height: number, bar: boolean): void => {
     const { random } = context;
@@ -267,11 +190,12 @@ const furnishTerrace = (context: ChunkContext, side: Side, rect: Rect, height: n
             'darkPaint',
         );
     }
+    const alike = twinsIn(context);
     for (let along = reach[0] + 1.2; along < reach[1] - 1; along += 2.2) {
-        if ((bar && Math.abs(along - counterAt) < 2.4) || !random.chance(0.65)) continue;
+        if (bar && Math.abs(along - counterAt) < 2.4) continue;
 
         const [x, , z] = wallFacePoint(side, along, 0, 2.3);
-        addRoundTable(context, { position: [x, z], turns: 0, elevation: height }, 0.45, random.integer(1, 3));
+        alike(() => addRoundTable(context, { position: [x, z], turns: 0, elevation: height }, 0.45, 2));
     }
 };
 
@@ -311,15 +235,16 @@ const terraceAtrium: Archetype = {
         }
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z');
         monument(context, 0.3);
-        for (let attempt = 0; attempt < 5; attempt++)
-            if (random.chance(0.5)) planter(context, [random.range(2, size - 2), random.range(2, size - 2)]);
-        // Benches facing the monument or a planter, or set back against a wall looking out over the hall.
-        const benches = random.integer(1, 4);
-        for (let bench = 0; bench < benches; bench++) {
+        // Planters down one line of the hall and a pair of benches, each like the other.
+        const row = axisFrame(preferredAxis(context));
+        const across = random.pick([5.5, size - 5.5]);
+        const alike = twinsIn(context);
+        for (const along of [3, 5.5, 8, 10.5, 13]) alike(() => planter(context, row.point(along, across)));
+        for (let bench = 0; bench < 2; bench++) {
             const placement = placeSeat(context, random, [2, 0.5], 0.8);
-            if (placement) hallBench(context, nudged(random, placement, 0.12), random.pick([1.4, 1.6, 2, 2.4, 2.8]));
+            if (placement) alike(() => hallBench(context, placement, 2.4));
         }
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
     },
 };
 
@@ -341,25 +266,16 @@ const sunkenForum: Archetype = {
             stairs: ['n', 's', 'e', 'w'],
         });
         const frame = axisFrame(preferredAxis(context));
+        const alike = twinsIn(context);
         for (const sign of [-1, 1] as const) {
             const across = middle + sign * (half - 0.45);
             for (const along of [middle - 2.4, middle + 2.4]) {
-                // Some benches are gone, the rest shoved about by whoever last sat.
-                if (random.chance(0.15)) continue;
-                hallBench(
-                    context,
-                    nudged(
-                        random,
-                        {
-                            position: frame.point(along, across),
-                            turns: frame.facingAcross(sign === 1 ? -1 : 1),
-                            elevation: -depth,
-                        },
-                        0.07,
-                        0.12,
-                    ),
-                    random.pick([1.6, 1.8, 2.2, 2.6, 3]),
-                );
+                const placement = {
+                    position: frame.point(along, across),
+                    turns: frame.facingAcross(sign === 1 ? -1 : 1),
+                    elevation: -depth,
+                };
+                alike(() => hallBench(context, placement, 2.2));
             }
         }
         addSkylight(context, rectAround([middle, middle], half - 0.6), { mullionSpacing: 1.5, shaftHeight: 2.4 });
@@ -376,14 +292,11 @@ const sunkenForum: Archetype = {
             piece.draw({ position: [middle, middle], turns: randomTurns(random), elevation: -depth });
         else if (random.chance(0.6)) {
             // Or only a chair, set down in the middle of the pit as if for one person.
-            const seat: Vec2 = [middle + random.range(-0.8, 0.8), middle + random.range(-0.8, 0.8)];
+            const seat: Vec2 = [middle, middle];
             if (context.placement.claim(rectAround(seat, 0.4)))
-                (random.chance(0.8) ? addPlainChair : addToppledChair)(context, {
-                    ...anyWay(random, seat, -depth),
-                    pose: { yaw: random.range(-Math.PI, Math.PI) },
-                });
+                addPlainChair(context, { position: seat, turns: randomTurns(random), elevation: -depth });
         }
-        leftBehind(context, random.integer(0, 2));
+        context.addSight([middle, middle], half);
     },
 };
 
@@ -427,7 +340,7 @@ const pillarHall: Archetype = {
                     top,
                     fixtureState(random, { flickering: 0.15, dead: 0.25 }, context.blackoutAt([x, z])),
                 );
-        leftBehind(context, random.integer(2, 4));
+        leftBehind(context);
     },
 };
 
@@ -468,7 +381,7 @@ const abyss: Archetype = {
         );
         shaftLights(context, pit, depth);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
-        if (random.chance(0.6)) leftBehind(context, 1);
+        leftBehind(context);
     },
 };
 
@@ -686,7 +599,7 @@ const monolithStair: Archetype = {
         if (hangs > head + 2.6 || context.clearOfStairs(rectAround([mx, mz], 1.4)))
             context.mesh.prism('boardConcrete', monolith, [hangs, ceiling]);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 
@@ -724,7 +637,7 @@ const curvedGallery: Archetype = {
             smooth: true,
         });
         beamsAndSlots(context, frame.axis === 'x' ? 'z' : 'x', 3.2);
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
     },
 };
 
@@ -801,10 +714,11 @@ const galleryAtrium: Archetype = {
                 });
         }
         monument(context, 0.4);
-        for (let attempt = 0; attempt < 6; attempt++) {
-            planter(context, [random.range(well.x0 + 1.5, well.x1 - 1.5), random.range(well.z0 + 1.5, well.z1 - 1.5)]);
-        }
-        leftBehind(context, random.integer(1, 3));
+        // A planter in each corner of the well.
+        const alike = twinsIn(context);
+        for (const x of [well.x0 + 1.5, well.x1 - 1.5])
+            for (const z of [well.z0 + 1.5, well.z1 - 1.5]) alike(() => planter(context, [x, z]));
+        leftBehind(context);
     },
 };
 
@@ -820,24 +734,20 @@ const concourseRooms: PlanStyle = {
     connecting: 0.15,
 };
 
-/** Chairs round a table of half-extent `half`, or blocks of concrete where there are none, as the room's last users left them. */
+/** Chairs round a table of half-extent `half`, or blocks of concrete cast to sit on, all drawn up to it. */
 const seatsAround = (context: ChunkContext, half: Vec2, along: number): void => {
     const { random } = context;
-    const kind = random.weighted({ chairs: 3, blocks: 1.5, none: 1 });
-    if (kind === 'none') return;
+    const add = random.chance(0.7) ? addPlainChair : addCastBlock;
+    const alike = twinsIn(context);
 
     const count = Math.max(2, Math.floor(along / 0.9));
     for (let seat = 0; seat < count; seat++) {
         for (const sign of [-1, 1]) {
-            if (!random.chance(0.7)) continue;
-            const at: Vec2 = [
+            const position: Vec2 = [
                 -along / 2 + 0.45 + seat * ((along - 0.9) / Math.max(1, count - 1)),
                 sign * (half[1] + 0.35),
             ];
-            const placement = nudged(random, { position: at, turns: sign < 0 ? 0 : 2 }, 0.3, 0.1);
-            if (kind === 'chairs')
-                addPlainChair(context, placement, random.pick(['teak', 'teak', 'woodPanel'] as const));
-            else addCastBlock(context, placement);
+            alike(() => add(context, { position, turns: sign < 0 ? 0 : 2 }));
         }
     }
 };
@@ -854,10 +764,7 @@ const seminarRoom = (context: ChunkContext, room: PlanRoom): boolean => {
     const turns = axis === 'x' ? 0 : 1;
     if (random.chance(0.4)) {
         context.withFrame({ position: centre, turns }, () => {
-            addCastTable(context, { position: [0, 0], turns: 0, pose: askew(random, 0.05) }, [
-                length,
-                random.range(0.9, 1.2),
-            ]);
+            addCastTable(context, { position: [0, 0], turns: 0 }, [length, random.range(0.9, 1.2)]);
             seatsAround(context, [length / 2, 0.55], length);
         });
         return true;
@@ -866,20 +773,12 @@ const seminarRoom = (context: ChunkContext, room: PlanRoom): boolean => {
     return true;
 };
 
-/** A reader's place: a desk or a cast table, a chair, a block or a stool at it, or none. */
-const carrelSeat = (context: ChunkContext): void => {
-    const { random } = context;
-    const kind = random.weighted({ chair: 6, block: 1.5, toppled: 0.6, none: 1 });
-    const at = nudged(random, { position: [0, 0.3], turns: 2 }, 0.1, 0.06);
-    if (kind === 'chair') addPlainChair(context, at, random.pick(['teak', 'teak', 'woodPanel'] as const));
-    else if (kind === 'block') addCastBlock(context, at);
-    else if (kind === 'toppled') addToppledChair(context, at);
-};
-
 /** Desks down the long walls facing them, a chair at each, for reading with your back to the room. */
 const carrels = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const cast = random.chance(0.35);
+    const width = random.pick([1.1, 1.2, 1.3]);
+    const alike = twinsIn(context);
     for (const side of roomSides(room).long) {
         alongRoomWall(
             context,
@@ -888,11 +787,13 @@ const carrels = (context: ChunkContext, room: PlanRoom): void => {
             1.5,
             [1.3, 1.5],
             (placement) => {
-                if (!random.chance(0.85)) return;
                 context.withFrame(placement, () => {
-                    if (cast) addCastTable(context, { position: [0, -0.37], turns: 0 }, [1.2, 0.7]);
-                    else addDesk(context, { position: [0, -0.37], turns: 0 }, random.pick([1.1, 1.2, 1.2, 1.3]), 0.7);
-                    carrelSeat(context);
+                    alike(() =>
+                        cast
+                            ? addCastTable(context, { position: [0, -0.37], turns: 0 }, [1.2, 0.7])
+                            : addDesk(context, { position: [0, -0.37], turns: 0 }, width, 0.7),
+                    );
+                    alike(() => addPlainChair(context, { position: [0, 0.3], turns: 2 }));
                 });
             },
             0.75,
@@ -906,6 +807,7 @@ const lectureRoom = (context: ChunkContext, room: PlanRoom): void => {
     const back = backWallOf(room);
     // The whole room's benches are cast, or none of them.
     const cast = random.chance(0.45);
+    const alike = twinsIn(context);
     const width =
         back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
     const length = Math.min(2.4, (width - 1.4) / 2 - 0.2);
@@ -916,42 +818,16 @@ const lectureRoom = (context: ChunkContext, room: PlanRoom): void => {
     for (let row = 1.9; row < depth; row += 1.35)
         for (const sign of [-1, 1]) {
             const bench = claimAgainstRoomWall(context, room.rect, back, [length, 0.5], row, sign * (length / 2 + 0.6));
-            if (bench && random.chance(0.9)) (cast ? addCastBench : addBench)(context, turnedAround(bench), length);
+            if (bench) alike(() => (cast ? addCastBench : addBench)(context, turnedAround(bench), length));
         }
 };
 
-/** Whatever was carried into a cell and left there: crates, a cable drum, a mattress, rubble. */
+/** Crates carried into a cell and stacked down its back wall, one stack like the next. */
 const storeCell = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
-    const { interior } = room;
-    const wanted = random.integer(2, 5);
-    for (let attempt = 0, placed = 0; attempt < 10 && placed < wanted; attempt++) {
-        const kind = random.weighted({
-            crates: 3,
-            drum: 1.5,
-            mattress: 1,
-            rubble: 1.5,
-            blocks: 1.2,
-            table: 0.8,
-            bench: 0.8,
-        });
-        // How far each reaches from its middle, turned any way.
-        const reach = { crates: 0.7, drum: 0.8, mattress: 1.3, rubble: 1, blocks: 0.4, table: 1, bench: 1.1 }[kind];
-        const at: Vec2 = [
-            random.range(interior.x0 + reach, interior.x1 - reach),
-            random.range(interior.z0 + reach, interior.z1 - reach),
-        ];
-        if (!freeInRoom(room, at, [reach, reach]) || !context.placement.claim(rectAround(at, reach))) continue;
-        const placement = anyWay(random, at);
-        if (kind === 'crates') addCrateStack(context, placement);
-        else if (kind === 'drum') addCableDrum(context, placement, random.range(0.4, 0.55));
-        else if (kind === 'mattress') addMattress(context, placement);
-        else if (kind === 'blocks') addCastBlock(context, placement);
-        else if (kind === 'table') addCastTable(context, placement, [random.range(1.1, 1.6), random.range(0.6, 0.8)]);
-        else if (kind === 'bench') addCastBench(context, placement, random.range(1.3, 1.9));
-        else addRubble(context, placement);
-        placed++;
-    }
+    const alike = twinsIn(context);
+    alongRoomWall(context, room, backWallOf(room), 1.3, [1.1, 1.1], (placement) =>
+        alike(() => addCrateStack(context, placement)),
+    );
 };
 
 type CellKind = 'seminar' | 'carrels' | 'lecture' | 'store' | 'bare';
@@ -979,7 +855,7 @@ const furnishConcourseRoom = (context: ChunkContext, room: PlanRoom, ceiling: nu
 
 /**
  * A concourse eight metres high under a strip of sky, square piers down it, benches cast in the floor;
- * off it, under ceilings half as high, seminar rooms, rows of carrels, a lecture room, cells of junk.
+ * off it, under ceilings half as high, seminar rooms, rows of carrels, a lecture room, cells of crates.
  */
 const concourse: Archetype = {
     zone: 'brutalist',
@@ -1005,18 +881,14 @@ const concourse: Archetype = {
                     if (context.placement.claim(rectAround(centre, 0.9)))
                         addColumn(context, centre, { style: 'bare', radius: 0.45, material: 'boardConcrete' });
                 }
+        const alike = twinsIn(context);
         for (let at = a0 + 3; at < a1 - 2.5; at += 4.5) {
-            const by = middle + random.pick([-1.6, 1.6]);
-            const footprint = frame.rect([at - 1.1, at + 1.1], [by - 0.5, by + 0.5]);
-            if (random.chance(0.65) && context.placement.claim(footprint))
-                hallBench(
-                    context,
-                    { position: frame.point(at, by), turns: frame.facingAcross(by < middle ? 1 : -1) },
-                    2.2,
-                );
+            const footprint = frame.rect([at - 1.1, at + 1.1], [middle - 2.1, middle - 1.1]);
+            const placement = { position: frame.point(at, middle - 1.6), turns: frame.facingAcross(1) };
+            if (context.placement.claim(footprint)) alike(() => hallBench(context, placement, 2.2));
         }
         monument(context, 0.3);
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         for (const room of rooms) furnishConcourseRoom(context, room, ceiling);
     },
 };

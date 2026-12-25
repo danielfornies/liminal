@@ -11,7 +11,7 @@ import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { type AxisFrame, alongWall, anyWay, claimFreeSpot } from './recipes';
+import { type AxisFrame, alongWall, claimFreeSpot, twinsIn } from './recipes';
 
 /** The whole chunk as one room. */
 export const fullRect = (context: ChunkContext): Rect => ({ x0: 0, z0: 0, x1: context.size, z1: context.size });
@@ -46,25 +46,40 @@ export const maybeDaylight = (
 };
 
 /**
- * Up to `count` things set down on free floor with `clearance` about each, anywhere in any attitude: `place`
- * gets the spot as a placement. Returns how many went in.
+ * A rank of up to `count` of one thing, `half` wide and deep, on free floor: one behind another a walk apart, or side by
+ * side where they are deeper than wide, all alike and all turned one way. The rank is shorter where the room will not
+ * take the whole of it. `place` gets each spot as a placement. Returns how many went in.
  */
-export const scatter = (
+export const rankOf = (
     context: ChunkContext,
     count: number,
-    half: Vec2,
+    [halfWidth, halfDepth]: Vec2,
     place: (placement: PropPlacement) => void,
     clearance = 0.5,
 ): number => {
-    let placed = 0;
-    for (let item = 0; item < count; item++) {
-        const position = claimFreeSpot(context, context.random, half, { clearance, margin: 1.2 });
-        if (!position) break;
+    const { random } = context;
+    const alike = twinsIn(context);
+    const first = random.integer(0, 1);
+    const step = Math.min(halfWidth, halfDepth) * 2 + Math.max(clearance, 0.9);
+    const sideBySide = halfDepth > halfWidth;
+    for (let length = count; length > 0; length--)
+        for (const turned of [first, 1 - first]) {
+            const run = ((length - 1) * step) / 2;
+            const half: Vec2 = sideBySide ? [halfWidth + run, halfDepth] : [halfWidth, halfDepth + run];
+            const [across, deep] = half;
+            const center = claimFreeSpot(context, random, turned ? [deep, across] : half, { clearance, margin: 1.2 });
+            if (!center) continue;
 
-        place(anyWay(context.random, position));
-        placed++;
-    }
-    return placed;
+            const turns = turned === 0 ? random.pick([0, 2] as const) : random.pick([1, 3] as const);
+            for (let index = 0; index < length; index++) {
+                const offset = index * step - run;
+                const alongX = sideBySide !== (turned === 1);
+                const position: Vec2 = alongX ? [center[0] + offset, center[1]] : [center[0], center[1] + offset];
+                alike(() => place({ position, turns }));
+            }
+            return length;
+        }
+    return 0;
 };
 
 /** `place` along every solid wall of the room, `spacing` apart, wherever `footprint` (along the wall, out from it) is free. */

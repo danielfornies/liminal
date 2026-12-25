@@ -33,7 +33,7 @@ import { rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addTier, alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { addTier, alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
 import {
     type AxisFrame,
     axisFrame,
@@ -114,8 +114,8 @@ const sportsHall: Archetype = {
             },
             frame.acrossSides,
         );
-        scatter(context, random.integer(1, 3), [0.1, 0.1], (placement) => addClimbingRope(context, placement), 1.4);
-        scatter(
+        rankOf(context, random.integer(1, 3), [0.1, 0.1], (placement) => addClimbingRope(context, placement), 1.4);
+        rankOf(
             context,
             random.integer(1, 2),
             [1, 0.55],
@@ -172,12 +172,12 @@ const dinnerHall: Archetype = {
         alongSolidWalls(context, 2.2, [0.6, 0.6], (position, turns) => {
             if (random.chance(0.22)) addStackedChairs(context, { position, turns }, random.integer(4, 9));
         });
-        scatter(context, 1, [0.3, 0.3], (placement) => addWaterCooler(context, placement), 0.8);
+        rankOf(context, 1, [0.3, 0.3], (placement) => addWaterCooler(context, placement), 0.8);
         alongSolidWalls(context, 2.2, [0.9, 0.8], (position, turns) => {
             if (random.chance(0.12)) addVendingMachine(context, { position, turns });
             else if (random.chance(0.2)) addWasteBin(context, { position, turns });
         });
-        scatter(context, 1, [0.4, 0.4], (placement) => addTrolley(context, placement), 0.8);
+        rankOf(context, 1, [0.4, 0.4], (placement) => addTrolley(context, placement), 0.8);
         hallLights(context, 4, daylit ? 0.5 : 0.2);
     },
 };
@@ -446,7 +446,7 @@ const campusQuad: Archetype = {
             if (random.chance(0.75) && context.placement.claim(rectAround(position, 1, 1), { borderMargin: 0.1 }))
                 addParkBench(context, { position, turns: turnsToward([-side[0], -side[1]]) }, 1.8);
         }
-        scatter(
+        rankOf(
             context,
             random.integer(3, 5),
             [0.4, 0.4],

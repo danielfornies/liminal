@@ -51,7 +51,7 @@ import { loungerRow } from './bathRecipes';
 import { lowerCeiling } from './cityRecipes';
 import { dancersIn } from './clubCrowd';
 import { solidSpans } from './galleryKit';
-import { scatter } from './grandKit';
+import { rankOf } from './grandKit';
 import { darkFinish, glowFromBelow } from './nightRecipes';
 import {
     type AxisFrame,
@@ -181,7 +181,7 @@ const lightsOutBaths: Archetype = {
         loungerRow(context, frame, 14.3, -1, [2.5, random.range(7, 10)]);
         for (const id of ['towelStand', 'pottedPlant', 'spaStool', 'wetFloorSign'] as const)
             if (random.chance(0.5))
-                scatter(context, 1, strays[id].half, (at) => strays[id].place(context, at, random), 0.4);
+                rankOf(context, 1, strays[id].half, (at) => strays[id].place(context, at, random), 0.4);
         for (let puddle = random.integer(1, 4); puddle > 0; puddle--)
             addPuddle(context, frame.point(random.range(9, 14.5), random.pick([1.8, 14.2])), [
                 random.range(0.3, 0.8),
@@ -300,9 +300,9 @@ const sacristy: Archetype = {
                 alongWall(context, side, 2.6, [2.4, 1], (position, turns) => {
                     if (random.chance(press)) addVestmentPress(context, { position, turns }, random.range(1.7, 2.3));
                 });
-        scatter(context, rails, [1, 0.35], (at) => addVestmentRail(context, at, random.range(1.3, 1.9)), 0.6);
-        scatter(context, pews, [1.1, 0.5], (at) => addNavePew(context, at, 2), 0.6);
-        scatter(context, random.integer(2, 4), [0.3, 0.3], (at) => addCandelabrum(context, at, random.range(1.3, 1.8)));
+        rankOf(context, rails, [1, 0.35], (at) => addVestmentRail(context, at, random.range(1.3, 1.9)), 0.6);
+        rankOf(context, pews, [1.1, 0.5], (at) => addNavePew(context, at, 2), 0.6);
+        rankOf(context, random.integer(2, 4), [0.3, 0.3], (at) => addCandelabrum(context, at, random.range(1.3, 1.8)));
         for (let stone = random.integer(1, 4); stone > 0; stone--) {
             const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
             const stoneRect = rectAround(position, 1.1);
@@ -311,7 +311,7 @@ const sacristy: Archetype = {
         }
         // The bones have begun to come up the stair.
         if (basement && random.chance(0.6))
-            scatter(context, random.integer(1, 2), [0.45, 0.45], (at) => addBoneHeap(context, at, 0.35));
+            rankOf(context, random.integer(1, 2), [0.45, 0.45], (at) => addBoneHeap(context, at, 0.35));
         basement?.below(() => fillCrypt(context, basement, depth - slab));
     },
 };

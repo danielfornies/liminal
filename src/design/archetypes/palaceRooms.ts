@@ -45,7 +45,7 @@ import type { Vec2 } from '../../types/geometry';
 import { addArtwork, hangPaintings, linePlinths } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, buildNave, fullRect, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, buildNave, fullRect, maybeDaylight, rankOf } from './grandKit';
 import {
     askew,
     axisFrame,
@@ -93,15 +93,15 @@ const orangery: Archetype = {
             strength: 0.8,
         });
         if (random.chance(0.4)) addFountain(context, [size / 2, size / 2], random.range(1.1, 1.5));
-        scatter(
+        rankOf(
             context,
             random.integer(5, 9),
             [0.5, 0.5],
             (placement) => addOrangeTree(context, placement, random.range(2.2, 3.4)),
             0.6,
         );
-        scatter(context, random.integer(1, 3), [1.1, 0.4], (placement) => addBanquette(context, placement, 2));
-        scatter(context, random.integer(1, 3), [0.4, 0.4], (placement) =>
+        rankOf(context, random.integer(1, 3), [1.1, 0.4], (placement) => addBanquette(context, placement, 2));
+        rankOf(context, random.integer(1, 3), [0.4, 0.4], (placement) =>
             addUrn(context, placement, random.range(1.2, 1.8)),
         );
     },
@@ -168,7 +168,7 @@ const throneHall: Archetype = {
                     'gold',
                 );
         chandeliersAlong(context, 5.33, 4.4, 1.2, daylit);
-        scatter(context, random.integer(0, 2), [0.5, 0.5], (placement) => addGiltChair(context, placement));
+        rankOf(context, random.integer(0, 2), [0.5, 0.5], (placement) => addGiltChair(context, placement));
     },
 };
 
@@ -245,7 +245,7 @@ const chapel: Archetype = {
                     );
             }
         }
-        scatter(context, random.integer(0, 2), [0.4, 0.4], (placement) => addUrn(context, placement, 1.4));
+        rankOf(context, random.integer(0, 2), [0.4, 0.4], (placement) => addUrn(context, placement, 1.4));
     },
 };
 
@@ -303,17 +303,17 @@ const library: Archetype = {
         alongSolidWalls(context, 8, [1, 0.5], (position, turns) => {
             if (random.chance(0.5)) addLibraryLadder(context, { position, turns }, 3.8);
         });
-        scatter(
+        rankOf(
             context,
             random.integer(1, 3),
             [1.1, 0.8],
             (placement) => addDesk(context, { ...placement, turns: random.pick([0, 1, 2, 3]) }, 1.8, 0.9),
             0.7,
         );
-        scatter(context, random.integer(2, 4), [0.5, 0.5], (placement) =>
+        rankOf(context, random.integer(2, 4), [0.5, 0.5], (placement) =>
             addArmchair(context, placement, random.pick(['grandLeather', 'grandVelvetGreen'] as const)),
         );
-        scatter(context, random.integer(0, 2), [0.5, 0.5], (placement) => addLampTable(context, placement, !daylit));
+        rankOf(context, random.integer(0, 2), [0.5, 0.5], (placement) => addLampTable(context, placement, !daylit));
         chandeliersAlong(context, 8, 3.5, 0.9, daylit);
     },
 };
@@ -395,7 +395,7 @@ const musicSalon: Archetype = {
                     );
             }
         chandeliersAlong(context, 8, 3.6, 1.1, daylit);
-        scatter(context, random.integer(0, 2), [0.5, 0.5], (placement) => addUrn(context, placement, 1.5));
+        rankOf(context, random.integer(0, 2), [0.5, 0.5], (placement) => addUrn(context, placement, 1.5));
     },
 };
 
@@ -442,7 +442,7 @@ const palaceKitchen: Archetype = {
         alongSolidWalls(context, 2.6, [1, 0.6], (position, turns) => {
             if (random.chance(0.4)) addCopperPots(context, { position, turns });
         });
-        scatter(context, random.integer(1, 3), [0.6, 0.45], (placement) => addServiceTrolley(context, placement));
+        rankOf(context, random.integer(1, 3), [0.6, 0.45], (placement) => addServiceTrolley(context, placement));
         if (!daylit)
             for (const at of gridCenters(size, 5.4)) addChandelier(context, [at, at], context.ceilingHeight - 1.6, 0.5);
     },
@@ -485,14 +485,14 @@ const stateBedroom: Archetype = {
             for (const across of [3.6, size - 3.6])
                 addColumn(context, frame.point(5.4, across), { style: 'round', radius: 0.22, material: 'marbleWhite' });
         }
-        scatter(context, 1, [1.1, 0.5], (placement) => addSofa(context, placement, 'grandSilkRose', 1.8));
+        rankOf(context, 1, [1.1, 0.5], (placement) => addSofa(context, placement, 'grandSilkRose', 1.8));
         alongSolidWalls(context, 3.2, [1.4, 0.6], (position, turns) => {
             const roll = random.next();
             if (roll < 0.25) addWardrobe(context, { position, turns }, 'grandOak');
             else if (roll < 0.5) addConsoleTable(context, { position, turns }, 1.2);
             else if (roll < 0.62) addStandingMirror(context, { position, turns });
         });
-        scatter(context, random.integer(0, 1), [0.7, 0.7], (placement) => addCardTable(context, placement));
+        rankOf(context, random.integer(0, 1), [0.7, 0.7], (placement) => addCardTable(context, placement));
         if (!daylit) addChandelier(context, [size / 2, size / 2], context.ceilingHeight - 2.6, 0.9);
     },
 };
@@ -527,7 +527,7 @@ const gildedRing: Archetype = {
         if (context.placement.claim(rectAround(middle, 1.2)))
             addThrone(context, { position: middle, turns: 0, decay: randomPropDecay(random) });
         addChandelier(context, middle, context.ceilingHeight - 3.6, 1.4);
-        scatter(context, 2, [0.5, 0.5], (placement) =>
+        rankOf(context, 2, [0.5, 0.5], (placement) =>
             addStandingMirror(context, { ...placement, decay: randomPropDecay(random) }),
         );
         void claimFreeSpot;

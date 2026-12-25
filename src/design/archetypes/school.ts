@@ -22,7 +22,7 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
 import { alongWall, axisFrame, ceilingLightGrid, claimAgainstRoomWall, claimFreeSpot, preferredAxis } from './recipes';
 import { claimClear, hangOnWall } from './schoolKit';
 import { type CorridorWall, keepCorridorsClear, onCorridorWall, planSchool } from './schoolPlan';
@@ -272,7 +272,7 @@ const lockerCorridor: Archetype = {
             axis: frame.axis,
             odds: { flickering: 0.12, dead: 0.2 },
         });
-        scatter(context, random.integer(0, 2), [0.3, 0.3], (placement) => addToyBlocks(context, placement), 1);
+        rankOf(context, random.integer(0, 2), [0.3, 0.3], (placement) => addToyBlocks(context, placement), 1);
     },
 };
 

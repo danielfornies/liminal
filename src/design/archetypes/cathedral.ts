@@ -36,7 +36,7 @@ import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { cathedralGrownArchetypes } from './cathedralGrown';
 import { cathedralRuinArchetypes } from './cathedralRuins';
-import { alongSolidWalls, scatter } from './grandKit';
+import { alongSolidWalls, rankOf } from './grandKit';
 import { buildSpiralHall } from './levels';
 import { type AxisFrame, axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 import { beamOf, windowGlasses } from './sacredKit';
@@ -173,7 +173,7 @@ const crossing: Archetype = {
         context.mesh.disc('ledger', [middle, middle], [0, 3.4], 0.012);
         context.mesh.disc('gothicSoot', [middle, middle], [3, 3.4], 0.015);
         context.mesh.disc('gothicFloor', [middle, middle], [1, 1.4], 0.015);
-        scatter(context, random.integer(1, 3), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.9);
+        rankOf(context, random.integer(1, 3), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.9);
     },
 };
 
@@ -439,9 +439,9 @@ const crypt: Archetype = {
         for (const pier of piers)
             if (context.placement.claim(rectAround(pier, 0.7)))
                 addClusteredPier(context, pier, { height: 2.7, radius: 0.46, material: materials.wallLower });
-        scatter(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
-        scatter(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
-        scatter(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
+        rankOf(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
+        rankOf(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
+        rankOf(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
         for (let slab = random.integer(3, 6); slab > 0; slab--)
             addLedgerStone(context, {
                 position: [random.range(2, size - 2), random.range(2, size - 2)],

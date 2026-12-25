@@ -14,7 +14,7 @@ import {
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { scatter } from './grandKit';
+import { rankOf } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 
 /** How a pier of a ruin stands: whole, or broken off at some height, or gone to its stump of plinth. */
@@ -76,14 +76,14 @@ const ruinedNave: Archetype = {
             const spot = claimFreeSpot(context, random, [1.4, 1.4], { clearance: 0.9 });
             if (spot) addRubbleHeap(context, spot, random.range(1, 1.5));
         }
-        scatter(
+        rankOf(
             context,
             random.integer(2, 3),
             [0.6, 0.6],
             (placement) => addFallenDrum(context, placement, random.range(1, 1.8)),
             0.6,
         );
-        scatter(context, random.integer(2, 4), [1.4, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.5);
+        rankOf(context, random.integer(2, 4), [1.4, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.5);
         for (let patch = 0; patch < 6; patch++)
             addMossCushion(
                 context,

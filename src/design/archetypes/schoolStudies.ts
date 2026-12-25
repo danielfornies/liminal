@@ -14,7 +14,7 @@ import {
 import { rectAround } from '../../shared/rect';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
 import {
     axisFrame,
     axisFrameTowards,
@@ -78,7 +78,7 @@ const scienceLab: Archetype = {
         );
         if (cupboard) addSchoolCupboard(context, cupboard);
         if (random.chance(0.6))
-            scatter(context, 1, [0.35, 0.35], (placement) => addModelSkeleton(context, placement), 0.7);
+            rankOf(context, 1, [0.35, 0.35], (placement) => addModelSkeleton(context, placement), 0.7);
         ceilingLightGrid(context, {
             kind: 'tube',
             spacing: 4,
@@ -177,7 +177,7 @@ const schoolLibrary: Archetype = {
                 },
                 frame.acrossSides,
             );
-            scatter(
+            rankOf(
                 context,
                 random.integer(1, 2),
                 [0.8, 0.8],

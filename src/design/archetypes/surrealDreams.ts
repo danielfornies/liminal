@@ -24,7 +24,7 @@ import { steadyLight } from '../../types/lights';
 import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { leftBehind } from './brutalist';
+import { leftBehind } from './brutalistKit';
 import { anyWay, askew, axisFrame, claimFreeSpot, gridCenters, preferredAxis, randomTurns } from './recipes';
 
 /** A prop of one of many kinds, drawn at `placement`: the furniture every surreal room draws on. */
@@ -145,7 +145,7 @@ const doorRoom: Archetype = {
         }
         if (random.chance(0.55))
             letDaylightIn(context, random, { walls: 1, layout: 'tall', glass: 'backlitPanesWarm', frame: 'doorFrame' });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
         context.placement.reserve(rectOf(0, 0, size, size));
     },
 };
@@ -206,7 +206,7 @@ const stairForest: Archetype = {
             glass: 'backlitGlassBlock',
             frame: 'concrete',
         });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 
@@ -247,7 +247,7 @@ const listingOffice: Archetype = {
         }
         if (random.chance(0.5))
             letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
     },
 };
 
@@ -286,7 +286,7 @@ const indoorBeach: Archetype = {
             context.addCircleCollider(spot, 0.1);
         }
         beastSomewhere(context, 0.6);
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 
@@ -300,7 +300,7 @@ const furnitureGraveyard: Archetype = {
         for (let piece = random.integer(10, 16); piece > 0; piece--)
             setDown(context, random.pick(furnitureKinds), { decay: random.chance(0.85), margin: 0.5 });
         if (random.chance(0.4)) letDaylightIn(context, random, { walls: 1, layout: 'squares', glass: 'backlitPaper' });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 
@@ -347,7 +347,7 @@ const narrowing: Archetype = {
         letDaylightIn(context, random, { walls: 1, layout: 'tall', glass: 'backlitPanesWarm', frame: 'doorFrame' });
         for (let item = random.integer(0, 1); item > 0; item--)
             setDown(context, random.pick(['lamp', 'clock'] as const));
-        leftBehind(context, random.integer(0, 1));
+        leftBehind(context);
     },
 };
 
@@ -386,7 +386,7 @@ const floorOverhead: Archetype = {
             );
         }
         letDaylightIn(context, random, { walls: 1, layout: 'wall', glass: 'backlitMilk' });
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 
@@ -416,7 +416,7 @@ const fusedRoom: Archetype = {
             if (spot) addLampTable(context, anyWay(random, spot), random.chance(0.4));
         }
         letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
-        leftBehind(context, random.integer(1, 3));
+        leftBehind(context);
     },
 };
 
@@ -446,7 +446,7 @@ const doubledSalon: Archetype = {
         }
         letDaylightIn(context, random, { walls: 2, layout: 'tall', glass: 'backlitLeaded', frame: 'gold' });
         beastSomewhere(context, 0.5);
-        leftBehind(context, random.integer(0, 2));
+        leftBehind(context);
     },
 };
 

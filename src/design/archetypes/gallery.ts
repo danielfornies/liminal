@@ -24,7 +24,7 @@ import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, dressWalls, hangLabelled, vastSubjects } from './galleryKit';
 import { addSkylightWell } from './galleryVaults';
-import { alongSolidWalls, buildArcadedWall, type InsetHall, scatter } from './grandKit';
+import { alongSolidWalls, buildArcadedWall, type InsetHall, rankOf } from './grandKit';
 import { buildStairHall } from './levels';
 import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides } from './recipes';
 
@@ -295,7 +295,7 @@ const sculptureHall: Archetype = {
         // A turned hall keeps its floor for its crowd, with no beast or great head among them.
         if (!context.info.record.turned && !addArtwork(context, random, 'colossal', { clearance: 1.6 }))
             addArtwork(context, random, 'large', { clearance: 1.4 });
-        scatter(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
+        rankOf(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
     },
 };
 
@@ -361,7 +361,7 @@ const castCourt: Archetype = {
                 },
             );
         });
-        scatter(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
+        rankOf(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
     },
 };
 

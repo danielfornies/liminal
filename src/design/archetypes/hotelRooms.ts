@@ -9,7 +9,6 @@ import {
     addBanquette,
     addChandelier,
     addFlushLight,
-    addGiltChair,
     addLampTable,
     addLuggageCart,
     addReceptionDesk,
@@ -41,7 +40,7 @@ import { oppositeSide, type Side, sides } from '../../types/world';
 import { addArtwork, hangPaintings } from '../artworks';
 import type { Archetype } from './archetype';
 import { lowerCeiling } from './cityRecipes';
-import { alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
 import { addCeilingGlobe } from './planRecipes';
 import {
     anyWay,
@@ -116,7 +115,7 @@ const barLounge: Archetype = {
             const spot = claimFreeSpot(context, random, [1, 1.8], { clearance: 0.5, margin: 1.4 });
             if (spot) addGrandPiano(context, { position: spot, turns: random.pick([0, 2]) });
         }
-        scatter(context, random.integer(0, 2), [0.7, 0.7], (placement) => addCardTable(context, placement));
+        rankOf(context, random.integer(0, 2), [0.7, 0.7], (placement) => addCardTable(context, placement));
         hangChandelier(context, [8, 8], 1.0, 0.7, daylit);
         for (const at of gridCenters(context.size, 5.4))
             if (!context.lampsOffAt([at, 4]) && random.chance(0.5)) addFlushLight(context, [at, 4], 4);
@@ -148,7 +147,7 @@ const breakfastRoom: Archetype = {
             if (buffet) {
                 addReceptionDesk(context, buffet, 4);
                 if (random.chance(0.5))
-                    scatter(context, 1, [0.6, 0.45], (placement) => addServiceTrolley(context, placement));
+                    rankOf(context, 1, [0.6, 0.45], (placement) => addServiceTrolley(context, placement));
             }
         }
         const wood = random.pick(['woodPanel', 'teak', 'laminate', 'grandOak'] as const);
@@ -191,12 +190,12 @@ const linenStore: Archetype = {
         alongSolidWalls(context, 2.3, [2, 0.6], (position, turns) => {
             if (random.chance(0.75)) addLinenShelves(context, { position, turns }, 2);
         });
-        scatter(context, random.integer(2, 5), [0.6, 0.45], (placement) => addLinenCart(context, placement), 0.7);
+        rankOf(context, random.integer(2, 5), [0.6, 0.45], (placement) => addLinenCart(context, placement), 0.7);
         if (random.chance(0.6)) {
             const spot = claimFreeSpot(context, random, [0.4, 0.4], { clearance: 0.6, margin: 1.2 });
             if (spot) addVendingMachine(context, { position: spot, turns: random.pick([0, 1, 2, 3]) }, 'plasticWhite');
         }
-        scatter(context, random.integer(0, 2), [0.6, 0.45], (placement) => addServiceTrolley(context, placement), 0.7);
+        rankOf(context, random.integer(0, 2), [0.6, 0.45], (placement) => addServiceTrolley(context, placement), 0.7);
         for (const x of gridCenters(size, 5.4))
             for (const z of gridCenters(size, 5.4))
                 addFlushLight(context, [x, z], random.chance(0.4) ? 0 : random.chance(0.15) ? 3 : 5);
@@ -342,7 +341,7 @@ const conservatory: Archetype = {
             frame: 'brass',
         });
         if (random.chance(0.4)) addFountain(context, [size / 2, size / 2], random.range(1.2, 1.7));
-        scatter(
+        rankOf(
             context,
             random.integer(3, 6),
             [0.45, 0.45],
@@ -362,7 +361,7 @@ const conservatory: Archetype = {
                         pose: askew(random, 0.4),
                     });
         }
-        scatter(
+        rankOf(
             context,
             random.integer(2, 4),
             [0.4, 0.4],
@@ -392,8 +391,8 @@ const cloakroomHall: Archetype = {
                 if (random.chance(0.85) && context.placement.claim(rectAround(position, 0.4)))
                     addCoatStand(context, { position, turns: random.pick([0, 1, 2, 3]), pose: askew(random, 0.1) });
             }
-        scatter(context, random.integer(1, 3), [0.6, 0.5], (placement) => addSuitcases(context, placement), 0.4);
-        scatter(context, random.integer(0, 2), [0.6, 0.45], (placement) => addLuggageCart(context, placement), 0.5);
+        rankOf(context, random.integer(1, 3), [0.6, 0.5], (placement) => addSuitcases(context, placement), 0.4);
+        rankOf(context, random.integer(0, 2), [0.6, 0.45], (placement) => addLuggageCart(context, placement), 0.5);
         alongSolidWalls(context, 2.6, [2.2, 0.7], (position, turns) => {
             if (random.chance(0.5)) addBanquette(context, { position, turns }, 2);
         });
@@ -403,8 +402,8 @@ const cloakroomHall: Archetype = {
 };
 
 /**
- * Reception without end: desks standing in a ring and in rows, each with its bell and ledger, a gilt chair
- * behind each, carts of luggage between, every piece come apart in its own way as if the clerk had never
+ * Reception without end: desks standing in a ring and in rows, each with its bell and ledger, a rank of
+ * luggage carts between, every piece come apart in its own way as if the clerk had never
  * finished a sentence.
  */
 const receptionEchoes: Archetype = {
@@ -425,15 +424,13 @@ const receptionEchoes: Archetype = {
                 3.6,
             );
         }
-        scatter(context, random.integer(3, 6), [0.6, 0.45], (placement) =>
-            random.chance(0.6)
-                ? addLuggageCart(context, { ...placement, decay: randomPropDecay(random) })
-                : addGiltChair(context, { ...placement, decay: randomPropDecay(random) }),
+        rankOf(context, random.integer(3, 6), [0.6, 0.45], (placement) =>
+            addLuggageCart(context, { ...placement, decay: randomPropDecay(random) }),
         );
         addChandelier(context, [middle, middle], context.ceilingHeight - 1.0, 1.0);
         for (const at of gridCenters(size, 5.4)) addFlushLight(context, [at, at], 5);
         context.addSight([middle, middle], 3, 'wondrous');
-        scatter(context, 2, [0.5, 0.5], (placement) =>
+        rankOf(context, 2, [0.5, 0.5], (placement) =>
             addUrn(context, { ...placement, decay: randomPropDecay(random) }, 1.4),
         );
         void anyWay;

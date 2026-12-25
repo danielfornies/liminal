@@ -26,7 +26,7 @@ import { classicSubjects, hangPainting, hangPaintings, markPainting } from '../a
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, hangOnCurve, vastSubjects } from './galleryKit';
-import { fullRect, scatter } from './grandKit';
+import { fullRect, rankOf } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 
 /** Whether `angle` round a round room lies clear of every one of its `gaps`, to within `margin` radians. */
@@ -294,7 +294,7 @@ const darkRoom: Archetype = {
             );
             addGallerySpot(context, spot, context.ceilingHeight, 18);
         }
-        scatter(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
+        rankOf(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
     },
 };
 
