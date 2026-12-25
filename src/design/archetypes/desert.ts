@@ -28,16 +28,10 @@ import {
 import { addHangingLantern } from '../../construction/props/forestProps';
 import { addRug } from '../../construction/props/homeFurniture';
 import {
-    addBentSign,
     addColumnStump,
     addDrum,
-    addLoneDoorframe,
     addLotChair,
     addParkBench,
-    addPicnicTable,
-    addSlabPile,
-    addSwingSet,
-    addTrolley,
     addTyres,
     addWallFragment,
 } from '../../construction/props/outdoorProps';
@@ -54,9 +48,11 @@ import { addLounger } from '../../construction/props/spaProps';
 import { addReeds } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
+import { hash } from '../../shared/random';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
+import { nearestOnLine, wanderingLine } from '../worldLines';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
 import { freeSpot } from './openLand';
@@ -71,166 +67,60 @@ import {
     randomTurns,
 } from './recipes';
 
-/** Things the sand has half swallowed. Each sinks into the dune it lands on, tilted as it settled. */
-const relics = {
-    column: (context: ChunkContext, position: Vec2) =>
-        addColumnStump(
-            context,
-            {
-                position,
-                turns: 0,
-                elevation: context.groundHeight(position) - context.random.range(0.2, 0.8),
-                pose: askew(context.random, Math.PI, 0.18),
-            },
-            { height: context.random.range(1, 3.6) },
-        ),
-    lamp: (context: ChunkContext, position: Vec2) =>
-        addStreetLamp(
-            context,
-            {
-                position,
-                turns: randomTurns(context.random),
-                elevation: context.groundHeight(position) - context.random.range(1.2, 2.2),
-                pose: askew(context.random, 0.5, 0.2),
-            },
-            { state: 'dead' },
-        ),
-    doorframe: (context: ChunkContext, position: Vec2) => {
-        context.flatten(rectAround(position, 1.2));
-        addLoneDoorframe(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: 0,
-            pose: askew(context.random, 0.4, 0.06),
-        });
-    },
-    lounger: (context: ChunkContext, position: Vec2) =>
-        addLounger(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.08, 0.25),
-            pose: askew(context.random, Math.PI, 0.12),
-        }),
-    chair: (context: ChunkContext, position: Vec2) =>
-        addLotChair(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.05, 0.2),
-            pose: askew(context.random, Math.PI, 0.08),
-        }),
-    bench: (context: ChunkContext, position: Vec2) =>
-        addParkBench(
-            context,
-            {
-                position,
-                turns: randomTurns(context.random),
-                elevation: context.groundHeight(position) - context.random.range(0.05, 0.25),
-                pose: askew(context.random, 0.4, 0.08),
-            },
-            context.random.range(1.4, 2),
-        ),
-    picnic: (context: ChunkContext, position: Vec2) =>
-        addPicnicTable(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.05, 0.3),
-            pose: askew(context.random, 0.4, 0.08),
-        }),
-    slabs: (context: ChunkContext, position: Vec2) =>
-        addSlabPile(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.1, 0.4),
-            pose: askew(context.random, 0.3, 0.06),
-        }),
-    swings: (context: ChunkContext, position: Vec2) =>
-        addSwingSet(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.1, 0.4),
-            pose: askew(context.random, 0.3, 0.05),
-        }),
-    tyres: (context: ChunkContext, position: Vec2) =>
-        addTyres(context, {
-            position,
-            turns: 0,
-            elevation: context.groundHeight(position) - context.random.range(0, 0.12),
-            pose: askew(context.random, Math.PI, 0.1),
-        }),
-    drum: (context: ChunkContext, position: Vec2) =>
-        addDrum(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.05, 0.3),
-            pose: askew(context.random, Math.PI, 0.1),
-        }),
-    sign: (context: ChunkContext, position: Vec2) =>
-        addBentSign(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.2, 0.8),
-            pose: askew(context.random, 0.8, 0.14),
-        }),
-    trolley: (context: ChunkContext, position: Vec2) =>
-        addTrolley(context, {
-            position,
-            turns: randomTurns(context.random),
-            elevation: context.groundHeight(position) - context.random.range(0.05, 0.2),
-            pose: askew(context.random, Math.PI, 0.1),
-        }),
-} as const;
-
-type Relic = keyof typeof relics;
-
-/** The room a relic of each kind wants clear round it. */
-const relicRoom: Record<Relic, number> = {
-    column: 0.9,
-    lamp: 0.9,
-    doorframe: 0.9,
-    lounger: 1.1,
-    chair: 0.7,
-    bench: 1.2,
-    picnic: 1.7,
-    slabs: 1.8,
-    swings: 2,
-    tyres: 0.6,
-    drum: 0.6,
-    sign: 0.5,
-    trolley: 0.9,
-};
-
-/** Leaves up to `count` relics of `kinds` in free sand. */
-export const scatterRelics = (context: ChunkContext, count: number, kinds: readonly Relic[]): void => {
-    for (let relic = 0; relic < count; relic++) {
-        const kind = context.random.pick(kinds);
-        const position = freeSpot(context, relicRoom[kind]);
-        if (position) relics[kind](context, position);
+/** Drums of the colonnade's columns standing about it, sunk in the sand as they settled, up to `count` of them. */
+const strewColumns = (context: ChunkContext, count: number): void => {
+    const { random } = context;
+    for (let column = 0; column < count; column++) {
+        const position = freeSpot(context, 0.9);
+        if (position)
+            addColumnStump(
+                context,
+                {
+                    position,
+                    turns: 0,
+                    elevation: context.groundHeight(position) - random.range(0.2, 0.8),
+                    pose: askew(random, Math.PI, 0.18),
+                },
+                { height: random.range(1, 3.6) },
+            );
     }
 };
 
+/** How often the road the sand has swallowed turns, in metres, and how many of its lamps are still lit. */
+const lostRoad = { wavelength: 210, lit: 0.18 } as const;
+
+/**
+ * The lamp of the lost road that stands in this chunk, if the road runs through it: one to a chunk, so they go off over
+ * the dunes in a line, sunk to their knees.
+ */
+const lampOfLostRoad = (context: ChunkContext): void => {
+    const { random, origin, size, info } = context;
+    const road = wanderingLine(hash(info.worldSeed, 'lost road'), lostRoad.wavelength);
+    const middle: Vec2 = [origin[0] + size / 2, origin[1] + size / 2];
+    const at = nearestOnLine(road, middle, size / 2 - 1);
+    if (!at) return;
+
+    const position: Vec2 = [at[0] - origin[0], at[1] - origin[1]];
+    if (!context.placement.claim(rectAround(position, 0.9), { borderMargin: 0 })) return;
+
+    addStreetLamp(
+        context,
+        {
+            position,
+            turns: 0,
+            elevation: context.groundHeight(position) - random.range(0.7, 1.5),
+            pose: askew(random, 0.1, 0.08),
+        },
+        random.chance(lostRoad.lit) ? {} : { state: 'dead' },
+    );
+};
+
+/** Bare dunes one behind another, and now and then a line of street lamps going over them, along a road the sand has swallowed. */
 const dunes: Archetype = {
     zone: 'desert',
     label: 'Open dunes',
     weight: 4,
-    build: (context) => {
-        const { random } = context;
-        scatterRelics(context, random.integer(0, 4), [
-            'column',
-            'column',
-            'lamp',
-            'doorframe',
-            'lounger',
-            'chair',
-            'bench',
-            'picnic',
-            'slabs',
-            'swings',
-            'tyres',
-            'drum',
-            'sign',
-            'trolley',
-        ]);
-    },
+    build: lampOfLostRoad,
 };
 
 const drainedPool: Archetype = {
@@ -340,17 +230,7 @@ const sandRuins: Archetype = {
         context.placement.reserve(
             frame.rect([fragmentStart, fragmentStart + 4], [fragmentAcross - 0.5, fragmentAcross + 0.5]),
         );
-        scatterRelics(context, random.integer(1, 4), [
-            'column',
-            'column',
-            'column',
-            'sign',
-            'tyres',
-            'drum',
-            'bench',
-            'slabs',
-            'chair',
-        ]);
+        strewColumns(context, random.integer(1, 4));
     },
 };
 
@@ -412,7 +292,7 @@ const stepwell: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const center: Vec2 = [size / 2, size / 2];
-        const rims = [6.4, 4.2, 2].map((half) => rectAround(center, half));
+        const rims = [5.6, 3.4, 1.25].map((half) => rectAround(center, half));
         const drop = 1.08;
         context.flatten(expandRect(rims[0], 2));
         context.floorHoles.push(rims[0]);
@@ -443,7 +323,7 @@ const stepwell: Archetype = {
             ];
             // The first flight leaves from the sand at the rim, within a step of where the slope has it.
             const outside: Vec2 = [start[0] - Math.cos(heading) * 0.3, start[1] - Math.sin(heading) * 0.3];
-            const sand = Math.min(context.groundHeight(outside), 0.4);
+            const sand = Math.min(context.groundHeight(outside), 0.5);
             addFlight(context, {
                 start,
                 heading,
@@ -595,14 +475,7 @@ const waterTowerYard: Archetype = {
             { position: centre, turns: randomTurns(random), pose: askew(random, 0.05, 0.015) },
             random.range(7, 11),
         );
-        for (let drum = random.integer(2, 6); drum > 0; drum--) {
-            const at = freeSpot(context, 0.6, 2);
-            if (at) addDrum(context, anyWay(random, at));
-        }
-        const pump = freeSpot(context, 1, 2.5);
-        if (pump) addPetrolPump(context, anyWay(random, pump));
         dryScrub(context, random.integer(1, 4));
-        scatterRelics(context, random.integer(0, 2), ['sign', 'tyres', 'trolley', 'chair']);
         beastAmong(context, 0.12);
     },
 };
@@ -697,7 +570,6 @@ const buriedCar: Archetype = {
                 'sand',
             );
         }
-        scatterRelics(context, random.integer(1, 3), ['sign', 'lamp', 'tyres', 'drum', 'chair']);
         dryScrub(context, random.integer(0, 2));
         beastAmong(context, 0.12);
     },

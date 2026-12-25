@@ -205,7 +205,8 @@ const councilChamber: Archetype = {
                 postSpacing: 1.5,
             });
         dimLights(context, 5.4, daylit ? 0.6 : 0.2);
-        if (random.chance(0.4)) addNoticeBoard(context, { position: [2, 2], turns: 0 });
+        if (random.chance(0.4) && context.placement.claim(rectAround([2, 2], 0.9)))
+            addNoticeBoard(context, { position: [2, 2], turns: 0 });
     },
 };
 

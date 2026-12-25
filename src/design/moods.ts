@@ -175,6 +175,7 @@ export const moodConfig = {
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
         serene: [
+            'emberMound',
             'greatHarp',
             'birchBath',
             'greatScales',
@@ -246,6 +247,7 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'drownedVillage',
             'nestedHouses',
             'doorRing',
             'poisedStones',
@@ -354,6 +356,9 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'openHouse',
+            'swanLake',
+            'toppledWheel',
             'cornPicture',
             'clawPit',
             'openCage',
@@ -387,6 +392,8 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'cornAirliner',
+            'chairWhirl',
             'kiteMeadow',
             'nestedHouses',
             'openCage',
@@ -430,6 +437,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'boneTree',
             'lateSupper',
             'greatFanShaft',
             'infantsClassroom',
@@ -461,6 +469,7 @@ export const moodConfig = {
             'hallFreakShow',
         ],
         menacing: [
+            'thousandMouths',
             'fallenWings',
             'brokenHalo',
             'waxHill',
@@ -648,9 +657,13 @@ export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: Zone
     return random.weighted(moodOdds(zone, strangeness, deadEnd));
 };
 
+/** The wing a chunk lies in, by its cell, and the wing's heart, in chunks. */
+export const wingCellOf = (seed: number, { x, z }: ChunkCoordinates) =>
+    voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+
 /** The wing a chunk lies in, by its cell, and how strange the world is at the wing's heart. */
-const wingOf = (seed: number, { x, z }: ChunkCoordinates) => {
-    const { cell, point } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+const wingOf = (seed: number, coordinates: ChunkCoordinates) => {
+    const { cell, point } = wingCellOf(seed, coordinates);
     const size = worldConfig.chunkSize;
     return { cell, strangeness: strangenessAt(seed, [point.x * size, point.z * size]) };
 };

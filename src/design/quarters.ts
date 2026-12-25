@@ -1,0 +1,313 @@
+import { typedEntries } from '../shared/objects';
+import { hash, SeededRandom } from '../shared/random';
+import type { Mood } from '../types/moods';
+import type { ChunkCoordinates, ZoneId } from '../types/world';
+import type { ArchetypeId } from './archetypes';
+import { moodedOdds, wingCellOf } from './moods';
+import type { EdgeOdds } from './worldConfig';
+import { zones } from './zones';
+
+type RoomOdds = Partial<Record<ArchetypeId, number>>;
+
+/**
+ * The quarters of a zone, and the one great sight of each wing. A wing, the few chunks that share a level, a mood
+ * and a finish, keeps to one quarter: the allotments or the condemned estate, the painters' rooms or the sculptors',
+ * so what stands side by side belongs together and another part of the place begins round a corner. A room of no
+ * quarter comes up in any.
+ */
+export const quarterConfig = {
+    /** How likely a room of another quarter is, against its usual odds. */
+    beyond: 0.06,
+    /**
+     * The share of wings given a sight that have it standing at their heart, how likely a sight is anywhere else,
+     * and the fewest wings in a row that no sight comes up twice in.
+     */
+    sights: { atHeart: 0.85, elsewhere: 0.06, apart: 5 },
+    zones: {
+        field: [
+            ['demolishedHouse', 'panelRuins', 'busStop', 'sunkPlayground'],
+            ['allotments', 'glasshouse', 'bothy'],
+            ['playingField', 'picnicSite', 'lido'],
+            ['pylonLine', 'emptyLot'],
+        ],
+        backyards: [
+            ['gardens', 'washingLines', 'backLane'],
+            ['gardens', 'greenPool', 'dryGardenPool'],
+            ['orchard', 'treeHouse', 'playGarden'],
+        ],
+        cornfield: [
+            ['cornWays', 'scarecrowField'],
+            ['cornWays', 'combineSwath', 'windPumpClearing', 'titheBarn', 'porchLight'],
+        ],
+        meadow: [
+            ['flowerHill', 'sunflowers', 'giantFlowers'],
+            ['flowerHill', 'gardenTemple', 'whiteArches'],
+        ],
+        cemetery: [
+            ['graveRows', 'familyPlots', 'openGrave', 'lychGate'],
+            ['mausoleumRow', 'familyVault', 'gatehouse'],
+            ['ruinedAbbey', 'abbeyCloister', 'crumblingChapel'],
+        ],
+        forest: [
+            ['pinewood', 'clearing', 'rangerStation', 'woodCabin', 'loneLight'],
+            ['birchGrove', 'autumnWood', 'streamCrossing', 'forestPath'],
+            ['boulderField', 'ravine', 'tor', 'rockDen', 'swallowHole', 'gorge', 'holloway'],
+            ['bog', 'ancientGrove', 'fairyRing', 'giantFall', 'streamCrossing'],
+        ],
+        canyon: [
+            ['slot', 'ladderSlot', 'ropeGorge'],
+            ['wash', 'arch', 'hoodooGarden', 'dryFall'],
+            ['tombFront', 'pictographWall', 'hangingGarden'],
+        ],
+        desert: [
+            ['saltPan', 'buriedCar'],
+            ['sandRuins', 'obeliskCourt', 'stepwell'],
+            ['oasis', 'caravanserai', 'adobeRoom'],
+            ['motel', 'waterTowerYard', 'drainedPool'],
+        ],
+        winter: [
+            ['deadWood', 'winterBirches', 'snowySpruces', 'trapperCabin', 'loggingCamp'],
+            ['frozenLake', 'iceGarden', 'hotSpring', 'winterBirches'],
+            ['burntHomestead', 'poleLine', 'mineMouth', 'watchtower', 'deadWood'],
+            ['icefall', 'iceDen', 'crevasse', 'wolfRidge'],
+        ],
+        gasworks: [
+            ['stackField', 'coolingShell', 'pipeRacks'],
+            ['flareYard', 'tankFarm', 'pipeRacks', 'wellField', 'wastePools'],
+            ['scrapyard', 'reactorRuin', 'substation'],
+        ],
+        works: [
+            ['pressHall', 'engineHall', 'pistonForest', 'gearworks'],
+            ['robotLine', 'endlessWarehouse', 'podTowers', 'controlRoom'],
+            ['smelter', 'collapsedFloor', 'switchHall'],
+        ],
+        gallery: [
+            ['salonHang', 'longGallery', 'gildedGallery', 'cabinetEnfilade', 'panelRoom', 'printRoom', 'museumLibrary'],
+            ['sculptureHall', 'castCourt', 'sculptureCourt', 'rotunda', 'stoneHall', 'sculptureSteps'],
+            ['whiteCube', 'greatCanvas', 'smallMasterpiece', 'quietRoom', 'exhibitRoom'],
+            ['concreteTank', 'brickGallery', 'turbineHall', 'installationHall', 'darkRoom', 'blackBox'],
+        ],
+        school: [
+            ['lockerCorridor', 'scienceLab', 'infantsClassroom'],
+            ['sportsHall', 'dinnerHall', 'assemblyHall', 'schoolLibrary'],
+            ['greatHall', 'refectory', 'examHall', 'lectureAmphitheatre', 'lectureTheatre', 'campusQuad'],
+        ],
+        office: [
+            ['openPlan', 'openOffice', 'cubicleMaze', 'callCentre', 'typingPool'],
+            ['cellular', 'boardroom', 'conference', 'meetingPods', 'receptionLobby', 'atrium', 'gardenFloor'],
+            ['mailroom', 'serverRoom', 'recordsHall', 'cageStore', 'archiveBasement', 'officeCableCrawl'],
+        ],
+        hotel: [
+            ['hotelWing', 'hotelCorridor', 'guestRooms', 'apartmentFloor', 'grandSuite', 'penthouse'],
+            ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
+            ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
+        ],
+        palace: [
+            ['enfilade', 'stateApartments', 'throneHall', 'mirrorGallery', 'stateBedroom', 'grandStair'],
+            ['salon', 'musicSalon', 'library', 'portraitGallery', 'orangery'],
+            ['palaceKitchen', 'wallPassages', 'priestHoles', 'chapel'],
+        ],
+        spa: [
+            ['spaColonnade', 'plungeBaths', 'domedRotunda', 'caldarium', 'romanSuite', 'lionCourt', 'marbleSteps'],
+            ['hammam', 'mosaicBath', 'cloisterBath', 'fountainHall', 'hangingColonnade'],
+            ['grandPool', 'swimHall', 'poolHall', 'indoorBeach', 'tiledWave'],
+            [
+                'treatmentWing',
+                'bathSuite',
+                'footBathCorridor',
+                'therapyChannels',
+                'coldPlunge',
+                'coldSuite',
+                'reception',
+            ],
+        ],
+        service: [
+            ['lockerRoom', 'showers', 'laundry', 'towelStore', 'staffRoom'],
+            ['plantBasement', 'boilerRoom', 'pumpHall', 'airPlant'],
+        ],
+        furnitureStore: [
+            ['kitchenShowroom', 'childrensDepartment', 'bedDepartment', 'mattressHall', 'stackedShowrooms'],
+            ['lampForest', 'textileHall', 'marketHall', 'cafeCanteen', 'exitBistro'],
+            ['warehouse', 'returnsHall', 'checkouts', 'stockTunnels'],
+        ],
+        brutalist: [
+            ['councilChamber', 'brutalistLectureTheatre', 'civicConcourse', 'concourse', 'exhibitionHall', 'tribune'],
+            ['pillarHall', 'waffleHall', 'curvedGallery', 'brutalistLightWell', 'clerestoryConcourse'],
+            ['terraceAtrium', 'sunkenForum', 'bridgeShaft', 'monolithField'],
+        ],
+        cathedral: [
+            ['nave', 'crossing', 'choir', 'chapels', 'greatSteps'],
+            ['cloister', 'chapterHouse', 'sacristy', 'crypt'],
+            ['ruinedNave', 'burntChapel', 'stoneForest'],
+            ['nativityHall', 'passionHall', 'glassChapel', 'stoneCrown'],
+        ],
+        hell: [
+            ['moltenWay', 'lavaRiver', 'lavaLake', 'lavaFall', 'lavaAbyss'],
+            ['cageHall', 'firePits', 'infernoHall', 'ironGate'],
+            ['scorchedSqueeze', 'hotSqueeze', 'hellWarren', 'firePits'],
+        ],
+    },
+    /**
+     * How the edges of a zone change at the border between two wings: a zone under the sky that is walled in keeps its
+     * walls for there, with gates in them, and indoors a door leads from one quarter to the next, where the rooms within
+     * one run on into each other.
+     */
+    borders: {
+        walled: {
+            cemetery: { door: 0.3, wide: 0.3, wall: 0.4 },
+            backyards: { door: 0.15, wide: 0.45, wall: 0.4 },
+            gasworks: { open: 0.15, wide: 0.5, wall: 0.35 },
+            ghostPark: { open: 0.3, wide: 0.45, wall: 0.25 },
+        },
+        indoors: { open: 0.15, wide: 0.6, door: 2, wall: 1.2 },
+    },
+} as const satisfies {
+    borders: { walled: Partial<Record<ZoneId, EdgeOdds>>; indoors: EdgeOdds };
+    beyond: number;
+    sights: { atHeart: number; elsewhere: number; apart: number };
+    zones: Partial<Record<ZoneId, readonly (readonly ArchetypeId[])[]>>;
+};
+
+/** The great sights: rooms built round one thing seen from afar, which lose their wonder two in a row. */
+export const greatSights = [
+    'monument',
+    'modelVillage',
+    'openHouse',
+    'cornAirliner',
+    'cornPicture',
+    'doorRing',
+    'kiteMeadow',
+    'poppyWalls',
+    'balloonField',
+    'rainbowFoot',
+    'veiledProcession',
+    'fallenBell',
+    'stairInTheWoods',
+    'poisedStones',
+    'wedgedCarriage',
+    'strandedShip',
+    'buriedChurch',
+    'planeWreck',
+    'crowTree',
+    'weldedTitan',
+    'boringMachine',
+    'frameTunnel',
+    'pyramidHall',
+    'planetarium',
+    'chairWhirl',
+    'wellOfDoors',
+    'chessHall',
+    'templeHall',
+    'greatFanShaft',
+    'hangingZiggurat',
+    'greatPendulum',
+    'organWalk',
+    'hellMouth',
+    'swanLake',
+    'toppledWheel',
+    'parkGreatWheel',
+    'aquarium',
+    'sleepingGiant',
+    'leviathan',
+    'drownedVillage',
+    'lateSupper',
+    'waxHill',
+    'boneTree',
+    'thousandMouths',
+    'underTheBath',
+    'birchBath',
+    'emberMound',
+    'greatHarp',
+    'greatScales',
+    'colossusFeet',
+    'fallenMirrorBall',
+    'clawPit',
+    'cloudLighthouse',
+    'carTower',
+    'foldedStreet',
+    'hologramCarp',
+    'umbrellaRoof',
+] as const satisfies readonly ArchetypeId[];
+
+const sights: ReadonlySet<ArchetypeId> = new Set(greatSights);
+
+/** The rooms of the quarter a wing keeps to, drawn by how often its rooms would come up under the wing's `mood`. */
+const quarterOf = (
+    seed: number,
+    zone: ZoneId,
+    cell: ChunkCoordinates,
+    odds: RoomOdds,
+): { own: ReadonlySet<ArchetypeId>; all: ReadonlySet<ArchetypeId> } | undefined => {
+    const quarters: readonly (readonly ArchetypeId[])[] | undefined = (
+        quarterConfig.zones as Partial<Record<ZoneId, readonly (readonly ArchetypeId[])[]>>
+    )[zone];
+    if (!quarters) return undefined;
+
+    const weights = Object.fromEntries(
+        quarters.map((rooms, index) => [index, rooms.reduce((sum, id) => sum + (odds[id] ?? 0), 0)]),
+    );
+    if (!Object.values(weights).some((weight) => weight > 0)) return undefined;
+
+    const drawn = Number(new SeededRandom(hash(seed, 'quarter', zone, cell.x, cell.z)).weighted(weights));
+    return { own: new Set(quarters[drawn]), all: new Set(quarters.flat()) };
+};
+
+/**
+ * The sight a wing is laid round, if it has one. The zone's sights are dealt out in turn over the wings, with two
+ * blanks among them, so no wing has the same one as any wing beside it.
+ */
+const sightOf = (seed: number, zone: ZoneId, cell: ChunkCoordinates, odds: RoomOdds): ArchetypeId | undefined => {
+    const here = greatSights.filter((id) => (odds[id] ?? 0) > 0);
+    const turns = Math.max(quarterConfig.sights.apart, here.length + 2);
+    const turn = cell.x + 2 * cell.z + (hash(seed, 'sights', zone) % turns);
+    return here[((turn % turns) + turns) % turns];
+};
+
+const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
+    [...rooms].reduce((sum, id) => sum + (odds[id] ?? 0), 0);
+
+/**
+ * `odds` for a new chunk, kept to the quarter of its wing, with a great sight at the wing's heart. The rooms of a
+ * quarter share out what all the quarters had, so a room of none comes up as often as it would.
+ */
+export const quarterOdds = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    zone: ZoneId,
+    odds: RoomOdds,
+    mood: Mood,
+): RoomOdds => {
+    const { cell, point } = wingCellOf(seed, coordinates);
+    const quarter = quarterOf(seed, zone, cell, moodedOdds(odds, mood));
+    const { beyond, sights: share } = quarterConfig;
+    const own = quarter ? total(odds, quarter.own) : 0;
+    const every = quarter ? total(odds, quarter.all) : 0;
+    const within = own > 0 ? every / (own + beyond * (every - own)) : 1;
+    const lean = (id: ArchetypeId): number => {
+        if (sights.has(id)) return share.elsewhere;
+        if (!quarter?.all.has(id)) return 1;
+        return within * (quarter.own.has(id) ? 1 : beyond);
+    };
+    const kept: RoomOdds = Object.fromEntries(typedEntries(odds).map(([id, weight = 0]) => [id, weight * lean(id)]));
+
+    const atHeart = Math.floor(point.x) === coordinates.x && Math.floor(point.z) === coordinates.z;
+    const sight = atHeart ? sightOf(seed, zone, cell, odds) : undefined;
+    if (!sight) return kept;
+
+    const others =
+        total(
+            kept,
+            typedEntries(kept).map(([id]) => id),
+        ) - (kept[sight] ?? 0);
+    return { ...kept, [sight]: others > 0 ? (others * share.atHeart) / (1 - share.atHeart) : 1 };
+};
+
+/** The odds of an edge between two chunks of `zone`, by whether they lie in one wing: `odds`, its zone's own, elsewhere. */
+export const quarterEdgeOdds = (zone: ZoneId, odds: EdgeOdds, isWithin: boolean): EdgeOdds => {
+    const { walled, indoors } = quarterConfig.borders;
+    const fence = (walled as Partial<Record<ZoneId, EdgeOdds>>)[zone];
+    if (fence) return isWithin ? { open: odds.open, wide: odds.wide } : fence;
+    if (isWithin || zones[zone].enclosure === 'outdoor' || !(zone in quarterConfig.zones)) return odds;
+
+    return Object.fromEntries(typedEntries(odds).map(([kind, weight = 0]) => [kind, weight * indoors[kind]]));
+};

@@ -95,10 +95,12 @@ export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale
     );
 
 /** A long bone from `from` to `to`, knuckled at both ends. */
-export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void => {
-    mesh.tube('bone', from, to, radius, 4, true);
-    for (const end of [from, to]) mesh.sphere('bone', end, radius * 1.7, 4);
-};
+export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void =>
+    mesh.weighing(176 / 3, () => {
+        mesh.tube('bone', from, to, radius, 4);
+        const knuckle = radius * 1.7;
+        for (const end of [from, to]) mesh.ellipsoid('bone', end, [knuckle, knuckle, knuckle], [0, 1, 0], 0, 4);
+    });
 
 /** `count` long bones lying across one another round `centre`, in a spill `radius` wide on the floor. */
 const scatterBones = (
@@ -163,7 +165,7 @@ export const addBoneStack = (
             drawSkull(
                 mesh,
                 [random.range(-half + 0.12, half - 0.12), height, random.range(0.12, depth - 0.1)],
-                random.range(-0.6, 0.6) + Math.PI,
+                random.range(-0.6, 0.6),
                 random.range(0.9, 1.05),
                 random.range(-0.4, 0.1),
             );
@@ -185,7 +187,7 @@ export const addSkullShelf = (context: ChunkContext, placement: PropPlacement, l
             drawSkull(
                 mesh,
                 [-half + 0.12 + ((skull + 0.5) / count) * (length - 0.24), height, 0.13],
-                Math.PI + random.range(-0.3, 0.3),
+                random.range(-0.3, 0.3),
                 0.95 + random.range(0, 0.1),
             );
         }
@@ -496,7 +498,7 @@ export const addLoculiBank = (
             if (!random.chance(0.6)) continue;
 
             const at = random.range(-half + 0.35, half - 0.35);
-            drawSkull(mesh, [at, floor, 0.045], random.range(-0.5, 0.5) + Math.PI, 0.9, random.range(-0.3, 0));
+            drawSkull(mesh, [at, floor, 0.045], random.range(-0.5, 0.5), 0.9, random.range(-0.3, 0));
             drawLongBone(mesh, [at - 0.5, floor + 0.015, 0.035], [at - 0.15, floor + 0.015, 0.05]);
         }
         const top = 0.2 + options.tiers * (loculusTier + lip);

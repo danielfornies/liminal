@@ -261,14 +261,10 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'tufts', tuft: 'grassTuft', odds: 1.4 },
         dusty('peat'),
         { by: 'roots', odds: 0.6 },
-        left('pumpkins', 'wheelbarrow', 'lotChair', 'stones'),
+        left('stones'),
     ],
     downs: [drifted('downsTurfFringe'), { by: 'tufts', tuft: 'grassTuft', odds: 1.6 }, { by: 'roots', odds: 0.3 }],
-    cornfield: [
-        dusty('peat'),
-        { by: 'tufts', tuft: 'dryTuft', odds: 1.6 },
-        left('pumpkins', 'sunflower', 'wheelbarrow'),
-    ],
+    cornfield: [dusty('peat'), { by: 'tufts', tuft: 'dryTuft', odds: 1.6 }],
     backyards: [
         drifted('grassFringe'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1 },
@@ -276,12 +272,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         { by: 'moss' },
         left('lotChair', 'wheelbarrow'),
     ],
-    desert: [
-        { ...drifted('sandFringe'), odds: 4 },
-        dusty('sand'),
-        { by: 'tufts', tuft: 'dryTuft' },
-        left('stones', 'tyres', 'lotChair'),
-    ],
+    desert: [{ ...drifted('sandFringe'), odds: 4 }, dusty('sand'), { by: 'tufts', tuft: 'dryTuft' }, left('stones')],
     forest: [
         drifted('forestFloorFringe', 'autumnLeaf', 'birchLeaf', 'leafOlive'),
         { by: 'roots', odds: 1.6 },

@@ -161,55 +161,78 @@ const gardenTemple: Archetype = {
     },
 };
 
+/** The rooms of the house in the poppies, one inside another: how far each wall stands from the middle, and its height. */
+const poppyRooms = [
+    { reach: 6.4, height: 2.7 },
+    { reach: 4.3, height: 3.5 },
+    { reach: 2.2, height: 4.3 },
+] as const;
+
+const poppyWallDepth = 0.28;
+const poppyDoor = { half: 0.8, head: 2.15 } as const;
+
 /**
- * A field of red poppies with slabs of glossy white wall standing in it at right angles, a maze with no
- * roof and no end, green signs on the walls pointing this way and that.
+ * One wall of a room in the poppies, `reach` from `middle` on the side at `turns` and as long as the room is wide, with
+ * a doorway in the middle of it, or whole and with a green arrow on it where the way on runs along it.
+ */
+const addPoppyWall = (
+    context: ChunkContext,
+    middle: Vec2,
+    { reach, height }: (typeof poppyRooms)[number],
+    { turns, hasDoor }: { turns: QuarterTurns; hasDoor: boolean },
+): void => {
+    const [sin, cos] = [Math.round(Math.sin((turns * Math.PI) / 2)), Math.round(Math.cos((turns * Math.PI) / 2))];
+    const at = (along: number): Vec2 => [middle[0] + sin * reach + cos * along, middle[1] + cos * reach - sin * along];
+    const end = reach + poppyWallDepth / 2;
+    if (!hasDoor) {
+        addWhiteSlab(context, at(-end), at(end), height, poppyWallDepth);
+        addArrowSign(context, [at(-end), at(end)], { along: end, height: 2.1, facing: 1, thickness: poppyWallDepth });
+        return;
+    }
+
+    const { half, head } = poppyDoor;
+    addWhiteSlab(context, at(-end), at(-half), height, poppyWallDepth);
+    addWhiteSlab(context, at(half), at(end), height, poppyWallDepth);
+    const [[x0, z0], [x1, z1]] = [at(-half - 0.05), at(half + 0.05)];
+    const deep = poppyWallDepth / 2 - 0.004;
+    context.mesh.box(
+        'heavenWhite',
+        [Math.min(x0, x1) - Math.abs(sin) * deep, head, Math.min(z0, z1) - Math.abs(cos) * deep],
+        [Math.max(x0, x1) + Math.abs(sin) * deep, height, Math.max(z0, z1) + Math.abs(cos) * deep],
+    );
+};
+
+/**
+ * A house of glossy white walls with no roof, in a field of poppies: three rooms one inside another, each taller
+ * than the last, and poppies for a floor in all of them. Either every doorway stands in line, so that the hills show
+ * through frame after frame, or each room is entered from another side and has to be walked round.
  */
 const poppyWalls: Archetype = {
     zone: 'meadow',
-    label: 'Walls in the poppies',
+    label: 'House in the poppies',
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
-        const hub = hubNear(context, 2);
-        layTrails(context, hub, pathHalf + pathMargin, 0.4, true);
-        context.placement.reserve(rectAround(hub, 1.4));
-        const thickness = 0.28;
-        for (let attempt = 0; attempt < 24; attempt++) {
-            const length = random.range(2.4, 5.2);
-            const across = random.chance(0.5);
-            const start: Vec2 = [random.range(1, size - 1 - length), random.range(1, size - 1)];
-            const [from, to]: [Vec2, Vec2] = across
-                ? [start, [start[0] + length, start[1]]]
-                : [
-                      [start[1], start[0]],
-                      [start[1], start[0] + length],
-                  ];
-            const footprint = rectAround(
-                [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
-                Math.abs(to[0] - from[0]) / 2 + 0.3,
-                Math.abs(to[1] - from[1]) / 2 + 0.3,
-            );
-            if (!context.placement.claim(footprint, { borderMargin: 0.4 })) continue;
-            addWhiteSlab(context, from, to, random.range(2.8, 3.8), thickness);
-            if (random.chance(0.55)) {
-                addArrowSign(context, [from, to], {
-                    along: random.range(0.6, length - 0.6),
-                    height: random.range(1.9, 2.4),
-                    facing: random.pick([1, -1] as const),
-                    thickness,
-                });
-                // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
-                random.next();
-            }
-        }
-        // Poppies everywhere the walls and the ways leave, thick as a crop.
-        for (let x = 0.3; x < size; x += 0.42)
-            for (let z = 0.3; z < size; z += 0.42) {
+        const middle: Vec2 = [size / 2, size / 2];
+        context.flatten(rectAround(middle, poppyRooms[0].reach));
+        const inLine = random.chance(0.5);
+        const turned = random.integer(0, 1);
+        poppyRooms.forEach((room, index) => {
+            const across = inLine ? turned : (turned + index) % 2;
+            // The outer room is open on all four sides, so that whoever comes upon it can walk in.
+            for (const turns of [0, 1, 2, 3] as const)
+                addPoppyWall(context, middle, room, { turns, hasDoor: index === 0 || turns % 2 === across });
+        });
+        // Poppies everywhere the walls leave, thick as a crop, but for the way through the doorways.
+        for (let x = 0.3; x < size; x += 0.46)
+            for (let z = 0.3; z < size; z += 0.46) {
                 const point: Vec2 = [x + random.range(-0.15, 0.15), z + random.range(-0.15, 0.15)];
-                if (random.chance(0.85) && isOpenGround(context, point))
+                const offset = Math.max(Math.abs(point[0] - middle[0]), Math.abs(point[1] - middle[1]));
+                const inWall = poppyRooms.some(({ reach }) => Math.abs(offset - reach) < 0.3);
+                if (!inWall && random.chance(0.8) && isOpenGround(context, point))
                     addGrassTuft(context, random, point, random.range(0.35, 0.6), 'poppyTuft');
             }
+        context.placement.reserve(rectAround(middle, poppyRooms[0].reach + 0.3));
     },
 };
 

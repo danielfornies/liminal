@@ -2,6 +2,7 @@ import { rustStripes } from '../../construction/props/fairProps';
 import type { Archetype } from './archetype';
 import { bigWheel, carouselSquare, chairSwing, dodgems, type FairStyle, midway, teaCups } from './fair';
 import { coasterYard, greatWheel, helterClimb, mirrorMaze } from './fairWonders';
+import { swanLake, toppledWheel } from './ghostParkLake';
 import { scatterTrees } from './openLand';
 
 /** A park left for decades: nothing lights, the paint is gone to rust but for patches of yellow and blue. */
@@ -41,4 +42,6 @@ export const ghostParkArchetypes = {
     parkCoaster: { ...grownOver(coasterYard(ghostPark)), label: 'Scenic railway in the birches' },
     parkHelterClimb: grownOver(helterClimb(ghostPark)),
     parkMirrorMaze: { ...grownOver(mirrorMaze(ghostPark)), weight: 0.8 },
+    swanLake: grownOver(swanLake),
+    toppledWheel: grownOver(toppledWheel),
 } satisfies Record<string, Archetype>;

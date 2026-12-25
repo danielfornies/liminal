@@ -44,7 +44,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
-turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
+turning to face things, `twinsIn` for things in rows that must all be exactly alike, and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
 
 A wing of a hotel, office, service or changing suite hangs a suspended soffit over its corridors, while its
 rooms keep their height (`lowerCorridors`). The corridor's lights, pipes and bulbs hang from the soffit
@@ -144,7 +144,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
   towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
-- **Desert** (`desert.ts`): dunes and what the sand has half swallowed. Its buildings are in
+- **Desert** (`desert.ts`): bare dunes, and what the sand has half swallowed. Over the open dunes goes nothing but, now and
+  then, the lamps of a lost road, one to a chunk along a line of the world (`design/worldLines.ts`). Its buildings are in
   `construction/elements/desertBuildings.ts`:
   - The temple (`obeliskCourt`) has obelisks along the way in, each further gone than the last, a pylon gate
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
@@ -156,7 +157,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A playground sunk in a hollow, so it shows only from its lip.
   - A sitting room carried out round a fire in a drum.
   - The allotments are four plots about the crossing of two lanes, each with a shed and long beds (`layPlot`).
-  - The picnic site has a table under a shingled shelter.
+  - Each lot is one thing and the grass round it, with nothing dumped beside it: a block of flats that stopped at its
+    concrete frame and runs on into the next lot (`panelRuins`), long glasshouses of one glass side by side, tables
+    all alike round one fire, a bus stop under its lamp, a line of pylons.
 - **Green downs** (`downs.ts`, family `land`): long green waves of hills, long grass before the wind, and **nothing
   set down on them**. What there is to come upon is the land itself, worked out over the whole world in
   `design/downland.ts` and laid by the terrain, so it runs on through every chunk alike:
@@ -170,9 +173,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
   tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
   - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
-- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
-  `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
-  a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
+- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
+  them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
+  same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
+  garden, a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
   are the backs of houses (`form.facade: 'suburb'`). An orchard grows at the bottom of some.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
@@ -373,8 +377,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
   - The garden temple is a ring of white columns under a dome, open all round, the paths meeting beneath it.
-  - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path
-    where that is the way on.
+  - The house in the poppies (`poppyWalls`) is three roofless white rooms one inside another, red poppies for a floor.
+    Its doorways stand in line, or each room is entered from another side. Green arrows on its whole walls point along
+    them where that is the way on.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
@@ -809,6 +814,23 @@ or waffle ribs from a soffit, and `dimLights` hangs the troffers.
   - **A glasshouse in a glasshouse** (`nestedHouses.ts`): four, one in another, their doors never on the same side, and a model of
     them all on a table in the last. The model is the same drawing, scaled.
   - **Kites with nobody** (`kiteMeadow.ts`): kites on one wind, their strings ending in loops at the height of a hand.
+  - **The whirl of chairs** (`chairWhirl.ts`): every chair of a school hall going round in the air, a waterspout up to the skylight,
+    each storey `driven` slower than the one below. The desks stand round it without their chairs.
+  - **The house with no back** (`openHouse.ts`): a back garden's house with its whole wall gone, both floors furnished and lit and
+    walked through, and garden chairs in rows on the grass to face it.
+  - **The boating lake** (`ghostParkLake.ts`): swan boats on green water, all turned to face the end of the landing.
+  - **The wheel that went over** (`ghostParkLake.ts`): the park's great wheel on its side, held up by the birches through its spokes.
+    What is lower than a person is solid; past that you walk about under it.
+  - **The village under the lake** (`drownedVillage.ts`): model houses (`props/modelHouse.ts`) on the bed of a cave's lake, their
+    windows lit and the point of the steeple out of the water.
+  - **The thousand mouths** (`thousandMouths.ts`): a sewer hall whose walls are all pipe ends, fitted the widest first. Only pipes
+    over head height reach out into the room.
+  - **The tree of bones** (`boneTree.ts`): a tree in a hall of the catacombs, its trunk and boughs all long bones, skulls hung in
+    it for fruit.
+  - **The mound of embers** (`emberMound.ts`): the stove of a sauna grown into a hill of glowing stones, benches in rings round
+    it and a ladle as big as a boat hung over it.
+  - **The flight that landed** (`cornAirliner.ts`): a small airliner (`props/airliner.ts`) on its wheels in the corn, lit, its stair
+    down and the luggage set out in a line. You can walk aboard.
   - One lamp wide enough for a whole room costs 1 to 2 ms a frame, more than anything else in these rooms. Let lit windows do it.
 - **Lecture theatre**: seven rows on a rake of 0.22 m risers a metre apart, three blocks of four seats, a dais with a lectern
   and a demonstration bench, sliding blackboards on the front wall under a screen, ribs across the ceiling.

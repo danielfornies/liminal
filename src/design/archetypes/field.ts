@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { BacklitGlass } from '../../construction/elements/backlit';
 import { addPicnicShelter } from '../../construction/elements/farmBuildings';
+import { polar } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { drawPoolShape } from '../../construction/elements/poolShapes';
 import { mound, shapeGround } from '../../construction/elements/relief';
@@ -11,14 +12,10 @@ import {
     addBusStop,
     addCropBed,
     addGreenhouse,
-    addHayBales,
     addPlotShed,
-    addPumpkins,
     addPylon,
     addScarecrow,
-    addTrough,
     addWell,
-    addWheelbarrow,
     type CropKind,
 } from '../../construction/props/farmProps';
 import { addStones } from '../../construction/props/forestProps';
@@ -26,97 +23,33 @@ import { addArmchair, addBed } from '../../construction/props/grandProps';
 import { addBasin, addBathtub, addToilet } from '../../construction/props/guestProps';
 import { addSofa, addTelevision, addWardrobe } from '../../construction/props/homeProps';
 import {
-    addBentSign,
     addDrum,
-    addFenceRun,
     addLotChair,
     addParkBench,
     addPicnicTable,
-    addSlabPile,
     addSwingSet,
-    addTrolley,
-    addTyres,
     addUtilityPole,
     addWires,
 } from '../../construction/props/outdoorProps';
 import { addKitchenRange } from '../../construction/props/salonProps';
 import { addChangingCabin } from '../../construction/props/serviceProps';
 import { addDivingBoard, addLifeguardChair, addLounger } from '../../construction/props/spaProps';
-import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import { expandRect, rectAround, rectCenter, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
-import { beastAmong } from './cave';
 import { freeSpot, gravelLane } from './openLand';
 import {
     type AxisFrame,
-    anyWay,
     askew,
     axisFrame,
     fixtureState,
     footprintOf,
-    layTrails,
-    nudged,
     preferredAxis,
     randomTurns,
     turnsToward,
+    twinsIn,
 } from './recipes';
-
-/** Concrete slabs dropped wherever the ground is free, each turned however it landed. */
-const scatterSlabs = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
-    for (let attempt = 0, placed = 0; attempt < count * 4 && placed < count; attempt++) {
-        const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-        const turns = randomTurns(random);
-        const footprint = turns % 2 ? rectAround(position, 1.3, 2.1) : rectAround(position, 2.1, 1.3);
-        if (!context.placement.claim(footprint)) continue;
-
-        addSlabPile(context, { position, turns, pose: askew(random, 0.2) });
-        placed++;
-    }
-};
-
-/** What gets dumped on waste ground: tyres, a trolley, a chair, drums, a run of fence, a bent sign. */
-const litter = (context: ChunkContext, count: number): void => {
-    const { random, size } = context;
-    const kinds = {
-        tyres: { radius: 0.55, draw: addTyres },
-        trolley: { radius: 0.8, draw: addTrolley },
-        chair: { radius: 0.5, draw: addLotChair },
-        chairs: {
-            radius: 0.5,
-            draw: (c: ChunkContext, at: PropPlacement) => {
-                addLotChair(c, at);
-                // A second, a little way off, as if someone had sat across from the first.
-                const [x, z] = at.position;
-                const other: Vec2 = [x + random.range(-0.9, 0.9), z + random.range(-0.9, 0.9)];
-                if (c.placement.claim(rectAround(other, 0.5))) addLotChair(c, anyWay(random, other));
-            },
-        },
-        bench: { radius: 1.1, draw: (c: ChunkContext, at: PropPlacement) => addParkBench(c, at, random.range(1.4, 2)) },
-        picnic: { radius: 1.5, draw: addPicnicTable },
-        drum: { radius: 0.6, draw: addDrum },
-        barrow: { radius: 0.8, draw: addWheelbarrow },
-        trough: { radius: 1.5, draw: addTrough },
-        bales: { radius: 1.8, draw: addHayBales },
-        pumpkins: { radius: 0.9, draw: addPumpkins },
-        scarecrow: { radius: 0.5, draw: addScarecrow },
-        sign: { radius: 0.3, draw: addBentSign },
-        fence: {
-            radius: 2.4,
-            draw: (c: ChunkContext, at: PropPlacement) => addFenceRun(c, at, random.range(2.4, 5)),
-        },
-    };
-    for (let attempt = 0, placed = 0; attempt < count * 5 && placed < count; attempt++) {
-        const kind = kinds[random.pick(Object.keys(kinds) as (keyof typeof kinds)[])];
-        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-        if (!context.placement.claim(rectAround(position, kind.radius), { borderMargin: 0.3 })) continue;
-
-        kind.draw(context, anyWay(random, position));
-        placed++;
-    }
-};
 
 /**
  * Waste ground where somebody carried a sitting room out and set it up round a fire in a drum: the sofa, the
@@ -173,80 +106,72 @@ const emptyLot: Archetype = {
     },
 };
 
-/**
- * On a slope a ruin's pad may not quite reach the ends of a wall from `from` to `to`: where the ground
- * falls below the floor plane, the wall's foot goes down into it.
- */
-const footInGround = (context: ChunkContext, from: Vec2, to: Vec2): { bottom?: number } => {
-    const lowest = Math.min(
-        ...[0, 0.25, 0.5, 0.75, 1].map((t) =>
-            context.groundHeight([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]),
-        ),
-    );
-    return lowest < 0.02 ? { bottom: Math.min(0, lowest) - 0.3 } : {};
+/** How the frame of an unfinished block is set out: columns this far apart, so many metres from floor to floor. */
+const carcass = { bay: 16 / 3, storey: 3.05, column: 0.21, slab: 0.24, reach: 0.55 } as const;
+
+/** One floor slab of an unfinished block and the ends of its steel, `top` metres up. */
+const pourSlab = (context: ChunkContext, frame: AxisFrame, across: Vec2, top: number): void => {
+    const { mesh, size, random } = context;
+    const { x0, z0, x1, z1 } = frame.rect([0, size], across);
+    mesh.box('concrete', [x0, top - carcass.slab, z0], [x1, top, z1]);
+    for (const [edge, out] of [
+        [across[0], -1],
+        [across[1], 1],
+    ])
+        for (let along = 0.6; along < size; along += 1.6) {
+            const [from, to] = [frame.point(along, edge), frame.point(along, edge + out * random.range(0.2, 0.5))];
+            const height = top - carcass.slab / 2;
+            mesh.tube('metalRust', [from[0], height, from[1]], [to[0], height - 0.05, to[1]], 0.014, 4);
+        }
 };
 
+/**
+ * A block of flats that stopped at its frame: columns and floors of bare concrete and nothing else, open on every side,
+ * a storey higher here than there and running on into the next lot. Steel stands out of the tops of the columns, waiting
+ * for a floor nobody poured, and one work lamp is still on under the first.
+ */
 const panelRuins: Archetype = {
     zone: 'field',
     label: 'Unfinished block',
     weight: 2,
     build: (context) => {
-        const { size, random } = context;
+        const { size, random, mesh } = context;
         const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
-        const [halfAlong, halfAcross] = [random.range(3.2, 4.4), random.range(2.4, 3.2)];
-        const footprint: Rect = frame.rect(
-            [middle - halfAlong, middle + halfAlong],
-            [middle - halfAcross, middle + halfAcross],
-        );
-        context.flatten(expandRect(footprint, 0.6));
-        context.placement.reserve(expandRect(footprint, 0.4));
-        context.mesh.level('concrete', expandRect(footprint, 0.3), 0.03);
-        const finish: WallFinish = { lower: 'panelConcrete', upper: 'panelConcrete', wainscotHeight: 0 };
-        const corners: Vec2[] = [
-            [footprint.x0, footprint.z0],
-            [footprint.x1, footprint.z0],
-            [footprint.x1, footprint.z1],
-            [footprint.x0, footprint.z1],
-        ];
-        corners.forEach((corner, index) => {
-            if (random.chance(0.25)) return;
-
-            const next = corners[(index + 1) % 4];
-            const length = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
-            const door = random.range(0.8, length - 2.2);
-            const height = random.pick([1.4, 2.2, 2.8, 2.8, 4.2, 5.6]);
-            const low = corner[1] === next[1] ? Math.min(corner[0], next[0]) : Math.min(corner[1], next[1]);
-            buildInteriorWall(context, corner, next, {
-                thickness: 0.22,
-                ...footInGround(context, corner, next),
-                height,
-                finish,
-                openings: random.chance(0.6) ? [{ start: low + door, end: low + door + 1.2, height: 2.2 }] : [],
-            });
-            for (let rebar = random.integer(1, 6); rebar > 0; rebar--) {
-                const t = random.range(0.05, 0.95);
-                const [x, z] = [corner[0] + (next[0] - corner[0]) * t, corner[1] + (next[1] - corner[1]) * t];
-                context.mesh.tube(
-                    'metalRust',
-                    [x, height, z],
-                    [x + random.range(-0.15, 0.15), height + random.range(0.4, 0.9), z + random.range(-0.15, 0.15)],
-                    0.012,
-                    4,
-                );
+        const across: Vec2 = [size / 2 - carcass.bay - carcass.reach, size / 2 + carcass.bay + carcass.reach];
+        const rows = [-1, 0, 1].map((row) => size / 2 + row * carcass.bay);
+        const storeys = random.integer(2, 5);
+        context.flatten(expandRect(frame.rect([1, size - 1], across), 0.4));
+        mesh.level('concrete', frame.rect([2.2, size - 2.2], across), 0.03);
+        for (const along of rows)
+            for (const row of rows) {
+                const [x, z] = frame.point(along, row);
+                const top = storeys * carcass.storey;
+                const half = carcass.column;
+                context.placement.reserve(rectAround([x, z], half + 0.1));
+                mesh.box('concrete', [x - half, -0.6, z - half], [x + half, top + 0.35, z + half]);
+                context.addBoxCollider(rectAround([x, z], half));
+                for (const [dx, dz] of [
+                    [-1, -1],
+                    [1, -1],
+                    [1, 1],
+                    [-1, 1],
+                ]) {
+                    const [sx, sz] = [x + dx * half * 0.7, z + dz * half * 0.7];
+                    const lean = random.range(-0.08, 0.08);
+                    mesh.tube('metalRust', [sx, top, sz], [sx + lean, top + random.range(0.9, 1.4), sz], 0.016, 4);
+                }
             }
+        for (let storey = 1; storey <= storeys; storey++) pourSlab(context, frame, across, storey * carcass.storey);
+        const lamp = frame.point(rows[1] - carcass.bay / 2, rows[1]);
+        const height = carcass.storey - carcass.slab;
+        mesh.tube('cable', [lamp[0], height, lamp[1]], [lamp[0], height - 0.55, lamp[1]], 0.012, 4);
+        mesh.sphere('bulbWarm', [lamp[0], height - 0.62, lamp[1]], 0.07, 8);
+        context.addLight([lamp[0], height - 0.75, lamp[1]], {
+            color: 0xffc98a,
+            candela: 14,
+            behavior: { kind: 'steady' },
         });
-        scatterSlabs(context, random.integer(1, 4));
-        litter(context, random.integer(2, 6));
-        if (random.chance(0.5)) {
-            const position = frame.point(random.pick([2, size - 2]), random.pick([2.5, size - 2.5]));
-            if (context.placement.claim(rectAround(position, 0.3)))
-                addStreetLamp(
-                    context,
-                    { position, turns: randomTurns(random), pose: askew(random, Math.PI, 0.1) },
-                    { state: 'dead', height: random.range(4, 5.5) },
-                );
-        }
+        context.addSight([size / 2, size / 2], 5, 'sombre');
     },
 };
 
@@ -256,7 +181,7 @@ const monumentReach = 4.4;
 /**
  * A lot given over to one enormous thing: a figure as tall as the blocks, a head or a hand the size of a
  * house, standing in the waste ground with a gravel path worn past its feet. It goes down first, in the
- * open middle, and the poles and slabs find what room is left.
+ * open middle, and nothing else stands near it but a lamp and a bench to look up from.
  */
 const monument: Archetype = {
     zone: 'field',
@@ -299,13 +224,11 @@ const monument: Archetype = {
                 { position: seat, turns: frame.facingAcross(pathSide > 0 ? -1 : 1), pose: askew(random, 0.1) },
                 random.range(1.5, 2),
             );
-        scatterSlabs(context, random.integer(0, 3));
-        litter(context, random.integer(2, 5));
     },
 };
 
 /** A hub for a lot's trails, off the middle of the chunk by up to `shift`. */
-const hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
+const _hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
     context.size / 2 + context.random.range(-shift, shift),
     context.size / 2 + context.random.range(-shift, shift),
 ];
@@ -445,33 +368,6 @@ const sunkPlayground: Archetype = {
     },
 };
 
-/** Crates and a ladder left where the pickers stopped: a few cardboard boxes, some tipped, fruit spilled. */
-const crates = (context: ChunkContext, count: number): void => {
-    const { random, mesh } = context;
-    for (let each = 0; each < count; each++) {
-        const at = freeSpot(context, 0.7, 2);
-        if (!at) continue;
-
-        const ground = context.groundHeight(at);
-        const tipped = random.chance(0.3);
-        mesh.orientedBox(
-            random.pick(['cardboard', 'woodPanel', 'deadwood'] as const),
-            [at[0], ground + 0.2, at[1]],
-            [0.55, 0.38, 0.4],
-            [tipped ? random.range(0.4, 1) : 0, random.range(0, 3), 0],
-            0.01,
-        );
-        context.addCircleCollider(at, 0.3);
-        for (let fruit = random.integer(0, 4); fruit > 0; fruit--)
-            mesh.sphere(
-                random.pick(['fruitRed', 'fruitYellow'] as const),
-                [at[0] + random.range(-0.6, 0.6), ground + 0.05, at[1] + random.range(-0.6, 0.6)],
-                0.05,
-                5,
-            );
-    }
-};
-
 const glasshouseGlass = [
     'backlitMilk',
     'backlitMilk',
@@ -481,54 +377,36 @@ const glasshouseGlass = [
 ] as const satisfies readonly BacklitGlass[];
 
 /**
- * A glasshouse in a lot: panes of milky glass lit from behind as if the whole sun were standing outside
- * them, benches of pots inside, beds of cabbages and beans round it, a rain barrel under a gutter.
+ * A nursery nobody turned off: long glasshouses side by side, all one length and all of one glass, lit from behind as if
+ * the whole sun were standing outside them, with trodden grass between.
  */
 const glasshouse: Archetype = {
     zone: 'field',
-    label: 'Glasshouse',
+    label: 'Glasshouses',
     weight: 1.8,
     build: (context) => {
         const { size, random } = context;
-        const houses = random.integer(1, 2);
+        const frame = axisFrame(preferredAxis(context));
         const glass = random.pick(glasshouseGlass);
-        for (let each = 0; each < houses; each++) {
-            let length = random.range(3.6, 6.2);
-            for (let attempt = 0; attempt < 30; attempt++, length = Math.max(3, length * 0.97)) {
-                const reach = (length + 0.6) / 2 + 1;
-                const position: Vec2 = [random.range(reach, size - reach), random.range(reach, size - reach)];
-                const placement: PropPlacement = { position, turns: randomTurns(random) };
-                const footprint = footprintOf(placement, [length + 0.6, 3.4]);
-                if (!context.placement.claim(footprint, { borderMargin: 0.5 })) continue;
-
-                context.flatten(footprint);
-                addGreenhouse(context, nudged(random, placement, 0.04), length, glass);
-                break;
-            }
-        }
-        layTrails(context, hubOf(context), 0.9);
-        const crops: CropKind[] = ['cabbage', 'beans', 'pumpkin', 'corn'];
-        for (let bed = random.integer(1, 3); bed > 0; bed--) {
-            const length = random.range(2.6, 4);
+        const length = random.range(9.5, 11.5);
+        const alike = twinsIn(context);
+        for (const across of [size / 2 - 5, size / 2, size / 2 + 5]) {
             const placement: PropPlacement = {
-                position: [random.range(3, size - 3), random.range(3, size - 3)],
-                turns: randomTurns(random),
+                position: frame.point(size / 2, across),
+                turns: frame.axis === 'x' ? 0 : 1,
             };
-            const footprint = footprintOf(placement, [length, 1.6]);
-            if (context.placement.claim(footprint)) {
-                context.flatten(footprint);
-                addCropBed(context, placement, length, 1.5, random.pick(crops));
-            }
+            const footprint = footprintOf(placement, [length + 0.6, 3.1]);
+            if (!context.placement.claim(footprint, { borderMargin: 0.5 })) continue;
+
+            context.flatten(footprint);
+            alike(() => addGreenhouse(context, placement, length, glass));
         }
-        crates(context, random.integer(0, 2));
-        const barrow = freeSpot(context, 0.8, 2);
-        if (barrow && random.chance(0.5)) addWheelbarrow(context, anyWay(random, barrow));
     },
 };
 
 /**
  * A line of lattice pylons marching across the lot with their wires sagging between, a gravel path under
- * them. One in three has lost its wires. A bus shelter stands beside the path, and no bus comes.
+ * them and nothing else in the grass. One in three has lost its wires.
  */
 const pylonLine: Archetype = {
     zone: 'field',
@@ -554,15 +432,6 @@ const pylonLine: Archetype = {
         });
         const [a, b] = anchors;
         if (a && b && random.chance(0.67)) addWires(context, a, b, random.range(1.2, 2));
-        const stop = frame.point(random.range(4, size - 4), pathAcross + (across > size / 2 ? 1.8 : -1.8));
-        if (random.chance(0.75) && context.placement.claim(rectAround(stop, 1.9, 1)))
-            addBusStop(context, {
-                position: stop,
-                turns: frame.facingAcross(across > size / 2 ? 1 : -1),
-                pose: askew(random, 0.05),
-            });
-        litter(context, random.integer(1, 4));
-        beastAmong(context, 0.08);
     },
 };
 
@@ -602,7 +471,7 @@ const layPlot = (context: ChunkContext, frame: AxisFrame, ground: { along: Vec2;
 
 /**
  * Allotments: four plots about the crossing of two trodden lanes, each with its shed, its long beds of one
- * crop apiece and a fence at its back, a well or a tap where the lanes meet, bees, a barrow. Nobody is
+ * crop apiece and a fence at its back, a well, a row of hives. Nobody is
  * working them.
  */
 const allotments: Archetype = {
@@ -627,9 +496,7 @@ const allotments: Archetype = {
                 layPlot(context, frame, { along, across });
         for (const make of [
             (at: Vec2) => addWell(context, { position: at, turns: randomTurns(random) }),
-            (at: Vec2) => addWheelbarrow(context, anyWay(random, at)),
             (at: Vec2) => addBeehives(context, { position: at, turns: randomTurns(random) }, random.integer(2, 4)),
-            (at: Vec2) => addPumpkins(context, { position: at, turns: 0 }),
         ]) {
             const at = freeSpot(context, 0.9, 1.4);
             if (at && random.chance(0.8)) make(at);
@@ -638,99 +505,65 @@ const allotments: Archetype = {
 };
 
 /**
- * A picnic place: a table under a shingled shelter, two more in the open, a ring of fire stones between them,
- * rugs spread and abandoned, a well, the grass worn bare.
+ * A picnic place laid for a great many: a ring of fire stones on worn grass, tables all round it an even step apart, each
+ * turned to the fire, and one more under a shingled shelter. Nobody has come.
  */
 const picnicSite: Archetype = {
     zone: 'field',
     label: 'Picnic site',
     weight: 1.6,
     build: (context) => {
-        const { size, random, mesh } = context;
+        const { size } = context;
+        const middle: Vec2 = [size / 2, size / 2];
         const frame = axisFrame(preferredAxis(context));
-        const hub = hubOf(context, 1);
-        const shelterSide = random.pick([-1, 1]);
-        const shelter: PropPlacement = {
-            position: frame.point(size / 2 + random.range(-1.5, 1.5), size / 2 + shelterSide * 4.6),
-            turns: frame.axis === 'x' ? 0 : 1,
-        };
+        const shelter: PropPlacement = { position: frame.point(size / 2, 2.6), turns: frame.axis === 'x' ? 0 : 1 };
         const roof = footprintOf(shelter, [5.4, 3.6]);
-        // Claimed ahead of the trails, which would otherwise take the ground from under it.
-        if (context.placement.claim(roof, { borderMargin: 0.8 })) {
+        context.flatten(rectAround(middle, 5));
+        context.placement.reserve(rectAround(middle, 1.2));
+        addStones(context, { position: middle, turns: 0 });
+        if (context.placement.claim(roof, { borderMargin: 0.6 })) {
             context.flatten(expandRect(roof, 0.6));
             addPicnicShelter(context, shelter, [5.4, 3.6]);
             addPicnicTable(context, { position: shelter.position, turns: shelter.turns });
         }
-        for (const angle of [-0.75, 0.75]) {
-            const position = frame.point(
-                size / 2 + Math.sin(angle) * 5.2,
-                size / 2 - shelterSide * Math.cos(angle) * 5.2,
-            );
-            if (context.placement.claim(rectAround(position, 1.4)))
-                addPicnicTable(context, {
-                    position,
-                    turns: turnsToward([hub[0] - position[0], hub[1] - position[1]]),
-                    pose: askew(random, 0.1),
-                });
+        const alike = twinsIn(context);
+        for (let seat = 0; seat < 7; seat++) {
+            const position = polar(middle, (seat / 7) * Math.PI * 2 + 0.4, 4.6);
+            if (context.placement.claim(rectAround(position, 1.1)))
+                alike(() =>
+                    addPicnicTable(context, {
+                        position,
+                        turns: 0,
+                        pose: { yaw: -(seat / 7) * Math.PI * 2 - 0.4 + Math.PI / 2 },
+                    }),
+                );
         }
-        layTrails(context, hub, 0.9);
-        context.flatten(rectAround(hub, 2));
-        addStones(context, { position: hub, turns: 0, pose: askew(random, Math.PI) });
-        for (let rug = random.integer(1, 3); rug > 0; rug--) {
-            const at = freeSpot(context, 1.1, 2.5);
-            if (!at) continue;
-
-            const [x, z] = at;
-            const ground = context.groundHeight(at);
-            mesh.orientedBox(
-                random.pick(['tartan', 'tartanBlue', 'kilim', 'ticking'] as const),
-                [x, ground + 0.015, z],
-                [1.5, 0.02, 1.1],
-                [0, random.range(0, 3), 0],
-            );
-            if (random.chance(0.5))
-                mesh.cylinder('woodPanel', [x + 0.2, z], 0.2, [ground, ground + 0.22], { segments: 8 });
-        }
-        const well = freeSpot(context, 1.2, 2.5);
-        if (well && random.chance(0.5)) addWell(context, { position: well, turns: 0 });
-        litter(context, random.integer(2, 6));
     },
 };
 
-/** A bus stop on a lane through the lots: the shelter, a bench, a bin, a pole with its sign and a lamp that has failed. */
+/** A bus stop on a lane through the lots, with its shelter, its pole and the one lamp over it, and grass all round. */
 const busStop: Archetype = {
     zone: 'field',
     label: 'Bus stop',
-    weight: 1.6,
+    weight: 1.2,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const across = random.range(5, size - 5);
         gravelLane(context, frame, across, 0.9);
         const side = across > size / 2 ? -1 : 1;
-        const stop = frame.point(random.range(4, size - 4), across - side * 2);
+        const along = random.range(5, size - 5);
+        const stop = frame.point(along, across - side * 2.4);
         const turns = frame.facingAcross(side > 0 ? 1 : -1);
-        if (context.placement.claim(rectAround(stop, 2, 1.4)))
-            addBusStop(context, { position: stop, turns, pose: askew(random, 0.05) });
-        const lamp = frame.point(random.range(3, size - 3), across + side * 1.6);
+        if (context.placement.claim(footprintOf({ position: stop, turns }, [4, 2])))
+            addBusStop(context, { position: stop, turns });
+        const lamp = frame.point(along + random.pick([-2.6, 2.6]), across - side * 1.7);
         if (context.placement.claim(rectAround(lamp, 0.3)))
             addStreetLamp(
                 context,
-                { position: lamp, turns: frame.facingAcross(side > 0 ? -1 : 1), pose: askew(random, 0.06, 0.04) },
-                { state: fixtureState(random, { flickering: 0.2, dead: 0.6 }), height: 5 },
+                { position: lamp, turns, pose: askew(random, 0.03, 0.03) },
+                { state: fixtureState(random, { flickering: 0.4, dead: 0.1 }), height: 5 },
             );
-        if (random.chance(0.5)) {
-            const seat = frame.point(random.range(3, size - 3), across + side * 1.5);
-            if (context.placement.claim(rectAround(seat, 1.1, 0.5)))
-                addParkBench(
-                    context,
-                    { position: seat, turns: frame.facingAcross(side > 0 ? -1 : 1) },
-                    random.range(1.4, 2),
-                );
-        }
-        scatterSlabs(context, random.integer(0, 2));
-        litter(context, random.integer(2, 6));
-        beastAmong(context, 0.08);
     },
 };
 
@@ -816,7 +649,6 @@ const lido: Archetype = {
                 { position: lamp, turns: frame.facingAcross(1), pose: askew(random, 0.05, 0.04) },
                 { state: fixtureState(random, { flickering: 0.3, dead: 0.5 }), height: 5 },
             );
-        litter(context, random.integer(2, 6));
     },
 };
 

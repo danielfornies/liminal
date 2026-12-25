@@ -47,7 +47,8 @@ carousels draw its coarse surface on a ride and its fine one alone on a pole, an
 
 **A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the classroom
 skeleton (`props/modelSkeleton.ts`), the scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are
-solids meshed once and drawn wherever they are wanted.
+solids meshed once and drawn wherever they are wanted. One drawn by the dozen is meshed fine and then thinned where it
+is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles than a coarser mesh.
 
 ## Rules for building
 

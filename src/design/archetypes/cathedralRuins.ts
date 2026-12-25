@@ -125,6 +125,23 @@ const addEmbers = (context: ChunkContext, [x, z]: Vec2): void =>
         }
     });
 
+/** A charred roof beam fallen to the floor where there is room for it, so that it never bars the way between two doors. */
+const dropBeam = (context: ChunkContext): void => {
+    const { random, size } = context;
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const at: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+        const yaw = random.range(0, Math.PI);
+        const length = random.range(3.5, 5);
+        const [dx, dz] = [(Math.cos(yaw) * length) / 2, (-Math.sin(yaw) * length) / 2];
+        const lying = rectAround(at, Math.abs(dx) + 0.3, Math.abs(dz) + 0.3);
+        if (!context.placement.claim(lying, { borderMargin: 0.9 })) continue;
+
+        context.mesh.orientedBox('charredWood', [at[0], 0.3, at[1]], [length, 0.4, 0.4], [0, yaw, 0]);
+        context.addSegmentCollider([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], 0.22, { top: 0.6 });
+        return;
+    }
+};
+
 /**
  * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the floor
  * with its fellows still smouldering, a rent in the burnt roof where the day comes in, and embers glowing
@@ -157,18 +174,7 @@ const burntChapel: Archetype = {
                         'charredWood',
                     );
             }
-        for (let beam = 0; beam < 3; beam++) {
-            const from: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-            const yaw = random.range(0, Math.PI);
-            const length = random.range(3.5, 5);
-            mesh.orientedBox('charredWood', [from[0], 0.3, from[1]], [length, 0.4, 0.4], [0, yaw, 0]);
-            context.addSegmentCollider(
-                [from[0] - (Math.cos(yaw) * length) / 2, from[1] + (Math.sin(yaw) * length) / 2],
-                [from[0] + (Math.cos(yaw) * length) / 2, from[1] - (Math.sin(yaw) * length) / 2],
-                0.22,
-                { top: 0.6 },
-            );
-        }
+        for (let beam = 0; beam < 3; beam++) dropBeam(context);
         for (let rafter = 2; rafter < size - 1; rafter += 2.4)
             if (random.chance(0.6))
                 mesh.box(

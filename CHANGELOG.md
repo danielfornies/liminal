@@ -2,6 +2,49 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 03:10
+
+The dead look back.
+
+- The skulls in the catacombs, and in the crypt under the sacristy, used to face the wall. They have turned round.
+- They have better faces now, too: deeper eyes, and all of the jaw.
+
+## 25 December 2026, 02:30
+
+The empty lots have been emptied.
+
+- Nobody dumps anything there any more. Each lot is one thing, and the grass round it.
+- A block of flats stopped at its concrete, floors and columns and nothing else, and it goes on into the haze. There is
+  one bulb lit under the first floor.
+- The glasshouses stand in rows now, all alike and all lit.
+- Somebody has set out picnic tables in a ring round a fire. Every one of them is the same.
+- You can walk between the desks in the classrooms, all the way to the back row.
+
+## 25 December 2026, 02:05
+
+Nine more places, and every place holds together.
+
+- In one of the school halls the chairs have got up. All of them. The desks are still waiting.
+- One of the back gardens has a house with no back to it, and rows of white chairs set out on the grass to watch.
+- The old park has a boating lake, and the swans are still on it. Walk out to the end of the landing and see which way they look.
+- The big wheel there has come off its frame in one place. You can walk underneath it.
+- Look down into the lake in the caves. There are lights on.
+- In the sewers there is a hall where every pipe in the city seems to end.
+- A tree grows in the catacombs. It is not wood.
+- One of the saunas has a stove the size of a hill. Somebody has to pour the water on.
+- A plane has landed in the corn, very gently. The lights are on and the steps are down.
+- The desert is mostly sand now, and the dunes are higher. Now and then a row of street lamps goes off over them. One or two are still lit.
+- Places keep together now. A stretch of the empty lots is all allotments, or all pylons, or the estate they never
+  finished pulling down, and round a corner it is another part of the place. It is the same in the gallery, the offices,
+  the woods and most other places.
+- In the flower hills there is a white house with no roof, and rooms inside its rooms. The poppies have come in.
+- The great sights stand further apart, one to a stretch, with the rest of the place laid round them.
+- A hedge in the graveyard goes somewhere now: round a part of it, with a gate in it. Garden walls and works fences too.
+- The back gardens and the corn lie on wide level shelves, so there are far fewer steps between them.
+- The back gardens run in rows. Every garden in a row is the same as the next: the same shed, the same trees, the same
+  chair at the head of the same table.
+- Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
+
 ## 25 December 2026, 01:45
 
 The great wave stands still, which is worse.

@@ -21,7 +21,7 @@ import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
@@ -441,8 +441,7 @@ export const planGalleryClimb = (
     const meets = raisedOpenings(context).filter((opening) => Math.abs(opening.level - height) < 0.05);
     const onGallery = meets.map((opening) => opening.side);
     climbToTheRest(context, meets, onGallery.map(strip));
-    const taken = (side: Side) => context.stairwells.some((rect) => rectsOverlap(rect, strip(side)));
-    const others = gallerySides(context, height, thickness).filter((side) => !onGallery.includes(side) && !taken(side));
+    const others = gallerySides(context, height, thickness, depth).filter((side) => !onGallery.includes(side));
     return { onGallery, others };
 };
 

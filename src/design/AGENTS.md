@@ -27,6 +27,7 @@ the save, physics, doors and unease.
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
+| `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
@@ -337,7 +338,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and
   each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
   the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own), and the neon
-  rain over wings 14 chunks across (`wing`), so its plazas are one floor. Some
+  rain over wings 14 chunks across (`wing`), so its plazas are one floor. The corn and the back gardens lie
+  on shelves of the hills about 7 chunks across, which follow the land (`wing` and `follow`). Some
   districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
   poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
@@ -643,7 +645,13 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
 - **Animals in place of modelled ones.** A plain animal from `addAnimal` gives way to a scan of its species in
   its pose about seven times in ten (`carves` in `scans.ts`), where the scan fits the room it would have taken.
   One in the air or carrying another stays as modelled (`modelled`).
-- **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground in many rooms of the
+- **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
+  nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
+  What stands in a room belongs to that room's idea, however strange the idea is. Oddities come less than half as
+  often under the sky as indoors (`underSky`), since one is seen there from many rooms at once.
+- **Lines of the world** (`worldLines.ts`): a brook, a path or a row of lamps that goes on for hundreds of metres lies where a
+  slow noise is 0. Each chunk works out its own stretch, so the line needs nothing of the chunks beside it.
+- **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground now and then in rooms of the
   forest, the meadow, the waste ground, the desert, the canyons, the caves, the cemetery and the abandoned park.
   Each zone has its odds in `beastOdds`. They are carved in moss, weathered stone and old bronze, and in white
   stone in the meadow. Where trees or rock stand close, a smaller one stands among them.
@@ -785,6 +793,22 @@ colour of the shadows changes from building to building:
   and the megastructure's riveted works into rust under its cold steel.
 - The hammam sinks into terracotta among the spa's sea-green, the saunas' salt brick into rose under their
   ember, and the tiled dream's butter and mint wings into butter and mint.
+
+## Quarters
+
+A chunk's room is not drawn from its whole zone. Each wing keeps to one **quarter** of it (`quarters.ts`): the
+allotments or the condemned estate, the painters' rooms or the sculptors', the staff rooms or the plant. What stands
+side by side belongs together, and another part of the place begins round a corner.
+
+- **A quarter is a list of rooms that make one place.** A wing draws one by how often its rooms would come up in the
+  wing's mood. A room of another quarter comes up now and then (`beyond`), and one of no quarter comes up in any.
+- **The great sights stand at a wing's heart** (`greatSights`): the one chunk its wing is laid round. The zone's sights
+  are dealt out over its wings in turn, some wings having none, so no wing has the same one as the wing beside it, and
+  they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
+  room in the quarter it belongs to.
+- **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
+  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next.
+- **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
 
 ## Moods
 

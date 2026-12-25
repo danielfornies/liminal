@@ -27,12 +27,29 @@ pnpm curated:patch <file>                      # lay a plan patch from architect
 There are no git hooks. **The `preflight` skill is the gate before a commit**, and runs only the tests the
 change reaches. Every push runs every suite on GitHub (`.github/workflows/test.yml`).
 
-A git worktree needs its own `pnpm install --frozen-lockfile`. A `node_modules` linked to another checkout's
-breaks that checkout's tools once the worktree is removed.
-
 **A push to `main` deploys the game** once GitHub's tests pass on it: the newest commit goes to the live
 site, and its release notes to `CHANGELOG.md`. `pnpm ship` does the same from the laptop. Never push to `main`
 or ship unless the user asked for it.
+
+## Working beside other sessions
+
+Several sessions change this repository at once, and `main` moves many times a day.
+
+- **One session, one worktree, one branch**, started from a fresh `origin/main`: `git fetch origin`, then
+  `git worktree add -b <task> ../liminal-<task> origin/main`. Never edit or commit in a checkout another
+  session uses.
+- **A worktree needs its own `pnpm install --frozen-lockfile`.** A `node_modules` linked to another checkout's
+  breaks that checkout's tools once the worktree is removed.
+- **Land small and often**, once the user has asked for it. Bring the newest `origin/main` into the branch
+  before each landing, and land each finished piece rather than the whole session at once.
+- **Let GitHub test the branch before it reaches `main`**: push the branch first, then the same commit to
+  `main`. A change to the docs alone may go straight to `main`.
+- **Write the release notes last**, just before landing, since every session edits the top of `CHANGELOG.md`.
+- **Keep the local `main` level with `origin/main`.** After each landing, and before reading or running
+  anything in the main checkout, run `git -C <main checkout> pull --ff-only origin main`. The main checkout is
+  the first line of `git worktree list`. Run `pnpm install --frozen-lockfile` there if the lockfile changed. If
+  the pull refuses, tell the user, and never reset, stash or force it.
+- **Remove the worktree and its branch once landed**, if nothing in them is uncommitted or missing from `main`.
 
 ## Source map
 

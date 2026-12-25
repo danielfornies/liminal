@@ -190,7 +190,7 @@ export class MaterialLibrary {
                     mirror: !!spec.mirror,
                 };
             case 'water':
-                return { castShadow: false, reflective: true, air: false, mirror: false };
+                return { castShadow: false, reflective: !spec.sky, air: false, mirror: false };
             case 'glass':
                 return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             case 'plume':

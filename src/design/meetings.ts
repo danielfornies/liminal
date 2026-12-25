@@ -13,7 +13,7 @@ export const meetingConfig = {
     /** The share of draws that go to the rooms that suit what lies next door, where a zone has any. */
     share: 0.62,
     /** No room comes up more than this many times as often as it would away from a border. */
-    most: 14,
+    most: 24,
     /**
      * Where the world frays the borders stop making sense: from this strangeness on the rooms lean less, and from
      * `transitionConfig.surrealFrom` on not at all.
@@ -406,6 +406,15 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     brokenHalo: ['hell', 'cathedral'],
     modelVillage: ['field', 'cornfield', 'downs'],
     birchBath: ['forest', 'spa', 'winter'],
+    boneTree: ['forest', 'cemetery', 'cave'],
+    emberMound: ['hell', 'spa', 'works'],
+    cornAirliner: ['parking', 'field', 'skyway'],
+    chairWhirl: ['skyway', 'office', 'celestial'],
+    openHouse: ['ghostPark', 'downs', 'street'],
+    swanLake: ['winterGarden', 'forest', 'nightFair'],
+    toppledWheel: ['fair', 'forest', 'gasworks'],
+    drownedVillage: ['nightPools', 'sea', 'sewer'],
+    thousandMouths: ['works', 'megastructure', 'service'],
     skyAnchor: ['meadow', 'downs', 'celestial'],
     kiteMeadow: ['downs', 'skyway', 'field'],
     nestedHouses: ['nightFair', 'backyards', 'gallery'],

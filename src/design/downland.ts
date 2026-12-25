@@ -2,6 +2,7 @@ import { smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { valleyLine } from './elevation';
+import { offLine, wanderingLine } from './worldLines';
 
 /**
  * The lie of the downs (`ZoneDefinition.terrain.wold`): long green waves with nothing on them, a brook winding along
@@ -16,12 +17,6 @@ export const downlandConfig = {
     /** The paths: half their width, how far they are worn down, how far off the brook one keeps and by how much it strays. */
     path: { half: 0.62, worn: 0.14, beside: 6.2, strays: 2.2, straysOver: 37, wavelength: 230 },
 } as const;
-
-/** The least a line's noise changes over a metre, so that a brook which hardly bends spreads into a pool and no further. */
-const leastSlope = 0.0016;
-
-/** Beyond this many metres from a line nothing asks how far off it is. */
-const farOff = 40;
 
 /** The streams of the waves, the swell, the path over the hills and the straying of the one by the brook, by world. */
 const streams = new Map<number, Record<'waves' | 'swell' | 'path' | 'towpath' | 'lie', number>>();
@@ -42,19 +37,6 @@ const streamsOf = (seed: number) => {
     return own;
 };
 
-/**
- * How far a point lies from the line where `field` is 0, in metres, negative on one side of it. It is only right near
- * the line: where the field is over `near` it is taken to be far off.
- */
-const offLine = (field: (point: Vec2) => number, [x, z]: Vec2, near: number): number => {
-    const value = field([x, z]);
-    if (Math.abs(value) > near) return Math.sign(value) * farOff;
-
-    const [dx, dz] = [field([x + 1, z]) - field([x - 1, z]), field([x, z + 1]) - field([x, z - 1])];
-    const off = value / Math.max(leastSlope, Math.hypot(dx, dz) / 2);
-    return Math.max(-farOff, Math.min(farOff, off));
-};
-
 /** How far a point lies from the middle of the nearest brook, negative on its far side. */
 const offBrook = (seed: number, point: Vec2): number => offLine(([x, z]) => valleyLine(seed, x, z), point, 0.8);
 
@@ -64,11 +46,7 @@ const offPath = (seed: number, point: Vec2, brook: number): number => {
     const [x, z] = point;
     const { towpath, path } = streamsOf(seed);
     const kept = beside + strays * valueNoise(x / straysOver, z / straysOver, towpath);
-    // Two lengths of noise, one turned against the other, so that the line never lies in a flat of both and spreads.
-    const line = ([a, b]: Vec2): number =>
-        valueNoise(a / wavelength, b / wavelength, path) +
-        0.3 * valueNoise((a * 0.8 - b * 0.6) / (wavelength * 0.4), (a * 0.6 + b * 0.8) / (wavelength * 0.4), path + 1);
-    const hill = offLine(line, point, 0.08);
+    const hill = offLine(wanderingLine(path, wavelength), point, 0.08);
     return Math.min(Math.abs(brook - kept), Math.abs(hill));
 };
 

@@ -74,7 +74,7 @@ export const outdoorZones = {
                 grade: { tint: [1, 1, 1.02], shade: [0.86, 0.94, 1.05] },
             },
         ],
-        terrain: { amplitude: 2.2 },
+        terrain: { amplitude: 3.2 },
         edges: { open: 1 },
         footsteps: 'sand',
         soundscape: { beds: { rain: 0.5, wind: 0.9, drone: 0.1 }, reverb: 0.02, eventsPerMinute: 0.5 },

@@ -197,7 +197,7 @@ const chapel: Archetype = {
         const toEnd = random.chance(0.5) ? 1 : -1;
         const entry = toEnd === 1 ? frame.startSide : frame.endSide;
         const tribune = 3.4;
-        const upstairs = gallerySides(context, 3.8, 0.4).includes(entry);
+        const upstairs = gallerySides(context, 3.8, 0.4, tribune).includes(entry);
         const reach = upstairs ? tribune + 0.4 : 0;
         buildNave(context, frame, {
             aisle: 3,
@@ -270,7 +270,7 @@ const library: Archetype = {
         const wood = random.pick(['grandOak', 'grandEbony', 'woodPanel'] as const);
         const height = 4.6;
         const balcony = { style: 'balusters', material: wood } as const;
-        const galleryOn = random.shuffle(gallerySides(context, height, 0.4)).slice(0, random.integer(2, 3));
+        const galleryOn = random.shuffle(gallerySides(context, height, 0.4, 1.8)).slice(0, random.integer(2, 3));
         const gallery =
             galleryOn.length > 0 &&
             addGallery(context, {

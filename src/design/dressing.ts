@@ -103,8 +103,8 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
     field: {
         // Open land and a long view: the art is as big as a house, or bigger.
-        art: { chance: 0.24, scales: { colossal: 1, monumental: 2 } },
-        furniture: { chance: 0.35, pool: 'dumped', most: 2, neglected: true },
+        art: { chance: 0.08, scales: { colossal: 1, monumental: 2 } },
+        furniture: { chance: 0.12, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.07,
     },
     cornfield: {
@@ -112,13 +112,12 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0,
     },
     backyards: {
-        furniture: { chance: 0.3, pool: 'dumped', most: 2, neglected: true },
+        furniture: { chance: 0.06, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.04,
     },
     desert: {
-        art: { chance: 0.38, scales: { large: 1, colossal: 3 } },
-        furniture: { chance: 0.15, pool: 'dumped', most: 1, neglected: true },
-        tableau: 0.04,
+        // Bare sand and a long view: at most one thing as big as a dune.
+        art: { chance: 0.1, scales: { colossal: 1 } },
     },
     forest: {
         art: { chance: 0.16, scales: { large: 2, colossal: 1.5 } },
@@ -254,7 +253,6 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     field: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     cornfield: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
     backyards: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
-    desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
     forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     winter: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
     works: {
@@ -561,19 +559,23 @@ const dressFurther = (context: ChunkContext): void => {
 
 /** Odds that a room in each kind of open country, or under the ground, has an animal in stone or bronze standing about in it. */
 const beastOdds: Partial<Record<ZoneId, number>> = {
-    forest: 0.42,
-    meadow: 0.4,
-    field: 0.34,
-    cornfield: 0.34,
-    backyards: 0.34,
-    desert: 0.32,
-    canyon: 0.3,
+    forest: 0.3,
+    meadow: 0.2,
+    field: 0.1,
+    cornfield: 0.06,
+    backyards: 0.04,
+    desert: 0.22,
+    canyon: 0.24,
     winter: 0.2,
     gasworks: 0.06,
     cave: 0.3,
     cemetery: 0.22,
     ghostPark: 0.25,
 };
+
+/** Whether a room under the sky already has something of its own to come upon: nothing else is set down beside it. */
+const hasItsOwn = ({ isOutdoor, sights }: ChunkContext): boolean =>
+    isOutdoor ? sights.length > 0 : sights.some(({ motif }) => motif?.kind === 'animal');
 
 /** What a room may already draw, in triangles, and still take an animal: well short of what a chunk may cost. */
 const roomForBeast = 62_000;
@@ -586,7 +588,7 @@ export const letBeastIn = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'beast'));
     if (!random.chance(beastOdds[record.zone] ?? 0) || context.mesh.layoutTriangles > roomForBeast) return;
-    if (context.sights.some(({ motif }) => motif?.kind === 'animal')) return;
+    if (hasItsOwn(context)) return;
 
     for (let attempt = 0; attempt < 2; attempt++) {
         const piece = wildBeast(context, random);
@@ -607,6 +609,7 @@ export const furniturePoolOf = (zone: ZoneId): FurnishingPool | undefined =>
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     if (coordinates.x === 0 && coordinates.z === 0) return;
+    if (context.isOutdoor && hasItsOwn(context)) return;
 
     hangCeilingPlant(context);
     const fans = fanDressings[record.zone];
