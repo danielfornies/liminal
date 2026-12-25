@@ -149,7 +149,8 @@ export class WeatherRig {
         this.driftFog(deltaSeconds, windDirection, windSpeed);
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
         this.thunderheads.update(deltaSeconds, traits.thunderheads, camera.rotation.y);
-        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable());
+        const storm: Vec2 | undefined = sky.front?.isShelf ? [-windDirection[0], -windDirection[1]] : undefined;
+        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable(), storm);
         const flash = this.lightning.flashAt(seconds);
         showWeatherAir(this.shared, { traits, drift: this.drift, wallDrift: this.wallDrift, flash });
         // What glows fades by the haze where the eye is, so by the wall of fog it stands in.

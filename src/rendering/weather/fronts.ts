@@ -20,6 +20,7 @@ import {
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { skyNoise } from '../skyNoise';
+import { lightningColor, towardStrike } from './weatherAir';
 
 const frontConfig = {
     /**
@@ -43,6 +44,9 @@ const heaped = (at: Node<'vec2'>): Node<'float'> =>
 
 /** A look at the front: how far round from its middle, in radians, how high, and what is seen without it. */
 type FrontView = { direction: Node<'vec3'>; aside: Node<'float'>; facing: Node<'float'>; haze: Node<'vec3'> };
+
+/** The sky a front stands before along a look at it. */
+type FrontSky = { haze: Node<'vec3'>; zenith: Node<'vec3'>; bolt: Node<'float'> };
 
 /** TSL: the wall of dust or snow, climbing the sky as it comes, its top heaped up and boiling. In `w`, how far it hides the sky. */
 const wallOf = (shared: SharedUniforms, { direction, aside, facing, haze }: FrontView): Node<'vec4'> => {
@@ -85,7 +89,11 @@ const wallOf = (shared: SharedUniforms, { direction, aside, facing, haze }: Fron
  * TSL: the shelf of cloud along the edge of a storm, `zenith` over it: a lid that slides over the land, its edge drawn out
  * in tiers, one under another, and ragged beneath. In `w`, how far it hides the sky.
  */
-const shelfOf = (shared: SharedUniforms, { direction, haze }: FrontView, zenith: Node<'vec3'>): Node<'vec4'> => {
+const shelfOf = (
+    shared: SharedUniforms,
+    { direction, haze }: FrontView,
+    { zenith, bolt }: Pick<FrontSky, 'zenith' | 'bolt'>,
+): Node<'vec4'> => {
     const { u_front, u_frontLook, u_time } = shared;
     const { from, to, tiers, bows } = frontConfig.shelf;
     const shelf = vec4(0).toVar();
@@ -118,7 +126,10 @@ const shelfOf = (shared: SharedUniforms, { direction, haze }: FrontView, zenith:
             // Behind it, low down, the light comes grey and green through the rain.
             const far = smoothstep(1.6, 9, past.add(torn.mul(2.5)));
             const cloud = mix(mix(dark, pale, lit), air.mul(vec3(0.7, 0.86, 0.76)), far);
-            shelf.assign(vec4(cloud, smoothstep(0, 0.22, inside)));
+            // Lightning goes about in its belly, lighting the tiers round it, and falls through the rain beneath.
+            const lightUp = pow(towardStrike(shared, direction), 16).mul(lit.add(0.3)).mul(shared.u_weatherFlash.w);
+            const struck = lightningColor.mul(lightUp.mul(0.7).add(bolt.mul(far).mul(0.6)));
+            shelf.assign(vec4(cloud.add(struck), smoothstep(0, 0.22, inside)));
         });
     });
     return shelf;
@@ -126,12 +137,12 @@ const shelfOf = (shared: SharedUniforms, { direction, haze }: FrontView, zenith:
 
 /**
  * TSL: the `sky` along `direction` with the front of the next weather (`u_front`) before it, `haze` the air it is seen
- * against and `zenith` the sky's own colour overhead. With no front it costs one comparison.
+ * against, `zenith` the sky's own colour overhead and `bolt` how bright a bolt of lightning is there. With no front it costs one comparison.
  */
 export const frontOver = (
     shared: SharedUniforms,
     direction: Node<'vec3'>,
-    { haze, zenith }: { haze: Node<'vec3'>; zenith: Node<'vec3'> },
+    { haze, zenith, bolt }: FrontSky,
     sky: Node<'vec3'>,
 ): Node<'vec3'> => {
     const { u_front, u_frontLook } = shared;
@@ -143,7 +154,7 @@ export const frontOver = (
         const view = { direction, aside, facing, haze };
         const front = vec4(0).toVar();
         If(u_frontLook.w.greaterThan(0.5), () => {
-            front.assign(shelfOf(shared, view, zenith));
+            front.assign(shelfOf(shared, view, { zenith, bolt }));
         }).Else(() => {
             front.assign(wallOf(shared, view));
         });

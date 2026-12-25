@@ -552,6 +552,8 @@ export const weatherConfig = {
          * the first gust of the storm strikes and how much harder than the storm itself.
          */
         hush: { falls: [0.2, 0.36], leaves: 0.12, strikes: [0.53, 0.64], hardest: 1.35 },
+        /** Lightning goes before a storm: from when to when in the turn it draws near, and how far off it is at first, in metres. */
+        lightning: { nears: [0.12, 0.8], from: [4500, 8000] },
     },
     /**
      * How thick the haze of a spell lies against its weather's own, at the least and the most: one fog hangs as a pale

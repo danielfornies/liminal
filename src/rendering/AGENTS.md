@@ -519,7 +519,8 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
 - the front of a dust storm or a blizzard (`weather/fronts.ts`) is a wall drawn in the sky alone, before anything of the
   storm is in the air: a few reads of the sky's noise a pixel while it stands, and one comparison otherwise. The front of a
   storm is a shelf of cloud instead (`shelfOf`), a lid whose torn edge slides from the horizon to overhead, paler and
-  greener the deeper one looks in under it;
+  greener the deeper one looks in under it. The storm's lightning falls only on that side while it comes (`aside` in
+  `weather/Lightning.ts`), and lights the shelf from within;
 - the rain, snow and sand fall by the wall of haze the eye is in (`squallAt`), in what is seen and in what is heard. Heavy
   haze takes the sky's colour in front of what is far (`meltsFrom`), or things stand blue against a sky of sand;
 - **storm clouds** tower over the horizon where the weather has `thunderheads` (`weather/Thunderheads.ts`):

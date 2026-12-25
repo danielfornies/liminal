@@ -176,6 +176,10 @@ describe('fronts', () => {
         expect(hushed).toBeGreaterThan(0);
         expect(strikes).toBeGreaterThan(hushed + 5);
         expect(coming[strikes]?.traits.rain).toBeLessThan(0.3);
+        // The storm mutters far off in the hush, and comes nearer.
+        expect(coming[hushed]?.traits.strikesPerMinute).toBeGreaterThan(0.5);
+        expect(coming[hushed]?.traits.strikeMeters[0]).toBeGreaterThan(2000);
+        expect(coming.at(-1)?.traits.strikeMeters[0]).toBeLessThan(600);
         // No gust comes at a stroke.
         for (const [second, { traits }] of coming.entries()) {
             const next = coming[second + 1]?.traits.wind ?? traits.wind;

@@ -82,6 +82,19 @@ const underShelf = (from: number, to: number, turned: number): { wind: number; h
     return { wind: lerp(from * lerp(1, leaves, hush), to * lerp(hardest, 1, spent), struck), hush };
 };
 
+/** The lightning of the storm `to` as it draws near, `turned` of the way into it: far off and seldom, then overhead. */
+const lightningAhead = (
+    to: WeatherTraits,
+    turned: number,
+): Pick<WeatherTraits, 'strikesPerMinute' | 'strikeMeters'> => {
+    const { nears, from } = weatherConfig.fronts.lightning;
+    const near = smoothstep(nears[0], nears[1], turned);
+    return {
+        strikesPerMinute: to.strikesPerMinute * Math.sqrt(near),
+        strikeMeters: [lerp(from[0], to.strikeMeters[0], near), lerp(from[1], to.strikeMeters[1], near)],
+    };
+};
+
 /**
  * The weather over the player as they walk. A spell of one weather holds for a few minutes, then turns
  * slowly into another the place can have, more quickly in a restless mood. Under a roof the weather of the
@@ -139,6 +152,7 @@ export class WeatherSpells {
         const isShelf = isFront && fronts.kinds[this.to.state] === 'shelf';
         const { wind, hush } = isShelf ? underShelf(from.wind, to.wind, this.turned) : { wind: traits.wind, hush: 0 };
         traits.wind = wind;
+        if (isShelf) Object.assign(traits, lightningAhead(to, this.turned));
         return {
             state: t < 0.5 ? this.from.state : this.to.state,
             traits,
