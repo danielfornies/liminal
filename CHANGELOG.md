@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, later still
+
+Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.
+
+- Dreams that begin over the clouds begin over the clouds again. The hall outside your door had been leading to a wall.
+- If one of yours ended before it started, it will start from your bed. There was nothing past the hall to lose.
+- You will have to go the long way round now. Everyone does.
+
 ## 25 December 2026, very late
 
 You are nearly home. It is the door at the end of the hall.

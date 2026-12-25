@@ -11,6 +11,30 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), awake: 'yes' }).awake).toBeUndefined();
     });
 
+    test('begins a dream again whose exit was laid in the hallway out of the home, and no other', () => {
+        const steps = [{ zone: 'skyway' as const }];
+        const shutIn = {
+            ...emptySave(),
+            steps,
+            journey: 15 as const,
+            exit: { x: -1, z: -2 },
+            player: { position: [-8, 1.7, -24] as [number, number, number], yaw: 0 },
+            discovered: ['-1,-2'],
+            playSeconds: 90,
+        };
+        const again = parseSave(JSON.parse(JSON.stringify(shutIn)));
+        expect(again).toMatchObject({ chunks: {}, edges: {}, steps, playSeconds: 90 });
+        for (const key of ['exit', 'journey', 'player', 'discovered'] as const) expect(again[key]).toBeUndefined();
+
+        for (const kept of [
+            { ...shutIn, exit: { x: -14, z: -29 } },
+            { ...shutIn, exitFrom: { x: -1, z: -5 } },
+            { ...shutIn, journey: 7 as const },
+            { ...shutIn, escaped: { seconds: 60, places: 1 } },
+        ])
+            expect(parseSave(JSON.parse(JSON.stringify(kept))).exit).toEqual(kept.exit);
+    });
+
     test('keeps whether the player has gone out through the front door', () => {
         const save = { ...emptySave(), escaped: { seconds: 60, places: 4 }, awake: true, wentOut: true as const };
         expect(parseSave(JSON.parse(JSON.stringify(save))).wentOut).toBe(true);
