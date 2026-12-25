@@ -58,6 +58,7 @@ import {
 } from '../design/journey';
 import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
+import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
@@ -3254,8 +3255,8 @@ export class WorldLayout {
                 quarterEdgeOdds(a, zones[a].edges, sameWing(this.seed, ...chunks))
             );
 
-        const override = edgeOverrides[zonePairKey(a, b)];
-        if (override) return override;
+        const designed = waysBetween(a, b, this.journeyEdition) ?? edgeOverrides[zonePairKey(a, b)];
+        if (designed) return designed;
 
         const enclosures = enclosuresOf(a, b);
         if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];

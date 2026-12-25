@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, in one side and out the other
+
+This applies to dreams you have not started yet. The old ones stay how you left them.
+
+- The night streets now have buildings between them: car parks, arcades, shops, clubs, a hotel. You go in from one street and come out on another. The street does not mention it.
+- The megastructure has holes in it, and there is weather in them. There are also people's streets, without the people.
+- In the neon rain, some of the blocks have an inside. It is larger than the block.
+- Churches have been put back in their graveyards. A few graveyards have been put in the churches.
+- The canyons have caves through them now, and somebody has left a sauna on in the snow.
+
 ## 26 December 2026, three kinds of square
 
 - Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.

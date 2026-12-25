@@ -299,10 +299,12 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
     const { wing, follow = 0, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
     // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
-    // glasshouse shares the shelves of the garden it stands in instead.
-    const precincts = shelvesOf ? undefined : precinctsHolding(zone, journeyEditionOf(seed));
-    const block = precincts && standsInBlock(seed, coordinates, zone, precincts);
-    if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
+    // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
+    for (const precincts of shelvesOf ? [] : precinctsHolding(zone, journeyEditionOf(seed))) {
+        const block = standsInBlock(seed, coordinates, zone, precincts);
+        if (block && precincts.onItsHost) return proceduralElevation(seed, block, districtOf(seed, block).zone);
+        if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
+    }
 
     if (wing) {
         const { point: middle } = voronoiCell(

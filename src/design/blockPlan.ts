@@ -58,6 +58,20 @@ export const blockPlaceAt = (seed: number, chunk: ChunkCoordinates): BlockPlace 
     return roll < laneShare ? 'lanes' : 'stacked';
 };
 
+/** The patch of lanes or stacked streets a chunk lies in, if it is one of the `share` built over and no plaza cuts into it. */
+export const patchBesidePlazas = (
+    seed: number,
+    { x, z }: ChunkCoordinates,
+    share: number,
+): ChunkCoordinates | undefined => {
+    const { patch } = blockPlanConfig;
+    const first = { x: Math.floor(x / patch) * patch, z: Math.floor(z / patch) * patch };
+    if (hashUnit(seed, 'builtPatch', first.x, first.z) >= share) return undefined;
+
+    const isCut = [0, 1].some((dx) => [0, 1].some((dz) => plazaAt(seed, { x: first.x + dx, z: first.z + dz })));
+    return isCut ? undefined : first;
+};
+
 /** The odds of an edge between two chunks of `zone` as its blocks lie, or undefined in any other zone. */
 export const blockEdgeOdds = (
     seed: number,

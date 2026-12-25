@@ -27,6 +27,7 @@ the save, physics, doors and unease.
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
+| `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
@@ -190,6 +191,15 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
   `elevation.ts`), so most ways between them are level.
+- **Places that stand in one another.** From the sixteenth edition, more districts are one place with a roofed part and an
+  open one (`precincts.ts`), so a walk goes in and out of both many times:
+  - **behind the night streets** stands a building to a block, a car park, an arcade, a shop, a club or a hotel, with a
+    street on all four sides (`cityGrid.ts`). It has the level of its street, a way in from one side and out on the other;
+  - **in the neon rain**, patches off the plazas hold halls of the megastructure, car parks, clubs and arcades, and
+    **in the megastructure**, courts lie open to the rain with streets at the bottom;
+  - clubs, arcades and car parks back on to the alleys, churches stand in graveyards and graveyards in the great church,
+    caves run through the walls of canyons, and here and there a bath house stands in the snow.
+  - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -846,7 +856,7 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
