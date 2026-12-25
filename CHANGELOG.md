@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, under the edge of it
+
+You will be able to see it coming. We thought that would help.
+
+- The lightning now walks ahead of the storm. It is still sunny where you are. That is not a promise.
+- The thunder is late. It is waiting until it is quiet enough to be heard.
+
 ## 25 December 2026, before the storm
 
 It has gone very quiet out there.
