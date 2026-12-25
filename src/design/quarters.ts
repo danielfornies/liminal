@@ -142,9 +142,9 @@ export const quarterConfig = {
             ['oneLight', 'piledBlocks', 'monolithField'],
         ],
         cathedral: [
-            ['nave', 'crossing', 'choir', 'chapels', 'greatSteps'],
-            ['cloister', 'chapterHouse', 'sacristy', 'crypt'],
-            ['ruinedNave', 'burntChapel', 'stoneForest'],
+            ['nave', 'crossing', 'choir', 'chapels', 'greatSteps', 'labyrinthFloor'],
+            ['cloister', 'chapterHouse', 'sacristy', 'crypt', 'labyrinthFloor'],
+            ['ruinedNave', 'burntChapel', 'stoneForest', 'drownedNave'],
             ['nativityHall', 'passionHall', 'glassChapel', 'stoneCrown'],
         ],
         hell: [

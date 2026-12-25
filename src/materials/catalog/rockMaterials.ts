@@ -209,9 +209,9 @@ export const rockMaterials = {
     /** Rails, bolts and a cart's body, brown with rust. */
     railIron: { ...plain('#4a3426', 0.8, 0.6) },
     /** A crystal that lights from within, cold and blue-white. */
-    crystalGlow: glow('#9ad8ff', 2.2),
+    crystalGlow: glow('#6cc2ff', 0.85),
     /** A crystal that lights from within, violet. */
-    crystalViolet: glow('#c39aff', 2),
+    crystalViolet: glow('#a36bff', 0.95),
     /** Quartz: clear, pale, throwing back what light there is. */
     crystalClear: { kind: 'glass', color: '#dfeaf2', opacity: 0.55 },
     /** Dried ochre and chalk for painted marks. */
@@ -230,6 +230,15 @@ export const rockMaterials = {
     caveWater: { kind: 'water', color: '#12232a', clarity: 0.6, sky: '#1d2b30' },
     /** Faint blue-green glow of something living on the rock. */
     glowMoss: glow('#6fffd0', 0.9),
+    /** A glow-worm on a cave's roof, blue as a star. */
+    glowWorm: glow('#8fe6ff', 5),
+    /** A pool lit from under its water, where nothing should be alight. */
+    poolGlow: glow('#1f86c8', 0.9),
+    /** The coloured glass of the floodlights in a cave once shown to visitors. */
+    showRose: glow('#ff4f86', 5),
+    showJade: glow('#3dffa6', 4),
+    showAmber: glow('#ff9d3a', 5),
+    showBlue: glow('#3f78ff', 5),
     /** A miner's caged work lamp. */
     workLamp: glow('#ffd08a', 6),
     /** Dripstone: wet calcite ringed where it grew, stained amber and rose. */

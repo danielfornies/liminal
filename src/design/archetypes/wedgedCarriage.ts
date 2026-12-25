@@ -3,7 +3,8 @@ import { discKeepout, trailKeepouts } from '../../construction/elements/rock';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { cutSlot, openCourt, pointsOf, sunInto } from './canyon';
+import { cutSlot, openCourt, sunInto } from './canyon';
+import { pointsOf } from './recipes';
 
 /** The carriage in its own frame, along x: half its length and width, and its height from floor to roof. */
 const carriage = { half: 9.4, wide: 1.45, tall: 2.7 };

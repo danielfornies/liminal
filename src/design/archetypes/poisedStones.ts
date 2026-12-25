@@ -5,7 +5,8 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { courtPoints, cutSlot, openCourt, pointsOf, sunInto } from './canyon';
+import { courtPoints, cutSlot, openCourt, sunInto } from './canyon';
+import { pointsOf } from './recipes';
 
 /** A stone of the stack: how high its middle is, how far it hangs off the line of the others, and its size. */
 type Poised = { up: number; off: Vec2; radii: Vec3; material: MaterialKey };

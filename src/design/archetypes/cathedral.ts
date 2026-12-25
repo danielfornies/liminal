@@ -29,17 +29,19 @@ import {
     addWell,
 } from '../../construction/props/sacredProps';
 import { rectAround, rectOf, subtractRects } from '../../shared/rect';
-import { windowPaletteIds } from '../../shared/windowDesign';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { churchGlassOf } from '../churchGlass';
+import { wingRandom } from '../moods';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { cathedralGrownArchetypes } from './cathedralGrown';
+import { cathedralHallArchetypes } from './cathedralHalls';
 import { cathedralRuinArchetypes } from './cathedralRuins';
 import { alongSolidWalls, rankOf } from './grandKit';
 import { buildSpiralHall } from './levels';
 import { type AxisFrame, axisFrame, claimFreeSpot, preferredAxis } from './recipes';
-import { beamOf, windowGlasses } from './sacredKit';
+import { smallGlassOf } from './sacredKit';
 
 /** The end of `frame`'s axis, `1` or `-1`, that has a solid wall: `prefer` if it does, else the other. */
 const solidEnd = (context: ChunkContext, frame: AxisFrame, prefer: 1 | -1): 1 | -1 | undefined => {
@@ -67,7 +69,8 @@ const raiseFloor = (context: ChunkContext, rect: Rect, height: number): void => 
 /**
  * A nave: a tall aisled hall between two arcades of clustered piers, their arches springing under walls
  * of coloured lancets, ribs flung across the vault from pier to pier. Down the middle runs the aisle between
- * rows of pews all facing one way, with grave slabs in the floor, a font and, now and then, a pulpit. Light
+ * rows of pews all facing one way, with a pulpit before them now and then, or over a floor cleared of all of it for a whole
+ * stretch of the church; grave slabs lie in the floor and a font stands at the way in. Light
  * comes down in coloured shafts and from crowns of candles hung low.
  */
 const nave: Archetype = {
@@ -80,8 +83,9 @@ const nave: Archetype = {
         const middle = size / 2;
         const half = random.pick([3, 3.4]);
         const toward = random.chance(0.5) ? 1 : -1;
+        const furnished = wingRandom(context.info, 'pews').chance(0.65);
         const stone = context.info.zone.materials.wallLower;
-        const glass = random.pick(windowGlasses);
+        const { glass } = smallGlassOf[churchGlassOf(context.info).n];
         for (const side of [-1, 1])
             addPointedArcade(context, frame.point(2, middle + side * half), frame.point(14, middle + side * half), {
                 bays: 3,
@@ -98,19 +102,19 @@ const nave: Archetype = {
             });
         const font = frame.point(toward === 1 ? 1.6 : size - 1.6, middle);
         if (context.placement.claim(rectAround(font, 0.9))) addFont(context, { position: font, turns: 0 });
-        if (random.chance(0.5)) {
-            const spot = frame.point(4, middle - half + 1.1);
+        if (furnished && random.chance(0.5)) {
+            const spot = frame.point(toward === 1 ? size - 2.3 : 2.3, middle - half + 1.4);
             if (context.placement.claim(rectAround(spot, 0.95)))
                 addPulpit(context, { position: spot, turns: frame.facingAcross(1) });
         }
-        const length = half - 1.5;
-        for (let row = 0, along = 4.2; along < size - 3.6; row++, along += 1.15) {
+        const length = half - 1.75;
+        for (let row = 0, along = 4.2; furnished && along < size - 3.6; row++, along += 1.15) {
             if (row % 4 === 3) continue;
 
             for (const side of [-1, 1]) {
                 const across = middle + side * (0.7 + length / 2);
-                const footprint = frame.rect([along - 0.5, along + 0.5], [across - length / 2, across + length / 2]);
-                if (context.placement.claim(footprint))
+                const footprint = frame.rect([along - 0.36, along + 0.46], [across - length / 2, across + length / 2]);
+                if (context.placement.claim(footprint, { borderMargin: 0 }))
                     addNavePew(
                         context,
                         { position: frame.point(along, across), turns: frame.facingAlong(toward) },
@@ -154,11 +158,12 @@ const crossing: Archetype = {
                 addClusteredPier(context, pier, { height: top, radius: 0.9, material: stone });
             addArchRib(context, [pier, piers[(index + 1) % 4]], top - 0.6, { material: stone, width: 0.46 });
         }
-        const glass = random.shuffle([...windowGlasses]).slice(0, 2);
+        const { n, s } = churchGlassOf(context.info);
+        const small = [smallGlassOf[n], smallGlassOf[s]];
         addLantern(context, rectAround([middle, middle], 2.1), {
             rise: 7,
-            glass,
-            beam: beamOf[glass[0]],
+            glass: small.map(({ glass }) => glass),
+            beam: small[0].beam,
             stone,
             light: 70,
         });
@@ -314,7 +319,8 @@ const chapterHouse: Archetype = {
             for (let step = 0; step + 1 < points.length; step++)
                 mesh.tube(stone, points[step], points[step + 1], toCorner ? 0.16 : 0.1, 6);
         }
-        const palettes = random.shuffle([...windowPaletteIds]);
+        const { n, e, s, w } = churchGlassOf(context.info);
+        const palettes = [e, e, s, s, w, w, n, n];
         mesh.disc('ledger', centre, [1.4, 4.2], 0.012);
         mesh.disc('gothicSoot', centre, [3.9, 4.2], 0.015);
         for (let face = 0; face < 8; face++) {
@@ -330,7 +336,7 @@ const chapterHouse: Archetype = {
                 addStainedWindow(
                     context,
                     { style: 'tracery', width: 4.5, height: 10.5, lights: 4 },
-                    { palette: palettes[face % palettes.length], stone, sill: 2.6, reach: 10.5 },
+                    { palette: palettes[face], stone, sill: 2.6, reach: 10.5 },
                 ),
             );
             context.withFrame(
@@ -477,4 +483,5 @@ export const cathedralArchetypes = {
     bellTower,
     ...cathedralRuinArchetypes,
     ...cathedralGrownArchetypes,
+    ...cathedralHallArchetypes,
 } satisfies Record<string, Archetype>;

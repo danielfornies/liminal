@@ -288,6 +288,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     cloister: ['cemetery', 'palace', 'meadow', 'amberHalls'],
     ruinedNave: ['cemetery', 'forest', 'meadow', 'sea'],
     burntChapel: ['catacombs', 'hell', 'cemetery'],
+    drownedNave: ['sea', 'poolrooms', 'nightPools', 'sewer'],
     glassChapel: ['celestial', 'palace', 'gallery'],
     stoneForest: ['celestial', 'forest'],
     chapels: ['palace'],

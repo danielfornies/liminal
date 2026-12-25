@@ -109,13 +109,17 @@ export const windowOpenings = ({
  * The glass of the great windows, as sRGB: four colours from the sill to the head, and two that turn up among
  * them. `ember` is old gold with a little blue in it, `jewel` burns amber at the foot and cools to blue,
  * `sunset` runs from crimson up to yellow as the west windows of the Sagrada Família do, and `tide` from deep
- * blue up to green as its east windows do.
+ * blue up to green as its east windows do. `pearl` is grey and clear glass with hardly a colour in it, `night` a dark
+ * blue with stars let into it, and `verdant` the green of leaves with the sun behind them.
  */
 export const windowPalettes = {
     ember: { stops: ['#ff9a24', '#ffc25a', '#ffb23c', '#f0801e'], accents: ['#3f8fd8', '#d63a14'] },
     jewel: { stops: ['#ffa412', '#ff6a14', '#d02a9a', '#1a86e8'], accents: ['#e81e50', '#2448ff'] },
     sunset: { stops: ['#e01432', '#ff4a10', '#ff9a14', '#ffd84a'], accents: ['#c0127e', '#1f6ae8'] },
     tide: { stops: ['#1238d8', '#0c86d0', '#18b48a', '#b8e05a'], accents: ['#5a28e0', '#e8f4b0'] },
+    pearl: { stops: ['#c9d3da', '#eee9dc', '#d3dee6', '#ffffff'], accents: ['#d8bd74', '#8fb2cc'] },
+    night: { stops: ['#1a2a96', '#1c36c4', '#2a4ae6', '#1a2488'], accents: ['#fff6dc', '#6a3cf0'] },
+    verdant: { stops: ['#1c7a34', '#46a82c', '#a2d63a', '#eef08a'], accents: ['#f4f8d8', '#ee7a9e'] },
 } as const satisfies Record<
     string,
     { stops: readonly [string, string, string, string]; accents: readonly [string, string] }
@@ -130,6 +134,9 @@ export const windowFill = {
     jewel: 0xff8a5a,
     sunset: 0xff7a3a,
     tide: 0x4aa8d8,
+    pearl: 0xdfe4e6,
+    night: 0x5a70f0,
+    verdant: 0xa4d46a,
 } as const satisfies Record<WindowPalette, number>;
 
 /**

@@ -45,7 +45,16 @@ import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
-import { type AxisFrame, askew, axisFrameTowards, layTrails, randomTurns, spotsApart, type Trail } from './recipes';
+import {
+    type AxisFrame,
+    askew,
+    axisFrameTowards,
+    layTrails,
+    pointsOf,
+    randomTurns,
+    spotsApart,
+    type Trail,
+} from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
 const companion: Partial<Record<MaterialKey, MaterialKey>> = {
@@ -354,9 +363,6 @@ const wedgeChockstone = (context: ChunkContext, trails: readonly Trail[], hub: V
         return;
     }
 };
-
-/** Every point along the trails, for the sun to light. */
-export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
 
 /** Points over a court of sand `radius` across round `hub`, a metre and a half apart. */
 export const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
