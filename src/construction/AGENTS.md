@@ -614,7 +614,8 @@ coaster's track on its timber bents.
   and `addFallenMasonry` strews what fell. A room claims floor bay by bay, so a trail through it becomes a
   breach.
 - The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, loculi banks and arcosolia in relief,
-  sarcophagi, ossuary arches and chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
+  sarcophagi, ossuary arches and chandeliers), `props/buriedProps.ts` (vault lamps, stalls, the robed dead who stand
+  in them) and `props/recumbent.ts` (the stone sleepers on tomb lids), and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
   lych-gate, mausoleums, pews). A catacomb burns at most 11 candles a chunk (`candleBurns`, in
   `design/archetypes/catacombKit.ts`), so its fire lights stay inside the budget.
 - An open grave and a family vault's pit are floor holes: a full-height collider closes each, so the pit floor

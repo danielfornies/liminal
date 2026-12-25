@@ -12,6 +12,7 @@ import { addStainedWindow } from '../../construction/elements/stainedWindow';
 import { addSkylight } from '../../construction/elements/structure';
 import { addCrossVaults } from '../../construction/elements/vaults';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
+import { reposes } from '../../construction/props/recumbent';
 import {
     addAltar,
     addBellFrame,
@@ -445,7 +446,14 @@ const crypt: Archetype = {
         for (const pier of piers)
             if (context.placement.claim(rectAround(pier, 0.7)))
                 addClusteredPier(context, pier, { height: 2.7, radius: 0.46, material: materials.wallLower });
-        rankOf(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
+        const repose = wingRandom(context.info, 'repose').pick(reposes);
+        rankOf(
+            context,
+            random.integer(2, 3),
+            [0.65, 1.2],
+            (placement) => addEffigyTomb(context, placement, repose),
+            0.9,
+        );
         rankOf(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
         rankOf(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
         for (let slab = random.integer(3, 6); slab > 0; slab--)
