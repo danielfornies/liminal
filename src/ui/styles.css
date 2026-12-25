@@ -621,15 +621,8 @@ img {
 }
 
 /* Waking for real, in the bedroom: a little more light comes through. */
+/* The morning that filled the view settles slowly into the last card. */
 .end-screen {
-    background:
-        radial-gradient(ellipse 120% 90% at 55% 42%, rgba(40, 32, 24, 0.05), rgba(8, 7, 6, 0.78) 82%),
-        rgba(20, 17, 14, 0.2);
-    backdrop-filter: blur(6px) saturate(0.6) sepia(0.32) brightness(0.92);
-}
-
-/* Gone out for good: the morning that filled the view settles slowly into the last card. */
-.end-screen.out {
     background: radial-gradient(ellipse 120% 90% at 55% 42%, #4a3e32, #14110d 82%);
     backdrop-filter: none;
     animation: settle 3s ease-out both;
@@ -1123,7 +1116,7 @@ img {
 
 /* Out through the front door: the morning rises to fill the view, and stays. */
 .whiteout.day {
-    animation: day-rises 1.8s ease-in forwards;
+    animation: day-rises var(--rises) ease-in forwards;
 }
 
 @keyframes day-rises {

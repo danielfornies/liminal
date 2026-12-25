@@ -366,8 +366,8 @@ export const addEdgeDoors = (context: ChunkContext, heights: Record<Side, EdgeHe
     for (const side of sides) addEdgeDoor(context, side, heights[side]);
 };
 
-/** What a false door opens onto: bricks laid in its frame, a painted sky, or a flat black nothing. */
-export type FalseDoorBehind = 'brick' | 'sky' | 'dark';
+/** What a false door opens onto: bricks laid in its frame, a painted sky, the light of a morning too bright to see into, or a flat black nothing. */
+export type FalseDoorBehind = 'brick' | 'sky' | 'morning' | 'dark';
 
 /** The casing and architraves round a door standing proud of the wall face at `side` by `proudBy`. */
 const addFalseCasing = (context: ChunkContext, side: Side, [a0, a1]: Vec2, height: number, proudBy: number) => {
@@ -389,7 +389,12 @@ const addFalseCasing = (context: ChunkContext, side: Side, [a0, a1]: Vec2, heigh
     mesh.box('doorFrame', point(a0 - outer, height + outer, 0), point(a1 + outer, height + outer + 0.03, 0.045));
 };
 
-const falseFills: Record<FalseDoorBehind, MaterialKey> = { brick: 'brickRed', sky: 'paintedSky', dark: 'screen' };
+const falseFills: Record<FalseDoorBehind, MaterialKey> = {
+    brick: 'brickRed',
+    sky: 'paintedSky',
+    morning: 'morningLight',
+    dark: 'screen',
+};
 
 /** What fills the frame behind the leaf, flat on the wall. */
 const addFalseFill = (context: ChunkContext, side: Side, [a0, a1]: Vec2, height: number, behind: FalseDoorBehind) => {
@@ -409,8 +414,10 @@ const addFalseFill = (context: ChunkContext, side: Side, [a0, a1]: Vec2, height:
 };
 
 /** How a false door is made, and how it stands: `elevation` metres up the wall, `inset` metres out from it. */
-type FalseDoorOptions = Pick<Door, 'style' | 'paint' | 'leadsOut' | 'sealed'> & {
+type FalseDoorOptions = Pick<Door, 'style' | 'paint' | 'sealed'> & {
     behind: FalseDoorBehind;
+    /** Which end of its doorway it is hinged at, along the wall: the start, unless told otherwise. */
+    hingeAtStart?: boolean;
     width?: number;
     height?: number;
     elevation?: number;
@@ -423,13 +430,18 @@ type FalseDoorOptions = Pick<Door, 'style' | 'paint' | 'leadsOut' | 'sealed'> & 
  * clear the floor its leaf sweeps.
  */
 export const addFalseDoor = (context: ChunkContext, side: Side, along: number, options: FalseDoorOptions): void => {
-    const { style, paint, sealed, leadsOut, width = 0.92, height = 2.1, elevation = 0, inset: out = 0 } = options;
+    const { style, paint, sealed, hingeAtStart = true, width = 0.92, height = 2.1, elevation = 0 } = options;
+    const { inset: out = 0 } = options;
     const thickness = thicknesses[style];
     const span: Vec2 = [along - width / 2, along + width / 2];
     const proudBy = thickness + 0.03;
     const normal = toPlan(wallFaceNormal(side));
-    const closed = along2(side);
     const inset = thickness + 0.006;
+    /** From the hinge towards the latch, along the wall. */
+    const inward = hingeAtStart ? 1 : -1;
+    const hinged = hingeAtStart ? span[0] : span[1];
+    const [alongX, alongZ] = along2(side);
+    const closed: Vec2 = [alongX * inward, alongZ * inward];
     // The stop on the hinge side, behind the leaf, so the fill never shows through the gap there.
     const behindLeaf = proudBy - 0.012 - thickness - 0.003;
     const { mesh } = context;
@@ -438,8 +450,8 @@ export const addFalseDoor = (context: ChunkContext, side: Side, along: number, o
         addFalseFill(context, side, span, height, options.behind);
         mesh.box(
             'doorFrame',
-            wallFacePoint(side, span[0], 0, 0),
-            wallFacePoint(side, span[0] + inset + 0.02, height, behindLeaf),
+            wallFacePoint(side, hinged, 0, 0),
+            wallFacePoint(side, hinged + (inset + 0.02) * inward, height, behindLeaf),
         );
     };
     if (elevation || out) mesh.withFrame({ position: [normal[0] * out, normal[1] * out], turns: 0 }, draw, elevation);
@@ -452,7 +464,7 @@ export const addFalseDoor = (context: ChunkContext, side: Side, along: number, o
         motion: 'swing',
         leaves: [
             {
-                hinge: toPlan(wallFacePoint(side, span[0] + inset, 0, out + proudBy - 0.012)),
+                hinge: toPlan(wallFacePoint(side, hinged + inset * inward, 0, out + proudBy - 0.012)),
                 closed,
                 width: width - inset - doorLayout.latchGap,
                 swing: swingToward(closed, normal),
@@ -469,7 +481,6 @@ export const addFalseDoor = (context: ChunkContext, side: Side, along: number, o
         initial: 0,
         ...(paint ? { paint } : {}),
         ...(sealed ? { sealed } : {}),
-        ...(leadsOut ? { leadsOut } : {}),
     });
 };
 
@@ -481,7 +492,7 @@ export const addLockedDoor = (
     context: ChunkContext,
     side: Side,
     along: number,
-    options: Omit<FalseDoorOptions, 'behind' | 'sealed' | 'leadsOut'>,
+    options: Omit<FalseDoorOptions, 'behind' | 'sealed'>,
 ): void => {
     const { width = 0.92, height = 2.1, elevation = 0, inset = 0 } = options;
     const reach = width / 2 + 0.15;

@@ -19,6 +19,7 @@ import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/
 import type { EmitterKind, SoundEmitter } from '../types/samples';
 import type { GlassPlace } from '../types/statue';
 import {
+    type Bed,
     type Collider,
     type ColliderSpan,
     type FloorRegion,
@@ -371,7 +372,7 @@ export class ChunkContext {
     /** Bands to run round the room once its corners are up (see `elements/wallWorks.ts`). */
     readonly wallBands: WallBand[] = [];
     private spawn?: Spawn;
-    private exit?: ExitPortal;
+    private exit?: ChunkContents['exit'];
     private toShore?: ExitPortal;
     private inGlass?: GlassPlace;
     private raisedCeiling?: number;
@@ -1569,13 +1570,13 @@ export class ChunkContext {
     }
 
     /** Where a game starts in this room, standing; first waking in `bed`, when given. See {@link Spawn}. */
-    setSpawn(position: Vec2, yaw: number, home?: Pick<Spawn, 'bed' | 'homecoming'>): void {
-        this.spawn = { position, yaw, ...home };
+    setSpawn(position: Vec2, yaw: number, bed?: Bed): void {
+        this.spawn = { position, yaw, ...(bed ? { bed } : {}) };
     }
 
-    /** Marks the way out of the world: reaching within `radius` of `position` ends the game (see {@link ExitPortal}). */
-    setExit(position: Vec2, radius: number, through: Vec2): void {
-        this.exit = { position, radius, through };
+    /** Marks the way out of the dream, walked into `from` the dark or the light (see {@link ChunkContents}). */
+    setExit(exit: NonNullable<ChunkContents['exit']>): void {
+        this.exit = exit;
     }
 
     /** Marks a doorway at `position` in the current frame, facing its z, that comes out on another shore. */
@@ -1654,12 +1655,8 @@ export class ChunkContext {
                     ],
                     facing: this.spawn.bed.facing,
                 },
-                homecoming: this.spawn.homecoming && {
-                    position: [this.spawn.homecoming.position[0] + ox, this.spawn.homecoming.position[1] + oz],
-                    yaw: this.spawn.homecoming.yaw,
-                },
             },
-            exit: this.exit && offsetPortal(this.exit, origin),
+            exit: this.exit && { ...offsetPortal(this.exit, origin), from: this.exit.from },
             ...(this.toShore ? { toShore: offsetPortal(this.toShore, origin) } : {}),
             ...(this.inGlass ? { inGlass: liftGlass(this.inGlass, origin, elevation) } : {}),
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),

@@ -4,7 +4,6 @@ import { type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
 import { dreamerPresets } from './design/dreamer';
-import { homecomings } from './design/dreamerStatue';
 import { parseSteps } from './design/dreamSteps';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
@@ -17,7 +16,7 @@ import { moods } from './types/moods';
 import { weatherStates } from './types/weather';
 import { turnings, type ZoneId, zoneIds } from './types/world';
 import { statueTrialOf } from './world/DreamerStatue';
-import { lastPlayedWorld } from './world/worldSave';
+import { homeMoments, lastPlayedWorld } from './world/worldSave';
 
 /**
  * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots, standing on the ground
@@ -99,7 +98,7 @@ export const openGame = (): void => {
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',
             statue,
-            home: typedKeys(homecomings).find((id) => id === parameters.get('home')),
+            home: homeMoments.find((moment) => moment === parameters.get('home')),
             unease:
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
