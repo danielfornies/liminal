@@ -73,6 +73,11 @@ const skyGlass = (color: string, opacity: number) =>
         footstep: 'tile',
     }) satisfies MaterialSpec;
 
+const heavenWhite = {
+    ...plain('#e8e5e0', 0.2),
+    clearcoat: { amount: 0.8, roughness: 0.08 },
+} satisfies MaterialSpec;
+
 /**
  * Heaven: hills of flowering grass and pale paths, glossy white walls standing in them, ways of white stone
  * and of glass high over the hills, and a rainbow over it all.
@@ -82,7 +87,9 @@ export const heavenMaterials = {
     heavenLawnFringe: fringe(lawn, lawnSurface, 9607),
     heavenPath: { kind: 'standard', ...textures.heavenPath, footstep: 'gravel' },
     /** Smooth white render glazed like porcelain, as the walls that stand in the flowers. */
-    heavenWhite: { ...plain('#e8e5e0', 0.2), clearcoat: { amount: 0.8, roughness: 0.08 } },
+    heavenWhite,
+    /** The same white on the outside of the player's home, where it hangs over the clouds. */
+    aloftWhite: { ...heavenWhite, outside: true },
     skyPaving: {
         kind: 'standard',
         textures: textures.skyPaving,

@@ -22,6 +22,13 @@ const textures = {
     ),
 };
 
+const hellBasalt = {
+    kind: 'standard',
+    ...textures.basalt,
+    patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
+    normalScale: 1.7,
+} satisfies MaterialSpec;
+
 const hellAsh = {
     kind: 'standard',
     textures: recipe(ashSurface),
@@ -31,12 +38,9 @@ const hellAsh = {
 
 /** Hell's black basalt, its lava and its embers, and the iron and bone left lying about. */
 export const infernalMaterials = {
-    hellBasalt: {
-        kind: 'standard',
-        ...textures.basalt,
-        patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
-        normalScale: 1.7,
-    },
+    hellBasalt,
+    /** The same rock on the outside of the player's home, where it hangs over hell on earth. */
+    aloftBasalt: { ...hellBasalt, outside: true },
     hellBasaltRed: {
         kind: 'standard',
         ...textures.basaltRed,

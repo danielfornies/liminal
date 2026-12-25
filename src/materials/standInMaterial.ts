@@ -1,5 +1,6 @@
 import {
     attribute,
+    cameraPosition,
     dot,
     Fn,
     floor,
@@ -36,19 +37,21 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
  * the view ray like every other surface. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo`
- * is its colour from far off, and `a_light` the share of its place's fill that reaches it and whether the sun does.
+ * is its colour from far off, and `a_light` the share of its place's fill that reaches it, whether the sun does, and
+ * whether it is the outside of a building.
  */
 export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
     const environmentFill = uniform(standInLight.environmentFill);
     const albedo = attribute<'vec3'>('a_albedo', 'vec3');
-    const light = attribute<'vec2'>('a_light', 'vec2');
+    const light = attribute<'vec3'>('a_light', 'vec3');
     const presence = attribute<'float'>('a_presence', 'float');
     const material = new MeshBasicNodeMaterial({ fog: false });
     // Inside an `Fn`, since the march through the haze needs a shader's statements to stand in.
     material.colorNode = Fn(() => {
         const normal = normalize(normalWorld).toVar();
-        // The air of the place this surface faces, as the surface material reads it.
-        const point = positionWorld.xz.add(normal.xz.mul(0.6)).toVar();
+        // The air of the place this surface faces, or the eye's for the outside of a building, as the surface material
+        // reads it.
+        const point = mix(positionWorld.xz.add(normal.xz.mul(0.6)), cameraPosition.xz, light.z).toVar();
         const sky = atmosphereLayer(shared, point, 0).toVar();
         const ground = atmosphereLayer(shared, point, 1).toVar();
         const sun = atmosphereLayer(shared, point, 2).rgb;

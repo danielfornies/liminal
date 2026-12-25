@@ -12,6 +12,7 @@ import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
 import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
+import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
@@ -582,4 +583,5 @@ export const buildShell = (context: ChunkContext): void => {
         })),
     );
     for (const side of sides) buildFacade(context, side, corners);
+    if (hangsInTheSky(context.info)) raiseSkyGallery(mesh, context.info);
 };
