@@ -253,6 +253,9 @@ const alikeOdds = (
 /** How many chunks off the floors around a room may still change what the rules make of it. */
 const planReach = 4;
 
+/** How many rooms a chunk lies from the bedroom, walking square to the grid. */
+const stepsFromBedroom = ({ x, z }: ChunkCoordinates): number => Math.abs(x) + Math.abs(z);
+
 /** The hallways of a world: the rooms they run through and where they cross each edge, by key. */
 type LaidHallways = {
     rooms: Map<string, { hallway: Hallway; step: number }>;
@@ -663,6 +666,7 @@ export class WorldLayout {
             const crossing = this.crossing(coordinates, neighbor);
             const isAloft = [coordinates, neighbor].some((chunk) => isSkyway(this.zoneOf(chunk)));
             const lane = this.laned && isAloft ? skyCrossing(this.seed, coordinates, neighbor) : undefined;
+            const opensInto = this.save.opensInto?.[key];
             return {
                 key,
                 shape: this.edge(key),
@@ -670,16 +674,57 @@ export class WorldLayout {
                 rise: this.elevation(neighbor) - elevation,
                 level: crossing ? crossing.level - elevation : 0,
                 ...(lane ? { crossing: lane } : {}),
+                ...(opensInto === undefined ? {} : { opensInto }),
             };
         });
     }
 
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
+        const isNew = !this.isBuilt(coordinates);
         this.commit(coordinates);
         this.keepWayIn(coordinates);
         const onward = this.onwardFrom(coordinates);
+        if (isNew) this.settleDoors(coordinates, onward);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /** How far along the walk a chunk lies, a dead end's rooms each further than the last from its door; undefined off it. */
+    private walkedTo(coordinates: ChunkCoordinates): number | undefined {
+        const plan = this.journey;
+        const place = plan && placeOf(plan, coordinates);
+        if (!place) return undefined;
+        // A dead end lies all at one point along the walk, its rooms listed from its door inwards.
+        if (place.deadEnd === undefined) return place.along;
+
+        const inwards = plan.deadEnds[place.deadEnd].chunks.findIndex(
+            (chunk) => chunkKey(chunk) === chunkKey(coordinates),
+        );
+        return place.along + (inwards + 1) / 1000;
+    }
+
+    /**
+     * Settles which way each door of a room built for the first time opens: with the walk, by the way on to the
+     * exit if it leaves through it, or else into the room further along. A door someone may have seen from a room
+     * already built beyond it stays as it hangs.
+     */
+    private settleDoors(coordinates: ChunkCoordinates, onward: Side | undefined): void {
+        const settled = (this.save.opensInto ??= {});
+        for (const side of sides) {
+            const key = edgeKey(coordinates, side);
+            const neighbor = neighborOf(coordinates, side);
+            if (key in settled || this.edge(key).kind !== 'door' || this.isBuilt(neighbor)) continue;
+
+            const [here, beyond] = [this.walkedTo(coordinates), this.walkedTo(neighbor)];
+            const isFurther =
+                here === undefined || beyond === undefined
+                    ? stepsFromBedroom(neighbor) > stepsFromBedroom(coordinates)
+                    : beyond > here;
+            const [first] = chunksOfEdge(key);
+            const isFirst = chunkKey(first) === chunkKey(coordinates);
+            settled[key] = (side === onward || isFurther) === isFirst ? 1 : 0;
+            this.dirty = true;
+        }
     }
 
     /**
@@ -690,17 +735,9 @@ export class WorldLayout {
         const record = this.save.chunks[chunkKey(coordinates)];
         if (!record?.turned || record.wayIn) return;
 
-        const plan = this.journey;
         const walked = (side: Side): number => {
             const neighbor = neighborOf(coordinates, side);
-            const place = plan && placeOf(plan, neighbor);
-            if (!place) return Math.abs(neighbor.x) + Math.abs(neighbor.z);
-            // A dead end lies all at one point along the walk, its rooms listed from its door inwards.
-            if (place.deadEnd === undefined) return place.along;
-            const inwards = plan.deadEnds[place.deadEnd].chunks.findIndex(
-                (chunk) => chunkKey(chunk) === chunkKey(neighbor),
-            );
-            return place.along + (inwards + 1) / 1000;
+            return this.walkedTo(neighbor) ?? stepsFromBedroom(neighbor);
         };
         const [wayIn] = sides
             .filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall')
@@ -861,9 +898,10 @@ export class WorldLayout {
             worldSeed: this.seed,
             stairSeat: stairSeatOf(record.archetype),
             sameInEveryWorld: archetype.sameInEveryWorld,
-            ...((record.archetype === 'house' || record.zone === 'realBedroom') && this.save.echo
+            ...((record.zone === 'house' || record.zone === 'realBedroom') && this.save.echo
                 ? { echo: this.save.echo }
                 : {}),
+            ...(record.archetype === 'house' && this.isBackAtNight ? { returned: true as const } : {}),
             ...this.hallwayInfo(coordinates),
             ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
@@ -1172,41 +1210,82 @@ export class WorldLayout {
         if (!edits[part].includes(key)) edits[part].push(key);
     }
 
+    /** Whether the bedroom the dream began in stands at the origin, and not what an old world held there before there was one. */
+    get hasHome(): boolean {
+        return this.chunk(bedroomConfig.chunk).archetype === 'bedroom';
+    }
+
+    /** Whether the player is home from the dream and has yet to sleep. */
+    private get isBackAtNight(): boolean {
+        return !!this.save.escaped && this.save.awake === false;
+    }
+
     /**
-     * Makes the home real, as found on coming home through the exit: the bedroom the real one, and beyond
-     * its door, in place of the dream, the rest of the house, walled off from the dream on every other side,
-     * with what the dream left in it (`echoOf`).
-     * Returns whether anything changed: not where it already is, nor where the origin holds something other
-     * than the bedroom, as in a world first played before there was one.
+     * Whether nothing stands at a chunk any more, not even far off: once the player is home, the dream is gone, and
+     * only the home is left.
+     */
+    isGone(coordinates: ChunkCoordinates): boolean {
+        if (!this.save.escaped || !this.hasHome) return false;
+
+        const isAt = ({ x, z }: ChunkCoordinates) => coordinates.x === x && coordinates.z === z;
+        return ![bedroomConfig.chunk, bedroomConfig.house].some(isAt);
+    }
+
+    /**
+     * Lays the home as the player comes back to it through the exit: the house still in the night they left it in,
+     * walled off from the dream on every side. Returns whether anything changed: not where it already is so, nor in a
+     * world without a home.
+     */
+    returnHome(): boolean {
+        if (!this.hasHome) return false;
+
+        const { chunk, house } = bedroomConfig;
+        const isLaid = this.save.awake === false && this.save.chunks[chunkKey(house)]?.archetype === 'house';
+        if (isLaid && this.chunk(house).zone === 'bedroom' && this.chunk(chunk).zone === 'bedroom') return false;
+
+        this.save.awake = false;
+        this.update(chunk, { zone: 'bedroom' });
+        this.layHouse({ zone: 'bedroom', archetype: 'house', variant: 0, elevation: 0 });
+        return true;
+    }
+
+    /**
+     * Makes the home real, as the player wakes in it: the bedroom by day, beyond its door the house, with what the dream
+     * left in it (`echoOf`). Returns whether anything changed: not where it already is so, nor in a world without a home.
      */
     wakeHome(): boolean {
-        const { chunk, door, house } = bedroomConfig;
-        const record = this.chunk(chunk);
-        if (record.archetype !== 'bedroom') return false;
+        if (!this.hasHome) return false;
 
-        let changed = false;
-        if (record.zone !== 'realBedroom') {
-            this.update(chunk, { zone: 'realBedroom' });
-            changed = true;
-        }
+        const { chunk, house } = bedroomConfig;
+        const isAwake = this.save.awake !== false && this.chunk(chunk).zone === 'realBedroom';
+        if (isAwake && this.chunk(house).zone === 'house') return false;
+
+        this.save.awake = true;
+        this.update(chunk, { zone: 'realBedroom' });
         if (this.chunk(house).zone !== 'house') {
-            const bedroomDoor = edgeKey(chunk, door.side);
-            this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
-            this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
+            this.layHouse({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
             const { dreamer = freshDreamer(), statue } = this.save;
             this.save.echo = {
                 ...echoOf(dreamer),
                 ...(statue && isEstranged(statue) ? estrangedEcho(statue) : {}),
             };
-            this.forgetGround();
-            for (const side of sides) {
-                const key = edgeKey(house, side);
-                if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
-            }
-            this.dirty = true;
-            changed = true;
         }
-        return changed;
+        this.dirty = true;
+        return true;
+    }
+
+    /** Lays the house as `record`, open to nothing but the bedroom. */
+    private layHouse(record: ChunkRecord): void {
+        const { chunk, door, house } = bedroomConfig;
+        const bedroomDoor = edgeKey(chunk, door.side);
+        this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
+        this.save.chunks[chunkKey(house)] = record;
+        this.forgetGround();
+        for (const side of sides) {
+            const key = edgeKey(house, side);
+            if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
+        }
+        this.dirty = true;
     }
 
     /**
@@ -1225,6 +1304,7 @@ export class WorldLayout {
         const before = surroundings();
         save.chunks = {};
         save.edges = {};
+        delete save.opensInto;
         delete save.edits;
         this.forgetGround();
         if (surroundings() !== before) delete save.player;
@@ -1238,7 +1318,10 @@ export class WorldLayout {
         const chunk = chunkKey(coordinates);
         const edges = sides.map((side) => edgeKey(coordinates, side));
         delete this.save.chunks[chunk];
-        for (const key of edges) delete this.save.edges[key];
+        for (const key of edges) {
+            delete this.save.edges[key];
+            delete this.save.opensInto?.[key];
+        }
         const { edits } = this.save;
         if (edits) {
             edits.chunks = edits.chunks.filter((key) => key !== chunk);

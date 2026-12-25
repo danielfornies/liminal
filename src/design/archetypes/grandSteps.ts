@@ -385,6 +385,7 @@ const steppedHall = (zone: SteppedZone, label: string, weight: number): Archetyp
     label,
     weight,
     takesStairs: false,
+    holdsOddities: false,
     build: buildSteppedHall(styles[zone]),
 });
 

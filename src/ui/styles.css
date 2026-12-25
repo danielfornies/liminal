@@ -198,18 +198,6 @@ img {
     color: var(--paper-dim);
 }
 
-/* Under a new world's seed, when it would take the place of a world walked: quiet, but there. */
-.title-screen .forgetting {
-    margin: 28px 0 0;
-    font: 16px / 1.6 var(--text);
-    letter-spacing: 0.02em;
-    color: var(--paper-faint);
-}
-
-.title-screen .forgetting[hidden] {
-    display: none;
-}
-
 .title-screen .world + .status {
     margin-top: 10px;
 }
@@ -526,7 +514,7 @@ img {
     letter-spacing: 0.02em;
 }
 
-.title-screen .gallery :is(.back, .close) {
+.title-screen .gallery :is(.back, .load, .close) {
     font: 17px / 1.6 var(--text);
     letter-spacing: 0.04em;
     color: var(--paper-dim);
@@ -575,6 +563,43 @@ img {
     color: var(--paper-faint);
 }
 
+/* What else can be done with a dream kept, quieter than the dream itself. */
+.title-screen .gallery .moves {
+    display: flex;
+    gap: 16px;
+    margin-top: 6px;
+}
+
+.title-screen .gallery .moves button {
+    font: 14px / 1.4 var(--text);
+    color: var(--paper-faint);
+}
+
+/* A question before a dream is lost for good. */
+.title-screen .gallery .question {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 28px;
+    margin: -12px 0 28px;
+    font: 17px / 1.6 var(--text);
+}
+
+.title-screen .gallery .question[hidden] {
+    display: none;
+}
+
+.title-screen .gallery .question p {
+    margin: 0;
+}
+
+.title-screen .gallery .question button {
+    font-size: 17px;
+    text-decoration: underline;
+    text-decoration-color: var(--paper-faint);
+    text-underline-offset: 0.3em;
+}
+
 .title-screen .controls {
     position: absolute;
     top: clamp(24px, 6vh, 60px);
@@ -621,15 +646,8 @@ img {
 }
 
 /* Waking for real, in the bedroom: a little more light comes through. */
+/* The morning that filled the view settles slowly into the last card. */
 .end-screen {
-    background:
-        radial-gradient(ellipse 120% 90% at 55% 42%, rgba(40, 32, 24, 0.05), rgba(8, 7, 6, 0.78) 82%),
-        rgba(20, 17, 14, 0.2);
-    backdrop-filter: blur(6px) saturate(0.6) sepia(0.32) brightness(0.92);
-}
-
-/* Gone out for good: the morning that filled the view settles slowly into the last card. */
-.end-screen.out {
     background: radial-gradient(ellipse 120% 90% at 55% 42%, #4a3e32, #14110d 82%);
     backdrop-filter: none;
     animation: settle 3s ease-out both;
@@ -688,10 +706,6 @@ img {
         margin-top: 38px;
     }
 
-    .title-screen .forgetting {
-        margin-top: 22px;
-    }
-
     .title-screen .buttons {
         gap: 8px;
         margin-top: 36px;
@@ -721,10 +735,6 @@ img {
 
     .title-screen .dream {
         margin-top: 22px;
-    }
-
-    .title-screen .forgetting {
-        margin-top: 16px;
     }
 
     .title-screen .buttons {
@@ -1123,7 +1133,7 @@ img {
 
 /* Out through the front door: the morning rises to fill the view, and stays. */
 .whiteout.day {
-    animation: day-rises 1.8s ease-in forwards;
+    animation: day-rises var(--rises) ease-in forwards;
 }
 
 @keyframes day-rises {

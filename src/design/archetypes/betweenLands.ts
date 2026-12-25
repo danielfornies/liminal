@@ -342,13 +342,7 @@ const scorchedHillside: Archetype = {
         for (const ash of burnt) context.placement.reserve(ash);
         for (let bed = 0; bed < 9; bed++) {
             const along = random.range(0.8, 9.5);
-            bloom(
-                context,
-                frame.point(along, random.range(1, 15)),
-                random.range(1.1, 2.4),
-                4.4 * (1 - along / 11),
-                random.chance(0.35) ? 'poppyTuft' : 'flowerTuft',
-            );
+            bloom(context, frame.point(along, random.range(1, 15)), random.range(1.1, 2.4), 4.4 * (1 - along / 11));
         }
         drawPaths(context, trails, hub);
     },

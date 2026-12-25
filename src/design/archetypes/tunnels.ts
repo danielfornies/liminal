@@ -169,7 +169,7 @@ const hangJetFans = (context: ChunkContext, { roofOver }: Tunnel, { spines }: Pl
 };
 
 export const tunnelArchetypes = {
-    brutalistTunnel: tunnel(
+    brutalistTunnel: tightTunnel(
         'brutalist',
         'Metro bore',
         {
@@ -235,7 +235,7 @@ export const tunnelArchetypes = {
         },
         1.8,
     ),
-    serviceTunnel: tunnel(
+    serviceTunnel: tightTunnel(
         'service',
         'Round service tunnel',
         {
@@ -280,7 +280,7 @@ export const tunnelArchetypes = {
         },
         2,
     ),
-    poolroomTunnel: tunnel('poolrooms', 'Round white tunnel', {
+    poolroomTunnel: tightTunnel('poolrooms', 'Round white tunnel', {
         shapes: [bored(1.2), bored(0.9), vaulted(1.5)],
         forms: { curve: 3, round: 1.5 },
         width: [3, 4.2],
@@ -309,7 +309,7 @@ export const tunnelArchetypes = {
         },
         1,
     ),
-    cathedralTunnel: tunnel('cathedral', 'Pointed passage', {
+    cathedralTunnel: tightTunnel('cathedral', 'Pointed passage', {
         shapes: [pointed(2.2, 1.7), pointed(2.6, 1.4)],
         forms: { curve: 1, angled: 2, round: 2 },
         width: [3, 4],

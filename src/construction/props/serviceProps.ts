@@ -428,7 +428,7 @@ export const addChangingCabin = (context: ChunkContext, placement: PropPlacement
             const hinge = random.pick([-1, 1] as const);
             const reach = half - 0.05;
             const doorway = doorwayOnFace([-reach, reach], [0.25, 1.75], depth - 0.04, hinge > 0);
-            addPropDoor(context, doorway, { style: 'plank', stands: swing }, () =>
+            addPropDoor(context, doorway, { style: 'plank', manner: 'stall', stands: swing }, () =>
                 mesh.orientedBox(partition, [0, 1, depth - 0.04], [reach * 2, 1.5, 0.025], [0, 0, 0]),
             );
         }

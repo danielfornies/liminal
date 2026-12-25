@@ -128,7 +128,7 @@ const kiteMeadow: Archetype = {
             }
         });
         blossomTrees(context, 1);
-        flowerBeds(context, random.integer(6, 9), 0.3);
+        flowerBeds(context, random.integer(6, 9));
         context.addSight(hub, 2.5, 'nostalgic');
     },
 };

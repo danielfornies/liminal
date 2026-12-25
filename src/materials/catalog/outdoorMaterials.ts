@@ -293,6 +293,7 @@ export const outdoorMaterials = {
         textures: textures.grassTuft,
         repeatMeters: [1, 1],
         cutout: true,
+        litFromAbove: true,
         sway: 0.14,
         castShadow: false,
     },

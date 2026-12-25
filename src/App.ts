@@ -19,14 +19,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
-import {
-    freshStatue,
-    type Homecoming,
-    isPartingDue,
-    type OccasionKind,
-    stateFound,
-    statueConfig,
-} from './design/dreamerStatue';
+import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
@@ -48,10 +41,22 @@ import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
+import { Drowsiness } from './player/Drowsiness';
 import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
 import { Repose } from './player/Repose';
-import { comingRound, draggedSeconds, type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
+import {
+    asleep,
+    comingIn,
+    comingRound,
+    draggedSeconds,
+    type EyePose,
+    type EyeSequence,
+    fallingAsleep,
+    goingOut,
+    noddingOff,
+    wakingUp,
+} from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
@@ -91,7 +96,7 @@ import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
-import type { Beast, ExitPortal } from './types/chunk';
+import type { Beast } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -108,7 +113,6 @@ import type {
     LightFixture,
     Side,
     Spawn,
-    Stance,
     ZoneId,
 } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
@@ -117,6 +121,7 @@ import { Eyes } from './ui/Eyes';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
+import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
@@ -124,7 +129,7 @@ import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
@@ -173,7 +178,7 @@ import { WayFinder } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, homeSave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, type HomeMoment, homeSave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
@@ -206,7 +211,7 @@ export type AppOptions = {
     /** Has the statue of the dreamer come soon and often, where and how this says, to try it. */
     statue?: StatueTrial;
     /** Opens the world at its end, awake at home, the statue taken this way: a preview, never saved. */
-    home?: Homecoming;
+    home?: HomeMoment;
     /** Holds the dream's clock at this hour, to look at it. */
     hour?: HourName;
     /** Holds this weather over the open air always, to look at it. */
@@ -224,10 +229,12 @@ export type AppHost = {
     /** The music under the title card, playing until the player enters; none for a pinned camera. */
     titleMusic?: TitleMusic;
     openWorld: (seed: number, dream: Dream) => void;
+    /** Opens a world read from a file, in place of any kept of the same seed and dream. */
+    openCopy: (world: WorldExport) => void;
 };
 
 const qualityStorageKey = 'liminal.quality';
-/** The bedroom's door onto the world, locked once the player is home. */
+/** The bedroom's door, onto the rest of the house. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
 /** The front door of the house at night, onto the dream. */
 const frontDoorKey = edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side);
@@ -250,10 +257,10 @@ const frontDoor = middleOf(bedroomConfig.house, bedroomConfig.frontDoor);
 const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
 const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
-/** Seconds from opening the front door until the morning fills the view and the game ends. */
-const goingOutSeconds = 2;
 /** Seconds the lamps round a wreck sag and stutter at each of its cries. */
 const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, falls: 0.9 };
+/** How near its open front door someone awake at home goes out through it, in metres. */
+const goesOutWithin = 0.8;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
 const levelOff = (metres: number): number => 1 / (1 + 0.05 * metres);
 const farness = (metres: number): number => smoothstep(8, 44, metres);
@@ -433,8 +440,7 @@ export class App {
     private repose?: Repose;
     /** Whether the movement keys have been let go since sitting down, so that pressing one again gets up. */
     private movementReleased = false;
-    /** Seconds since the player opened the front door to go out, from then on: the controls are set aside. */
-    private goingOut?: number;
+    private readonly drowsiness = new Drowsiness();
 
     private constructor(
         private readonly root: HTMLElement,
@@ -533,10 +539,6 @@ export class App {
                 const { dream } = this.layout;
                 host.openWorld(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
             },
-            keepWandering: () => {
-                this.ending.hide();
-                this.enter();
-            },
         });
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
@@ -604,6 +606,7 @@ export class App {
             {
                 plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
                 isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
+                isGone: (coordinates) => this.layout.isGone(coordinates),
             },
             this.library,
             this.shared,
@@ -623,7 +626,7 @@ export class App {
                 this.ocean.invalidate();
                 this.save();
             },
-            openWorld: (world) => this.openWorld(world),
+            openWorld: (world) => this.host.openCopy(world),
             signal: this.listening.signal,
         });
     }
@@ -1200,7 +1203,7 @@ export class App {
         this.draw();
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
-        if (this.layout.save.wentOut) this.showGoneOut();
+        if (this.layout.save.wentOut) this.showLastCard();
         requestAnimationFrame(this.frame);
     }
 
@@ -1208,6 +1211,8 @@ export class App {
     private placePlayer(): void {
         const { debugView } = this.options;
         const saved = this.layout.save.player;
+        const isBack = this.homecoming === 'home' && this.layout.hasHome && !saved;
+        if (isBack) this.returnHome();
         if (debugView) {
             const [x, z] = debugView.position;
             const ground = this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize)).ground([x, z]);
@@ -1218,18 +1223,22 @@ export class App {
             this.player.teleport(saved.position, saved.yaw);
             return;
         }
+        if (isBack) {
+            this.comeIn();
+            return;
+        }
         const origin = this.streamer.ensure({ x: 0, z: 0 });
         const spawn = origin.spawn ?? { position: [8, 8], yaw: 0, height: origin.elevation };
         this.player.teleport([spawn.position[0], spawn.height, spawn.position[1]], spawn.yaw);
         // Asleep in bed with the eyes shut, to wake at a knock once they enter. They already stand where they
         // will get up, so the world loads and lights around the bedroom.
-        if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn, true), (stood) => this.standUp(stood));
+        if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn, !this.homecoming), (stood) => this.standUp(stood));
     }
 
     /** Plays a scene of the eye, then `then`. */
     private playScene(eye: EyeSequence, then: (last: EyePose) => void): void {
         this.bedScene = { eye, then };
-        this.eyes.openness = eye.eyesOpen;
+        this.eyes.openness = eye.eyesOpen * this.drowsiness.lidsHang;
         this.showEye(eye.pose);
     }
 
@@ -1238,8 +1247,13 @@ export class App {
         if (!scene) return;
 
         this.input.consumeLook();
-        for (const sound of scene.eye.advance(deltaSeconds)) if (sound === 'knock') this.hearFirstKnock();
-        this.eyes.openness = scene.eye.eyesOpen;
+        for (const sound of scene.eye.advance(deltaSeconds)) {
+            if (sound === 'knock') this.hearFirstKnock();
+            else if (this.houseFrontDoor)
+                this.audio.door(this.houseFrontDoor, { kind: 'shut' }, this.placeSound(frontDoor));
+        }
+        // The lids of someone half asleep start no higher than they already hang.
+        this.eyes.openness = scene.eye.eyesOpen * this.drowsiness.lidsHang;
         this.showEye(scene.eye.pose);
         if (!scene.eye.done) return;
 
@@ -1271,7 +1285,10 @@ export class App {
         document.addEventListener(
             'pointerlockchange',
             () => {
-                if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
+                if (this.options.debugView) return;
+
+                if (!this.input.locked) this.leaveOff();
+                this.title.visible = !this.input.locked && !this.ending.visible;
             },
             { signal },
         );
@@ -1289,7 +1306,7 @@ export class App {
             },
             { signal },
         );
-        window.addEventListener('beforeunload', () => this.save(), { signal });
+        window.addEventListener('beforeunload', () => (this.input.locked ? this.leaveOff() : this.save()), { signal });
     }
 
     /** Steps into the world from the title card, or back in from a pause. */
@@ -1345,14 +1362,14 @@ export class App {
         this.seconds += deltaSeconds;
         this.shared.u_time.value = this.seconds;
         if (this.input.locked) {
-            if (this.goingOut !== undefined) this.input.consumeLook();
-            else if (this.bedScene) this.advanceScene(deltaSeconds);
+            if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
             else this.player.update(deltaSeconds);
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
         this.simulate(deltaSeconds);
-        this.advanceGoingOut(deltaSeconds);
+        this.growDrowsy(deltaSeconds);
+        this.goOut();
         this.updatePrompt();
         this.draw();
         this.updateOverlays();
@@ -1404,7 +1421,10 @@ export class App {
         if (zone === 'house') {
             const distance = ([x, z]: Vec2) => Math.hypot(x - focus[0], z - focus[1]);
             const window = houseWindowsInWorld.reduce((best, each) => (distance(each) < distance(best) ? each : best));
-            this.audio.hearFrom('outdoors', this.placeSound(window));
+            // An open front door lets in more of the morning than any window.
+            const door = this.houseFrontDoor;
+            const isOpen = !!door && this.doors.openness(door) > 0.2;
+            this.audio.hearFrom('outdoors', this.placeSound(isOpen ? frontDoor : window));
         }
         const strangeness = strangenessAt(this.layout.seed, focus);
         const record = this.layout.chunk(here);
@@ -1689,19 +1709,16 @@ export class App {
 
     /** Whether the player can act on what they look at: not in a scene, nor editing the world. */
     private get canUse(): boolean {
-        return this.input.locked && !this.architecting && !this.bedScene && this.goingOut === undefined;
+        return this.input.locked && !this.architecting && !this.bedScene;
     }
 
-    /** The door the player looks at within reach, when they can use one. The bedroom's, home, is locked. */
+    /** The door the player looks at within reach, when they can use one. */
     private aimedDoor() {
         if (!this.canUse) return undefined;
 
         const eye = this.camera.position;
         const direction = this.camera.getWorldDirection(this.lookDirection);
-        const nearby = this.streamer
-            .around([eye.x, eye.z])
-            .flatMap((chunk) => chunk.doors)
-            .filter((door) => this.homecoming !== 'home' || door.key !== bedroomDoorKey);
+        const nearby = this.streamer.around([eye.x, eye.z]).flatMap((chunk) => chunk.doors);
         return this.doors.aimed([eye.x, eye.y, eye.z], [direction.x, direction.y, direction.z], nearby);
     }
 
@@ -1788,8 +1805,7 @@ export class App {
                 this.goToSleep(action.home);
                 return;
             case 'door':
-                if (action.door.leadsOut) this.goOut(action.door);
-                else this.doors.toggle(action.door);
+                this.doors.toggle(action.door);
                 return;
             case 'seat': {
                 const rest = sittingOn(action.aimed, body);
@@ -1817,7 +1833,6 @@ export class App {
             bed: () => 'sleep',
             door: () => {
                 if (action?.kind !== 'door') return undefined;
-                if (action.door.leadsOut) return 'go out';
                 if (this.doors.isKnownLocked(action.door)) return 'locked';
                 return this.doors.isOpening(action.door) ? 'close' : 'open';
             },
@@ -1918,9 +1933,8 @@ export class App {
     }
 
     /**
-     * Where the player stands in the ending: `home` once through the exit, in the real bedroom, its door
-     * locked until they have slept; `awake` once they have woken there, free to walk about the house
-     * beyond it, the dream walled off for good.
+     * Where the player stands in the ending: `home` once through the exit, back in their house in the night, its front
+     * door locked behind them; `awake` once they have slept there and woken, with the house by day around them.
      */
     private get homecoming(): 'home' | 'awake' | undefined {
         const { escaped, awake } = this.layout.save;
@@ -1928,103 +1942,136 @@ export class App {
         return awake === false ? 'home' : 'awake';
     }
 
-    /**
-     * Through the exit: the view whites out, and clears on the player standing inside their bedroom door,
-     * the real bedroom now, in daylight, looking on the way they looked as they walked into `exit`.
-     */
-    private comeHome({ position, yaw }: Stance, exit: ExitPortal): void {
-        const [x, z] = exit.through;
-        const { player } = this;
-        const beyond = (exit.position[0] - player.position.x) * x + (exit.position[1] - player.position.z) * z;
-        const inward = yawToward(beyond >= 0 ? [x, z] : [-x, -z]);
-        this.layout.save.awake = false;
-        this.doors.stand(bedroomDoorKey, 0);
-        player.teleport([position[0], 0, position[1]], yaw + player.yaw - inward, player.pitch);
-        // The rooms around fill in and light up behind the white as it clears, a little each frame.
-        this.eyes.dazzle();
+    /** Lays the night house the player comes home to, its bedroom door standing open on the lamp by the bed. */
+    private returnHome(): void {
+        if (this.layout.returnHome()) this.streamer.rebuild(bedroomConfig.house);
+        this.streamer.ensure(bedroomConfig.house);
+        this.streamer.ensure(bedroomConfig.chunk);
+        this.doors.stand(bedroomDoorKey, 1);
+    }
+
+    /** Stands the player just inside the front door, which shuts behind them in the dark. */
+    private comeIn(): void {
+        const { position, yaw } = bedroomConfig.comesIn;
+        this.player.teleport([position[0], 0, position[1]], yaw, 0);
+        this.drowsiness.reset();
         this.atmosphere.invalidate();
         this.ocean.invalidate();
+        this.playScene(comingIn({ position: [...position], yaw }), (stood) => this.standUp(stood));
         this.save();
-    }
-
-    /** Back to bed in the real bedroom: the player lies down and sleeps, then wakes, for real this time. */
-    private goToSleep(home: Spawn & { bed: Bed }): void {
-        const { x, y, z } = this.camera.position;
-        const eye: EyePose = {
-            position: [x, y, z],
-            yaw: this.player.yaw,
-            pitch: this.player.pitch,
-            roll: this.camera.rotation.z,
-        };
-        this.playScene(fallingAsleep(home.bed, home, eye), () =>
-            this.playScene(wakingUp(home.bed, home), (stood) => {
-                this.standUp(stood);
-                this.wakeForReal();
-            }),
-        );
-    }
-
-    /** Awake at last: the end card, with how long the dream lasted. */
-    private wakeForReal(): void {
-        const { save } = this.layout;
-        save.awake = true;
-        this.streamer.hurry();
-        this.save();
-        if (save.escaped) this.ending.show(save.escaped, 'awake', save.echo);
-        document.exitPointerLock();
     }
 
     /**
-     * Makes the home real in a world whose exit was reached before the house stood beyond the bedroom
-     * door. A player who had wandered back out into the dream, now walled off from it, wakes in bed.
+     * Sleep comes over a player home from the dream: their eyes grow heavy and the house falls quiet, so there is one
+     * thing left to do. If they will not go to bed, they drop off where they are, and wake in it all the same.
+     */
+    private growDrowsy(deltaSeconds: number): void {
+        if (this.homecoming !== 'home' || !this.input.locked || this.bedScene) return;
+
+        this.drowsiness.update(deltaSeconds);
+        this.eyes.openness = this.drowsiness.eyesOpen;
+        this.audio.hush(this.drowsiness.heard, 2);
+        const { bed } = this.streamer.ensure(bedroomConfig.chunk).spawn ?? {};
+        if (!this.drowsiness.isAsleep || !bed) return;
+
+        this.repose = undefined;
+        this.playScene(noddingOff(this.eyePose), () => this.sleepUntilMorning(bed));
+    }
+
+    private get eyePose(): EyePose {
+        const { x, y, z } = this.camera.position;
+        const { yaw, pitch } = this.player;
+        return { position: [x, y, z], yaw, pitch, roll: this.camera.rotation.z };
+    }
+
+    /** Back to bed: the player lies down and sleeps. */
+    private goToSleep(home: Spawn & { bed: Bed }): void {
+        this.playScene(fallingAsleep(home.bed, home, this.eyePose), () => this.sleepUntilMorning(home.bed));
+    }
+
+    /** The night passes in the dark, and the house is laid by day before the eyes open on it, for real this time. */
+    private sleepUntilMorning(bed: Bed): void {
+        this.audio.hush(0, 0.5);
+        this.drowsiness.reset();
+        this.layout.wakeHome();
+        this.streamer.rebuild(bedroomConfig.house);
+        const morning = this.streamer.ensure(bedroomConfig.chunk).spawn;
+        if (!morning) return;
+
+        this.player.teleport([morning.position[0], 0, morning.position[1]], morning.yaw);
+        this.atmosphere.invalidate();
+        this.save();
+        this.playScene(asleep(bed), () => {
+            this.audio.hush(1, 5);
+            this.playScene(wakingUp(bed, morning), (stood) => {
+                this.standUp(stood);
+                this.save();
+            });
+        });
+    }
+
+    /**
+     * Brings a home the player came back to before up to what it is now: the house in the night, or by day.
+     * A player who had wandered back out into the dream, now gone, wakes in bed.
      */
     private settleHome(): void {
         const { save } = this.layout;
-        if (!save.escaped || !this.layout.wakeHome()) return;
-
+        if (this.homecoming === 'home') this.layout.returnHome();
+        if (this.homecoming === 'awake') this.layout.wakeHome();
         const position = save.player?.position;
-        if (!position) return;
-        const chunk = chunkAt(position[0], position[2], worldConfig.chunkSize);
-        const atHome = [bedroomConfig.chunk, bedroomConfig.house].some(({ x, z }) => x === chunk.x && z === chunk.z);
-        if (!atHome) delete save.player;
+        if (position && this.layout.isGone(chunkAt(position[0], position[2], worldConfig.chunkSize)))
+            delete save.player;
+    }
+
+    /** The house's front door once the player is home: locked behind them at night, the morning's light behind it by day. */
+    private get houseFrontDoor(): Door | undefined {
+        const [x, z] = frontDoor;
+        const { doors } = this.streamer.ensure(bedroomConfig.house);
+        return doors.find(({ center }) => Math.hypot(center[0] - x, center[1] - z) < 0.5);
     }
 
     /**
-     * Out through the front door: it swings open on the morning, which rises to fill the view; then the
-     * last card. There is no coming back in.
+     * Out through the front door in the morning: a player who steps up to it once it stands open goes on into the light,
+     * which rises until it fills the view, and then comes the last card. What is out there is never shown.
      */
-    private goOut(door: Door): void {
-        this.doors.toggle(door);
-        this.goingOut = 0;
-        this.eyes.fillWithDay();
+    private goOut(): void {
+        if (this.homecoming !== 'awake' || !this.canUse || this.layout.save.wentOut) return;
+
+        const { x, z } = this.player.position;
+        if (Math.hypot(x - frontDoor[0], z - frontDoor[1]) > goesOutWithin) return;
+        const door = this.houseFrontDoor;
+        if (!door || this.doors.openness(door) < 0.75) return;
+
+        this.repose = undefined;
+        const out: Vec2 = [-door.normal[0], -door.normal[1]];
+        const scene = goingOut(this.eyePose, { position: frontDoor, yaw: yawToward(out) });
+        this.eyes.fillWithDay(scene.length);
+        this.audio.hush(0, scene.length + 1);
+        this.playScene(scene, () => this.endGame());
     }
 
-    private advanceGoingOut(deltaSeconds: number): void {
-        if (this.goingOut === undefined || this.layout.save.wentOut) return;
-
-        this.goingOut += deltaSeconds;
-        if (this.goingOut < goingOutSeconds) return;
+    /** The end of it all: the last card, there again whenever the world is opened. */
+    private endGame(): void {
         this.layout.save.wentOut = true;
         this.save();
-        this.showGoneOut();
+        this.showLastCard();
         document.exitPointerLock();
     }
 
-    /** The last card, for a player who has gone out through the front door: only a new world follows. */
-    private showGoneOut(): void {
+    /** The last card: only a new world follows. */
+    private showLastCard(): void {
         const { save } = this.layout;
         this.title.visible = false;
         this.ending.show(
             save.escaped ?? { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount },
-            'out',
             save.echo,
         );
     }
 
     /** Plays a door's sound from where it stands relative to the player. */
-    private hearDoor({ door, kind }: DoorEvent): void {
-        this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
-        if (kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+    private hearDoor({ door, ...deed }: DoorEvent): void {
+        this.audio.door(door, deed, this.placeSound(door.center));
+        if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
     }
 
     /**
@@ -2076,8 +2123,8 @@ export class App {
     }
 
     /**
-     * Takes the player home when they walk into the exit's light. In a world begun before there was a
-     * bedroom, the game simply ends there.
+     * Takes the player home when they walk through the exit. In a world begun before there was a bedroom, the game simply
+     * ends there.
      */
     private checkExit(focus: Vec2): void {
         const exit = this.streamer.chunkAt(focus)?.exit;
@@ -2094,20 +2141,13 @@ export class App {
         save.escaped ??= { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount };
         this.audio.exitReached();
         this.statue.conclude();
-        // The house, and the bedroom, rebuild with their neighbours: the dream beyond the house is walled off.
-        if (this.layout.wakeHome()) {
-            this.streamer.rebuild(bedroomConfig.house);
-            // Its door is locked until they have slept.
-            this.streamer.leaveToWorkers(bedroomConfig.house);
-        }
-        const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;
-        if (homecoming) {
-            this.comeHome(homecoming, exit);
+        if (!this.layout.hasHome) {
+            this.endGame();
             return;
         }
-        this.save();
-        this.ending.show(save.escaped, 'awake', save.echo);
-        document.exitPointerLock();
+        this.returnHome();
+        if (exit.from === 'light') this.eyes.dazzle();
+        this.comeIn();
     }
 
     /** Through a doorway that stands in the deep: out of the light on another shore, dripping, with the sea before them. */
@@ -2299,12 +2339,7 @@ export class App {
     /** Whether the player is out in the dream and free to move: not paused, in bed, at home or under water. */
     private get outInTheDream(): boolean {
         return (
-            this.input.locked &&
-            !this.architecting &&
-            !this.bedScene &&
-            this.goingOut === undefined &&
-            !this.homecoming &&
-            !this.player.isUnderwater
+            this.input.locked && !this.architecting && !this.bedScene && !this.homecoming && !this.player.isUnderwater
         );
     }
 
@@ -2751,7 +2786,7 @@ export class App {
         const behind = this.streamer
             .around([x, z])
             .flatMap((chunk) => chunk.doors)
-            .filter((door) => !door.leadsOut && door.key !== bedroomDoorKey && this.doors.isOpening(door))
+            .filter((door) => door.key !== bedroomDoorKey && this.doors.isOpening(door))
             .map((door) => {
                 const [dx, dz] = [door.center[0] - x, door.center[1] - z];
                 const distance = Math.hypot(dx, dz);
@@ -2767,7 +2802,7 @@ export class App {
         const locked = this.layout.save.locked ?? [];
         if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
             this.doors.lock(door.key);
-        return { distance, seconds: doorSeconds(door) };
+        return { distance, seconds: shuttingSeconds(door) };
     }
 
     /**
@@ -2853,10 +2888,21 @@ export class App {
         this.layout.dirty = false;
     }
 
-    private openWorld(world: WorldExport): void {
-        const { seed, ...save } = world;
-        storeSave(seed, save);
-        this.host.openWorld(seed, savedDream(save));
+    /** Saves the world as the player steps out of it, with the view they had, for its print among the dreams kept. */
+    private leaveOff(): void {
+        this.layout.save.left = { at: Date.now(), picture: this.photograph() };
+        this.save();
+    }
+
+    /** The view as it stands, drawn again, since the canvas keeps nothing once a frame is shown. */
+    private photograph(): string | undefined {
+        try {
+            this.draw();
+            return photographOf(this.renderer.domElement);
+        } catch (error) {
+            console.warn('The view could not be photographed', error);
+            return undefined;
+        }
     }
 }
 

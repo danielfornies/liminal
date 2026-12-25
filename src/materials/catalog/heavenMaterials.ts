@@ -9,8 +9,12 @@ const lawnSurface = () =>
     flowerLawnTexture({
         seed: 9601,
         color: hex('#5fa83a'),
-        petals: [hex('#ff6f91'), hex('#ffffff'), hex('#ffd23f'), hex('#b388ff'), hex('#ff4d4d')],
+        petals: [hex('#ffffff'), hex('#f4f7dc')],
     });
+
+/** Tufts of one flower, its heads in the shades of `heads`. */
+const flowersOf = (seed: number, ...heads: string[]) =>
+    recipe(() => flowerTuftTexture({ seed, color: hex('#3c6623'), heads: [heads.map((head) => hex(head))] }));
 
 const textures = {
     heavenLawn: recipe(lawnSurface),
@@ -33,18 +37,11 @@ const textures = {
         }),
     ),
     blossomPink: recipe(() => leafClusterTexture({ seed: 9608, color: hex('#e68aae'), tip: hex('#ffe3ef') })),
-    poppyTuft: recipe(() =>
-        flowerTuftTexture({
-            seed: 9606,
-            color: hex('#3a6422'),
-            heads: [
-                [hex('#d7191c')],
-                [hex('#e8302a'), hex('#b5121b')],
-                [hex('#f03b20')],
-                [hex('#c9141e'), hex('#ff5a4f')],
-            ],
-        }),
-    ),
+    poppyTuft: flowersOf(9606, '#d7191c', '#e8302a', '#c9141e', '#ff5a4f'),
+    cornflowerTuft: flowersOf(9610, '#2f55dc', '#4a75f0', '#2542b8'),
+    daisyTuft: flowersOf(9611, '#ffffff', '#f7f4ea'),
+    lavenderTuft: flowersOf(9612, '#8a5fd0', '#a98be6', '#7446bd'),
+    buttercupTuft: flowersOf(9613, '#ffd21f', '#f7bd12', '#ffe25a'),
 };
 
 const lawn = {
@@ -62,6 +59,9 @@ const tuft = {
     sway: 0.16,
     castShadow: false,
 } satisfies Partial<MaterialSpec>;
+
+/** Flowers over open hills, as bright from the shaded side as from the sunny one. */
+const flowers = { ...tuft, litFromAbove: true } satisfies Partial<MaterialSpec>;
 
 const skyGlass = (color: string, opacity: number) =>
     ({
@@ -102,7 +102,12 @@ export const heavenMaterials = {
     dreamInk: { ...plain('#0a090c', 0.22), clearcoat: { amount: 0.9, roughness: 0.06 } },
     dreamIris: { ...plain('#2a86c8', 0.15), clearcoat: { amount: 1, roughness: 0.04 } },
     flowerTuft: { ...tuft, textures: textures.flowerTuft },
-    poppyTuft: { ...tuft, textures: textures.poppyTuft },
+    /** One flower to a field of the Flower Hills (`design/flowerFields.ts`). */
+    poppyTuft: { ...flowers, textures: textures.poppyTuft },
+    cornflowerTuft: { ...flowers, textures: textures.cornflowerTuft },
+    daisyTuft: { ...flowers, textures: textures.daisyTuft },
+    lavenderTuft: { ...flowers, textures: textures.lavenderTuft },
+    buttercupTuft: { ...flowers, textures: textures.buttercupTuft },
     signGreen: { ...plain('#1d9a52', 0.35), clearcoat: { amount: 0.6, roughness: 0.1 } },
     sunflowerPetal: { ...plain('#f6b80f', 0.7), translucency: { color: '#ffd24a', wrap: 0.5 }, sway: 0.08 },
     sunflowerHeart: plain('#4a2a10', 0.9),

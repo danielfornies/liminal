@@ -20,8 +20,14 @@ export const doorStyles = [
     'padded',
     'oak',
 ] as const;
-/** What a door is made of and how it is hung: it sets its leaf, its handles and its sounds. */
+/** What a door is made of and how it is hung: it sets its leaf, its handles and, unless it says otherwise, its manner. */
 export type DoorStyle = (typeof doorStyles)[number];
+
+/**
+ * How a door moves and sounds: as its style does, or as one drawn as part of something else: a toilet or shower
+ * `stall`'s light partition, a roller `shutter`, a `lift`'s doors.
+ */
+export type DoorManner = DoorStyle | 'stall' | 'shutter' | 'lift';
 
 export const doorMotions = ['swing', 'slide', 'sink'] as const;
 /**
@@ -30,8 +36,14 @@ export const doorMotions = ['swing', 'slide', 'sink'] as const;
  */
 export type DoorMotion = (typeof doorMotions)[number];
 
-/** What a door does that can be heard: it opens, closes, comes to rest shut, or rattles in its frame, locked. */
-export type DoorDeed = 'open' | 'close' | 'shut' | 'rattle';
+/**
+ * What a door does. A hand opens or closes it (`open`, `close`), working whatever holds it shut (`unlatch`). Its leaf
+ * begins to move, `seconds` from the end of its way (`opening`, `closing`), and waits for someone standing in it
+ * (`held`) or comes to rest, wide open (`opened`) or in its frame (`shut`). Locked, it rattles.
+ */
+export type DoorDeed =
+    | { kind: 'open' | 'close' | 'unlatch' | 'held' | 'opened' | 'shut' | 'rattle' }
+    | { kind: 'opening' | 'closing'; seconds: number };
 
 /**
  * A part of a leaf that gives to the hand: a lever, a knob, a ring, a latch or a push bar. `pivot` is its spindle
@@ -58,6 +70,8 @@ export type DoorLeaf = { hinge: Vec2; closed: Vec2; width: number; swing: 1 | -1
 export type Door = {
     key: string;
     style: DoorStyle;
+    /** How it moves and sounds, where that is not as its style does. */
+    manner?: DoorManner;
     motion: DoorMotion;
     leaves: DoorLeaf[];
     height: number;
@@ -80,6 +94,4 @@ export type Door = {
     ofProp?: true;
     /** What its body is painted, on a style that is painted, in place of the style's own. */
     paint?: MaterialKey;
-    /** The front door of the player's real home: opening it is going out, and the end of the game. */
-    leadsOut?: true;
 };

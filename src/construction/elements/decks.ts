@@ -168,7 +168,7 @@ const addFront = (context: ChunkContext, frame: SideFrame, options: DeckBlockOpt
                 tried(
                     [middle - 1.3, middle + 1.3],
                     [0, 2.6],
-                    { style: 'metal', motion: 'sink' },
+                    { style: 'metal', manner: 'shutter', motion: 'sink' },
                     { face: 'metalPaint', trim: materials.frame },
                 );
                 continue;

@@ -268,7 +268,7 @@ const drawArcade = (surface: SlabSurface, [x0, x1]: Vec2, [bottom, head]: Vec2, 
         if (down > 0) {
             const shutter: Vec2 = [bottom + shopHeight * (1 - down), bottom + shopHeight];
             const doorway = doorwayOnFace([a + 0.25, b - 0.25], shutter, front + 0.04);
-            addPaintedDoor(context, doorway, { style: 'metal', motion: 'sink' }, () =>
+            addPaintedDoor(context, doorway, { style: 'metal', manner: 'shutter', motion: 'sink' }, () =>
                 mesh.box(
                     'shutterSteel',
                     [a + 0.25, shutter[0], front + 0.04],

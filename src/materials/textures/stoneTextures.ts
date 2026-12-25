@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/math';
+import { clamp, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
@@ -116,8 +116,8 @@ export type StrataOptions = {
 };
 
 /**
- * Bedded rock: layers of sediment laid one on another, each its own tone, wavering as they run and
- * crossed by cracks, so a cliff or a cave wall reads as stone that was laid down over ages, not cast.
+ * Bedded rock: layers of sediment laid one on another, thick and thin, each its own tone and slanted the way the wind laid it,
+ * a seam open here and there between two of them and dark stains run down over all, as on a cliff in the desert.
  */
 export const strataTexture = ({
     seed,
@@ -134,21 +134,29 @@ export const strataTexture = ({
     return canvas
         .paint((texel, { u, v, x, y }) => {
             const waver = (noise.fractal(u, v, 2, 3) - 0.5) * 0.35 + (noise.sample(u, v, 6, 3) - 0.5) * 0.06;
-            const depth = (v + waver / beds) * beds;
+            // Thick beds and thin ones: no two floods or dunes left the same.
+            const swell = 0.06 * Math.sin((2 * v + hashUnit(seed, 1)) * Math.PI * 2);
+            const depth = (v + swell + waver / beds) * beds;
             const bed = Math.floor(depth);
             const local = depth - bed;
-            const tone = hashUnit(seed, ((bed % beds) + beds) % beds);
-            const seam = smoothstep(0.08, 0, Math.min(local, 1 - local));
-            const crackField = Math.abs(noise.fractal(u, v, 5, 3, 3) - 0.5);
-            const crack = smoothstep(0.014, 0.003, crackField);
+            const own = ((bed % beds) + beds) % beds;
+            const tone = hashUnit(seed, own);
+            // A seam shows for a stretch between some beds and closes again.
+            const parted = hashUnit(seed, own, 2) * smoothstep(0.38, 0.62, noise.fractal(u, v, 4, 2));
+            const seam = smoothstep(0.07, 0, Math.min(local, 1 - local)) * parted;
+            // The slant the wind laid each bed's sand at, one way and then the other.
+            const slant = (hashUnit(seed, own, 3) < 0.5 ? -1 : 1) * (1 + Math.floor(hashUnit(seed, own, 4) * 2));
+            const laid = 0.5 + 0.5 * Math.sin((local * 6 + u * slant * 3 + waver * 4) * Math.PI * 2);
+            const varnish = smoothstep(0.56, 0.8, noise.fractal(u, v, 18, 2, 2)) * noise.sample(u, v, 3, 1);
             const grain = noise.sample(u, v, 160);
             const weather = noise.fractal(u, v, 3, 4);
             const damp = smoothstep(0.45, 0.75, noise.fractal(u, v, 2, 3, 1)) * wetness;
-            const base = mixRgb(color, band, tone * 0.7 + (weather - 0.5) * 0.3);
-            const shade = (0.82 + grain * 0.12 + weather * 0.14 - seam * 0.22 - crack * 0.4) * (1 - damp * 0.35);
+            const base = mixRgb(color, band, clamp(tone * 0.7 + (weather - 0.5) * 0.3 + varnish * 0.6, 0, 1));
+            const shade =
+                (0.84 + grain * 0.12 + weather * 0.14 - seam * 0.34 - laid * 0.06 - varnish * 0.22) * (1 - damp * 0.35);
             writeRgb(texel.color, base, shade + (hashUnit(seed, x, y) - 0.5) * 0.04);
-            texel.relief = 0.55 + (local - 0.5) * 0.25 - seam * 0.35 - crack * 0.45 + grain * 0.15;
-            texel.roughness = Math.max(0.25, 0.9 - wetness * 0.35 - damp * 0.3);
+            texel.relief = 0.55 + (tone - 0.5) * 0.3 - seam * 0.5 + laid * 0.06 + grain * 0.15;
+            texel.roughness = Math.max(0.25, 0.9 - wetness * 0.35 - damp * 0.3 - varnish * 0.2);
             overlayPhoto(texel, rock, u, v, 0.8);
         })
         .toTextureSet(2.2);

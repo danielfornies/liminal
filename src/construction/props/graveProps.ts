@@ -173,6 +173,21 @@ export const addGrave = (context: ChunkContext, placement: PropPlacement, option
         context.addBoxCollider({ x0: -width / 2, z0: -thickness / 2 - 0.05, x1: width / 2, z1: thickness / 2 + 0.05 });
     });
 
+/** A pale upright stone of a burial ground laid out by the thousand: every one the same, plumb, three lines cut in its face. */
+export const addPlainStone = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [width, height, thickness] = [0.42, 0.9, 0.1];
+        // The outline is drawn across z and thick along x, so turn a quarter to face the stone to +z.
+        mesh.withFrame({ position: [0, 0], turns: 3 }, () =>
+            mesh.extrudeSide('graveMarble', stoneOutline('round', width, height), [-thickness / 2, thickness / 2]),
+        );
+        const face = thickness / 2;
+        for (const [line, half] of [0.1, 0.14, 0.07].entries())
+            mesh.box('inkBlack', [-half, 0.6 - line * 0.07, face], [half, 0.62 - line * 0.07, face + 0.001], ['n']);
+        context.addBoxCollider({ x0: -width / 2, z0: -0.08, x1: width / 2, z1: 0.08 });
+    });
+
 /** A flat ledger slab over a grave, its lettering worn away, lichen across it. */
 export const addLedgerSlab = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -780,6 +795,76 @@ export const addMausoleum = (
                     );
         }
         context.withDetail('mausoleum', () => drawMausoleumFront(context, stone, { halfW, halfD, height, door }));
+    });
+
+/** One tomb of a circle, `width` across at its front, its face to +z at `reach` from the middle: a door between battered jambs. */
+const drawRoundTomb = (
+    context: ChunkContext,
+    { width, reach, height, ajar }: { width: number; reach: number; height: number; ajar: boolean },
+): void => {
+    const { mesh } = context;
+    const [half, door, lintel] = [width / 2, 0.5, 2.15];
+    for (const side of [-1, 1]) {
+        const [x0, x1] = side < 0 ? [-half, -door] : [door, half];
+        mesh.box('graveStone', [x0, -0.3, reach - 0.5], [x1, height, reach], ['bottom']);
+        // Jambs that lean in as they rise, as at the gate of an Egyptian temple.
+        for (let course = 0; course < 4; course++) {
+            const [low, high] = [course, course + 1].map((step) => (step * lintel) / 4);
+            const inner = door - 0.02 - course * 0.03;
+            const outer = door + 0.3 - course * 0.045;
+            const [a, b] = side < 0 ? [-outer, -inner] : [inner, outer];
+            mesh.box('graveMarble', [a, low, reach], [b, high, reach + 0.16 - course * 0.02], ['n']);
+        }
+    }
+    mesh.box('graveStone', [-door, lintel, reach - 0.5], [door, height, reach]);
+    mesh.box('graveMarble', [-door - 0.34, lintel, reach - 0.02], [door + 0.34, lintel + 0.3, reach + 0.2]);
+    mesh.box('graveStone', [-half - 0.08, height, reach - 0.6], [half + 0.08, height + 0.26, reach + 0.24]);
+    mesh.box('graveMarble', [-half - 0.1, height + 0.26, reach - 0.62], [half + 0.1, height + 0.36, reach + 0.32]);
+    mesh.box('inkBlack', [-door, 0, reach - 0.5], [door, lintel, reach - 0.46], ['bottom', 'top']);
+    const doorway = doorwayOnFace([-door + 0.04, door - 0.04], [0, lintel - 0.02], reach - 0.22);
+    const drawLeaf = (): void => {
+        mesh.box('graveStone', [-door + 0.04, 0, reach - 0.3], [door - 0.04, lintel - 0.02, reach - 0.22], ['bottom']);
+        for (const y of [0.35, 1.25])
+            mesh.box('graveMarble', [-0.3, y, reach - 0.22], [0.3, y + 0.62, reach - 0.19], ['n']);
+    };
+    if (!ajar) addPaintedDoor(context, doorway, { style: 'gate' }, drawLeaf);
+    else
+        addGlow(
+            context,
+            'lanternGlow',
+            { behavior: { kind: 'flicker' }, lightPosition: [0, 1.1, reach + 0.3], candela: 7 },
+            (slot) => mesh.box(slot, [-0.05, 0, reach - 0.4], [0.05, lintel - 0.04, reach - 0.38], ['bottom']),
+        );
+    if (ajar)
+        for (const side of [-1, 1])
+            mesh.box(
+                'graveStone',
+                [side < 0 ? -door : 0.06, 0, reach - 0.3],
+                [side < 0 ? -0.06 : door, lintel, reach - 0.22],
+                ['bottom'],
+            );
+};
+
+/**
+ * A circle of tombs, their doors all facing out, `radius` across from its middle to their fronts, under one cornice,
+ * with turf over the dead and room on it for a tree. The leaves of the tomb numbered `ajar` stand a hand apart, and
+ * something burns in there.
+ */
+export const addTombCircle = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { radius, tombs, ajar }: { radius: number; tombs: number; ajar: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const height = 2.9;
+        const width = 2 * radius * Math.tan(Math.PI / tombs);
+        for (let tomb = 0; tomb < tombs; tomb++)
+            context.withFrame({ position: [0, 0], turns: 0, pose: { yaw: (tomb / tombs) * Math.PI * 2 } }, () =>
+                drawRoundTomb(context, { width, reach: radius, height, ajar: tomb === ajar }),
+            );
+        mesh.ellipsoid('grass', [0, height, 0], [radius - 0.25, 1.1, radius - 0.25], [0, 1, 0], 0, 28);
+        context.addCircleCollider([0, 0], radius + 0.12);
     });
 
 /** A pew of old oak, ten feet long, its end carved with a poppyhead and the seat sagging. */

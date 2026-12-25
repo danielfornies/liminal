@@ -208,7 +208,7 @@ const drawShop = (site: FacadeSite, finish: Finish, bay: Bay, span: Vec2): void 
     const opening: Vec2 = [span[0] + 0.22, span[1] - 0.22];
     if (state === 'shuttered') {
         const shutter = doorwayOnFace(opening, [street, head - 0.3], face);
-        addPaintedDoor(context, shutter, { style: 'metal', motion: 'sink' }, () =>
+        addPaintedDoor(context, shutter, { style: 'metal', manner: 'shutter', motion: 'sink' }, () =>
             flush(mesh, 'shutterSteel', [opening[0], street, face], [opening[1], head, face + 0.04]),
         );
         flush(mesh, 'metalDark', [opening[0], head - 0.3, face], [opening[1], head, face + 0.14]);

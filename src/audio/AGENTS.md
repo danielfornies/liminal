@@ -4,18 +4,19 @@ Most sound is procedural, made with the Web Audio API at runtime. Each zone's `s
 says what its place sounds like. Three kinds are recorded. The music's mood per zone and its timing are tuned
 in `design/music.ts`. The recorded sounds, such as whispers, old songs, fountains and machines in rooms, and
 what each zone hears far off, are tuned in `design/samples.ts`. The player's own steps and breathing are
-recorded too (§ The player's body).
+recorded too (§ The player's body), and so are the doors (§ Doors).
 
 | File | What it plays |
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
 | `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
-| `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
+| `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
+| `playerSounds.ts` | The sets of recorded steps and breaths |
 | `soundBeds.ts`, `water.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
-| `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
+| `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, the wreck's engine, screech, roar, stamp and drag, and what they leap with |
 | `dragging.ts` | The player dragged off in the dark by a beast that caught them |
@@ -148,6 +149,25 @@ level that keeps its floor as loud to the ear (A-weighted) as before. The record
 takes, each from just before it sounds to where it dies away.
 Until a set has loaded, its steps or breaths are silent. A new set needs its entry in `playerRecordings`, its
 sources in the script and the file the script makes, or `audio/tests/playerSounds.test.ts` fails.
+
+## Doors
+
+Doors are recordings, CC0 from Freesound, credited in `public/sounds/doors/CREDITS.md`. `DoorSounds` follows what the
+door does (`DoorDeed`), so nothing is heard before it is seen:
+
+- a hand works the latch: a knob, a lever, a panic bar, a hasp, an iron latch, or bolts drawn back;
+- the hinges creak, the rollers run or the stone grinds only while the leaf moves, and stop when it does;
+- it meets its frame, with a low thud under the recording for its weight, and a bolted door throws its bolts again;
+- tried when locked, its leaf knocks at each tug its handle makes.
+
+What each kind sounds like is in `voices`. **A door is known by its sound**: whether its hinges complain, which creak is
+its own and how deep it sounds all come from its key, so it sounds alike each time. It is heard from where it stands.
+
+The levels are set against a walking step, by the ear's own weighting (A-weighted): a latch about as loud as the step,
+hinges a little under it, and a door shutting 5 to 10 dB over it. `scripts/sounds/doors.ts` cuts the sets from stretches
+chosen by hand, and brings the takes of a set to one loudness for the ear. `node scripts/sounds/doors.ts gateLatch` cuts
+only the sets it names. A set needs its entry in `doorRecordings`, its cuts in the script and its file, or
+`audio/tests/doorRecordings.test.ts` fails.
 
 ## Recorded sounds
 
@@ -342,8 +362,11 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
   heard from the door's side (`RecordedSounds.knock`). It loads when the sound starts, and a knock whose
   recording is more than a second late is left out rather than played late.
 
+**At home.** The house falls quieter as the player grows drowsy in it (`App.growDrowsy`), and by day the birds are heard
+from the nearest window, or from the front door once it stands open.
+
 **Through the exit.** A low, sour stretch of *The Void* breaks in as the player walks through the exit, and dies
-away as the birds and the clock of the bedroom come in (`homecomingMusic` in `design/music.ts`):
+away in the dark of the house (`homecomingMusic` in `design/music.ts`):
 
 - it loads as the player enters the exit's room, so it sounds the moment they step in;
 - any piece playing fades out under it, and no other comes in that session;

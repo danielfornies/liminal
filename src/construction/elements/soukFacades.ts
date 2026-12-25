@@ -316,7 +316,7 @@ const drawShopfront = (site: FacadeSite, finish: Finish, span: Vec2, street: num
         addPaintedDoor(
             context,
             doorway,
-            shutter ? { style: 'metal', motion: 'sink' } : { style: 'plank', motion: 'slide' },
+            shutter ? { style: 'metal', manner: 'shutter', motion: 'sink' } : { style: 'plank', motion: 'slide' },
             () => {
                 drawFront();
                 if (shutter && kind === 'flat') drawShutterRibs(site, face, span, [low, head]);

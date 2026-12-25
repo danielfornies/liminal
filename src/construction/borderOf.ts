@@ -9,5 +9,8 @@ import type { ChunkContext } from './ChunkContext';
  */
 export const borderOf = ({ info }: Pick<ChunkContext, 'info'>, side: Side): LandBorder | undefined => {
     const { border } = info.zone.form ?? {};
-    return border && zones[info.edges[side].neighbor.zone].enclosure === 'outdoor' ? border : undefined;
+    const beyond = info.edges[side].neighbor.zone;
+    if (border === 'cliff') return beyond === info.record.zone ? border : undefined;
+
+    return border && zones[beyond].enclosure === 'outdoor' ? border : undefined;
 };

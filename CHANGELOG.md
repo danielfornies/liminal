@@ -2,6 +2,72 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, very late
+
+You are nearly home. It is the door at the end of the hall.
+
+- The dream ends at your own front door now. The sign that said EXIT has been taken down. It was never very sure of itself.
+- Nobody has been in while you were out. Your lamps are off, which is not how you left them.
+- You will find that you are tired. We would not fight it.
+- There is one light on in the house. It is by your bed.
+- In the morning there is a front door, and there is a morning behind it.
+- We have not said what your street looks like. You know what your street looks like.
+- You can no longer keep wandering afterwards. You have done enough of that.
+- If you had already woken up at home, you are still awake, and the door is where it was.
+
+## 25 December 2026, about the doors
+
+We have been round all the doors. Some of them had been waiting to say something.
+
+- Every kind of door has its own sound now: the knob, the bolt, the hinge that was never oiled. You will come to know which one that was.
+- They move by their own weight. The garden gate shakes. The old plank doors stick a little, and then change their minds.
+- The fire doors close themselves. They pause just before the end. Then they do not.
+- The doors in the baths swing back and forth for a moment after you have gone through. That is only you.
+- Doors open into the building, or else the way you were going. They would like you to carry on.
+- Doors in places you have already been hang as they did. They remember which way you came.
+
+## 25 December 2026, kept for you
+
+Your dreams have been kept. All of them. You did not ask, before.
+
+- Starting a new world no longer takes the place of the last one. It is still there. It has been waiting very quietly.
+- There is a wall of pictures now, under Your dreams. Each is the last thing you saw before you left.
+- Choose one and you will be standing exactly there. Nothing has moved. We checked.
+- Some of the older ones have no picture. We have hung one of a room very like it.
+- You may forget a dream for good. You will be asked if you are sure.
+- You may also keep a copy, in a file, and carry it to another computer. Please carry it level.
+
+## 25 December 2026, in the canyon
+
+The canyon has been let out a little. It had been holding its breath.
+
+- The big square walls between one part of the canyon and the next have gone. It was all one canyon. Someone had forgotten.
+- The rock lies in stripes now, at the same height wherever you go. You may find this restful. The rock does not mind either way.
+- A river has moved in, wall to wall. You will have to go through it. It has been told to stay below the knee.
+- One stone stands alone in the middle of the way with a neck too thin for its head. Pick a side. It is not listening.
+- There is a village up against the cliff. The ladders are still out. One window is lit, and nobody has said why.
+- It is brighter at the bottom. The sun has been reaching further down.
+
+## 25 December 2026, in the concrete
+
+The concrete halls have been tidied. The concrete did most of it.
+
+- The blocks stand in rows now, a body apart. They were quite low when you came in.
+- There is one light in the building. Please sit down, it is about to do something.
+- Somebody has piled up the blocks that were left over. There is room for one inside.
+
+## 25 December 2026, among the flowers
+
+Somebody has been gardening, in heaven and among the graves. They have opinions.
+
+- The flowers on the hills have been sorted by colour. The poppies did not want to stand with the daisies.
+- The white walls in the meadow have gone. There are long banks of flowers instead, and you can see over them to where you are not.
+- The grass is green again. It had been the wrong green for a while and was too polite to say.
+- The cemetery has taken down its walls and put up railings. You can see further. That was not a kindness.
+- There is a ground of white stones, all alike and all facing one way. Please do not look for the one that is not.
+- Ten tombs stand in a ring with a tree on their heads. One has left its door open for some air.
+- The mausoleums have been put in a street. It is a quiet street.
+
 ## 25 December 2026, in the gardens
 
 It is nearly evening in the gardens. It has been nearly evening for some time.
@@ -27,7 +93,7 @@ There is somebody at the door. It is quite late.
 - Outside the front door is your hall.
 - If you were already asleep when we changed this, you will not have noticed. Start a new world to be woken.
 
-## 26 December 2026, 00:30
+## 25 December 2026, in the sand and the wood
 
 The sand and the wood have both been tidied. The wind did one of them.
 
@@ -54,7 +120,7 @@ The corn has been left standing. Nobody came for it.
 - The porch light is still on.
 - Fields you have already walked through may have moved a chair. It was not us.
 
-## 25 December 2026, 23:30
+## 25 December 2026, further in
 
 Deep in the dream, a few rooms have been put in order. It has not helped.
 

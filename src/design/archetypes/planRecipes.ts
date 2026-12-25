@@ -161,7 +161,7 @@ const addLiftDoors = (context: ChunkContext, wall: PlanWallFace, centre: number,
     const span: Vec2 = [centre - 0.55, centre + 0.55];
     const heights: Vec2 = [0, 2.15];
     const doorway = { from: point(span[0], 0), to: point(span[1], 0), height: heights[1], out: normal };
-    addPaintedDoor(context, doorway, { style: 'metal', motion: 'slide' }, () => {
+    addPaintedDoor(context, doorway, { style: 'metal', manner: 'lift', motion: 'slide' }, () => {
         addFacePanel(context, wall, span, heights, material);
         // The joint where the two leaves meet.
         context.mesh.withoutHolding(() =>

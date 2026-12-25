@@ -75,13 +75,14 @@ describe('the house at night', () => {
         }
     });
 
-    test('gives way to the house by day on coming home, its front door no way back into the dream', () => {
+    test('gives way to the house by day on waking at home, its front door no way back into the dream', () => {
         const layout = new WorldLayout(4101, { ...emptySave(), preset: defaultPreset });
         layout.commitInfo(bedroomConfig.house);
         layout.commitInfo(outside);
         expect(layout.wakeHome()).toBe(true);
         expect(layout.chunk(bedroomConfig.house)).toMatchObject({ zone: 'house', archetype: 'house' });
         expect(layout.edge(edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side))).toEqual({ kind: 'wall' });
+        expect(layout.isGone(outside)).toBe(false);
         expect(layout.wakeHome()).toBe(false);
     });
 

@@ -3,7 +3,7 @@ import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import { typedEntries } from '../shared/objects';
 import type { Beast } from '../types/chunk';
-import type { DoorDeed, DoorMotion, DoorStyle } from '../types/doors';
+import type { Door, DoorDeed } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
@@ -12,14 +12,15 @@ import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { ClubBeat } from './ClubBeat';
 import { DeepVoices } from './deepVoices';
-import { type DoorPlacement, doorSound } from './doorSounds';
+import { DoorSounds } from './doorSounds';
 import { dragging } from './dragging';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
 import { MusicDirector } from './MusicDirector';
-import { PlayerSounds } from './playerSounds';
+import { type PlayerSounds, playerRecordings } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
+import { RecordedTakes } from './recordedTakes';
 import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     bearingOf,
@@ -226,6 +227,7 @@ export class AudioEngine {
     private lastTurn?: number;
     /** What sounds once from somewhere in the world, turned as the player turns while it lasts. */
     private passing?: PassingSounds;
+    private doors?: DoorSounds;
 
     /** Lets the quiet passage under the title card play on until `start`, following the music toggle. */
     playTitleMusic(music: TitleMusic): void {
@@ -283,7 +285,8 @@ export class AudioEngine {
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
         this.deep = new DeepVoices(context, noise, throughWater);
         this.wave = new FarWave(context, noise, this.output);
-        this.playerSounds = new PlayerSounds(context);
+        this.playerSounds = new RecordedTakes(context, 'player', playerRecordings);
+        this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
         this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
         musicHush.connect(this.master);
@@ -450,12 +453,9 @@ export class AudioEngine {
         this.wading?.groan(1);
     }
 
-    /** A door at `at` being used. */
-    door(style: DoorStyle, motion: DoorMotion, kind: DoorDeed, at: DoorPlacement, seconds: number): void {
-        const { context, noise } = this;
-        if (!context || !noise) return;
-
-        doorSound(context, this.output, noise, { style, motion }, kind, at, seconds);
+    /** What a door does, heard `at` where it stands. */
+    door(door: Door, deed: DoorDeed, at: Heard): void {
+        this.doors?.hear(door, deed, at);
     }
 
     /**

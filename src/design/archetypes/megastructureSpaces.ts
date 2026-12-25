@@ -596,6 +596,7 @@ const monolithStreet: Archetype = {
     label: 'Monolith street',
     takesStairs: false,
     weight: 1.6,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([40, 46, 52]));
