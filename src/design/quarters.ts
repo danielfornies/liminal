@@ -250,6 +250,7 @@ export const greatSights = [
     'hologramCarp',
     'umbrellaRoof',
     'chandelierHall',
+    'waterCurtain',
 ] as const satisfies readonly ArchetypeId[];
 
 const sights: ReadonlySet<ArchetypeId> = new Set(greatSights);

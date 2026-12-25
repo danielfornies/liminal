@@ -40,7 +40,7 @@ const roundBath = (context: ChunkContext, centre: Vec2, radius: number, water: (
 const bathSuite: Archetype = {
     zone: 'spa',
     label: 'Bath suite',
-    weight: 2.5,
+    weight: 1.4,
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;

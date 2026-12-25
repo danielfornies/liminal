@@ -50,3 +50,32 @@ export const addFall = (
         water,
     );
 };
+
+/** A curtain of water falling in a ring of `radius` round `center`, from `top` to `bottom`, with no join in it. */
+export const addFallRing = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    radius: number,
+    [bottom, top]: Vec2,
+    water: MaterialKey,
+): void => {
+    const sides = 28;
+    const at = (side: number, y: number): Vec3 => {
+        const angle = (side / sides) * Math.PI * 2;
+        return [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+    };
+    for (let side = 0; side < sides; side++) {
+        const angle = ((side + 0.5) / sides) * Math.PI * 2;
+        context.mesh.quad(
+            water,
+            [at(side, bottom), at(side + 1, bottom), at(side + 1, top), at(side, top)],
+            [Math.cos(angle), 0, Math.sin(angle)],
+            [
+                [0.5, 0],
+                [0.5, 0],
+                [0.5, 1],
+                [0.5, 1],
+            ],
+        );
+    }
+};

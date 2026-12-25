@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at the baths
+
+- It is raining in one of the baths, in a circle. There is a dry place in the middle with room for one.
+- There are fewer small rooms with doors. Nobody could remember what the treatment was.
+
 ## 25 December 2026, under the edge of it
 
 You will be able to see it coming. We thought that would help.

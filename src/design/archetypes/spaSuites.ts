@@ -371,7 +371,7 @@ const treatmentWing: Archetype = {
     zone: 'spa',
     label: 'Treatment rooms',
     takesStairs: false,
-    weight: 2.5,
+    weight: 1.4,
     build: (context) => {
         context.standAlone();
         const plan = layFloorPlan(context, treatmentPlan);
@@ -446,7 +446,7 @@ const fitReception = (context: ChunkContext, frame: AxisFrame, along: Vec2, acro
 const reception: Archetype = {
     zone: 'spa',
     label: 'Spa reception',
-    weight: 2,
+    weight: 1.4,
     build: (context) => {
         maybeDaylight(context, 0.7, { layout: 'ribbon' });
         const { frame, along, across, rect } = placeHall(context, [6.5, 9]);
