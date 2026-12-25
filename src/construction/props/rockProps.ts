@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4 } 
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
+import { lerp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -446,7 +447,13 @@ const addFloodMount = (context: ChunkContext, mount: FloodMount): Vec3 => {
  * A work floodlight held up by `mount`, its hooded head aimed at `target`, throwing a patch of light onto
  * the rock there: lit, failing, or dead.
  */
-export const addFloodLamp = (context: ChunkContext, mount: FloodMount, target: Vec3, state: FixtureState): void => {
+export const addFloodLamp = (
+    context: ChunkContext,
+    mount: FloodMount,
+    target: Vec3,
+    state: FixtureState,
+    glass: MaterialKey = 'workLamp',
+): void => {
     const { mesh } = context;
     const head = addFloodMount(context, mount);
     const offset: Vec3 = [target[0] - head[0], target[1] - head[1], target[2] - head[2]];
@@ -464,10 +471,10 @@ export const addFloodLamp = (context: ChunkContext, mount: FloodMount, target: V
         return;
     }
     const behavior = behaviorOf(state);
-    addGlow(context, 'workLamp', { behavior }, (slot) => mesh.ellipsoid(slot, lens, [0.13, 0.01, 0.13], axis, 0, 10));
+    addGlow(context, glass, { behavior }, (slot) => mesh.ellipsoid(slot, lens, [0.13, 0.01, 0.13], axis, 0, 10));
     context.addFloodlight(along(0.2), target, {
         spread: 0.32,
-        color: glowColorOf('workLamp'),
+        color: glowColorOf(glass),
         candela: floodLampCandela,
         behavior,
     });
@@ -1603,29 +1610,73 @@ export const addGuanoMound = (context: ChunkContext, placement: PropPlacement, r
         );
     });
 
-/** A rowing boat drawn up on a shore, bow to +z, its oars shipped and a puddle in its bottom boards. */
-export const addRowBoat = (context: ChunkContext, placement: PropPlacement): void =>
+/** A rowing boat's hull from its stern to its bow: how far along, half its breadth and the height at the gunwale, and the same at the keel. */
+const boatStations: readonly { z: number; beam: number; sheer: number; floor: number; keel: number }[] = [
+    { z: -1.3, beam: 0.42, sheer: 0.5, floor: 0.24, keel: 0.1 },
+    { z: -0.7, beam: 0.58, sheer: 0.44, floor: 0.34, keel: 0.03 },
+    { z: 0, beam: 0.64, sheer: 0.42, floor: 0.36, keel: 0.02 },
+    { z: 0.7, beam: 0.55, sheer: 0.45, floor: 0.26, keel: 0.04 },
+    { z: 1.2, beam: 0.31, sheer: 0.53, floor: 0.1, keel: 0.12 },
+    { z: 1.55, beam: 0.02, sheer: 0.64, floor: 0.01, keel: 0.3 },
+];
+
+/** The boat's planking: two strakes a side, bellied out, seen from within and without. */
+const addHull = ({ mesh }: ChunkContext, planks: MaterialKey): void => {
+    const rib = (index: number, side: number): Vec3[] => {
+        const { z, beam, sheer, floor, keel } = boatStations[index];
+        return [
+            [side * floor, keel, z],
+            [side * lerp(floor, beam, 0.78), lerp(keel, sheer, 0.45), z],
+            [side * beam, sheer, z],
+        ];
+    };
+    for (const side of [-1, 1])
+        for (let station = 0; station + 1 < boatStations.length; station++) {
+            const [aft, fore] = [rib(station, side), rib(station + 1, side)];
+            for (const strake of [0, 1])
+                for (const facing of [1, -1]) {
+                    const normal: Vec3 = [side * facing * 0.86, (strake ? -0.2 : -0.5) * facing, 0];
+                    mesh.smoothQuad(
+                        planks,
+                        [aft[strake], fore[strake], fore[strake + 1], aft[strake + 1]],
+                        [normal, normal, normal, normal],
+                    );
+                }
+            mesh.tube(planks, aft[2], fore[2], 0.028, 5);
+        }
+    const stern = boatStations[0];
+    mesh.box(planks, [-stern.floor, stern.keel, stern.z - 0.02], [stern.floor, stern.sheer, stern.z + 0.02]);
+    for (const side of [-1, 1])
+        mesh.orientedBox(planks, [side * 0.3, 0.33, stern.z], [0.16, 0.34, 0.036], [0, 0, side * -0.42]);
+};
+
+/** A rowing boat, bow to +z, its oars shipped: drawn up on a shore, or afloat on still water with a lantern lit in its bow. */
+export const addRowBoat = (context: ChunkContext, placement: PropPlacement, lantern = false): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const planks = random.pick(['minePlank', 'plankOld', 'bleachedWood'] as const);
-        mesh.box(planks, [-0.3, 0.06, -0.9], [0.3, 0.1, 0.9]);
+        const planks = random.pick(['minePlank', 'plankOld'] as const);
+        addHull(context, planks);
+        mesh.box(planks, [-0.3, 0.08, -1.2], [0.3, 0.12, 0.9]);
+        for (const [z, half] of [
+            [-0.95, 0.47],
+            [-0.1, 0.58],
+            [0.65, 0.5],
+        ])
+            mesh.box(planks, [-half, 0.32, z - 0.12], [half, 0.36, z + 0.12]);
         for (const side of [-1, 1]) {
-            mesh.orientedBox(planks, [side * 0.42, 0.28, 0], [0.05, 0.4, 2.0], [0, 0, side * 0.3]);
-            mesh.ellipsoid(planks, [side * 0.18, 0.28, 1.0], [0.05, 0.4, 0.5], [0, 1, 0], 0, 5);
+            mesh.tube(planks, [side * 0.18, 0.4, -0.9], [side * 0.34, 0.44, 0.95], 0.02, 5);
+            mesh.box(planks, [side * 0.18 - 0.05, 0.385, -1.25], [side * 0.18 + 0.05, 0.41, -0.85]);
+            mesh.torus('metalDark', [side * 0.62, 0.46, 0.1], 0.03, 0.007, { axis: 'y' });
         }
-        mesh.orientedBox(planks, [0, 0.28, -0.98], [0.9, 0.38, 0.05], [0.15, 0, 0]);
-        mesh.box(planks, [-0.4, 0.34, -0.2], [0.4, 0.38, 0.0]);
-        mesh.box(planks, [-0.36, 0.34, 0.4], [0.36, 0.38, 0.6]);
-        for (const side of [-1, 1]) mesh.tube('minePlank', [side * 0.3, 0.42, -0.6], [side * 0.5, 0.45, 0.8], 0.02, 5);
-        for (const side of [-1, 1]) {
-            mesh.tube('metalDark', [side * 0.5, 0.5, 0.1], [side * 0.5, 0.42, 0.1], 0.008, 4);
-            mesh.torus('metalDark', [side * 0.5, 0.51, 0.1], 0.025, 0.006, { axis: 'y' });
-            mesh.tube('rope', [side * 0.2, 0.4, 1.12], [side * 0.05, 0.2, 1.3], 0.012, 4);
+        if (lantern) {
+            mesh.box('metalDark', [-0.06, 0.46, 1.06], [0.06, 0.49, 1.18]);
+            mesh.box('metalDark', [-0.06, 0.66, 1.06], [0.06, 0.69, 1.18]);
+            mesh.torus('metalDark', [0, 0.73, 1.12], 0.04, 0.006, { axis: 'z' });
+            addGlow(context, 'workLamp', { lightPosition: [0, 1.1, 1.05], candela: 16 }, (slot) =>
+                mesh.box(slot, [-0.045, 0.49, 1.075], [0.045, 0.66, 1.165]),
+            );
         }
-        for (let rib = -3; rib <= 3; rib++)
-            mesh.box(planks, [-0.3, 0.1, rib * 0.25 - 0.015], [0.3, 0.14, rib * 0.25 + 0.015]);
-        mesh.torus('rope', [0, 0.36, 1.18], 0.07, 0.012, { axis: 'z' });
-        context.addBoxCollider({ x0: -0.55, z0: -1.0, x1: 0.55, z1: 1.2 });
+        context.addBoxCollider({ x0: -0.6, z0: -1.3, x1: 0.6, z1: 1.4 });
     });
 
 /** A flat stepping stone standing a hand above the water, wide enough for a foot. */

@@ -171,7 +171,7 @@ const burntChapel: Archetype = {
                         context,
                         { position: frame.point(along, across), turns: frame.facingAlong(toward) },
                         2.2,
-                        'charredWood',
+                        { wood: 'charredWood' },
                     );
             }
         for (let beam = 0; beam < 3; beam++) dropBeam(context);

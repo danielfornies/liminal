@@ -18,7 +18,13 @@ export const pointedRise = Math.sqrt(1.6 ** 2 - 0.6 ** 2);
 
 /** The colour of the light behind each kind of coloured glass. */
 export const glassLight = (glass: MaterialKey): number =>
-    ({ stainedRuby: 0xff6a5a, stainedAmber: 0xffc46a, spireCloud: 0xfff1cf })[glass as string] ?? 0x6a8cff;
+    ({
+        stainedRuby: 0xff6a5a,
+        stainedAmber: 0xffc46a,
+        stainedGreen: 0xa8dc70,
+        stainedPearl: 0xe8eef2,
+        spireCloud: 0xfff1cf,
+    })[glass as string] ?? 0x6a8cff;
 
 export type PierOptions = {
     /** The height of the capital's top. */

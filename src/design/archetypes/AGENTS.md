@@ -228,21 +228,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
-  canyon. Every cave keeps a lamp bolted to the rock a few metres in from each mouth, so the ways on show
-  as lights, and scree lies at the foot of its walls (`lightTheWay`). Most chambers have a floodlight
-  aimed at the rock, on a tripod or bolted high on a wall, so a lit patch shows how far the chamber goes.
-  These lamps were strung on a line of their own, so a wing whose power is failing takes fewer of them.
+  canyon. **Each cave is lit by one thing of its own**, and everything else in it is left dark. Most keep a lamp bolted to the
+  rock a few metres in from each mouth, so the ways on show as lights (`lightTheWay`), strung on a line of their own, so a
+  wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
+  What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
   Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
-  - a cavern of stalagmites, stalactites and a black pool;
+  - a cavern of stalagmites and stalactites, lit over a whole stretch by a fire before painted walls, by moss, or by a pool with a
+    light under its water;
+  - a glow-worm grotto (`glowWorms.ts`): nothing in it but a night sky of small blue lights on the roof, running out along
+    every passage;
+  - a crystal grotto, its crystals all of one kind in a stretch, one great cluster and small ones along the walls;
+  - a bat roost round one blade of day from a crack in its crown;
+  - flowstone terraces that were a show cave once, their coloured floodlights still on (`showGlass`);
   - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead. Its passages have a
     `core` the rock never bulges into (`CaveSpace` in `caveHollow.ts`), so it is never too tight to pass;
-  - a chasm crossed by a plank bridge;
+  - a chasm crossed by a plank bridge, a pale light coming up it from far below;
   - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
   - a roof pierced by chimneys, each letting down a shaft of day;
   - a mine gallery shored with timber, its carts left in bays cut into the rock;
-  - a lake under a roof that comes down close to the water;
+  - a lake under a low roof, one lantern out on it, in the bow of an empty boat or on a stepping stone;
   - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
-  - a sinkhole whose stair winds down to the level below;
+  - a sinkhole whose stair winds down to the level below, lighting its dome from under the floor;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
   street grid), the fronts of the blocks either side of every street:
@@ -444,8 +450,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     `construction/elements/vaults.ts`). The bell tower is a spiral stair up to a bell frame.
   - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
     burnt chapel holds charred pews, fallen beams and embers.
-  - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família. Their glass runs
-    from cool blues and greens on the sunrise walls to crimson and amber on the sunset ones.
+  - **A stretch of the church has one glass** (`design/churchGlass.ts`): gold, crimson, sea blue, clear grey, starry night or
+    leaf green on every wall of every room, or the sunrise and sunset of the Sagrada Família, cool on the walls the sun comes
+    up behind and burning where it goes down. The mood leans it. Small panes follow it (`smallGlassOf` in `sacredKit.ts`).
+  - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
+    has the whole floor, candles adrift down the aisle; and a labyrinth, a bare hall with a way of pale stone laid seven
+    times round its floor to one candle.
+  - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família.
     - The forest of stone: columns that branch from glowing knots into a vault of folded stars, tiers of windows
       round it. Giants stand half in the rock, and bodies have grown into the feet of some trees. Where the world
       frays, the knots are eyes.

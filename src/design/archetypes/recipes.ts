@@ -677,6 +677,9 @@ export const nearMiddle = ({ random, size }: ChunkContext, wander: number): Vec2
     size / 2 + random.range(-wander, wander),
 ];
 
+/** Every point along the trails. */
+export const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
+
 /**
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters

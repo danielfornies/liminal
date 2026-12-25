@@ -49,7 +49,7 @@ const projectedStars = (context: ChunkContext, centre: Vec2): void => {
         for (let point = 0; point < random.integer(4, 7); point++) {
             const at = onDome(centre, angle, climb, 0.09);
             star(at, 0.055);
-            if (previous) mesh.tube('crystalGlow', previous, at, 0.007, 3);
+            if (previous) mesh.tube('glowWorm', previous, at, 0.007, 3);
             previous = at;
             angle += random.range(-0.22, 0.22);
             climb = Math.min(0.85, Math.max(0.16, climb + random.range(-0.13, 0.13)));
