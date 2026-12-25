@@ -1,25 +1,40 @@
-import { type BufferGeometry, DoubleSide, Mesh, type Scene, Vector3 } from 'three';
+import { type BufferGeometry, Mesh, type Scene, Sphere, Vector3, Vector4 } from 'three';
 import {
+    attribute,
     cameraPosition,
+    clamp as clampNode,
     cos,
+    dot,
+    exp,
     exp2,
     Fn,
     float,
     fract,
     instanceIndex,
     length,
+    max,
+    min,
+    mix,
+    modelWorldMatrix,
+    normalGeometry,
     normalize,
+    positionGeometry,
     positionLocal,
     positionWorld,
+    pow,
     sin,
+    smoothstep,
     uniform,
+    varying,
+    varyingProperty,
     vec2,
     vec3,
     vec4,
 } from 'three/tsl';
 import { InstancedMesh, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { lampsInSea } from '../../materials/nodes/air';
-import { seaWithoutEnd, underSeaOr } from '../../materials/nodes/sea';
+import { seaWithoutEnd, shafts, underSeaOr } from '../../materials/nodes/sea';
+import { spaceNoise } from '../../materials/nodes/spaceNoise';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp, dampFactor, lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
@@ -46,10 +61,15 @@ export const deepConfig = {
         stays: [25, 60],
         waits: [20, 80],
         turns: 0.22,
+        gait: { beats: 0.42, swings: 0.13, waves: 7, paddles: 0.05 },
+        /** How far it curves into its turns. */
+        bends: 0.35,
     },
     banks: {
         count: 2,
         fish: 260,
+        /** How far from its middle any of them strays. */
+        spread: 9,
         length: 0.26,
         speed: 0.55,
         near: 17,
@@ -63,6 +83,7 @@ export const deepConfig = {
     leviathan: {
         length: 46,
         speed: 2.1,
+        gait: { beats: 0.09, swings: 0.16, waves: 6.5, paddles: 0.24 },
         /** How far out from the waterline the player must stand for it to come, and how far past them it goes by. */
         from: 66,
         past: [30, 42],
@@ -173,40 +194,95 @@ class Cruiser {
 }
 
 /**
- * A darkness in the water: what the water there would have looked like with nothing in it, less the light a thing
- * stands in the way of. From over the sea, a shadow in it.
+ * How a swimmer's skin takes the light: from under it, from above and round its edge, and at most, as shares of the
+ * water's own. The first of `shows` is how near it shows whole, and the second how far off it is all darkness.
  */
-const shadeOf = (shared: SharedUniforms): Node<'vec4'> => {
+const skinConfig = { under: 0.1, above: 0.62, most: 0.8, rim: 0.14, blotches: 0.7, shows: [8, 34] } as const;
+
+/** What a swimmer's skin is at a point: which way it faces, how pale it is, and where on its body it lies, in metres. */
+type Skin = { normal: Node<'vec3'>; pale: Node<'float'>; place: Node<'vec3'> };
+
+/** How a point of a swimmer lies: how pale it is there, and how far out along a paddle. */
+const skinAttribute = attribute<'vec2'>('skin', 'vec2');
+
+/**
+ * A shape in the water: what the water there would have looked like with nothing in it, less the light the thing stands
+ * in the way of. Far off that is all of it; from near, its back takes the day from above, in the shafts the swell
+ * gathers, and gives a share of it back. As a share of the water's own light it is never paler than the water behind it.
+ * From over the sea, a shadow in it.
+ */
+const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'vec4'> => {
     const ray = positionWorld.sub(cameraPosition).toVar();
     const distance = length(ray).toVar();
+    const look = ray.div(distance).toVar();
     const stopped = exp2(distance.div(-deepConfig.fades));
     const shade = underSeaOr(
         shared,
-        () => seaWithoutEnd(shared, ray.div(distance), lampsInSea(shared)).mul(stopped.oneMinus()),
+        () => {
+            const facing = normalize(normal).toVar();
+            // Broad blotches, and scars and folds that run along it.
+            const blotch = smoothstep(0.3, 0.7, spaceNoise(place.mul(0.9)))
+                .mul(0.55)
+                .add(spaceNoise(place.mul(vec3(6, 6, 1.7))).mul(0.45))
+                .toVar();
+            const up = clampNode(facing.y.mul(0.5).add(0.5).add(blotch.sub(0.5).mul(0.4)), 0, 1);
+            const deep = max(shared.u_sea.x.sub(positionWorld.y), 0);
+            const gathered = mix(1, shafts(shared, positionWorld), exp(deep.mul(-0.12)));
+            const { under, above, most, rim, blotches, shows } = skinConfig;
+            const edge = pow(max(dot(facing, look).add(1), 0), 3)
+                .mul(rim)
+                .mul(up);
+            const lit = pow(up, 1.7)
+                .mul(gathered)
+                .mul(above)
+                .add(under)
+                .mul(pale)
+                .mul(mix(1 - blotches, 1 + blotches, blotch))
+                .add(edge);
+            const water = seaWithoutEnd(shared, look, lampsInSea(shared));
+            return water.mul(
+                stopped
+                    .mul(
+                        min(lit, most)
+                            .mul(smoothstep(...shows, distance).oneMinus())
+                            .oneMinus(),
+                    )
+                    .oneMinus(),
+            );
+        },
         () => shared.u_seaLight.mul(0.08),
     );
     return vec4(shade, 1);
 };
 
-/** A swimmer's material: its body swings from side to side, the more towards the tail, `beats` times a second. */
-const swimmingMaterial = (
-    shared: SharedUniforms,
-    beats: number,
-    swing: number,
-    waves: number,
-): MeshBasicNodeMaterial => {
-    const material = new MeshBasicNodeMaterial({ name: 'swimmer', side: DoubleSide, fog: false });
-    const phase = uniform(0).onObjectUpdate(({ object }) => Number(object?.userData.phase ?? 0));
-    const along = positionLocal.z;
-    const loose = float(0.5).sub(along).pow(2).mul(swing);
-    const sway = sin(
-        along
-            .mul(waves)
-            .add(shared.u_time.mul(beats * Math.PI * 2))
-            .add(phase),
-    ).mul(loose);
-    material.positionNode = vec3(positionLocal.x.add(sway), positionLocal.y, along);
-    material.outputNode = Fn(() => shadeOf(shared))();
+/** How a swimmer moves: `beats` a second, how far it `swings` its tail, in `waves` down its body, and beats its paddles. */
+type Gait = { beats: number; swings: number; waves: number; paddles: number };
+
+/**
+ * The material of all that swims alone, by the {@link Gait} its mesh carries: its body swings from side to side, the
+ * more towards the tail, and bends into its turns, and its paddles beat.
+ */
+const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
+    const material = new MeshBasicNodeMaterial({ name: 'swimmer', fog: false });
+    const gait = uniform(new Vector4()).onObjectUpdate(({ object }) => object?.userData.gait);
+    const own = uniform(new Vector3()).onObjectUpdate(({ object }) => object?.userData.own);
+    const [turning, waves, swings, paddles] = [gait.x, gait.y, gait.z, gait.w];
+    const [phase, bend, long] = [own.x, own.y, own.z];
+    const { x, y, z: along } = positionGeometry;
+    const rear = float(0.5).sub(along);
+    const beat = along.mul(waves).add(shared.u_time.mul(turning)).add(phase);
+    const swung = sin(beat).mul(swings).add(bend);
+    const stroke = sin(beat.sub(along.mul(4))).mul(paddles);
+    material.positionNode = vec3(x.add(swung.mul(rear.pow(2))), y.add(stroke.mul(skinAttribute.y)), along);
+    // Leaning with the body where it swings.
+    const slope = cos(beat).mul(waves).mul(swings).mul(rear.pow(2)).sub(swung.mul(rear).mul(2));
+    const normal = vec3(normalGeometry.x, normalGeometry.y, normalGeometry.z.sub(slope.mul(normalGeometry.x)));
+    const skin = {
+        normal: varying(modelWorldMatrix.mul(vec4(normal, 0)).xyz),
+        pale: varying(skinAttribute.x),
+        place: varying(positionGeometry.mul(long)),
+    };
+    material.outputNode = Fn(() => shapeIn(shared, skin))();
     return material;
 };
 
@@ -215,8 +291,10 @@ const swimmingMaterial = (
  * folds and closes again, all of them heading the way they turn.
  */
 const bankMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
-    const material = new MeshBasicNodeMaterial({ name: 'fish', side: DoubleSide, fog: false });
+    const material = new MeshBasicNodeMaterial({ name: 'fish', fog: false });
     const phase = uniform(0).onObjectUpdate(({ object }) => Number(object?.userData.phase ?? 0));
+    // Set where the place of each fish is worked out, and read again for how it is lit.
+    const heading = varyingProperty('vec2', 'v_fishHeading');
     material.positionNode = Fn(() => {
         const own = float(instanceIndex).add(1).toVar();
         const [a, b, c] = [0.61803, 0.75488, 0.56984].map((step) => fract(own.mul(step)).toVar());
@@ -245,6 +323,7 @@ const bankMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
             sin(round).mul(reach).div(stretch),
         ).toVar();
         const facing = normalize(vec2(sin(round).negate().mul(stretch), cos(round).div(stretch))).toVar();
+        heading.assign(facing);
         const quiver = sin(shared.u_time.mul(9).add(own.mul(2.4)).add(positionLocal.z.mul(4))).mul(0.07);
         const size = c.mul(0.5).add(0.75).mul(deepConfig.banks.length);
         const local = positionLocal
@@ -259,7 +338,13 @@ const bankMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
             ),
         );
     })();
-    material.outputNode = Fn(() => shadeOf(shared))();
+    const { x, y, z } = varying(normalGeometry);
+    const skin = {
+        normal: vec3(z.mul(heading.x).add(x.mul(heading.y)), y, z.mul(heading.y).sub(x.mul(heading.x))),
+        pale: varying(skinAttribute.x),
+        place: varying(positionGeometry.mul(deepConfig.banks.length)),
+    };
+    material.outputNode = Fn(() => shapeIn(shared, skin))();
     return material;
 };
 
@@ -280,27 +365,33 @@ export class DeepShapes {
 
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
         const { sharks, banks, leviathan } = deepConfig;
-        const add = <T extends Mesh>(mesh: T, phase: number): T => {
-            mesh.userData.phase = phase;
-            mesh.frustumCulled = false;
+        const add = <T extends Mesh>(mesh: T): T => {
             mesh.visible = false;
             mesh.layers.set(layer);
             scene.add(mesh);
             return mesh;
         };
-        const shark = { geometry: sharkGeometry(), material: swimmingMaterial(shared, 0.42, 0.13, 7) };
+        const material = swimmingMaterial(shared);
+        const swimmer = (geometry: BufferGeometry, long: number, phase: number, gait: Gait): Mesh => {
+            const mesh = add(new Mesh(geometry, material));
+            mesh.scale.setScalar(long);
+            mesh.userData.gait = new Vector4(gait.beats * Math.PI * 2, gait.waves, gait.swings, gait.paddles);
+            mesh.userData.own = new Vector3(phase, 0, long);
+            return mesh;
+        };
+        const shark = sharkGeometry();
         this.sharks = Array.from({ length: sharks.count }, (_, index) => {
-            const mesh = add(new Mesh<BufferGeometry>(shark.geometry, shark.material), index * 2.1);
-            mesh.scale.setScalar(lerp(sharks.length[0], sharks.length[1], index / (sharks.count - 1)));
-            return { cruiser: new Cruiser(sharks), mesh };
+            const long = lerp(sharks.length[0], sharks.length[1], index / (sharks.count - 1));
+            return { cruiser: new Cruiser(sharks), mesh: swimmer(shark, long, index * 2.1, sharks.gait) };
         });
         const bank = { geometry: fishGeometry(), material: bankMaterial(shared) };
-        this.banks = Array.from({ length: banks.count }, (_, index) => ({
-            cruiser: new Cruiser(banks),
-            mesh: add(new InstancedMesh(bank.geometry, bank.material, banks.fish), index * 40),
-        }));
-        this.leviathan = add(new Mesh(leviathanGeometry(), swimmingMaterial(shared, 0.09, 0.16, 6.5)), 0);
-        this.leviathan.scale.setScalar(leviathan.length);
+        this.banks = Array.from({ length: banks.count }, (_, index) => {
+            const mesh = add(new InstancedMesh(bank.geometry, bank.material, banks.fish));
+            mesh.userData.phase = index * 40;
+            mesh.boundingSphere = new Sphere(new Vector3(), banks.spread);
+            return { cruiser: new Cruiser(banks), mesh };
+        });
+        this.leviathan = swimmer(leviathanGeometry(), leviathan.length, 0, leviathan.gait);
     }
 
     /** What to compile ahead of the first sea. */
@@ -319,7 +410,10 @@ export class DeepShapes {
             mesh.visible = cruiser.isAbroad;
             mesh.position.copy(cruiser.position);
         }
-        for (const { cruiser, mesh } of this.sharks) mesh.rotation.set(0, cruiser.heading, -cruiser.lean, 'YXZ');
+        for (const { cruiser, mesh } of this.sharks) {
+            mesh.rotation.set(0, cruiser.heading, -cruiser.lean, 'YXZ');
+            mesh.userData.own.y = cruiser.lean * deepConfig.sharks.bends;
+        }
         this.pass(deltaSeconds, eye, sea, below);
     }
 
