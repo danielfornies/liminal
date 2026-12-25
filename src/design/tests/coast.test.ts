@@ -57,6 +57,15 @@ describe('the coast', () => {
         }
     });
 
+    test('the sea goes on for ever beside the shortest dream, and is the abyss far out', () => {
+        const layout = new WorldLayout(7, { ...emptySave(), steps: [{ zone: 'gasworks' }] });
+        const far = Array.from({ length: 30 }, (_, index) => ({ x: -38 + index, z: -90 })).filter((chunk) =>
+            layout.isSea(chunk),
+        );
+        expect(far.length).toBeGreaterThan(0);
+        for (const chunk of far) expect(layout.chunk(chunk).archetype).toBe('seaAbyss');
+    });
+
     test('every walk of a drift comes by the sea, some way out from the bedroom', () => {
         for (let seed = 0; seed < 60; seed++) {
             const { bays } = layBays(seed, 120, false);

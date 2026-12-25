@@ -27,6 +27,9 @@ const dryMargin = 1.5 * size;
 /** Samples of the band's line either side of a point's own that may be the nearest to it, in chunks along it. */
 const nearestWithin = 16;
 
+/** How far off, in chunks, a point lies where no stretch of the band is near enough to measure from: out over the abyss. */
+const outOfReach = 1000;
+
 export const middleOf = ({ x, z }: ChunkCoordinates): Vec2 => [(x + 0.5) * size, (z + 0.5) * size];
 
 /** Reads `at` on the lattice the whole coast is worked out on, even between its points, keeping what it worked out. */
@@ -77,7 +80,8 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
     };
     const offshoreAt = onLattice((point) => {
         const { sample, distance, across } = nearest(point);
-        const beyond = (across < 0 ? -distance : distance) - bandHalfWidthAt(seed, sample.along);
+        const reach = Math.min(distance, outOfReach);
+        const beyond = (across < 0 ? -reach : reach) - bandHalfWidthAt(seed, sample.along);
         return (beyond - standoffAt(seed, bays, projected(point))) * size;
     });
     const seaChunks = new Map<string, boolean>();
