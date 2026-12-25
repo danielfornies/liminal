@@ -550,119 +550,43 @@ export const addCeilingPipe = (
     );
 };
 
-/** A card catalogue: a wall of small wooden drawers with brass pulls and name cards, a few left pulled out. */
-export const addCardCatalogue = (context: ChunkContext, placement: PropPlacement, columns = 6, rows = 8): void =>
+/**
+ * A cage in a rank of them along x, `size` on the floor and as high as a door: steel sheet at its back and
+ * its sides, and a padlocked gate of wire mesh towards +z.
+ */
+export const addStorageCage = (context: ChunkContext, placement: PropPlacement, [wide, deep]: Vec2): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const [cw, ch] = [0.16, 0.12];
-        const half = (columns * cw) / 2;
-        const tall = rows * ch + 0.15;
-        const wood = random.pick(['teak', 'woodPanel', 'birch'] as const);
-        mesh.box(wood, [-half - 0.03, 0, -0.2], [half + 0.03, tall, 0.2], ['bottom']);
-        for (let row = 0; row < rows; row++)
-            for (let column = 0; column < columns; column++) {
-                const out = random.chance(0.06) ? random.range(0.08, 0.2) : 0;
-                const [x, y] = [-half + column * cw + cw / 2, 0.1 + row * ch + ch / 2];
-                mesh.box(
-                    wood,
-                    [x - cw / 2 + 0.008, y - ch / 2 + 0.008, 0.2],
-                    [x + cw / 2 - 0.008, y + ch / 2 - 0.008, 0.215 + out],
-                );
-                mesh.box('brass', [x - 0.02, y - 0.012, 0.215 + out], [x + 0.02, y + 0.012, 0.225 + out]);
-                mesh.box('plasticWhite', [x - 0.03, y + 0.02, 0.215 + out], [x + 0.03, y + 0.04, 0.217 + out]);
-            }
-        context.withDetail('catalogueFittings', () => {
-            mesh.roundedBox(wood, [-half - 0.05, 0, -0.2], [half + 0.05, 0.08, 0.22], 0.006, 1);
-            mesh.roundedBox(wood, [-half - 0.05, tall - 0.05, -0.22], [half + 0.05, tall, 0.24], 0.006, 1);
-            mesh.tube(wood, [-half - 0.04, tall - 0.06, 0.24], [half + 0.04, tall - 0.06, 0.24], 0.008, 5);
-            for (const side of [-1, 1])
-                mesh.roundedBox(
-                    wood,
-                    [side * (half + 0.03), 0.1, -0.15],
-                    [side * (half + 0.038), tall - 0.1, 0.15],
-                    0.002,
-                    1,
-                );
-        });
-        context.withDetail(
-            'catalogueLabels',
-            () => {
-                for (let row = 0; row < rows; row++)
-                    for (let column = 0; column < columns; column++) {
-                        const [x, y] = [-half + column * cw + cw / 2, 0.1 + row * ch + ch / 2];
-                        mesh.box('brass', [x - 0.034, y + 0.016, 0.2], [x + 0.034, y + 0.018, 0.21]);
-                        mesh.box('brass', [x - 0.034, y + 0.042, 0.2], [x + 0.034, y + 0.044, 0.21]);
-                    }
-            },
-            true,
-        );
-        context.addBoxCollider({ x0: -half - 0.03, z0: -0.2, x1: half + 0.03, z1: 0.24 });
-    });
-
-/** The finer parts of a storage cage, drawn only where detail allows. */
-const drawStorageCageDetails = (context: ChunkContext, hw: number, hd: number, high: number): void => {
-    const { mesh } = context;
-    for (let x = -hw + 0.3; x < hw; x += 0.3) mesh.tube('metalPaint', [x, 0.3, hd], [x, high, hd], 0.004, 3);
-    for (let z = -hd + 0.3; z < hd; z += 0.3) {
-        mesh.tube('metalPaint', [-hw, 0.3, z], [-hw, high, z], 0.004, 3);
-        mesh.tube('metalPaint', [hw, 0.3, z], [hw, high, z], 0.004, 3);
-    }
-    mesh.roundedBox('brass', [-0.05, 0.78, hd + 0.03], [0.05, 0.9, hd + 0.06], 0.01, 1);
-    mesh.torus('chrome', [0, 0.9, hd + 0.045], 0.03, 0.005, { axis: 'z', arc: Math.PI });
-    for (const y of [0.4, 1.6]) mesh.cylinder('metalDark', [hw * 0.0 - 0.4, hd], 0.012, [y, y + 0.1], { segments: 5 });
-    for (const [x, z] of [
-        [-hw, -hd],
-        [hw, -hd],
-        [-hw, hd],
-        [hw, hd],
-    ] as const)
-        mesh.box('metalDark', [x - 0.05, 0, z - 0.05], [x + 0.05, 0.01, z + 0.05]);
-    mesh.box('fairCream', [-0.06, 1.35, hd - 0.003], [0.06, 1.45, hd + 0.001]);
-};
-
-/** A wire storage cage, mesh sides and a padlocked gate, full of boxes and one chair that was never taken out. */
-export const addStorageCage = (context: ChunkContext, placement: PropPlacement, size: Vec2 = [2, 1.6]): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const [hw, hd] = [size[0] / 2, size[1] / 2];
-        const high = 2.1;
-        for (const [x, z] of [
-            [-hw, -hd],
-            [hw, -hd],
-            [-hw, hd],
-            [hw, hd],
-        ] as const)
-            mesh.box('metalPaint', [x - 0.02, 0, z - 0.02], [x + 0.02, high, z + 0.02]);
-        for (const y of [0.3, 1.0, 1.7, high]) {
-            mesh.tube('metalPaint', [-hw, y, -hd], [hw, y, -hd], 0.008, 3);
-            mesh.tube('metalPaint', [-hw, y, hd], [hw, y, hd], 0.008, 3);
-            mesh.tube('metalPaint', [-hw, y, -hd], [-hw, y, hd], 0.008, 3);
-            mesh.tube('metalPaint', [hw, y, -hd], [hw, y, hd], 0.008, 3);
-        }
-        for (let x = -hw + 0.2; x < hw; x += 0.2) mesh.tube('metalPaint', [x, 0.3, -hd], [x, high, -hd], 0.004, 3);
-        mesh.box('metalDark', [-0.1, 0.9, hd - 0.03], [0.1, 1.0, hd + 0.03]);
-        for (let box = random.integer(3, 9); box > 0; box--) {
-            const [w, h, d] = [random.range(0.3, 0.55), random.range(0.25, 0.45), random.range(0.3, 0.5)];
-            const x = random.range(-hw + 0.5, hw - 0.5);
-            const z = random.range(-hd + 0.4, -hd + 0.9);
-            const lift = random.chance(0.3) ? 0.4 : 0;
-            const turn = random.range(-0.4, 0.4);
-            mesh.orientedBox('cardboard', [x, h / 2 + lift, z], [w, h, d], [0, turn, 0], 0.008);
-            context.withDetail(
-                'cageBox',
-                () =>
-                    mesh.withFrame(
-                        { position: [x, z], turns: 0, pose: { yaw: turn } },
-                        () => {
-                            mesh.box('plasticBeige', [-0.025, h, -d / 2], [0.025, h + 0.002, d / 2]);
-                            mesh.box('plasticBeige', [-0.025, 0, d / 2], [0.025, h, d / 2 + 0.002]);
-                            mesh.box('plasticWhite', [w * 0.15, h * 0.4, d / 2], [w * 0.4, h * 0.75, d / 2 + 0.002]);
-                        },
-                        lift,
-                    ),
-                true,
+        const { mesh } = context;
+        const [x, z, foot, high] = [wide / 2, deep / 2, 0.08, 2.2];
+        const post = (at: Vec2) =>
+            mesh.box('metalDark', [at[0] - 0.025, 0, at[1] - 0.025], [at[0] + 0.025, high, at[1] + 0.025], ['bottom']);
+        const rail = (y: number, from: Vec2, to: Vec2) =>
+            mesh.box(
+                'metalDark',
+                [from[0] - 0.015, y - 0.02, from[1] - 0.015],
+                [to[0] + 0.015, y + 0.02, to[1] + 0.015],
             );
+        mesh.box('metalPaint', [-x, 0, -z], [x, high, -z + 0.03], ['bottom']);
+        mesh.quad(
+            'chainLink',
+            [
+                [-x, foot, z],
+                [x, foot, z],
+                [x, high, z],
+                [-x, high, z],
+            ],
+            [0, 0, 1],
+        );
+        for (const [x0, x1] of [
+            [-x, -x + 0.02],
+            [x - 0.02, x],
+        ]) {
+            mesh.box('metalPaint', [x0, 0, -z], [x1, high, z], ['bottom']);
+            post([(x0 + x1) / 2, z]);
         }
-        context.withDetail('cageFittings', () => drawStorageCageDetails(context, hw, hd, high));
-        context.addBoxCollider({ x0: -hw, z0: -hd, x1: hw, z1: hd });
+        for (const y of [foot, 1.1, high]) rail(y, [-x, z], [x, z]);
+        for (const side of [-0.45, 0.45]) post([side, z]);
+        mesh.box('brass', [0.36, 1, z + 0.02], [0.44, 1.1, z + 0.05]);
+        mesh.torus('chrome', [0.4, 1.1, z + 0.035], 0.03, 0.006, { axis: 'z', arc: Math.PI });
+        context.addBoxCollider({ x0: -x, z0: -z, x1: x, z1: z });
     });

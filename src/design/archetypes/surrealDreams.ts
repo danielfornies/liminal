@@ -4,7 +4,7 @@ import { addPathWall } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addDoorToNowhere, addPlainChair } from '../../construction/elements/surreal';
-import { addArmchair, addBed, addGiltChair, addLampTable } from '../../construction/props/grandProps';
+import { addArmchair, addBed, addGiltChair } from '../../construction/props/grandProps';
 import {
     addBookcase,
     addDiningTable,
@@ -15,17 +15,17 @@ import {
     addTelevision,
     addWardrobe,
 } from '../../construction/props/homeProps';
-import { addDesk, addFilingCabinet, addOfficeChair, addWaterCooler } from '../../construction/props/officeProps';
+import { addDesk, addFilingCabinet, addOfficeChair } from '../../construction/props/officeProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalistKit';
-import { anyWay, askew, axisFrame, claimFreeSpot, gridCenters, preferredAxis, randomTurns } from './recipes';
+import { anyWay, askew, axisFrame, claimFreeSpot, gridCenters, preferredAxis, randomTurns, twinsIn } from './recipes';
 
 /** A prop of one of many kinds, drawn at `placement`: the furniture every surreal room draws on. */
 type FurnitureKind =
@@ -216,38 +216,25 @@ const listingOffice: Archetype = {
     label: 'Listing office',
     weight: 0.7,
     build: (context) => {
+        context.standAlone();
         const { size, random } = context;
         const lean = random.range(0.28, 0.5) * (random.chance(0.5) ? 1 : -1);
-        const pose = () => ({
-            yaw: random.range(-0.2, 0.2),
-            roll: lean + random.range(-0.05, 0.05),
-            pitch: random.range(-0.06, 0.06),
-        });
-        for (const x of gridCenters(size, 4.8)) {
-            for (const z of gridCenters(size, 4.8)) {
-                if (random.chance(0.2)) continue;
+        const alike = twinsIn(context);
+        for (const x of gridCenters(size - 2, 2.8))
+            for (const z of gridCenters(size - 2, 2.8)) {
+                const at: Vec2 = [x + 1, z + 1];
+                if (!context.placement.claim(rectAround(at, 0.95, 1.2))) continue;
 
-                const at: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-                if (!context.placement.claim(rectAround(at, 1.5))) continue;
-
-                const turns = random.pick([0, 2] as const);
-                addDesk(context, { position: at, turns, pose: pose() }, random.pick([1.2, 1.5, 1.8]));
-                if (random.chance(0.8))
-                    addOfficeChair(context, {
-                        position: [at[0], at[1] + (turns ? -0.8 : 0.8)],
-                        turns: ((turns + 2) % 4) as QuarterTurns,
-                        pose: pose(),
-                    });
+                alike(() => addDesk(context, { position: at, turns: 0, pose: { roll: lean } }, 1.5));
+                alike(() =>
+                    addOfficeChair(
+                        context,
+                        { position: [at[0], at[1] + 0.8], turns: 2, pose: { roll: -lean } },
+                        'wooden',
+                    ),
+                );
             }
-        }
-        for (let cabinet = random.integer(2, 4); cabinet > 0; cabinet--) setDown(context, 'cabinet', { pose: pose() });
-        if (random.chance(0.5)) {
-            const spot = claimFreeSpot(context, random, [0.4, 0.4]);
-            if (spot) addWaterCooler(context, { ...anyWay(random, spot), pose: pose() });
-        }
-        if (random.chance(0.5))
-            letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
-        leftBehind(context);
+        letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
     },
 };
 
@@ -390,36 +377,6 @@ const floorOverhead: Archetype = {
     },
 };
 
-/** One room that is a bedroom, an office and a kitchen at once, each fused with the others where they meet. */
-const fusedRoom: Archetype = {
-    zone: 'office',
-    label: 'Bedroom, office, kitchen',
-    weight: 0.7,
-    build: (context) => {
-        const { random } = context;
-        const pieces: FurnitureKind[] = [
-            'bed',
-            'desk',
-            'table',
-            'wardrobe',
-            'cabinet',
-            'sofa',
-            'dresser',
-            'chair',
-            'chair',
-            'lamp',
-        ];
-        for (const kind of random.shuffle(pieces)) setDown(context, kind, { decay: random.chance(0.35), margin: 0.7 });
-        // Fused where they meet: a desk's drawers stood against a bed's foot, a chair pushed in under both.
-        if (random.chance(0.5)) {
-            const spot = claimFreeSpot(context, random, [0.4, 0.4]);
-            if (spot) addLampTable(context, anyWay(random, spot), random.chance(0.4));
-        }
-        letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
-        leftBehind(context);
-    },
-};
-
 /** A palace room where every piece of furniture stands twice in one place, a little apart, a little different. */
 const doubledSalon: Archetype = {
     zone: 'palace',
@@ -458,6 +415,5 @@ export const surrealDreams = {
     furnitureGraveyard,
     narrowing,
     floorOverhead,
-    fusedRoom,
     doubledSalon,
 } satisfies Record<string, Archetype>;

@@ -18,7 +18,6 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addShelving } from '../../construction/props/basementProps';
 import {
-    addConferenceTable,
     addDesk,
     addFilingCabinet,
     addMailTrolley,
@@ -31,16 +30,15 @@ import {
 } from '../../construction/props/officeProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap, unionRect } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { addArtwork } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { officeFloorArchetypes } from './officeFloors';
 import { officeHallArchetypes } from './officeHalls';
 import {
-    addGlassRoom,
     furnishOffice,
     furnishSideRoom,
     leftInOffice,
@@ -62,7 +60,6 @@ import {
     gridCenters,
     meetsEdgeDoor,
     preferredAxis,
-    randomTurns,
     turnedAround,
 } from './recipes';
 
@@ -282,55 +279,6 @@ const cellular: Archetype = {
             }
         }
         for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, officeDoor(context.random));
-    },
-};
-
-const voidOffice: Archetype = {
-    zone: 'office',
-    label: 'Empty floor',
-    weight: 0.7,
-    build: (context) => {
-        for (const x of gridCenters(context.size, 8)) {
-            for (const z of gridCenters(context.size, 8))
-                addColumn(context, [x, z], { style: 'bare', radius: 0.35, material: 'wallpaper' });
-        }
-        daylight(context, 0.5);
-        ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
-        // A floor emptied of everything but the piece the lobby was once proud of.
-        if (context.random.chance(0.35))
-            addArtwork(context, context.random, context.random.chance(0.3) ? 'large' : 'small');
-        leftInOffice(context);
-    },
-};
-
-const conference: Archetype = {
-    zone: 'office',
-    label: 'Glass meeting room',
-    takesStairs: false,
-    weight: 1,
-    build: (context) => {
-        const { size, random } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const room = frame.rect([size / 2 - 4.5, size / 2 + 4.5], [size / 2 - 2.6, size / 2 + 2.6]);
-        addGlassRoom(context, room, 'n');
-        context.placement.reserve(room);
-        // The way up to the door, on the north wall, kept free of the workstations round the room.
-        const door = rectCenter(room)[0];
-        context.placement.reserve(rectOf(door - 1.2, room.z0 - 1.6, door + 1.2, room.z0));
-        addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
-        daylight(context, 0.4);
-        ceilingLightGrid(context, troffers(context));
-        // Workstations round the meeting room in rows on a grid with aisles between, all facing one way.
-        const facing = randomTurns(random);
-        const spots = gridCenters(size, 3.8).flatMap((x) => gridCenters(size, 3.8).map((z): Vec2 => [x, z]));
-        let workstations = random.integer(5, 12);
-        for (const position of random.shuffle(spots)) {
-            if (workstations <= 0) break;
-            if (!context.placement.claim(rectAround(position, 1.3))) continue;
-            addWorkstation(context, { position, turns: facing, pose: { yaw: random.range(-0.04, 0.04) } });
-            workstations--;
-        }
-        leftInOffice(context);
     },
 };
 
@@ -567,7 +515,7 @@ const archiveBasement: Archetype = {
             stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
         });
         if (!basement) {
-            voidOffice.build(context);
+            officeFloorArchetypes.voidOffice.build(context);
             return;
         }
         const clear = expandRect(basement.well, 0.7);
@@ -590,11 +538,10 @@ const archiveBasement: Archetype = {
 
 export const officeArchetypes = {
     ...officeHallArchetypes,
+    ...officeFloorArchetypes,
     openPlan,
     backrooms,
     cellular,
-    voidOffice,
-    conference,
     stairwellVoid,
     officeWing,
     openOffice,

@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 14:30
+
+There has been a reorganisation at the office. Please find your new floor.
+
+- Records has grown. There are streets in it now. Somebody has left a drawer open, above your head.
+- All the post comes to one table. One thing has come.
+- The break room has twenty-odd machines and no lights. They all sell the same.
+- The desks have been cleared from one floor and put in a pile. It nearly reaches the skylight.
+- The presentation has started. You may sit anywhere.
+- There are chairs in cages in the basement. They were like that when we got here.
+- Your cubicle has a bath in it. It has been run for you.
+- One floor has not been mown.
+- Somebody watches the typing pool, from up there.
+
 ## 25 December 2026, 13:00
 
 They have redecorated the palace, and the amber halls. No two halls are alike now.

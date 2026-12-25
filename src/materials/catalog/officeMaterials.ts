@@ -2,10 +2,12 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import {
     carpetTilesTexture,
     corkTexture,
+    drawerWallTexture,
     fabricPanelTexture,
     linoleumTexture,
     paintedBlockTexture,
     slatCeilingTexture,
+    vendingFrontTexture,
     whiteboardTexture,
 } from '../textures/officeTextures';
 import { ceilingTileTexture } from '../textures/panelTextures';
@@ -38,6 +40,8 @@ const textures = {
     chairOrange: recipe(() => fabricTexture({ seed: 7017, color: hex('#c0622e') })),
     oak: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7018, color: hex('#c19a68'), contrast: 0.14, meters })),
     walnut: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7019, color: hex('#5e3f2a'), contrast: 0.2, meters })),
+    drawerWall: recipe(() => drawerWallTexture(7021)),
+    vendingFront: recipe(() => vendingFrontTexture()),
     greyCarpet: recipe(() => carpetTexture({ seed: 7020, color: hex('#5c5f63') })),
 };
 
@@ -112,6 +116,16 @@ export const officeMaterials = {
     deskWalnut: { kind: 'standard', ...textures.walnut },
     plantPotWhite: plain('#d9d6cc', 0.5),
     serverBlack: plain('#1c1f22', 0.4, 0.5),
+    /** Filing drawers from edge to edge, four across and six up a repeat. */
+    drawerWall: { kind: 'standard', textures: textures.drawerWall, repeatMeters: [1.92, 1.92], metalness: 0.15 },
+    /** The whole lit front of a vending machine, one to a repeat. */
+    vendingFront: {
+        kind: 'emissive',
+        color: '#ffffff',
+        luminance: 1.5,
+        textures: textures.vendingFront,
+        repeatMeters: [1, 1],
+    },
     vendingBlue: plain('#2b4a78', 0.35, 0.3),
     vendingRed: plain('#a82d2a', 0.35, 0.3),
     frostedGlass: { kind: 'glass', color: '#dfe8e8', opacity: 0.55 },

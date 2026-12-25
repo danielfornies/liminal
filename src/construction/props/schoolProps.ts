@@ -901,13 +901,21 @@ export const addStudyCarrel = (context: ChunkContext, placement: PropPlacement):
         context.addSurface({ x0: -0.4, z0: -0.25, x1: 0.4, z1: 0.25 }, 0.76, 'desk');
     });
 
-/** A big projection screen rolled down over a wall's middle, facing +z, its case above and a pull-cord to one side. */
-export const addProjectionScreen = (context: ChunkContext, placement: PropPlacement, width = 3.4): void =>
+/**
+ * A big projection screen rolled down over a wall's middle, facing +z, its case above and a pull-cord to one side. Its
+ * `face` glows where a projector has been left on.
+ */
+export const addProjectionScreen = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    width = 3.4,
+    face: 'plasticWhite' | 'backlitMilk' = 'plasticWhite',
+): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         const half = width / 2;
         mesh.roundedBox('metalPaint', [-half - 0.05, 2.9, 0], [half + 0.05, 3.05, 0.14], 0.03, 1);
-        mesh.box('plasticWhite', [-half, 1.0, 0.1], [half, 2.9, 0.105]);
+        mesh.box(face, [-half, 1.0, 0.1], [half, 2.9, 0.105]);
         mesh.box('metalDark', [-half, 0.96, 0.095], [half, 1.0, 0.11]);
         mesh.tube('rope', [half - 0.1, 1.0, 0.1], [half - 0.1, 0.7, 0.1], 0.004, 3);
     });

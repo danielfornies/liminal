@@ -761,7 +761,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Zone | File | Some of its rooms |
 | --- | --- | --- |
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house woken to; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
-| Offices | `officeHalls.ts`, with `officeKit.ts` for what the floors share | a boardroom, a mail room, a reception and a break room, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); ranks of glass meeting rooms (`addGlassRoom`); a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room of glazed cold aisles, an atrium, a floor half moved out, an office of one desk |
+| Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
@@ -858,6 +858,19 @@ school, church, gallery and concrete recipes all place their loose furniture wit
   every rack (`leaveFlatPacks`), and the neon lanes bins or vending machines along their walls (`lineWalls`).
 - A ranger station has a row of tents, of charcoal mounds or of woodpiles about it, and the sky tunnel's side rooms have
   loungers or benches, never both.
+
+**The office floors that are each one thing** (`officeFloors.ts`, drawn in `officeHallProps.ts`) stand alone
+(`standAlone`), each with a height, a finish and a light of its own:
+- a **records hall** nine metres high, a town of filing drawers with lanes an arm-span wide, two blocks of a quarter run
+  into one now and then to shut a lane, and one drawer drawn out over a lane;
+- a **mailroom** of brass post tubes, out of the ceiling all round and down together over one table;
+- a **break room** lit by nothing but two facing ranks of one vending machine, whose front is painted (`vendingFront`);
+- five **glass booths** on a dark floor, one chair in each. Sheets of glass one behind another are what a frame pays most
+  for, so a booth is one pane to a side, and no more than two booths stand in a line;
+- a **move-out floor** with the marks of its desks on the carpet and the desks in a twisting tower to the skylight;
+- a **presentation** to rows of empty chairs, the projector left on; an **atrium** round one tree; **one desk** under one
+  lamp; a **garden floor** of long grass; a **floor of columns**; a lane of **cages**, a chair locked in each, solid but
+  for their gates; a **typing pool** under an overseer's platform; **cubicles** with a bath in each (`fusedRoom`).
 
 - **Landmarks**, one in each of thirty-four zones, so that a room met behind an ordinary door opens far beyond it.
   None of those indoors takes stairs, and every opening reaches the others round the sides.
@@ -1210,9 +1223,9 @@ Some rooms are surreal by design (`surreal.ts`). They come up only where the wor
 - a hotel dormitory;
 - a living room left out in the field, on the street or in the desert.
 
-More are in `surrealDreams.ts`: a room of doors, a forest of stairs going nowhere, an office sliding to one
-side, a beach indoors, a heap of furniture come apart, walls closing to a point, a floor overhead with its
-furniture hanging, a bedroom that is an office and a kitchen at once, and a salon where everything stands
+More are in `surrealDreams.ts`: a room of doors, a forest of stairs going nowhere, an office where every desk
+lists the same way, a beach indoors, a heap of furniture come apart, walls closing to a point, a floor overhead with its
+furniture hanging, and a salon where everything stands
 twice.
 
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
