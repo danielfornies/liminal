@@ -535,8 +535,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     it. A round tower stands in the air only where no straight stair fits (`towersTo`).
   - The land falls away 200 m under the skyway, from the foot of the sky to a chunk in (`aloft` on the zone,
     `buildLandBelow` in `construction/shell.ts`). The house and the hallway of home hang in the air, so no land
-    climbs to them. Out of reach of what is drawn, the hills and mountains below
-    are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
+    climbs to them, as a long white gallery (`construction/elements/skyGallery.ts`). Out of reach of what is drawn,
+    the hills and mountains below are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
     ways at times (`rendering/CloudSea.ts`).
   - **Nothing hangs on the rails, and no lamp stands on the ways.** Once in a long while a whale, a shoal or jellyfish
     swims by in the open air (`swimsBy`, `props/adriftDreams.ts`).

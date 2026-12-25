@@ -89,6 +89,11 @@ export type StandardSpec = Common & {
     wave?: number;
     /** Cards lit as their normals say from either face, so that grass seen from behind does not turn dark. */
     litFromAbove?: boolean;
+    /**
+     * The outside of a building that stands over its own rooms, such as its roof: it is lit by the open air the eye is
+     * in, since the air over a room is that of the room.
+     */
+    outside?: boolean;
     /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */
     afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */

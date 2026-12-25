@@ -94,6 +94,7 @@ needs, since each one costs on every pixel it covers:
 | `sway` | Leans and flutters with the wind |
 | `wave` | Waves of wind run over grass and corn: the top of a card (`v` = 1) bends, its foot stays put |
 | `litFromAbove` | Cards of grass are lit as their normals say from either face, so none turns dark seen from behind |
+| `outside` | The outside of a building over its own rooms, such as a roof: lit by the open air the eye is in, as the air over a room is that of the room |
 | `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle, patina or the dark `runs` rain leaves down old stone; its cracks may smoulder, hot at the foot of a wall and cooling as they climb (`smoulders`, hell's basalt) |
 | `translucency` | Light soaking through, as in marble, alabaster, porcelain and leaves |

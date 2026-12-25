@@ -5,6 +5,8 @@ import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
 import { drawStandIn } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
+import { materialCatalog } from '../materials/materialCatalog';
+import type { MaterialSpec } from '../materials/materialSpec';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { createStandInMaterial } from '../materials/standInMaterial';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
@@ -235,8 +237,8 @@ export class StandInRing {
 /**
  * A drawn stand-in's surfaces, `offset` from its sector's corner: each vertex carries its material's colour
  * from far off, the share of its place's fill that reaches it (dimmed by the zone's darkness, as the light
- * field dims it between lamps), and whether the sun reaches it: everywhere in the open air, only on the
- * roof indoors.
+ * field dims it between lamps), whether the sun reaches it: everywhere in the open air, only on the
+ * roof indoors, and whether it is the outside of a building.
  */
 const standInSurfaces = (
     info: ChunkInfo,
@@ -248,17 +250,20 @@ const standInSurfaces = (
     const outdoor = zone.enclosure === 'outdoor';
     const darkness = zone.atmosphere.darkness ?? defaultDarkness(outdoor);
     const fill = ambientFactor(outdoor, 0, standInRingConfig.lamplight, 1, darkness);
+    const outsideFill = ambientFactor(true, 0, standInRingConfig.lamplight, 1, defaultDarkness(true));
     const count = batches.reduce((sum, entry) => sum + entry.positions.length / 3, 0);
     const surfaces: StandInSurfaces = {
         positions: new Float32Array(count * 3),
         normals: new Float32Array(count * 3),
         albedos: new Float32Array(count * 3),
-        lights: new Float32Array(count * 2),
+        lights: new Float32Array(count * 3),
     };
     const { positions, normals, albedos, lights } = surfaces;
     let vertex = 0;
     for (const entry of batches) {
         const color = library.distantColor(entry.slot.material);
+        const spec: MaterialSpec = materialCatalog[entry.slot.material];
+        const outside = spec.kind === 'standard' && !!spec.outside;
         normals.set(entry.normals, vertex * 3);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];
@@ -267,8 +272,9 @@ const standInSurfaces = (
             albedos[vertex * 3] = color.r;
             albedos[vertex * 3 + 1] = color.g;
             albedos[vertex * 3 + 2] = color.b;
-            lights[vertex * 2] = fill;
-            lights[vertex * 2 + 1] = outdoor || height >= zone.ceilingHeight - 0.01 ? 1 : 0;
+            lights[vertex * 3] = outside ? outsideFill : fill;
+            lights[vertex * 3 + 1] = outdoor || outside || height >= zone.ceilingHeight - 0.01 ? 1 : 0;
+            lights[vertex * 3 + 2] = outside ? 1 : 0;
         }
     }
     return surfaces;
@@ -281,20 +287,20 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     const positions = new Float32Array(count * 3);
     const normals = new Float32Array(count * 3);
     const albedos = new Float32Array(count * 3);
-    const lights = new Float32Array(count * 2);
+    const lights = new Float32Array(count * 3);
     let vertex = 0;
     for (const { surfaces } of members) {
         positions.set(surfaces.positions, vertex * 3);
         normals.set(surfaces.normals, vertex * 3);
         albedos.set(surfaces.albedos, vertex * 3);
-        lights.set(surfaces.lights, vertex * 2);
+        lights.set(surfaces.lights, vertex * 3);
         vertex += surfaces.positions.length / 3;
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new BufferAttribute(normals, 3));
     geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
-    geometry.setAttribute('a_light', new BufferAttribute(lights, 2));
+    geometry.setAttribute('a_light', new BufferAttribute(lights, 3));
     const presence = new BufferAttribute(new Float32Array(count), 1);
     geometry.setAttribute('a_presence', presence);
     writePresence(sector, presence);

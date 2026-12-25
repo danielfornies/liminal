@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, the way home from outside
+
+You could see the outside of your hallway from up there. It had not been expecting anyone to look.
+
+- Over the clouds, the hallway home now has arches, a roof, and a point underneath where it stops. It used to be a box.
+- Over the red sky it is the same, in black. Nobody asked for that.
+- The door is in the middle arch. It is still your door.
+
 ## 25 December 2026, above the clouds
 
 We have tidied up under the sky. Some of the ground had been following you.
