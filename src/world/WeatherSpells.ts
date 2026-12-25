@@ -67,7 +67,8 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
  * The weather over the player as they walk. A spell of one weather holds for a few minutes, then turns
  * slowly into another the place can have, more quickly in a restless mood. Under a roof the weather of the
  * last open place goes on. Walking into a place that cannot have the weather (out of the desert in a dust
- * storm) ends the spell soon after. Nothing of it is saved.
+ * storm) ends the spell soon after, but for the sea, which takes whatever weather the player brings out to it and turns
+ * in its own time. Nothing of it is saved.
  */
 export class WeatherSpells {
     private from: Spell = { state: 'clear', veer: 0, thick: 1 };
@@ -80,6 +81,8 @@ export class WeatherSpells {
     private odds?: WeatherOdds;
     private pace = 1;
     private outOfPlace = false;
+    /** Whether the player stands where the weather follows them (`weatherConfig.follows`). */
+    private isFollowed = false;
 
     /** With `forced`, the weather is that one always, as `?weather=` asks. */
     constructor(
@@ -87,6 +90,19 @@ export class WeatherSpells {
         private readonly forced?: WeatherState,
     ) {
         if (forced) this.from = this.to = { state: forced, veer: 0, thick: 1 };
+    }
+
+    /** Whether no open place has been come to yet, so the sky has no weather. */
+    get isUndecided(): boolean {
+        return !this.odds && !this.forced;
+    }
+
+    /**
+     * Gives the sky the weather of an open place the player is coming to for the first time, before they can see it: a
+     * sky that changed as they stepped out under it would be seen to jump.
+     */
+    foresee(place: WeatherPlace): void {
+        if (this.isUndecided) this.begin(place);
     }
 
     /** Follows the weather on by `deltaSeconds` over the player standing in `place`. */
@@ -120,16 +136,16 @@ export class WeatherSpells {
     }
 
     private follow(deltaSeconds: number, place: WeatherPlace): void {
+        // The first open place the player comes to already has its weather: they were not there to see it turn.
+        this.foresee(place);
         const odds = weatherOdds(place);
         if (odds) {
-            const first = !this.odds;
+            const { zone, seconds } = weatherConfig.follows;
+            const isFollowed = place.zone === zone;
+            if (isFollowed && !this.isFollowed) this.left = Math.max(this.left, seconds);
+            this.isFollowed = isFollowed;
             this.odds = odds;
             this.pace = weatherPace(place);
-            // The first open place the player comes to already has its weather: they were not there to see it turn.
-            if (first) {
-                this.from = this.to = this.draw(odds);
-                this.left = this.spellSeconds();
-            }
         }
         if (!this.odds) return;
 
@@ -138,12 +154,21 @@ export class WeatherSpells {
             this.turned = Math.min(1, this.turned + (deltaSeconds * this.pace) / seconds);
             return;
         }
-        const fits = (this.odds[this.to.state] ?? 0) > 0;
+        const fits = this.isFollowed || (this.odds[this.to.state] ?? 0) > 0;
         if (!fits && !this.outOfPlace) this.left = Math.min(this.left, weatherConfig.outOfPlaceSeconds);
 
         this.outOfPlace = !fits;
         this.left -= deltaSeconds * this.pace;
         if (this.left <= 0) this.turn(this.odds);
+    }
+
+    private begin(place: WeatherPlace): void {
+        this.odds = weatherOdds(place);
+        if (!this.odds) return;
+
+        this.pace = weatherPace(place);
+        this.from = this.to = this.draw(this.odds);
+        this.left = this.spellSeconds();
     }
 
     /** Ends the spell: the weather stays, or turns into one it can become, or failing those any the place can have. */

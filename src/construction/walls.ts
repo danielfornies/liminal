@@ -66,9 +66,14 @@ export type ArchHead = { start: number; end: number; springing: number; crown: n
  */
 export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight' | 'size' | 'groundHeight'>;
 
-/** Whether no wall stands on `side`, both this chunk and the next hanging in the air (`ZoneDefinition.aloft`). */
-export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean =>
-    !!owner.info.zone.aloft && !!zones[owner.info.edges[side].neighbor.zone].aloft;
+/**
+ * Whether this chunk raises no wall on `side`: it hangs in the air (`ZoneDefinition.aloft`), and so does the next, or
+ * the next is the sea, whose shore has rock of its own along there.
+ */
+export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean => {
+    const beyond = owner.info.edges[side].neighbor.zone;
+    return !!owner.info.zone.aloft && (beyond === 'sea' || !!zones[beyond].aloft);
+};
 
 /**
  * Whether `side` is the front a room has on the sea, seen from the room or from the shore: indoors and the sea meet over

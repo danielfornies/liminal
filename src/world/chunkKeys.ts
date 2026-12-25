@@ -1,3 +1,4 @@
+import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides } from '../types/world';
 
 /** `"x,z"`, the key chunks are saved and looked up by. */
@@ -63,3 +64,13 @@ export const chunkAt = (x: number, z: number, chunkSize: number): ChunkCoordinat
     x: Math.floor(x / chunkSize),
     z: Math.floor(z / chunkSize),
 });
+
+/** Offsets of the chunks from `least` to `most` rooms' walk away, nearest first. */
+export const offsetsWithin = (least: number, most: number): readonly Vec2[] => {
+    const span = Array.from({ length: 2 * most + 1 }, (_, index) => index - most);
+    const rooms = ([dx, dz]: Vec2) => Math.abs(dx) + Math.abs(dz);
+    return span
+        .flatMap((dx) => span.map((dz): Vec2 => [dx, dz]))
+        .filter((offset) => rooms(offset) >= least && rooms(offset) <= most)
+        .sort((a, b) => rooms(a) - rooms(b));
+};

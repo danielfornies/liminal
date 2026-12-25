@@ -15,6 +15,27 @@ There is something on the horizon. It has been there a while. It is taller than 
 - In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
 - Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
 
+## 25 December 2026, above the clouds
+
+We have tidied up under the sky. Some of the ground had been following you.
+
+- Your house does not stand on anything, when the dream begins over the clouds. It was standing on a hill. We have spoken to the hill.
+- There was a piece of the sea up there, cut square, with trees on it. It has been put back with the rest of the sea.
+- If you look down now there is a long way to look.
+- There was a dark stripe down one side of a perfectly nice sky. It was a storm nobody could get to. It has been let go.
+- Some of you crossed all of the clouds and found a door standing by itself with no hall behind it. The hall is there now. It is the same hall.
+
+## 25 December 2026, at the bottom of the sea
+
+Somebody has been building down there. They have left the light on.
+
+- There is an iron room on the sea bed with its door open. Step in and it will shut, and see to the water. Mind the drain. It pulls.
+- When the lamps go out, stay where you are. When they come back, you will be somewhere drier. The lamp on the roof is the colour of where that is.
+- Some doors in hell, the caves, the catacombs and the sewers open on the same room from the other side. Close the door behind you and it will fill. That is what it is for.
+- The beach now keeps the evening you brought with you. The weather there used to have its own ideas, and would change them as you came through the door.
+- The wave has been standing off the shore for so long that people took its top for a line. Look again. It is heaving. It has not moved.
+- A piece of the beach had been left in the doorway of the glasshouse. It has been swept.
+
 ## 25 December 2026, in the mud
 
 There is low ground now. Please do not stand still on it.

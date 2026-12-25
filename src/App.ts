@@ -37,6 +37,7 @@ import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
+import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -84,6 +85,7 @@ import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
@@ -129,7 +131,7 @@ import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
-import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
+import { chunkAt, chunkKey, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
@@ -139,6 +141,7 @@ import { HandInHand } from './world/HandInHand';
 import { type HallWorld, hallAhead } from './world/hallAhead';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
+import { LockPassage } from './world/LockPassage';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
 import { showNearby } from './world/nearby';
@@ -183,6 +186,9 @@ import { emptySave, type HomeMoment, homeSave, loadSave, storeSave, type WorldEx
 
 /** How thick the air is to what glows and drifts, per metre, for an eye under the sea. */
 const underSeaHaze = 0.05;
+
+/** The rooms round the player whose sky a doorway or a window may show, nearest first. */
+const weatherSeenFrom = offsetsWithin(0, 4);
 
 /** What the light of a room is multiplied by once it has warmed round someone beside the statue. */
 const companyTint = [1.12, 1.01, 0.83] as const;
@@ -316,6 +322,9 @@ export class App {
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fireballs: Fireballs;
+    /** The way through the locks between the bottom of the sea and the dry, and the water in the one the player is in. */
+    private readonly locks: LockPassage;
+    private readonly lockWater: LockWater;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
@@ -488,6 +497,17 @@ export class App {
         this.fireballs = new Fireballs(this.scene, this.shared, airLayer);
         this.ocean = this.createOcean();
         this.ocean.shapes.onPassing = () => this.audio.groan();
+        this.locks = new LockPassage({
+            chunkAt: (position) => this.streamer.chunkAt(position),
+            ensure: (coordinates) => this.streamer.ensure(coordinates),
+            isBuilt: (coordinates) => this.streamer.isBuiltRound(coordinates),
+            doors: this.doors,
+            layout: this.layout,
+            arrive: (position, turned) => this.comeThroughLock(position, turned),
+        });
+        this.lockWater = new LockWater(this.scene, this.shared, this.locks.lock.basin, airLayer, (at, level) =>
+            this.spray.burst(at, level, this.seconds, 0.4),
+        );
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(
@@ -1087,7 +1107,10 @@ export class App {
     /** The plan as the air reads it: each chunk's zone and finish, and the edges between them. */
     private plan(): AtmosphereWorld {
         return {
-            placeOf: (coordinates) => this.layout.chunk(coordinates),
+            placeOf: (coordinates) => ({
+                ...this.layout.chunk(coordinates),
+                litBy: this.layout.lightAshore(coordinates),
+            }),
             edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
         };
     }
@@ -1132,7 +1155,7 @@ export class App {
         this.ocean.rock(this.camera, this.seconds);
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
-        this.physics.tide = this.ocean.tide.low;
+        this.physics.tide = this.ocean.low;
         this.physics.brink = this.ocean.brink - this.ocean.tide.low;
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
@@ -1208,7 +1231,9 @@ export class App {
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
         // A walk that starts far from any sea has its shaders ready by the time it comes to one.
-        if (this.layout.hasSea) for (const mesh of this.ocean.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
+        if (this.layout.hasSea)
+            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes])
+                if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
         this.simulate(0);
         this.draw();
@@ -1397,6 +1422,7 @@ export class App {
 
         this.lastChunk = here;
         this.layout.dreamAhead(here);
+        this.foreseeWeather(here);
         // Finding the way there on foot takes a few milliseconds, so only for those it matters to.
         this.nearExit =
             isPartingDue(this.statueMemory, true) && this.layout.isNearExit(here, statueConfig.parting.rooms);
@@ -1409,6 +1435,23 @@ export class App {
                 this.alongBand,
                 (entrance) => this.layout.edge(entrance).kind !== 'wall',
             );
+    }
+
+    /** A chunk as the weather reads it. */
+    private weatherPlaceAt(chunk: ChunkCoordinates): WeatherPlace {
+        const record = this.layout.chunk(chunk);
+        const { chunkSize } = worldConfig;
+        const middle: Vec2 = [(chunk.x + 0.5) * chunkSize, (chunk.z + 0.5) * chunkSize];
+        return { ...record, mood: moodOf(record), strangeness: strangenessAt(this.layout.seed, middle) };
+    }
+
+    /** Settles the first weather of the walk over the nearest open place, while only a doorway or a window shows it. */
+    private foreseeWeather({ x, z }: ChunkCoordinates): void {
+        for (const [dx, dz] of weatherSeenFrom) {
+            if (!this.weatherSpells.isUndecided) return;
+
+            this.weatherSpells.foresee(this.weatherPlaceAt({ x: x + dx, z: z + dz }));
+        }
     }
 
     private simulate(deltaSeconds: number): void {
@@ -1444,7 +1487,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood, strangeness });
+        const sky = this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here));
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus), this.seconds);
         this.takeShelter(deltaSeconds, focus);
@@ -1474,6 +1517,7 @@ export class App {
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
         this.checkWayToShore(focus);
+        this.passLocks(deltaSeconds, focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
     }
@@ -1677,7 +1721,7 @@ export class App {
             underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
-            blackout: this.uneaseEffects.blackout,
+            blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
         });
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
@@ -2184,6 +2228,38 @@ export class App {
         this.save();
     }
 
+    /**
+     * Takes the lock the player stands in on through its work, and has the far end of it built meanwhile, so that nobody
+     * waits for it in the dark.
+     */
+    private passLocks(deltaSeconds: number, focus: Vec2): void {
+        const { locks, player } = this;
+        if ((!this.input.locked && !this.options.debugView) || this.bedScene) return;
+
+        const [x, z] = player.planarVelocity;
+        locks.update(deltaSeconds, { position: focus, velocity: [x, z] });
+        this.streamer.ahead = locks.ahead;
+        this.ocean.lock = locks.held;
+        const { lock, place } = locks;
+        const depth = lock.depthAt(place?.end ?? 'land');
+        if (place && depth !== undefined)
+            this.lockWater.update(deltaSeconds, { place, basin: lock.basin, flow: lock.flow });
+        else this.lockWater.hide();
+        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, isBolting: lock.phase === 'bolting' });
+    }
+
+    /** From one end of a lock to the other, in the dark, still on the same step. */
+    private comeThroughLock(position: Vec3, turned: number): void {
+        const { player } = this;
+        this.lastFooting = undefined;
+        player.teleport(position, player.yaw + turned, player.pitch);
+        this.atmosphere.invalidate();
+        this.ocean.invalidate();
+        this.ocean.lock = this.locks.held;
+        this.rollSea(0, this.shared.u_weather.value.w, true);
+        this.save();
+    }
+
     /** Footfalls and splashes: heard, and rippling the water where the feet break it. */
     private listenToFeet(): void {
         this.player.onFootstep = ({ surface, intensity, position, waterDepth, wetness }) => {
@@ -2560,7 +2636,8 @@ export class App {
 
     /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, the dark is taking it, or they are in a cabin. */
     private get holdsUnease(): boolean {
-        return this.company.holds || this.handInHand.holds || this.shelter.within || this.taken.plays;
+        const isKept = this.company.holds || this.handInHand.holds || this.taken.plays;
+        return isKept || this.shelter.within || this.locks.isWorking;
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */

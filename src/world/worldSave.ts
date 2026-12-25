@@ -41,6 +41,7 @@ import {
     type ChunkRecord,
     type EdgeShape,
     edgeKinds,
+    type Side,
     sides,
     turnings,
     type WorldPlan,
@@ -54,7 +55,15 @@ export type Rise = {
     by: number;
     /** Where the stretch over the clouds it lifts begins, if it lifts one: the whole of it moves at once. */
     aloft?: number;
+    /** Set where it eases a step of the lanes over the clouds: it lifts them only from that step on, not the whole stretch. */
+    step?: true;
 };
+
+/**
+ * The room a lock on the bed of the sea lets out into: a chunk outside the band, and the side of it that `opens` onto a
+ * room of the walk.
+ */
+export type LockRoom = { room: ChunkCoordinates; opens: Side };
 
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
 export type WorldSave = {
@@ -82,6 +91,8 @@ export type WorldSave = {
     rises?: Rise[];
     /** The level of the sea in each bay of the coast, by its place along the walk, once any of it was built. */
     seas?: Record<string, number>;
+    /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
+    locks?: Record<string, LockRoom>;
     /**
      * The stretches of the band after the first, in order, as the dreamer chose each on nearing it (see
      * `dreamtJourney.ts`): only in a world whose journey is chosen as walked, and only so far as it has been.
@@ -384,7 +395,14 @@ const parseRises = (value: unknown): Rise[] | undefined => {
               const aloft = finiteOrUndefined(rise.aloft);
               if (along === undefined || by === undefined) return [];
 
-              return [{ along, by, ...(aloft === undefined ? {} : { aloft }) }];
+              return [
+                  {
+                      along,
+                      by,
+                      ...(aloft === undefined ? {} : { aloft }),
+                      ...(rise.step === true ? { step: true as const } : {}),
+                  },
+              ];
           })
         : [];
     return rises.length ? rises : undefined;
@@ -413,6 +431,9 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
         ? { x, z }
         : undefined;
 };
+
+const isLockRoom = (value: unknown): value is LockRoom =>
+    isRecord(value) && parseCoordinates(value.room) !== undefined && sides.some((side) => side === value.opens);
 
 const strings = (value: unknown): string[] | undefined =>
     Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
@@ -490,6 +511,7 @@ const readSave = (value: unknown): WorldSave => {
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
+        ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
         stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,

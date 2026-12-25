@@ -134,4 +134,20 @@ describe('atmosphere blend', () => {
             true,
         );
     });
+
+    test('a shore takes the light and the hour of the place it lies below, but keeps its own haze', () => {
+        const lit = (share: number) => {
+            const place: Place = { zone: 'sea', litBy: { zone: 'japaneseGarden', share } };
+            return sample(new AtmosphereGrid(world(place, place, { kind: 'open' }), { x: 0, z: 0 }, 2), 8, 8);
+        };
+        const garden = atmosphereVector('japaneseGarden');
+        const sea = atmosphereVector('sea');
+        lit(0).forEach((value, channel) => {
+            expect(value).toBeCloseTo(sea[channel]);
+        });
+        for (const channel of [channels.sun, channels.fog, channels.zenith, channels.gold, channels.hours])
+            expect(lit(1)[channel]).toBeCloseTo(garden[channel]);
+        for (const channel of [channels.fogDensity, channels.sea, channels.wind])
+            expect(lit(1)[channel]).toBeCloseTo(sea[channel]);
+    });
 });

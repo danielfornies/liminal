@@ -1,0 +1,42 @@
+import type { Vec2 } from '../types/geometry';
+import type { ZoneId } from '../types/world';
+
+/**
+ * The lock between the sea and the dry: a chamber on the bed that a body walks into flooded, that shuts and drains
+ * round them, and lets them out into a room of the walk; and from there back out into the sea the same way. Lengths are in
+ * metres, in the chamber's own frame: its floor at 0, its middle at the origin, its way out to sea along +z.
+ */
+export const seaLockConfig = {
+    /** Half its inner width and length, and how high it is inside. */
+    half: [1.5, 2.1] as Vec2,
+    height: 2.5,
+    /** The doorway in each end: half its width, and how high it is. */
+    doorway: { half: 0.52, high: 2.06 },
+    /** How thick its ends are, the doors hung in them. */
+    wall: 0.2,
+    /** The iron drum round it: how wide it is, and how high its middle lies. */
+    drum: { radius: 2.1, middle: 1.22 },
+    /** The grate in its floor that the water leaves by, and the two mouths high in its walls that it comes in by. */
+    drain: { at: [0, -0.5] as Vec2, radius: 0.27 },
+    inlets: [
+        [-1.5, 2.05, 1.1],
+        [1.5, 2.05, -0.5],
+    ],
+} as const;
+
+/** The places so far down that a door in them may let out onto the bed of the sea, off the shore of somewhere else. */
+export const deepPlaces: readonly ZoneId[] = ['hell', 'cave', 'catacombs', 'sewer'];
+
+/** How long each part of the way through takes, in seconds. */
+export const seaLockTiming = {
+    /** Someone stands this long inside before the door to the sea shuts on them. */
+    enters: 0.7,
+    /** Between a door going home and the water moving, while its bolts are thrown and the pump is started. */
+    bolts: 1.5,
+    /** The last of the water running off before anything else happens. */
+    drips: 1.6,
+    /** The lamps fail for this long, and it is in the dark between that one end becomes the other. */
+    dark: 0.9,
+    /** From the light coming back, or the last of the air going, to the door letting go. */
+    release: 1.1,
+} as const;

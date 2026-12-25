@@ -249,6 +249,13 @@ export const skyBodyAt = (seconds: number): SkyBody => {
     return { body: 'moon', along: lerp(from, to, (second - rises) / (sets - rises)) };
 };
 
+/** The second of the day the sun stands as low as in the evening that stays, on its way down: where the clock goes on from it. */
+export const heldGoldSecond = (() => {
+    let second: number = hourNames.gold;
+    while (sunElevation(second) < heldGold.elevation) second--;
+    return second;
+})();
+
 /** An hour as far as a place keeps hours: `amount` 0 leaves its own light. */
 export const hourKept = (light: HourLight, amount: number): HourLight => mixedHours(day, light, amount);
 

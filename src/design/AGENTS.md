@@ -225,7 +225,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     border (`skyCrossing`). So a lane never comes to a dead end by itself, and runs smoothly at any angle to the grid.
   - A bridge joins the two every `bridgeEvery` rooms. Every other room is open air, never walked (`isOpenAir`).
   - Both lanes keep one level for `levelFor` rooms, then step together (`laneLevel`). A move of the floors ahead lifts a
-    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two.
+    whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two. Only a step of
+    more than a room climbs is eased where it stands, the lanes past it moving with it (`step` on a `Rise`).
   - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
@@ -317,9 +318,14 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   over the clouds, which has no way down to a beach. In a custom
   dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
   of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
+- **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
+  from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **It is the same day on both sides of the doorway.** Near an open place the coast is lit by that place's own sky, sun and
+  haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along
+  too (§ Weather), and so does a garden's evening (§ The hours).
 - **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
   front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
   a walk (`WorldLayout.seafrontRoom`):
@@ -346,6 +352,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   `player/wading.ts`). **Never put a wall there.**
 - **A way along the bottom.** A lit door on the bed of the deep comes out on another shore, a dozen rooms off or more, for
   whoever has walked down that far (`WorldLayout.otherShore`). It goes one way.
+- **The way in from the bottom.** Here and there on the bed stands an iron lock with its door open and a lamp over it, in the
+  colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
+  its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
+  door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
+  - The layout settles where a lock lets out when its hatch is first built, and saves it (`save.locks`): beside a room
+    under a roof that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
+    shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
+    round them is decided. A whole walk has up to about five.
+  - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one
+    end alone** (`construction/props/lockProps.ts`).
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
   how far the bed rises or sinks there (`lift`) and its ground (`soil`). Below about 20 m the bed of the deep takes over
   from them all (`deepBed`): pale mud, spines of black rock down the slope, and gullies between. The shores':
@@ -387,6 +404,7 @@ gold evening, a red sun on the horizon, dusk, a night of stars, and a pale morni
 - **A place may stay in its evening for ever** (`hours: 'gold'`), as the botanical gardens do, under a roof of glass or
   none. Its sun stands still, low on the side it sets (`heldGold`), whatever the hour is elsewhere. On the way in from a
   place at another hour the light veils over, and comes back from the west.
+  Whoever leaves it walks out into that same evening: the clock goes on from `heldGoldSecond`.
 - **`sunShafts`** says how strongly a place's air catches that sun, in shafts cut by whatever stands in its way
   (`rendering/AGENTS.md`). The cutting is the room's work: window bars, slats, leaves and trunks.
 - `?hour=` holds the clock.
@@ -917,7 +935,8 @@ of offices is lonely and the next eerie. The mood and the place shape each other
   secret passages are creepy, rooms gone wrong eerie, and the night fair's ghost trains and fun houses
   creepy. A zone of one mood keeps it wherever it lies, as hell on earth stays menacing.
 - **A mood can change the place.** A wing of the ways above the clouds whose mood is menacing is laid as hell
-  on earth (`fallen` in `world/zoneMap.ts`, `archetypes/AGENTS.md`).
+  on earth (`fallen` in `world/zoneMap.ts`, `archetypes/AGENTS.md`). The sky off the band takes after the band's room
+  beside it, so no storm that nobody can walk to stands as a dark stripe in a fair sky.
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
@@ -971,6 +990,11 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
   one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
   slowly. Walk into a place that cannot have the weather, out of the desert in a dust storm, and it gives way
   after `outOfPlaceSeconds`. Each spell turns the wind's heading a little (`veer`).
+- **The sky is settled before the player steps out under it.** Under a roof, the first open place in reach decides the
+  weather (`WeatherSpells.foresee`), so nothing turns in the doorway.
+- **The sea takes whatever weather comes to it** (`weatherConfig.follows`), even one it would never have itself, holds it a
+  while, and only then turns by its own odds.
+- **A glasshouse has the weather of the gardens outside it** (`weatherConfig.underGlass`).
 - **Under a roof** the weather of the last open place goes on, unseen, but heard in the rain and the thunder.
 
 `world/WeatherSpells.ts` runs it. It is a passing thing: nothing of it is saved, though it draws on the seed,
@@ -1639,7 +1663,8 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
   since rooms with round or thick inner walls leave no way through behind a narrower one, or one off to a side.
 
 The way out follows from the seed alone and lies on the band. The way home lies outside the band, over chunks
-the journey never uses. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
+the journey never uses, or through the open air between the lanes over the clouds where no room has space beside
+it out there. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
 from (`exitFrom`). `WorldLayout` answers for both before any other rule, and tells the builder which hallway a
 room is of, how far from home and where it crosses its edges (`ChunkInfo.hallway`). In the curated world they are
 the rooms of the `bedroom` zone in the plan but for the house (`plannedHallways`).

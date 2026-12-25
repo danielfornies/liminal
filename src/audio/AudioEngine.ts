@@ -17,6 +17,7 @@ import { dragging } from './dragging';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
+import { type LockHeard, LockSound } from './lockSound';
 import { MusicDirector } from './MusicDirector';
 import { type PlayerSounds, playerRecordings } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
@@ -179,6 +180,7 @@ export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
+    private inLock?: LockSound;
     private deep?: DeepVoices;
     private wave?: FarWave;
     /** The player's own steps and breathing, recorded. */
@@ -284,6 +286,7 @@ export class AudioEngine {
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
         this.deep = new DeepVoices(context, noise, throughWater);
+        this.inLock = new LockSound(context, noise, this.output);
         this.wave = new FarWave(context, noise, this.output);
         this.playerSounds = new RecordedTakes(context, 'player', playerRecordings);
         this.doors = new DoorSounds(context, noise, (bearing) => this.around(false, 0, bearing));
@@ -446,6 +449,11 @@ export class AudioEngine {
     /** The great wave off the shore, by how near it seems to be to coming: 0 where there is none, to 1. */
     farWave(dread: number): void {
         this.wave?.update(dread);
+    }
+
+    /** The lock the player is in, as it goes about its work; none anywhere else. */
+    lock(heard?: LockHeard): void {
+        this.inLock?.update(heard);
     }
 
     /** Something vast goes by, far down in the sea. */
