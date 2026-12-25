@@ -51,7 +51,7 @@ export const fullnessConfig = {
         arcade: 1.4,
         parking: 0.6,
         brutalist: 0.6,
-        poolrooms: 0.7,
+        poolrooms: 0.45,
         field: 0.5,
         meadow: 0.5,
         winter: 0.5,

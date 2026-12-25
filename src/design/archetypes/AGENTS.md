@@ -1406,7 +1406,9 @@ More are in `surrealDreams.ts`. **Each is one thing gone wrong, set out in order
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a
 spiral stair, tiled quarters, and two rooms drawn from real pool buildings: a competition hall and a cubicle bath.
-The pieces these rooms share are in `construction/elements/surreal.ts`.
+The pieces these rooms share are in `construction/elements/surreal.ts`. It is tile and water and little else: `dressing.ts` gives
+it only toys afloat and, now and then, somebody standing in a pool. In the tiled quarters three of the four bays hold the same
+square of water, and the one dry bay holds one thing.
 
 - **Competition hall**: a hall 6.5 to 7.5 m high over a laylight, a four-lane pool 2 to 2.2 m deep with ropes, a starting
   block on the coping at each lane, backstroke flags across the water near either end, a pace clock on the end wall and

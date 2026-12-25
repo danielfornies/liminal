@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, where it is all tiles
+
+- The statues and the pot plants have been asked to leave the tiled rooms. The water has the place to itself again.
+- One of the four small rooms is dry. We would rather not say why.
+
 ## 25 December 2026, at a house in the desert
 
 - There is a house out there with three rooms, each a different colour. The desert has moved in and seems to like it.
