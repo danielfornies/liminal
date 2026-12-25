@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at the bottom of the sea
+
+Somebody has been building down there. They have left the light on.
+
+- There is an iron room on the sea bed with its door open. Step in and it will shut, and see to the water. Mind the drain. It pulls.
+- When the lamps go out, stay where you are. When they come back, you will be somewhere drier. The lamp on the roof is the colour of where that is.
+- Some doors in hell, the caves, the catacombs and the sewers open on the same room from the other side. Close the door behind you and it will fill. That is what it is for.
+- The beach now keeps the evening you brought with you. The weather there used to have its own ideas, and would change them as you came through the door.
+- The wave has been standing off the shore for so long that people took its top for a line. Look again. It is heaving. It has not moved.
+- A piece of the beach had been left in the doorway of the glasshouse. It has been swept.
+
 ## 25 December 2026, later still
 
 Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.
