@@ -716,7 +716,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     in lines or in rings with one of its things not like the rest:
     - streets of lockers two storeys high, one standing open with the light of the lane coming out of it;
     - story time: three rings of tiny chairs looking in at one three times too big;
-    - a dinner hall with the same yellow tray at every place;
+    - a dinner hall under a barrel of plaster and oak ribs (`roofWithBarrel` in `grandKit.ts`, which the sewers share), two
+      tables the length of it and the same yellow tray at every place;
     - an assembly hall where rows of chairs face a red curtain the height of the room and one lit chair before it, and
       where a door behind the curtain lets you in at the back of it;
     - an exam under a clock three metres across, with one desk turned to face the others;
@@ -724,9 +725,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
     and rails, tall windows, noticeboards, an extinguisher and exit signs;
-  - a sports hall of thirty-six climbing ropes in line, a science lab, a library (`schoolStudies.ts`) of low shelves in two
-    rings or of steel stacks in line;
-  - a lecture theatre (`schoolLectures.ts`): straight tiers of tablet-arm chairs raised from the lecturer's floor,
+  - a sports hall of thirty-six climbing ropes in line, and in `schoolStudies.ts` a science lab lit by nothing but the gas
+    burners on its benches, an art room where a ring of easels all hold the same portrait of whoever sat in the empty chair
+    between them, and a library of low shelves in two rings or of steel stacks in line;
+  - a lecture theatre (`schoolLectures.ts`): straight tiers of red tablet-arm chairs raised from the lecturer's floor,
+    lit by the white screen of a projector left running,
     two aisles of steps with lit nosings, side aisles and a back walkway at floor level, a panelled back wall;
   - a lecture amphitheatre: nine curved terrazzo tiers of tablet-arm chairs fanning from the lecturer's floor;
   - a campus quad.

@@ -2,45 +2,13 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { alongToFaceX, drawInWallFrame } from '../../construction/elements/facadeSite';
 import { addGlow } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
-import { addBarrelVault, addCrossVaults, addVaultRib } from '../../construction/elements/vaults';
+import { addCrossVaults } from '../../construction/elements/vaults';
 import { addChandelier } from '../../construction/props/grandProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
-import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { type AxisFrame, isSolidAt } from './recipes';
-
-/** A great brick barrel's measures: it springs over the heads of the doorways and rises in a low oval. */
-const barrel = { spring: 3.6, rise: 3.3, ribEvery: 3.2 } as const;
-
-/**
- * Roofs the room with one brick barrel from wall to wall along `frame`, a course of brick standing out under it at
- * every rib: the sewer as its builders meant it, a tunnel rather than a room.
- */
-export const roofWithBarrel = (context: ChunkContext, frame: AxisFrame): void => {
-    const { size } = context;
-    context.raiseCeiling(barrel.spring + barrel.rise + 0.1);
-    const { ceiling } = context.info.zone.materials;
-    const wall = worldConfig.wallHalfThickness;
-    addBarrelVault(context, frame.rect([0, size], [wall, size - wall]), frame.axis, {
-        springHeight: barrel.spring,
-        rise: barrel.rise,
-        material: ceiling,
-        capEnds: true,
-    });
-    for (let along = barrel.ribEvery / 2; along < size; along += barrel.ribEvery)
-        addVaultRib(context, frame.axis, {
-            springHeight: barrel.spring,
-            rise: barrel.rise,
-            radius: size / 2 - wall,
-            centre: size / 2,
-            along,
-            width: 0.5,
-            drop: 0.22,
-            material: ceiling,
-        });
-};
+import { isSolidAt } from './recipes';
 
 /** A round hole in a wall: how far its middle stands over the floor, how wide it is, and how many bars close it, if it is barred. */
 type RoundMouth = { height: number; radius: number; bars?: number };

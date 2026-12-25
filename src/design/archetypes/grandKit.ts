@@ -6,11 +6,12 @@ import {
     type DaylightLayout,
     letDaylightIn,
 } from '../../construction/elements/backlit';
-import { addArcade, addDropCeiling } from '../../construction/elements/vaults';
+import { addArcade, addBarrelVault, addDropCeiling, addVaultRib } from '../../construction/elements/vaults';
 import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { worldConfig } from '../worldConfig';
 import { type AxisFrame, alongWall, claimFreeSpot, twinsIn } from './recipes';
 
 /** The whole chunk as one room. */
@@ -265,4 +266,36 @@ export const buildArcadedWall = (
         material: options.material,
     });
     return [...centres.filter((_, each) => each !== nearest), centres[nearest]];
+};
+
+/** A great barrel's measures: how high it springs, how far it rises over that, and how far apart its ribs are. */
+export type Barrel = { spring: number; rise: number; ribEvery: number; rib?: MaterialKey; ribWidth?: number };
+
+/** A barrel that springs over the heads of the doorways and rises in a low oval. */
+const lowBarrel: Barrel = { spring: 3.6, rise: 3.3, ribEvery: 3.2 };
+
+/** Roofs the room with one barrel from wall to wall along `frame`, a rib standing out under it at every bay: a tunnel rather than a room. */
+export const roofWithBarrel = (context: ChunkContext, frame: AxisFrame, measures: Barrel = lowBarrel): void => {
+    const { size } = context;
+    const { spring, rise, ribEvery, ribWidth = 0.5 } = measures;
+    context.raiseCeiling(spring + rise + 0.1);
+    const { ceiling } = context.info.zone.materials;
+    const wall = worldConfig.wallHalfThickness;
+    addBarrelVault(context, frame.rect([0, size], [wall, size - wall]), frame.axis, {
+        springHeight: spring,
+        rise,
+        material: ceiling,
+        capEnds: true,
+    });
+    for (let along = ribEvery / 2; along < size; along += ribEvery)
+        addVaultRib(context, frame.axis, {
+            springHeight: spring,
+            rise,
+            radius: size / 2 - wall,
+            centre: size / 2,
+            along,
+            width: ribWidth,
+            drop: 0.22,
+            material: measures.rib ?? ceiling,
+        });
 };

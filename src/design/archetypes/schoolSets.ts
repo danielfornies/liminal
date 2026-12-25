@@ -21,7 +21,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addTier, maybeDaylight } from './grandKit';
+import { addTier, maybeDaylight, roofWithBarrel } from './grandKit';
 import {
     axisFrame,
     axisFrameTowards,
@@ -152,12 +152,12 @@ const infantsClassroom: Archetype = {
     },
 };
 
-/** A place at a dinner table: how many a side, and how far apart. */
-const dinner = { places: 6, pitch: 0.7, across: [2.5, 5.1, 10.9, 13.5], along: [4.1, 11.9] } as const;
+/** A place at a dinner table: how many a side, and how far apart; where its tables stand, and how low the lamps hang. */
+const dinner = { places: 8, pitch: 0.7, across: [4.4, 11.6], along: [4.05, 11.95], lamp: 2.1 } as const;
 
 /**
- * Dinner is served. Every table is the same table and at every place on it is the same yellow tray, with the same dinner
- * on it.
+ * Dinner is served, under a barrel of plaster and oak ribs that was built for something grander. Two tables run the
+ * length of the hall, and at every place on them is the same yellow tray, with the same dinner on it.
  */
 const dinnerHall: Archetype = {
     zone: 'school',
@@ -166,14 +166,8 @@ const dinnerHall: Archetype = {
     takesStairs: false,
     build: (context) => {
         context.standAlone();
-        const { size } = context;
-        const daylit = maybeDaylight(context, 0.7, {
-            walls: 2,
-            glass: 'backlitPanes',
-            layout: 'ribbon',
-            frame: 'metalPaint',
-        });
         const frame = axisFrame(preferredAxis(context));
+        roofWithBarrel(context, frame, { spring: 3.3, rise: 3.6, ribEvery: 4, rib: 'deskOak', ribWidth: 0.26 });
         const turns = frame.axis === 'x' ? 0 : 1;
         const long = dinner.places * dinner.pitch + 0.1;
         const alike = twinsIn(context, 0.6);
@@ -196,12 +190,11 @@ const dinnerHall: Archetype = {
                             );
                 });
             }
-        ceilingLightGrid(context, {
-            kind: 'troffer',
-            spacing: size / 3,
-            axis: frame.axis,
-            odds: { flickering: 0, dead: daylit ? 0.4 : 0.1 },
-        });
+        for (const across of dinner.across)
+            for (const along of [2.2, 5.9, 10.1, 13.8]) {
+                const [x, z] = frame.point(along, across);
+                addBulb(context, [x, dinner.lamp, z], { cableTop: 5.6, candela: 8 });
+            }
     },
 };
 

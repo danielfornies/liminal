@@ -75,32 +75,6 @@ export const boardFormedConcreteTexture = ({
         .toTextureSet(2);
 };
 
-/** Terrazzo: stone chips in a cement matrix, ground smooth. */
-export const terrazzoTexture = ({
-    seed,
-    matrix,
-    chips,
-    size = 512,
-}: {
-    seed: number;
-    matrix: Rgb;
-    chips: Rgb[];
-    size?: number;
-}): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const cell = noise.sample(u, v, 64);
-            const chipUnit = hashUnit(seed, Math.floor(cell * 40));
-            const isChip = noise.sample(u, v, 48) > 0.62;
-            const color = isChip ? chips[Math.floor(chipUnit * chips.length)] : matrix;
-            writeRgb(texel.color, color, 0.92 + noise.sample(u, v, 256) * 0.12);
-            texel.relief = 0.5;
-            texel.roughness = isChip ? 0.12 : 0.25;
-        })
-        .toTextureSet(0.5);
-};
-
 export type StrataOptions = {
     seed: number;
     color: Rgb;

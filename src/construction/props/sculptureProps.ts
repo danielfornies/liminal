@@ -1794,26 +1794,31 @@ export const drawPainting = (
     return height;
 };
 
-/** A framed painting standing on a painter's easel, facing +z. */
-export const addEasel = (context: ChunkContext, placement: PropPlacement, subject: PaintingSubject): void =>
+/** A framed painting standing on a painter's easel, facing +z: any size and any version of its `subject` unless told. */
+export const addEasel = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    subject: PaintingSubject,
+    picture: { width?: number; variant?: number } = {},
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const wood = random.pick(['teak', 'teak', 'woodPanel'] as const);
         const shelf = random.range(0.7, 0.95);
-        for (const x of [-0.32, 0.32]) mesh.tube(wood, [x, 0, 0.12], [x * 0.25, 1.85, -0.02], 0.022, 6);
-        mesh.tube(wood, [0, 0, -0.6], [0, 1.75, -0.04], 0.02, 6);
-        mesh.box(wood, [-0.42, shelf - 0.04, 0.04], [0.42, shelf, 0.14]);
+        for (const x of [-0.32, 0.32]) mesh.tube(wood, [x, 0, 0.1], [x * 0.25, 1.85, -0.17], 0.022, 6);
+        mesh.tube(wood, [0, 0, -0.6], [0, 1.75, -0.19], 0.02, 6);
+        mesh.box(wood, [-0.42, shelf - 0.04, -0.03], [0.42, shelf, 0.14]);
         mesh.box(wood, [-0.42, shelf, 0.13], [0.42, shelf + 0.03, 0.15]);
-        for (const x of [-0.32, 0.32]) mesh.cylinder('rubber', [x * 1.06, 0.12], 0.026, [0, 0.03], { segments: 6 });
-        mesh.box(wood, [-0.2, 1.1, -0.0], [0.2, 1.13, 0.06]);
-        const width = random.range(0.6, 1);
+        for (const x of [-0.32, 0.32]) mesh.cylinder('rubber', [x * 1.06, 0.1], 0.026, [0, 0.03], { segments: 6 });
+        mesh.box(wood, [-0.2, 1.1, -0.11], [0.2, 1.13, -0.05]);
+        const width = picture.width ?? random.range(0.6, 1);
         mesh.withFrame(
             {
                 position: [random.range(-0.03, 0.03), 0.05],
                 turns: 0,
                 pose: { pitch: -0.12, roll: random.range(-0.03, 0.03) },
             },
-            () => drawPainting(mesh, subject, width, 0, wood),
+            () => drawPainting(mesh, subject, width, 0, wood, picture.variant),
             shelf + 0.04,
         );
         // A palette and brushes left on the shelf, a tin of turps and a rag on the floor.

@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the school
+
+Term is over. Several lessons have not been told.
+
+- Someone has left the gas on in the science lab. All thirty-two of them. The lamps are off, to save money.
+- The art class has painted whoever was sitting in the chair. They have all painted the same person. The chair is empty and was empty at the time.
+- Dinner has been moved under a better ceiling. It is the same dinner.
+- The projector in the lecture theatre is still on. There is nothing in it. Attendance is good.
+- Easels no longer stand in front of the paintings they are holding.
+- The terrazzo has been looked at closely, which it had been hoping nobody would do. It has been relaid.
+
 ## 25 December 2026, before the storm
 
 It has gone very quiet out there.

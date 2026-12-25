@@ -470,6 +470,7 @@ export const moodConfig = {
             'lateSupper',
             'greatFanShaft',
             'infantsClassroom',
+            'artRoom',
             'scienceLab',
             'cageHall',
             'ironGate',

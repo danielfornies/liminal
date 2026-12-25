@@ -1,7 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { raisedFrame, stud } from '../elements/fixings';
+import { glowColorOf } from '../elements/lighting';
 import { addLeafClump, type Foliage } from '../elements/nature';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -730,6 +732,26 @@ const drawLabFittings = (context: ChunkContext, half: number): void => {
         mesh.cylinder('metalDark', [tap, 0.25], 0.03, [0.89, 0.9], { segments: 8 });
     }
 };
+
+/** A Bunsen burner lit on a bench top at `[x, y, z]`: a brass barrel on its foot, and a blue flame as tall as a hand. */
+const drawBurner = (context: ChunkContext, [x, y, z]: Vec3): void => {
+    const { mesh } = context;
+    mesh.cylinder('metalDark', [x, z], 0.045, [y, y + 0.015], { segments: 10 });
+    mesh.tube('brass', [x, y + 0.015, z], [x, y + 0.14, z], 0.009, 6);
+    const jet = { material: 'gasFlame', animation: burning } as const;
+    mesh.cylinder(jet, [x, z], 0.013, [y + 0.14, y + 0.18], { segments: 7, topRadius: 0.017 });
+    mesh.cylinder(jet, [x, z], 0.017, [y + 0.18, y + 0.32], { segments: 7, topRadius: 0.001 });
+};
+
+const burning = { kind: 'fire' } as const satisfies LightBehavior;
+
+/** Burners in line down the middle of a lab bench `length` long, all of them lit, and the blue light they give. */
+export const addBurners = (context: ChunkContext, placement: PropPlacement, length: number, count: number): void =>
+    context.withFrame(placement, () => {
+        for (let burner = 0; burner < count; burner++)
+            drawBurner(context, [((burner + 0.5) / count - 0.5) * length, 0.89, 0.12]);
+        context.addLight([0, 1.35, 0], { color: glowColorOf('gasFlame'), candela: 11, behavior: burning });
+    });
 
 /** A lab bench `length` along x with a sink and a brass gas tap at each end, a stool by every pair of taps. */
 export const addLabBench = (context: ChunkContext, placement: PropPlacement, length = 3): void =>
