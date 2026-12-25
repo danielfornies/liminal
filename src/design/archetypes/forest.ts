@@ -38,13 +38,10 @@ import { beastAmong } from './cave';
 import { rankOf } from './grandKit';
 import { leaveLoneLight } from './loneLights';
 import { layRound } from './openCabins';
-import { freeSpot, plantAt, scatterTrees } from './openLand';
+import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
 import { askew, axisFrame, forwardOf, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
 
 type FloorGrowth = { ferns: number; deadwood: number };
-
-/** A free place anywhere on the floor of the wood. */
-const anySpot = ({ random, size }: ChunkContext): Vec2 => [random.range(1, size - 1), random.range(1, size - 1)];
 
 /**
  * What the floor of a wood is grown over with, one thing to a stretch of it. Each takes how thickly a room grows and
@@ -59,19 +56,8 @@ const woodFloors = {
                 addFern(context, { position, turns: 0, pose: askew(random, Math.PI, 0.1) }, random.range(0.35, 1));
         }
     },
-    /** Trunks a storm laid, every one of them pointing the way it blew. */
-    windthrow: (context: ChunkContext, { deadwood }: FloorGrowth) => {
-        const { random, placement } = context;
-        const blown = wingRandom(context.info, 'windthrow').range(0, Math.PI);
-        for (let log = deadwood * 2 + 1; log > 0; log--) {
-            const [position, length] = [anySpot(context), random.range(2.4, 5)];
-            const yaw = blown + random.range(-0.08, 0.08);
-            const [reach, thick] = [length / 2 + 0.3, 0.45];
-            const [along, aside] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
-            if (placement.claim(rectAround(position, reach * along + thick * aside, reach * aside + thick * along)))
-                addFallenLog(context, { position, turns: 0, pose: { yaw } }, length, random.range(0.18, 0.4));
-        }
-    },
+    /** Trunks a storm laid. */
+    windthrow: (context: ChunkContext, { deadwood }: FloorGrowth) => layWindthrow(context, deadwood * 2 + 1),
     stones: (context: ChunkContext, { deadwood }: FloorGrowth) => {
         const { random, placement } = context;
         for (let boulder = deadwood + 3; boulder > 0; boulder--) {

@@ -101,14 +101,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   over rock that was never level, in a dusk that never ends. Dead trees and birches stand bare, spruces carry snow,
   and crags close the edges as in the forest. Nothing in it says who left, or why.
   - Open land: a snowfield with poles marking a way across, prints that stop, or one thing lit in all of it; a lake
-    of black ice; a line of poles and their wires; a plantation half felled; a hot spring steaming among the stones.
+    of black ice; a line of poles and their wires; a plantation felled to a grid of stumps, all but one tree; a hot spring steaming among the stones.
   - Shelter: a log cabin to walk into, its lamp lit and its stove going, only just empty, or left to the snow
     (Cabins, below); a homestead burnt down to its chimney; a watchtower; a hut over a hole in the ice.
   - Rock and ice: canyons with a frozen river for a floor, which runs on from one into the next; an icefall; a den
     hung with icicles; a mine mouth; a crevasse under a plank bridge; a bare ridge with cut wolves along it, one of them far too big.
-  - Stranger things: people made of snow, all pointing at one empty place; a garden of blocks of ice, each with
-    something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
-  - `windfall` strews what lies about in any of them, and `bootPrints` leaves a line of steps along a trail.
+  - Stranger things: people made of snow, all pointing at one empty place; a street of blocks of ice
+    in two files, each with something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
+  - One stretch of it has one thing showing through the snow (`windfall`, `throughSnow`): rocks, trunks a storm laid all
+    one way, dead grass, or nothing. `bootPrints` leaves a line of steps along a trail.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
   the forest, a stone `bothy` in the fields and an `adobeRoom` in the desert (`openCabins.ts`).
   - One that is `kept` or `empty` has a real door to open and shut, and is a refuge: the haze, the wind and the

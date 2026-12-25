@@ -14,6 +14,8 @@ The sand and the wood have both been tidied. The wind did one of them.
 - If the lanterns in the wood are lit, follow them. If they are not, somebody else has.
 - The spruces have been planted very straight. Look down the row. Do not look down the next one.
 - On the roofs of the blocks the masts have been planted in rows too. They blink one after another, like people being polite.
+- There is a street in the snow with eight shop windows, all of ice. Everything in them is the last one.
+- The plantation has been felled in rows. One tree was left. It was not an oversight.
 
 ## 25 December 2026, in the corn
 

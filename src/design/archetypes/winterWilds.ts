@@ -14,7 +14,6 @@ import { addFallenLog, addHangingLantern } from '../../construction/props/forest
 import { addCutWolf } from '../../construction/props/frozenBeasts';
 import { addBonePile, addFirePit } from '../../construction/props/hellProps';
 import { addMineRails, addMineTimber, addPlankBridge } from '../../construction/props/rockProps';
-import { addSled, addSnowshoes } from '../../construction/props/winterProps';
 import { boundsOf } from '../../shared/geometry';
 import { hash, hashUnit } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
@@ -28,7 +27,7 @@ import { besideTrail } from './forest';
 import { caveInto } from './forestWilds';
 import { leaveLoneLight } from './loneLights';
 import { scatterTrees } from './openLand';
-import { anyWay, askew, crossingOf, layTrails, type Trail } from './recipes';
+import { askew, crossingOf, layTrails, type Trail } from './recipes';
 import { bootPrints, windfall } from './winter';
 
 /** The barren winter's rock and rivers: canyons with ice for a floor, icefalls, dens, mines, crevasses and ridges. */
@@ -118,12 +117,6 @@ const frozenCanyon: Archetype = {
         if (random.chance(0.55)) {
             const angle = clearestAngle(context, hub, trails);
             fallAgainst(context, crags, hub, angle, random.range(1.6, 2.6), random.range(5, 9));
-        }
-        if (random.chance(0.35)) {
-            const trail = random.pick(trails.length ? trails : [{ side: 'n' as const, points: [hub, hub] }]);
-            const at = besideTrail(trail, Math.floor(trail.points.length * 0.6), random.pick([-1.2, 1.2]));
-            if (at)
-                random.chance(0.5) ? addSled(context, anyWay(random, at)) : addSnowshoes(context, anyWay(random, at));
         }
         windfall(context, { rocks: random.integer(3, 7), wood: random.integer(1, 3), grass: 4 });
         plantCrags(context, crags, rimWood);
