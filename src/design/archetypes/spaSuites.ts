@@ -1,8 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addPendant } from '../../construction/elements/lighting';
-import { addPool, addRoundPool, bathPoolFinishes, type PoolFinish } from '../../construction/elements/pool';
-import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
+import { addPool, addRoundPool } from '../../construction/elements/pool';
+import { addFountain, addSkylight } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     buildFloorPlan,
@@ -22,7 +21,6 @@ import {
     addMassageTable,
     addPlant,
     addPoolsideTable,
-    addShowerColumn,
     addSpaStool,
     addTicketDesk,
     addTowelStand,
@@ -32,9 +30,9 @@ import {
 import { muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { loungerRow, maybeDaylight, placeAnimal } from './bathRecipes';
+import { isOpenFloor, loungerRow, maybeDaylight } from './bathRecipes';
 import {
     addCeilingGlobe,
     alongRoomWall,
@@ -49,13 +47,13 @@ import {
 } from './planRecipes';
 import {
     type AxisFrame,
-    axisFrame,
     claimAgainstRoomWall,
     fixtureState,
+    footprintOf,
     gridCenters,
     nudged,
-    preferredAxis,
     randomTurns,
+    twinsIn,
 } from './recipes';
 
 /**
@@ -69,10 +67,6 @@ import {
 const bathDoors: PlanFinish = { leaf: 'porthole', casing: 'coping', leafOpen: 0.75 };
 
 const lightOdds = { flickering: 0.08, dead: 0.12 };
-
-/** Whether nothing stands on `rect` yet, no stair climbs through it and no doorway needs it. */
-const isOpenFloor = (context: ChunkContext, rect: Rect): boolean =>
-    context.placement.isFree(rect) && context.clearOfStairs(rect) && context.isClear(rect);
 
 /** The side of `room` it is entered from: where steps into its pool go. */
 const entrySide = (room: PlanRoom): Side => doorSidesOf(room)[0] ?? room.front ?? 'n';
@@ -369,8 +363,9 @@ const treatmentPlan: PlanStyle = {
 };
 
 /**
- * The treatment wing: a low corridor with small rooms either side, behind teak doors. Showers, steam
- * cabins, a tub, a couch to rest on; the whole wing under a ceiling half the height of the halls.
+ * The treatment wing: a low corridor with small rooms either side, behind teak doors, and in the middle of each
+ * the same couch under the same lamp, made up and waiting. The whole wing is under a ceiling half the height of
+ * the halls.
  */
 const treatmentWing: Archetype = {
     zone: 'spa',
@@ -378,13 +373,19 @@ const treatmentWing: Archetype = {
     takesStairs: false,
     weight: 2.5,
     build: (context) => {
+        context.standAlone();
         const plan = layFloorPlan(context, treatmentPlan);
         buildFloorPlan(context, plan, bathDoors);
         const ceiling = 3.5;
         lowerCeilingOver(context, plan, (space) => space !== spaces.lightwell, ceiling);
         if (plan.core?.kind === 'lightwell') dressLightwell(context, plan.core.rect);
-        for (const room of openRooms(plan))
-            furnishBathRoom(context, room, { steam: 2, showers: 2.5, whirlpool: 1.5, plunge: 1, rest: 3, bare: 0.8 });
+        const alike = twinsIn(context);
+        for (const room of openRooms(plan)) {
+            const position = rectCenter(room.interior);
+            const turns = roomShape(room).axis === 'x' ? 1 : 0;
+            if (context.placement.claim(footprintOf({ position, turns }, [0.8, 2.1])))
+                alike(() => addMassageTable(context, { position, turns }));
+        }
         lightRooms(context, openRooms(plan), ceiling);
         lightCorridors(context, plan, ceiling);
     },
@@ -410,147 +411,6 @@ const lightCorridors = (context: ChunkContext, plan: FloorPlan, ceiling: number)
             addCeilingGlobe(context, point, ceiling, fixtureState(random, lightOdds, context.blackoutAt(point)));
         }
     }
-};
-
-/** Bath rooms a few strides across, opening one into the next through tall doorways lined up in a row. */
-const suitePlan: PlanStyle = {
-    layouts: { spine: 2, hall: 1 },
-    corridorWidth: [2.4, 3],
-    roomWidth: [5, 8],
-    roomDepth: 7,
-    hall: 0.75,
-    door: { width: 1.8, height: 3 },
-    locked: 0,
-    connecting: 0.8,
-    alignConnecting: true,
-};
-
-/** A round pool stepping down in rings, under a skylight. False where it would not fit. */
-const roundBath = (context: ChunkContext, room: PlanRoom, finish?: Partial<PoolFinish>): boolean => {
-    const floor = basinFloor(room, 1.1, 0.8);
-    const radius = Math.min(2.4, (floor.x1 - floor.x0) / 2 - 0.4, (floor.z1 - floor.z0) / 2 - 0.4);
-    const middle = rectCenter(floor);
-    if (radius < 1.3 || !isOpenFloor(context, rectAround(middle, radius + 0.4))) return false;
-    addRoundPool(context, middle, radius, { depth: context.random.range(1, 1.4), finish });
-    addSkylight(context, rectAround(middle, radius * 0.7), { mullionSpacing: 1 });
-    return true;
-};
-
-/** A fountain in its basin, away from the doorways. False where it would not fit. */
-const fountainBath = (context: ChunkContext, room: PlanRoom): boolean => {
-    const floor = basinFloor(room, 1, 0.8);
-    const radius = Math.min(1.8, (floor.x1 - floor.x0) / 2 - 0.6, (floor.z1 - floor.z0) / 2 - 0.6);
-    const middle = rectCenter(floor);
-    if (radius < 1.1 || !isOpenFloor(context, rectAround(middle, radius + 0.6))) return false;
-    addFountain(context, middle, radius);
-    return true;
-};
-
-/** A pair of square plunge tubs side by side down the room's length. False where neither fits. */
-const plungeTubs = (context: ChunkContext, room: PlanRoom, finish?: Partial<PoolFinish>): boolean => {
-    const floor = basinFloor(room, 0.9, 0.8);
-    const { axis } = roomShape(room);
-    const centre = rectCenter(floor);
-    const offset = Math.min(1.6, (axis === 'x' ? floor.x1 - floor.x0 : floor.z1 - floor.z0) / 4);
-    let placed = false;
-    for (const sign of [-1, 1]) {
-        const at: Vec2 = axis === 'x' ? [centre[0] + sign * offset, centre[1]] : [centre[0], centre[1] + sign * offset];
-        const tub = rectAround(at, 0.8);
-        if (!isOpenFloor(context, expandRect(tub, 0.4))) continue;
-        addPool(context, tub, { depth: 1.2, copingWidth: 0.25, stepsFrom: entrySide(room), finish });
-        placed = true;
-    }
-    return placed;
-};
-
-/** Four columns standing in from the corners of a square-ish room. */
-const cornerColumns = (context: ChunkContext, room: PlanRoom): void => {
-    const { interior } = room;
-    for (const x of [interior.x0 + 1.3, interior.x1 - 1.3]) {
-        for (const z of [interior.z0 + 1.3, interior.z1 - 1.3]) {
-            const at: Vec2 = [x, z];
-            if (!isOpenFloor(context, rectAround(at, 0.6))) continue;
-            context.placement.reserve(rectAround(at, 0.6));
-            addColumn(context, at, { style: 'round', radius: 0.32 });
-        }
-    }
-};
-
-/** A square pool filling the room beyond its doorways, under a skylight. */
-const squareBath = (context: ChunkContext, room: PlanRoom, finish?: Partial<PoolFinish>): void => {
-    const floor = basinFloor(room, 1.3, 0.8);
-    const halfX = Math.min(3, (floor.x1 - floor.x0) / 2);
-    const halfZ = Math.min(3, (floor.z1 - floor.z0) / 2);
-    const pool = rectAround(rectCenter(floor), halfX, halfZ);
-    if (halfX < 0.9 || halfZ < 0.9 || !isOpenFloor(context, expandRect(pool, 0.4))) return;
-    addPool(context, pool, {
-        depth: context.random.range(1.1, 1.5),
-        copingWidth: 0.3,
-        stepsFrom: entrySide(room),
-        finish,
-    });
-    addSkylight(context, expandRect(pool, 0.2), { mullionSpacing: 1.2 });
-};
-
-/** A bath in a suite room: a square pool, a round one, a fountain or a pair of plunge tubs; a pool failing those. */
-const fillSuiteRoom = (context: ChunkContext, room: PlanRoom, finish?: Partial<PoolFinish>): void => {
-    const kind = context.random.weighted({ pool: 3, round: 2, fountain: 1, tubs: 1.5, columns: 1 });
-    if (kind === 'round' && roundBath(context, room, finish)) return;
-    if (kind === 'fountain' && fountainBath(context, room)) return;
-    if (kind === 'tubs' && plungeTubs(context, room, finish)) return;
-    if (kind === 'columns' && roomShape(room).short >= 5.6) cornerColumns(context, room);
-    squareBath(context, room, finish);
-};
-
-/** Benches against a room's walls where the floor is free, facing in. */
-const benchesRound = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
-    for (const side of random.shuffle([...sides]).slice(0, 2)) {
-        const placement = claimAgainstRoomWall(context, room.rect, side, [1.9, 0.6], 0.35);
-        if (!placement || !random.chance(0.7)) continue;
-
-        if (random.chance(0.2)) addTowelStand(context, nudged(random, placement, 0.04));
-        else addBench(context, nudged(random, placement, 0.04), random.range(1.5, 1.9));
-    }
-};
-
-/**
- * A suite of baths, each in a room of its own a few strides across, one opening into the next through tall
- * doorways in a line: warm, hot, cold, as the old baths went. Low passages join them to the halls.
- */
-const bathSuite: Archetype = {
-    zone: 'spa',
-    label: 'Bath suite',
-    weight: 2.5,
-    build: (context) => {
-        const plan = layFloorPlan(context, suitePlan);
-        buildFloorPlan(context, plan, { casing: 'coping' });
-        if (!context.stairwells.length) lowerCeilingOver(context, plan, (space) => space === spaces.corridor, 3.6);
-        for (const room of openRooms(plan)) {
-            const { short } = roomShape(room);
-            if (short < 4) {
-                lowerRoomCeiling(context, room, 3.6);
-                furnishBathRoom(context, room, { showers: 2, steam: 1.5, rest: 1 });
-                lightRooms(context, [room], 3.6);
-                continue;
-            }
-            fillSuiteRoom(context, room);
-            benchesRound(context, room);
-            const state = fixtureState(context.random, lightOdds, context.blackoutAt(roomCentre(room)));
-            if (state !== 'dead') {
-                const [cx, cz] = roomCentre(room);
-                const { interior } = room;
-                const inset = 1.2;
-                for (const corner of [
-                    [interior.x0 + inset, interior.z0 + inset],
-                    [interior.x1 - inset, interior.z1 - inset],
-                ] as Vec2[])
-                    if (context.random.chance(0.8)) addPendant(context, corner, context.ceilingHeight - 2.4);
-                if (context.random.chance(0.3)) addPendant(context, [cx, cz], context.ceilingHeight - 2.6);
-            }
-        }
-        lightCorridors(context, plan, context.stairwells.length ? context.ceilingHeight : 3.6);
-    },
 };
 
 /** A low plan of rooms off a hall, doors a body wide: the reception's changing rooms. */
@@ -611,94 +471,8 @@ const reception: Archetype = {
     },
 };
 
-/** Rooms of a Roman suite: pools with hexagonal tile and marble columns, one warm room into the next. */
-const romanSuite: Archetype = {
-    zone: 'spa',
-    label: 'Roman suite',
-    weight: 2,
-    build: (context) => {
-        maybeDaylight(context, 0.5, { glass: 'backlitPanesWarm', layout: 'tall' });
-        const plan = layFloorPlan(context, suitePlan);
-        buildFloorPlan(context, plan, { casing: 'marbleWhite' });
-        if (!context.stairwells.length) lowerCeilingOver(context, plan, (space) => space === spaces.corridor, 3.6);
-        for (const room of openRooms(plan)) {
-            const { short } = roomShape(room);
-            if (short < 4) {
-                lowerRoomCeiling(context, room, 3.6);
-                furnishBathRoom(context, room, { showers: 1, rest: 2, steam: 2 });
-                lightRooms(context, [room], 3.6);
-                continue;
-            }
-            fillSuiteRoom(context, room, bathPoolFinishes.roman);
-            cornerColumns(context, room);
-            benchesRound(context, room);
-        }
-        lightCorridors(context, plan, context.stairwells.length ? context.ceilingHeight : 3.6);
-    },
-};
-
-/** A suite of cold rooms: deep blue tubs one to a room, a shower post and a bench, the light the colour of ice. */
-const coldSuite: Archetype = {
-    zone: 'spa',
-    label: 'Cold rooms',
-    weight: 1.4,
-    build: (context) => {
-        const plan = layFloorPlan(context, suitePlan);
-        buildFloorPlan(context, plan, { casing: 'coping' });
-        if (!context.stairwells.length) lowerCeilingOver(context, plan, (space) => space === spaces.corridor, 3.4);
-        for (const room of openRooms(plan)) {
-            const { short } = roomShape(room);
-            if (short < 4) {
-                lowerRoomCeiling(context, room, 3.4);
-                furnishBathRoom(context, room, { showers: 3, rest: 1 });
-                lightRooms(context, [room], 3.4);
-                continue;
-            }
-            if (!plungeTubs(context, room, bathPoolFinishes.cold)) squareBath(context, room, bathPoolFinishes.cold);
-            const post = rectCenter(basinFloor(room, 0.5, 0.8));
-            if (context.placement.claim(rectAround([post[0] - 2.2, post[1] - 2.2], 0.4)))
-                addShowerColumn(context, { position: [post[0] - 2.2, post[1] - 2.2], turns: 0 });
-            benchesRound(context, room);
-        }
-        lightCorridors(context, plan, context.stairwells.length ? context.ceilingHeight : 3.4);
-    },
-};
-
-/**
- * A long gallery to lie in after the water: loungers down both walls under a laylight, a massage table in an
- * alcove, hourglass-quiet.
- */
-const restGallery: Archetype = {
-    zone: 'spa',
-    label: 'Rest gallery',
-    weight: 1.6,
-    build: (context) => {
-        const { size, random, ceilingHeight } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2;
-        addBacklitCeiling(context, frame.rect([1.5, size - 1.5], [middle - 2, middle + 2]), ceilingHeight, {
-            glass: random.pick(['backlitLaylight', 'backlitMilk'] as const),
-        });
-        for (const sign of [-1, 1] as const)
-            loungerRow(context, frame, middle + sign * 3.8, sign === 1 ? -1 : 1, [2.4, size - 2.4]);
-        if (random.chance(0.4)) placeAnimal(context, frame.point(size - 2, middle + random.pick([-6.5, 6.5])));
-        for (const sign of [-1, 1] as const) {
-            const table = frame.point(random.range(4, size - 4), middle + sign * 6.6);
-            if (random.chance(0.7) && context.placement.claim(rectAround(table, 0.7, 1.2)))
-                addMassageTable(context, { position: table, turns: frame.facingAlong(1) });
-        }
-        for (const along of gridCenters(size, 5.3))
-            if (random.chance(0.6) && context.placement.claim(rectAround(frame.point(along, middle), 0.4)))
-                addPlant(context, { position: frame.point(along, middle), turns: 0 }, random.range(1, 1.8));
-    },
-};
-
 export const spaSuiteArchetypes = {
     poolHall,
     treatmentWing,
-    bathSuite,
     reception,
-    romanSuite,
-    coldSuite,
-    restGallery,
 } satisfies Record<string, Archetype>;

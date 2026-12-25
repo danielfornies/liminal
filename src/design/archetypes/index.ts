@@ -142,6 +142,7 @@ import { skySwingsArchetypes } from './skySwings';
 import { skywayArchetypes } from './skyway';
 import { sleepingGiantArchetypes } from './sleepingGiant';
 import { spaArchetypes } from './spa';
+import { spaBathArchetypes } from './spaBaths';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
@@ -229,6 +230,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
  */
 export const archetypes = dressed({
     ...spaArchetypes,
+    ...spaBathArchetypes,
     ...spaSuiteArchetypes,
     ...serviceArchetypes,
     ...fanShaftArchetypes,

@@ -33,6 +33,11 @@ export type PoolOptions = {
     laneCount?: number;
     ladders?: { side: Side; along: number }[];
     underwaterLights?: boolean;
+    /**
+     * One of many small pools in a room, lit by the room alone: it has no lamps and throws no light back. Each pool
+     * that does is a light every pixel of the room pays for.
+     */
+    oneOfMany?: boolean;
     finish?: Partial<PoolFinish>;
     /**
      * Its outline and floor, inside `rect`: a box without it, or a shape drawn from a stream of its own
@@ -622,6 +627,8 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
     if (stepsFrom) addSteps(context, rect, shallow?.depth ?? options.depth, stepsFrom, finish);
     for (const ladder of options.ladders ?? []) addLadder(context, rect, ladder.side, ladder.along);
     if (outlines && shape?.bridge) addPoolBridge(context, shape.bridge, outlines.rim, finish);
+    if (options.oneOfMany) return;
+
     const lit = options.underwaterLights ?? true;
     const lampHeight = -Math.min(0.6, (shallow?.depth ?? options.depth) * 0.45);
     if (lit && outlines) addShapedLights(context, rect, outlines.water, lampHeight, finish);

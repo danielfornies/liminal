@@ -176,7 +176,7 @@ const dinnerHall: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const turns = frame.axis === 'x' ? 0 : 1;
         const long = dinner.places * dinner.pitch + 0.1;
-        const alike = twinsIn(context);
+        const alike = twinsIn(context, 0.6);
         for (const across of dinner.across)
             for (const along of dinner.along) {
                 const table = { position: frame.point(along, across), turns } as const;
@@ -198,7 +198,7 @@ const dinnerHall: Archetype = {
             }
         ceilingLightGrid(context, {
             kind: 'troffer',
-            spacing: size / 4,
+            spacing: size / 3,
             axis: frame.axis,
             odds: { flickering: 0, dead: daylit ? 0.4 : 0.1 },
         });
@@ -225,7 +225,7 @@ const assemblyHall: Archetype = {
         const { random, size } = context;
         const frame = axisFrameTowards(random.pick(sides));
         const middle = size / 2;
-        const alike = twinsIn(context);
+        const alike = twinsIn(context, 0.6);
         const lit = { position: frame.point(4.3, middle), turns: frame.facingAlong(1), elevation: stage.height };
         if (
             addTier(context, frame.rect([stage.curtain, stage.front], [2, size - 2]), stage.height, 'officeParquet', 0)
@@ -252,10 +252,8 @@ const assemblyHall: Archetype = {
             candela: 90,
             behavior: steadyLight,
         });
-        for (const across of [3.4, size - 3.4]) {
-            const [x, z] = frame.point(11, across);
-            context.addLight([x, 4, z], { color: 0xb9c4dc, candela: 3, behavior: steadyLight, fill: true });
-        }
+        const [fillX, fillZ] = frame.point(11, middle);
+        context.addLight([fillX, 5, fillZ], { color: 0xb9c4dc, candela: 6, behavior: steadyLight, fill: true });
     },
 };
 

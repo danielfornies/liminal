@@ -369,13 +369,13 @@ export class MeshBatcher {
     }
 
     /**
-     * Draws `draw` no finer than at detail 1, for surfaces whose finer facets would cost more than they show:
-     * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, and rounded
-     * boxes, whose every face is a grid as fine as their corners.
+     * Draws `draw` no finer than at detail `most`, for surfaces whose finer facets would cost more than they show:
+     * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, rounded boxes, whose
+     * every face is a grid as fine as their corners, and one thing set out in ranks, seen as a whole.
      */
-    withoutRefinement(draw: () => void): void {
+    withoutRefinement(draw: () => void, most = 1): void {
         const previous = this.detailCap;
-        this.detailCap = Math.min(previous, 1);
+        this.detailCap = Math.min(previous, most);
         try {
             draw();
         } finally {

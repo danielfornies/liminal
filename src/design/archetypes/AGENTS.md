@@ -664,11 +664,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     hall under a glass pyramid in a steel lattice, a pit sunk in its granite floor with stairs down on every side
     and a figure at its foot.
   - **White rooms** (`gallery.ts`, `galleryModern.ts`):
-    - a white cube, now and then walled in grey, lilac, blue or ochre; a salon hang in silk;
-    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, two storeys with a gallery on piers;
+    - a white cube, now and then walled in grey, lilac, blue or ochre, with one show in it (`whiteCubeShows`): a
+      series of one subject, a single piece in the middle of a bare room, or a line of pictures no bigger than a
+      hand (`hangInLine`); a salon hang in silk;
+    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, holding a column in two
+      lengths or one traveller with a suitcase twelve times over (`castCourtWorks`);
     - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
-    - an installation hall, huge abstract forms and a work that takes the floor;
-    - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room.
+    - an installation hall with nothing in it but one work that takes the whole floor (`installations`): a thicket
+      of threads with a hollow in its heart, ranks of one object, a hill of pigment, a red block cut through by a
+      passage, or one huge form;
+    - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room of one
+      subject.
   - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
     and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own
@@ -784,7 +790,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
-| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
+| Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
 The concrete halls follow the civic buildings of the 1960s and 70s, on an 8 m column grid whose columns stand at 4 and 12 m

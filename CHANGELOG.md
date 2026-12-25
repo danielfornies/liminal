@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 20:00
+
+The gallery has taken most things down. The baths have been told to choose.
+
+- There is a hill in the gallery. It is only colour. Do not climb it.
+- Twelve of the same traveller are waiting, in plaster. None of them has put down his case.
+- You may walk into the threads. There is room for one in the middle.
+- One room has a red block in it, and the block has a way through.
+- There are sixteen pools set out like a board. One is empty. It is always a different one.
+- The loungers have been turned to face the sun. It has not moved since.
+- In the cold cells the light is under the water.
+- Your couch has been made up. So have all the others.
+
 ## 25 December 2026, 18:00
 
 We have been tidying. You will notice that there is less.

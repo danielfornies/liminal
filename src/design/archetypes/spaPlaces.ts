@@ -23,7 +23,6 @@ import {
     addPlant,
     addPoolsideTable,
     addRockPile,
-    addShowerColumn,
     addSlipperRack,
     addSpaStool,
     addStartingBlock,
@@ -33,20 +32,19 @@ import {
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectCenter, rectOf, rectSize, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side, sides } from '../../types/world';
+import { type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import {
-    addPoolBays,
     addVaultOnArcades,
     addWashRow,
     decorateWalls,
     furnishWalls,
+    isOpenFloor,
     maybeDaylight,
     municipalSides,
     placeAnimal,
-    poolsideSeat,
 } from './bathRecipes';
 import { sideStrip } from './cityRecipes';
 import {
@@ -61,13 +59,9 @@ import {
     turnsToward,
 } from './recipes';
 
-/** Whether `rect` is free floor that nothing already stands on or needs kept open. */
-const isFree = (context: ChunkContext, rect: Rect): boolean =>
-    context.placement.isFree(rect) && context.clearOfStairs(rect) && context.isClear(rect);
-
 /** A column at `at`, only where it blocks no doorway and nothing stands. */
 const columnAt = (context: ChunkContext, at: Vec2, radius = 0.36, material?: 'marbleWhite'): void => {
-    if (!isFree(context, rectAround(at, radius + 0.5))) return;
+    if (!isOpenFloor(context, rectAround(at, radius + 0.5))) return;
     context.placement.reserve(rectAround(at, radius + 0.1));
     addColumn(context, at, { style: 'round', radius, material });
 };
@@ -172,50 +166,6 @@ const hammam: Archetype = {
             if (random.chance(0.65)) addBench(context, nudged(random, { position, ...facing }, 0.05), 1.6);
             else addSpaStool(context, { position, ...facing });
         }
-    },
-};
-
-/**
- * Cold plunge tubs in a row of bays along a wall, deep and blue under a lowered ceiling, a shower post by each,
- * daylight through reeded glass.
- */
-const coldPlunge: Archetype = {
-    zone: 'spa',
-    label: 'Cold plunge',
-    weight: 1.6,
-    build: (context) => {
-        const { random } = context;
-        maybeDaylight(context, 0.8, { glass: 'backlitReeded', layouts: { tall: 3, ribbon: 1, wall: 1 } });
-        const walls = solidSides(context);
-        const side = random.pick(walls.length ? walls : sides);
-        const pools = addPoolBays(context, side, {
-            count: 3,
-            width: [2.2, 3],
-            depth: [2.2, 3],
-            soffit: 3.2,
-            bay: (rect) => {
-                addPool(context, rect, {
-                    depth: random.pick([1.4, 1.8, 2.4]),
-                    copingWidth: 0.3,
-                    stepsFrom: oppositeSide[side],
-                    finish: bathPoolFinishes.cold,
-                    shape: 'varied',
-                });
-                poolsideSeat(context, rect, side);
-            },
-        });
-        for (const pool of pools) {
-            const spots: Record<Side, Vec2> = {
-                n: [pool.x1 + 0.35, pool.z1 + 0.5],
-                s: [pool.x1 + 0.35, pool.z0 - 0.5],
-                w: [pool.x1 + 0.5, pool.z1 + 0.35],
-                e: [pool.x0 - 0.5, pool.z1 + 0.35],
-            };
-            const spot = spots[side];
-            if (context.placement.claim(rectAround(spot, 0.4))) addShowerColumn(context, { position: spot, turns: 0 });
-        }
-        decorateWalls(context);
-        furnishWalls(context);
     },
 };
 
@@ -430,7 +380,7 @@ const rockPool: Archetype = {
         });
         rockEdge(context, pool);
         const deck = rectOf(1.2, size - 3.4, 6, size - 1.2);
-        if (isFree(context, deck)) {
+        if (isOpenFloor(context, deck)) {
             context.placement.reserve(deck);
             context.mesh.level('pineWood', deck, 0.012);
             addBucket(context, { position: [deck.x0 + 0.6, deck.z0 + 0.6], turns: randomTurns(random) });
@@ -438,7 +388,7 @@ const rockPool: Archetype = {
         }
         for (let stone = 0; stone < 5; stone++) {
             const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-            if (isFree(context, rectAround(at, 0.5))) context.mesh.disc('stonePath', at, [0, 0.28], 0.014);
+            if (isOpenFloor(context, rectAround(at, 0.5))) context.mesh.disc('stonePath', at, [0, 0.28], 0.014);
         }
         if (random.chance(0.6)) addPlant(context, { position: [size - 1.4, 1.4], turns: 0 }, 1.6);
         if (ceilingHeight > 5) context.addDaylight(rectAround([middle, middle], 1.5), ceilingHeight - 0.2);
@@ -486,7 +436,7 @@ const therapyChannels: Archetype = {
                 const patch = alongX
                     ? rectOf(at, strip.z0, at + run, strip.z1)
                     : rectOf(strip.x0, at, strip.x1, at + run);
-                if (isFree(context, patch)) context.mesh.level(random.pick(pathSurfaces), patch, 0.012);
+                if (isOpenFloor(context, patch)) context.mesh.level(random.pick(pathSurfaces), patch, 0.012);
                 at += run;
             }
         }
@@ -649,7 +599,7 @@ const cloisterBath: Archetype = {
                 const rect = vertical
                     ? rectOf(line - 0.12, from, line + 0.12, to)
                     : rectOf(from, line - 0.12, to, line + 0.12);
-                if (!isFree(context, rect)) return;
+                if (!isOpenFloor(context, rect)) return;
 
                 context.placement.reserve(rect);
                 mesh.box(wallLower, [rect.x0, 0, rect.z0], [rect.x1, 0.75, rect.z1]);
@@ -682,7 +632,6 @@ const cloisterBath: Archetype = {
 
 export const spaPlaceArchetypes = {
     hammam,
-    coldPlunge,
     footBathCorridor,
     mosaicBath,
     caldarium,

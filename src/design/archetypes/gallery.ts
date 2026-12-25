@@ -1,11 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { addGallery, gallerySides } from '../../construction/elements/galleries';
 import { addBarrelVault, addVaultRib, type VaultSurface } from '../../construction/elements/vaults';
 import { addCastColumn, addGalleryBench, addStanchionRope } from '../../construction/props/galleryProps';
 import { addBanquette, addReceptionDesk } from '../../construction/props/grandProps';
-import { addColossalHead, addStatue, drawPainting, modernFrames } from '../../construction/props/sculptureProps';
+import { addStatue, drawPainting, modernFrames } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
@@ -20,18 +19,53 @@ import {
     hangPaintings,
     surrealSubjects,
 } from '../artworks';
-import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { benchBeforeWall, dressWalls, hangLabelled, vastSubjects } from './galleryKit';
+import { benchBeforeWall, dressWalls, hangInLine, hangLabelled, solidSpans, vastSubjects } from './galleryKit';
 import { addSkylightWell } from './galleryVaults';
-import { alongSolidWalls, buildArcadedWall, type InsetHall, rankOf } from './grandKit';
+import { buildArcadedWall, type InsetHall, rankOf } from './grandKit';
 import { buildStairHall } from './levels';
-import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides } from './recipes';
+import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides, twinsIn } from './recipes';
+
+/** What a white cube shows, one thing at a time and nothing else in the room. */
+const whiteCubeShows = {
+    /** One subject painted again and again, canvas after canvas of one size along every wall, and a bench to look from. */
+    series: (context) => {
+        const { random, size } = context;
+        const recent = random.chance(0.6);
+        const subject = random.pick(recent ? abstractSubjects : [...surrealSubjects, ...classicSubjects]);
+        const width = Math.min(2.4, 2.4 * paintingAspect[subject]);
+        const frame = recent ? random.pick(modernFrames) : random.pick(['galleryDarkOak', 'gold'] as const);
+        for (const side of sides)
+            for (const [from, to] of solidSpans(context, side, 0.5)) {
+                const count = Math.floor((to - from) / (width + 0.9));
+                const pitch = (to - from) / count;
+                for (let variant = 0; variant < count; variant++)
+                    hangLabelled(context, side, from + (variant + 0.5) * pitch, {
+                        subject,
+                        width,
+                        frame,
+                        centre: 1.65,
+                        variant,
+                    });
+            }
+        const bench = { position: [size / 2, size / 2] as Vec2, turns: random.pick([0, 1] as const) };
+        if (context.placement.claim(footprintOf(bench, [2.4, 0.8]))) addGalleryBench(context, bench, 2.4);
+    },
+    /** One piece in the middle of the floor, and nothing on the walls. */
+    piece: (context) => {
+        addArtwork(context, context.random, 'colossal', { clearance: 1, margin: 4.4 }) ||
+            addArtwork(context, context.random, 'large', { clearance: 1, margin: 4.4 });
+    },
+    /** Pictures no bigger than a hand in one line round all four walls, and a bare floor. */
+    line: (context) => {
+        const subject = context.random.pick(['monochrome', 'squares', 'targets', 'moon', 'portrait'] as const);
+        hangInLine(context, 0.8, { subject, width: 0.24, frame: 'galleryBlack' });
+    },
+} as const satisfies Record<string, (context: ChunkContext) => void>;
 
 /**
  * A white cube: bare white walls, a pale floor, a laylight over the whole ceiling lighting it evenly from
- * nowhere, a few paintings, old or recent, spaced far apart with a label beside each, one piece standing
- * in the middle and a bench to sit before it.
+ * nowhere, and one show in it: a series of canvases, a single piece, or a line of tiny pictures.
  */
 const whiteCube: Archetype = {
     zone: 'gallery',
@@ -39,6 +73,7 @@ const whiteCube: Archetype = {
     weight: 2.5,
     build: (context) => {
         const { random, size } = context;
+        context.standAlone();
         dressWalls(
             context,
             random.pick(['galleryWhite', 'galleryWhite', 'galleryGrey', 'galleryLilac', 'galleryBlue', 'galleryOchre']),
@@ -48,29 +83,7 @@ const whiteCube: Archetype = {
             frame: 'galleryWhite',
             strength: 1,
         });
-        // A white cube shows one school at a time: recent abstract work, dreams painted plainly, or old masters.
-        const school = random.weighted({ abstract: 4, surreal: 3, classic: 3 });
-        const recent = school !== 'classic';
-        const subjects = { abstract: abstractSubjects, surreal: surrealSubjects, classic: classicSubjects }[school];
-        const walls = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
-        const wanted = random.integer(2, 5);
-        let hung = 0;
-        for (let attempt = 0; attempt < 24 && hung < wanted && walls.length; attempt++) {
-            const width = recent ? random.range(1.4, 3.2) : random.range(0.8, 2.2);
-            const subject = random.pick(subjects);
-            const centre = random.range(1.5, 1.75);
-            const frame = recent
-                ? random.pick(modernFrames)
-                : random.pick(['metalDark', 'galleryDarkOak', 'gold'] as const);
-            const side = random.pick(walls);
-            const along = random.range(1.8 + width / 2, size - 1.8 - width / 2);
-            if (hangLabelled(context, side, along, { subject, width, frame, centre })) hung++;
-        }
-        addArtwork(context, random, random.chance(0.3) ? 'colossal' : 'large', { clearance: 1.4 });
-        const frame = axisFrame(preferredAxis(context));
-        const bench = frame.point(size / 2, size / 2 + random.pick([-3.5, 3.5]));
-        if (context.placement.claim(rectAround(bench, 1.4)))
-            addGalleryBench(context, { position: bench, turns: frame.axis === 'x' ? 0 : 1 }, 2.4);
+        whiteCubeShows[random.weighted({ series: 3, piece: 2.5, line: 1.5 })](context);
     },
 };
 
@@ -299,69 +312,69 @@ const sculptureHall: Archetype = {
     },
 };
 
+/** What stands in the middle of a cast court, all of it in white plaster. */
+const castCourtWorks = {
+    /** One column too tall for any roof, cast in two lengths that stand side by side. */
+    column: (context) => {
+        const { size, ceilingHeight } = context;
+        const frame = axisFrame(preferredAxis(context));
+        for (const [along, part] of [
+            [size / 2 - 2.7, 'foot'],
+            [size / 2 + 2.7, 'head'],
+        ] as const) {
+            const position = frame.point(along, size / 2);
+            if (context.placement.claim(rectAround(position, 2)))
+                addCastColumn(context, { position, turns: 0 }, ceilingHeight - 0.9, { radius: 1.1, part });
+        }
+    },
+    /** One man in a coat with his suitcase, cast twelve times over, standing in ranks and looking one way. */
+    ranks: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const turns = frame.facingAlong(random.pick([-1, 1]));
+        const alike = twinsIn(context, 0.7);
+        for (const along of [-2.7, -0.9, 0.9, 2.7])
+            for (const across of [-2, 0, 2]) {
+                const position = frame.point(size / 2 + along, size / 2 + across);
+                if (!context.placement.claim(rectAround(position, 0.5))) continue;
+
+                alike(() =>
+                    addStatue(
+                        context,
+                        { position, turns },
+                        {
+                            pose: 'standing',
+                            outfit: { hand: 1, hat: 'brim', garment: 'coat', held: 'suitcase' },
+                            material: 'plasterCast',
+                            plinth: 'plasterCast',
+                            plinthStyle: 'plain',
+                            plinthHeight: 0.4,
+                        },
+                    ),
+                );
+            }
+    },
+} as const satisfies Record<string, (context: ChunkContext) => void>;
+
 /**
- * A cast court: a hall two storeys high where the old masters' work stands in white plaster, casts of
- * statues along its walls on plain plinths and in its middle a cast of a column or a colossal head, as a
- * museum once copied what it could not carry home.
+ * A cast court: a hall two storeys high where the old masters' work stands in white plaster, as a museum once
+ * copied what it could not carry home: a great column in two lengths, or one traveller twelve times over.
  */
 const castCourt: Archetype = {
     zone: 'gallery',
     label: 'Cast court',
     weight: 1.2,
-    windingStairs: false,
+    takesStairs: false,
     build: (context) => {
         const { random, size } = context;
+        context.standAlone();
         context.raiseCeiling(random.pick([9, 11]));
-        // The upper storey is a gallery on piers round two or three walls, looking down into the court.
-        const upper = random.shuffle(gallerySides(context, 4.6, 0.4, 2.4)).slice(0, random.integer(2, 3));
-        const balustrade = { style: 'balustrade', material: 'plasterCast' } as const;
-        if (upper.length)
-            addGallery(context, {
-                sides: upper,
-                height: 4.6,
-                depth: 2.4,
-                thickness: 0.4,
-                floor: 'galleryGranite',
-                fascia: 'plasterCast',
-                underside: 'plasterCast',
-                guard: balustrade,
-                stair: { width: 1.4, ...stairOf(stairLookFor(context)), guard: balustrade },
-                piers: { material: 'plasterCast', half: 0.3, spacing: 3.2 },
-            });
         addBacklitCeiling(context, rectOf(2, 2, size - 2, size - 2), context.ceilingHeight, {
             glass: 'backlitLaylight',
             frame: 'galleryWhite',
             strength: 1.1,
         });
-        const middle: Vec2 = [size / 2, size / 2];
-        const spot = context.placement.claim(rectAround(middle, 2.2))
-            ? middle
-            : claimFreeSpot(context, random, [1.1, 1.1], { clearance: 0.9 });
-        if (spot && random.chance(0.5))
-            addCastColumn(context, { position: spot, turns: 0 }, context.ceilingHeight - 1.2, random.range(0.45, 0.65));
-        else if (spot)
-            addColossalHead(
-                context,
-                { position: spot, turns: 0 },
-                { height: random.range(2.8, 3.8), material: 'plasterCast', attitude: 'upright' },
-            );
-        alongSolidWalls(context, 2.6, [1, 1], (position, turns) => {
-            if (context.mesh.triangleCount > 28_000) return;
-
-            addStatue(
-                context,
-                { position, turns },
-                {
-                    pose: random.pick(['standing', 'standing', 'mourning', 'coveringEyes'] as const),
-                    material: 'plasterCast',
-                    plinth: 'plasterCast',
-                    plinthStyle: 'plain',
-                    plinthHeight: random.range(0.5, 1.1),
-                    scale: random.range(1, 1.3),
-                },
-            );
-        });
-        rankOf(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
+        castCourtWorks[random.weighted({ column: 1, ranks: 1.4 })](context);
     },
 };
 

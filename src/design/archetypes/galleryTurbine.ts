@@ -164,7 +164,6 @@ const addGreatWork = (context: ChunkContext, frame: AxisFrame): void => {
         }
     } else {
         addHugePiece(context, random.pick(['modern', 'surreal'] as const));
-        addHugePiece(context, 'surreal');
     }
 };
 

@@ -68,6 +68,13 @@ export const maybeDaylight = (
         ? letDaylightIn(context, context.random, { glass: context.random.pick(bathGlasses), ...options })
         : 0;
 
+/**
+ * Whether `rect` is free floor: nothing stands on it, no stair climbs through it and no doorway needs it. A basin set
+ * out in line with others may come into a rounded corner of the room with `ignoreCorners`.
+ */
+export const isOpenFloor = (context: ChunkContext, rect: Rect, options: { ignoreCorners?: true } = {}): boolean =>
+    context.placement.isFree(rect, options) && context.clearOfStairs(rect) && context.isClear(rect);
+
 /** Windows along solid walls, and now and then a mosaic mural in their place. */
 export const decorateWalls = (context: ChunkContext): void => {
     const { size, random, ceilingHeight } = context;
@@ -396,77 +403,6 @@ export const addWashRow = (context: ChunkContext, side: Side, spacing = 1.1): nu
         stations++;
     }
     return stations;
-};
-
-/**
- * Pools set in bays along the wall at `side`, off a walk they share: each `depth` metres from the wall, its width
- * in `width`, with a pier of the wall between bays and a lowered ceiling over them all. `bay` draws the pool in the
- * rect it is given, and where it cannot stand beside a doorway that bay is left out. Returns the pools' rects.
- */
-export const addPoolBays = (
-    context: ChunkContext,
-    side: Side,
-    options: { count: number; width: Vec2; depth: Vec2; soffit: number; bay: (rect: Rect, index: number) => void },
-): Rect[] => {
-    const { random, size } = context;
-    const widths = Array.from({ length: options.count }, () => random.range(...options.width));
-    const depth = random.range(...options.depth);
-    const pier = 0.7;
-    const length = widths.reduce((sum, width) => sum + width, 0) + pier * (options.count - 1);
-    let along = (size - length) / 2 + random.range(-1, 1);
-    const pools: Rect[] = [];
-    const reach = depth + 0.7;
-    const alongSide = side === 'n' || side === 's';
-    for (const [index, width] of widths.entries()) {
-        const rect = sideStrip(context, side, depth, [along, along + width], 0.7);
-        const start = along;
-        along += width + pier;
-        if (
-            !context.placement.isFree(expandRect(rect, 0.6)) ||
-            !context.isClear(expandRect(rect, 0.6)) ||
-            !context.clearOfStairs(rect)
-        )
-            continue;
-
-        options.bay(rect, index);
-        pools.push(rect);
-        const post = sideStrip(context, side, reach, [start + width + 0.1, start + width + pier - 0.1]);
-        if (index < options.count - 1 && context.placement.claim(post)) {
-            context.mesh.box(
-                'marbleWhite',
-                [post.x0, 0, post.z0],
-                [post.x1, options.soffit, post.z1],
-                ['bottom', 'top'],
-            );
-            context.addBoxCollider(post);
-        }
-    }
-    if (pools.length === 0) return pools;
-
-    const from = Math.min(...pools.map((pool) => (alongSide ? pool.x0 : pool.z0)));
-    const to = Math.max(...pools.map((pool) => (alongSide ? pool.x1 : pool.z1)));
-    const under = sideStrip(context, side, reach + 1, [from, to]);
-    if (context.clearOfStairs(under)) addDropCeiling(context, under, options.soffit);
-    return pools;
-};
-
-/** A stool or a little table on the walk, at the middle of the front of a pool in a bay along the wall at `side`, now and then. */
-export const poolsideSeat = (context: ChunkContext, pool: Rect, side: Side): void => {
-    const { random } = context;
-    if (!random.chance(0.6)) return;
-
-    const [middleX, middleZ] = rectCenter(pool);
-    const points: Record<Side, Vec2> = {
-        n: [middleX, pool.z1 + 0.6],
-        s: [middleX, pool.z0 - 0.6],
-        w: [pool.x1 + 0.6, middleZ],
-        e: [pool.x0 - 0.6, middleZ],
-    };
-    const at = points[side];
-    if (!context.placement.claim(rectAround(at, 0.35))) return;
-
-    if (random.chance(0.6)) addSpaStool(context, { position: at, turns: randomTurns(random) });
-    else addPoolsideTable(context, { position: at, turns: randomTurns(random) });
 };
 
 /**

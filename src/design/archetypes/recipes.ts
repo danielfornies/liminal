@@ -52,11 +52,13 @@ export const axisFrame = (axis: Axis): AxisFrame => {
 
 /**
  * Draws one thing over and over, each exactly like the first: whatever a prop makes up as it goes, its colour or the
- * board it has lost, it makes up the same every time.
+ * board it has lost, it makes up the same every time. Things that stand in ranks by the dozen are drawn no finer than
+ * at detail `most`.
  */
-export const twinsIn = (context: ChunkContext): ((draw: () => void) => void) => {
+export const twinsIn = (context: ChunkContext, most?: number): ((draw: () => void) => void) => {
     const seed = context.random.integer(1, 2 ** 30);
-    return (draw) => context.withRandom(new SeededRandom(seed), draw);
+    const twin = (draw: () => void) => context.withRandom(new SeededRandom(seed), draw);
+    return most === undefined ? twin : (draw) => context.mesh.withoutRefinement(() => twin(draw), most);
 };
 
 /** The frame along the axis that ends at `side`: its `along` grows towards that side. */

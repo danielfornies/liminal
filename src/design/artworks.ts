@@ -1193,7 +1193,7 @@ export const addArtwork = (
     context: ChunkContext,
     random: SeededRandom,
     scale: ArtScale,
-    { alike, ...options }: { averted?: boolean; clearance?: number; alike?: () => SeededRandom } = {},
+    { alike, ...options }: { averted?: boolean; clearance?: number; margin?: number; alike?: () => SeededRandom } = {},
 ): boolean => {
     for (let attempt = 0; attempt < 3; attempt++) {
         const piece = pickPiece(context, alike?.() ?? random, scale);

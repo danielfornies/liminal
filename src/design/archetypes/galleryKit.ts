@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { polar } from '../../construction/elements/organic';
 import { addGalleryBench, addWallLabel } from '../../construction/props/galleryProps';
-import { drawPainting } from '../../construction/props/sculptureProps';
+import { drawPainting, type PaintingFrame } from '../../construction/props/sculptureProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
@@ -11,7 +11,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { hangPainting, markPainting } from '../artworks';
 import { facingAlong } from '../seating';
-import { type AxisFrame, footprintOf, turnsToward } from './recipes';
+import { type AxisFrame, footprintOf, gridCenters, turnsToward } from './recipes';
 
 /** The canvases big enough to fill a wall. */
 export const vastSubjects = [
@@ -126,12 +126,31 @@ export const hangLabelled = (
     context: ChunkContext,
     side: Side,
     along: number,
-    options: { subject: PaintingSubject; width: number; frame: MaterialKey; centre: number },
+    options: { subject: PaintingSubject; width: number; frame: MaterialKey; centre: number; variant?: number },
 ): boolean => {
     if (!hangPainting(context, side, along, options)) return false;
 
     addWallLabel(context, side, along + options.width / 2 + 0.4);
     return true;
+};
+
+/**
+ * One small picture after another in a single unbroken line round the room at eye level, `pitch` apart, all of
+ * the same subject, size and frame, wherever there is wall. Returns how many went up.
+ */
+export const hangInLine = (
+    context: ChunkContext,
+    pitch: number,
+    picture: { subject: PaintingSubject; width: number; frame: PaintingFrame },
+): number => {
+    let hung = 0;
+    for (const side of sides) {
+        if (context.info.edges[side].shape.kind === 'open') continue;
+
+        for (const along of gridCenters(context.size, pitch))
+            if (hangPainting(context, side, along, { ...picture, variant: hung % 3, centre: 1.55 })) hung++;
+    }
+    return hung;
 };
 
 /** A cornice of `material` along the whole edge wall at `side`, its top at `height`, over its openings too. */
