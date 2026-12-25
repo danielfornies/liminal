@@ -5,12 +5,11 @@ import type { Archetype } from './archetype';
 import { maybeDaylight } from './grandKit';
 import { buildStairHall, raiseOverOpenings } from './levels';
 import { hangOnWall } from './schoolKit';
-import { fillWell } from './schoolWells';
 
 /**
  * A school stairwell: a tall hall built round its stair, which doubles back over half landings with a rail the
  * whole way up to every door above, windows as tall as the well, a noticeboard and a fire extinguisher on the walls,
- * and one thing in the open middle of it that goes the whole way up (`schoolWells.ts`). It is how one floor of the
+ * and one thing in the open middle of it that goes the whole way up (`stairWells.ts`). It is how one floor of the
  * school reaches the next.
  */
 const schoolStairwell: Archetype = {
@@ -28,7 +27,6 @@ const schoolStairwell: Archetype = {
             frame: 'metalPaint',
         });
         buildStairHall(context);
-        fillWell(context);
         for (const side of sides) {
             const along = random.range(3, size - 3);
             const board = hangOnWall(context, side, along, 1.1, [1, 1.9]);

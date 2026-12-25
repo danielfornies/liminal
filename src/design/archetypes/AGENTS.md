@@ -738,7 +738,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
     and rails, windows as tall as the hall (`raiseOverOpenings` lifts the ceiling before they are cut), noticeboards, an
-    extinguisher and exit signs. One thing goes the whole way up the well, by the kind of school (`schoolWells.ts`): paper
+    extinguisher and exit signs. One thing goes the whole way up the well, by the kind of school (`stairWells.ts`): paper
     planes stopped in their flight, a pendulum over a ring of pegs, or pupils' chairs stood on one another to the roof;
   - a sports hall of thirty-six climbing ropes in line, and in `schoolStudies.ts` a science lab lit by nothing but the gas
     burners on its benches, an art room where a ring of easels all hold the same portrait of whoever sat in the empty chair
@@ -1348,6 +1348,9 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       newel, round a core of the zone's mass that rises to the ceiling, or round a newel inside a round
       drum of that mass, through a door at its foot. Rooms not built to climb never wind up, since they
       do not keep clear of a spiral's ground;
+      Each has one thing in its open middle that goes the whole way up, its zone's own (`stairWells.ts`): a claw let
+      down in the arcade, tyres laid to the roof of the car park, water falling through the sewer. A new zone with
+      these halls takes an entry there, unless its bare walls are the point of it;
     - the **grand flight** (`grandSteps.ts`), shared by the places built on a grand scale: one flight up to 8 m
       wide, straight up between columns to a platform before a doorway a storey up. With no doorway at that
       height, or too many others to reach, it is a stair hall;

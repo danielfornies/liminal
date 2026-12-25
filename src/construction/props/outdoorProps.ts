@@ -679,6 +679,25 @@ const tyreProfile = (radius: number, half: number): Vec2[] => [
     [radius - 0.06, -half * 0.7],
 ];
 
+/** Tyres laid one on another round nothing from the floor to the roof, the pile leaning one way and then another. */
+export const addTyreTower = (context: ChunkContext, [x, z]: Vec2): void => {
+    const { mesh, random, ceilingHeight } = context;
+    const lean = random.range(0, Math.PI * 2);
+    const profile = tyreProfile(0.36, 0.11);
+    mesh.withoutRefinement(() => {
+        for (let height = 0.11; height + 0.11 < ceilingHeight; height += 0.215) {
+            const sway = Math.sin(height * 0.8) * Math.min(height * 0.05, 0.16);
+            const at: Vec3 = [
+                x + Math.cos(lean) * sway + random.range(-0.02, 0.02),
+                height,
+                z + Math.sin(lean) * sway + random.range(-0.02, 0.02),
+            ];
+            mesh.lathe('rubber', at, profile, 16);
+        }
+    });
+    context.addCircleCollider([x, z], 0.5);
+};
+
 /** A tyre, or a short stack of them, lying flat, stood on its edge, filled with earth, or hung from a rope. */
 export const addTyres = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

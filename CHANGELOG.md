@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, up and down the stair halls
+
+- Stair halls were the same hall in every building. Now each has one thing going up the middle of it, and you will know which building you are in.
+- The arcade has let down its claw. Kindly do not stand in the ring.
+- The nightclub's mirror ball has come down its stairwell and would like to finish the song.
+- The office has rung. It has rung thirteen times, and all of it is for you.
+- The car park has stacked its tyres, the fair has lost its balloons, and the sewer has left a tap on.
+- The well of bones is lit well enough to count them.
+
 ## 25 December 2026, on the school stairs
 
 - The stairwells of the school have been given windows as tall as they are.

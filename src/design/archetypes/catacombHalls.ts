@@ -221,7 +221,7 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
     for (let level = 1; level * 3.4 < depth; level++) {
         const { at, turns } = corners[(level - 1) % 4];
         context.withFrame({ position: at, turns, elevation: -level * 3.4 + 1.1 }, () =>
-            addCandleLedge(context, { position: [0, 0], turns: 0 }, level % 3 === 0, 0.3),
+            addCandleLedge(context, { position: [0, 0], turns: 0 }, level % 2 === 0, 0.3),
         );
     }
 };
@@ -229,7 +229,7 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
 /**
  * A well of bones: the floor opens on a square shaft whose walls are courses of skulls and thigh bones, a stair
  * winding down them past candles set in ledges, away into the dark to the galleries below. A chandelier of bones is
- * let down into its mouth on a long chain, so the light comes up out of the floor.
+ * let down over its mouth on a long chain, and lights the skulls as far as it can reach.
  */
 const boneWell: Archetype = {
     zone: 'catacombs',
@@ -276,9 +276,9 @@ const boneWell: Archetype = {
         shaftLedges(context, pit, depth);
         addBoneChandelier(context, [size / 2, size / 2], {
             top: context.ceilingHeight,
-            drop: context.ceilingHeight + 0.5,
+            drop: context.ceilingHeight - 1.5,
             lit: true,
-            candela: 7,
+            candela: 17,
         });
         stackBones(context, edgeWallPoints(context, 3.5), 0.4, [1, 1.8]);
     },
