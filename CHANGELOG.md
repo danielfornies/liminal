@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, out in the deep
+
+The things in the deep have been looked at more closely. They looked back.
+
+- There are whales. One has long white arms and is in no hurry. The other is mostly forehead. They come one at a time, every few minutes, if the water is deep enough.
+- When the whales leave, it is not because of you.
+- The sharks have gills now, and white bellies, and they lean into their turns. From far off they are still only a darkness.
+- The great thing past the edge has teeth. It always had. You had not been close enough.
+
 ## 25 December 2026, in the sewers
 
 Everything that did not need to be in the sewers has been taken out of the sewers.
