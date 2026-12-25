@@ -79,6 +79,7 @@ import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
@@ -135,6 +136,7 @@ import { HandInHand } from './world/HandInHand';
 import { type HallWorld, hallAhead } from './world/hallAhead';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
+import { LockPassage } from './world/LockPassage';
 import { LookedAt } from './world/LookedAt';
 import { LostPiece } from './world/LostPiece';
 import { showNearby } from './world/nearby';
@@ -313,6 +315,9 @@ export class App {
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fireballs: Fireballs;
+    /** The way through the locks between the bottom of the sea and the dry, and the water in the one the player is in. */
+    private readonly locks: LockPassage;
+    private readonly lockWater: LockWater;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
@@ -482,6 +487,17 @@ export class App {
         this.fireballs = new Fireballs(this.scene, this.shared, airLayer);
         this.ocean = this.createOcean();
         this.ocean.shapes.onPassing = () => this.audio.groan();
+        this.locks = new LockPassage({
+            chunkAt: (position) => this.streamer.chunkAt(position),
+            ensure: (coordinates) => this.streamer.ensure(coordinates),
+            isBuilt: (coordinates) => this.streamer.isBuiltRound(coordinates),
+            doors: this.doors,
+            layout: this.layout,
+            arrive: (position, turned) => this.comeThroughLock(position, turned),
+        });
+        this.lockWater = new LockWater(this.scene, this.shared, this.locks.lock.basin, airLayer, (at, level) =>
+            this.spray.burst(at, level, this.seconds, 0.4),
+        );
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles, [0, reflectiveLayer]);
@@ -1111,7 +1127,7 @@ export class App {
         this.ocean.rock(this.camera, this.seconds);
         this.camera.updateMatrixWorld();
         this.ocean.update(deltaSeconds, this.seconds, this.camera, { ...this.atmosphere.seaAir, wind }, whole);
-        this.physics.tide = this.ocean.tide.low;
+        this.physics.tide = this.ocean.low;
         this.physics.brink = this.ocean.brink - this.ocean.tide.low;
         if (this.ocean.isOverhead) {
             // Nothing past the built chunks can be made out through the water.
@@ -1187,7 +1203,9 @@ export class App {
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
         // A walk that starts far from any sea has its shaders ready by the time it comes to one.
-        if (this.layout.hasSea) for (const mesh of this.ocean.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
+        if (this.layout.hasSea)
+            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes])
+                if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
         this.simulate(0);
         this.draw();
@@ -1457,6 +1475,7 @@ export class App {
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
         this.checkWayToShore(focus);
+        this.passLocks(deltaSeconds, focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
     }
@@ -1659,7 +1678,7 @@ export class App {
             underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
-            blackout: this.uneaseEffects.blackout,
+            blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
         });
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
@@ -2145,6 +2164,38 @@ export class App {
         this.save();
     }
 
+    /**
+     * Takes the lock the player stands in on through its work, and has the far end of it built meanwhile, so that nobody
+     * waits for it in the dark.
+     */
+    private passLocks(deltaSeconds: number, focus: Vec2): void {
+        const { locks, player } = this;
+        if ((!this.input.locked && !this.options.debugView) || this.bedScene) return;
+
+        const [x, z] = player.planarVelocity;
+        locks.update(deltaSeconds, { position: focus, velocity: [x, z] });
+        this.streamer.ahead = locks.ahead;
+        this.ocean.lock = locks.held;
+        const { lock, place } = locks;
+        const depth = lock.depthAt(place?.end ?? 'land');
+        if (place && depth !== undefined)
+            this.lockWater.update(deltaSeconds, { place, basin: lock.basin, flow: lock.flow });
+        else this.lockWater.hide();
+        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, isBolting: lock.phase === 'bolting' });
+    }
+
+    /** From one end of a lock to the other, in the dark, still on the same step. */
+    private comeThroughLock(position: Vec3, turned: number): void {
+        const { player } = this;
+        this.lastFooting = undefined;
+        player.teleport(position, player.yaw + turned, player.pitch);
+        this.atmosphere.invalidate();
+        this.ocean.invalidate();
+        this.ocean.lock = this.locks.held;
+        this.rollSea(0, this.shared.u_weather.value.w, true);
+        this.save();
+    }
+
     /** Footfalls and splashes: heard, and rippling the water where the feet break it. */
     private listenToFeet(): void {
         this.player.onFootstep = ({ surface, intensity, position, waterDepth, wetness }) => {
@@ -2526,7 +2577,8 @@ export class App {
 
     /** Whether nothing uneasy may begin: the statue is with the player, or was until just now, the dark is taking it, or they are in a cabin. */
     private get holdsUnease(): boolean {
-        return this.company.holds || this.handInHand.holds || this.shelter.within || this.taken.plays;
+        const isKept = this.company.holds || this.handInHand.holds || this.taken.plays;
+        return isKept || this.shelter.within || this.locks.isWorking;
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */

@@ -1,0 +1,188 @@
+import { seaLockConfig, seaLockTiming } from '../design/seaLock';
+import type { LockPlace } from '../types/chunk';
+import type { Vec2 } from '../types/geometry';
+import { type BasinFlow, LockBasin, type Stirred } from './LockBasin';
+
+type End = LockPlace['end'];
+
+/**
+ * What a lock is about. `open`, it waits with the door of the end it is at standing open. From the sea its door closes
+ * (`shutting`), its bolts go home (`bolting`), it is pumped dry (`draining`, `dripping`), and its lamps fail (`dimming`) and
+ * come back (`lighting`) with the dry end round whoever is in it; then its other door lets go (`releasing`). Back from the
+ * dry the lamps fail first, and it fills (`filling`) at the sea's end.
+ */
+export type LockPhase =
+    'open' | 'shutting' | 'bolting' | 'draining' | 'dripping' | 'dimming' | 'lighting' | 'filling' | 'releasing';
+
+/** What the lock is told of whoever stands in its chamber, or that nobody does. */
+export type LockVisit = {
+    end: End;
+    /** Where they are in the chamber's own frame, and how they move there. */
+    body: Stirred;
+    /** How open the door of the end it is at stands, from 0 to 1. */
+    openness: number;
+    /** Whether the lock lets out anywhere else than where it let them in, and whether that stands ready for them. */
+    leads: boolean;
+    isReady: boolean;
+};
+
+/** What the lock does to the world about it. */
+export type LockDeeds = {
+    /** Opens or closes the door of the end it is at. */
+    work: (open: boolean) => void;
+    /** Puts whoever is in it into its other end, in the dark, where its door is shut. */
+    cross: () => void;
+};
+
+/** How far past the ends of the chamber a body is still in it, once it was all the way in. */
+const leaves = 0.12;
+/** How far within the ends a body must be to be all the way in, clear of the door. */
+const enters = 0.3;
+/** Metres of water that are as good as none, and as good as a chamber full. */
+const [emptied, filled] = [0.012, seaLockConfig.height - 0.06];
+
+/** Seconds it waits, at the most, for its far end to be built before it lets anyone through. */
+const longestWait = 12;
+
+/** How the lamps go: how dark it is, by the share of the time it takes that has passed, until it is dark for good. */
+const failing = [
+    [0.1, 0.55],
+    [0.2, 0.05],
+    [0.34, 0.8],
+    [0.46, 0.25],
+] as const;
+
+const darkAt = (share: number): number => failing.find(([until]) => share < until)?.[1] ?? 1;
+
+/** Whether a body in the chamber's frame is in it, `spare` metres over its threshold. */
+const isWithin = ([x, z]: Vec2, spare: number): boolean =>
+    Math.abs(x) < seaLockConfig.half[0] + 0.1 && Math.abs(z) < seaLockConfig.half[1] + spare;
+
+/**
+ * A lock between the sea and the dry (`design/seaLock.ts`) as it takes someone through: whatever it does it does by itself,
+ * once they have stepped into it from the sea, or shut its door on themselves at the dry end.
+ */
+export class SeaLock {
+    readonly basin = new LockBasin();
+    phase: LockPhase = 'open';
+    private seconds = 0;
+    /** Whether it goes about its work as soon as someone is in it: not when they have just come through. */
+    private isArmed = true;
+    private stood = 0;
+
+    constructor(private readonly deeds: LockDeeds) {}
+
+    /** Whether it is about its work, and its doors answer nobody. */
+    get isWorking(): boolean {
+        return this.phase !== 'open';
+    }
+
+    /** Whether anyone stands in it. */
+    get isOccupied(): boolean {
+        return this.stood > 0;
+    }
+
+    /** What its water is doing. */
+    get flow(): BasinFlow {
+        if (this.phase === 'draining' || this.phase === 'dripping') return 'draining';
+        return this.phase === 'filling' ? 'filling' : 'still';
+    }
+
+    /** How dark it has gone, from 0 to 1, as its lamps fail and come back. */
+    get dark(): number {
+        const half = seaLockTiming.dark / 2;
+        if (this.phase === 'dimming') return darkAt(this.seconds / half);
+        return this.phase === 'lighting' ? darkAt(1 - this.seconds / half) : 0;
+    }
+
+    /** How deep its water stands at `end` on its own account, in metres; undefined while it is one with the sea, or at the dry end. */
+    depthAt(end: End): number | undefined {
+        if (end === 'land' || this.phase === 'open' || this.phase === 'shutting' || this.phase === 'bolting')
+            return undefined;
+        return this.phase === 'releasing' && this.basin.level >= filled ? undefined : this.basin.level;
+    }
+
+    /** Takes it on by `deltaSeconds` with whoever is in it. */
+    update(deltaSeconds: number, visit?: LockVisit): void {
+        const isIn = !!visit && isWithin(visit.body.at, this.phase === 'open' && !this.stood ? -enters : leaves);
+        if (!visit || !isIn) {
+            this.leave(visit);
+            return;
+        }
+        this.stood += deltaSeconds;
+        this.seconds += deltaSeconds;
+        if (this.flow !== 'still') this.basin.update(deltaSeconds, this.flow, visit.body);
+        this.goOn(visit);
+    }
+
+    /** Nobody is in it: it stands open for the next, from wherever it was left. */
+    private leave(visit: LockVisit | undefined): void {
+        if (this.phase === 'shutting' && visit) this.deeds.work(true);
+        this.phase = 'open';
+        this.isArmed = true;
+        this.stood = 0;
+    }
+
+    private goOn({ end, openness, leads, isReady }: LockVisit): void {
+        const { enters: waits, bolts, drips, dark, release } = seaLockTiming;
+        const isShut = openness === 0;
+        const { seconds } = this;
+        const { level } = this.basin;
+        const mayGo = isReady || seconds > longestWait;
+        switch (this.phase) {
+            case 'open':
+                // Shut by hand from inside, or left shut on someone when the dream was last left.
+                if (isShut) this.begin('bolting');
+                else if (end === 'sea' && this.isArmed && this.stood > waits) {
+                    this.begin('shutting');
+                    this.deeds.work(false);
+                }
+                return;
+            case 'shutting':
+                if (isShut) this.begin('bolting');
+                return;
+            case 'bolting':
+                if (seconds < bolts) return;
+                if (end === 'land') {
+                    if (!mayGo) return;
+
+                    this.begin(leads ? 'dimming' : 'releasing');
+                    return;
+                }
+                this.basin.fill(seaLockConfig.height);
+                this.begin('draining');
+                return;
+            case 'draining':
+                if (level < emptied) this.begin('dripping');
+                return;
+            case 'dripping':
+                if (seconds > drips && mayGo) this.begin(leads ? 'dimming' : 'filling');
+                return;
+            case 'dimming':
+                if (seconds < dark / 2) return;
+                this.basin.fill(0);
+                this.deeds.cross();
+                this.begin('lighting');
+                return;
+            case 'lighting':
+                if (seconds > dark / 2) this.begin(end === 'sea' ? 'filling' : 'releasing');
+                return;
+            case 'filling':
+                if (level > filled) this.begin('releasing');
+                return;
+            case 'releasing':
+                if (seconds < release) return;
+                // Its door stands shut a moment longer, until its latch has been worked.
+                this.deeds.work(true);
+                if (isShut) return;
+                // It stays open until they have gone out of it.
+                this.isArmed = false;
+                this.begin('open');
+        }
+    }
+
+    private begin(phase: LockPhase): void {
+        this.phase = phase;
+        this.seconds = 0;
+    }
+}

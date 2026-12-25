@@ -242,6 +242,8 @@ export class DoorSystem {
     private readonly states = new Map<string, DoorState>();
     /** The doors someone has tried and found locked. */
     private readonly tried = new Set<string>();
+    /** The doors that something else is working, which answer no hand. */
+    private readonly held = new Set<string>();
 
     /**
      * @param saved The save's record of doors moved by hand, by key: how open each was left.
@@ -265,6 +267,12 @@ export class DoorSystem {
     /** Keeps the door with this key from opening again, until {@link unlockAll}. */
     lock(key: string): void {
         if (!this.locked.includes(key)) this.locked.push(key);
+    }
+
+    /** Keeps a door from answering any hand, or lets it again: one of a lock's (`SeaLock.ts`) as it goes about its work. */
+    hold(key: string, isHeld: boolean): void {
+        if (isHeld) this.held.add(key);
+        else this.held.delete(key);
     }
 
     /** Lets every locked door open again, but for those with nothing behind them. */
@@ -337,6 +345,8 @@ export class DoorSystem {
         let nearest: Door | undefined;
         let nearestDistance: number = doorMotion.reach;
         for (const door of doors) {
+            if (this.held.has(door.key)) continue;
+
             const [cx, cz] = door.center;
             if (Math.hypot(cx - eye[0], cz - eye[2]) > doorMotion.reach + door.halfWidth + 0.5) continue;
             // Nobody reaches a painted door through the wall it is painted on.

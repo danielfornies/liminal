@@ -73,6 +73,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Say what keeps the weather out.** `context.addRefuge(rect, height, door)` marks the inside of a small shelter in the
   open. With its door shut it is as good as indoors: no haze, little wind, nothing uneasy (`world/Shelter.ts`).
   Draw what stands in it inside `mesh.indoors`, which leaves it undrawn while the door is shut and nobody is near.
+- `setLock` marks a chamber between the sea and the dry, and its two doors (`props/lockProps.ts`).
 - **Draw small things by the hundred only from near by.** `mesh.within(metres, draw)` leaves them undrawn while the chunk is
   further off (`world/nearby.ts`). Stand something behind them that carries their look on, and let them throw no shadow.
 - **Call the crows to what lies dead.** `context.callCrows(point)` has them turn in the air over it

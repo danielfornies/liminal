@@ -447,6 +447,11 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
 - **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks a few metres over about a minute and bares the
   bed. The chart holds the sea at rest, so anything that asks how deep it is, or how far out, takes `u_seaTide` off.
+- **The water in a lock is its own** (`LockWater.ts`, `materials/lockWaterMaterial.ts`). Its door shut, the sea outside is put away
+  (`Ocean.lock`): `u_sea.x` is then the level in the chamber, `u_seaOutward.w` shuts out the day, and nothing past its ends is
+  drawn. The surface is a real one: shallow water on a 7 cm grid, worked out on the CPU (`world/LockBasin.ts`, under 1 ms a
+  frame), which finds the drain, turns, opens a whirl over it and slaps against the walls. Its ripples and foam are
+  carried along by its flow. Keep the foam thin: more of it, and it reads as paint.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 - **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
   are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never

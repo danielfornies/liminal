@@ -13,7 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
-| `soundBeds.ts`, `water.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
@@ -42,6 +42,8 @@ evenly in both ears (`heard` in `bedVoices`):
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and something groaning a long way down.
+In a lock at the bottom of the sea the bolts go home, a pump hums, and the water pours in or runs out, until the drain sucks at
+the last of it (`lockSound.ts`).
 In the deep, iron settles somewhere and something clicks, faster and faster, and stops (`deepVoices.ts`). At the lip down
 there the sound itself gives out (`leftOfSound`).
 

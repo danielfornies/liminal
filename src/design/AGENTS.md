@@ -349,6 +349,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   `player/wading.ts`). **Never put a wall there.**
 - **A way along the bottom.** A lit door on the bed of the deep comes out on another shore, a dozen rooms off or more, for
   whoever has walked down that far (`WorldLayout.otherShore`). It goes one way.
+- **The way in from the bottom.** Here and there on the bed stands an iron lock with its door open and a lamp over it, in the
+  colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
+  its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
+  door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
+  - The layout settles where a lock lets out when its hatch is first built, and saves it (`save.locks`): beside a room
+    under a roof that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
+    shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
+    round them is decided. A whole walk has up to about five.
+  - Both ends are alike to the last bolt, since the crossing is made between them in the dark. **Change nothing inside one
+    end alone** (`construction/props/lockProps.ts`).
 - **The floor is the shore's, run on down** (`seaFloors.ts`). Each shore has a function of the world point that gives
   how far the bed rises or sinks there (`lift`) and its ground (`soil`). Below about 20 m the bed of the deep takes over
   from them all (`deepBed`): pale mud, spines of black rock down the slope, and gullies between. The shores':
