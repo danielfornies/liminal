@@ -310,6 +310,10 @@ const raiseOver = (context: ChunkContext, highest: number, headroom: number): vo
     context.raiseCeiling(Math.max(highest + headroom, ...tops.map((top) => top + 0.5)));
 };
 
+/** Lifts the room's ceiling as {@link buildStairHall} will, for windows cut before the hall is built to be as tall as it. */
+export const raiseOverOpenings = (context: ChunkContext): void =>
+    raiseOver(context, raisedOpenings(context)[0]?.level ?? storey, Math.max(context.info.zone.ceilingHeight, 3.6));
+
 /** Pendants hung in the open middle of a tall hall, their globes staggered down through its floors. */
 const hangPendants = (context: ChunkContext, heights: Vec2, count: number): void => {
     const { random, size } = context;
@@ -464,9 +468,7 @@ const buildHall =
     (winds: boolean) =>
     (context: ChunkContext): void => {
         const style = levelStyleFor(context);
-        const openings = raisedOpenings(context);
-        const highest = openings[0]?.level ?? storey;
-        raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
+        raiseOverOpenings(context);
         const reached = climbAlongWalls(context, style, { bridges: true, winds });
         const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
         const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);

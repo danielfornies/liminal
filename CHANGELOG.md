@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, on the school stairs
+
+- The stairwells of the school have been given windows as tall as they are.
+- The primary's paper planes have been thrown up the stairwell. They have not come down, and have not gone any further either.
+- The grammar school's pendulum still proves that the world turns. It has knocked over ten of its pegs, and nobody sets them up again.
+- Nobody at the secondary school will say who stacked the chairs, or how they got down after the last one.
+
 ## 25 December 2026, in the squares between
 
 - Every square with steps round it used to be the same square. Each now has one thing in it, or nothing, and has stopped apologising.

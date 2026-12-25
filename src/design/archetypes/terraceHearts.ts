@@ -9,10 +9,9 @@ import { addLightColumn } from '../../construction/props/sprawlProps';
 import { addDryFountain, addKiosk, addWashingLine } from '../../construction/props/streetProps';
 import { addTwistedTree } from '../../construction/props/swampProps';
 import { hash, SeededRandom } from '../../shared/random';
-import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
-import { claimAcrossWays, randomTurns } from './recipes';
+import { claimNearMiddle, randomTurns } from './recipes';
 
 /**
  * What a square under terraces is about. Such squares come up wherever the ground steps, so each has at most one thing in
@@ -109,15 +108,6 @@ const hearts: Partial<Record<ZoneId, readonly Heart[]>> = {
 /** How often a square is left with nothing in it. */
 const emptyOdds = 0.25;
 
-/** Spots a metre apart over the inside of a square whose middle is at `middle` both ways, the nearest to it first. */
-const spotsFromMiddle = (middle: number): Vec2[] => {
-    const steps = Array.from({ length: 9 }, (_, index) => index - 4);
-    return steps
-        .flatMap((x) => steps.map((z): Vec2 => [x, z]))
-        .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
-        .map(([x, z]) => [middle + x, middle + z]);
-};
-
 /** Puts the heart of the square in its middle, or as near as the steps leave room. Returns whether it has one. */
 export const addTerraceHeart = (context: ChunkContext): boolean => {
     const { worldSeed, coordinates, record } = context.info;
@@ -126,11 +116,8 @@ export const addTerraceHeart = (context: ChunkContext): boolean => {
     if (!choices || random.chance(emptyOdds)) return false;
 
     const { half, mood, draw } = random.pick(choices);
-    const middle = context.size / 2;
     const turns = randomTurns(random);
-    const position = half
-        ? spotsFromMiddle(middle).find((spot) => claimAcrossWays(context, rectAround(spot, half), { round: 0.7 }))
-        : ([middle, middle] satisfies Vec2);
+    const position = half ? claimNearMiddle(context, half, 0.7) : ([context.size / 2, context.size / 2] satisfies Vec2);
     if (!position) return false;
 
     draw(context, { position, turns }, random);

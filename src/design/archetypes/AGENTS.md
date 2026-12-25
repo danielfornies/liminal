@@ -737,7 +737,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - a refectory of one table that goes the whole way round, and a chair in the middle;
     - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
-    and rails, tall windows, noticeboards, an extinguisher and exit signs;
+    and rails, windows as tall as the hall (`raiseOverOpenings` lifts the ceiling before they are cut), noticeboards, an
+    extinguisher and exit signs. One thing goes the whole way up the well, by the kind of school (`schoolWells.ts`): paper
+    planes stopped in their flight, a pendulum over a ring of pegs, or pupils' chairs stood on one another to the roof;
   - a sports hall of thirty-six climbing ropes in line, and in `schoolStudies.ts` a science lab lit by nothing but the gas
     burners on its benches, an art room where a ring of easels all hold the same portrait of whoever sat in the empty chair
     between them, and a library of low shelves in two rings or of steel stacks in line;
