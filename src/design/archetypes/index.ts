@@ -118,6 +118,7 @@ import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { parkingLevelArchetypes } from './parkingLevels';
+import { parkingSetArchetypes } from './parkingSets';
 import { pinballArchetypes } from './pinballTable';
 import { plugholeArchetypes } from './plughole';
 import { poisedStonesArchetypes } from './poisedStones';
@@ -296,6 +297,7 @@ export const archetypes = dressed({
     ...parkingArchetypes,
     ...carTowerArchetypes,
     ...parkingLevelArchetypes,
+    ...parkingSetArchetypes,
     ...arcadeArchetypes,
     ...pinballArchetypes,
     ...streetArchetypes,

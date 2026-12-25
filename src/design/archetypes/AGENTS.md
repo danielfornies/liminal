@@ -317,7 +317,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   board and guard posts at each aisle head and location cards on the beams; and the
   checkouts. Off the path lie departments that each sell one thing (`furnitureStoreHalls.ts`), and an exit with a hot-dog
   bistro, tall tables and bays of nested trolleys.
-- **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
+- **Car park** (`parking.ts`, `parkingLevels.ts`, `parkingSets.ts`): bays are painted in full, with a back line, a kerb line at
   the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). What has become of the cars is
   one idea to a stretch (`carIdeaOf`), and nothing lies about between them. The rooms are
   the bay rows either side of a lane, an island of back-to-back bays (`bayHall`), a four-metre drive lane
@@ -820,6 +820,18 @@ down an edge, or nothing (`alongTheEdge` in `megastructure.ts`): dead work lamps
 - **Breakfast room**: ranks of tables under white cloths, each laid for one, every chair facing the windows.
 - **Linen store**: a hill of tied bundles under the chute they fell from.
 - **Cloakroom**: coats travelling by behind the counter on three conveyors, in at one hatch and out at the other.
+- **Ballroom** (`hotel.ts`): a bare floor, and every balloon that was let go of against its ceiling, all of one colour.
+- **Reception of echoes** (`hotelRooms.ts`): the same desk on all four sides of a closed square, a bell and a ledger on
+  each, and no way behind it.
+- **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
+
+**And four decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
+
+- **Ticket hall**: a lane through six pairs of gates, every arm raised on green but for one pair, down on red.
+- **Car wash**: three gantries in a tunnel of brushes over a sheet of water, a car still in the middle one.
+- **Rooftop deck**: a birch parked in every bay, under a ceiling of glass.
+- **Valet lane**: one car six times over in three files, lamps lit, every driver's door open. It keeps to the middle of
+  the deck, since the middle 11 m of a room is clear of every doorway.
 
 **So is each department of the furniture store** (`furnitureStoreHalls.ts`), drawn in `storeHallProps.ts`:
 

@@ -86,6 +86,52 @@ const addPalmFittings = (context: ChunkContext, trunk: readonly Vec3[], top: Vec
     context.withDetail('crown', () => drawPalmCrownDetails(context, top), true);
 };
 
+/** How many pairs of leaflets hang from a palm's frond. */
+const leafletPairs = 18;
+
+/**
+ * One frond of a palm: a rib that rises out of the crown and arches over, with narrow leaflets hanging from both sides
+ * of it, longest along its middle.
+ */
+const drawPalmFrond = (
+    context: ChunkContext,
+    top: Vec3,
+    { angle, length, droop, dead }: { angle: number; length: number; droop: number; dead: boolean },
+): void => {
+    const { mesh } = context;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const along = (t: number): Vec3 => {
+        const out = length * t * (1 - 0.12 * droop * t);
+        const rise = length * (0.95 * t - (1.15 + droop * 0.45) * t * t);
+        return [top[0] + c * out, top[1] + rise, top[2] + s * out];
+    };
+    const ribs = 5;
+    for (let rib = 0; rib < ribs; rib++)
+        mesh.taperedTube(
+            'deadwood',
+            along(rib / ribs),
+            along((rib + 1) / ribs),
+            [0.028 - rib * 0.005, 0.023 - rib * 0.005],
+            4,
+        );
+    const leaf: MaterialKey = dead ? 'palmFrondDry' : 'palmFrond';
+    for (let pair = 0; pair < leafletPairs; pair++) {
+        const t = 0.1 + (0.9 * pair) / leafletPairs;
+        const from = along(t);
+        const to = along(Math.min(1, t + 0.05));
+        const reach = length * 0.27 * Math.sin(Math.PI * (0.16 + 0.76 * t));
+        const hang = reach * (dead ? 0.95 : 0.45 + 0.2 * t);
+        for (const side of [-1, 1]) {
+            const tip: Vec3 = [
+                from[0] - s * side * reach + c * reach * 0.45,
+                from[1] - hang,
+                from[2] + c * side * reach + s * reach * 0.45,
+            ];
+            mesh.triangle(leaf, [from, to, tip], [-s * side * 0.45, 0.89, c * side * 0.45]);
+        }
+    }
+};
+
 /** A palm: a curved ringed trunk and a crown of arching fronds, its dead ones hanging down. */
 export const addPalm = (context: ChunkContext, placement: PropPlacement, height = 5.5): void =>
     context.withFrame(placement, () => {
@@ -100,26 +146,7 @@ export const addPalm = (context: ChunkContext, placement: PropPlacement, height 
             const dead = random.chance(0.15);
             const droop = dead ? random.range(1.1, 1.5) : random.range(-0.2, 0.9);
             const length = random.range(2.3, 3.4);
-            const [c, s] = [Math.cos(angle), Math.sin(angle)];
-            const mid: Vec3 = [
-                top[0] + c * length * 0.5,
-                top[1] + length * (0.25 - droop * 0.05),
-                top[2] + s * length * 0.5,
-            ];
-            const tip: Vec3 = [top[0] + c * length, top[1] - droop * length * 0.35, top[2] + s * length];
-            const leaf: MaterialKey = dead ? 'deadwood' : 'palmFrond';
-            mesh.taperedTube('deadwood', top, mid, [0.02, 0.012], 4);
-            mesh.taperedTube('deadwood', mid, tip, [0.012, 0.005], 4);
-            for (const [a, b] of [
-                [top, mid],
-                [mid, tip],
-            ] as const)
-                mesh.orientedBox(
-                    leaf,
-                    [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.02, (a[2] + b[2]) / 2],
-                    [0.5, 0.01, Math.hypot(b[0] - a[0], b[2] - a[2]) + 0.1],
-                    [0, -angle - Math.PI / 2 + Math.PI, 0],
-                );
+            drawPalmFrond(context, top, { angle, length, droop, dead });
         }
         addPalmFittings(context, trunk, top);
         for (let date = random.integer(0, 5); date > 0; date--)

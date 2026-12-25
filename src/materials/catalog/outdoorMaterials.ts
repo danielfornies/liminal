@@ -283,7 +283,8 @@ export const outdoorMaterials = {
     fruitRed: plain('#a3281f', 0.45),
     fruitYellow: plain('#c9a62c', 0.5),
     pumpkin: plain('#c4621a', 0.6),
-    palmFrond: { ...plain('#3f6a2a', 0.65), sway: 0.14 },
+    palmFrond: { ...plain('#3f6a2a', 0.65), sway: 0.14, thin: true },
+    palmFrondDry: { ...plain('#8a7347', 0.85), sway: 0.14, thin: true },
     birchLeaf: { ...plain('#b5a53a', 0.8), sway: 0.22 },
     autumnLeaf: { ...plain('#a4521e', 0.85), sway: 0.22 },
     /** The shaded hearts of crowns gone to autumn and to aspen yellow, under their sprays. */

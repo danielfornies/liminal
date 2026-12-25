@@ -1,28 +1,25 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { addFountain } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
+import { addPalm } from '../../construction/props/desertProps';
 import {
     addBanquette,
     addChandelier,
     addFlushLight,
-    addLampTable,
-    addLuggageCart,
     addReceptionDesk,
     addUrn,
 } from '../../construction/props/grandProps';
 import { addGrandfatherClock } from '../../construction/props/homeProps';
-import { addConsoleTable, addOrangeTree, addWickerChair } from '../../construction/props/salonProps';
+import { addConsoleTable, addWickerChair } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
+import { alongSolidWalls, maybeDaylight } from './grandKit';
 import { addCeilingGlobe } from './planRecipes';
-import { askew, claimFreeSpot, gridCenters, solidSides, turnsToward } from './recipes';
+import { forwardOf, gridCenters, solidSides, turnsToward, twinsIn } from './recipes';
 
 /** A tall panel of lift doors, a pair in brushed steel and brass, with the indicator above it, in the wall at `side`. */
 const liftDoors = (context: ChunkContext, side: 'n' | 'e' | 's' | 'w', centre: number): boolean => {
@@ -139,19 +136,26 @@ const liftLobby: Archetype = {
     },
 };
 
+/** The storey a conservatory stands in, and the palm in it that has grown as far as the glass. */
+const conservatoryHeight = 6.8;
+const palmHeight = 5.7;
+
 /**
- * A conservatory: a roof of leaded or warm glass lit from above, the walls glass too, orange trees in tubs,
- * wicker chairs round little tables, now and then a basin of still water. No lamps; the sun is all it has.
+ * A conservatory: a roof of leaded or warm glass lit from above, and one palm that has grown up to it out of a round
+ * bed. Eight wicker chairs stand in a ring, all turned to the palm. No lamps; the sun is all it has.
  */
 const conservatory: Archetype = {
     zone: 'hotel',
     label: 'Conservatory',
     weight: 1.2,
+    takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
-        context.raiseCeiling(random.pick([4.6, 5.4]));
+        const { random, size, mesh } = context;
+        const middle = size / 2;
+        context.standAlone();
+        context.raiseCeiling(conservatoryHeight);
         const glass = random.pick(['backlitLeaded', 'backlitPanesWarm', 'backlitDappled'] as const);
-        addBacklitCeiling(context, { x0: 3, z0: 3, x1: size - 3, z1: size - 3 }, context.ceilingHeight, {
+        addBacklitCeiling(context, rectAround([middle, middle], middle - 3), context.ceilingHeight, {
             glass,
             frame: 'brass',
             strength: 1.1,
@@ -162,69 +166,54 @@ const conservatory: Archetype = {
             layout: 'tall',
             frame: 'brass',
         });
-        if (random.chance(0.4)) addFountain(context, [size / 2, size / 2], random.range(1.2, 1.7));
-        rankOf(
-            context,
-            random.integer(3, 6),
-            [0.45, 0.45],
-            (placement) => addOrangeTree(context, placement, random.range(1.8, 2.8)),
-            0.6,
-        );
-        for (let group = 0; group < random.integer(2, 4); group++) {
-            const centre = claimFreeSpot(context, random, [1.2, 1.2], { clearance: 0.4, margin: 1.4 });
-            if (!centre) break;
-
-            addLampTable(context, { position: centre, turns: 0 }, false);
-            for (const sign of [-1, 1] as const)
-                if (random.chance(0.8))
-                    addWickerChair(context, {
-                        position: [centre[0] + sign * 0.9, centre[1]],
-                        turns: sign > 0 ? 3 : 1,
-                        pose: askew(random, 0.4),
-                    });
+        if (context.placement.claim(rectAround([middle, middle], 1.5))) {
+            mesh.cylinder('marbleWhite', [middle, middle], 1.5, [0, 0.42], { segments: 24 });
+            mesh.cylinder('plotSoil', [middle, middle], 1.3, [0.42, 0.44], { segments: 24 });
+            context.addCircleCollider([middle, middle], 1.5, { top: 0.44 });
+            addPalm(context, { position: [middle, middle], turns: 0, elevation: 0.4 }, palmHeight);
         }
-        rankOf(
-            context,
-            random.integer(2, 4),
-            [0.4, 0.4],
-            (placement) => addPlant(context, placement, random.range(1.4, 2.2)),
-            0.5,
-        );
+        const alike = twinsIn(context, 1);
+        for (let chair = 0; chair < 8; chair++) {
+            const angle = ((chair + 0.5) / 8) * Math.PI * 2;
+            const position: Vec2 = [middle + Math.sin(angle) * 4.6, middle + Math.cos(angle) * 4.6];
+            if (!context.placement.claim(rectAround(position, 0.45), { ignoreCorners: true })) continue;
+
+            alike(() => addWickerChair(context, { position, turns: 0, pose: { yaw: angle + Math.PI } }));
+        }
+        context.addSight([middle, middle], 3, 'wondrous');
     },
 };
 
+/** Half the thickness of a reception desk, so that one butts against the side of the next. */
+const deskHalf = 0.41;
+
 /**
- * Reception without end: desks standing in a ring and in rows, each with its bell and ledger, a rank of
- * luggage carts between, every piece come apart in its own way as if the clerk had never
- * finished a sentence.
+ * Reception without end: the same desk on all four sides of a square under one chandelier, each with its bell and
+ * its ledger, closed at the corners so that nobody was ever behind it.
  */
 const receptionEchoes: Archetype = {
     zone: 'hotel',
     label: 'Reception of echoes',
     weight: 0.7,
+    takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
+        const { size } = context;
         const middle = size / 2;
-        for (let desk = 0; desk < 5; desk++) {
-            const angle = (desk / 5) * Math.PI * 2;
-            const position: Vec2 = [middle + Math.sin(angle) * 5.2, middle + Math.cos(angle) * 5.2];
-            if (!context.placement.claim(rectAround(position, 2.4))) continue;
-
-            addReceptionDesk(
-                context,
-                { position, turns: turnsToward([-Math.sin(angle), -Math.cos(angle)]), decay: randomPropDecay(random) },
-                3.6,
-            );
+        const length = 5;
+        context.standAlone();
+        context.placement.claim(rectAround([middle, middle], length / 2 + deskHalf));
+        const alike = twinsIn(context);
+        for (const turns of [0, 1, 2, 3] as const) {
+            const [nx, nz] = forwardOf(turns);
+            const position: Vec2 = [
+                middle + (nx * length) / 2 + nz * deskHalf,
+                middle + (nz * length) / 2 - nx * deskHalf,
+            ];
+            alike(() => addReceptionDesk(context, { position, turns, decay: 'whole' }, length));
         }
-        rankOf(context, random.integer(3, 6), [0.6, 0.45], (placement) =>
-            addLuggageCart(context, { ...placement, decay: randomPropDecay(random) }),
-        );
         addChandelier(context, [middle, middle], context.ceilingHeight - 1.0, 1.0);
         for (const at of gridCenters(size, 5.4)) addFlushLight(context, [at, at], 5);
         context.addSight([middle, middle], 3, 'wondrous');
-        rankOf(context, 2, [0.5, 0.5], (placement) =>
-            addUrn(context, { ...placement, decay: randomPropDecay(random) }, 1.4),
-        );
     },
 };
 

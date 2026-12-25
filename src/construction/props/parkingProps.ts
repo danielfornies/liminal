@@ -3,11 +3,15 @@ import type { PropPlacement } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 
-/** A ticket barrier, arm along +x from its housing at the origin: down across the lane, raised, or snapped and hanging. */
-export const addTicketBarrier = (context: ChunkContext, placement: PropPlacement, reach = 2.6): void =>
+/** A ticket barrier, arm along +x from its housing at the origin: `down` across the lane on red, or `raised` on green. */
+export const addTicketBarrier = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    reach: number,
+    state: 'down' | 'raised',
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const state = random.weighted({ down: 4, raised: 2, broken: 1 });
         mesh.box('concrete', [-0.3, 0, -0.3], [0.3, 0.12, 0.3]);
         mesh.roundedBox(
             random.pick(['paintYellow', 'plasticRed', 'metalPaint'] as const),
@@ -17,7 +21,7 @@ export const addTicketBarrier = (context: ChunkContext, placement: PropPlacement
         );
         addGlow(
             context,
-            random.pick(['signalRed', 'signalGreen'] as const),
+            state === 'down' ? 'signalRed' : 'signalGreen',
             { lightPosition: [0, 1.0, 0.4], candela: 2 },
             (slot) => mesh.box(slot, [-0.1, 0.9, 0.2], [0.1, 1.0, 0.205]),
         );
@@ -26,11 +30,7 @@ export const addTicketBarrier = (context: ChunkContext, placement: PropPlacement
             for (let stripe = 0; stripe < 6; stripe++)
                 mesh.box('plasticRed', [0.4 + stripe * 0.4, 0.95, -0.031], [0.55 + stripe * 0.4, 1.03, 0.031]);
             mesh.box('metalDark', [reach, 0, -0.04], [reach + 0.05, 0.96, 0.04]);
-        } else if (state === 'raised') mesh.orientedBox('plasticWhite', [0.2, 1.9, 0], [0.06, 1.7, 0.06], [0, 0, 0.12]);
-        else {
-            mesh.box('plasticWhite', [0.2, 0.95, -0.03], [reach * 0.4, 1.03, 0.03]);
-            mesh.orientedBox('plasticWhite', [reach * 0.4 + 0.5, 0.5, 0], [1.0, 0.07, 0.06], [0, 0, -0.9]);
-        }
+        } else mesh.orientedBox('plasticWhite', [0.2, 1.9, 0], [0.06, 1.4, 0.06], [0, 0, 0.12]);
         context.withDetail(
             'barrier',
             () => {
@@ -59,62 +59,6 @@ export const addTicketBarrier = (context: ChunkContext, placement: PropPlacement
         context.addBoxCollider({ x0: -0.3, z0: -0.3, x1: 0.3, z1: 0.3 });
         if (state === 'down')
             context.addBoxCollider({ x0: 0.3, z0: -0.05, x1: reach, z1: 0.05 }, { bottom: 0.9, top: 1.05 });
-    });
-
-/** A pay station, front to +z: a tall steel box with a screen, a coin slot, a ticket mouth and a keypad. */
-export const addPayStation = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const shell = random.pick(['metalPaint', 'paintBlue', 'paintYellow', 'metalDark'] as const);
-        mesh.box('concrete', [-0.3, 0, -0.25], [0.3, 0.1, 0.25]);
-        mesh.roundedBox(shell, [-0.25, 0.1, -0.2], [0.25, 1.6, 0.2], 0.03);
-        const alive = random.chance(0.5);
-        addGlow(
-            context,
-            alive ? 'screenGlow' : 'screen',
-            { lightPosition: alive ? [0, 1.3, 0.6] : undefined, candela: alive ? 2 : undefined },
-            (slot) => mesh.box(slot, [-0.17, 1.2, 0.2], [0.17, 1.45, 0.205]),
-        );
-        mesh.box('metalDark', [-0.16, 0.95, 0.2], [0.16, 1.1, 0.215]);
-        for (let key = 0; key < 9; key++)
-            mesh.box(
-                'plasticWhite',
-                [-0.12 + (key % 3) * 0.08, 0.65 + Math.floor(key / 3) * 0.08, 0.2],
-                [-0.07 + (key % 3) * 0.08, 0.7 + Math.floor(key / 3) * 0.08, 0.212],
-            );
-        mesh.box('metalDark', [-0.1, 0.4, 0.2], [0.1, 0.46, 0.215]);
-        context.withDetail(
-            'pay-station',
-            () => {
-                mesh.box('metalDark', [-0.2, 1.46, 0.2], [0.2, 1.5, 0.3], ['bottom']);
-                mesh.box('chrome', [-0.12, 1.0, 0.215], [0.12, 1.04, 0.218]);
-                mesh.box('darkPaint', [-0.1, 1.015, 0.218], [0.1, 1.025, 0.2185]);
-                mesh.box('chrome', [-0.1, 0.46, 0.2], [0.1, 0.5, 0.216]);
-                mesh.box('darkPaint', [-0.08, 0.475, 0.216], [0.08, 0.485, 0.2165]);
-                mesh.box('plasticWhite', [-0.19, 0.2, 0.2], [0.0, 0.34, 0.2015]);
-                for (const line of [0.31, 0.27, 0.23])
-                    mesh.box(
-                        'darkPaint',
-                        [-0.17, line, 0.2015],
-                        [-0.17 + 0.06 + (line - 0.23) * 1.5, line + 0.01, 0.202],
-                    );
-                for (const [x, shape] of [
-                    [-0.12, 'plasticRed'],
-                    [0.0, 'metalDark'],
-                    [0.12, 'plasticYellow'],
-                ] as const)
-                    mesh.box(shape, [x - 0.03, 0.57, 0.2], [x + 0.03, 0.6, 0.212]);
-                mesh.box('plasticWhite', [0.1, 0.2, 0.2], [0.2, 0.3, 0.202]);
-                mesh.tube('plasticRed', [0.15, 0.36, 0.2], [0.15, 0.36, 0.212], 0.025, 8, true);
-                for (const x of [-0.24, 0.24]) {
-                    mesh.cylinder('chrome', [x, -0.19], 0.015, [0.1, 0.112], { segments: 6 });
-                    mesh.cylinder('chrome', [x, 0.19], 0.015, [0.1, 0.112], { segments: 6 });
-                }
-                mesh.box('darkPaint', [0.25, 0.9, 0.0], [0.2512, 1.2, 0.12]);
-            },
-            true,
-        );
-        context.addBoxCollider({ x0: -0.3, z0: -0.25, x1: 0.3, z1: 0.25 });
     });
 
 /** A motorcycle's finer parts: spokes, brake disc, forks, mirrors, engine fins and a kickstand. */
@@ -244,129 +188,6 @@ export const addCarWashGantry = (context: ChunkContext, placement: PropPlacement
             { behavior: { kind: 'flicker' }, lightPosition: [0, 2.7, 0.6], candela: 4 },
             (slot) => mesh.sphere(slot, [0, 3.0, 0], 0.14, 8),
         );
-    });
-
-/** A charging post for cars, facing +z: a slim pillar with a lit ring, a coiled cable on its hook, and a wheel stop. */
-export const addCarCharger = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('curb', [-0.7, 0, 0.6], [0.7, 0.1, 0.8]);
-        mesh.roundedBox('plasticWhite', [-0.12, 0, -0.1], [0.12, 1.5, 0.1], 0.04);
-        mesh.box('metalDark', [-0.09, 1.0, 0.1], [0.09, 1.35, 0.11]);
-        addGlow(
-            context,
-            random.pick(['signalGreen', 'neonCyan', 'signalAmber'] as const),
-            { behavior: { kind: 'buzz' }, lightPosition: [0, 1.3, 0.5], candela: 3 },
-            (slot) => mesh.torus(slot, [0, 1.17, 0.115], 0.06, 0.008, { axis: 'z' }),
-        );
-        mesh.torus('rubber', [0.18, 0.9, 0], 0.18, 0.02, { axis: 'x' });
-        context.withDetail(
-            'charger',
-            () => {
-                mesh.roundedBox('metalDark', [-0.13, 1.5, -0.11], [0.13, 1.54, 0.11], 0.02, 1);
-                mesh.box('screen', [-0.07, 1.38, 0.1], [0.07, 1.46, 0.102]);
-                mesh.box('plasticWhite', [-0.05, 1.2, 0.1], [0.05, 1.3, 0.1015]);
-                mesh.box('darkPaint', [-0.03, 1.24, 0.1015], [0.03, 1.245, 0.102]);
-                mesh.box('metalDark', [-0.07, 0.8, 0.1], [0.07, 0.95, 0.12]);
-                mesh.tube('metalDark', [0.0, 0.9, 0.12], [0.0, 0.9, 0.2], 0.03, 6, true);
-                mesh.tube('plasticRed', [0.09, 0.62, 0.1], [0.09, 0.62, 0.115], 0.022, 8, true);
-                mesh.box('metalDark', [-0.14, 0, -0.12], [0.14, 0.04, 0.12]);
-                for (let vent = 0; vent < 4; vent++)
-                    mesh.box('darkPaint', [-0.122, 0.3 + vent * 0.04, -0.06], [-0.1205, 0.32 + vent * 0.04, 0.06]);
-                mesh.box('paintYellow', [-0.6, 0.1, 0.65], [0.6, 0.102, 0.75]);
-                for (const x of [-0.5, 0.5]) mesh.sphere('chrome', [x, 0.102, 0.7], 0.012, 4);
-            },
-            true,
-        );
-        context.addCircleCollider([0, 0], 0.15);
-    });
-
-/** A shopping cart's finer parts: rails, base bars, handle grip, castor housings and a coin slot. */
-const drawCartDetails = (context: ChunkContext): void => {
-    const { mesh } = context;
-    for (const x of [-0.3, 0.3]) {
-        mesh.tube('chrome', [x, 0.85, -0.5], [x, 0.85, 0.3], 0.01, 4);
-        mesh.tube('chrome', [x * 0.85, 0.2, -0.45], [x * 0.85, 0.2, 0.25], 0.01, 4);
-        mesh.tube('chrome', [x, 0.3, -0.5], [x * 0.85, 0.2, -0.45], 0.008, 4);
-    }
-    for (const z of [-0.5, 0.3]) mesh.tube('chrome', [-0.3, 0.85, z], [0.3, 0.85, z], 0.01, 4);
-    for (let bar = 0; bar < 5; bar++)
-        mesh.tube('chrome', [-0.3 + bar * 0.15, 0.2, -0.45], [-0.3 + bar * 0.15, 0.2, 0.25], 0.005, 3);
-    mesh.tube('rubber', [-0.18, 0.9, 0.3], [0.18, 0.9, 0.3], 0.024, 5);
-    mesh.box('chrome', [-0.03, 0.9, 0.3], [0.03, 0.94, 0.34]);
-    mesh.box('plasticYellow', [-0.05, 0.88, 0.34], [0.05, 0.92, 0.35]);
-    for (const [x, z] of [
-        [-0.25, -0.45],
-        [0.25, -0.45],
-        [-0.25, 0.25],
-        [0.25, 0.25],
-    ] as const) {
-        mesh.box('metalDark', [x - 0.03, 0.1, z - 0.03], [x + 0.03, 0.13, z + 0.03]);
-        mesh.tube('chrome', [x, 0.1, z], [x, 0.2, z], 0.006, 4);
-    }
-    mesh.box('plasticRed', [-0.28, 0.72, -0.5], [0.28, 0.82, -0.498]);
-};
-
-/** A luggage trolley's finer parts: handle grip, tier brackets, rubber mats and wheel housings. */
-const drawLuggageTrolleyDetails = (context: ChunkContext): void => {
-    const { mesh } = context;
-    mesh.tube('rubber', [-0.2, 1.3, -0.4], [0.2, 1.3, -0.4], 0.026, 6);
-    for (const x of [-0.3, 0.3]) {
-        mesh.box('metalDark', [x - 0.03, 0.12, 0.1], [x + 0.03, 0.16, 0.18]);
-        mesh.tube('metalPaint', [x, 0.16, -0.45], [x * 0.7, 0.72, -0.1], 0.012, 4);
-    }
-    mesh.box('rubber', [-0.33, 0.16, -0.45], [0.33, 0.165, 0.15]);
-    mesh.box('rubber', [-0.33, 0.73, -0.45], [0.33, 0.735, -0.15]);
-    mesh.box('brass', [-0.06, 1.05, -0.4], [0.06, 1.12, -0.38]);
-    mesh.box('plasticYellow', [-0.35, 0.8, -0.5], [-0.28, 0.9, -0.5], ['n']);
-    for (const [x, z] of [
-        [-0.3, -0.45],
-        [0.3, -0.45],
-        [-0.3, 0.15],
-        [0.3, 0.15],
-    ] as const)
-        mesh.box('metalDark', [x - 0.025, 0.14, z - 0.03], [x + 0.025, 0.2, z + 0.03]);
-};
-
-/** A trolley left in a car park: a shopping cart, or a luggage trolley with its bar and two tiers. */
-export const addTrolley = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        if (random.chance(0.6)) {
-            mesh.box('grating', [-0.3, 0.3, -0.5], [0.3, 0.85, 0.3]);
-            mesh.box('grating', [-0.3, 0.3, -0.5], [0.3, 0.34, 0.3]);
-            mesh.tube('chrome', [-0.3, 0.9, 0.3], [0.3, 0.9, 0.3], 0.02, 5);
-            mesh.tube('chrome', [-0.3, 0.85, 0.3], [-0.3, 0.9, 0.5], 0.02, 5);
-            for (const [x, z] of [
-                [-0.25, -0.45],
-                [0.25, -0.45],
-                [-0.25, 0.25],
-                [0.25, 0.25],
-            ] as const)
-                mesh.cylinder('rubber', [x, z], 0.05, [0, 0.1], { segments: 6 });
-            context.withDetail(
-                'cart',
-                () => {
-                    drawCartDetails(context);
-                },
-                true,
-            );
-            context.addBoxCollider({ x0: -0.32, z0: -0.52, x1: 0.32, z1: 0.52 }, { top: 0.95 });
-            return;
-        }
-        for (const x of [-0.35, 0.35]) mesh.tube('metalPaint', [x, 0.05, -0.4], [x, 1.3, -0.4], 0.02, 5);
-        mesh.box('metalPaint', [-0.37, 0.12, -0.5], [0.37, 0.16, 0.2]);
-        mesh.box('metalPaint', [-0.37, 0.7, -0.5], [0.37, 0.73, -0.1]);
-        mesh.tube('metalPaint', [-0.35, 1.3, -0.4], [0.35, 1.3, -0.4], 0.02, 5);
-        for (const x of [-0.3, 0.3]) mesh.cylinder('rubber', [x, 0.15], 0.07, [0, 0.14], { segments: 8 });
-        context.withDetail(
-            'luggage-trolley',
-            () => {
-                drawLuggageTrolleyDetails(context);
-            },
-            true,
-        );
-        context.addBoxCollider({ x0: -0.4, z0: -0.52, x1: 0.4, z1: 0.22 }, { top: 1.3 });
     });
 
 /** A speed hump across the lane along x, `length` long: a ramp of black rubber with yellow chevrons. */

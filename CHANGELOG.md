@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 22:00
+
+The car park has reopened, and the hotel has let go of a few things.
+
+- The barriers are up. One pair is not. We are looking into it.
+- Six cars are waiting, all of them yours. The engines are off. The lights are not.
+- Somebody has parked trees on the top deck, one to a bay, very neatly.
+- The car wash is not finished with that car.
+- The party is over. The balloons could not be reached.
+- Ring at reception. If nobody comes, there are three other sides.
+- The palm in the conservatory has got as far as the glass. It would like a word with somebody.
+
 ## 25 December 2026, 20:00
 
 The gallery has taken most things down. The baths have been told to choose.
