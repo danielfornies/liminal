@@ -138,7 +138,8 @@ export const quarterConfig = {
             ],
         ],
         service: [
-            ['lockerRoom', 'showers', 'laundry', 'towelStore', 'staffRoom'],
+            ['changingHall', 'showers', 'lockerRoom', 'staffRoom'],
+            ['laundry', 'towelStore', 'serviceCorridor', 'staffRoom'],
             ['plantBasement', 'boilerRoom', 'pumpHall', 'airPlant'],
         ],
         furnitureStore: [

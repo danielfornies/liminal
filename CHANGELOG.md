@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, before the storm
+
+It has gone very quiet out there.
+
+- Storms bring a lid. It slides over from one side, quite slowly, until all of you is under it. Then it rains.
+- Just before that, the wind stops and so do the birds. They have not gone anywhere. They are listening.
+- The first drop of rain used to stop the world for a moment, in some browsers. It was only making an entrance. It has been asked to come in quietly.
+
 ## 25 December 2026, out in the deep
 
 The things in the deep have been looked at more closely. They looked back.
@@ -10,6 +18,16 @@ The things in the deep have been looked at more closely. They looked back.
 - When the whales leave, it is not because of you.
 - The sharks have gills now, and white bellies, and they lean into their turns. From far off they are still only a darkness.
 - The great thing past the edge has teeth. It always had. You had not been close enough.
+
+## 25 December 2026, below stairs
+
+We have been behind the door marked Staff Only. There was more of it than the front.
+
+- Nobody has a locker any more. Everyone's clothes go up to the ceiling on a chain. There are several hundred coats up there and no one is in to ask about it.
+- One has been let down. It is still turning.
+- The showers are one room now, with forty-nine of them in it. Forty-eight are off.
+- All the air in the building goes through one pipe. You may stand under it. Please do not listen to it.
+- There are fewer corridors. They have not gone. They are elsewhere, being corridors.
 
 ## 25 December 2026, in the sewers
 
@@ -45,9 +63,6 @@ There is something on the horizon. It has been there a while. It is taller than 
 - The sky in a storm has gone darker. It was being brave.
 - In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
 - Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
-- Storms bring a lid. It slides over from one side, quite slowly, until all of you is under it. Then it rains.
-- Just before that, the wind stops and so do the birds. They have not gone anywhere. They are listening.
-- The first drop of rain used to stop the world for a moment, in some browsers. It was only making an entrance. It has been asked to come in quietly.
 
 ## 25 December 2026, above the clouds
 

@@ -1,7 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { leftDoor } from '../../construction/elements/doors';
 import { addBulb, addTubeLight } from '../../construction/elements/lighting';
+import { addPuddle } from '../../construction/elements/puddles';
 import { addCeilingPipe } from '../../construction/props/basementProps';
+import {
+    addCeilingShower,
+    addChainBench,
+    addHoistedClothes,
+    addShowerMain,
+} from '../../construction/props/changingProps';
 import { addVeiledFigure } from '../../construction/props/figures';
 import { addHungSheet, addLinenRack } from '../../construction/props/laundryProps';
 import { addKitchenette } from '../../construction/props/officeProps';
@@ -11,6 +18,7 @@ import { addCanteenTable, addWallClock } from '../../construction/props/schoolPr
 import { addLaundryMachines, addLockerBank, addPumpUnit } from '../../construction/props/serviceProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { againstWall, maybeDaylight } from './bathRecipes';
 import { roomOnFloor } from './officeKit';
@@ -272,7 +280,105 @@ const staffRoom: Archetype = {
         ),
 };
 
+/** What everyone in a changing hall wore to work. */
+const workClothes = ['fabricDark', 'linen', 'grandLeatherBlack', 'fabric'] as const;
+
+/**
+ * A changing hall as the mines had them: nobody has a locker. Everyone's clothes hang from the ceiling on a chain of their own,
+ * hundreds of them side by side in the light of the high windows, and the chains come down to rows of benches and are locked there.
+ * One set has been let down, under the only lamp, and is still turning.
+ */
+const changingHall: Archetype = {
+    zone: 'service',
+    label: 'Changing hall',
+    weight: 2.4,
+    takesStairs: false,
+    build: (context) => {
+        context.standAlone();
+        const { size, random, placement } = context;
+        context.raiseCeiling(8.6);
+        context.fitsItsCeiling = true;
+        maybeDaylight(context, 1, { layout: 'clerestory', glass: 'backlitGlassBlock', walls: 4 });
+        const frame = axisFrame(preferredAxis(context));
+        const cloth = wingRandom(context.info, 'workClothes').pick(workClothes);
+        const middle = size / 2;
+        const benches = { length: 3.6, pitch: 0.45 };
+        for (const across of [2.9, 6.1, 9.9, 13.1])
+            for (const along of [middle - 4.6, middle, middle + 4.6]) {
+                const half = benches.length / 2;
+                if (placement.claim(frame.rect([along - half, along + half], [across - 0.45, across + 0.45])))
+                    addChainBench(
+                        context,
+                        { position: frame.point(along, across), turns: frame.axis === 'x' ? 0 : 1 },
+                        benches,
+                    );
+            }
+        const pitch = 0.94;
+        const ranks = Math.floor((size - 1.2) / pitch);
+        for (let rank = 0; rank < ranks; rank++)
+            for (let file = 0; file < ranks; file++) {
+                if (random.chance(0.12)) continue;
+
+                const at: Vec2 = [0.6 + (rank + 0.5) * pitch, 0.6 + (file + 0.5) * pitch];
+                addHoistedClothes(context, at, 7.2 + (rank % 2) * 0.5 + random.range(-0.12, 0.12), cloth);
+                context.mesh.tube('chrome', lifted(at, 7), lifted(at, context.ceilingHeight), 0.006, 3);
+            }
+        const letDown = frame.point(middle + random.pick([-2.3, 2.3]), middle);
+        const hook = 2.55;
+        context.hanging({ pivot: lifted(letDown, context.ceilingHeight), length: context.ceilingHeight - hook }, () => {
+            addHoistedClothes(context, letDown, hook, cloth);
+            context.mesh.tube('chrome', lifted(letDown, hook), lifted(letDown, context.ceilingHeight), 0.006, 3);
+        });
+        const lamp = frame.point(middle + (letDown[frame.axis === 'x' ? 0 : 1] > middle ? 1.2 : -1.2), middle);
+        addBulb(context, lifted(lamp, 3.1), { cableTop: context.ceilingHeight, state: 'lit', candela: 14 });
+        context.addSight(letDown, 0.8, 'sombre');
+    },
+};
+
+/**
+ * A shower hall: tile from the drains to the ceiling, seven rows of seven showers hanging from bare pipes over an open floor,
+ * every one alike and none with a wall to it. One is running under the one good lamp, and has been for some time.
+ */
+const showers: Archetype = {
+    zone: 'service',
+    label: 'Showers',
+    weight: 2,
+    takesStairs: false,
+    build: (context) => {
+        const { wallLower } = context.info.zone.materials;
+        context.finishIn({ wallUpper: wallLower, ceiling: wallLower });
+        context.standAlone();
+        const { size, random } = context;
+        context.raiseCeiling(3.5);
+        context.fitsItsCeiling = true;
+        const frame = axisFrame(preferredAxis(context));
+        const pitch = 2.15;
+        const lines = [-3, -2, -1, 0, 1, 2, 3].map((line) => size / 2 + line * pitch);
+        const running: Vec2 = [random.pick(lines.slice(2, 5)), random.pick(lines.slice(2, 5))];
+        for (const across of lines) {
+            addShowerMain(context, frame.point(0.12, across), frame.point(size - 0.12, across));
+            for (const along of lines)
+                addCeilingShower(context, frame.point(along, across), along === running[0] && across === running[1]);
+        }
+        const [x, z] = frame.point(...running);
+        addPuddle(context, [x, z], [1.9, 1.6]);
+        context.addSight([x, z], 0.6, 'nostalgic');
+        const lamp = frame.point(running[0] + pitch / 2, running[1]);
+        addBulb(context, lifted(lamp, 2.9), { cableTop: context.ceilingHeight, state: 'lit', candela: 22 });
+        for (const across of [lines[1], lines[5]])
+            for (const along of [lines[1] - pitch / 2, lines[5] + pitch / 2])
+                addTubeLight(
+                    context,
+                    frame.point(along, across + pitch / 2),
+                    frame.axis,
+                    random.chance(0.6) ? 'dead' : 'lit',
+                );
+    },
+};
+
 export const serviceHallArchetypes = {
+    changingHall,
+    showers,
     boilerRoom,
     pumpHall,
     laundry,
