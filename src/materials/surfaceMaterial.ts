@@ -123,12 +123,15 @@ type Translucency = { color: Node<'color'>; wrap: Node<'float'> };
 const colourOf = (input: LightingModelDirectInput): Node<'vec3'> =>
     nodeOf<'vec3'>(input.lightColor, 'The light colour');
 
+/** How far over the eye the outside of a building reads how much of the sky reaches it, clear of what stands about. */
+const outsideAbove = 5;
+
 /** How bright a room mirrors against the light that falls on the surface, whose lamps' own light it leaves out. */
 const roomSheenStrength = 1.5;
 
 /**
  * Where a surface takes its air and its lamps from, read once for all its lights: `point`, a little off it towards
- * the room it faces, how `open` that is to the sky, the height of the `storey` it stands on, and the
+ * the room it faces, or where the eye is for the outside of a building, how `open` that is to the sky, the height of the `storey` it stands on, and the
  * `water` over it, where the sea reaches it.
  */
 type Place = {
@@ -154,14 +157,14 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         private readonly shared: SharedUniforms,
         private readonly surfaceFinish: Finish,
         private readonly translucency: Translucency | null,
-        private readonly kind: { mirrors: boolean; bySea: boolean },
+        private readonly kind: { mirrors: boolean; bySea: boolean; outside: boolean },
         flags: ConstructorParameters<typeof PhysicalLightingModel> = [],
     ) {
         super(...flags);
     }
 
     start(builder: NodeBuilder): void {
-        const point = positionWorld.xz.add(normalWorld.xz.mul(0.6)).toVar();
+        const point = (this.kind.outside ? cameraPosition.xz : positionWorld.xz.add(normalWorld.xz.mul(0.6))).toVar();
         this.place = {
             point,
             open: openAt(this.shared, point).toVar(),
@@ -215,6 +218,13 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         });
     }
 
+    /** The light field a little off the surface. The outside of a building has none of the lamps of the rooms under it. */
+    private lampsHere(): Node<'vec4'> {
+        if (!this.kind.outside) return sampleLightField(this.shared, positionWorld.add(normalWorld.mul(0.6)));
+
+        return vec4(0, 0, 0, sampleLightField(this.shared, cameraPosition.add(vec3(0, outsideAbove, 0))).a);
+    }
+
     /** three.js's direct light, with some of it wrapped round past the shadow line if the surface is translucent. */
     private shine(input: LightingModelDirectInput, builder: NodeBuilder): void {
         super.direct(input, builder);
@@ -247,7 +257,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         iblIrradiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
         radiance.mulAssign(water ? water.daylight.mul(airSky.a) : airSky.a);
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
-        const field = sampleLightField(shared, positionWorld.add(normalWorld.mul(0.6))).toVar();
+        const field = this.lampsHere().toVar();
         irradiance.assign(
             irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
         );
@@ -409,6 +419,7 @@ const programKeyOf = (spec: StandardSpec, motion: Motion, bySea: boolean): strin
         !!spec.sway,
         !!spec.wave,
         !!spec.litFromAbove,
+        !!spec.outside,
         !!spec.afloat,
         !!spec.puddles,
         !!spec.wear,
@@ -601,7 +612,7 @@ class Surface {
             this.shared,
             this.finished(),
             this.translucency,
-            { mirrors: !!this.mirror, bySea: this.bySea },
+            { mirrors: !!this.mirror, bySea: this.bySea, outside: !!this.spec.outside },
             flags,
         );
     }

@@ -11,6 +11,7 @@ import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawBorderOutline } from './elements/landBorders';
 import { plantOutline, plantSteps, spires } from './elements/plantFacades';
+import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -186,4 +187,5 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);
     }
+    if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
 };

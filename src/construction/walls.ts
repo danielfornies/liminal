@@ -68,11 +68,18 @@ export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight
 
 /**
  * Whether this chunk raises no wall on `side`: it hangs in the air (`ZoneDefinition.aloft`), and so does the next, or
- * the next is the sea, whose shore has rock of its own along there.
+ * the next is the sea, whose shore has rock of its own along there, or a closed side of the player's home, which has an
+ * outside of its own there (`elements/skyGallery.ts`).
  */
 export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean => {
-    const beyond = owner.info.edges[side].neighbor.zone;
-    return !!owner.info.zone.aloft && (beyond === 'sea' || !!zones[beyond].aloft);
+    const { neighbor, shape } = owner.info.edges[side];
+    if (!owner.info.zone.aloft) return false;
+
+    return (
+        neighbor.zone === 'sea' ||
+        !!zones[neighbor.zone].aloft ||
+        (neighbor.zone === 'bedroom' && shape.kind === 'wall')
+    );
 };
 
 /**

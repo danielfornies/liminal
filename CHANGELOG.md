@@ -7,6 +7,14 @@ What changed in the game with each update of the live site, newest first.
 - The screaming in the forest was not coming from the forest. It has been sent back to hell, and you will only hear it there.
 - If you leave hell and shut the door, nothing beats on it any more. This does not mean nothing is behind it.
 
+## 25 December 2026, the way home from outside
+
+You could see the outside of your hallway from up there. It had not been expecting anyone to look.
+
+- Over the clouds, the hallway home now has arches, a roof, and a point underneath where it stops. It used to be a box.
+- Over the red sky it is the same, in black. Nobody asked for that.
+- The door is in the middle arch. It is still your door.
+
 ## 25 December 2026, three ways down
 
 - In the catacombs there is a well with a cord for everybody at the bottom of it, tied to a small brass bell at the top, in case there had been a mistake. One of the bells is moving.

@@ -326,6 +326,11 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
+The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
+gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on
+earth it is of black rock and its arches are pointed. The sky beside it raises no wall there (`isAloftEdge`). It says
+nothing of the home inside, and must not come to look like a house: nobody is shown where the player lives.
+
 The souk's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
