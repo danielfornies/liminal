@@ -1607,6 +1607,10 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
 - **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
   back-of-house, at the level of the bedroom, and with no higher room beside it where the band has such a spot,
   so no stair crosses the first sight of the dream.
+- **It never ends at a wall.** Over the clouds only air lies between two rooms no lane crosses between (`skyLanes.ts`).
+  A dream that begins there takes a hallway that ends where a lane does, one that runs on clear of the home
+  (`leadsOn`), turning only once if it must. A save laid before this, with its exit in the hallway itself, begins
+  again (`isShutIn` in `world/worldSave.ts`).
 - **Home to the exit** it runs the other way, from bare walls back to the runner and the doors, its paper browned
   with age (`finishes` of the `bedroom` zone). It steps aside once, then runs dead straight for more than two
   rooms, the lamp over your own front door at its far end.

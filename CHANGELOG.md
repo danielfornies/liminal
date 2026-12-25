@@ -14,6 +14,14 @@ There is low ground now. Please do not stand still on it.
 - One of the hills is asleep.
 - You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
 
+## 25 December 2026, later still
+
+Some of you stepped out of your front door and found the way home at the end of the hall. That was too soon.
+
+- Dreams that begin over the clouds begin over the clouds again. The hall outside your door had been leading to a wall.
+- If one of yours ended before it started, it will start from your bed. There was nothing past the hall to lose.
+- You will have to go the long way round now. Everyone does.
+
 ## 25 December 2026, in the cathedral
 
 The windows have been sorted. They had all been wearing everything at once.

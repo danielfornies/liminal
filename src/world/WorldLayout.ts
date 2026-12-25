@@ -31,6 +31,7 @@ import {
     hallwayBetween,
     hallwayHome,
     hallwayOut,
+    landingZone,
     mouthsOf,
     plannedHallways,
 } from '../design/hallways';
@@ -953,19 +954,16 @@ export class WorldLayout {
     /**
      * The zone the rules give a chunk: its district's. A dead end is one wing of the theme of the room
      * behind its door, so it is walked on one floor, or on the open ground, to its end; and its last room
-     * may be a glimpse of a theme ahead. The first room of the dream is never back-of-house, but of the
-     * commonest theme the dream starts with.
+     * may be a glimpse of a theme ahead.
      */
     private ruledZone(coordinates: ChunkCoordinates): ZoneId {
         if (this.isSea(coordinates)) return 'sea';
         const plan = this.journey;
         const index = plan && placeOf(plan, coordinates)?.deadEnd;
         if (!plan || index === undefined) {
-            const own = proceduralZone(this.seed, coordinates);
-            if (!plan || own !== transitionConfig.buffer || !this.isLanding(coordinates)) return own;
-
-            const [[commonest]] = typedEntries(plan.stretches[0].zones).sort(([, a = 0], [, b = 0]) => b - a);
-            return commonest;
+            return plan && this.isLanding(coordinates)
+                ? landingZone(this.seed, plan, coordinates)
+                : proceduralZone(this.seed, coordinates);
         }
         const zone = proceduralZone(this.seed, plan.deadEnds[index].chunks[0]);
         return glimpseZone(this.seed, coordinates, zone);
