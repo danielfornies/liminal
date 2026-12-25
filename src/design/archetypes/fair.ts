@@ -33,11 +33,10 @@ import { addParkBench } from '../../construction/props/outdoorProps';
 import { addTurnstile } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectOf, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
-import { wingCellOf } from '../moods';
+import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import {
     addFootbridge,
@@ -94,11 +93,8 @@ export const lightsOf = (context: ChunkContext, style: FairStyle, odds?: number,
 };
 
 /** The two paints of a stretch of fair: every ride, stall, booth and pole in it wears the same ones. */
-export const fairPaint = ({ info }: ChunkContext, stripes: readonly FairStripe[]): FairStripe => {
-    const seed = info.sameInEveryWorld ? 0 : info.worldSeed;
-    const { cell } = wingCellOf(seed, info.coordinates);
-    return new SeededRandom(hash(seed, cell.x, cell.z, 'fairPaint')).pick(stripes);
-};
+export const fairPaint = ({ info }: ChunkContext, stripes: readonly FairStripe[]): FairStripe =>
+    wingRandom(info, 'fairPaint').pick(stripes);
 
 /** A painted pole for the festoons to hang from, its top at `height`. Returns where the strings tie on. */
 export const festoonPole = (

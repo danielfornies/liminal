@@ -524,7 +524,7 @@ const layRug = (context: ChunkContext, random: SeededRandom): void => {
  */
 const [busyRoom, heavyRoom] = [16_000, 26_000];
 
-const dressFurther = (context: ChunkContext): void => {
+const dressFurther = (context: ChunkContext, furnished = false): void => {
     const { coordinates, worldSeed, record } = context.info;
     const more = additions[record.zone];
     if (!more) return;
@@ -545,14 +545,16 @@ const dressFurther = (context: ChunkContext): void => {
     const wallRandom = stream('walls+');
     if (more.wall && wallRandom.chance(more.wall.chance)) hangOnWalls(context, wallRandom, more.wall);
     if (crowded) return;
-    more.pools?.forEach((entry, index) => {
-        const random = stream(`pool+${index}+${entry.pool}`);
-        if (random.chance(entry.chance))
-            furnishFreely(context, random, entry.pool, random.integer(1, entry.most), {
-                neglected: entry.neglected,
-                clearance: 0.7,
-            });
-    });
+    // The first pool to turn up furnishes the room, and no other goes in with it.
+    if (!furnished)
+        more.pools?.some((entry, index) => {
+            const random = stream(`pool+${index}+${entry.pool}`);
+            const { neglected } = entry;
+            return (
+                random.chance(entry.chance) &&
+                furnishFreely(context, random, entry.pool, random.integer(1, entry.most), { neglected, clearance: 0.7 })
+            );
+        });
     const rugRandom = stream('rug+');
     if (more.rug && rugRandom.chance(more.rug)) layRug(context, rugRandom);
 };
@@ -573,9 +575,9 @@ const beastOdds: Partial<Record<ZoneId, number>> = {
     ghostPark: 0.25,
 };
 
-/** Whether a room under the sky already has something of its own to come upon: nothing else is set down beside it. */
-const hasItsOwn = ({ isOutdoor, sights }: ChunkContext): boolean =>
-    isOutdoor ? sights.length > 0 : sights.some(({ motif }) => motif?.kind === 'animal');
+/** Whether an animal would be one too many: the room is spoken for, or has one already. */
+const takesNoBeast = ({ isSpokenFor, sights }: ChunkContext): boolean =>
+    isSpokenFor || sights.some(({ motif }) => motif?.kind === 'animal');
 
 /** What a room may already draw, in triangles, and still take an animal: well short of what a chunk may cost. */
 const roomForBeast = 62_000;
@@ -588,7 +590,7 @@ export const letBeastIn = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'beast'));
     if (!random.chance(beastOdds[record.zone] ?? 0) || context.mesh.layoutTriangles > roomForBeast) return;
-    if (hasItsOwn(context)) return;
+    if (takesNoBeast(context)) return;
 
     for (let attempt = 0; attempt < 2; attempt++) {
         const piece = wildBeast(context, random);
@@ -609,7 +611,7 @@ export const furniturePoolOf = (zone: ZoneId): FurnishingPool | undefined =>
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     if (coordinates.x === 0 && coordinates.z === 0) return;
-    if (context.isOutdoor && hasItsOwn(context)) return;
+    if (context.isSpokenFor) return;
 
     hangCeilingPlant(context);
     const fans = fanDressings[record.zone];
@@ -630,7 +632,9 @@ export const dressRoom = (context: ChunkContext): void => {
         // A piece with no room to stand gives way to the next size down.
         while (scale && !addArtwork(context, random, scale, options)) scale = smaller[scale];
     }
-    if (dressing.furniture && random.chance(dressing.furniture.chance))
+    const furnished =
+        !!dressing.furniture &&
+        random.chance(dressing.furniture.chance) &&
         furnishFreely(context, random, dressing.furniture.pool, random.integer(1, dressing.furniture.most), {
             neglected: dressing.furniture.neglected,
             clearance: 0.7,
@@ -641,5 +645,5 @@ export const dressRoom = (context: ChunkContext): void => {
     // From a stream of their own, so the rest of the dressing stays as it was.
     const toyRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'toys'));
     if (dressing.toys && toyRandom.chance(dressing.toys.chance)) placeToys(context, toyRandom, dressing.toys);
-    dressFurther(context);
+    dressFurther(context, furnished);
 };

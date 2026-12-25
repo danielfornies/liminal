@@ -1111,6 +1111,11 @@ export class ChunkContext {
         this.emitters.push({ kind, position: this.mesh.toChunk(position) });
     }
 
+    /** Whether a room under the sky already has something of its own to come upon, so nothing else goes in beside it. */
+    get isSpokenFor(): boolean {
+        return this.isOutdoor && this.sights.length > 0;
+    }
+
     /**
      * Marks something worth looking at, `radius` across, at `position` in the current frame, stirring `tone`,
      * and being `motif`, where the dream can bring it back.

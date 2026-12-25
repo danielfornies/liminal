@@ -1919,7 +1919,7 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
     // Under the sky a room that has something of its own keeps to it: a second strange thing beside it is only clutter.
-    const isSpokenFor = keptEmpty.has(record.zone) || (context.isOutdoor && context.sights.length > 0);
+    const isSpokenFor = keptEmpty.has(record.zone) || context.isSpokenFor;
     if (!options.always && !deadEnd && (isSpokenFor || !random.chance(chance))) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};

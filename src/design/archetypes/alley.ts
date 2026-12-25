@@ -416,6 +416,7 @@ const neonCourt: Archetype = {
         for (const along of [-3.7, 0, 3.7])
             for (const across of [-3.7, 0, 3.7])
                 alike(() => tableForTwo(context, frame, frame.point(size / 2 + along, size / 2 + across)));
+        context.addSight([size / 2, size / 2], 1, 'nostalgic');
         for (const side of frame.acrossSides) {
             if (context.info.edges[side].shape.kind !== 'wall') continue;
 
@@ -590,6 +591,16 @@ const washingLines = (context: ChunkContext, frame: AxisFrame, alongs: number[])
     }
 };
 
+/** One chair, and it is what the room is about: it stands in the open, where people would walk, clear only of stairs. */
+const loneChair = (context: ChunkContext, placement: PropPlacement): void => {
+    const ground = rectAround(placement.position, 0.5);
+    if (!context.clearOfStairs(ground)) return;
+
+    context.placement.reserve(ground);
+    addCafeChair(context, placement);
+    context.addSight(placement.position, 0.4, 'sombre');
+};
+
 /**
  * A courtyard between four walls of flats, three washing lines strung across it from pole to pole, a chair set
  * between two of them, a fire escape down one wall and a bulb on a wire. Everything hung is dry and no one comes.
@@ -602,9 +613,7 @@ const washingCourt: Archetype = {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
         washingLines(context, frame, [4, 8, 12]);
-        const chair = frame.point(6, size / 2);
-        if (context.placement.claim(rectAround(chair, 0.5)))
-            addCafeChair(context, { position: chair, turns: frame.facingAcross(1) });
+        loneChair(context, { position: frame.point(6, size / 2), turns: frame.facingAcross(1) });
         for (const side of frame.acrossSides) {
             if (context.info.edges[side].shape.kind === 'wall' && random.chance(0.6))
                 fireEscape(context, side, random.range(1.5, size - 5.5));
@@ -715,6 +724,7 @@ const garageRow: Archetype = {
             const stain = pointOnSide(context, side, along, 2.2);
             context.mesh.disc('darkPaint', stain, [0.2, random.range(0.6, 1.2)], 0.004);
         }
+        context.addSight(pointOnSide(context, side, 2 + ((size - 4) / bays) * (open + 0.5), 0.5), 1.2, 'sombre');
         const alike = twinsIn(context);
         for (let bay = 0; bay < bays; bay++) {
             const car = pointOnSide(context, side, 2 + ((size - 4) / bays) * (bay + 0.5), 3.4);
@@ -812,6 +822,7 @@ const bikeShed: Archetype = {
             candela: 8,
             cableTop: roofHeight,
         });
+        context.addSight([shed.x0 + 3.5, shed.z0 + 2.1], 2, 'nostalgic');
         backFacades(context, sides);
     },
 };
@@ -896,13 +907,11 @@ const escapeWell: Archetype = {
             addLightCone(context, [bulb[0], bulb[1] - 0.1, bulb[2]], 3, { behavior: { kind: 'steady' }, candela: 10 }),
         );
         // The one thing down here stands under the lamp.
-        const chair: Vec2 = [size / 2, size / 2 + 0.4];
-        if (context.placement.claim(rectAround(chair, 0.5)))
-            addCafeChair(context, {
-                position: chair,
-                turns: randomTurns(random),
-                ...(random.chance(0.3) ? { decay: randomPropDecay(random) } : {}),
-            });
+        loneChair(context, {
+            position: [size / 2, size / 2 + 0.4],
+            turns: randomTurns(random),
+            ...(random.chance(0.3) ? { decay: randomPropDecay(random) } : {}),
+        });
     },
 };
 

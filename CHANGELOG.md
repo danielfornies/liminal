@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 04:25
+
+The back streets have been tidied, and nobody can say who did it.
+
+- The bins are out. Five of them on the big streets, a whole wall of them in the alleys, and every one the same.
+- Some alleys are all doors. One has its bulb on.
+- The tables in the courtyards are laid for two, all nine of them, under the lights.
+- It is the same car at every garage. One garage has no car, and its door is half up.
+- The bike shed is full of one bicycle. There is a place left.
+- At the bottom of the fire escapes there is a chair, under the lamp.
+- Things that turn up where they don't belong turn up in threes and fours now, side by side: the same piano, the same
+  gramophone, the same bed.
+
 ## 25 December 2026, 04:00
 
 The machines that broke down have not all stayed down.

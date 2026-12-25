@@ -506,7 +506,8 @@ where it cannot happen, and a `place(context, random)` that returns false when i
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
-its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
+its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. A room is
+furnished once: with one piece where it belongs, or a row of that same piece, never a mixture. Things
 are left on furniture tops by `leftBehind.ts`.
 
 Under the ceilings of the car park, the back-of-house, the concrete halls, the sewers, the offices and a few other
@@ -645,7 +646,7 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   its pose about seven times in ten (`carves` in `scans.ts`), where the scan fits the room it would have taken.
   One in the air or carrying another stays as modelled (`modelled`).
 - **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
-  nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
+  nothing besides: no art, furniture, animal, oddity or stray from next door (`context.isSpokenFor`).
   What stands in a room belongs to that room's idea, however strange the idea is. Oddities come less than half as
   often under the sky as indoors (`underSky`), since one is seen there from many rooms at once.
 - **Lines of the world** (`worldLines.ts`): a brook, a path or a row of lamps that goes on for hundreds of metres lies where a

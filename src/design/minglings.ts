@@ -731,27 +731,21 @@ const mingleBy = (site: Site, leak: Leak): boolean => {
             return true;
         }
         case 'strays': {
-            let set = 0;
-            for (const id of random.shuffle([...leak.strays]).slice(0, random.pick([1, 1, 2]))) {
-                const stray: Stray = strays[id];
-                const placement = setDown(site, stray.half, 0.75);
-                if (!placement) continue;
+            if (context.isSpokenFor) return false;
 
-                stray.place(context, placement, random);
-                set++;
-            }
-            return set > 0;
+            const stray: Stray = strays[random.pick(leak.strays)];
+            const placement = setDown(site, stray.half, 0.75);
+            if (!placement) return false;
+
+            stray.place(context, placement, random);
+            return true;
         }
         case 'smallThings': {
-            let dropped = 0;
-            for (let thing = random.integer(1, 3); thing > 0; thing--) {
-                const placement = setDown(site, [0.12, 0.12], 0.05);
-                if (!placement) continue;
+            const placement = setDown(site, [0.12, 0.12], 0.05);
+            if (!placement) return false;
 
-                addSmallThing(context, placement, random.pick(leak.things), random);
-                dropped++;
-            }
-            return dropped > 0;
+            addSmallThing(context, placement, random.pick(leak.things), random);
+            return true;
         }
     }
 };
