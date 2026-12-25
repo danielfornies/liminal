@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the mud
+
+There is low ground now. Please do not stand still on it.
+
+- The Swamps of Sadness lie beside the darker places: the old woods, the caves, the graves, the edge of the snow. The mud does not stop where they begin.
+- It is thick, and you will walk slowly. The black water between is not as shallow as it looks, and not as deep as you will think.
+- The fog there does not lift. We have stopped asking it.
+- Others came this way before you, with their horses. Some of them are still nearly out.
+- There are posts in rows. Do not count them.
+- One of the hills is asleep.
+- You can choose the swamps for a dream of your own, or ask for Heavy Ground and start in them.
+
 ## 25 December 2026, very late
 
 You are nearly home. It is the door at the end of the hall.
