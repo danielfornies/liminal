@@ -148,7 +148,10 @@ export type GlassSpec = {
     footstep?: FootstepSurface;
 };
 
-/** Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. */
+/**
+ * Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. The further below 0 it
+ * is, the thicker the water is with mud.
+ */
 export type WaterSpec = {
     kind: 'water';
     color: string;

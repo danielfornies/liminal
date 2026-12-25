@@ -92,7 +92,7 @@ export class PostProcessing {
         scene: Scene,
         private readonly camera: PerspectiveCamera,
         quality: QualityPreset,
-        shared: SharedUniforms,
+        private readonly shared: SharedUniforms,
     ) {
         this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
         this.occlusion = quality.ambientOcclusion;
@@ -106,7 +106,9 @@ export class PostProcessing {
         const drawn = this.scenePass.getTextureNode('output');
         const colour = finite(drawn);
         const depth = this.scenePass.getTextureNode('depth');
-        const shaded = this.occlusion ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera)), colour.a) : colour;
+        const shaded = this.occlusion
+            ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera, this.shared)), colour.a)
+            : colour;
         const lit = this.clouds.over(drawn, shaded, depth, this.camera);
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
         const glare = bloom(adapted, bloomStrength, 0.6, 1.4);

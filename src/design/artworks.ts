@@ -107,6 +107,7 @@ const wildStyle: ArtStyle = {
 const wildCountry: ReadonlySet<ZoneId> = new Set([
     'forest',
     'winter',
+    'swamp',
     'field',
     'downs',
     'cornfield',

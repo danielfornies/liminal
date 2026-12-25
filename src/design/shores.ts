@@ -25,6 +25,8 @@ export const shoreStyles = [
     'graves',
     /** Black sand under black rock. */
     'black',
+    /** Flats of mud the tide has cut into creeks, dead trees standing out into it. */
+    'mudflat',
 ] as const;
 
 export type ShoreStyle = (typeof shoreStyles)[number];
@@ -46,6 +48,7 @@ export const shoreOf = {
     poolrooms: 'dunes',
     forest: 'wood',
     winter: 'ice',
+    swamp: 'mudflat',
     street: 'city',
     alley: 'city',
     backyards: 'city',

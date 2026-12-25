@@ -175,7 +175,7 @@ const seenThrough = (
     );
     const extinction = vec3(1.45, 1, 0.8).mul(mix(2.2, 0.18, clarity));
     const transmitted = mix(
-        vec3(mix(0.3, 0.82, clarity)),
+        vec3(max(mix(0.3, 0.82, clarity), 0)),
         exp(extinction.mul(depth.div(refracted)).negate()),
         simulated,
     ).toVar();

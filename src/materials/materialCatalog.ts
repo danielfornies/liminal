@@ -25,6 +25,7 @@ import { schoolMaterials } from './catalog/schoolMaterials';
 import { seaMaterials } from './catalog/seaMaterials';
 import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
+import { swampMaterials } from './catalog/swampMaterials';
 import { wallMaterials } from './catalog/wallMaterials';
 import { winterMaterials } from './catalog/winterMaterials';
 import type { MaterialSpec } from './materialSpec';
@@ -57,6 +58,7 @@ export const materialCatalog = {
     ...heavenMaterials,
     ...wallMaterials,
     ...winterMaterials,
+    ...swampMaterials,
     ...industryMaterials,
     ...seaMaterials,
 } as const satisfies Record<string, MaterialSpec>;

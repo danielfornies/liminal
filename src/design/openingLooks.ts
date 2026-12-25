@@ -62,6 +62,7 @@ const openings = {
     forest: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     sea: { style: 'timber', casing: 'bleachedWood', frames: ['bleachedWood', 'plankOld'] },
     winter: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
+    swamp: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     works: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
     gasworks: { style: 'steel', casing: 'metalRust', frames: ['metalRust'] },
     cemetery: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },

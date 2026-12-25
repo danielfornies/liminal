@@ -6,6 +6,7 @@ import { heavenZones } from './heaven';
 import { northZones } from './north';
 import { outdoorZones } from './outdoors';
 import { sacredZones } from './sacred';
+import { swampZones } from './swamp';
 import { wildZones } from './wilds';
 
 /**
@@ -56,6 +57,18 @@ const cragged: ZoneForm = { edgeRadius: 0.1, crags: { height: [5, 16] } };
 
 /** Every shore but the zone's own, as the finish that makes the sea its place. */
 const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
+    mudflat: {
+        floor: 'swampMud',
+        ceiling: 'plaster',
+        wallLower: 'cragDark',
+        wallUpper: 'cragDark',
+        place: {
+            form: { edgeRadius: 0.1, crags: { height: [3, 9] } },
+            footsteps: 'mud',
+            atmosphere: overWater(swampZones.swamp.atmosphere, '#2c332c', 0.024),
+            soundscape: surf({ drone: 0.35 }),
+        },
+    },
     dunes: {
         floor: 'sand',
         ceiling: 'plaster',

@@ -297,10 +297,30 @@ const black = (at: BedPoint): Bed => {
     };
 };
 
-const beds = { strand, dunes, wood, ice, city, seawall, resort, pier, graves, black } as const satisfies Record<
-    ShoreStyle,
-    (at: BedPoint) => Bed
->;
+const mudflat = (at: BedPoint): Bed => {
+    // Creeks the tide cut going out, each forking on its way into the next.
+    const channel = Math.abs(noise(at, 41, 110) + noise(at, 12, 111) * 0.3);
+    const creek = smoothstep(0.16, 0.03, channel);
+    const banks = smoothstep(0.3, 0.16, channel) * (1 - creek);
+    return {
+        lift: banks * 0.35 + noise(at, 21, 112) * 0.3 - creek * 1.2,
+        soil: () => (creek > 0.45 || silted(at, 113) ? 'seaSilt' : 'swampMud'),
+    };
+};
+
+const beds = {
+    strand,
+    dunes,
+    wood,
+    ice,
+    city,
+    seawall,
+    resort,
+    pier,
+    graves,
+    black,
+    mudflat,
+} as const satisfies Record<ShoreStyle, (at: BedPoint) => Bed>;
 
 /** How much each shore has to say about a point of the bed; the shares come to 1. */
 export type ShoreShares = readonly (readonly [ShoreStyle, number])[];

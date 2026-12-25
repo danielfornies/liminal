@@ -36,6 +36,7 @@ import {
     axisFrame,
     footprintOf,
     layTrails,
+    nearMiddle,
     preferredAxis,
     randomTurns,
     type Trail,
@@ -209,11 +210,6 @@ const killAside = (context: ChunkContext, wolves: number): boolean => {
     return true;
 };
 
-const middleOf = ({ random, size }: ChunkContext, wander: number): Vec2 => [
-    size / 2 + random.range(-wander, wander),
-    size / 2 + random.range(-wander, wander),
-];
-
 /**
  * A dead tree or two and nothing else: poles marking a way across, prints that stop, one thing lit in all of it, a kill
  * with its wolves round it, or one wolf leaping four times over.
@@ -224,7 +220,7 @@ const snowfield: Archetype = {
     weight: 2.2,
     build: (context) => {
         const { random, placement } = context;
-        const hub = middleOf(context, 3);
+        const hub = nearMiddle(context, 3);
         const scene = random.weighted({ poles: 3, light: 1.6, chair: 1, camp: 1.4, kill: 1.6, leap: 1, nothing: 1.2 });
         if (scene === 'light') context.flatten(rectAround(hub, 2.1));
         const trails = layTrails(context, hub, 0.8);
@@ -280,7 +276,7 @@ const deadWood: Archetype = {
     weight: 2.6,
     build: (context) => {
         const { random } = context;
-        const hub = middleOf(context, 3);
+        const hub = nearMiddle(context, 3);
         const trails = layTrails(context, hub, 0.8);
         bootPrints(context, random.chance(0.4) ? trails[0] : undefined);
         const killed = random.chance(0.4) && killAside(context, random.integer(2, 4));
@@ -303,7 +299,7 @@ const winterBirches: Archetype = {
     weight: 2.2,
     build: (context) => {
         const { random } = context;
-        const hub = middleOf(context, 3);
+        const hub = nearMiddle(context, 3);
         const trails = layTrails(context, hub, 0.8);
         bootPrints(context, random.chance(0.5) ? trails[0] : undefined);
         scatterTrees(context, { attempts: 78, kinds: { birch: 7, dead: 0.5 }, height: [7, 12.5], spacing: 0.4 });
@@ -320,7 +316,7 @@ const snowySpruces: Archetype = {
     weight: 2,
     build: (context) => {
         const { random, placement } = context;
-        const hub = middleOf(context, 2.5);
+        const hub = nearMiddle(context, 2.5);
         layTrails(context, hub, 0.85);
         placement.reserve(rectAround(hub, 1.3));
         if (random.chance(0.4)) {
@@ -478,7 +474,7 @@ const loggingCamp: Archetype = {
     weight: 1.3,
     build: (context) => {
         const { random, size } = context;
-        const hub = middleOf(context, 2);
+        const hub = nearMiddle(context, 2);
         layTrails(context, hub, 0.95);
         for (let deck = random.integer(1, 3); deck > 0; deck--) {
             const length = random.range(3.4, 5);
@@ -534,7 +530,7 @@ const iceGarden: Archetype = {
     weight: 1.3,
     build: (context) => {
         const { random, size } = context;
-        const hub = middleOf(context, 1.5);
+        const hub = nearMiddle(context, 1.5);
         const trails = layTrails(context, hub, 0.95);
         const start = random.integer(0, frozenThings.length - 1);
         let set = 0;
@@ -571,7 +567,7 @@ const snowCrowd: Archetype = {
     weight: 0.9,
     build: (context) => {
         const { random, size } = context;
-        const hub = middleOf(context, 2);
+        const hub = nearMiddle(context, 2);
         layTrails(context, hub, 0.95);
         context.placement.reserve(rectAround(hub, 1.7));
         const pose = random.pick(['standing', 'standing', 'mourning', 'coveringEyes', 'reaching'] as const);
@@ -600,7 +596,7 @@ const crowTree: Archetype = {
     weight: 1.2,
     build: (context) => {
         const { random, mesh, placement } = context;
-        const hub = middleOf(context, 1.2);
+        const hub = nearMiddle(context, 1.2);
         placement.reserve(rectAround(hub, 1.2));
         const beside: Vec2 = [hub[0] + random.pick([-1, 1]) * 2.4, hub[1] + random.pick([-1, 1]) * 2.4];
         layTrails(context, beside, 0.9);
@@ -687,7 +683,7 @@ const watchtower: Archetype = {
     weight: 1.1,
     build: (context) => {
         const { random } = context;
-        const centre = middleOf(context, 1.2);
+        const centre = nearMiddle(context, 1.2);
         context.flatten(rectAround(centre, 2.4));
         const trails = layTrails(context, [centre[0] + random.pick([-3, 3]), centre[1] + random.range(-1, 1)], 0.85);
         context.placement.reserve(rectAround(centre, 2.3));
@@ -708,7 +704,7 @@ const hotSpring: Archetype = {
     weight: 1.1,
     build: (context) => {
         const { random } = context;
-        const centre = middleOf(context, 0.8);
+        const centre = nearMiddle(context, 0.8);
         const radii: Vec2 = [random.range(2, 2.9), random.range(1.8, 2.5)];
         const outline = ragged(context, centre, radii, { rough: 0.13, corners: 22 });
         addRockPool(context, outline, { depth: 0.8, rim: 'frostRockBlack', water: 'hotSpringWater', bed: 'gravel' });

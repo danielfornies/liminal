@@ -305,6 +305,13 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         left('sled', 'snowshoes', 'log', 'boughs', 'stones'),
         dropped('can', 'mug', 'candle'),
     ],
+    // Mud trodden in, and what drips off whoever trod it.
+    swamp: [
+        { ...drifted('swampMudFringe'), odds: 4 },
+        { by: 'tracks', print: 'swampMud', odds: 3 },
+        { by: 'puddles', odds: 2 },
+        { by: 'roots' },
+    ],
     canyon: [
         { ...drifted('canyonSandFringe'), odds: 3 },
         dusty('canyonSand'),

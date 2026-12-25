@@ -132,6 +132,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
     sea: { brightness: 0.35, depth: 0.85, motion: 0.15, intensity: 0.4, texture: 0.6 },
     winter: { brightness: 0.4, depth: 0.7, motion: 0.12, intensity: 0.45, texture: 0.7 },
+    swamp: { brightness: 0.12, depth: 0.9, motion: 0.1, intensity: 0.45, texture: 0.75 },
     works: { brightness: 0.05, depth: 1, motion: 0.7, intensity: 1, texture: 0.75 },
     gasworks: { brightness: 0.1, depth: 0.95, motion: 0.4, intensity: 0.85, texture: 0.85 },
     cemetery: { brightness: 0.2, depth: 0.8, motion: 0.15, intensity: 0.5, texture: 0.6 },
@@ -159,15 +160,26 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
     'a-new-day-drone': {
-        zones: ['nightPools', 'cave', 'sauna', 'cathedral', 'megastructure', 'sea', 'winter'],
+        zones: ['nightPools', 'cave', 'sauna', 'cathedral', 'megastructure', 'sea', 'winter', 'swamp'],
         moods: ['solitary', 'dreamy', 'eerie'],
     },
     'a-new-day-undertow': {
-        zones: ['sea', 'nightPools', 'street', 'parking', 'service', 'cemetery', 'forest', 'winter'],
+        zones: ['sea', 'nightPools', 'street', 'parking', 'service', 'cemetery', 'forest', 'winter', 'swamp'],
         moods: ['melancholy', 'lonely', 'eerie'],
     },
     'a-new-day-falling': {
-        zones: ['catacombs', 'sewer', 'alley', 'forest', 'brutalist', 'fairHall', 'hell', 'fallenSky', 'works'],
+        zones: [
+            'catacombs',
+            'sewer',
+            'alley',
+            'forest',
+            'brutalist',
+            'fairHall',
+            'hell',
+            'fallenSky',
+            'works',
+            'swamp',
+        ],
         moods: ['menacing', 'creepy', 'eerie'],
     },
     'a-new-day-turning': {
@@ -254,7 +266,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'dreamy', 'solitary'],
     },
     'ascent-descent': {
-        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery'],
+        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery', 'swamp'],
         moods: ['solitary', 'melancholy', 'lonely', 'serene'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },

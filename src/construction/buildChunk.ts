@@ -40,7 +40,7 @@ import type { DreamerPose } from './props/dreamer/poses';
 import type { DreamerState } from './props/dreamer/slips';
 import { drawDreamerStatue } from './props/dreamer/statue';
 import { buildShell } from './shell';
-import { type TerrainShape, worldBrookSurface, worldGroundHeight } from './terrain';
+import { type TerrainShape, worldGroundHeight, worldLandWater } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
 
 /**
@@ -50,7 +50,7 @@ import { type WeldedGeometry, welded } from './weld';
  * coordinates.
  */
 export type DrawnChunk = {
-    contents: Omit<ChunkContents, 'ground' | 'brook'>;
+    contents: Omit<ChunkContents, 'ground' | 'landWater'>;
     terrain: TerrainShape;
     hungDoors: readonly Door[];
     beams: Beam[];
@@ -499,7 +499,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         beastStatues,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),
-        brook: (position) => worldBrookSurface(terrain, position),
+        landWater: (position) => worldLandWater(terrain, position),
     };
 };
 

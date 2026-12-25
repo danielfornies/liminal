@@ -41,7 +41,12 @@ describe('water surface', () => {
         const basin: FloorRegion = { x0: 1, z0: 1, x1: 3, z1: 2, height: -1.4, water: true };
         const step: FloorRegion = { x0: 1, z0: 1, x1: 1.5, z1: 2, height: -0.5, water: true };
         const deck: FloorRegion = { x0: 0, z0: 0, x1: 4, z1: 4, height: 0, water: false };
-        const any = rasterizeWater([{ floorRegions: [deck, basin, step], elevation: 0 }], [0, 0], texels, into);
+        const any = rasterizeWater(
+            [{ coordinates: { x: 0, z: 0 }, floorRegions: [deck, basin, step], elevation: 0 }],
+            [0, 0],
+            texels,
+            into,
+        );
         expect(any).toBe(true);
         const at = (x: number, z: number) => {
             const index =
@@ -57,6 +62,8 @@ describe('water surface', () => {
         expect(wet).toBe(1);
         expect(at(1.2, 1.5)[0]).toBeCloseTo(surface + 0.5, 5);
         expect(at(0.5, 0.5)).toEqual([0, 0, 0]);
-        expect(rasterizeWater([{ floorRegions: [deck], elevation: 0 }], [0, 0], texels, into)).toBe(false);
+        expect(
+            rasterizeWater([{ coordinates: { x: 0, z: 0 }, floorRegions: [deck], elevation: 0 }], [0, 0], texels, into),
+        ).toBe(false);
     });
 });

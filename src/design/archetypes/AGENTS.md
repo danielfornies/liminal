@@ -94,6 +94,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Stranger things: people made of snow, all pointing at one empty place; a garden of blocks of ice, each with
     something held in it; a great dead tree with a kill at its foot and crows turning high over it; a plane that did not reach where it was going.
   - `windfall` strews what lies about in any of them, and `bootPrints` leaves a line of steps along a trail.
+- **The Swamps of Sadness** (`swamp.ts`, props in `swampProps.ts` and `swampWays.ts`, family `mire`, a pocket of most
+  dark families): thick wet mud and standing water from one side to the other, in a cold fog that never lifts. The
+  ground is the swamp in every room of it (`design/mire.ts`), so **never call `context.flatten` on it**. Each room adds
+  one thing and nothing else, and all that is here is going under.
+  - Open mire with a dead tree or two; a wood that drowned standing; one tree so old that its roots stand over the way.
+  - A herd that was crossing in single file, the last of it rearing and only a muzzle left of the first; someone still
+    hauling on the rope of a horse that stopped; a crowd half under, all of them turned to the one tree that stands.
+  - A causeway of planks gone down in the mud; rows of posts, one for each of those it took; a tortoise as big as a hill.
+  - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
+    `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
   the forest, a stone `bothy` in the fields and an `adobeRoom` in the desert (`openCabins.ts`).
   - One that is `kept` or `empty` has a real door to open and shut, and is a refuge: the haze, the wind and the

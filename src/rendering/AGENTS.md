@@ -49,7 +49,8 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
 2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
-   distances, which stays in the GPU's cache as its full depth does not, then evened out;
+   distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
+   the haze hides;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
 4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;

@@ -230,9 +230,10 @@ export type ZoneForm = {
 
 /**
  * What stands along a closed edge of open land in place of a wall, toward a neighbour under the sky: a grassy
- * bank with a drystone wall and a hedge along it, or a stand of corn (`construction/elements/landBorders.ts`).
+ * bank with a drystone wall and a hedge along it, a stand of corn, or a bank of mud and roots
+ * (`construction/elements/landBorders.ts`).
  */
-export type LandBorder = 'hedgebank' | 'corn';
+export type LandBorder = 'hedgebank' | 'corn' | 'mire';
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {
@@ -280,6 +281,8 @@ export type ZoneDefinition = {
         amplitude: number;
         /** Set where the ground lies in the long waves of the downs, with their brooks and paths (`design/downland.ts`). */
         wold?: true;
+        /** Set where the ground is swamp: mud and standing water to wade (`design/mire.ts`). */
+        mire?: true;
     };
     /** Relative odds of each opening kind on an edge between two chunks of this zone. */
     edges: Partial<Record<EdgeKind, number>>;

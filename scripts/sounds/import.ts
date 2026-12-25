@@ -93,6 +93,13 @@ const sources = {
         }),
     ],
     ice: [freesound('lwdickens', 263491, '2663250', 'footsteps crunchy ice.wav', { sound: 'step', takes: 14 })],
+    mud: [
+        freesound('walthamstow_walker', 543930, '12143735', 'walking through thick wet mud 2.wav', {
+            sound: 'step',
+            takes: 14,
+            gap: 0.6,
+        }),
+    ],
     wading: [freesound('ryansitz', 342932, '5800259', 'Wading in Shallow Water.wav', { sound: 'step', takes: 10 })],
     wadingDeep: [
         freesound('kyles', 637953, '612689', 'water movements more sudden leg out of water.flac', {

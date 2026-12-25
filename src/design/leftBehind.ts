@@ -433,6 +433,10 @@ const leavings: Record<ZoneId, Leavings> = {
         tops: { ...wildTop, can: 2, mug: 1.5, notebook: 0.8, thermos: 1.5, candle: 1 },
         seats: { ...wildSeat, gloves: 2, scarf: 2, hat: 1, jacket: 1 },
     },
+    swamp: {
+        tops: { ...wildTop, letter: 1, candle: 1, lantern: 0.8 },
+        seats: { ...wildSeat, hat: 1, scarf: 1, gloves: 1 },
+    },
     cemetery: {
         tops: { flowers: 3, candle: 2, leaves: 2, lantern: 0.6, letter: 0.5, photoFrame: 0.4 },
         seats: { leaves: 3, flowers: 1, hat: 0.5, gloves: 0.5, thermos: 0.4 },

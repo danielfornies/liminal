@@ -87,6 +87,7 @@ const lamps = {
     forest: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     sea: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     winter: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
+    swamp: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     works: { pendant: { fitting: 'enamel', frame: 'machineGreen' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     gasworks: { pendant: { fitting: 'enamel', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
     cemetery: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },

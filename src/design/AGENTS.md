@@ -301,7 +301,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - bars and rip channels off a strand; drowned dunes with ledges of bared rock between them; a forest floor with the
     stream that ran through it; ridges of rubble and the furrows ice ploughed;
   - the streets of a city, with kerbs, cellars and heaps; the broken apron of a sea wall; a resort's terraces and
-    pools; the scour under a pier; the mounds of a graveyard; flows of basalt, split and still hot.
+    pools; the scour under a pier; the mounds of a graveyard; flows of basalt, split and still hot;
+  - flats of mud off a swamp, cut into forking creeks.
   - Shores blend where they meet, by the shore at each chunk's corner (`CoastGround.shores`). Every chunk works the
     floor out alike, so keep it a function of the point alone, and draw nothing.
   - Keep it so it can be walked: `tests/coast.test.ts` goes down every shore a stride at a time.
@@ -348,6 +349,10 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   ruins, swing sets) are levelled into the hill. Near a chunk's border the land cannot level all the way, so
   a bank of earth runs from the ground at the edge of a hole down to what fills it (`addHoleBanks` in
   `construction/shell.ts`).
+- **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
+  Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
+  lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
 - **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
   between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
   chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
@@ -386,7 +391,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
-- ledged plank doors on strap hinges in the caves and the barren winter;
+- ledged plank doors on strap hinges in the caves, the barren winter and the swamps;
 - iron gates in the streets, the sewers, the canyons, the desert, the fairs, the cemetery, the
   catacombs and hell, and paling gates in the fields, the downs, the corn, the back gardens and the forest.
 
@@ -822,6 +827,7 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.
+- **The swamps have only fog.** Any other weather lights their haze and lets their sky go dark over it.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
   metres to see by, and thins in its lulls. The aurora comes on hard clear nights.
 - **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then

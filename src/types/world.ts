@@ -60,6 +60,7 @@ export const zoneIds = [
     'works',
     'gasworks',
     'sea',
+    'swamp',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
@@ -157,6 +158,7 @@ export const footstepSurfaces = [
     'grass',
     'snow',
     'ice',
+    'mud',
 ] as const;
 export type FootstepSurface = (typeof footstepSurfaces)[number];
 
