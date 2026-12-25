@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 03:10
+
+The dead look back.
+
+- The skulls in the catacombs, and in the crypt under the sacristy, used to face the wall. They have turned round.
+- They have better faces now, too: deeper eyes, and all of the jaw.
+
 ## 25 December 2026, 02:30
 
 The empty lots have been emptied.
