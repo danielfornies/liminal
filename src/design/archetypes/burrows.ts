@@ -734,31 +734,40 @@ const drawCandlesAt = (context: ChunkContext, at: Vec2, lit: boolean): void => {
         drawCandle(context, [at[0] + dx, 0, at[1] + dz], lit && index === 0, context.random.range(0.05, 0.16));
 };
 
-/** A candle on the floor of the hall inside an opening, where the way in begins. */
-const hallCandle = (context: ChunkContext, hall: Rect, lit: boolean): void => {
-    const [x, z] = rectCenter(hall);
-    if (context.placement.claim(rectAround([x, z], 0.3), { borderMargin: 0.1 })) drawCandlesAt(context, [x, z], lit);
+/** Candles on the floor of the hall inside an opening, in the corner beside the mouth of the passage. */
+const hallCandle = (context: ChunkContext, { side, hall, axis, mouth }: Approach, lit: boolean): void => {
+    const deep = axis === 'x' ? hall.x1 - hall.x0 : hall.z1 - hall.z0;
+    const beside: Vec2 = [mouth[0] - 0.25, mouth[0] - 0.15];
+    drawCandlesAt(context, rectCenter(sideRect(side, beside, [deep - 0.3, deep - 0.2], context.size)), lit);
 };
 
 /**
  * A crawl through the bones: a vault so low that you go on in a stoop between walls of skulls and thigh bones
- * laid ends out, to a pocket where the dead were heaped and a candle left lit, if one is.
+ * laid ends out, to a pocket where the dead were heaped in the corners and a candle left lit, if one is.
  */
 const boneCrawl: Archetype = {
     zone: 'catacombs',
     label: 'Bone crawl',
     weight: 0.9,
     takesStairs: false,
+    holdsOddities: false,
     build: burrowRoom(
         () => ({ width: [0.96, 1.15], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.2 }),
         (context) => zoneFinish(context, { passage: 'boneStack', roof: 'catacombRock', basin: 'catacombFloor' }),
         (context, layout) => {
             const { random } = context;
-            const [x, z] = rectCenter(layout.chamber);
-            if (context.placement.claim(rectAround([x, z], 0.8))) addBoneHeap(context, anyWay(random, [x, z]), 0.7);
-            const corner = random.pick(chamberCorners(layout));
-            drawCandlesAt(context, corner, random.chance(0.6));
-            for (const approach of layout.approaches) hallCandle(context, approach.hall, random.chance(0.5));
+            const [cx, cz] = rectCenter(layout.chamber);
+            const heaped = random
+                .shuffle(chamberCorners(layout))
+                .filter((corner) => context.placement.claim(rectAround(corner, 0.42)));
+            for (const corner of heaped) addBoneHeap(context, anyWay(random, corner), 0.55);
+            for (const [x, z] of heaped.slice(0, 1))
+                drawCandlesAt(
+                    context,
+                    [x + Math.sign(cx - x) * 0.45, z + Math.sign(cz - z) * 0.45],
+                    random.chance(0.7),
+                );
+            for (const approach of layout.approaches) hallCandle(context, approach, random.chance(0.5));
         },
     ),
 };
@@ -889,6 +898,7 @@ export const burrowArchetypes = {
     ductWarren,
     caveSqueeze,
     scorchedSqueeze,
+    boneCrawl,
     stormPipes,
     drainRuns,
     trunkPassages,

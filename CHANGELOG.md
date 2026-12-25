@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 10:30
+
+Below stairs, each room has one thing in it, and a great deal of it.
+
+- The bar in the hotel goes on for ten metres, with bottles behind it right up to the ceiling. The stools are all pushed in.
+- The breakfast room is laid. Every table is for one, and every chair looks out of the window.
+- There are coats going round in the cloakroom. Nobody has come for any of them.
+- Clean sheets come down the chute in the linen store, and nobody has been taking them away.
+- The boilers in the cellar stand in two rows, and they are lit.
+- They hang the washing in long rows in the laundry. Mind who is behind it.
+- There is a low way through the catacombs, between the bones. Somebody has left a candle at the mouth of it.
+
 ## 25 December 2026, 09:30
 
 Some things were missing. They are back.

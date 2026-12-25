@@ -59,6 +59,7 @@ import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { maybeDaylight } from './grandKit';
+import { hotelHallArchetypes } from './hotelHalls';
 import { hotelRoomArchetypes } from './hotelRooms';
 import {
     clearFloorOf,
@@ -956,6 +957,7 @@ export const hotelArchetypes = {
     hotelWing,
     ballroomGallery,
     diningRoom,
+    ...hotelHallArchetypes,
     ...hotelRoomArchetypes,
     ...hotelStayArchetypes,
     ...hotelSuiteArchetypes,

@@ -64,6 +64,7 @@ import {
     interiorWallHalfThickness,
     nudged,
 } from './recipes';
+import { serviceHallArchetypes } from './serviceHalls';
 import { servicePlaceArchetypes } from './servicePlaces';
 
 /** A bench to sit on to change: the spa's teak-slatted one, or one of the changing room's own. */
@@ -650,5 +651,6 @@ export const serviceArchetypes = {
     serviceCorridor,
     serviceWarren,
     plantBasement,
+    ...serviceHallArchetypes,
     ...servicePlaceArchetypes,
 } satisfies Record<string, Archetype>;

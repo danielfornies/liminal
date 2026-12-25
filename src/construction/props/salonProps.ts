@@ -594,56 +594,6 @@ export const addBarCounter = (context: ChunkContext, placement: PropPlacement, l
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.4, x1: half + 0.05, z1: 0.45 });
     });
 
-/** The finer parts of a linen cart, drawn only where detail allows. */
-const drawLinenCartDetails = (context: ChunkContext, frame: 'brass' | 'chrome' | 'metalDark'): void => {
-    const { mesh } = context;
-    for (const z of [-0.35, 0.35]) mesh.tube('grandCanvas', [-0.5, 0.88, z], [0.5, 0.88, z], 0.01, 5);
-    for (const x of [-0.5, 0.5]) mesh.tube('grandCanvas', [x, 0.88, -0.35], [x, 0.88, 0.35], 0.01, 5);
-    mesh.tube(frame, [-0.45, 0.9, 0.3], [-0.45, 0.9, -0.3], 0.014, 6);
-    mesh.tube(frame, [0.45, 0.9, 0.3], [0.45, 0.9, -0.3], 0.014, 6);
-    for (const z of [-0.3, 0.3]) mesh.tube(frame, [-0.45, 0.4, z], [0.45, 0.4, z], 0.01, 5);
-    for (const [x, z] of [
-        [-0.45, -0.3],
-        [0.45, -0.3],
-        [-0.45, 0.3],
-        [0.45, 0.3],
-    ] as Vec2[])
-        mesh.cylinder('brass', [x, z], 0.018, [0.12, 0.17], { segments: 6 });
-    mesh.box('fairCream', [-0.1, 0.55, 0.35], [0.1, 0.65, 0.352]);
-};
-
-/** A laundry cart of white canvas on a frame of brass wheels, along x facing +z, heaped with sheets, towels or nothing at all. */
-export const addLinenCart = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const frame = random.pick(['metalDark', 'chrome', 'brass'] as const);
-        mesh.box(frame, [-0.5, 0.15, -0.35], [0.5, 0.2, 0.35]);
-        for (const [x, z] of [
-            [-0.45, -0.3],
-            [0.45, -0.3],
-            [-0.45, 0.3],
-            [0.45, 0.3],
-        ] as Vec2[]) {
-            mesh.tube(frame, [x, 0.2, z], [x, 0.9, z], 0.012, 6);
-            mesh.sphere('rubber', [x, 0.07, z], 0.07, 6);
-        }
-        mesh.box('grandCanvas', [-0.5, 0.4, -0.35], [0.5, 0.88, -0.33]);
-        mesh.box('grandCanvas', [-0.5, 0.4, 0.33], [0.5, 0.88, 0.35]);
-        mesh.box('grandCanvas', [-0.5, 0.4, -0.35], [-0.48, 0.88, 0.35]);
-        mesh.box('grandCanvas', [0.48, 0.4, -0.35], [0.5, 0.88, 0.35]);
-        const load = random.weighted({ sheets: 3, towels: 2, empty: 1.2 });
-        if (load !== 'empty')
-            mesh.roundedBox(
-                load === 'sheets' ? 'linen' : 'grandIvory',
-                [-0.46, 0.4, -0.3],
-                [0.46, random.range(0.7, 1.0), 0.3],
-                0.08,
-                2,
-            );
-        context.withDetail('linenCartFittings', () => drawLinenCartDetails(context, frame));
-        context.addBoxCollider({ x0: -0.52, z0: -0.37, x1: 0.52, z1: 0.37 });
-    });
-
 /** Open linen shelving against a wall, facing +z: bays of slatted shelves piled with folded sheets and towels. */
 export const addLinenShelves = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
     context.withFrame(placement, () => {

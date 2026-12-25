@@ -74,7 +74,8 @@ Where it covers much of the view, use `lavaBank` and `lavaRill`, which burn low 
 Glass lit from behind by the day (`catalog/backlitMaterials.ts`, `textures/backlitTextures.ts`) is emissive
 and not dimmed with the zone's sun, since the sun it lets in is somewhere beyond the building: frosted panes,
 glass block, reeded, leaded and milk glass, paper screens, louvres and frosting with the shadows of leaves
-lying on it. `construction/elements/backlit.ts` hangs it.
+lying on it. `construction/elements/backlit.ts` hangs it. `backlitBottles` is a bar's wall of bottles, painted, four
+shelves to a repeat, since hundreds of small lit things cost far more than a picture of them.
 
 Options on a standard material switch on parts of the surface shader. Switch on only what the surface
 needs, since each one costs on every pixel it covers:

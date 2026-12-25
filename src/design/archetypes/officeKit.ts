@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { leftDoor } from '../../construction/elements/doors';
+import { leftDoor, type RoomDoorLook } from '../../construction/elements/doors';
 import { addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import {
     buildFloorPlan,
@@ -395,6 +395,23 @@ const mouthsOf = (plan: FloorPlan, hall: Rect): PlanDoor[] => {
     return mouths;
 };
 
+/** What the building round a floor's one room is made of, and what `furnish` puts in the rooms beside it. */
+export type FloorFinish = {
+    leaf: 'flush' | 'metal';
+    casing: MaterialKey;
+    light: 'troffer' | 'tube';
+    door: () => RoomDoorLook;
+    furnish: (room: PlanRoom) => void;
+};
+
+const officeFinish = (context: ChunkContext): FloorFinish => ({
+    leaf: 'flush',
+    casing: 'doorFrame',
+    light: 'troffer',
+    door: () => officeDoor(context.random, 0.3),
+    furnish: (room) => furnishSideRoom(context, room),
+});
+
 /**
  * One room `wide` by `long` metres, each drawn from its range, with corridors to it from the chunk's openings
  * and the building's core, with an office or two in it, over the rest of the floor. It takes a solid wall of the chunk for its long
@@ -404,6 +421,7 @@ export const roomOnFloor = (
     context: ChunkContext,
     { wide, long }: { wide: Vec2; long: Vec2 },
     furnish: (floor: FloorRoom) => void,
+    finish: FloorFinish = officeFinish(context),
 ): void => {
     const { random, size } = context;
     const frame = axisFrame(preferredAxis(context));
@@ -423,7 +441,7 @@ export const roomOnFloor = (
     ];
     const rect = frame.rect(along, across);
     const plan = layFloorPlan(context, coreRoundRoomPlan, { halls: [rect] });
-    buildFloorPlan(context, plan, { leaf: 'flush', casing: 'doorFrame', leafOpen: 0 });
+    buildFloorPlan(context, plan, { leaf: finish.leaf, casing: finish.casing, leafOpen: 0 });
     const onEdge = (door: PlanDoor) =>
         door.axis === 'x'
             ? (door.at === rect.z0 || door.at === rect.z1) && door.span[0] >= rect.x0 && door.span[1] <= rect.x1
@@ -444,9 +462,9 @@ export const roomOnFloor = (
     };
     for (const approach of doorApproaches(room)) context.placement.reserve(approach);
     furnish({ frame, along, across, room, plan });
-    lightOfficePlan(context, plan, 5, 'troffer');
-    for (const each of openRooms(plan)) furnishSideRoom(context, each);
-    hangPlanDoors(context, plan, () => officeDoor(random, 0.3));
+    lightOfficePlan(context, plan, 5, finish.light);
+    for (const each of openRooms(plan)) finish.furnish(each);
+    hangPlanDoors(context, plan, finish.door);
 };
 
 /**

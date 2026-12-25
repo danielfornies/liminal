@@ -138,6 +138,7 @@ export const moodConfig = {
         hallFunHouse: 'creepy',
         caveSqueeze: 'menacing',
         scorchedSqueeze: 'menacing',
+        boneCrawl: 'creepy',
         hotSqueeze: 'menacing',
         floodedCulverts: 'eerie',
         cisternCulverts: 'eerie',

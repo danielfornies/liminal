@@ -3,195 +3,26 @@ import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addFountain } from '../../construction/elements/structure';
 import { addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
-import { addVendingMachine } from '../../construction/props/cityProps';
 import {
-    addArmchair,
     addBanquette,
     addChandelier,
     addFlushLight,
     addLampTable,
     addLuggageCart,
     addReceptionDesk,
-    addServiceTrolley,
     addUrn,
 } from '../../construction/props/grandProps';
-import {
-    addCoatStand,
-    addDiningTable,
-    addGrandfatherClock,
-    addSofa,
-    addSuitcases,
-} from '../../construction/props/homeProps';
-import {
-    addBarCounter,
-    addCardTable,
-    addConsoleTable,
-    addGrandPiano,
-    addLinenCart,
-    addLinenShelves,
-    addOrangeTree,
-    addWickerChair,
-} from '../../construction/props/salonProps';
+import { addGrandfatherClock } from '../../construction/props/homeProps';
+import { addConsoleTable, addOrangeTree, addWickerChair } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
-import { addArtwork, hangPaintings } from '../artworks';
 import type { Archetype } from './archetype';
-import { lowerCeiling } from './cityRecipes';
-import { alongSolidWalls, fullRect, maybeDaylight, rankOf } from './grandKit';
+import { alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
 import { addCeilingGlobe } from './planRecipes';
-import {
-    askew,
-    axisFrame,
-    claimAgainstRoomWall,
-    claimFreeSpot,
-    gridCenters,
-    preferredAxis,
-    solidSides,
-    turnsToward,
-} from './recipes';
-
-/** A chandelier, unless the day already lights the room, when only now and then. */
-const hangChandelier = (context: ChunkContext, at: Vec2, drop: number, radius: number, daylit: boolean): void => {
-    if (!daylit || context.random.chance(0.25)) addChandelier(context, at, context.headroom - drop, radius);
-};
-
-/** Two armchairs and a sofa about a low table: a place to wait for someone who is not coming. */
-const loungeGroup = (context: ChunkContext, daylit: boolean): boolean => {
-    const { random } = context;
-    const centre = claimFreeSpot(context, random, [1.6, 1.4], { clearance: 0.4, margin: 1.2 });
-    if (!centre) return false;
-
-    const cover = random.pick(['velvet', 'grandVelvetGreen', 'grandVelvetBlue', 'grandLeather', 'damask'] as const);
-    addLampTable(context, { position: centre, turns: 0, pose: askew(random, 3) }, !daylit && random.chance(0.5));
-    addSofa(context, { position: [centre[0], centre[1] - 1.0], turns: 0 }, cover, random.pick([1.8, 2.2]));
-    for (const sign of [-1, 1] as const)
-        if (random.chance(0.85))
-            addArmchair(context, {
-                position: [centre[0] + sign * 1.1, centre[1] + 0.5],
-                turns: sign > 0 ? 3 : 1,
-                pose: askew(random, 0.3),
-            });
-    return true;
-};
-
-/**
- * A bar lounge: a long bar against one wall with its stools and shelves of bottles, low sofas and armchairs
- * in groups, card tables, and a grand piano nobody has closed. A tall leaded window now and then lights it.
- */
-const barLounge: Archetype = {
-    zone: 'hotel',
-    label: 'Bar lounge',
-    weight: 1.6,
-    build: (context) => {
-        const { random } = context;
-        const daylit = maybeDaylight(context, 0.35, {
-            walls: 1,
-            glass: ['backlitLeaded', 'backlitPanesWarm', 'backlitDappled'],
-            layout: 'tall',
-        });
-        if (!daylit) lowerCeiling(context, random.pick([2.6, 2.8]));
-        const room = fullRect(context);
-        const side = solidSides(context);
-        if (side.length) {
-            const length = random.pick([3.6, 4.4, 5.2]);
-            const bar = claimAgainstRoomWall(
-                context,
-                room,
-                random.pick(side),
-                [length, 1.9],
-                0.45,
-                random.range(-2, 2),
-            );
-            if (bar) addBarCounter(context, bar, length);
-        }
-        let groups = 0;
-        for (let attempt = 0; attempt < 8 && groups < random.integer(1, 3); attempt++)
-            if (loungeGroup(context, daylit)) groups++;
-        if (random.chance(0.6)) {
-            const spot = claimFreeSpot(context, random, [1, 1.8], { clearance: 0.5, margin: 1.4 });
-            if (spot) addGrandPiano(context, { position: spot, turns: random.pick([0, 2]) });
-        }
-        rankOf(context, random.integer(0, 2), [0.7, 0.7], (placement) => addCardTable(context, placement));
-        hangChandelier(context, [8, 8], 1.0, 0.7, daylit);
-        for (const at of gridCenters(context.size, 5.4))
-            if (!context.lampsOffAt([at, 4]) && random.chance(0.5)) addFlushLight(context, [at, 4], 4);
-        hangPaintings(context, random, { count: random.integer(1, 3), frame: 'gold' });
-    },
-};
-
-/**
- * A breakfast room: a wall of milky glass or leaded panes, small round tables laid with cloths and cups,
- * a buffet along one wall under warm light, plants in the corners. By day most of its lamps are off.
- */
-const breakfastRoom: Archetype = {
-    zone: 'hotel',
-    label: 'Breakfast room',
-    weight: 1.4,
-    build: (context) => {
-        const { random, size } = context;
-        const daylit = maybeDaylight(context, 0.8, {
-            walls: random.integer(1, 2),
-            glass: ['backlitPanesWarm', 'backlitMilk', 'backlitLeaded', 'backlitReeded'],
-            layouts: { wall: 2, tall: 3, ribbon: 1.5 },
-            frame: 'brass',
-            strength: 1.1,
-        });
-        const room = fullRect(context);
-        const sides = solidSides(context);
-        if (sides.length) {
-            const buffet = claimAgainstRoomWall(context, room, random.pick(sides), [4, 1], 0.5, random.range(-2, 2));
-            if (buffet) {
-                addReceptionDesk(context, buffet, 4);
-                if (random.chance(0.5))
-                    rankOf(context, 1, [0.6, 0.45], (placement) => addServiceTrolley(context, placement));
-            }
-        }
-        const wood = random.pick(['woodPanel', 'teak', 'laminate', 'grandOak'] as const);
-        for (const x of gridCenters(size, 4))
-            for (const z of gridCenters(size, 4)) {
-                if (!random.chance(0.8)) continue;
-
-                const spot: Vec2 = [x + random.range(-0.3, 0.3), z + random.range(-0.3, 0.3)];
-                if (!context.placement.claim(rectAround(spot, 1.1, 0.8))) continue;
-                addDiningTable(
-                    context,
-                    { position: spot, turns: random.pick([0, 1]), pose: askew(random, 0.04) },
-                    { seats: random.pick([2, 4]), material: wood },
-                );
-            }
-        for (const at of gridCenters(size, 5.4))
-            if (!context.lampsOffAt([at, 8]) && !daylit) addFlushLight(context, [at, 8], 5);
-        if (!daylit) hangChandelier(context, [8, 8], 0.9, 0.6, false);
-    },
-};
-
-/**
- * A laundry corridor: linen shelving down both walls, canvas carts left across the way, an ice machine in a
- * nook, bare brass dishes with most of their light gone. The hotel's own back of house.
- */
-const linenStore: Archetype = {
-    zone: 'hotel',
-    label: 'Linen store',
-    weight: 1.2,
-    build: (context) => {
-        const { random, size } = context;
-        alongSolidWalls(context, 2.3, [2, 0.6], (position, turns) => {
-            if (random.chance(0.75)) addLinenShelves(context, { position, turns }, 2);
-        });
-        rankOf(context, random.integer(2, 5), [0.6, 0.45], (placement) => addLinenCart(context, placement), 0.7);
-        if (random.chance(0.6)) {
-            const spot = claimFreeSpot(context, random, [0.4, 0.4], { clearance: 0.6, margin: 1.2 });
-            if (spot) addVendingMachine(context, { position: spot, turns: random.pick([0, 1, 2, 3]) }, 'plasticWhite');
-        }
-        rankOf(context, random.integer(0, 2), [0.6, 0.45], (placement) => addServiceTrolley(context, placement), 0.7);
-        for (const x of gridCenters(size, 5.4))
-            for (const z of gridCenters(size, 5.4))
-                addFlushLight(context, [x, z], random.chance(0.4) ? 0 : random.chance(0.15) ? 3 : 5);
-    },
-};
+import { askew, claimFreeSpot, gridCenters, solidSides, turnsToward } from './recipes';
 
 /** A tall panel of lift doors, a pair in brushed steel and brass, with the indicator above it, in the wall at `side`. */
 const liftDoors = (context: ChunkContext, side: 'n' | 'e' | 's' | 'w', centre: number): boolean => {
@@ -363,36 +194,6 @@ const conservatory: Archetype = {
 };
 
 /**
- * The cloakroom of a ballroom: a counter with its hatch across the room, coat stands in ranks behind it,
- * trunks and suitcases left for collection, and a long bench for those who waited.
- */
-const cloakroomHall: Archetype = {
-    zone: 'hotel',
-    label: 'Cloakroom',
-    weight: 1,
-    build: (context) => {
-        const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const front = frame.rect([2, size - 2], [size / 2 - 0.4, size / 2 + 0.4]);
-        if (context.placement.claim(front))
-            addReceptionDesk(context, { position: frame.point(size / 2, size / 2), turns: frame.facingAcross(-1) }, 6);
-        for (const row of [-1, 1] as const)
-            for (let along = 2.5; along < size - 2; along += 1.1) {
-                const position = frame.point(along, size / 2 + row * 2.4);
-                if (random.chance(0.85) && context.placement.claim(rectAround(position, 0.4)))
-                    addCoatStand(context, { position, turns: random.pick([0, 1, 2, 3]), pose: askew(random, 0.1) });
-            }
-        rankOf(context, random.integer(1, 3), [0.6, 0.5], (placement) => addSuitcases(context, placement), 0.4);
-        rankOf(context, random.integer(0, 2), [0.6, 0.45], (placement) => addLuggageCart(context, placement), 0.5);
-        alongSolidWalls(context, 2.6, [2.2, 0.7], (position, turns) => {
-            if (random.chance(0.5)) addBanquette(context, { position, turns }, 2);
-        });
-        for (const at of gridCenters(size, 4)) addFlushLight(context, [at, 4], 5);
-        if (random.chance(0.4)) addArtwork(context, random, 'small');
-    },
-};
-
-/**
  * Reception without end: desks standing in a ring and in rows, each with its bell and ledger, a rank of
  * luggage carts between, every piece come apart in its own way as if the clerk had never
  * finished a sentence.
@@ -428,11 +229,7 @@ const receptionEchoes: Archetype = {
 };
 
 export const hotelRoomArchetypes = {
-    barLounge,
-    breakfastRoom,
-    linenStore,
     hotelLiftLobby: liftLobby,
     conservatory,
-    cloakroomHall,
     receptionEchoes,
 } satisfies Record<string, Archetype>;

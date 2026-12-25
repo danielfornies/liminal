@@ -1,6 +1,6 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit, SeededRandom } from '../../shared/random';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
@@ -164,6 +164,70 @@ export const milkGlassTexture = (seed: number, size = 256): TextureSet => {
             .paint((texel, { u, v }) =>
                 writeRgb(texel.color, [1, 1, 1], 0.84 + (noise.fractal(u, v, 3, 4) - 0.5) * 0.14),
             )
+            .colorImage(),
+    };
+};
+
+/** Coloured glass with a light behind it: amber twice, dark green, clear, brown, wine and a smoky blue. */
+const bottleGlass: Rgb[] = [
+    [0.62, 0.3, 0.05],
+    [0.5, 0.2, 0.03],
+    [0.09, 0.22, 0.08],
+    [0.66, 0.6, 0.46],
+    [0.24, 0.09, 0.03],
+    [0.26, 0.03, 0.03],
+    [0.3, 0.4, 0.4],
+];
+
+/** Half the width of a bottle at `height` of its own, from 0 at its foot to 1 at its cork, as a part of its place. */
+const bottleHalfWidth = (height: number, wide: number, shoulder: number): number =>
+    wide + (0.1 - wide) * smoothstep(shoulder, shoulder + 0.16, height) - 0.05 * smoothstep(0.05, 0, height);
+
+/** The light through one bottle, `across` its middle by a part of its half width and `height` up it, or its cork or label. */
+const bottleLight = (glass: Rgb, across: number, height: number, label: number): Rgb => {
+    if (height > 0.93) return [0.05, 0.03, 0.02];
+
+    const round = Math.sqrt(Math.max(0, 1 - across * across));
+    if (label > 0.45 && height > 0.14 && height < 0.38) return scaleRgb([0.34, 0.27, 0.17], 0.25 + round * 0.6);
+
+    // The glass is thickest at its sides and its foot, and a streak of the light stands down one side of it.
+    const thick = 0.12 + round ** 1.6 * 0.95 - 0.5 * smoothstep(0.08, 0, height);
+    const streak = smoothstep(0.12, 0, Math.abs(across + 0.55)) * 0.5;
+    return mixRgb(scaleRgb(glass, Math.max(0.05, thick)), [1, 0.86, 0.6], streak * 0.5);
+};
+
+/**
+ * Shelves of bottles with a glowing wall behind them, four rows of fourteen to a repeat, no two alike, and the dark
+ * shapes of a second row in the gaps between them. The light rises from the back of each shelf and fades as it goes.
+ */
+export const bottleWallTexture = (seed: number, size = 512): TextureSet => {
+    const [columns, rows] = [14, 4];
+    /** Where a texel falls on the bottle of one rank that stands in its way, if one does. */
+    const strike = (rank: number, at: number, row: number, fromFoot: number) => {
+        const column = ((Math.floor(at) % columns) + columns) % columns;
+        const draw = (index: number) => hashUnit(seed + rank * 17 + index, column, row);
+        const height = fromFoot / (0.6 + draw(1) * 0.26);
+        if (height > 1) return;
+
+        const across =
+            (at - Math.floor(at) - 0.5) / bottleHalfWidth(height, 0.31 + draw(2) * 0.13, 0.5 + draw(3) * 0.18);
+        if (Math.abs(across) < 1)
+            return { across, height, glass: bottleGlass[Math.floor(draw(4) * bottleGlass.length)], label: draw(5) };
+    };
+    return {
+        map: new TexelCanvas(size)
+            .paint((texel, { u, v }) => {
+                const row = Math.floor(v * rows);
+                const fromFoot = 1 - (v * rows - row);
+                const wall = scaleRgb([1, 0.84, 0.58], 0.3 + 0.62 * (1 - fromFoot) ** 1.5);
+                const near = strike(0, u * columns, row, fromFoot);
+                if (near) {
+                    writeRgb(texel.color, bottleLight(near.glass, near.across, near.height, near.label));
+                    return;
+                }
+                const far = strike(1, u * columns + 0.5, row, fromFoot * 1.06);
+                writeRgb(texel.color, far ? mixRgb(wall, scaleRgb(far.glass, 0.5), 0.72) : wall);
+            })
             .colorImage(),
     };
 };
