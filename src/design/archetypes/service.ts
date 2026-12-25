@@ -66,6 +66,7 @@ import {
 } from './recipes';
 import { serviceHallArchetypes } from './serviceHalls';
 import { servicePlaceArchetypes } from './servicePlaces';
+import { pipeThroat } from './serviceSteps';
 
 /** A bench to sit on to change: the spa's teak-slatted one, or one of the changing room's own. */
 const addBenchHere = (context: ChunkContext, placement: PropPlacement, length: number): void => {
@@ -639,6 +640,7 @@ const plantBasement: Archetype = {
 };
 
 export const serviceArchetypes = {
+    pipeThroat,
     lockerRoom,
     serviceCorridor,
     serviceWarren,

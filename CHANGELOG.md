@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, on the way up
+
+- The fair has put in four slides. The stairs are for going back up. No mat is required, and none is provided.
+- A car has stopped halfway down the ramp of the car park with its lights on. It has right of way.
+- The office stairs run between two hills of filing cabinets. Everything is in there. One drawer has been left open, and it is yours.
+- Behind the walls, the pipes have been going upstairs all along. You may now go with them.
+
 ## 25 December 2026, the way home from outside
 
 You could see the outside of your hallway from up there. It had not been expecting anyone to look.

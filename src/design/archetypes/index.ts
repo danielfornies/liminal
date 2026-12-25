@@ -515,6 +515,10 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     furnitureStore: { stairHall: 1, spiralHall: 0.8 },
     arcade: { stairHall: 1, spiralHall: 0.8 },
     club: { stairHall: 1, spiralHall: 0.8 },
+    office: { stairHall: 1, spiralHall: 0.8 },
+    parking: { stairHall: 1, spiralHall: 0.8 },
+    service: { stairHall: 1, spiralHall: 0.8 },
+    fairHall: { stairHall: 1, spiralHall: 0.8 },
 };
 
 /**

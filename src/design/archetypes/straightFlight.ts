@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
-import { addEdgeGuard } from '../../construction/elements/organic';
+import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
@@ -119,17 +119,31 @@ export const layOnlyFlight = (
     return undefined;
 };
 
-/** Builds the flight on its `ground`, and the platform at its head, all of `stone`, guarded as the stair's `look` has it. */
-export const buildFlight = (
+/** The platform at the head of a way up, of `stone`, guarded all along its front but where the way comes up, `open` along its wall. */
+export const layHead = (
     context: ChunkContext,
     { level }: RaisedOpening,
-    { frame, width, middle, along, run, platform }: FlightGround,
-    { stone, look }: { stone: MaterialKey; look: StairLook },
+    { frame, along, platform }: FlightGround,
+    { stone, guard, open }: { stone: MaterialKey; guard: GuardOptions; open: Vec2 },
 ): void => {
     context.mesh.box(stone, [platform.x0, 0, platform.z0], [platform.x1, level, platform.z1], ['bottom']);
     context.addFloorRegion(platform, level);
     context.addBoxCollider(platform, { bottom: 0, top: level - 0.02 });
     context.placement.reserve(platform);
+    for (const [index, at] of along.entries()) {
+        const corner = frame.point(at, headDepth);
+        addEdgeGuard(context, corner, frame.point(open[index], headDepth), level, guard);
+        if (at > 0.01 && at < context.size - 0.01) addEdgeGuard(context, frame.point(at, 0), corner, level, guard);
+    }
+};
+
+/** The flight itself up to the platform, of `stone`, guarded as the stair's `look` has it. */
+export const laySteps = (
+    context: ChunkContext,
+    { level }: RaisedOpening,
+    { frame, width, middle, run }: FlightGround,
+    { stone, look }: { stone: MaterialKey; look: StairLook },
+): void => {
     addFlight(context, {
         ...stairOf(look),
         material: stone,
@@ -143,12 +157,19 @@ export const buildFlight = (
         left: look.guard,
         right: look.guard,
     });
-    for (const [index, at] of along.entries()) {
-        const corner = frame.point(at, headDepth);
-        const cheek = frame.point(middle + (index ? 1 : -1) * (width / 2), headDepth);
-        addEdgeGuard(context, corner, cheek, level, look.guard);
-        if (at > 0.01 && at < context.size - 0.01) addEdgeGuard(context, frame.point(at, 0), corner, level, look.guard);
-    }
+};
+
+/** Builds the flight on its `ground`, and the platform at its head, all of `stone`. */
+export const buildFlight = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    ground: FlightGround,
+    { stone, look }: { stone: MaterialKey; look: StairLook },
+): void => {
+    const { width, middle } = ground;
+    const open: Vec2 = [middle - width / 2, middle + width / 2];
+    layHead(context, opening, ground, { stone, guard: look.guard, open });
+    laySteps(context, opening, ground, { stone, look });
 };
 
 /** How far a great step stands out from the flight beneath it, so no two faces lie at one depth. */

@@ -1368,8 +1368,10 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     - one flight with one idea to each zone, where a single doorway stands a storey up, and the stair hall anywhere else
       (`layOnlyFlight`): the poolrooms' **steps out of the water** (`poolSteps.ts`), the sauna's **benches for a hundred**
       (`saunaSteps.ts`), the furniture store's **steps of beds** (`storeSteps.ts`), the arcade's **keyboard**
-      (`arcadeSteps.ts`) and the club's **red frames** (`clubSteps.ts`). A new one takes its idea from its zone, and
-      nothing else stands in the room;
+      (`arcadeSteps.ts`), the club's **red frames** (`clubSteps.ts`), the office's hills of **filing cabinets**
+      (`officeSteps.ts`), the car park's **ramp with a car stopped on it** (`parkingRamp.ts`), the service corridors'
+      **throat of pipes** (`serviceSteps.ts`) and the fair hall's **steps up and slides down** (`fairSteps.ts`). A new one
+      takes its idea from its zone, and nothing else stands in the room;
     - the school's **sitting steps** (`sittingSteps` in `schoolStairs.ts`): one broad flight, more than half of it oak tiers as tall as
       a seat, a cushion in every place, for the whole school to be told something;
     - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a

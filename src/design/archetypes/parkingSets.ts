@@ -130,7 +130,7 @@ const rooftopDeck: Archetype = {
 const flood = { reach: rectOf(2.9, 2.9, 13.1, 13.1), depth: 1.25, cars: [4.9, 8, 11.1], standing: 7 } as const;
 
 /** Lit headlamps on the front of a car at `placement`, and the light they throw ahead of it. */
-const lightHeadlamps = (context: ChunkContext, placement: PropPlacement, candela: number): void =>
+export const lightHeadlamps = (context: ChunkContext, placement: PropPlacement, candela: number): void =>
     context.withFrame(placement, () => {
         const lamps = { behavior: steadyLight, lightPosition: [0, 0.7, 2.6] as Vec3, candela };
         addGlow(context, 'bulbWarm', lamps, (slot) => {
