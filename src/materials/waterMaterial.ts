@@ -113,7 +113,7 @@ const foam = (shared: SharedUniforms, at: Node<'vec2'>, amount: Node<'float'>): 
 const viewUnderWater = viewportTexture();
 
 /** How light passing a body of water fares: its colour, how clear it is, and the sky it shows. */
-type WaterLook = { waterColor: Node<'color'>; clarity: Node<'float'>; sky: Node<'color'> };
+type WaterLook = { waterColor: Node<'color'>; clarity: Node<'float'>; sky: Node<'color'>; mirrorsRoom: boolean };
 
 /**
  * The surface at `at`: its normal, with the simulated water and the wader's churn on the swell, and how much of
@@ -194,8 +194,9 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
         waterColor: uniform(new Color(spec.color)),
         clarity: uniform(spec.clarity ?? 0.75),
         sky: uniform(spec.sky ? new Color(spec.sky) : fallbackSky),
+        mirrorsRoom: !spec.sky,
     };
-    const { waterColor, sky } = look;
+    const { waterColor, sky, mirrorsRoom } = look;
     const at = positionWorld.xz;
     const surface = surfaceAt(shared, at);
     const { normal } = surface;
@@ -210,7 +211,8 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Ha
         .mul(0.98)
         .add(0.02)
         .toVar();
-    const seen = mix(seenThrough(shared, look, surface, toCamera), mirrorIn(shared, normal, sky), fresnel);
+    const overhead = mirrorsRoom ? mirrorIn(shared, normal, sky) : sky.mul(clamp(shared.u_daylight, 0.06, 1));
+    const seen = mix(seenThrough(shared, look, surface, toCamera), overhead, fresnel);
     // Crests of stirred water gather the light overhead into glints.
     const glint = sky.mul(max(surface.churn.z, 0).mul(0.1).add(max(surface.surface.z, 0).mul(6)));
     // Foam lies on the water, white in whatever light reaches it.

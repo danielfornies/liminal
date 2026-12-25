@@ -13,7 +13,7 @@ export const meetingConfig = {
     /** The share of draws that go to the rooms that suit what lies next door, where a zone has any. */
     share: 0.62,
     /** No room comes up more than this many times as often as it would away from a border. */
-    most: 14,
+    most: 24,
     /**
      * Where the world frays the borders stop making sense: from this strangeness on the rooms lean less, and from
      * `transitionConfig.surrealFrom` on not at all.

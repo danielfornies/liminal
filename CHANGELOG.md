@@ -2,9 +2,9 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 25 December 2026, 01:40
+## 25 December 2026, 02:05
 
-Nine more places, and less lying about in all of them.
+Nine more places, and every place holds together.
 
 - In one of the school halls the chairs have got up. All of them. The desks are still waiting.
 - One of the back gardens has a house with no back to it, and rows of white chairs set out on the grass to watch.
@@ -23,13 +23,13 @@ Nine more places, and less lying about in all of them.
 - The great sights stand further apart, one to a stretch, with the rest of the place laid round them.
 - A hedge in the graveyard goes somewhere now: round a part of it, with a gate in it. Garden walls and works fences too.
 - The back gardens and the corn lie on wide level shelves, so there are far fewer steps between them.
+- The back gardens run in rows. Every garden in a row is the same as the next: the same shed, the same trees, the same
+  chair at the head of the same table.
 - Out of doors, a place that has something of its own now keeps to it. Fewer strays, fewer animals, more room.
 
 
 
 
-
-## 25 December 2026, 00:48
 
 ## 25 December 2026, 01:45
 

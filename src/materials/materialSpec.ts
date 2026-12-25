@@ -153,7 +153,10 @@ export type WaterSpec = {
     kind: 'water';
     color: string;
     clarity?: number;
-    /** The sky it shows where the floor's mirror does not reach; the pale light of a hall where left out. */
+    /**
+     * Set for murky or running water under the open sky: the colour of sky it shows, and nothing else, so that no mirror
+     * of the place is drawn for it. Left out, it mirrors the room, and the pale light of a hall where no mirror reaches.
+     */
     sky?: string;
 };
 

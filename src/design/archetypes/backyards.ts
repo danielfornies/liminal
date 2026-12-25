@@ -14,16 +14,26 @@ import {
     addFruitTree,
     addHaystack,
     addWheelbarrow,
+    type CropKind,
     type FruitKind,
 } from '../../construction/props/farmProps';
-import { addDrum, addLotChair, addPicnicTable, addSwingSet, addTyres } from '../../construction/props/outdoorProps';
+import { addLotChair, addPicnicTable, addSwingSet } from '../../construction/props/outdoorProps';
 import { addDivingBoard, addLounger } from '../../construction/props/spaProps';
-import { addBicycle } from '../../construction/props/streetProps';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
-import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, standsBare, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    anyWay,
+    askew,
+    axisFrame,
+    layTrails,
+    preferredAxis,
+    randomTurns,
+    standsBare,
+    turnsToward,
+} from './recipes';
 
 /**
  * Back gardens behind houses nobody answers: boarded fences with a board or two gone, sheds, washing still out,
@@ -43,53 +53,56 @@ const spotIn = (context: ChunkContext, ground: Rect, radius: number): Vec2 | und
     return undefined;
 };
 
-type Plot = 'shed' | 'swings' | 'vegetables' | 'sitting' | 'trampoline' | 'fruit' | 'junk';
+const gardenKinds = ['swings', 'vegetables', 'table', 'trampoline', 'fruit', 'lawn'] as const;
+type GardenKind = (typeof gardenKinds)[number];
 
-/** What one household left in its garden. */
-const layPlot = (context: ChunkContext, ground: Rect, plot: Plot): void => {
+/** A garden: the ground it lies on, down its frame from the house to the far end, and what the household had in it. */
+type Garden = { along: Vec2; across: Vec2; kind: GardenKind; crop: CropKind; fruit: FruitKind };
+
+/** What one garden of a row holds and the next one holds too: one thing, whatever grows there being the same in all. */
+const drawGardenKind = (context: ChunkContext): Pick<Garden, 'kind' | 'crop' | 'fruit'> => {
     const { random } = context;
-    const put = (radius: number, draw: (at: Vec2) => void) => {
-        const at = spotIn(context, ground, radius);
-        if (at) draw(at);
+    return {
+        kind: random.pick(gardenKinds),
+        crop: random.pick(['cabbage', 'beans', 'pumpkin', 'sunflower'] as const),
+        fruit: random.pick(['apple', 'pear', 'bare'] as const),
     };
-    const facing = (at: Vec2): PropPlacement => ({
-        position: at,
-        turns: turnsToward([context.size / 2 - at[0], context.size / 2 - at[1]]),
-        pose: askew(random, 0.15),
-    });
-    if (plot === 'shed') {
-        put(1.3, (at) => addGardenShed(context, facing(at)));
-        put(0.7, (at) => addWheelbarrow(context, anyWay(random, at)));
-    } else if (plot === 'swings') {
-        put(1.8, (at) => addSwingSet(context, facing(at)));
-        put(0.5, (at) => addBicycle(context, anyWay(random, at)));
-    } else if (plot === 'vegetables') {
-        for (let bed = 0; bed < 3; bed++)
-            put(1.3, (at) =>
-                addCropBed(
-                    context,
-                    facing(at),
-                    2.2,
-                    1,
-                    random.pick(['cabbage', 'beans', 'pumpkin', 'sunflower'] as const),
-                ),
-            );
-    } else if (plot === 'sitting') {
-        put(1.2, (at) => addPicnicTable(context, facing(at)));
-        put(0.5, (at) => addLotChair(context, anyWay(random, at)));
-        put(0.4, (at) => addDrum(context, anyWay(random, at)));
-    } else if (plot === 'trampoline') put(1.7, (at) => addTrampoline(context, anyWay(random, at)));
-    else if (plot === 'fruit') {
-        for (let tree = 0; tree < 2; tree++)
-            put(0.9, (at) =>
-                addFruitTree(context, anyWay(random, at), random.pick(['apple', 'pear', 'bare'] as const)),
-            );
-    } else {
-        for (let thing = 0; thing < 3; thing++) put(0.6, (at) => addTyres(context, anyWay(random, at)));
-    }
 };
 
-const plots: readonly Plot[] = ['shed', 'swings', 'vegetables', 'sitting', 'trampoline', 'fruit', 'junk'];
+/** The one thing of a garden, set square in the lawn beside its path. */
+const layLawn = (context: ChunkContext, frame: AxisFrame, { along, across, kind, crop, fruit }: Garden): void => {
+    const middle = (along[0] + along[1]) / 2 - 0.8;
+    const lawn = (across[0] + 1.6 + across[1]) / 2;
+    const put = (at: number, radius: number, draw: (placement: PropPlacement) => void): void => {
+        const position = frame.point(at, lawn);
+        if (context.placement.claim(rectAround(position, radius), { borderMargin: 0.3 }))
+            draw({ position, turns: frame.facingAlong(-1) });
+    };
+    const row = (spacing: number) => [middle - spacing, middle, middle + spacing];
+    if (kind === 'swings') put(middle, 1.7, (placement) => addSwingSet(context, placement));
+    else if (kind === 'trampoline') put(middle, 1.6, (placement) => addTrampoline(context, placement));
+    else if (kind === 'table') {
+        put(middle, 1.1, (placement) => addPicnicTable(context, placement));
+        put(middle - 1.6, 0.4, (placement) => addLotChair(context, { ...placement, turns: frame.facingAlong(1) }));
+    } else if (kind === 'vegetables')
+        for (const at of row(1.9)) put(at, 0.9, (placement) => addCropBed(context, placement, 2.2, 1, crop));
+    else if (kind === 'fruit')
+        for (const at of row(2.6)) put(at, 0.8, (placement) => addFruitTree(context, placement, fruit));
+};
+
+/** A narrow garden: a path of slabs from the house down one side to the shed at the far end, and its lawn beside it. */
+const layGarden = (context: ChunkContext, frame: AxisFrame, garden: Garden): void => {
+    const { along, across } = garden;
+    const path = across[0] + 1.05;
+    for (let slab = along[0] + 0.5; slab < along[1] - 0.6; slab += 0.85) {
+        const rect = frame.rect([slab - 0.34, slab + 0.34], [path - 0.3, path + 0.3]);
+        if (context.clearOfStairs(rect)) context.mesh.level('stonePath', rect, 0.012);
+    }
+    const shed = frame.point(along[1] - 1.3, (across[0] + 1.6 + across[1]) / 2);
+    if (context.placement.claim(rectAround(shed, 1.2), { borderMargin: 0.2 }))
+        addGardenShed(context, { position: shed, turns: frame.facingAlong(-1) });
+    layLawn(context, frame, garden);
+};
 
 /** A gap in a fence run `length` long, somewhere within `[from, to]` of it. */
 const gapIn = (context: ChunkContext, from: number, to: number, width = 1.3): Vec2 => {
@@ -97,34 +110,31 @@ const gapIn = (context: ChunkContext, from: number, to: number, width = 1.3): Ve
     return [start, start + width];
 };
 
-/** Four gardens meeting at their fences, a gap rotted through between each and the next. */
+/** A fence down `frame` at `across`, with gaps in it. */
+const fenceAlong = (context: ChunkContext, frame: AxisFrame, across: number, gaps: Vec2[]): void =>
+    addPaling(context, frame.point(0.6, across), frame.point(context.size - 0.6, across), gaps);
+
+/**
+ * Three narrow gardens side by side, a path down each to its shed and a gap rotted through each fence, and every one of
+ * them the same: the same swings, the same three trees, the same chair at the head of the same table.
+ */
 const gardens: Archetype = {
     zone: 'backyards',
     label: 'Back gardens',
     weight: 3,
     build: (context) => {
-        const { size, random } = context;
-        const [x, z] = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        addPaling(
-            context,
-            [x, 0.6],
-            [x, size - 0.6],
-            [gapIn(context, 0.8, z - 0.9), gapIn(context, z + 0.3, size - 2)],
-        );
-        addPaling(
-            context,
-            [0.6, z],
-            [size - 0.6, z],
-            [gapIn(context, 0.8, x - 0.9), gapIn(context, x + 0.3, size - 2)],
-        );
-        const chosen = random.shuffle([...plots]);
-        const quarters: Rect[] = [
-            { x0: 1, z0: 1, x1: x - 0.4, z1: z - 0.4 },
-            { x0: x + 0.4, z0: 1, x1: size - 1, z1: z - 0.4 },
-            { x0: 1, z0: z + 0.4, x1: x - 0.4, z1: size - 1 },
-            { x0: x + 0.4, z0: z + 0.4, x1: size - 1, z1: size - 1 },
-        ];
-        quarters.forEach((ground, index) => layPlot(context, ground, chosen[index]));
+        const { size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const kind = drawGardenKind(context);
+        const wide = size / 3;
+        for (const fence of [wide, wide * 2])
+            fenceAlong(context, frame, fence, [gapIn(context, 1.2, 6), gapIn(context, 8, size - 1.6)]);
+        for (let garden = 0; garden < 3; garden++)
+            layGarden(context, frame, {
+                ...kind,
+                along: [0.6, size - 0.6],
+                across: [garden * wide, (garden + 1) * wide],
+            });
     },
 };
 
@@ -161,10 +171,10 @@ const poolGarden =
         const board = frame.point(ends[1] + 1.15, middle);
         if (context.placement.claim(rectAround(board, 0.5)))
             addDivingBoard(context, { position: board, turns: frame.facingAlong(-1) });
-        for (let along = ends[0] + 1.2; along < ends[1] - 1; along += random.range(1.7, 2.6)) {
+        for (let along = ends[0] + 1.2; along < ends[1] - 1; along += 1.9) {
             const at = frame.point(along, across[0] - 1.8);
             if (context.placement.claim(rectAround(at, 0.7)))
-                addLounger(context, { position: at, turns: frame.facingAcross(1), pose: askew(random, 0.3) });
+                addLounger(context, { position: at, turns: frame.facingAcross(1) });
         }
         if (dry) {
             // The party that never ended, moved down to the floor of the pool.
@@ -179,10 +189,7 @@ const poolGarden =
         }
         const shed = spotIn(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, 1.3);
         if (shed) addGardenShed(context, { position: shed, turns: turnsToward([middle - shed[0], middle - shed[1]]) });
-        const fenceAt = frame.point(0, across[1] + 3);
-        if (frame.axis === 'x')
-            addPaling(context, [1, fenceAt[1]], [size - 1, fenceAt[1]], [gapIn(context, 1, 6), gapIn(context, 8, 13)]);
-        else addPaling(context, [fenceAt[0], 1], [fenceAt[0], size - 1], [gapIn(context, 1, 6), gapIn(context, 8, 13)]);
+        fenceAlong(context, frame, across[1] + 3, [gapIn(context, 1, 6), gapIn(context, 8, 13)]);
     };
 
 const greenPool: Archetype = { zone: 'backyards', label: 'Green pool', weight: 1.6, build: poolGarden(false) };
@@ -218,34 +225,24 @@ const washingLines: Archetype = {
                 at += width + 0.2;
             }
         }
-        const basket = freeSpot(context, 0.6, 1.5);
-        if (basket) addLotChair(context, anyWay(random, basket));
     },
 };
 
-/** A garden given to the children: swings, a trampoline, a sandpit with a bucket still in it, bikes dropped. */
+/** Every swing of the street stood in one garden, set after set in rows, all facing one way over the cut grass. */
 const playGarden: Archetype = {
     zone: 'backyards',
-    label: 'Play garden',
-    weight: 1.6,
+    label: 'Garden of swings',
+    weight: 1.2,
     build: (context) => {
-        const { size, random, mesh } = context;
-        const whole = { x0: 1, z0: 1, x1: size - 1, z1: size - 1 };
-        for (const plot of ['swings', 'trampoline', 'trampoline', 'swings', 'shed', 'sitting'] as const)
-            layPlot(context, whole, plot);
-        const pit = spotIn(context, whole, 1.3);
-        if (!pit) return;
-
-        context.flatten(rectAround(pit, 1.3));
-        mesh.box('sand', [pit[0] - 1, 0, pit[1] - 1], [pit[0] + 1, 0.06, pit[1] + 1], ['bottom']);
-        for (const side of [-1, 1]) {
-            mesh.box('plankOld', [pit[0] - 1.1, 0, pit[1] + side - 0.1], [pit[0] + 1.1, 0.22, pit[1] + side + 0.1]);
-            mesh.box('plankOld', [pit[0] + side - 0.1, 0, pit[1] - 1], [pit[0] + side + 0.1, 0.22, pit[1] + 1]);
-        }
-        mesh.cylinder('paintRed', [pit[0] + random.range(-0.5, 0.5), pit[1]], 0.13, [0.06, 0.3], {
-            topRadius: 0.17,
-            segments: 8,
-        });
+        const { size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        for (const along of [size * 0.2, size * 0.5, size * 0.8])
+            for (const across of [size * 0.18, size * 0.5, size * 0.82]) {
+                const position = frame.point(along, across);
+                if (context.placement.claim(rectAround(position, 1.6), { borderMargin: 0.3 }))
+                    addSwingSet(context, { position, turns: frame.facingAlong(1) });
+            }
+        context.addSight([size / 2, size / 2], 3, 'sombre');
     },
 };
 
@@ -260,12 +257,10 @@ const treeHouse: Archetype = {
         context.placement.reserve(rectAround(centre, 2.4));
         addTreeHouse(context, { position: centre, turns: randomTurns(random) });
         context.addSight(centre, 3, 'tender');
-        const whole = { x0: 1, z0: 1, x1: size - 1, z1: size - 1 };
-        for (const plot of random.shuffle([...plots]).slice(0, 4)) layPlot(context, whole, plot);
     },
 };
 
-/** The lane along the backs of the gardens: two fences, their gates hanging, a shed and the bins left out. */
+/** The lane along the backs of the gardens: two fences with their gates gone, a garden like the next either side, and the bins left out. */
 const backLane: Archetype = {
     zone: 'backyards',
     label: 'Back lane',
@@ -278,13 +273,12 @@ const backLane: Archetype = {
         context.flatten(lane);
         context.placement.reserve(lane);
         mesh.level('gravel', frame.rect([0.1, size - 0.1], [across - 1.2, across + 1.2]), 0.012);
+        const kind = drawGardenKind(context);
         for (const side of [-1, 1]) {
             const at = across + side * 1.5;
-            const gaps = [gapIn(context, 1, 6), gapIn(context, 8.5, 14)];
-            if (frame.axis === 'x') addPaling(context, [0.6, at], [size - 0.6, at], gaps);
-            else addPaling(context, [at, 0.6], [at, size - 0.6], gaps);
-            const ground = frame.rect([1, size - 1], side < 0 ? [1, at - 0.4] : [at + 0.4, size - 1]);
-            for (const plot of random.shuffle([...plots]).slice(0, 2)) layPlot(context, ground, plot);
+            fenceAlong(context, frame, at, [gapIn(context, 1, 6), gapIn(context, 8.5, 14)]);
+            const ground: Vec2 = side < 0 ? [Math.max(0, at - size / 3), at] : [at, Math.min(size, at + size / 3)];
+            layGarden(context, frame, { ...kind, along: [0.6, size - 0.6], across: ground });
         }
         for (let bin = random.integer(2, 5); bin > 0; bin--) {
             const [x, z] = frame.point(random.range(1.5, size - 1.5), across + random.pick([-1.05, 1.05]));

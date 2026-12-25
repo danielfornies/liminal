@@ -317,7 +317,7 @@ export const outdoorMaterials = {
     moss: { kind: 'standard', textures: textures.moss, repeatMeters: [0.6, 0.6], footstep: 'grass' },
     /** Spring water in an oasis, and the brown water of a bog. */
     oasisWater: { kind: 'water', color: '#2c7a70', clarity: 0.7 },
-    bogWater: { kind: 'water', color: '#2a2a18', clarity: 0.3 },
+    bogWater: { kind: 'water', color: '#2a2a18', clarity: 0.3, sky: '#8f9ca3' },
     brookWater: { kind: 'water', color: '#2f9fb8', clarity: 0.4, sky: '#6fabf0' },
     streamWater: { kind: 'water', color: '#35564f', clarity: 0.75 },
     rustedTank: plain('#7a4a2e', 0.8, 0.3),

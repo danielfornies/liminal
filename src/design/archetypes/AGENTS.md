@@ -161,9 +161,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   a gathering of scarecrows, a combine stopped in its swath, a farmhouse with its porch lamp on, a windpump, a
   tithe barn, a ring of doors. Great crop circles 32 m across are pressed through many fields at once (`cropCircle`).
   - On an open side both chunks pick the same spot for the way, so it runs on unbroken.
-- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`,
-  `props/backGardenProps.ts`), sheds, swings and trampolines, pools gone green or drained (`PoolOptions.dry`),
-  a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
+- **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
+  them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
+  same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
+  garden, a way through sheets on washing lines, a lit tree house, a lane between two rows of gardens. Closed sides
   are the backs of houses (`form.facade: 'suburb'`). An orchard grows at the bottom of some.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,

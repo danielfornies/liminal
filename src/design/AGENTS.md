@@ -642,7 +642,8 @@ snake god, a siren and four kinds of sphinx. A few animals are modelled as sculp
   One in the air or carrying another stays as modelled (`modelled`).
 - **One idea to a place.** Under the sky, a room with something of its own to come upon (`context.addSight`) is given
   nothing besides: no art, furniture, animal or oddity (`hasItsOwn` in `dressing.ts`, `isSpokenFor` in `oddities.ts`).
-  What stands in a room belongs to that room's idea, however strange the idea is.
+  What stands in a room belongs to that room's idea, however strange the idea is. Oddities come less than half as
+  often under the sky as indoors (`underSky`), since one is seen there from many rooms at once.
 - **Lines of the world** (`worldLines.ts`): a brook, a path or a row of lamps that goes on for hundreds of metres lies where a
   slow noise is 0. Each chunk works out its own stretch, so the line needs nothing of the chunks beside it.
 - **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground now and then in rooms of the

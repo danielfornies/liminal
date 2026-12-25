@@ -112,7 +112,7 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0,
     },
     backyards: {
-        furniture: { chance: 0.3, pool: 'dumped', most: 2, neglected: true },
+        furniture: { chance: 0.06, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.04,
     },
     desert: {

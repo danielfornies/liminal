@@ -121,6 +121,8 @@ import { worldConfig } from './worldConfig';
 export const oddityConfig = {
     /** Odds that a room holds an oddity, where reality holds and where it frays most. */
     chance: [0.03, 0.6] as Vec2,
+    /** How often one comes under the sky, against indoors: it is seen from far off there, and from many rooms at once. */
+    underSky: 0.4,
     /** Odds of a second oddity in a room that has one. */
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */
@@ -1910,7 +1912,10 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const moodFactor = record.mood ? moodConfig.traits[record.mood].strangeness : 1;
     const stranger = record.stranger ?? 1;
     const chance =
-        (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor * stranger;
+        (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) *
+        moodFactor *
+        stranger *
+        (context.isOutdoor ? oddityConfig.underSky : 1);
     // A fear returned is built as strange as the last room of a dead end.
     const deadEnd = record.deadEnd === true || record.fear !== undefined;
     // Under the sky a room that has something of its own keeps to it: a second strange thing beside it is only clutter.
