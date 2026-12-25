@@ -22,6 +22,14 @@ type Voice = {
     pressure?: { hertz: Vec2; level: number };
     /** What it cries from far off, all at once, sinking as it dies away. */
     screams?: { id: SampleId; layers: readonly Layer[] };
+    /** How its feet sound as they come down: a low tone, with some of the ground in it, and the iron of it ringing. */
+    treads?: {
+        hertz: number;
+        level: number;
+        seconds: number;
+        ground: { level: number; hertz: number };
+        rings?: readonly number[];
+    };
     /** What it leaps with, all at once. */
     leaps: readonly (Layer & { id: SampleId })[];
 };
@@ -66,10 +74,41 @@ const voices: Record<Beast, Voice> = {
                 { rate: 0.25, level: 1.4 },
             ],
         },
+        treads: { level: 0.95, hertz: 41, seconds: 0.38, ground: { level: 0.24, hertz: 150 } },
         leaps: [
             { id: 'scream-goat', rate: 0.85, level: 1.35 },
             { id: 'scream-goat', rate: 0.43, level: 1.35 },
             { id: 'gasp-goat', rate: 1, level: 0.9 },
+        ],
+    },
+    /** A motor that labours and catches, a crane's slowed, and iron groaning as it is bent. It has no other voice. */
+    wreck: {
+        keeps: {
+            id: 'crane-travelling',
+            rates: [
+                [0.36, 0.62],
+                [0.27, 0.43],
+            ],
+            level: [0.5, 1.5],
+            nearing: 1.5,
+        },
+        mutters: {
+            id: 'groan-metal',
+            from: 0,
+            every: [7, 13],
+            layers: [{ rate: 0.6, level: 0.55 }],
+        },
+        treads: {
+            level: 0.8,
+            hertz: 52,
+            seconds: 0.26,
+            ground: { level: 0.4, hertz: 260 },
+            // No two of them in tune: struck plate, not a bell.
+            rings: [317, 743, 1187, 2210],
+        },
+        leaps: [
+            { id: 'groan-metal', rate: 1.7, level: 1.3 },
+            { id: 'falling-iron', rate: 0.8, level: 1.4 },
         ],
     },
 };
@@ -83,8 +122,10 @@ const shared = {
     /** The dullness of what is far off, against close by, as a lowpass in hertz. */
     brightness: [700, 5200],
     reverb: 0.25,
-    /** A hoof of stone set down: a low thump, with a little of the ground in it. */
-    hoof: { level: 0.95, hertz: 41, seconds: 0.38, ground: { level: 0.24, hertz: 150 } },
+    /** Struck plate: how loud each of its tones is against the tread, and how long the lowest of them lasts, in seconds. */
+    ring: { level: 0.085, seconds: 0.42 },
+    /** Iron dragged over the ground: the bands of it, in hertz, how loud, and how long. */
+    scrape: { bands: [620, 1750, 3100], level: 0.2, seconds: 0.55 },
     /** Heard from rooms away: how dull, as a lowpass in hertz, and how much of the halls' echo, next to it and furthest off. */
     away: { brightness: [5200, 420], reverb: [0.25, 1.3] },
     /** How far a scream sinks as it goes on, as a share of its rate, and how dull it is at the furthest: it carries. */
@@ -121,8 +162,8 @@ const hum = (context: AudioContext, hertz: number, into: AudioNode): OscillatorN
 
 /**
  * A beast that hunts, as it is heard: a voice from where it stands that sinks as it slows, into stone grinding to a
- * stop, and what it leaps with. The wolf's paws make no sound, and the goat's hooves a low thump each,
- * heard from rooms away, as its screams are.
+ * stop, and what it leaps with. The wolf's paws make no sound, the goat's hooves a low thump each, heard from rooms away,
+ * as its screams are, and a machine stamps with one foot and scrapes the other after it.
  */
 export class BeastVoice {
     private readonly voice: Voice;
@@ -171,11 +212,29 @@ export class BeastVoice {
         for (const layer of mutters.layers) this.utter(mutters.id, layer, sounding.muttering, at.level);
     }
 
-    /** A hoof set down where it stands, `weight` of it from 0 to 1 and over, and `far` off, from 0 near by to 1 rooms away. */
-    tread({ bearing, level }: Heard, weight: number, far = 0): void {
+    /** What it drags after it scraping over the ground where it stands, `far` off as in `tread`. */
+    scrape({ bearing, level }: Heard, far = 0): void {
         const { context, noise } = this;
         const out = this.from(bearing, far);
-        const { hertz, seconds, ground, level: hardest } = shared.hoof;
+        const { bands, level: loudest, seconds } = shared.scrape;
+        for (const [index, frequency] of bands.entries())
+            noiseBurst(context, out, noise, {
+                frequency: frequency * between([0.9, 1.1]),
+                q: 5,
+                seconds: seconds * between([0.8, 1.2]),
+                level: (loudest * level) / (index + 1),
+                attack: 0.09,
+            });
+    }
+
+    /** A foot set down where it stands, `weight` of it from 0 to 1 and over, and `far` off, from 0 near by to 1 rooms away. */
+    tread({ bearing, level }: Heard, weight: number, far = 0): void {
+        const { context, noise } = this;
+        const { treads } = this.voice;
+        if (!treads) return;
+
+        const out = this.from(bearing, far);
+        const { hertz, seconds, ground, level: hardest, rings = [] } = treads;
         const loud = hardest * level * weight;
         thump(context, out, { frequency: hertz, seconds, level: loud });
         noiseBurst(context, out, noise, {
@@ -184,6 +243,13 @@ export class BeastVoice {
             seconds: 0.1,
             level: loud * ground.level,
         });
+        const { ring } = shared;
+        for (const [index, tone] of rings.entries())
+            thump(context, out, {
+                frequency: tone * between([0.96, 1.04]),
+                seconds: ring.seconds / (1 + index * 0.6),
+                level: (loud * ring.level) / (1 + index * 0.5),
+            });
     }
 
     /** It screams, `far` off. */

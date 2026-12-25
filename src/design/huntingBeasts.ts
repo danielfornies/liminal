@@ -34,10 +34,22 @@ type BeastKind = {
      */
     crawls?: { under: number; seconds: number; ahead: number; pace: number; head: number; aside: number };
     /**
-     * It wakes from no statue but sets out from far off (`stalkConfig`), and comes on at this many metres a second
-     * whatever the player does: no stare stops it, and it never turns to stone.
+     * It comes on at this many metres a second whatever the player does: no stare stops it, and it finds its own way,
+     * through shut doors too.
      */
     pace?: number;
+    /** It wakes from nothing that stands or lies about, but sets out from far off (`stalkConfig`). */
+    isFromAfar?: true;
+    /**
+     * It lies on the ground until it wakes, and takes `rises` seconds to get up. After `lasts` seconds on its feet it
+     * breaks down where it is, in `falls` seconds, and lies there. It turns only by `turns` radians a second.
+     */
+    wrecked?: { rises: number; lasts: number; falls: number; turns: number };
+    /**
+     * Others of its kind that lie about get up too once it is after the player: up to `most` of them, one every `every`
+     * seconds, from `from` to `to` metres off. Each keeps `apart` metres behind the one before it.
+     */
+    joined?: { most: number; every: Vec2; from: number; to: number; apart: number };
 };
 
 export const beasts: Record<Beast, BeastKind> = {
@@ -63,10 +75,27 @@ export const beasts: Record<Beast, BeastKind> = {
         crawls: { under: 1.5, seconds: 0.9, ahead: 2.4, pace: 0.55, head: 0.6, aside: 0.45 },
         // A walk is 1.45 m/s: only someone who stops, or has to turn back, is caught.
         pace: 1.15,
+        isFromAfar: true,
+    },
+    wreck: {
+        zones: ['works', 'gasworks'],
+        stones: ['robotOrange', 'machineGreen', 'rustDeep'],
+        body: { radius: 0.34, height: 1.75, long: 0.16 },
+        climbs: 0.45,
+        head: 1.45,
+        leap: { stops: 1.1, height: 1.5 },
+        glow: 5,
+        // Slower than the goat: it is walked away from with ease, but not for good.
+        pace: 0.95,
+        wrecked: { rises: 3.4, lasts: 150, falls: 1.3, turns: 0.95 },
+        joined: { most: 2, every: [9, 16], from: 5, to: 28, apart: 1.3 },
     },
 };
 
 const kinds = Object.keys(beasts) as Beast[];
+
+/** How many beasts are after the player at once, at most. */
+export const packSize = 1 + Math.max(...kinds.map((beast) => beasts[beast].joined?.most ?? 0));
 
 /** Which beast is cut from `stone`. */
 export const beastOf = (stone: BeastStone): Beast =>
@@ -75,7 +104,7 @@ export const beastOf = (stone: BeastStone): Beast =>
 /** `material` as the stone of a beast that wakes from its place in `zone`, if it is one. */
 export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefined =>
     kinds
-        .filter((beast) => !beasts[beast].pace && beasts[beast].zones.includes(zone))
+        .filter((beast) => !beasts[beast].isFromAfar && beasts[beast].zones.includes(zone))
         .flatMap((beast) => beasts[beast].stones)
         .find((stone) => stone === material);
 
@@ -83,7 +112,8 @@ export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefi
  * The beasts that hunt: a wolf of stone in the wild, and a goat in hell. A wolf the player has walked past wakes behind
  * their back and comes slowly after them while they look elsewhere. Stared at, it slows, and stops in the middle of a
  * step. Stared at for long enough, it turns back to stone for good. The goat comes from far off, and nothing stops it
- * (`stalkConfig`). Whichever reaches them, all goes dark, and it drags them off (`dragConfig`). Played out by
+ * (`stalkConfig`). A machine that lay wrecked in the works gets up behind them, and lurches after them until it breaks
+ * down again, others getting up to follow it. Whichever reaches them, all goes dark, and it drags them off (`dragConfig`). Played out by
  * `world/BeastHunt.ts`, as one of the uneasy moments of `world/Unease.ts`.
  */
 export const huntConfig = {
@@ -170,9 +200,10 @@ export const stalkConfig = {
 export const dragConfig: Record<Beast, { rooms: number; hurts: number }> = {
     wolf: { rooms: 2, hurts: 60 },
     goat: { rooms: 5, hurts: 110 },
+    wreck: { rooms: 2, hurts: 60 },
 };
 
-/** Comes on or stands watched, has turned to stone, has caught the player, or has lost them. */
+/** Comes on or stands watched, is stone or a wreck again, has caught the player, or has lost them. */
 export type HuntState = 'hunting' | 'stone' | 'caught' | 'lost';
 
 export type Hunt = {
@@ -203,8 +234,9 @@ export type HuntMeeting = {
     reaches: boolean;
     /** How fast this one is, 1 as usual. */
     eagerness: number;
-    /** The pace it keeps whatever they do, for one nothing stops (`BeastKind.pace`). */
+    /** The pace it keeps whatever they do, for one nothing stops (`BeastKind.pace`), and how long it keeps it up. */
     pace?: number;
+    lasts?: number;
 };
 
 export const huntBegun = (): Hunt => ({
@@ -225,12 +257,14 @@ const wantedSpeed = ({ distance, seen, playerSpeed, eagerness }: HuntMeeting): n
 };
 
 /** Moves the hunt of one that nothing stops on by a frame. It slips away only where nobody sees it go. */
-const comeOn = (before: Hunt, { deltaSeconds, distance, seen, barred, reaches }: HuntMeeting, pace: number): Hunt => {
+const comeOn = (before: Hunt, meeting: HuntMeeting, pace: number): Hunt => {
+    const { deltaSeconds, distance, seen, barred, reaches, lasts = Number.POSITIVE_INFINITY } = meeting;
     const { slows, gathers, reach, patience, lost } = huntConfig;
     const speed = barred ? 0 : clamp(pace, before.speed - slows * deltaSeconds, before.speed + gathers * deltaSeconds);
     const waitedFor = barred ? before.waitedFor + deltaSeconds : 0;
     const hunt = { ...before, speed, waitedFor, seconds: before.seconds + deltaSeconds };
     if (speed > 0 && reaches && distance <= reach) return { ...hunt, state: 'caught', seconds: 0 };
+    if (hunt.seconds >= lasts) return { ...hunt, state: 'stone', speed: 0 };
     return !seen && (distance > lost || waitedFor >= patience) ? { ...hunt, state: 'lost' } : hunt;
 };
 

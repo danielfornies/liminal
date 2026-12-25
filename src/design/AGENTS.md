@@ -17,7 +17,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
-| `fairPlan.ts` | The halls standing in the fairs: which fair holds which, their shapes and where each stands |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards and yards in the works |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -47,7 +47,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
-| `huntingBeasts.ts` | The wolf and the goat that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, and what it costs to be caught |
+| `huntingBeasts.ts` | The wolf, the goat and the wrecks that hunt: how the wolf comes on, stops when stared at and turns to stone, how the goat comes from far off, how a wreck gets up and breaks down again, and what it costs to be caught |
 | `takenByDark.ts` | The dark taking the statue of the dreamer before their eyes: when, down what hall, and what each way of meeting it leaves |
 | `lookedAt.ts` | The statue of the dreamer looking at another of what the dreamer stared at: when, at what and from where |
 | `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
@@ -161,9 +161,13 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
   shorten the blend.
 - **Halls in the fairs.** From the ninth edition, a fair district is cut into precincts of three rooms,
-  and most hold a hall two rooms square, long or wide (`fairPlan.ts`): the winter garden in the overgrown
+  and most hold a hall two rooms square, long or wide (`precincts.ts`): the winter garden in the overgrown
   park and at dusk, the fair under the roof at dusk and by night. Open fair is always left between two, so
   a walk goes off the midway under a roof and out again several times. Wide ways join a hall to its fair.
+- **Factories in the yards.** From the twelfth edition, the burning yards and the works are cut up the same way. Most
+  precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
+  through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
+  at one level (`proceduralElevation`).
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -875,17 +879,17 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`), and out in the snow it is
   more often a wolf with red eyes;
 - the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows);
-- in the forest and the snow a stone wolf you walked past comes growling after you, and in hell a goat comes
-  from rooms away and never stops (§ The beasts that hunt).
+- in the forest and the snow a stone wolf you walked past comes growling after you, in the works a wrecked machine gets
+  up off the ground and lurches after you, and in hell a goat comes from rooms away and never stops (§ The beasts that hunt).
 
 Nothing ever happens, save that the last three can reach you. The dark leaves no mark. The beasts drag you off.
 
 None of it begins while the player is in a refuge, a cabin that still keeps the weather out (`world/Shelter.ts`).
 Nothing knocks there and no statue moves.
 
-Save for the wolf and the goat, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
+Save for the wolf, the wreck and the goat, they come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
-the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf six. The goat has no limit. The save counts them (`unease`).
+the far-off runner and the swell once, the dark twice, the figure and the hush three times, the wolf and the wreck six. The goat has no limit. The save counts them (`unease`).
 The dark counts once it has come `near`. One turned back before that was hardly noticed, and counts only after
 `uneaseConfig.dark.unnoticed` of them.
 
@@ -919,8 +923,9 @@ it take the statue (§ The dark takes the statue).
 
 ### The beasts that hunt
 
-Two beasts come after the player: a stone wolf in the forest and the snow, and a goat in hell (`huntingBeasts.ts`,
-played out by `world/BeastHunt.ts`). One hunts at a time. What sets one apart from the other is in `beasts`.
+Three beasts come after the player: a stone wolf in the forest and the snow, a goat in hell, and the wrecked machines of
+the works and the burning yards (`huntingBeasts.ts`, played out by `world/BeastHunt.ts`). One kind hunts at a time, and only
+wrecks hunt together. What sets one apart from another is in `beasts`.
 
 **The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
@@ -960,9 +965,21 @@ a room far off some time after the player comes into hell, and always knows wher
   leaping.
 - **It gives up only where they leave hell.** Once it has caught them it rests a while, and sets out again from far off.
 
-**Caught by either**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
+**A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
+move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
+
+- **It gets up**, onto its knees and then its feet, in `rises` seconds, its eye and its furnace lighting.
+- **It lurches after them**, stamping with one foot and scraping the other after it. No stare stops it. It is slower than
+  the goat (`pace`), finds its way as the goat does and breaks down doors, so it is easy to walk away from and hard to be
+  rid of.
+- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
+  keep off one another's heels.
+- **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
+  works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
+
+**Caught by any of them**, the player is dragged off (`dragConfig`). All is dark, with only the sound of it (`audio/dragging.ts`).
 They come round on the floor of a room they had come through (`world/WayCome.ts`), five rooms back for the goat and two for
-the wolf, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
+the others, or as many as there are. For a minute or two they limp and soon run out of breath (`hurt` in `player/Stamina.ts`).
 The map, the discoveries and everything else in the save stay as they were.
 
 ### The statue behind you

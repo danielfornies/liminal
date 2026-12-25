@@ -194,11 +194,6 @@ const heaped: Record<JunkKind, number> = {
     wheel: 2,
 };
 
-/** What lies low enough to be trodden round. */
-export const strewn = { gear: 1.4, spring: 1.3, pipe: 2, girder: 1.6, wheel: 1.6 } as const satisfies Partial<
-    Record<JunkKind, number>
->;
-
 /** One piece of junk lying, leaning or half sunk as `placement` poses it, `elevation` up. */
 export const drawJunk = (context: ChunkContext, placement: PropPlacement, kind: JunkKind, elevation = 0): void => {
     const { mesh, random } = context;

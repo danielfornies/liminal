@@ -28,6 +28,7 @@ import type { SharedUniforms } from '../sharedUniforms';
 import { leftByDark } from './followingDark';
 import { namedLoop } from './namedLoop';
 import { seaOver, throughSea, underSeaOr } from './sea';
+import { throughSmog } from './smog';
 
 export const luminance = vec3(0.2126, 0.7152, 0.0722);
 
@@ -166,6 +167,14 @@ export const applyAtmosphericFog = (
     return underSeaOr(shared, () => throughSea(shared, color, position, lampsInSea(shared)).mul(left()), dry);
 };
 
+/** `color` at `position` through the works' smog, which hangs over the open air and the works themselves. */
+export const smogBefore = (shared: SharedUniforms, color: Node<'vec3'>, position: Node<'vec3'>): Node<'vec3'> =>
+    throughSmog(shared, color, position, () => {
+        const { layer, component } = gpuChannel(channels.smog);
+        const air = rawLayer(shared, position.xz, layer).toVar();
+        return max(componentOf(air, component), componentOf(air, gpuChannel(channels.open).component));
+    });
+
 /**
  * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
  * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
@@ -213,5 +222,5 @@ const throughAir = (
         );
         transmittance.assign(remaining);
     });
-    return color.mul(transmittance).mul(left).add(scattered);
+    return smogBefore(shared, color, position).mul(transmittance).mul(left).add(scattered);
 };

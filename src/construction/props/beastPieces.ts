@@ -3,12 +3,13 @@ import type { Vec3 } from '../../types/geometry';
 import { MeshBatcher } from '../MeshBatcher';
 import type { DrawnMesh } from '../merge';
 import { welded } from '../weld';
+import type { MachinePiece } from './brokenMachine';
 import type { GoatPiece } from './cubistGoat';
 import { meshStones, type Stone } from './dreamer/stone';
 import type { WolfPiece } from './huntingWolf';
 
 /** A piece of a beast that hunts, that moves as one. */
-export type BeastPiece = WolfPiece | GoatPiece;
+export type BeastPiece = WolfPiece | GoatPiece | MachinePiece;
 
 /** One draw of a beast that hunts, its corners told from the `piece`'s own joint. What `burns` dies out with its eyes. */
 export type BeastDraw = { piece: BeastPiece; mesh: DrawnMesh; burns?: true };

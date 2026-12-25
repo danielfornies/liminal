@@ -30,6 +30,7 @@ import { lampsInSea } from '../materials/nodes/air';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
+import { throughSmog } from '../materials/nodes/smog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
@@ -382,7 +383,10 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
     Fn(() => {
         const view = skyViewOf(shared);
         const clouded = cloudsOver(shared, view, clearSky(shared, view)).toVar();
-        const hazed = hazeBefore(shared, view, clouded).toVar();
+        const smoggy = throughSmog(shared, clouded, cameraPosition.add(view.direction.mul(skyDistance)), () =>
+            float(1),
+        );
+        const hazed = hazeBefore(shared, view, smoggy).toVar();
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();

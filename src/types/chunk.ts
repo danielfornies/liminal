@@ -181,11 +181,14 @@ export type ChunkContents = {
  */
 export type Refuge = { rect: Rect; heights: Vec2; door?: string };
 
-/** The beasts of stone that may wake: a wolf in the wild, a goat in hell. */
-export type Beast = 'wolf' | 'goat';
+/** What may wake and come after the player: a wolf of stone in the wild, a goat in hell, a wrecked machine among the works. */
+export type Beast = 'wolf' | 'goat' | 'wreck';
 
-/** What a beast that may wake is cut from, which says which beast it is (`beastOf`). */
-export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue';
+/** What a beast that may wake is cut from or plated with, which says which beast it is (`beastOf`). */
+export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue' | WreckPlate;
+
+/** The plates of the machines that mend themselves. */
+export type WreckPlate = 'robotOrange' | 'machineGreen' | 'rustDeep';
 
 /**
  * A stone beast that may wake once the player has passed it (`design/huntingBeasts.ts`): where it stands, how far it is

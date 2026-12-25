@@ -24,7 +24,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { Motion } from '../types/machinery';
 import type { PlumeSpec } from './materialSpec';
 import { movedPosition } from './movedPosition';
-import { atmosphereLayer, fadeIntoHaze, lampsInSea, sampleLightField } from './nodes/air';
+import { atmosphereLayer, fadeIntoHaze, lampsInSea, sampleLightField, smogBefore } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { daylightLeft, throughSea, underSeaOr } from './nodes/sea';
 import type { SharedUniforms } from './sharedUniforms';
@@ -92,8 +92,8 @@ export const createSmokeMaterial = (
     const material = plumeMaterial(shared, motion, climb);
     const up = uv().y;
     const billows = billowsAt(shared, climb).toVar();
-    const thick = facingEye().mul(1.25).add(billows.mul(0.9)).sub(up.mul(0.75)).sub(0.55);
-    const ends = smoothstep(0, 0.02, up).mul(smoothstep(1, 0.62, up));
+    const thick = facingEye().mul(1.25).add(billows.mul(0.9)).sub(up.mul(0.5)).sub(0.45);
+    const ends = smoothstep(0, 0.02, up).mul(smoothstep(1, 0.7, up));
     const alpha = smoothstep(0, 0.75, thick).mul(ends).mul(spec.opacity).mul(leftByDark(shared, positionWorld.xz));
 
     const sky = atmosphereLayer(shared, positionWorld.xz, 0);
@@ -104,7 +104,7 @@ export const createSmokeMaterial = (
         uniform(new Color(spec.color)).rgb.mul(light.mul(top).add(lamps.mul(0.35)).mul(billows.mul(0.9).add(0.35)));
     const dry = () => {
         const optical = haze.a.mul(positionView.z.negate());
-        return mix(haze.rgb, litBy(sky.rgb), exp(optical.mul(optical).negate()));
+        return mix(haze.rgb, smogBefore(shared, litBy(sky.rgb), positionWorld), exp(optical.mul(optical).negate()));
     };
     const drowned = () => {
         const day = shared.u_seaLight.mul(daylightLeft(shared.u_sea.x.sub(positionWorld.y)));

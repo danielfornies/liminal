@@ -3,8 +3,8 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { hallBlockAt } from './fairPlan';
-import { journeyEditionOf, laysFairHalls, worldKey } from './journey';
+import { journeyEditionOf, laysFactories, worldKey } from './journey';
+import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
@@ -170,9 +170,6 @@ export const elevationConfig = {
     originRadius: 1,
 } as const;
 
-/** The zones a hall standing in a fair may be. */
-const fairZonesUnderRoof: ReadonlySet<ZoneId> = new Set(['fairHall', 'winterGarden']);
-
 /** Whether a zone's floor is the land itself, rolling with it, instead of a built floor at one level. */
 export const isLand = (zone: ZoneId): boolean => zones[zone].terrain !== undefined;
 
@@ -268,6 +265,22 @@ const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: num
 };
 
 /**
+ * The block of `zone` a chunk belongs to, by its first chunk, if it stands in one. In worlds planned before there were
+ * factories, any chunk of a hall that falls where a block might lie counts as one.
+ */
+const standsInBlock = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    zone: ZoneId,
+    precincts: Precincts,
+): ChunkCoordinates | undefined => {
+    const block = blockAt(seed, coordinates, precincts);
+    if (!block || !laysFactories(journeyEditionOf(seed))) return block;
+
+    return heldIn(seed, block, districtOf(seed, block).zone, precincts) === zone ? block : undefined;
+};
+
+/**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
  */
@@ -275,9 +288,9 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
-    // A hall standing in a fair stands on the land of the fair, at one level from end to end.
-    const block =
-        laysFairHalls(journeyEditionOf(seed)) && fairZonesUnderRoof.has(zone) && hallBlockAt(seed, coordinates);
+    // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end.
+    const precincts = precinctsHolding(zone, journeyEditionOf(seed));
+    const block = precincts && standsInBlock(seed, coordinates, zone, precincts);
     if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
 
     const { wing, follow = 0 }: LevelProfile = elevationConfig.profiles[zone];

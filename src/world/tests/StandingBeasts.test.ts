@@ -91,4 +91,17 @@ describe('the wolves that stand in the wild', () => {
         expect(later.view.shown).toBe(false);
         expect(later.wolves.behind).toEqual([]);
     });
+
+    test('put back at once where one could not come after them, and are found lying about', () => {
+        const { wolves, view } = one();
+        const at: Vec3 = [0, 0, 6];
+        expect(wolves.inPlace('wolf', at)).toEqual([{ key, stone: 'basalt', distance: 6 }]);
+        expect(wolves.inPlace('wreck', at)).toEqual([]);
+        wolves.take(key, at);
+        expect(view.shown).toBe(false);
+        expect(wolves.inPlace('wolf', at)).toEqual([]);
+        wolves.restore();
+        expect(view.shown).toBe(true);
+        expect(wolves.inPlace('wolf', at)).toHaveLength(1);
+    });
 });

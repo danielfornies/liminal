@@ -4,7 +4,7 @@ import type { ZoneDefinition } from '../../types/zones';
  * Fairgrounds, from day into night. A park left for decades in pale spring daylight, its rides rusted among
  * the birches grown up through it; a fair left to the weather at dusk, its rides stopped and its bulbs dead;
  * a fair still running at night, every bulb lit and no one there; and, standing in all three, halls of striped canvas and
- * glasshouses of iron (`design/fairPlan.ts`). The families keep them in that order (`regionConfig.families`), so the day
+ * glasshouses of iron (`design/precincts.ts`). The families keep them in that order (`regionConfig.families`), so the day
  * never gives way straight to the night.
  */
 export const fairZones = {

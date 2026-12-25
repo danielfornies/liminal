@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { fromPiece, type GoatPiece, type PieceStance } from '../../construction/props/cubistGoat';
+import type { GoatPiece } from '../../construction/props/cubistGoat';
 import { drawHuntingGoat } from '../../construction/props/huntingGoat';
+import { fromPiece, type PieceStance } from '../../construction/props/jointed';
 import type { Vec3 } from '../../types/geometry';
 import type { BeastPose } from '../beastPose';
 import { goatGait, goatStanceIn, hoovesFallen } from '../goatGait';

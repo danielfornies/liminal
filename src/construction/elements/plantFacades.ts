@@ -339,10 +339,22 @@ const drawRuns = (site: PlantSite, { span, heights: [low, high], front }: Tier):
     }
 };
 
+/** Over this many metres the smog leaves nothing to be seen but the bulk of a thing, and soon not that. */
+const smogHides = 33;
+
+/** How high over the ground the chimneys of a cathedral of them go: the great one, those beside it, and the outermost. */
+export const spires = { nave: [48, 56], aisle: [31, 39], porch: [20, 27] } as const satisfies Record<string, Vec2>;
+
 /** A chimney out of the top of the heap, ringed and stayed, going up in steps to a lip with a red lamp on it. */
-export const drawStack = (site: PlantSite, [x, z]: Vec2, foot: number, height: number, smokes: boolean): void => {
+export const drawStack = (
+    site: PlantSite,
+    [x, z]: Vec2,
+    foot: number,
+    height: number,
+    smokes: boolean,
+    radius = site.random.range(0.42, 0.95),
+): void => {
     const { mesh, random, context } = site;
-    const radius = random.range(0.42, 0.95);
     const body = random.pick([claddingOf(site), claddingOf(site), 'rustDeep', 'sootyIron'] as const);
     const stages = height > 18 ? 3 : 2;
     let [y, wide] = [foot - 0.5, radius];
@@ -351,7 +363,7 @@ export const drawStack = (site: PlantSite, [x, z]: Vec2, foot: number, height: n
         const next = wide * 0.84;
         mesh.cylinder(body, [x, z], wide, [y, top], { topRadius: next, segments: 8, capped: false });
         mesh.cylinder('greasyIron', [x, z], next + 0.1, [top - 0.25, top + 0.12], { segments: 8 });
-        for (let band = y + 3; band < top - 1; band += 7)
+        for (let band = y + 3; band < Math.min(top - 1, smogHides); band += 7)
             mesh.cylinder(
                 'rustDeep',
                 [x, z],
@@ -361,7 +373,7 @@ export const drawStack = (site: PlantSite, [x, z]: Vec2, foot: number, height: n
             );
         [y, wide] = [top, next * 0.92];
     }
-    mesh.sphere({ material: 'warningRed', animation: yardBeacon }, [x, y + 0.2, z + wide], 0.13, 4);
+    if (y < smogHides) mesh.sphere({ material: 'warningRed', animation: yardBeacon }, [x, y + 0.2, z + wide], 0.13, 4);
     if (!smokes) return;
 
     // One wind blows over every yard, along the world's axes and not the frame's.
@@ -373,6 +385,37 @@ export const drawStack = (site: PlantSite, [x, z]: Vec2, foot: number, height: n
         { mouth: wide * 0.9, opens: 4.2, height: random.range(13, 19), lean: [leanX, leanZ] },
         'sootSmoke',
     );
+};
+
+/**
+ * A cathedral of chimneys out of the top of the heap: one so high that nobody has seen its lip, for the smog has it,
+ * and lesser ones stepping down to either side of it, tied to it by flying ducts and pouring their own smoke up after it.
+ */
+const drawSpires = (site: PlantSite, [x0, x1]: Vec2, foot: number): void => {
+    const { mesh, random } = site;
+    const middle = middleOf([x0, x1]) + random.range(-0.2, 0.2);
+    const apart = Math.min(1.25, (x1 - x0) / 4.4);
+    const deep = random.range(0.3, 0.8);
+    drawStack(site, [middle, deep], foot, random.range(...spires.nave) - foot, false, random.range(0.85, 1.05));
+    for (const side of [-1, 1]) {
+        const heights = [random.range(...spires.aisle), random.range(...spires.porch)];
+        for (const [index, top] of heights.entries()) {
+            const [x, z] = [middle + side * apart * (index + 1), deep + random.range(-0.3, 0.5)];
+            const height = Math.max(top - foot, 5);
+            drawStack(site, [x, z], foot, height, index === 1 && random.chance(0.45), 0.55 - index * 0.14);
+            // A duct flying up from its shoulder to the great one, as a buttress does.
+            const from = foot + height * 0.8;
+            mesh.tube('rustDeep', [x, from, z], [middle, from + 3.2, deep], 0.13, 5);
+        }
+    }
+    for (const y of [2.2, 6.5])
+        mesh.tube(
+            'sootyIron',
+            [middle - apart * 2, foot + y, deep + 0.4],
+            [middle + apart * 2, foot + y, deep + 0.4],
+            0.16,
+            5,
+        );
 };
 
 /** What the foot of a bay is, from the ground to the first deck. */
@@ -437,10 +480,11 @@ const drawPlantBay = (site: FacadeSite, bay: Bay): number => {
     const deck = bay.passage ? bay.passage.heights[1] + 0.75 : Math.max(bay.street + 3.1, 3.1) + random.range(0, 1.1);
     drawFoot(site, bay, deck);
     const low = heapTiers(site, bay.span, [deck, summit], random.range(1.1, 2.2), site.top);
-    const stacks = random.weighted({ none: 1.5, one: 2, two: 0.8 });
-    for (let stack = stacks === 'none' ? 0 : stacks === 'one' ? 1 : 2; stack > 0; stack--) {
+    const stacks = random.weighted({ none: 1, one: 1.6, two: 0.8, spires: 1.3 });
+    if (stacks === 'spires') drawSpires(site, bay.span, low);
+    for (let stack = stacks === 'one' ? 1 : stacks === 'two' ? 2 : 0; stack > 0; stack--) {
         const height = random.range(9, 17) + summit * random.range(0.2, 0.75);
-        const smokes = stack === 1 && random.chance(0.12);
+        const smokes = stack === 1 && random.chance(0.3);
         drawStack(site, [random.range(x0 + 0.7, x1 - 0.7), random.range(0.2, 0.9)], low, height, smokes);
     }
     return 0.1;
@@ -461,13 +505,25 @@ export const plantFacade: FacadeBuilder = {
 };
 
 /** How a heap of plant is drawn from afar: how many steps its outline takes along an edge, and its tallest chimneys. */
-export const plantOutline = { steps: 5, chimney: { width: 1.1, height: 21 } } as const;
+export const plantOutline = {
+    steps: 5,
+    chimney: { width: 1.1, height: 21 },
+    spire: { width: 1.5, beside: 0.75 },
+} as const;
 
 /** The height of each step of the heap along an edge from `from` to `to` in the world, as it shows from afar. */
-export const plantSteps = (seed: number, from: Vec2, to: Vec2): readonly { height: number; chimney: boolean }[] =>
+export const plantSteps = (
+    seed: number,
+    from: Vec2,
+    to: Vec2,
+): readonly { height: number; chimney: boolean; spire: boolean }[] =>
     Array.from({ length: plantOutline.steps }, (_, step) => {
         const t = (step + 0.5) / plantOutline.steps;
         const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
         const ragged = valueNoise(x * 0.9, z * 0.9, hash(seed, 'plant from afar'));
-        return { height: plantHeightAt(seed, [x, z]) * (1 + ragged * 0.25), chimney: ragged > 0.1 };
+        return {
+            height: plantHeightAt(seed, [x, z]) * (1 + ragged * 0.25),
+            chimney: ragged > 0.1,
+            spire: ragged > 0.42,
+        };
     });

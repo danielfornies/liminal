@@ -106,6 +106,11 @@ export type Atmosphere = {
      */
     snowCover?: number;
     /**
+     * How thick the smog hangs over the place, from 0 to 1: a ceiling of filth that chimneys go up into and are lost
+     * in (`materials/nodes/smog.ts`). Left out, there is none.
+     */
+    smog?: number;
+    /**
      * How far the sun comes out now and then, from 0 to 1, over a place dimmer than the day: it lights the ground
      * in patches and stands in beams for half a minute (`rendering/weather/sunBreaks.ts`). Left out, it never does.
      */

@@ -1,16 +1,18 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addCableWeb } from '../../construction/elements/cables';
+import { addCableRoots, addCableTrunks, addCableWeb } from '../../construction/elements/cables';
 import { addGlow } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
-import { addScrapHeap, drawJunk, strewn, wreckPaintOf } from '../../construction/props/junkProps';
+import { wreckPatches } from '../../construction/props/brokenMachine';
+import { drawJunk, wreckPaintOf } from '../../construction/props/junkProps';
 import { addRam, drawGreatFan } from '../../construction/props/machineProps';
-import { addDrum } from '../../construction/props/outdoorProps';
+import { addMachineWreck } from '../../construction/props/robotProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
+import { addWaste, yardWastes } from '../../construction/props/wasteProps';
 import { addSwitchgear, addVessel } from '../../construction/props/worksProps';
 import { addWarTotem } from '../../construction/props/yardProps';
 import { edgeOpeningTop } from '../../construction/walls';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import { typedKeys } from '../../shared/objects';
 import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -240,39 +242,29 @@ export const behindMiddle = ({ position: [x, z], turns }: PropPlacement, depth: 
     return [x - ahead * depth, z - across * depth];
 };
 
-/** What lies trodden into a yard's ground: cinders, plates, pipe ends, spills of oil and something yellow. */
-const strewYard = (context: ChunkContext): void => {
-    const { random, mesh, size } = context;
-    const somewhere = (): Vec2 => [random.range(0.8, size - 0.8), random.range(0.8, size - 0.8)];
-    const onGround = (at: Vec2, reach: number) =>
-        !context.floorHoles.some((hole) => subtractRects(rectAround(at, reach), [hole]).length !== 1);
-    for (let spill = 0; spill < 7; spill++) {
-        const at = somewhere();
-        const radii: Vec2 = [random.range(0.6, 2), random.range(0.4, 1.3)];
-        const material = random.pick(['oilSlick', 'puddle', 'puddle', 'toxicSludge'] as const);
-        if (onGround(at, 2.6)) addPuddle(context, at, radii, { material, height: 0.006 + spill * 0.001 });
+/** Oil that has run out over a yard's ground, in the low places it found. */
+const spillOver = (context: ChunkContext): void => {
+    const { random, size } = context;
+    for (let pool = 0; pool < 4; pool++) {
+        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const radii: Vec2 = [random.range(0.7, 2.2), random.range(0.4, 1.1)];
+        const isWhole = !context.floorHoles.some((hole) => subtractRects(rectAround(at, 2.8), [hole]).length !== 1);
+        if (isWhole) addPuddle(context, at, radii, { material: 'oilSlick', height: 0.006 + pool * 0.001 });
     }
-    const paint = wreckPaintOf(context);
-    for (let scrap = 0; scrap < 36; scrap++) {
-        const at = somewhere();
-        if (!onGround(at, 0.8)) continue;
+};
 
-        const [x, z] = at;
-        const y = context.groundHeight(at);
-        const metal = random.pick<MaterialKey>(['rustDeep', 'sootyIron', paint, paint, 'greasyIron', 'rustBright']);
-        const lying: Vec3 = [random.range(-0.12, 0.12), random.range(0, Math.PI), random.range(-0.12, 0.12)];
-        const kind = random.next();
-        if (kind < 0.35)
-            mesh.orientedBox(metal, [x, y + 0.02, z], [random.range(0.3, 1.1), 0.03, random.range(0.2, 0.8)], lying);
-        else if (kind < 0.5) mesh.orientedBox(metal, [x, y + 0.04, z], [random.range(0.6, 2.2), 0.08, 0.08], lying);
-        else if (kind < 0.72) {
-            const pose = { yaw: lying[1], pitch: lying[0], roll: lying[2] };
-            drawJunk(context, { position: at, turns: 0, pose }, random.weighted(strewn), y - 0.03);
-        } else {
-            const lump: Vec3 = [random.range(0.1, 0.4), 0.14, random.range(0.1, 0.35)];
-            mesh.orientedBox('sootyIron', [x, y + 0.03, z], lump, lying);
-        }
-    }
+/**
+ * Now and then, by `chance`, one of the machines that mend themselves, lying where it broke down for good, or so it looks
+ * (`design/huntingBeasts.ts`), or what others have left of one.
+ */
+export const layWreck = (context: ChunkContext, chance: number): void => {
+    const { random } = context;
+    if (!random.chance(chance)) return;
+
+    const lies = random.weighted({ fallen: 3, slumped: 1, toppled: 1 });
+    standMachines(context, 1, [1.7, 2.7], (placement) =>
+        addMachineWreck(context, placement, random.pick(typedKeys(wreckPatches)), lies),
+    );
 };
 
 /** How a works' hall is lit and hung: how many lamps, how high, and how many cables go from everything to everything. */
@@ -288,35 +280,45 @@ export const finishHall = (
     addRoofTrusses(context, axisFrame(preferredAxis(context)));
     addWallPlant(context);
     for (const lamp of lamps) addHighBay(context, lamp, lampHeight + random.range(-0.4, 0.4));
+    layWreck(context, 0.5);
+    addCableTrunks(context, anchors, 5);
+    addCableRoots(context, anchors, 5);
     addCableWeb(context, anchors, cables);
     for (let spill = random.integer(2, 5); spill > 0; spill--) {
         const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
         const radii: Vec2 = [random.range(0.4, 1.3), random.range(0.3, 0.9)];
         const over = rectAround(at, radii[0] + 0.5, radii[1] + 0.5);
-        if (!context.floorHoles.some((hole) => subtractRects(over, [hole]).length !== 1)) addPuddle(context, at, radii);
+        if (!context.floorHoles.some((hole) => subtractRects(over, [hole]).length !== 1))
+            addPuddle(context, at, radii, { material: 'oilSlick' });
     }
     standPlant(context, 5);
-    standMachines(context, random.integer(0, litter), [0.7, 0.7], (placement) =>
-        addDrum(context, { ...anyWay(random, placement.position) }),
+    standMachines(context, random.integer(0, litter), [0.7, 0.7], ({ position }) =>
+        context.withFrame(anyWay(random, position), () => {
+            drawJunk(context, { position: [0, 0], turns: 0 }, 'barrel');
+            context.addCircleCollider([0, 0], 0.3);
+        }),
     );
 };
 
-/** What lies about every yard once its plant stands: heaps, drums, totems of scrap, and cables over all of it. */
+/**
+ * What lies about every yard once its plant stands: dumps of the one kind of waste it is given over to and whatever has
+ * run out of them, a totem of scrap, and cables from everything to everything, overhead and over the ground.
+ */
 export const finishYard = (
     context: ChunkContext,
     anchors: readonly Vec3[],
     { cables, heaps = 2, totems = 0.3 }: { cables: number; heaps?: number; totems?: number },
 ): void => {
     const { random } = context;
-    standMachines(context, random.integer(0, heaps), [2.6, 2.6], (placement) =>
-        addScrapHeap(context, placement, random.range(0.9, 1.3)),
-    );
+    const waste = random.pick(yardWastes);
+    const paint = wreckPaintOf(context);
+    standMachines(context, heaps + 1, [2.6, 2.6], (placement) => addWaste(context, placement, waste, paint));
     if (random.chance(totems))
         standMachines(context, 1, [1.4, 1.4], (placement) => addWarTotem(context, placement, random.range(2.8, 4.2)));
-    standMachines(context, random.integer(1, 4), [0.8, 0.8], (placement) =>
-        context.mesh.withoutRefinement(() => addDrum(context, anyWay(random, placement.position))),
-    );
-    strewYard(context);
+    layWreck(context, 0.75);
+    spillOver(context);
+    addCableRoots(context, anchors, 7);
+    addCableTrunks(context, anchors, 3);
     addCableWeb(context, anchors, cables, { lowest: 3.6 });
 };
 

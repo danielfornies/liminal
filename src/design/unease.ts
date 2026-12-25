@@ -32,6 +32,7 @@ export const uneaseKinds = [
     'dark',
     'wolf',
     'goat',
+    'wreck',
 ] as const;
 export type UneaseKind = (typeof uneaseKinds)[number];
 
@@ -126,9 +127,10 @@ export const uneaseConfig = {
         swell: { weight: 1.8, moods: ['menacing', 'creepy'], times: 1 },
         glimpse: { weight: 1.1, moods: ['creepy', 'eerie'], times: 3 },
         dark: { weight: 1.4, moods: ['menacing', 'creepy', 'eerie'], times: 2 },
-        // Never drawn among the others: a wolf wakes as the player walks past it, and the goat comes of itself.
+        // Never drawn among the others: a wolf or a wreck wakes as the player walks past it, and the goat comes of itself.
         wolf: { weight: 0, moods: [], times: 6 },
         goat: { weight: 0, moods: [] },
+        wreck: { weight: 0, moods: [], times: 6 },
     } satisfies Record<UneaseKind, { weight: number; moods: readonly Mood[]; times?: number }> as Record<
         UneaseKind,
         { weight: number; moods: readonly Mood[]; times?: number }

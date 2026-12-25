@@ -37,6 +37,7 @@ const textures = {
         roughnessRange: [0.7, 0.95],
         grime: 0.95,
     }),
+    robotOrange: recipe(() => peelingPaintTexture({ seed: 9416, paint: hex('#8a4316') })),
     wreckTeal: recipe(() => peelingPaintTexture({ seed: 9411, paint: hex('#3f5b56') })),
     wreckOchre: recipe(() => peelingPaintTexture({ seed: 9412, paint: hex('#7d5f2c') })),
     wreckBone: recipe(() => peelingPaintTexture({ seed: 9413, paint: hex('#837b69') })),
@@ -85,15 +86,18 @@ export const industryMaterials = {
     wreckOxblood: { kind: 'standard', textures: textures.wreckOxblood, repeatMeters: wreckMeters, metalness: 0.15 },
     /** Cast iron black with grease, and the same worn bright where it runs. */
     greasyIron: plain('#1f1d1b', 0.38, 0.6),
-    oilSlick: plain('#0a0908', 0.06),
+    /** Oil gone thick with dirt, and matt: any gloss gives back a pale sky at a low angle. */
+    oilSlick: plain('#0a0908', 0.86),
     wornSteel: plain('#8c8a84', 0.26, 0.85),
     sootyIron: plain('#322c27', 0.72, 0.35),
     rustDeep: plain('#4a2614', 0.88, 0.2),
     rustBright: plain('#80441f', 0.85, 0.2),
-    machineGreen: plain('#3d5247', 0.55, 0.25),
-    /** A robot's paint, orange once. */
-    robotOrange: plain('#a34a14', 0.5, 0.15),
-    hazardYellow: plain('#a87f16', 0.6, 0.1),
+    /** What the machines still wear of their paint, in pieces too small in most rooms to be worth a draw of their own. */
+    machineGreen: plain('#3b4438', 0.72, 0.2),
+    /** A robot's paint, orange once, peeling off its great panels. */
+    robotOrange: { kind: 'standard', textures: textures.robotOrange, repeatMeters: wreckMeters, metalness: 0.15 },
+    /** Warning stripes and rails, faded: too thin for the rust in them to show, so a plain paint (`paints.ts`). */
+    hazardYellow: plain('#8a6618', 0.7, 0.1),
     /** The red of the bands painted round a chimney, faded. */
     warningPaint: plain('#7d2a1c', 0.75),
     insulatorGlaze: plain('#6f3a24', 0.22),

@@ -1,15 +1,7 @@
 import type { ArchetypeId } from '../design/archetypes';
-import { fairPlanConfig, hallBlockAt, hallOf } from '../design/fairPlan';
-import {
-    drawTheme,
-    journeyEditionOf,
-    laysFairHalls,
-    laysKindredBands,
-    type Stretch,
-    stretchMixAt,
-    worldKey,
-} from '../design/journey';
+import { drawTheme, journeyEditionOf, laysKindredBands, type Stretch, stretchMixAt, worldKey } from '../design/journey';
 import { wingMood } from '../design/moods';
+import { blockAt, heldIn, precinctsOf } from '../design/precincts';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { bandOdds, kinship, transitionConfig, yieldsTo } from '../design/transitions';
@@ -232,18 +224,18 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     const { stretch, zone } = districtAt(seed, point);
     const pocket = pocketAt(seed, point, stretch.pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
-    return distance > pocketsFrom ? (fairHallAt(seed, coordinates, own) ?? own) : own;
+    return distance > pocketsFrom ? (blockHeldAt(seed, coordinates, own) ?? own) : own;
 };
 
 /**
- * The hall standing over a chunk of a fair, where its precinct puts one there (see `design/fairPlan.ts`). The
- * whole block takes the hall its first chunk's fair holds, and none where that chunk is no fair.
+ * What stands over a chunk in place of its `own` zone, where its precinct puts a block there (see
+ * `design/precincts.ts`). The whole block takes what its first chunk's district holds, and nothing where that
+ * district holds none.
  */
-const fairHallAt = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): ZoneId | undefined => {
-    if (!fairPlanConfig.halls[own] || !laysFairHalls(journeyEditionOf(seed))) return undefined;
-
-    const block = hallBlockAt(seed, coordinates);
-    return block && hallOf(seed, block, districtAt(seed, warped(seed, block)).zone);
+const blockHeldAt = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): ZoneId | undefined => {
+    const precincts = precinctsOf(own, journeyEditionOf(seed));
+    const block = precincts && blockAt(seed, coordinates, precincts);
+    return block && heldIn(seed, block, districtAt(seed, warped(seed, block)).zone, precincts);
 };
 
 /** A wing of the ways above the clouds whose mood is menacing is hell on earth: the same ways, gone dark. */

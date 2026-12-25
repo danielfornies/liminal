@@ -88,7 +88,8 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
-  (`elements/cables.ts`) ties them to one another, to walls and to the roof, never lower than a head.
+  (`elements/cables.ts`) ties them to one another, to walls and to the roof, never lower than a head. `addCableTrunks`
+  hangs bundles as thick as a body, and `addCableRoots` lays cables over the ground, flat enough to walk over.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand. Bark, boughs, rock, moss and rounded boxes
@@ -219,7 +220,9 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   mesh again the same way, broad planes or fine as it is asked. The dreadful is never the obvious emblem of its place,
   such as a demon's face, but something to look at twice: hell's great head (`props/screamingHead.ts`) is a real man's
   life mask with its jaw dragged down.
-- `props/cubistRobots.ts`: robots welded in planes out of scrap, no limb the match of its fellow, one eye still lit.
+- `props/brokenMachine.ts`: machines that have mended themselves with whatever lay about, no limb the match of its fellow,
+  one eye still lit. A `MachineHold` says how one holds itself, so the statue on its plinth, the wreck on the ground and
+  the one that gets up are the same shape. `heldAs` puts one in the pose of a person.
   They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
   cars, gears, springs. All of a chunk's junk and wrecks wear one old paint (`wreckPaintOf`), so they are one draw.
@@ -292,7 +295,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `plant` (the burning yards): never a wall, but the face of a mountain of plant (`plantFacades.ts`). Furnace doors,
   manifolds and shutters stand at a body's height. Over them decks carry vessels, ducts, hoppers and tanks, tier on
-  tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Afar, a
+  tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Some of them rise
+  in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
   stand-in draws the same heap's outline (`plantSteps`). Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`).
@@ -760,7 +764,7 @@ The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carv
 (`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
 Both take a `DreamerState`; give `prepare`, `isReady` and `show` of `StatueFigure` the same one.
 
-The stone wolves that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standBeast`),
+The stone wolves and the wrecks that may wake are drawn with their chunk but apart from its other meshes (`ChunkContext.standBeast`),
 so that one can be taken out of the picture while it hunts (`beastStatues` of a `BuiltChunk`). The one that walks is no
 chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/huntingBeast.ts`), and
 `rendering/BeastFigure.ts` walks it.
@@ -771,3 +775,7 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The statue's `goatPoses` and the holds of
   its gait are both such holds, so one shape serves the statue and the hunt.
   Its statues never wake, and are drawn with the rest of their chunk.
+- **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
+  (`wreckPatches`), so the one that gets up looks the same as the one that lay there.
+
+What bends at joints shares `props/jointed.ts`, which hangs one piece from the next.

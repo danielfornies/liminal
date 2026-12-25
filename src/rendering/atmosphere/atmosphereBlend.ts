@@ -40,40 +40,45 @@ export const channels = {
      * (`world/WeatherSpells.ts`) it takes. On the GPU, where every read of the air weathers it.
      */
     open: afterParticles + 1,
+    /**
+     * How much of the works' smog hangs over the place (`Atmosphere.smog`). On the GPU, where whatever stands up into
+     * it is lost in it. It shares its layer with `open`.
+     */
+    smog: afterParticles + 2,
     /** How much snow lies on what faces the sky (`Atmosphere.snowCover`). On the GPU, where surfaces read it. */
-    snowCover: afterParticles + 2,
+    snowCover: afterParticles + 3,
     /** How far the place is the sea's (`Atmosphere.sea`). On the GPU, where whatever lies under its level is drowned. */
-    sea: afterParticles + 3,
+    sea: afterParticles + 4,
     /** The final grade's multiplier, CPU only. */
-    tint: afterParticles + 4,
+    tint: afterParticles + 5,
     /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
-    clouds: afterParticles + 7,
+    clouds: afterParticles + 8,
     /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
-    heat: afterParticles + 8,
+    heat: afterParticles + 9,
     /** How dark the place goes where no lamp reaches (`Atmosphere.darkness`). CPU only: the light field bakes it. */
-    darkness: afterParticles + 9,
+    darkness: afterParticles + 10,
     /** The colour the final grade gives the shadows and middle tones (`Atmosphere.grade.shade`), CPU only. */
-    shade: afterParticles + 10,
+    shade: afterParticles + 11,
     /** How much of an endless structure stands in place of the sky (`Atmosphere.beyond`). Sky map only. */
-    beyond: afterParticles + 13,
+    beyond: afterParticles + 14,
     /** How much of a sea of cloud lies below (`Atmosphere.cloudSea`). Sky map only. */
-    cloudSea: afterParticles + 14,
+    cloudSea: afterParticles + 15,
     /** How far the land falls away under a place in the air (`ZoneDefinition.aloft`). Sky map only. */
-    landFall: afterParticles + 15,
+    landFall: afterParticles + 16,
     /** How bright an aurora hangs in the sky (`Atmosphere.aurora`). Sky map only. */
-    aurora: afterParticles + 16,
+    aurora: afterParticles + 17,
     /** How bright a polar aurora hangs in the sky (`Atmosphere.polarAurora`). Sky map only. */
-    polarAurora: afterParticles + 17,
+    polarAurora: afterParticles + 18,
     /** How far the sun comes out through breaks in the cloud (`Atmosphere.sunBreaks`). CPU only. */
-    sunBreaks: afterParticles + 18,
+    sunBreaks: afterParticles + 19,
     /** The colour of the sea's water, as far as the place is the sea's. CPU only: the eye sees it. */
-    seaColor: afterParticles + 19,
+    seaColor: afterParticles + 20,
     /** How far the place keeps the hours of the dream's clock (`Atmosphere.hours`). CPU only: `DayClock` reads it. */
-    hours: afterParticles + 22,
+    hours: afterParticles + 23,
 } as const;
 
 export const vectorLength = channels.hours + 1;
-/** Enough layers for every particle kind, the wind, the open sky, the snow and the sea, which the shaders read on the GPU. */
+/** Enough layers for every particle kind, the wind, the open sky, the smog, the snow and the sea, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
 /** Where each kind of particle's density sits in an atmosphere vector. */
@@ -110,6 +115,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
     vector[channels.wind] = atmosphere.weather?.wind ?? 0;
     vector[channels.open] = enclosure === 'outdoor' ? 1 : 0;
+    vector[channels.smog] = atmosphere.smog ?? 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     vector[channels.beyond] = atmosphere.beyond ?? 0;

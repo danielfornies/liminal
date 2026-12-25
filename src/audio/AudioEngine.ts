@@ -292,7 +292,7 @@ export class AudioEngine {
         const recorded = new RecordedSounds(context, noise, this.output, this.passing);
         this.recorded = recorded;
         const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
-        this.beasts = { wolf: beast('wolf'), goat: beast('goat') };
+        this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -527,9 +527,14 @@ export class AudioEngine {
             voice?.follow(heard?.kind === kind ? heard : undefined);
     }
 
-    /** A hoof of the goat that hunts coming down at `at`, `far` off from 0 near by to 1 rooms away. */
-    hoof(at: Heard, weight: number, far: number): void {
-        this.beasts?.goat.tread(at, weight, far);
+    /** A foot of a beast that hunts coming down at `at`, `far` off from 0 near by to 1 rooms away. */
+    tread(kind: Beast, at: Heard, weight: number, far: number): void {
+        this.beasts?.[kind].tread(at, weight, far);
+    }
+
+    /** What a beast that hunts drags after it, scraping over the ground at `at`, `far` off as in `tread`. */
+    scrape(kind: Beast, at: Heard, far: number): void {
+        this.beasts?.[kind].scrape(at, far);
     }
 
     /** The goat screaming, `far` off. */

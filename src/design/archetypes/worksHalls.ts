@@ -248,18 +248,26 @@ const gearworks: Archetype = {
 
 const robotTools: readonly RobotTool[] = ['torch', 'claw', 'saw', 'torch', 'claw', 'stump'];
 
-/** A yellow fence round a floor where robots work, along `rect` of the chunk: nobody walks in. */
+/** A fence round a floor where robots work, along `rect` of the chunk, bent and torn where one has reached it: still nobody walks in. */
 const fenceOff = (context: ChunkContext, rect: Rect): void => {
-    const { mesh } = context;
+    const { mesh, random } = context;
     const corners = cornersOf(rect);
     corners.forEach(([x, z], index) => {
         const [nx, nz] = corners[(index + 1) % corners.length];
         const posts = Math.max(1, Math.round(Math.hypot(nx - x, nz - z) / 1.6));
         for (let post = 0; post < posts; post++) {
             const [px, pz] = [x + ((nx - x) * post) / posts, z + ((nz - z) * post) / posts];
-            mesh.box('hazardYellow', [px - 0.035, 0, pz - 0.035], [px + 0.035, 1.2, pz + 0.035], ['bottom']);
+            const [lx, lz] = [px + random.range(-0.16, 0.16), pz + random.range(-0.16, 0.16)];
+            mesh.tube('hazardYellow', [px, 0, pz], [lx, random.range(1, 1.2), lz], 0.045, 4);
+            const [tx, tz] = [x + ((nx - x) * (post + 1)) / posts, z + ((nz - z) * (post + 1)) / posts];
+            for (const y of [0.45, 0.8, 1.12]) {
+                // A rail in three is gone or hangs by one end.
+                const fate = random.next();
+                if (fate > 0.8) continue;
+
+                mesh.tube('hazardYellow', [px, y, pz], [tx, fate > 0.64 ? 0.05 : y, tz], 0.022, 4);
+            }
         }
-        for (const y of [0.45, 0.8, 1.17]) mesh.tube('hazardYellow', [x, y, z], [nx, y, nz], 0.022, 4);
     });
     context.addBoxCollider(rect, { top: 1.6 });
 };

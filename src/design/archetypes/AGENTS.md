@@ -107,12 +107,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   and more cable than air. No one is there, and nothing has stopped.
   - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
     rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
-  - Robots welding and clawing at a line of glowing billets behind a yellow fence, and others hung from the roof.
+  - Robots patched with whatever lay about, welding and clawing at a line of glowing billets behind a yellow fence that
+    is bent and torn, and others hung from the roof.
   - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
   - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
     below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
     hall arcing in the dark; towers of pods, someone asleep in nearly every one.
-- **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground.
+- **The burning yards** (`gasworks.ts`, family `industry`): the same works under a sallow sky, on dead ground. The two
+  stand within one another (`design/precincts.ts`), so a walk goes in under a factory's roof and out into the smoke again.
+  - A ceiling of smog hangs over the yards (`smog` of the zone, `rendering/AGENTS.md`). The tallest chimneys stand together
+    like the piers and spires of a cathedral, and go up into it. Keep anything meant to be swallowed over 33 m high
+    (`smogHides` in `plantFacades.ts`).
   Fields of chimneys, a gate of welded wrecks under bursting flares, pipe racks, a substation, a cooling tower
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
@@ -120,8 +125,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
-    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, litter
-    and the web of cables between whatever anchors the machines returned.
+    biggest plant wherever it still fits, and `finishHall` or `finishYard` adds lamps, lesser plant, waste
+    and the cables between whatever anchors the machines returned: a web overhead, trunks as thick as a body, and
+    roots that snake over the ground.
+  - A yard is given over to one kind of waste (`props/wasteProps.ts`): slag, burst drums or cut plate. Never mix them.
+  - `layWreck` lays a wrecked machine in half the halls and most yards. A whole one may get up
+    (`design/AGENTS.md` § The beasts that hunt).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
   - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
     wedged high between them;
@@ -323,7 +332,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     neon (`carnivalMoods`).
   - The walk runs from day to night through them, never straight from the park to the night fair.
 
-  The halls (`design/fairPlan.ts` places them):
+  The halls (`design/precincts.ts` places them):
   - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair under striped canvas on
     trusses of bulbs, painted flats seen from behind round its walls, and spotlights throwing cones of
     coloured air down on each ride (`underTheRoof`). It is also met from the arcade and the megastructure.

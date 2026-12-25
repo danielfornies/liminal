@@ -1,7 +1,7 @@
 import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { dampFactor, lerp } from '../shared/math';
+import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
@@ -67,6 +67,8 @@ export class AtmosphereRig {
     private readonly nearby = new Float32Array(particleKinds.length);
     /** The most snow lying near the eye, and further out than any other thing in the air is looked for. */
     private snowNear = 0;
+    /** How much of the works' smog hangs round the eye, on the whole. */
+    private smogAround = 0;
     private nearbyAge = Number.POSITIVE_INFINITY;
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
@@ -79,7 +81,7 @@ export class AtmosphereRig {
         world: AtmosphereWorld,
         skyLayer: number,
         /** The world height of the land at a world point, which a sea of cloud floats over. */
-        landAt: (point: Vec2) => number,
+        private readonly landAt: (point: Vec2) => number,
         private readonly clock: DayClock,
     ) {
         this.map = new AtmosphereMap(shared, world, landAt);
@@ -200,6 +202,7 @@ export class AtmosphereRig {
         const t = this.adaptedOnce ? dampFactor(adaptationRate, deltaSeconds) : 1;
         for (let index = 0; index < vectorLength; index++)
             this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
+        this.hangSmog(position, t);
         this.adaptedOnce = true;
         const open = this.adapted[channels.open];
         const inOpen = this.target[channels.open];
@@ -219,6 +222,15 @@ export class AtmosphereRig {
             this.shadowStale = false;
         }
         this.shareShadow();
+    }
+
+    /** Hangs the smog over the land the eye is on: it comes on as the yards do, all over the sky at once, `t` of the way. */
+    private hangSmog({ x, z }: Vector3, t: number): void {
+        const smog = this.shared.u_smog.value;
+        // Clear of the yards the ceiling moves to the next land unseen.
+        const land = this.landAt([x, z]);
+        smog.y += (land - smog.y) * (smog.x < 0.002 ? 1 : t);
+        smog.x += (this.smogAround - smog.x) * t;
     }
 
     /** Hands the sun's shadows to what reads them, such as beams the rock cuts, once they are first drawn. */
@@ -251,6 +263,7 @@ export class AtmosphereRig {
         this.nearbyAge = 0;
         this.nearby.fill(0);
         this.snowNear = 0;
+        const smog = { gathered: 0, points: 0 };
         for (const radius of [...nearbyRings, ...snowRings]) {
             const points = radius === 0 ? 1 : 8;
             for (let point = 0; point < points; point++) {
@@ -259,11 +272,16 @@ export class AtmosphereRig {
                 this.snowNear = Math.max(this.snowNear, this.sample[channels.snowCover]);
                 if (radius > nearbyRings[nearbyRings.length - 1]) continue;
 
+                smog.gathered += this.sample[channels.smog];
+                smog.points++;
+
                 particleKinds.forEach((kind, index) => {
                     this.nearby[index] = Math.max(this.nearby[index], this.sample[particleChannels[kind]]);
                 });
             }
         }
+        // Half of what lies round about being the works' is enough for all of the sky over them.
+        this.smogAround = clamp((2 * smog.gathered) / smog.points, 0, 1);
     }
 
     /**

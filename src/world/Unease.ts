@@ -55,7 +55,7 @@ export type UneaseState = {
     velocity: Vec2;
     /** Whether the place has a roof, and lamps to go out. */
     roofed: boolean;
-    /** The stone wolves they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
+    /** The stone wolves and the wrecks they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
     beastsBehind: readonly PassedBeast[];
     /** The goat, where it has come near them of itself, or has them (`Stalker.ts`). */
     stalked?: 'near' | 'caught';
@@ -107,7 +107,7 @@ export type UneaseHooks = {
     hunt: (variation: Variation, key: string) => boolean;
     /** The hunt as it goes, and how far off the beast is; none once it is over. */
     hunting: () => { hunt: Hunt; distance: number } | undefined;
-    /** Calls the hunt off: a wolf is stone again where it stands. */
+    /** Calls the hunt off: a wolf is stone again where it stands, and a wreck lies down. */
     callOff: () => void;
 };
 
@@ -483,6 +483,7 @@ export class Unease {
                     unnoticed: true,
                 });
             case 'wolf':
+            case 'wreck':
                 return this.waking !== undefined && stage.hunt(variation, this.waking)
                     ? hunted(stage, kind)
                     : undefined;
@@ -776,7 +777,7 @@ const creepingDark = (stage: Stage, from: FollowingDark, eagerness: number): Epi
 
 /**
  * A beast of stone coming after the player (see `design/huntingBeasts.ts` and `world/BeastHunt.ts`), the place falling
- * quieter as it nears. The moment is over once it is stone again, or has lost them. If it reaches them, their eyes shut
+ * quieter as it nears. The moment is over once it is stone or a wreck again, or has lost them. If it reaches them, their eyes shut
  * on it, with only their own breath to hear, until it has dragged them off or they open on nothing.
  */
 const hunted = (stage: Stage, beast: Beast): Episode => {

@@ -17,7 +17,7 @@ recorded too (§ The player's body).
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
-| `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, and what they leap with |
+| `beastVoice.ts` | The beasts that hunt: the wolf's growl and the grind of it stopping, the goat's breath, mutters, hooves and far-off scream, the wreck's motor, stamp and scrape, and what they leap with |
 | `dragging.ts` | The player dragged off in the dark by a beast that caught them |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
@@ -92,6 +92,9 @@ dragging (`dragging.ts`).
   does: there is its breath, a muttering under it and a pressure in the ears. Each hoof lands with a low thump, told by the
   gait (`hoovesFallen` in `rendering/goatGait.ts`), or by the metres walked while it is still far off (`world/Stalker.ts`).
   With distance its sounds grow quieter, duller and more echoing (`away` in `beastVoice.ts`), the scream least dull of all.
+- **A wreck** has no voice, only a crane's motor slowed until it labours, and iron groaning. One foot stamps, struck plate
+  ringing out of tune, and the other scrapes (`feetFallen` in `rendering/machineGait.ts`). Of several, only the first is
+  heard to run, and all of them to walk.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it

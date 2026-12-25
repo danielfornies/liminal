@@ -1,11 +1,12 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { clamp, lerp } from '../../shared/math';
+import { lerp } from '../../shared/math';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type BarEnd, bar } from './dreamer/frames';
 import { dot, meshStones, movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
 import { cross, lerp3, minus, plus, times, unit } from './figures';
+import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis, yAxis, zAxis } from './jointed';
 
 /**
  * The goat of hell, cut from black stone in slabs and splinters: starved to its ribs, its face split down the middle
@@ -26,9 +27,6 @@ type LegBone = 'thigh' | 'shin' | 'cannon';
 
 /** A piece that moves as one. */
 export type GoatPiece = 'hips' | 'chest' | 'neck' | 'head' | 'jaw' | `${ArmBone | LegBone}:${Side}`;
-
-/** Where a piece's joint is, from the ground the goat stands on, and how the piece is turned about it. */
-export type PieceStance = { at: Vec3; turn: Quaternion };
 
 /** How the goat holds itself, facing +z. Leans are from upright, forwards, in radians. */
 export type GoatHold = {
@@ -668,40 +666,6 @@ export const goatCuts = (): GoatCut[] => {
             ),
         ]),
     ];
-};
-
-/** The turn of a bone that hangs down `along`, its front towards `ahead`. */
-const hanging = (along: Vec3, ahead: Vec3): Quaternion => {
-    const up = times(unit(along), -1);
-    const front = Math.abs(dot(up, unit(ahead))) > 0.97 ? ([0, 1, 0] satisfies Vec3) : ahead;
-    const forward = unit(minus(front, times(up, dot(front, up))));
-    const right = cross(up, forward);
-    const basis = new Matrix4().makeBasis(new Vector3(...right), new Vector3(...up), new Vector3(...forward));
-    return new Quaternion().setFromRotationMatrix(basis);
-};
-
-/** The joint between two bones `long` and `short` from `from` to `to`, bent towards `hint`, and where the second ends. */
-const bent = (from: Vec3, to: Vec3, long: number, short: number, hint: Vec3): { joint: Vec3; end: Vec3 } => {
-    const way = minus(to, from);
-    const straight = Math.max(Math.hypot(...way), 1e-6);
-    const reach = clamp(straight, Math.abs(long - short) + 1e-3, long + short - 1e-3);
-    const along = times(way, 1 / straight);
-    const aside = unit(minus(hint, times(along, dot(hint, along))));
-    const down = (long * long + reach * reach - short * short) / (2 * reach);
-    const out = Math.sqrt(Math.max(0, long * long - down * down));
-    return { joint: plus(from, plus(times(along, down), times(aside, out))), end: plus(from, times(along, reach)) };
-};
-
-const xAxis = new Vector3(1, 0, 0);
-const yAxis = new Vector3(0, 1, 0);
-const zAxis = new Vector3(0, 0, 1);
-const leaning = (lean: number, roll = 0): Quaternion =>
-    new Quaternion().setFromAxisAngle(zAxis, roll).multiply(new Quaternion().setFromAxisAngle(xAxis, lean));
-
-/** Where a point told from a piece's joint is, for that piece as it stands. */
-export const fromPiece = ({ at, turn }: PieceStance, point: Vec3): Vec3 => {
-    const { x, y, z } = new Vector3(...point).applyQuaternion(turn);
-    return [at[0] + x, at[1] + y, at[2] + z];
 };
 
 /** Where every piece of the goat is as it holds itself so. */

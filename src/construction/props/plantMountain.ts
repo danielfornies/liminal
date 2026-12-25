@@ -1,7 +1,7 @@
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
-import { claddingOf, drawPlantFace, drawStack, type PlantSite } from '../elements/plantFacades';
+import { claddingOf, drawPlantFace, drawStack, type PlantSite, spires } from '../elements/plantFacades';
 
 /** How wide a mountain of plant is across its foot, and the way that goes through it: its width and its height. */
 export const plantMountain = { across: 11.4, way: { half: 1.35, height: 3.7 } } as const;
@@ -78,17 +78,17 @@ const dressSteps = (site: PlantSite, steps: readonly Step[]): void => {
         }
     const [, , upper, top] = steps;
     const lean = random.pick([-1, 1]);
-    drawStack(site, [0, 0], top.heights[1], random.range(18, 26), true);
+    drawStack(site, [0, 0], top.heights[1], random.range(...spires.nave) - top.heights[1], false, 1.05);
     for (const [x, z] of [
         [-1, -1],
         [1, lean],
     ])
-        drawStack(site, [x * 2.2, z * 2.2], upper.heights[1], random.range(12, 22), false);
+        drawStack(site, [x * 2.2, z * 2.2], upper.heights[1], random.range(...spires.aisle) - upper.heights[1], false);
     for (const [x, z] of [
         [1, -lean],
         [-1, 1],
     ])
-        drawStack(site, [x * 3.3, z * 3.3], steps[1].heights[1], random.range(10, 20), false);
+        drawStack(site, [x * 3.3, z * 3.3], steps[1].heights[1], random.range(10, 14), true);
 };
 
 /**
