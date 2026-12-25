@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, lower down
+
+Something has been taken out of hell.
+
+- The stone goats have been removed from the caves. The damned have been left where they were.
+
 ## 25 December 2026, 22:00
 
 The car park has reopened, and the hotel has let go of a few things.
