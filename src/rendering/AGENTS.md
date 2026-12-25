@@ -451,9 +451,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
-- **It looks caught in the moment it breaks, and never quite holds still.** Its crest heaves, tears and comes down in
-  tongues of foam (`crestAlong`, `fallenAlong`), its face is drawn up in long ropes of water (`waterOf`), and all of it moves too
-  slowly to be sure of. Keep every rope wandering, or the face hangs in pleats like a curtain.
+- **It is always coming and never nearer.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
+  `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
+  gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
+- **It must look far off.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind haze, the
+  thickest along its foot. Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
+  on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
