@@ -1,8 +1,15 @@
 import { type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { fishGeometry, leviathanGeometry, sharkGeometry } from '../sea/swimmers';
+import { humpbackGeometry, spermWhaleGeometry } from '../sea/whales';
 
-const swimmers = { shark: sharkGeometry, fish: fishGeometry, leviathan: leviathanGeometry };
+const swimmers = {
+    shark: sharkGeometry,
+    fish: fishGeometry,
+    humpback: humpbackGeometry,
+    spermWhale: spermWhaleGeometry,
+    leviathan: leviathanGeometry,
+};
 
 const trianglesOf = (geometry: BufferGeometry): number => (geometry.index?.count ?? 0) / 3;
 
@@ -47,11 +54,13 @@ test('only paddles beat', () => {
         Math.max(...Array.from({ length: geometry.attributes.skin.count }, (_, i) => geometry.attributes.skin.getY(i)));
     expect(reachOf(fishGeometry())).toBe(0);
     expect(reachOf(sharkGeometry())).toBeGreaterThan(0.15);
+    expect(reachOf(humpbackGeometry())).toBeGreaterThan(0.25);
     expect(reachOf(leviathanGeometry())).toBeGreaterThan(0.15);
 });
 
 test('hundreds of fish cost less than a room, and one great thing far less', () => {
     expect(trianglesOf(fishGeometry())).toBeLessThan(200);
     expect(trianglesOf(sharkGeometry())).toBeLessThan(16_000);
-    expect(trianglesOf(leviathanGeometry())).toBeLessThan(20_000);
+    for (const draw of [humpbackGeometry, spermWhaleGeometry, leviathanGeometry])
+        expect(trianglesOf(draw())).toBeLessThan(20_000);
 });

@@ -434,12 +434,14 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **The surge** under the swell carries the weed, the specks in the water and the eye to and fro together (`surge` in
   `materials/nodes/sea.ts`, `rocking` in `sea/Ocean.ts`).
 - **Surfaces are at the limit of 16 textures.** Never have one read the chart or the foam.
-- **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts`) is a share of the light of the water behind it, so it is
+- **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts` and `whales.ts`) is a share of the light of the water behind it, so it is
   never paler than that water. Far off it is all darkness. From near, its back takes the day from above and its skin
   shows (`skinConfig`). Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and
   leave the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
+  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it, and
+  makes off as the great thing comes.
 - **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
-  shader so serves the great thing too, which would otherwise hold up the picture as it first comes.
+  shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
 - **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each

@@ -1,19 +1,4 @@
-import {
-    clamp,
-    dot,
-    Fn,
-    float,
-    floor,
-    fract,
-    fwidth,
-    If,
-    length,
-    max,
-    mix,
-    normalize,
-    smoothstep,
-    vec3,
-} from 'three/tsl';
+import { clamp, dot, float, floor, fwidth, If, length, max, mix, normalize, smoothstep, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { channels } from '../../rendering/atmosphere/atmosphereBlend';
 import { openSkyAt } from '../../rendering/weather/CoverMap';

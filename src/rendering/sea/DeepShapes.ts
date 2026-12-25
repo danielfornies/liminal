@@ -39,10 +39,11 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp, dampFactor, lerp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import { fishGeometry, leviathanGeometry, sharkGeometry } from './swimmers';
+import { humpbackGeometry, spermWhaleGeometry } from './whales';
 
 /**
  * What moves far off in the sea, as slow as a bad thought and never near: `sharks` alone, `banks` of small fish that
- * turn as one, and, off the lip of the abyss, something too large to be seen whole. All lengths in metres, all speeds
+ * turn as one, one of the `whales` once in a while, and, off the lip of the abyss, something too large to be seen whole. All lengths in metres, all speeds
  * in metres a second.
  *
  * - `near` and `far` bound how close one comes and how far it strays before it is let go and another drifts in.
@@ -79,6 +80,21 @@ export const deepConfig = {
         stays: [40, 100],
         waits: [4, 40],
         turns: 0.3,
+    },
+    whales: {
+        speed: 1.25,
+        near: 18,
+        far: 58,
+        depth: 13,
+        swims: [0.35, 0.6],
+        stays: [70, 130],
+        waits: [90, 280],
+        turns: 0.11,
+        bends: 0.3,
+        kinds: {
+            humpback: { length: 14, gait: { beats: 0.13, swings: 0.07, waves: 4, paddles: 0.3 } },
+            sperm: { length: 17, gait: { beats: 0.11, swings: 0.07, waves: 4, paddles: 0.12 } },
+        },
     },
     leviathan: {
         length: 46,
@@ -171,6 +187,11 @@ class Cruiser {
         if (here) this.sink(deltaSeconds, sea, here.depth, swims);
     }
 
+    /** Makes off now, or, gone already, keeps away a while yet. */
+    flee(): void {
+        this.left = this.isAbroad ? 0 : Math.max(this.left, 20);
+    }
+
     private sink(deltaSeconds: number, sea: number, depth: number, swims: readonly [number, number]): void {
         // Over the abyss they keep to where the eye can still make them out.
         const wanted = sea - Math.min(depth, 24) * lerp(...swims, this.level);
@@ -255,28 +276,32 @@ const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'v
     return vec4(shade, 1);
 };
 
-/** How a swimmer moves: `beats` a second, how far it `swings` its tail, in `waves` down its body, and beats its paddles. */
+/** How a swimmer moves: `beats` a second, how far it `swings` its tail, in `waves` down its body, and beats its `paddles`. */
 type Gait = { beats: number; swings: number; waves: number; paddles: number };
 
 /**
- * The material of all that swims alone, by the {@link Gait} its mesh carries: its body swings from side to side, the
- * more towards the tail, and bends into its turns, and its paddles beat.
+ * The material of all that swims alone, by the {@link Gait} its mesh carries: its body swings from side to side, or
+ * up and down as a whale's does, the more towards the tail, and bends into its turns, and its paddles beat.
  */
 const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
     const material = new MeshBasicNodeMaterial({ name: 'swimmer', fog: false });
     const gait = uniform(new Vector4()).onObjectUpdate(({ object }) => object?.userData.gait);
-    const own = uniform(new Vector3()).onObjectUpdate(({ object }) => object?.userData.own);
+    const own = uniform(new Vector4()).onObjectUpdate(({ object }) => object?.userData.own);
     const [turning, waves, swings, paddles] = [gait.x, gait.y, gait.z, gait.w];
-    const [phase, bend, long] = [own.x, own.y, own.z];
+    const [phase, bend, long, upright] = [own.x, own.y, own.z, own.w];
     const { x, y, z: along } = positionGeometry;
     const rear = float(0.5).sub(along);
     const beat = along.mul(waves).add(shared.u_time.mul(turning)).add(phase);
-    const swung = sin(beat).mul(swings).add(bend);
+    const swung = sin(beat).mul(swings);
     const stroke = sin(beat.sub(along.mul(4))).mul(paddles);
-    material.positionNode = vec3(x.add(swung.mul(rear.pow(2))), y.add(stroke.mul(skinAttribute.y)), along);
+    const across = swung.mul(upright.oneMinus()).add(bend).mul(rear.pow(2));
+    const over = swung.mul(upright).mul(rear.pow(2)).add(stroke.mul(skinAttribute.y));
+    material.positionNode = vec3(x.add(across), y.add(over), along);
     // Leaning with the body where it swings.
-    const slope = cos(beat).mul(waves).mul(swings).mul(rear.pow(2)).sub(swung.mul(rear).mul(2));
-    const normal = vec3(normalGeometry.x, normalGeometry.y, normalGeometry.z.sub(slope.mul(normalGeometry.x)));
+    const slope = cos(beat).mul(waves).mul(swings).mul(rear.pow(2)).sub(swung.mul(rear).mul(2)).toVar();
+    const slopeAcross = slope.mul(upright.oneMinus()).sub(bend.mul(rear).mul(2));
+    const { x: right, y: up, z: ahead } = normalGeometry;
+    const normal = vec3(right, up, ahead.sub(slopeAcross.mul(right)).sub(slope.mul(upright).mul(up)));
     const skin = {
         normal: varying(modelWorldMatrix.mul(vec4(normal, 0)).xyz),
         pale: varying(skinAttribute.x),
@@ -285,6 +310,10 @@ const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
     material.outputNode = Fn(() => shapeIn(shared, skin))();
     return material;
 };
+
+/** A point of something nose to +z, turned about the vertical to face along the floor plane. */
+const turnedTo = ({ x, y, z }: Node<'vec3'>, facing: Node<'vec2'>): Node<'vec3'> =>
+    vec3(z.mul(facing.x).add(x.mul(facing.y)), y, z.mul(facing.y).sub(x.mul(facing.x)));
 
 /**
  * A bank of fish about the middle of its mesh: each keeps a place of its own in a slowly turning cloud that stretches,
@@ -330,22 +359,21 @@ const bankMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
             .add(vec3(quiver.mul(float(0.5).sub(positionLocal.z)), 0, 0))
             .mul(size)
             .toVar();
-        return middle.add(
-            vec3(
-                local.z.mul(facing.x).add(local.x.mul(facing.y)),
-                local.y,
-                local.z.mul(facing.y).sub(local.x.mul(facing.x)),
-            ),
-        );
+        return middle.add(turnedTo(local, facing));
     })();
-    const { x, y, z } = varying(normalGeometry);
     const skin = {
-        normal: vec3(z.mul(heading.x).add(x.mul(heading.y)), y, z.mul(heading.y).sub(x.mul(heading.x))),
+        normal: turnedTo(varying(normalGeometry), heading),
         pale: varying(skinAttribute.x),
         place: varying(positionGeometry.mul(deepConfig.banks.length)),
     };
     material.outputNode = Fn(() => shapeIn(shared, skin))();
     return material;
+};
+
+/** Turns a swimmer the way it goes, leaning and curving into its turns. */
+const steer = (mesh: Mesh, { heading, lean }: Cruiser, bends: number): void => {
+    mesh.rotation.set(0, heading, -lean, 'YXZ');
+    mesh.userData.own.y = lean * bends;
 };
 
 /** What passes off the lip now and then: where it is on its way by, or how long until it next comes. */
@@ -355,6 +383,8 @@ type Passing = { along: number; side: 1 | -1; past: number; down: number; middle
 export class DeepShapes {
     private readonly sharks: { cruiser: Cruiser; mesh: Mesh }[];
     private readonly banks: { cruiser: Cruiser; mesh: Mesh }[];
+    /** One whale at a time, of whichever kind it came as. */
+    private readonly whale: { cruiser: Cruiser; kinds: Mesh[]; mesh: Mesh };
     private readonly leviathan: Mesh;
     private passing?: Passing;
     private waits = 14;
@@ -364,7 +394,7 @@ export class DeepShapes {
     onPassing?: () => void;
 
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
-        const { sharks, banks, leviathan } = deepConfig;
+        const { sharks, banks, whales, leviathan } = deepConfig;
         const add = <T extends Mesh>(mesh: T): T => {
             mesh.visible = false;
             mesh.layers.set(layer);
@@ -372,11 +402,11 @@ export class DeepShapes {
             return mesh;
         };
         const material = swimmingMaterial(shared);
-        const swimmer = (geometry: BufferGeometry, long: number, phase: number, gait: Gait): Mesh => {
+        const swimmer = (geometry: BufferGeometry, long: number, phase: number, gait: Gait, upright = 0): Mesh => {
             const mesh = add(new Mesh(geometry, material));
             mesh.scale.setScalar(long);
             mesh.userData.gait = new Vector4(gait.beats * Math.PI * 2, gait.waves, gait.swings, gait.paddles);
-            mesh.userData.own = new Vector3(phase, 0, long);
+            mesh.userData.own = new Vector4(phase, 0, long, upright);
             return mesh;
         };
         const shark = sharkGeometry();
@@ -391,6 +421,12 @@ export class DeepShapes {
             mesh.boundingSphere = new Sphere(new Vector3(), banks.spread);
             return { cruiser: new Cruiser(banks), mesh };
         });
+        const { humpback, sperm } = whales.kinds;
+        const kinds = [
+            swimmer(humpbackGeometry(), humpback.length, 0, humpback.gait, 1),
+            swimmer(spermWhaleGeometry(), sperm.length, 0, sperm.gait, 1),
+        ];
+        this.whale = { cruiser: new Cruiser(whales), kinds, mesh: kinds[0] };
         this.leviathan = swimmer(leviathanGeometry(), leviathan.length, 0, leviathan.gait);
     }
 
@@ -401,6 +437,7 @@ export class DeepShapes {
 
     hide(): void {
         for (const { mesh } of [...this.sharks, ...this.banks]) mesh.visible = false;
+        for (const mesh of this.whale.kinds) mesh.visible = false;
         this.leviathan.visible = false;
     }
 
@@ -410,11 +447,22 @@ export class DeepShapes {
             mesh.visible = cruiser.isAbroad;
             mesh.position.copy(cruiser.position);
         }
-        for (const { cruiser, mesh } of this.sharks) {
-            mesh.rotation.set(0, cruiser.heading, -cruiser.lean, 'YXZ');
-            mesh.userData.own.y = cruiser.lean * deepConfig.sharks.bends;
-        }
+        for (const { cruiser, mesh } of this.sharks) steer(mesh, cruiser, deepConfig.sharks.bends);
+        this.roam(deltaSeconds, eye, sea, below);
         this.pass(deltaSeconds, eye, sea, below);
+    }
+
+    /** Has a whale come by, of either kind. It makes off as the great thing comes, and none comes while that passes. */
+    private roam(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
+        const { whale } = this;
+        const { cruiser, kinds } = whale;
+        if (this.passing) cruiser.flee();
+        const wasAbroad = cruiser.isAbroad;
+        cruiser.update(deltaSeconds, eye, sea, below);
+        if (cruiser.isAbroad && !wasAbroad) whale.mesh = kinds[Math.floor(Math.random() * kinds.length)];
+        for (const mesh of kinds) mesh.visible = cruiser.isAbroad && mesh === whale.mesh;
+        whale.mesh.position.copy(cruiser.position);
+        steer(whale.mesh, cruiser, deepConfig.whales.bends);
     }
 
     /** Lets the great thing go by, out past the lip, for whoever stands far enough down to see it. */
