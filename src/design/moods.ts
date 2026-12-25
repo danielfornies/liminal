@@ -158,6 +158,7 @@ export const moodConfig = {
         scarecrowField: 'eerie',
         veiledProcession: 'eerie',
         whiteStones: 'eerie',
+        oneLight: 'eerie',
         tombCircle: 'eerie',
         dreamOffice: 'dreamy',
         invertedOffice: 'dreamy',

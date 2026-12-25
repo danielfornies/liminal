@@ -138,6 +138,7 @@ export const quarterConfig = {
             ['councilChamber', 'brutalistLectureTheatre', 'civicConcourse', 'concourse', 'exhibitionHall', 'tribune'],
             ['pillarHall', 'waffleHall', 'curvedGallery', 'brutalistLightWell', 'clerestoryConcourse'],
             ['terraceAtrium', 'sunkenForum', 'bridgeShaft', 'monolithField'],
+            ['oneLight', 'piledBlocks', 'monolithField'],
         ],
         cathedral: [
             ['nave', 'crossing', 'choir', 'chapels', 'greatSteps'],

@@ -48,6 +48,7 @@ import type { Archetype } from './archetype';
 import { brutalistCivicArchetypes } from './brutalistCivic';
 import { brutalistHallArchetypes } from './brutalistHalls';
 import { addRibs, leftBehind } from './brutalistKit';
+import { brutalistMassArchetypes } from './brutalistMasses';
 import { lowerCeiling } from './cityRecipes';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
@@ -905,5 +906,6 @@ export const brutalistArchetypes = {
     galleryAtrium,
     concourse,
     ...brutalistHallArchetypes,
+    ...brutalistMassArchetypes,
     ...brutalistCivicArchetypes,
 } satisfies Record<string, Archetype>;

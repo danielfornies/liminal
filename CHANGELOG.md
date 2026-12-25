@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the concrete
+
+The concrete halls have been tidied. The concrete did most of it.
+
+- The blocks stand in rows now, a body apart. They were quite low when you came in.
+- There is one light in the building. Please sit down, it is about to do something.
+- Somebody has piled up the blocks that were left over. There is room for one inside.
+
 ## 25 December 2026, among the flowers
 
 Somebody has been gardening, in heaven and among the graves. They have opinions.
