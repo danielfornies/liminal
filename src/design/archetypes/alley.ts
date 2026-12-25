@@ -131,10 +131,10 @@ const fireEscape = (context: ChunkContext, side: Side, start: number, inset = 0)
         );
 };
 
-/** A blade sign sticking out from a façade, outlined in neon on both faces, glowing over the alley. */
-const bladeSign = (context: ChunkContext, side: Side, along: number, inset = 0): void => {
+/** A blade sign sticking out from a façade over a `floor`, outlined in neon on both faces, glowing over the alley. */
+export const bladeSign = (context: ChunkContext, side: Side, along: number, inset = 0, floor = 0): void => {
     const { random, mesh } = context;
-    const [bottom, top] = [3.2, random.range(5.5, 7.5)];
+    const [bottom, top] = [floor + 3.2, floor + random.range(5.5, 7.5)];
     const a = offWall(side, along - 0.06, bottom, 0.2 + inset);
     const b = offWall(side, along + 0.06, top, 1.4 + inset);
     mesh.box(
@@ -218,7 +218,7 @@ const laneOf = (context: ChunkContext, frame: AxisFrame): Vec2 | null => {
 };
 
 /** What the face of a block's back carries over the stretch `from`..`to` of its side. */
-const backOfBlock = (context: ChunkContext, face: { side: Side; depth: number }, [from, to]: Vec2): void => {
+export const backOfBlock = (context: ChunkContext, face: { side: Side; depth: number }, [from, to]: Vec2): void => {
     const { random, ceilingHeight } = context;
     const { side } = face;
     faceBox(context, context.info.zone.materials.wallLower, face, [from, to], [0, 1.2], [0, 0.05], [side]);

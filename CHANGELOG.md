@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, up the steps
+
+- The city has found its steep lanes. Each goes up between two houses, with a lamp at the top to show how much is left.
+- In the megablocks the same lanes are hung with signs. They all say the same thing.
+- The sewer now has a grand staircase. The water has the middle of it and does not give way.
+
 ## 25 December 2026, under the block
 
 - A block of concrete the size of a house has been hung down the well in the concrete halls. There are four cables. They are not thick.

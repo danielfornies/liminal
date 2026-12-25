@@ -18,6 +18,7 @@ import type { Archetype } from './archetype';
 import { alikeInWing, pointOnSide } from './cityRecipes';
 import { roofWithBarrel } from './grandKit';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis } from './recipes';
+import { flightSewer } from './sewerFlight';
 import { sewerCascade } from './sewerShaft';
 import { addGreatMouth, addRoundMouth, chandelierHall, greatMouth } from './sewerVaults';
 
@@ -645,6 +646,7 @@ export const sewerArchetypes = {
     sewerJunction,
     stormCistern,
     sewerCascade,
+    flightSewer,
     outfallGrille,
     weirGallery,
     siphonChamber,

@@ -155,6 +155,7 @@ import { spaFallArchetypes } from './spaFalls';
 import { spaSuiteArchetypes } from './spaSuites';
 import { stackedShowroomArchetypes } from './stackedShowrooms';
 import { stairInTheWoodsArchetypes } from './stairInTheWoods';
+import { stepLaneArchetypes } from './stepLane';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
@@ -243,6 +244,7 @@ export const archetypes = dressed({
     ...spaArchetypes,
     ...spaBathArchetypes,
     ...spaFallArchetypes,
+    ...stepLaneArchetypes,
     ...spaSuiteArchetypes,
     ...serviceArchetypes,
     ...fanShaftArchetypes,
@@ -501,6 +503,10 @@ const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, numbe
     gallery: grandFlight,
     poolrooms: grandFlight,
     nightPools: grandFlight,
+    sewer: { stairHall: 0.8, spiralHall: 0.8 },
+    alley: { terraces: 1 },
+    street: { stepLane: 1.6 },
+    megablock: { stepLane: 1.8 },
 };
 
 /**
@@ -517,6 +523,6 @@ export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
         };
 
     return zones[zone].enclosure === 'outdoor'
-        ? { terraces: 1 }
+        ? { terraces: 1, ...sharedConnectors[zone] }
         : { stairHall: 1, spiralHall: 0.8, ...sharedConnectors[zone] };
 };

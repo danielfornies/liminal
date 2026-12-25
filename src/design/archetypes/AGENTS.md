@@ -1360,6 +1360,12 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
     - the **grand flight** (`grandSteps.ts`), shared by the places built on a grand scale: one flight up to 8 m
       wide, straight up between columns to a platform before a doorway a storey up. With no doorway at that
       height, or too many others to reach, it is a stair hall;
+    - the sewer's **flight sewer** (`sewerFlight.ts`): one broad stair up a brick tunnel the height of two, the water coming down the
+      middle of it by steps of its own;
+    - the **lane of steps** of the alleys, the streets and the megablock (`stepLane.ts`): steep steps between two houses, a lamp on a
+      wire over each end. It stands whole blocks beside the steps where the room lets it, slim houses where it does not;
+    - these and the grand flight stand on one piece, `straightFlight.ts`, which finds the ground for a flight straight up to a doorway
+      a storey above. Where two doorways are raised, or one is further up, each falls back on the hall or the terraces;
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
     - the megastructure's **stair canyon** and the spa's **balcony baths**;

@@ -647,4 +647,7 @@ const terraces: Archetype = {
     },
 };
 
+/** The terraces a zone under the sky climbs by, for a room whose own way up has no space here. */
+export const buildTerraces = (context: ChunkContext): void => terraces.build(context);
+
 export const levelArchetypes = { stairHall, spiralHall, balconyBaths, terraces } satisfies Record<string, Archetype>;
