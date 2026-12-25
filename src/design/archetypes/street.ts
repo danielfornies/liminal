@@ -5,28 +5,20 @@ import { addBulb, addGlow, behaviorOf, type FixtureState } from '../../construct
 import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
-import { addParkedCar } from '../../construction/props/car';
 import {
     addBollard,
     addCafeChair,
     addCafeTable,
-    addCrateStack,
-    addDumpster,
     addHydrant,
-    addNewspaperBox,
     addStreetBench,
     addStreetBin,
     addStreetLamp,
-    addTrafficCones,
     addTrafficSignal,
-    addTrashBags,
-    addWheelieBin,
 } from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
 import { addStatue } from '../../construction/props/sculptureProps';
 import {
     addBicycle,
-    addDrum,
     addDryFountain,
     addGlyphSign,
     addKiosk,
@@ -39,13 +31,14 @@ import {
 } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
+import { wingRandom } from '../moods';
 import { facingAlong } from '../seating';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { claimAlongSide, innerRect, placeBeast, randomSolidSide, scatterIn } from './cityRecipes';
+import { alikeInWing, carIdeaOf, claimAlongSide, parkCar, placeBeast, randomSolidSide } from './cityRecipes';
 import {
     type AxisFrame,
     axisFrame,
@@ -55,6 +48,7 @@ import {
     preferredAxis,
     randomTurns,
     turnsToward,
+    twinsIn,
 } from './recipes';
 
 const curbHeight = 0.15;
@@ -149,17 +143,18 @@ const zebra = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec
  */
 const parkedCar = (context: ChunkContext, frame: AxisFrame, along: number, across: number, heading?: 1 | -1): void => {
     const footprint = frame.rect([along - 2.3, along + 2.3], [across - 1.05, across + 1.05]);
-    if (!context.placement.claim(footprint)) return;
+    if (!context.placement.claim(footprint, { ignoreOpenEdges: true })) return;
 
     const turns = frame.facingAlong(heading ?? (context.random.chance(0.5) ? 1 : -1));
     // Left a little off the curb, and not quite in line with the road.
     const placement = nudged(context.random, { position: frame.point(along, across), turns }, 0.04, 0.12);
-    addParkedCar(context, placement, context.random);
+    parkCar(context, placement);
 };
 
 /**
- * Cars parked nose to tail along the kerb at `across`, as the traffic runs on that side of the street, with
- * a gap here and there where one has left, and none where `skip` says so.
+ * The car parked along the kerb at `across`, as the traffic runs on that side of the street, and none where `skip`
+ * says so. Where every car of the stretch is under a dust sheet they stand nose to tail, with a way
+ * through between them only where the street is open to the side.
  */
 const parkingLane = (
     context: ChunkContext,
@@ -168,9 +163,12 @@ const parkingLane = (
     heading: 1 | -1,
     options: { odds?: number; skip?: (along: number) => boolean } = {},
 ): void => {
-    const { random, size } = context;
-    for (let along = 2.6; along + 2.3 < size - 0.2; along += 5.3) {
-        if (!random.chance(options.odds ?? 0.78) || options.skip?.(along)) continue;
+    const { random } = context;
+    const odds = { usual: options.odds ?? 0.78, sameCar: 0.9, deserted: 0.1, shrouded: 1 }[carIdeaOf(context)];
+    const open = frame.acrossSides.some((side) => context.info.edges[side].shape.kind === 'open');
+    const line = open ? [2.7, 13.3] : [2.7, 8, 13.3];
+    for (const along of carIdeaOf(context) === 'shrouded' ? line : [8]) {
+        if (!random.chance(odds) || options.skip?.(along)) continue;
 
         // Now and then one parked the wrong way round, by someone who came from the other end.
         const nose = random.chance(0.1) ? (heading === 1 ? -1 : 1) : heading;
@@ -178,87 +176,63 @@ const parkingLane = (
     }
 };
 
-/**
- * Something left on the pavement at `position`: a bin, bags, crates, cones or a skip, a bench, a hydrant, a
- * newspaper box, a street bin or a cafe table with a chair or two, any way round (a bench faces `facing`).
- * Out in the `roadway` only what could be dumped or left there: bags, crates, cones, a skip.
- */
-const pavementLitter = (
-    context: ChunkContext,
-    position: Vec2,
-    elevation = 0,
-    facing?: QuarterTurns,
-    roadway = false,
-): void => {
-    const { random } = context;
-    if (!context.placement.claim(rectAround(position, 1.0))) return;
+type StreetThing = {
+    add: (context: ChunkContext, placement: PropPlacement) => void;
+    /** Whether it stands along the kerb rather than facing the road. */
+    lengthwise?: true;
+};
 
-    const placement = {
-        position,
-        turns: randomTurns(random),
-        pose: { yaw: random.range(-0.4, 0.4) },
-        ...(elevation ? { elevation } : {}),
-    };
-    const kind = random.weighted({
-        bin: 3,
-        bags: 3,
-        crates: 2,
-        cones: 2,
-        skip: 1,
-        drum: 1,
-        ...(roadway
-            ? {}
-            : {
-                  bench: 2.5,
-                  hydrant: 1.2,
-                  news: 1.2,
-                  streetBin: 1.8,
-                  cafe: 1,
-                  phone: 0.9,
-                  bicycle: 1.2,
-                  scooter: 0.8,
-                  sign: 0.9,
-                  tree: 0.7,
-                  barrier: 0.7,
-              }),
+/** What a stretch of streets has all the way along its kerbs. */
+const streetThings = {
+    trees: { add: addStreetTree },
+    benches: { add: (context, placement) => addStreetBench(context, placement, 1.8) },
+    telephones: { add: (context, placement) => addPayphone(context, placement, { hollow: true }) },
+    bicycles: { add: addBicycle, lengthwise: true },
+    scooters: { add: addScooter },
+    hydrants: { add: addHydrant },
+} as const satisfies Record<string, StreetThing>;
+
+/** The one thing a stretch of streets has along its kerbs, the same in every street of it, or nothing but its lamps. */
+const streetThingOf = ({ info }: ChunkContext): StreetThing | undefined => {
+    const idea = wingRandom(info, 'streetThing').weighted({
+        trees: 3,
+        benches: 1.5,
+        telephones: 1.5,
+        bicycles: 1.5,
+        scooters: 1,
+        hydrants: 0.8,
+        lamps: 1.5,
     });
-    const square = {
-        position,
-        turns: facing ?? randomTurns(random),
-        pose: { yaw: random.range(-0.12, 0.12) },
-        ...(elevation ? { elevation } : {}),
-    };
-    if (kind === 'bin') addWheelieBin(context, placement);
-    else if (kind === 'drum') addDrum(context, placement);
-    else if (kind === 'phone') addPayphone(context, square);
-    else if (kind === 'bicycle') addBicycle(context, placement);
-    else if (kind === 'scooter') addScooter(context, placement);
-    else if (kind === 'sign') addGlyphSign(context, placement);
-    else if (kind === 'tree') addStreetTree(context, placement);
-    else if (kind === 'barrier') addPedestrianBarrier(context, square, 1.6);
-    else if (kind === 'bags') addTrashBags(context, placement);
-    else if (kind === 'crates') addCrateStack(context, placement);
-    else if (kind === 'cones') addTrafficCones(context, placement);
-    else if (kind === 'bench') addStreetBench(context, square, random.range(1.4, 1.8));
-    else if (kind === 'hydrant') addHydrant(context, placement);
-    else if (kind === 'news') addNewspaperBox(context, square);
-    else if (kind === 'streetBin') addStreetBin(context, placement);
-    else if (kind === 'cafe') {
-        addCafeTable(context, { ...placement, pose: undefined });
-        for (let chair = 0; chair < random.integer(1, 2); chair++) {
-            const angle = random.range(0, Math.PI * 2);
-            const reach = random.range(0.6, 0.85);
-            const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
-            const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
-            addCafeChair(context, {
-                position: at,
-                turns: facing.turns,
-                pose: { yaw: (facing.pose?.yaw ?? 0) + random.range(-0.2, 0.2) },
-                ...(elevation ? { elevation } : {}),
-            });
-        }
-    } else if (elevation === 0) addDumpster(context, placement);
-    else addWheelieBin(context, placement);
+    return idea === 'lamps' ? undefined : streetThings[idea];
+};
+
+/**
+ * One of what the stretch has along its kerbs, facing `facing`, exactly like every other of them. A pavement takes
+ * the whole of its own floor, so what stands on it is put there before the pavement is laid.
+ */
+const streetThingAt = (context: ChunkContext, position: Vec2, facing: QuarterTurns, elevation = curbHeight): void => {
+    const thing = streetThingOf(context);
+    if (!thing || !context.placement.claim(rectAround(position, 0.55), { ignoreOpenEdges: true })) return;
+
+    const turns = thing.lengthwise ? (((facing + 1) % 4) as QuarterTurns) : facing;
+    alikeInWing(context, 'streetThing', () => thing.add(context, { position, turns, elevation }));
+};
+
+/**
+ * The stretch's one thing every eight metres along a kerb, clear of the lamps, in step with the chunks either side and
+ * staggered with the kerb across the road.
+ */
+const kerbRow = (context: ChunkContext, frame: AxisFrame, across: number, facing: 1 | -1): void => {
+    for (const along of facing === 1 ? [2, 10] : [6, 14])
+        streetThingAt(context, frame.point(along, across), frame.facingAcross(facing));
+    if (streetThingOf(context)) context.addSight([context.size / 2, context.size / 2], 4);
+};
+
+/** The stretch's one thing on each of the four corners of a crossing. */
+const cornerThings = (context: ChunkContext): void => {
+    const { size } = context;
+    for (const x of [1.5, size - 1.5])
+        for (const z of [1.5, size - 1.5]) streetThingAt(context, [x, z], turnsToward([0, size / 2 - z]));
 };
 
 const crossroads: Archetype = {
@@ -268,6 +242,7 @@ const crossroads: Archetype = {
     streetPlace: 'crossing',
     build: (context) => {
         const { size, random } = context;
+        cornerThings(context);
         const block = 4.6;
         const far = size - block;
         for (const [x, z] of [
@@ -296,7 +271,8 @@ const crossroads: Archetype = {
             { position: post(0, far), reach: [0, -1] },
             { position: post(far, far), reach: [-1, 0] },
         ];
-        const signal = random.integer(0, 3);
+        // Signals on two opposite corners, lamps on the other two.
+        const signals = random.integer(0, 1);
         corners.forEach(({ position, reach }, index) => {
             const placement = {
                 position,
@@ -304,34 +280,10 @@ const crossroads: Archetype = {
                 elevation: curbHeight,
             } as const;
             context.placement.claim(rectAround(position, 0.3));
-            if (index === signal) addTrafficSignal(context, placement);
-            else if (random.chance(0.75)) addStreetLamp(context, placement, { state: lampState(context) });
+            if ((index === 0 || index === 3) === (signals === 0))
+                alikeInWing(context, 'signal', () => addTrafficSignal(context, placement));
+            else addStreetLamp(context, placement, { state: lampState(context) });
         });
-        const frame = axisFrame(preferredAxis(context));
-        if (random.chance(0.6)) parkedCar(context, frame, random.pick([2.3, size - 2.3]), block + 1.2);
-        for (const [x, z] of [
-            [0, 0],
-            [far, 0],
-            [0, far],
-            [far, far],
-        ])
-            if (random.chance(0.5)) {
-                const at: Vec2 = [x + random.range(1.2, block - 1), z + random.range(1.2, block - 1)];
-                // A bench on a corner looks out over the crossing.
-                const facing = turnsToward([size / 2 - at[0], size / 2 - at[1]]);
-                pavementLitter(context, at, curbHeight, facing);
-            }
-        for (let attempt = 0; attempt < 2; attempt++)
-            if (random.chance(0.35))
-                pavementLitter(
-                    context,
-                    [random.range(5.5, size - 5.5), random.range(5.5, size - 5.5)],
-                    0,
-                    undefined,
-                    true,
-                );
-        if (random.chance(0.3))
-            parkedCar(context, axisFrame(preferredAxis(context)), random.pick([2.3, size - 2.3]), size - block - 1.2);
     },
 };
 
@@ -426,6 +378,8 @@ const boulevard: Archetype = {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const curb: Vec2 = [4.4, size - 4.4];
+        kerbRow(context, frame, curb[0] - 0.7, 1);
+        kerbRow(context, frame, curb[1] + 0.7, -1);
         sidewalk(context, frame.rect([0, size], [0, curb[0]]));
         sidewalk(context, frame.rect([0, size], [curb[1], size]));
         for (let along = 0.6; along < size; along += 3.2) {
@@ -449,32 +403,11 @@ const boulevard: Archetype = {
         );
         parkingLane(context, frame, curb[0] + 1.2, 1);
         parkingLane(context, frame, curb[1] - 1.2, -1);
-        for (let attempt = 0; attempt < 6; attempt++) {
-            if (!random.chance(0.5)) continue;
-
-            const onNear = random.chance(0.5);
-            const across = onNear ? random.range(0.9, curb[0] - 1.3) : random.range(curb[1] + 1.3, size - 0.9);
-            pavementLitter(
-                context,
-                frame.point(random.range(1, size - 1), across),
-                curbHeight,
-                frame.facingAcross(onNear ? 1 : -1),
-            );
-        }
         const [shelterSide, shelterAcross, facing] = random.chance(0.5)
             ? ([frame.acrossSides[0], 1.6, 1] as const)
             : ([frame.acrossSides[1], size - 1.6, -1] as const);
         if (random.chance(0.6) && isSolidAt(context, shelterSide, 8, 2.4))
             busShelter(context, frame, 8, shelterAcross, facing);
-        else {
-            const along = random.range(3, 13);
-            if (isSolidAt(context, shelterSide, along, 1.5))
-                addTrashBags(context, {
-                    position: frame.point(along, shelterAcross),
-                    turns: randomTurns(random),
-                    elevation: curbHeight,
-                });
-        }
     },
 };
 
@@ -574,17 +507,6 @@ const overpass: Archetype = {
         );
         parkingLane(context, frame, curb[0] + 1.2, 1, { odds: 0.55 });
         parkingLane(context, frame, curb[1] - 1.2, -1, { odds: 0.65 });
-        for (let attempt = 0; attempt < 3; attempt++)
-            if (random.chance(0.5)) {
-                const near = random.chance(0.6);
-                // Clear of the long stairs and the piers under the deck, which take the middle of both pavements.
-                pavementLitter(
-                    context,
-                    frame.point(random.range(13.8, size - 1), near ? 1.6 : size - 1.6),
-                    curbHeight,
-                    frame.facingAcross(near ? 1 : -1),
-                );
-            }
     },
 };
 
@@ -637,19 +559,7 @@ const deckAccess: Archetype = {
                 );
         }
         parkingLane(context, frame, far(3.4), side === 'n' || side === 'w' ? -1 : 1, { odds: 0.6 });
-        if (random.chance(0.5)) {
-            const position = frame.point(random.range(2, 14), far(1));
-            if (context.placement.claim(rectAround(position, 0.5)))
-                addTrashBags(context, { position, turns: randomTurns(random) });
-        }
-        for (let attempt = 0; attempt < 3; attempt++)
-            if (random.chance(0.4))
-                pavementLitter(
-                    context,
-                    frame.point(random.range(2, 14), far(2.2)),
-                    0,
-                    frame.facingAcross(side === 'n' || side === 'w' ? 1 : -1),
-                );
+        streetThingAt(context, frame.point(8, far(1.2)), frame.facingAcross(side === 'n' || side === 'w' ? -1 : 1), 0);
     },
 };
 
@@ -688,6 +598,7 @@ const roundabout: Archetype = {
                 radius - 1.1,
             );
         }
+        cornerThings(context);
         const block = 3.8;
         for (const [x, z] of [
             [0, 0],
@@ -715,39 +626,14 @@ const roundabout: Archetype = {
                 centre[0] + Math.cos(angle) * (radius + 0.5),
                 centre[1] + Math.sin(angle) * (radius + 0.5),
             ];
-            if (random.chance(0.8) && context.placement.claim(rectAround(position, 0.15)))
-                addBollard(context, { position, turns: 0 });
+            if (context.placement.claim(rectAround(position, 0.15))) addBollard(context, { position, turns: 0 });
         }
-        for (const [x, z] of [
-            [1.4, 2.6],
-            [size - 2.6, 1.4],
-            [2.6, size - 1.4],
-            [size - 1.4, size - 2.6],
-        ] as const)
-            if (random.chance(0.45)) {
-                const at: Vec2 = [x, z];
-                if (random.chance(0.5))
-                    pavementLitter(context, at, curbHeight, turnsToward([size / 2 - x, size / 2 - z]));
-                else if (context.placement.claim(rectAround(at, 0.8)))
-                    addNewspaperBox(context, {
-                        position: at,
-                        turns: turnsToward([size / 2 - x, size / 2 - z]),
-                        elevation: curbHeight,
-                    });
-            }
-        if (random.chance(0.4))
-            parkedCar(
-                context,
-                axisFrame(preferredAxis(context)),
-                random.pick([2.3, size - 2.3]),
-                size / 2 + radius + 1.4,
-            );
     },
 };
 
 /**
- * A market square: rows of stalls with their awnings down and their trestles bare or heaped, barrels and
- * crates between them, a bicycle against a pole and a lamp over each aisle. No one is selling.
+ * A market square: rows of stalls, every one of them alike down to what is left on its trestles, a drained fountain
+ * between them or a third row, and a lamp over each end. No one is selling.
  */
 const marketSquare: Archetype = {
     zone: 'street',
@@ -761,10 +647,9 @@ const marketSquare: Archetype = {
             [5.2, 10.8],
             [4.8, 8, 11.2],
         ] as const);
+        const alike = twinsIn(context);
         for (const across of rows) {
             for (let along = 2.8; along < size - 2.4; along += 3.6) {
-                if (random.chance(0.15)) continue;
-
                 const side: 1 | -1 = across < size / 2 ? 1 : -1;
                 const position = frame.point(along, across);
                 if (
@@ -774,15 +659,8 @@ const marketSquare: Archetype = {
                 )
                     continue;
 
-                addMarketStall(
-                    context,
-                    nudged(
-                        random,
-                        { position, turns: frame.facingAcross(across === rows[1] && rows.length === 3 ? 1 : side) },
-                        0.04,
-                        0.05,
-                    ),
-                );
+                const turns = frame.facingAcross(across === rows[1] && rows.length === 3 ? 1 : side);
+                alike(() => addMarketStall(context, { position, turns }));
             }
         }
         for (const along of [3.5, size - 3.5]) {
@@ -794,16 +672,8 @@ const marketSquare: Archetype = {
                     { state: lampState(context), height: 4.6 },
                 );
         }
-        scatterIn(context, innerRect(context, 2.2), 7, 0.55, (position) => {
-            const kind = random.weighted({ drum: 2, crates: 3, bicycle: 1.5, bags: 1, cafe: 0.8 });
-            const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.5, 0.5) } };
-            if (kind === 'drum') addDrum(context, placement);
-            else if (kind === 'crates') addCrateStack(context, placement);
-            else if (kind === 'bicycle') addBicycle(context, placement);
-            else if (kind === 'bags') addTrashBags(context, placement);
-            else addCafeTable(context, { ...placement, pose: undefined });
-        });
-        if (random.chance(0.3)) addDryFountain(context, { position: [size / 2, size / 2], turns: 0 }, 1.5);
+        if (rows.length === 2) addDryFountain(context, { position: [size / 2, size / 2], turns: 0 }, 1.5);
+        context.addSight([size / 2, size / 2], 3);
     },
 };
 
@@ -834,14 +704,19 @@ const cafeTerrace = (context: ChunkContext, side: Side, along: number): void => 
     else mesh.cylinder(canvas, [x, z], 1.25, [2.05, 2.5], { segments: 8, topRadius: 0.06 });
 };
 
-/** What stands in the middle of a square: a statue high on its plinth, a dry fountain, a column, or trees. */
+/** What stands in the middle of a square: a statue high on its plinth, a dry fountain, a column, a
+ * kiosk, or nothing. */
 const squareCentrepiece = (context: ChunkContext, centre: Vec2): boolean => {
     const { random, mesh } = context;
-    const piece = random.weighted({ statue: 2, fountain: 1.5, column: 1, none: 1.2 });
-    if (piece === 'none' || !context.placement.claim(rectAround(centre, 2.8))) return false;
+    const piece = random.weighted({ statue: 2, fountain: 1.5, column: 1, kiosk: 0.8, none: 1.2 });
+    if (piece === 'none' || !context.placement.claim(rectAround(centre, 2.5))) return false;
 
     if (piece === 'fountain') {
-        addDryFountain(context, { position: centre, turns: 0 }, random.range(2.2, 2.7));
+        addDryFountain(context, { position: centre, turns: 0 }, random.range(2, 2.4));
+        return true;
+    }
+    if (piece === 'kiosk') {
+        addKiosk(context, { position: centre, turns: randomTurns(random) });
         return true;
     }
     addPlatform(context, rectAround(centre, 1.7), { height: 0.3, material: 'limestone', sideMaterial: 'limestone' });
@@ -892,24 +767,27 @@ const square: Archetype = {
         }
         const centre: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
         const held = squareCentrepiece(context, centre);
-        for (let index = 0; index < 8; index++) {
-            const angle = (index / 8) * Math.PI * 2 + Math.PI / 8;
+        const trees = random.pick([4, 8]);
+        const alike = twinsIn(context);
+        for (let index = 0; index < trees; index++) {
+            const angle = ((index + 0.5) / trees) * Math.PI * 2;
             const position: Vec2 = [centre[0] + Math.cos(angle) * 5.2, centre[1] + Math.sin(angle) * 5.2];
-            if (random.chance(index % 2 ? 0.75 : 0.35) && context.placement.claim(rectAround(position, 0.6)))
-                addStreetTree(context, { position, turns: randomTurns(random) });
+            if (context.placement.claim(rectAround(position, 0.6)))
+                alike(() => addStreetTree(context, { position, turns: 0 }));
         }
         for (const [dx, dz] of [
-            [0, -3.6],
-            [3.6, 0],
-            [0, 3.6],
-            [-3.6, 0],
+            [0, -3.7],
+            [3.7, 0],
+            [0, 3.7],
+            [-3.7, 0],
         ] as const) {
             const position: Vec2 = [centre[0] + dx, centre[1] + dz];
-            if (held && random.chance(0.6) && context.placement.claim(rectAround(position, 1, 0.5)))
-                addStreetBench(context, { position, turns: turnsToward([-dx, -dz]) }, 1.8);
+            const turns = turnsToward([-dx, -dz]);
+            if (held && context.placement.claim(rectAround(position, 0.95)))
+                alike(() => addStreetBench(context, { position, turns }, 1.8));
         }
         const terrace = randomSolidSide(context);
-        if (terrace) for (const along of [3.2, 8, 12.8]) if (random.chance(0.7)) cafeTerrace(context, terrace, along);
+        if (terrace) for (const along of [3.2, 8, 12.8]) alike(() => cafeTerrace(context, terrace, along));
         const corners: Vec2[] = [
             [1.4, 1.4],
             [size - 1.4, size - 1.4],
@@ -924,8 +802,7 @@ const square: Archetype = {
                     },
                     { state: lampState(context), height: 4.8 },
                 );
-        for (let attempt = 0; attempt < 3; attempt++)
-            if (random.chance(0.45)) pavementLitter(context, [random.range(2, size - 2), random.range(2, size - 2)]);
+        context.addSight(centre, 1.5);
     },
 };
 
@@ -958,6 +835,8 @@ const tramStop: Archetype = {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
+        kerbRow(context, frame, 1.9, 1);
+        kerbRow(context, frame, size - 1.9, -1);
         sidewalk(context, frame.rect([0, size], [0, 2.6]));
         sidewalk(context, frame.rect([0, size], [size - 2.6, size]));
         const platform = frame.rect([3.5, 12.5], [middle - 1.4, middle + 1.4]);
@@ -1012,20 +891,12 @@ const tramStop: Archetype = {
             { position: frame.point(14, middle + 1.2), turns: frame.facingAcross(-1), elevation: curbHeight },
             { state: lampState(context) },
         );
-        if (random.chance(0.5))
-            pavementLitter(context, frame.point(random.range(3, 13), 1.4), curbHeight, frame.facingAcross(1));
-        if (random.chance(0.4))
-            addBicycle(context, {
-                position: frame.point(random.range(4, 12), size - 1.5),
-                turns: frame.facingAlong(1),
-                elevation: curbHeight,
-            });
     },
 };
 
 /**
  * A petrol station: a flat canopy on four pillars lit from beneath over two islands of pumps, a booth at
- * its side with a lit window, drums and a tyre stack, and the forecourt painted in bays.
+ * its side with a lit window, and one car drawn up at a pump.
  */
 const petrolStation: Archetype = {
     zone: 'street',
@@ -1092,17 +963,15 @@ const petrolStation: Archetype = {
             );
             context.addBoxCollider({ x0: bx0, z0: bz0, x1: bx1, z1: bz1 });
         }
-        scatterIn(context, innerRect(context, 1.8), 4, 0.6, (position) => {
-            if (random.chance(0.5)) addDrum(context, { position, turns: 0 });
-            else addTrafficCones(context, { position, turns: randomTurns(random) });
-        });
-        if (random.chance(0.5)) parkedCar(context, frame, random.pick([2.3, size - 2.3]), 1.6);
+        // The one car, drawn up at a pump as if someone had gone in to pay.
+        parkedCar(context, frame, 6.6, 4.7, 1);
+        context.addSight([size / 2, size / 2], 4);
     },
 };
 
 /**
- * A pocket park between the blocks: a kerbed lawn gone to straw with bare trees in it, a gravel path, benches
- * round a monument's plinth, a lamp and a payphone at the gate.
+ * A pocket park between the blocks: a kerbed lawn gone to straw, a bare tree in each quarter of it, gravel paths
+ * across, a bench on each side of a monument's plinth, and a lamp at the gate.
  */
 const pocketPark: Archetype = {
     zone: 'street',
@@ -1112,6 +981,11 @@ const pocketPark: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const lawn = rectOf(2.4, 2.4, size - 2.4, size - 2.4);
+        const alike = twinsIn(context);
+        for (const x of [4.7, size - 4.7])
+            for (const z of [4.7, size - 4.7])
+                if (context.placement.claim(rectAround([x, z], 0.6)))
+                    alike(() => addStreetTree(context, { position: [x, z], turns: 0, elevation: 0.18 }));
         addPlatform(context, lawn, { height: 0.18, material: 'grass', sideMaterial: 'curb' });
         context.mesh.level('gravel', rectOf(size / 2 - 0.8, 2.4, size / 2 + 0.8, size - 2.4), 0.185);
         context.mesh.level('gravel', rectOf(2.4, size / 2 - 0.8, size - 2.4, size / 2 + 0.8), 0.185);
@@ -1136,31 +1010,17 @@ const pocketPark: Archetype = {
             [0, 2.2, 2],
             [-2.2, 0, 1],
         ] as const)
-            if (random.chance(0.75))
-                addStreetBench(context, { position: [plinth[0] + dx, plinth[1] + dz], turns, elevation: 0.18 }, 1.6);
-        for (const quadrant of [
-            rectOf(3, 3, 6.4, 6.4),
-            rectOf(9.6, 3, 13, 6.4),
-            rectOf(3, 9.6, 6.4, 13),
-            rectOf(9.6, 9.6, 13, 13),
-        ])
-            if (random.chance(0.75))
-                scatterIn(
-                    context,
-                    quadrant,
-                    1,
-                    0.6,
-                    (position) => addStreetTree(context, { position, turns: randomTurns(random), elevation: 0.18 }),
-                    8,
-                );
+            alike(() =>
+                addStreetBench(context, { position: [plinth[0] + dx, plinth[1] + dz], turns, elevation: 0.18 }, 1.6),
+            );
         addStreetLamp(context, { position: [size / 2 + 1.5, 1.2], turns: 0 }, { state: lampState(context) });
-        if (random.chance(0.4)) addPayphone(context, { position: [1.2, size / 2 + 2.5], turns: 1 });
+        context.addSight(plinth, 1.2);
     },
 };
 
 /**
- * A zebra crossing with its furniture: bollards along both kerbs, crowd barriers funnelling to the stripes,
- * a signal at each end, and things left against the barriers by people who crossed and did not come back.
+ * A zebra crossing with its furniture: bollards along both kerbs beside it, crowd barriers funnelling to the stripes,
+ * and a signal at each end.
  */
 const barrierCrossing: Archetype = {
     zone: 'street',
@@ -1171,9 +1031,8 @@ const barrierCrossing: Archetype = {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const curb: Vec2 = [4.4, size - 4.4];
-        sidewalk(context, frame.rect([0, size], [0, curb[0]]));
-        sidewalk(context, frame.rect([0, size], [curb[1], size]));
         const crossing = random.range(6.8, 9.2);
+        const alike = twinsIn(context);
         for (let across = curb[0] + 0.4; across < curb[1] - 0.4; across += 1) {
             context.mesh.level(
                 'roadPaint',
@@ -1185,13 +1044,12 @@ const barrierCrossing: Archetype = {
             [curb[0], 1],
             [curb[1], -1],
         ] as const) {
-            for (let along = 1; along < size - 1; along += 1.1) {
-                if (Math.abs(along - crossing) < 1.9) continue;
-
-                const position = frame.point(along, edge - facing * 0.3);
-                if (random.chance(0.65) && context.placement.claim(rectAround(position, 0.3)))
-                    addBollard(context, { position, turns: 0, elevation: curbHeight });
-            }
+            for (const reach of [2.2, 3.4, 4.6])
+                for (const along of [crossing - reach, crossing + reach]) {
+                    const position = frame.point(along, edge - facing * 0.3);
+                    if (context.placement.claim(rectAround(position, 0.3)))
+                        alike(() => addBollard(context, { position, turns: 0, elevation: curbHeight }));
+                }
             for (const side of [-1, 1]) {
                 const along = crossing + side * 2.6;
                 const position = frame.point(along, edge - facing * 1.6);
@@ -1209,20 +1067,8 @@ const barrierCrossing: Archetype = {
                 elevation: curbHeight,
             });
         }
-        for (const across of [curb[0] - 2.6, curb[1] + 2.6])
-            if (random.chance(0.6))
-                pavementLitter(
-                    context,
-                    frame.point(random.range(1.5, size - 1.5), across),
-                    curbHeight,
-                    frame.facingAcross(across < size / 2 ? 1 : -1),
-                );
-        if (random.chance(0.5))
-            addScooter(context, {
-                position: frame.point(random.range(2, 5), 2),
-                turns: randomTurns(random),
-                elevation: curbHeight,
-            });
+        sidewalk(context, frame.rect([0, size], [0, curb[0]]));
+        sidewalk(context, frame.rect([0, size], [curb[1], size]));
         // Kept back from the stripes, so the crossing can be seen from the kerb.
         const clearOfStripes = (along: number) => Math.abs(along - crossing) < 4.6;
         parkingLane(context, frame, curb[0] + 1.2, 1, { odds: 0.6, skip: clearOfStripes });
@@ -1280,33 +1126,17 @@ const busStation: Archetype = {
                 markingHeight,
             );
         }
-        for (let light = 0; light < 2; light++) {
-            const [x, z] = frame.point(4.5 + light * 7, edge + sign * 2);
+        for (const along of [4.5, 11.5]) {
+            const [x, z] = frame.point(along, edge + sign * 2);
+            const state = random.chance(0.2) ? 'flickering' : 'lit';
             addGlow(
                 context,
                 'neonWhite',
-                {
-                    behavior: behaviorOf(lampState(context) === 'dead' ? 'lit' : (lampState(context) as 'lit')),
-                    lightPosition: [x, 2.9, z],
-                    candela: 10,
-                },
+                { behavior: behaviorOf(state), lightPosition: [x, 2.9, z], candela: 10 },
                 (slot) => context.mesh.box(slot, [x - 0.6, 3.04, z - 0.08], [x + 0.6, 3.1, z + 0.08]),
             );
         }
-        if (random.chance(0.6))
-            addKiosk(context, {
-                position: frame.point(random.range(3, 13), edge + sign * 1.0),
-                turns: frame.facingAcross(sign),
-                elevation: curbHeight,
-            });
-        if (random.chance(0.5))
-            addPayphone(context, {
-                position: frame.point(random.range(2, 14), edge + sign * 0.6),
-                turns: frame.facingAcross(sign),
-                elevation: curbHeight,
-            });
-        for (let attempt = 0; attempt < 2; attempt++)
-            if (random.chance(0.4)) parkedCar(context, frame, random.pick([3, 8, 13]), near ? size - 1.8 : 1.8);
+        context.addSight(frame.point(size / 2, edge + sign * 1.6), 3);
     },
 };
 

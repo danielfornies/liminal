@@ -199,11 +199,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
   street grid), the fronts of the blocks either side of every street:
-  - on a street: a boulevard with cars parked nose to tail along both kerbs (`parkingLane`), a tram stop, a
-    bus station, a petrol station, a crossing with barriers, an overpass, a deck-access block;
+  - on a street: a boulevard with a car at each kerb (`parkingLane`), a tram stop, a bus station, a petrol
+    station, a crossing with barriers, an overpass, a deck-access block;
   - on a crossing: crossroads and a roundabout, their pavement corners rounded to a 3 to 4 m kerb radius;
-  - in a square: a square ruled into flags round a statue, a fountain or a column, with trees, benches and a
-    café's tables under parasols; a market and a pocket park.
+  - in a square: a square ruled into flags round a statue, a fountain, a column or a kiosk, with trees, benches and
+    a café's tables under parasols; a market whose stalls are all one stall; and a pocket park.
+  - Nothing is left lying about. A stretch has **one thing along its kerbs** (`streetThingOf`), the same in every
+    street of it: trees, benches, hollow telephone boxes, bicycles, scooters, hydrants, or only its lamps. A pavement
+    reserves its whole floor, so `kerbRow` and `cornerThings` go down before it is laid.
+  - **The cars of a stretch** have an idea too, shared with the car parks (`carIdeaOf` in `cityRecipes.ts`): parked as
+    anywhere, all under dust sheets and nose to tail, the same car over and over, or hardly one left. A sheeted car
+    costs less than half a bare one, which is why only they stand in lines.
   - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
     sunk or hanging over the way; and fronts with nothing behind, propped on timbers round an empty middle.
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys): a walk
@@ -292,7 +298,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   checkouts. Beyond them lie a restaurant with a serving line and its tray slide, and an exit with a hot-dog
   bistro, tall tables and bays of nested trolleys.
 - **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
-  the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). The rooms are
+  the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). What has become of the cars is
+  one idea to a stretch (`carIdeaOf`), and nothing lies about between them. The rooms are
   the bay rows either side of a lane, an island of back-to-back bays (`bayHall`), a four-metre drive lane
   between long walls with parallel bays behind them (`driveTunnel`), the helix ramp, and a square **ramp
   well** (`rampWell`): five flights between corner landings wind down round a concrete block to the storey

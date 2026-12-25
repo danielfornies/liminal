@@ -19,20 +19,8 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addShelving, addTank } from '../../construction/props/basementProps';
 import { addParkedCar } from '../../construction/props/car';
-import {
-    addBollard,
-    addCafeChair,
-    addCrateStack,
-    addDumpster,
-    addHydrant,
-    addNewspaperBox,
-    addStreetBench,
-    addStreetBin,
-    addTrafficCones,
-    addTrashBags,
-    addWheelieBin,
-} from '../../construction/props/cityProps';
-import { addBoxStack } from '../../construction/props/officeProps';
+import { addBollard, addDumpster, addWheelieBin } from '../../construction/props/cityProps';
+import { addPlanter } from '../../construction/props/officeProps';
 import {
     addCarCharger,
     addCarWashGantry,
@@ -42,21 +30,19 @@ import {
     addTicketBarrier,
     addTrolley,
 } from '../../construction/props/parkingProps';
-import { addDrum, addScooter } from '../../construction/props/streetProps';
+import { addDrum } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { innerRect, placeBeastIn, scatterIn } from './cityRecipes';
+import { carIdeaOf, innerRect, parkCar, placeBeastIn } from './cityRecipes';
 import { alongRoomWall, backWallOf, freeInRoom, halfMetres, roomShape, roomSides } from './planRecipes';
 import {
     type AxisFrame,
-    alongWall,
-    anyWay,
     axisFrame,
     ceilingLightGrid,
     claimAgainstRoomWall,
@@ -64,8 +50,8 @@ import {
     gridCenters,
     nudged,
     preferredAxis,
-    randomTurns,
     solidSides,
+    twinsIn,
 } from './recipes';
 
 const paintHeight = 0.004;
@@ -152,7 +138,14 @@ const paintBayEnds = (context: ChunkContext, frame: AxisFrame, row: BayRow, alon
     paint(context, frame.rect([bay + 0.9, bay + 1.6], [middle - 0.35, middle + 0.35]), 'paintCream');
 };
 
-/** Six painted bays along one side of the lane, a column every second line, some bays taken. */
+/** How likely a bay is to be taken: `occupancy`, unless the stretch has its own idea of it. */
+const bayOdds = (context: ChunkContext, occupancy: number): number =>
+    ({ usual: occupancy, shrouded: 1, sameCar: 0.8, deserted: 0.07 })[carIdeaOf(context)];
+
+/**
+ * Six painted bays along one side of the lane, a column every second line, some bays taken. Where the deck goes on
+ * beyond them, one is always left free to walk through.
+ */
 export const bayRow = (
     context: ChunkContext,
     frame: AxisFrame,
@@ -163,19 +156,21 @@ export const bayRow = (
 ): void => {
     const { random } = context;
     const rowMiddle = (row.across[0] + row.across[1]) / 2;
+    const behind = frame.acrossSides[row.nose > 0 ? 1 : 0];
+    const goesOn = context.info.edges[behind].shape.kind === 'open';
     const [laneEdge, wallEdge] = row.nose > 0 ? [row.across[0], row.across[1]] : [row.across[1], row.across[0]];
     for (let index = 0; index < count; index++) {
         const center = start + (index + 0.5) * bayWidth;
         const wheelStop = wallEdge - row.nose * 0.9;
         floorBox(context, frame, [center - 0.8, center + 0.8], [wheelStop - 0.08, wheelStop + 0.08], 0.1, 'curb');
-        if (!random.chance(occupancy)) continue;
+        if (!random.chance(bayOdds(context, occupancy)) || (goesOn && index === 2)) continue;
 
         const across = rowMiddle + random.range(-0.15, 0.15);
         const position = frame.point(center, across);
         const footprint = frame.rect([center - 1, center + 1], [across - 2.35, across + 2.35]);
         const noseIn = random.chance(0.8) ? row.nose : row.nose === 1 ? -1 : 1;
         if (context.placement.claim(footprint, { borderMargin: 0.15, ignoreOpenEdges: true }))
-            addParkedCar(context, nudged(random, { position, turns: frame.facingAcross(noseIn) }, 0.03, 0.12), random);
+            parkCar(context, nudged(random, { position, turns: frame.facingAcross(noseIn) }, 0.03, 0.12));
     }
     paintBayEnds(context, frame, row, [start, start + count * bayWidth], rowMiddle);
     for (let index = 0; index <= count; index++) {
@@ -191,50 +186,6 @@ export const bayRow = (
     }
 };
 
-/** Something left in a car park by whoever last used it: bags, cones, crates, a bin, a bollard or a lone chair. */
-const deckThing = (context: ChunkContext, placement: PropPlacement): void => {
-    const { random } = context;
-    const kind = random.weighted({
-        bags: 3,
-        bin: 2,
-        crates: 2,
-        cones: 2.5,
-        bollard: 1.5,
-        streetBin: 1.5,
-        chair: 1.2,
-        news: 0.5,
-        hydrant: 0.5,
-        bench: 0.6,
-        skip: 0.8,
-        trolley: 1.2,
-        drum: 0.8,
-        scooter: 0.6,
-    });
-    if (kind === 'bags') addTrashBags(context, placement);
-    else if (kind === 'bin') addWheelieBin(context, placement);
-    else if (kind === 'crates') addCrateStack(context, placement);
-    else if (kind === 'cones') addTrafficCones(context, placement);
-    else if (kind === 'bollard') addBollard(context, placement);
-    else if (kind === 'streetBin') addStreetBin(context, placement);
-    else if (kind === 'chair') addCafeChair(context, { ...placement, pose: { yaw: random.range(-1, 1) } });
-    else if (kind === 'news') addNewspaperBox(context, placement);
-    else if (kind === 'hydrant') addHydrant(context, placement);
-    else if (kind === 'bench') addStreetBench(context, placement, 1.3);
-    else if (kind === 'trolley') addTrolley(context, placement);
-    else if (kind === 'drum') addDrum(context, placement);
-    else if (kind === 'scooter') addScooter(context, placement);
-    else addDumpster(context, placement);
-};
-
-/** A few things against the walls of the deck that are solid, where the bays leave room. */
-export const deckLitter = (context: ChunkContext, odds: number): void => {
-    const { random } = context;
-    for (const side of solidSides(context))
-        alongWall(context, side, 3.4, [2.1, 1.3], (position, turns) => {
-            if (random.chance(odds)) deckThing(context, nudged(random, { position, turns }, 0.05, 0.1));
-        });
-};
-
 /** Bays down both sides of a two-way lane, with its centre line and arrows painted on. */
 const parkingBays = (context: ChunkContext, frame: AxisFrame, occupancy: number): void => {
     const { size } = context;
@@ -246,11 +197,6 @@ const parkingBays = (context: ChunkContext, frame: AxisFrame, occupancy: number)
         paint(context, frame.rect([along, along + 1.5], [middle - 0.06, middle + 0.06]));
     laneArrow(context, frame, size * 0.3, middle + 1.5);
     laneArrow(context, frame, size * 0.7, middle + 1.5);
-    if (context.random.chance(0.25)) {
-        const position = frame.point(context.random.range(2, size - 2), middle + context.random.range(-0.8, 0.8));
-        if (context.placement.claim(rectAround(position, 0.9)))
-            addTrafficCones(context, { position, turns: randomTurns(context.random) });
-    }
 };
 
 const parkingDeck: Archetype = {
@@ -260,7 +206,6 @@ const parkingDeck: Archetype = {
     build: (context) => {
         const frame = axisFrame(preferredAxis(context));
         parkingBays(context, frame, context.random.range(0.25, 0.6));
-        deckLitter(context, 0.35);
         ceilingLightGrid(context, {
             kind: 'tube',
             spacing: 4,
@@ -325,24 +270,10 @@ const liftLobby: Archetype = {
                 if (context.placement.claim(rectAround(position, 0.15))) addBollard(context, { position, turns: 0 });
             }
         }
-        // A row of painted bays behind the core, noses to the outer wall; in front, past the hatching, a car or
-        // two left lengthwise along the lane.
+        // A row of painted bays behind the core, noses to the outer wall.
         const taken = random.range(0.3, 0.65);
         const behind: Vec2 = facing > 0 ? [0.3, back - 0.4] : [back + 0.4, size - 0.3];
         bayRow(context, frame, { across: behind, nose: facing > 0 ? -1 : 1 }, (size - bayWidth * 6) / 2, taken);
-        const lane = facing > 0 ? (front + 2.4 + size) / 2 : front - 2.4 - (front - 2.4) / 2;
-        for (const along of [3.2, size - 3.2]) {
-            const position = frame.point(along + random.range(-0.6, 0.6), lane);
-            const footprint = frame.rect([along - 2.35, along + 2.35], [lane - 1.05, lane + 1.05]);
-            if (random.chance(taken * 0.6) && context.placement.claim(footprint))
-                addParkedCar(
-                    context,
-                    nudged(random, { position, turns: frame.facingAlong(random.chance(0.5) ? 1 : -1) }, 0.04, 0.1),
-                    random,
-                    0.3,
-                );
-        }
-        deckLitter(context, 0.3);
         ceilingLightGrid(context, {
             kind: 'tube',
             spacing: 4,
@@ -470,43 +401,18 @@ const plantRooms: PlanStyle = {
     connecting: 0.1,
 };
 
-/** A few things left about a room off the car park at free spots: crates, bags, cones, a bin, a chair. */
-const roomClutter = (context: ChunkContext, room: PlanRoom, count: number): void => {
-    const { random } = context;
-    const { interior } = room;
-    for (let attempt = 0, placed = 0; attempt < count * 4 && placed < count; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
-            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
-        ];
-        if (!freeInRoom(room, at, [0.8, 0.8]) || !context.placement.claim(rectAround(at, 0.6))) continue;
-        const kind = random.weighted({ crates: 3, bags: 2.5, cones: 2, bin: 1.5, chair: 1.5, streetBin: 1 });
-        const placement = anyWay(random, at);
-        if (kind === 'crates') addCrateStack(context, placement);
-        else if (kind === 'bags') addTrashBags(context, placement);
-        else if (kind === 'cones') addTrafficCones(context, placement);
-        else if (kind === 'bin') addWheelieBin(context, placement);
-        else if (kind === 'chair') addCafeChair(context, placement);
-        else addStreetBin(context, placement);
-        placed++;
-    }
-};
-
-/** Tanks on legs and pipes along the ceiling: a plant room humming to itself. */
+/** A row of tanks down the middle, all alike, and pipes along the ceiling: a plant room humming to itself. */
 const plantRoom = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const { interior } = room;
-    const wanted = random.integer(1, 3);
-    for (let attempt = 0, tanks = 0; attempt < 8 && tanks < wanted; attempt++) {
-        const radius = random.range(0.45, 0.7);
-        const at: Vec2 = [
-            random.range(interior.x0 + radius + 0.2, interior.x1 - radius - 0.2),
-            random.range(interior.z0 + radius + 0.2, interior.z1 - radius - 0.2),
-        ];
-        if (!freeInRoom(room, at, [radius + 0.1, radius + 0.1])) continue;
-        if (!context.placement.claim(rectAround(at, radius + 0.1))) continue;
-        addTank(context, at, radius, Math.min(context.ceilingHeight - 0.5, random.range(1.4, 2)));
-        tanks++;
+    const radius = random.range(0.45, 0.65);
+    const height = Math.min(context.ceilingHeight - 0.5, random.range(1.4, 2));
+    const [centreX, centreZ] = roomCentre(room);
+    for (const step of [-1, 0, 1]) {
+        const offset = step * (radius * 2 + 0.35);
+        const at: Vec2 = roomShape(room).axis === 'x' ? [centreX + offset, centreZ] : [centreX, centreZ + offset];
+        if (freeInRoom(room, at, [radius + 0.1, radius + 0.1]) && context.placement.claim(rectAround(at, radius + 0.1)))
+            addTank(context, at, radius, height);
     }
     const { axis } = roomShape(room);
     const across = axis === 'x' ? interior.z0 + 0.3 : interior.x0 + 0.3;
@@ -525,13 +431,13 @@ const plantRoom = (context: ChunkContext, room: PlanRoom): void => {
         radius: 0.08,
         material: random.pick(['metalPaint', 'metalRust', 'metalDark'] as const),
     });
-    roomClutter(context, room, random.integer(0, 2));
 };
 
-/** Wheelie bins in a row down a wall, a skip at the back, bags dumped round them. */
+/** Wheelie bins in rows down the walls, all alike, and a skip at the back. */
 const binStore = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const back = backWallOf(room);
+    const alike = twinsIn(context);
     const skip = claimAgainstRoomWall(context, room.rect, back, [2, 1.3], 0.65, random.range(-0.4, 0.4));
     if (skip) addDumpster(context, nudged(random, skip, 0.05, 0.05));
     for (const side of roomSides(room).long.filter((each) => each !== back))
@@ -541,41 +447,15 @@ const binStore = (context: ChunkContext, room: PlanRoom): void => {
             side,
             0.85,
             [0.7, 0.8],
-            (placement) => {
-                if (random.chance(0.75)) addWheelieBin(context, nudged(random, placement, 0.1, 0.02));
-            },
+            (placement) => alike(() => addWheelieBin(context, placement, { standing: true })),
             0.4,
         );
-    const { interior } = room;
-    const piles = random.integer(1, 3);
-    for (let attempt = 0, heaps = 0; attempt < 6 && heaps < piles; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 1, interior.x1 - 1),
-            random.range(interior.z0 + 1, interior.z1 - 1),
-        ];
-        if (!freeInRoom(room, at, [0.9, 0.9]) || !context.placement.claim(rectAround(at, 0.8))) continue;
-        addTrashBags(context, anyWay(random, at));
-        heaps++;
-    }
-    roomClutter(context, room, random.integer(0, 1));
 };
 
-/** Steel shelving down the walls of a storage cage, boxes on the floor between. */
+/** Steel shelving down the walls of a storage cage, nothing on the floor between. */
 const storageCage = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
     for (const side of roomSides(room).long)
         alongRoomWall(context, room, side, 2.1, [2, 0.6], (placement) => addShelving(context, placement, 2, 2.1), 0.3);
-    const { interior } = room;
-    const boxes = random.integer(2, 6);
-    for (let attempt = 0; attempt < boxes; attempt++) {
-        const at: Vec2 = [
-            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
-            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
-        ];
-        if (freeInRoom(room, at, [0.75, 0.75]) && context.placement.claim(rectAround(at, 0.35)))
-            addBoxStack(context, anyWay(random, at));
-    }
-    roomClutter(context, room, random.integer(0, 2));
 };
 
 /**
@@ -603,7 +483,6 @@ const serviceDeck: Archetype = {
         });
         const row: BayRow = atStart ? { across: [0.3, 5.3], nose: -1 } : { across: [size - 5.3, size - 0.3], nose: 1 };
         bayRow(context, frame, row, (size - bayWidth * 6) / 2, random.range(0.25, 0.65));
-        deckLitter(context, 0.3);
         const lane = atStart ? deck - 3 : size - deck + 3;
         for (let along = 1; along < size - 1; along += 3)
             paint(context, frame.rect([along, along + 1.5], [lane - 0.06, lane + 0.06]));
@@ -619,7 +498,6 @@ const serviceDeck: Archetype = {
             if (kind === 'plant') plantRoom(context, room);
             else if (kind === 'bins') binStore(context, room);
             else if (kind === 'cage') storageCage(context, room);
-            else roomClutter(context, room, random.integer(1, 3));
             if (random.chance(0.8))
                 addTubeLight(
                     context,
@@ -681,16 +559,8 @@ const ticketHall: Archetype = {
             );
             context.addBoxCollider(booth);
         }
-        deckThing2(context, 4);
         deckLamps(context, frame, 5);
     },
-};
-
-/** A few things in a car park's corners, `count` tries of them. */
-const deckThing2 = (context: ChunkContext, count: number): void => {
-    scatterIn(context, innerRect(context, 1.6), count, 0.6, (position) =>
-        deckThing(context, nudged(context.random, { position, turns: randomTurns(context.random) }, 0.3, 0.1)),
-    );
 };
 
 /**
@@ -733,7 +603,6 @@ const carWash: Archetype = {
             const [x, , z] = wallFacePoint(side, size / 2 + random.range(-3, 3), 1.2, 0.1);
             context.mesh.torus('rubber', [x, 1.2, z], 0.3, 0.03, { axis: side === 'n' || side === 's' ? 'z' : 'x' });
         }
-        deckThing2(context, 2);
         deckLamps(context, frame, 4);
     },
 };
@@ -748,8 +617,8 @@ const asBox = (frame: AxisFrame, along: Vec2, across: Vec2, heights: Vec2): [Vec
 };
 
 /**
- * Bays for motorcycles: rows of narrow slanted bays down the room, bikes on their stands or dropped
- * where they fell, helmets on the mirrors, a scooter or two, and a line of chains along the wall.
+ * Bays for motorcycles: two rows of narrow bays down the room, one taken from end to end by the same motorcycle, and
+ * across the lane from it one more, alone in the other row, facing them.
  */
 const motorcycleBays: Archetype = {
     zone: 'parking',
@@ -759,37 +628,32 @@ const motorcycleBays: Archetype = {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const decay = random.chance(0.2) ? randomPropDecay(random) : undefined;
-        for (const across of [4.2, 11.8]) {
-            for (let along = 2.4; along < size - 2.6; along += 1.5) {
+        const alike = twinsIn(context);
+        const [full, facing] = random.pick([
+            [4.2, 11.8],
+            [11.8, 4.2],
+        ] as const);
+        for (const across of [full, facing])
+            for (let bay = 0; bay < 7; bay++) {
+                const along = 2.4 + bay * 1.5;
                 paint(context, frame.rect([along - 0.04, along + 0.04], [across - 1.4, across + 1.4]));
-                if (
-                    random.chance(0.6) &&
-                    context.placement.claim(frame.rect([along - 0.7, along + 0.7], [across - 1.1, across + 1.1]), {
-                        borderMargin: 0.2,
-                    })
-                ) {
-                    const turns = frame.facingAcross(across < size / 2 ? 1 : -1);
-                    addMotorcycle(context, {
-                        ...nudged(random, { position: frame.point(along + 0.75, across), turns }, 0.18, 0.04),
-                        ...(decay ? { decay } : {}),
-                    });
-                }
+                const footprint = frame.rect([along + 0.05, along + 1.45], [across - 1.1, across + 1.1]);
+                if (across === facing && bay !== 3) continue;
+                if (!context.placement.claim(footprint, { borderMargin: 0.2 })) continue;
+
+                const turns = frame.facingAcross(across < size / 2 ? 1 : -1);
+                const position = frame.point(along + 0.75, across);
+                alike(() => addMotorcycle(context, { position, turns, ...(decay ? { decay } : {}) }));
             }
-        }
-        if (random.chance(0.7)) {
-            const position = frame.point(random.range(3, 13), size / 2);
-            if (context.placement.claim(rectAround(position, 0.8)))
-                addScooter(context, { position, turns: randomTurns(random) });
-        }
-        deckLitter(context, 0.25);
+        context.addSight(frame.point(8, full), 4);
         deckLamps(context, frame, 4);
     },
 };
 
 /**
  * The top deck, where the ceiling is a laylight of sky-bright glass over the whole floor: cars left in the
- * open, planters of dead shrubs, charging posts, lamp posts that never needed to be lit. Now and then the glass
- * carries the shadows of leaves.
+ * open, and planters and charging posts in a line down the middle. Now and then the glass carries the shadows of
+ * leaves.
  */
 const rooftopDeck: Archetype = {
     zone: 'parking',
@@ -806,26 +670,24 @@ const rooftopDeck: Archetype = {
         parkingBays(context, frame, random.range(0.04, 0.16));
         for (const along of [5, 11]) {
             const position = frame.point(along, size / 2);
-            if (random.chance(0.6) && context.placement.claim(rectAround(position, 0.6)))
-                addCarCharger(context, { position, turns: frame.facingAcross(random.chance(0.5) ? 1 : -1) });
+            if (context.placement.claim(rectAround(position, 0.6)))
+                addCarCharger(context, { position, turns: frame.facingAcross(1) });
         }
-        scatterIn(context, innerRect(context, 1.6), random.integer(1, 3), 0.7, (position) => {
-            context.mesh.box(
-                'concrete',
-                [position[0] - 0.6, 0, position[1] - 0.6],
-                [position[0] + 0.6, 0.5, position[1] + 0.6],
-            );
-            context.mesh.sphere('foliageDark', [position[0], 0.8, position[1]], 0.5, 8);
-            context.addBoxCollider(rectAround(position, 0.6), { top: 0.6 });
-        });
+        const alike = twinsIn(context);
+        for (const along of [2.5, 13.5]) {
+            const position = frame.point(along, size / 2);
+            if (!context.placement.claim(rectAround(position, 0.8))) continue;
+
+            alike(() => addPlanter(context, { position, turns: frame.facingAcross(1) }, 1.4));
+        }
         if (random.chance(0.6)) placeBeastIn(context, innerRect(context, 3), { pair: random.chance(0.25) });
         deckLamps(context, frame, 6);
     },
 };
 
 /**
- * A valet lane: a desk under a lit sign with a board of keys, speed humps and cones across the way, trolleys
- * left where guests gave them up, and one car left with its door standing open.
+ * A valet lane: a desk under a lit sign with a board of keys, speed humps across the way, a row of
+ * trolleys along the wall opposite, all facing the same way, and one car left with its door standing open.
  */
 const valetLane: Archetype = {
     zone: 'parking',
@@ -857,17 +719,11 @@ const valetLane: Archetype = {
                 context.addBoxCollider({ x0: -1.2, z0: -0.4, x1: 1.2, z1: 0.4 });
             });
         }
-        for (const along of [4, 8, 12]) {
-            const cones = frame.point(along, size / 2 + random.range(-1.5, 1.5));
-            if (random.chance(0.6) && context.placement.claim(rectAround(cones, 0.6)))
-                addTrafficCones(context, { position: cones, turns: 0 });
-            const trolley = frame.point(along + 1, random.pick([2.4, size - 2.4]));
-            if (random.chance(0.5) && context.placement.claim(rectAround(trolley, 0.7)))
-                addTrolley(context, {
-                    position: trolley,
-                    turns: randomTurns(random),
-                    pose: { yaw: random.range(-0.5, 0.5) },
-                });
+        const alike = twinsIn(context);
+        for (let along = 3; along < size - 2.5; along += 1.3) {
+            const position = frame.point(along, size - 1.6);
+            if (context.placement.claim(rectAround(position, 0.6)))
+                alike(() => addTrolley(context, { position, turns: frame.facingAcross(-1) }));
         }
         const carAlong = random.pick([3.4, 12.6]);
         if (context.placement.claim(frame.rect([carAlong - 2.4, carAlong + 2.4], [size / 2 - 1.1, size / 2 + 1.1])))

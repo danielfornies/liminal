@@ -377,7 +377,7 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
             [0.19, 0.1],
             [0.19, -0.1],
         ],
-        { rotation: turn, segments: 20 },
+        { rotation: turn, segments: 14 },
     );
     mesh.shapedLathe(
         trim,
@@ -538,7 +538,7 @@ const drawLidSeams = (
 /** The front of a car, towards +z: bumper, number plate, headlamps and grille. */
 const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
     const chrome = plain ? paint : 'chrome';
-    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 2);
+    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 1);
     for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, 2.2], [x + 0.03, 0.52, 2.35]);
     mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, 2.318], [0.8, 0.345, 2.328]);
     drawPlate(mesh, plain, 2.264, 1, paint);
@@ -581,7 +581,7 @@ const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model:
 /** The back of a car, towards -z: bumper, number plate and tail lamps in their clusters. */
 const drawBack = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
     const chrome = plain ? paint : 'chrome';
-    mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 2);
+    mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 1);
     for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, -2.35], [x + 0.03, 0.52, -2.2]);
     mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, -2.328], [0.8, 0.345, -2.318]);
     drawPlate(mesh, plain, -2.264, -1, paint);

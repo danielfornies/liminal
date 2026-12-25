@@ -55,8 +55,11 @@ const drawTelephone = (mesh: MeshBatcher, [x, z]: Vec2): void => {
     mesh.tube('chrome', [x - 0.09, 0.98, z + 0.07], [x + 0.02, 1.13, z + 0.02], 0.006, 4);
 };
 
-/** A public telephone, facing +z: a glazed booth with a door, a hooded set on a post, or a pillar with a handset. */
-export const addPayphone = (context: ChunkContext, placement: PropPlacement): void =>
+/**
+ * A public telephone, facing +z: a glazed booth with a door, a hooded set on a post, or a pillar with a handset. A
+ * `hollow` booth, as they stand in rows, has lost its panes and its lettering, and its ceiling glows but lights nothing.
+ */
+export const addPayphone = (context: ChunkContext, placement: PropPlacement, options: { hollow?: true } = {}): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         context.addEmitter('telephone', [0, 1.4, 0]);
@@ -74,17 +77,23 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
             mesh.box(body, [-0.5, 0, -0.5], [0.5, 0.08, 0.5]);
             addPaintedDoor(context, doorwayOnFace([-0.44, 0.44], [0.1, 2.3], 0.45), { style: 'glass' }, () => {
                 for (const y of [0.4, 1.2, 2.0]) mesh.box(body, [-0.45, y - 0.02, 0.43], [0.45, y + 0.02, 0.47]);
-                mesh.box('glass', [-0.44, 0.1, 0.449], [0.44, 2.3, 0.451]);
+                if (!options.hollow) mesh.box('glass', [-0.44, 0.1, 0.449], [0.44, 2.3, 0.451]);
                 mesh.box('chrome', [0.34, 1.05, 0.47], [0.37, 1.35, 0.5]);
             });
-            mesh.box('glass', [-0.449, 0.1, -0.44], [-0.451, 2.3, 0.44]);
-            mesh.box('glass', [0.449, 0.1, -0.44], [0.451, 2.3, 0.44]);
+            if (!options.hollow)
+                for (const x of [-0.45, 0.45]) mesh.box('glass', [x - 0.001, 0.1, -0.44], [x + 0.001, 2.3, 0.44]);
             mesh.box('metalDark', [-0.2, 1.1, -0.44], [0.2, 1.5, -0.38]);
             mesh.tube('chrome', [-0.12, 1.35, -0.36], [-0.12, 1.0, -0.3], 0.015, 5);
-            addGlow(context, 'screenGlow', { lightPosition: [0, 2.2, 0], candela: 3 }, (slot) =>
+            addGlow(context, 'screenGlow', options.hollow ? {} : { lightPosition: [0, 2.2, 0], candela: 3 }, (slot) =>
                 mesh.box(slot, [-0.3, 2.3, -0.3], [0.3, 2.32, 0.3]),
             );
             context.withDetail('booth', () => {
+                for (const x of [-0.449, 0.449])
+                    for (const y of [0.4, 1.2, 2.0])
+                        mesh.box(body, [x - 0.02, y - 0.02, -0.44], [x + 0.02, y + 0.02, 0.44]);
+                drawTelephone(mesh, [0, -0.38]);
+                if (options.hollow) return;
+
                 mesh.box('plasticWhite', [-0.4, 2.33, 0.5], [0.4, 2.42, 0.506], ['n']);
                 for (let letter = 0; letter < 9; letter++)
                     mesh.box(
@@ -93,14 +102,10 @@ export const addPayphone = (context: ChunkContext, placement: PropPlacement): vo
                         [-0.28 + letter * 0.073, 2.4, 0.508],
                         ['n'],
                     );
-                drawTelephone(mesh, [0, -0.38]);
                 mesh.box('metalDark', [-0.3, 0.98, -0.45], [0.3, 1.0, -0.2]);
                 mesh.box('paintYellow', [0.06, 1.0, -0.4], [0.26, 1.05, -0.24]);
                 mesh.box('metalDark', [-0.41, 0.08, 0.452], [0.41, 0.34, 0.462]);
                 for (const y of [0.5, 1.1, 1.8]) mesh.box('chrome', [-0.455, y, 0.485], [-0.425, y + 0.09, 0.5]);
-                for (const x of [-0.449, 0.449])
-                    for (const y of [0.4, 1.2, 2.0])
-                        mesh.box(body, [x - 0.02, y - 0.02, -0.44], [x + 0.02, y + 0.02, 0.44]);
             });
             context.addBoxCollider({ x0: -0.5, z0: -0.5, x1: 0.5, z1: 0.5 });
             return;

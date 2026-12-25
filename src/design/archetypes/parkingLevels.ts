@@ -11,7 +11,7 @@ import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { addTubesAround, bayRow, bayWidth, deckLamps, deckLitter, laneArrow, paint } from './parking';
+import { addTubesAround, bayRow, bayWidth, deckLamps, laneArrow, paint } from './parking';
 import { type AxisFrame, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
 
 /**
@@ -37,7 +37,6 @@ const bayHall: Archetype = {
             laneArrow(context, frame, size * 0.3, lane);
             laneArrow(context, frame, size * 0.75, lane);
         }
-        deckLitter(context, 0.2);
         deckLamps(context, frame, 4);
     },
 };

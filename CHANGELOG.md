@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 05:15
+
+Somebody has put the city away for the winter.
+
+- Down some streets every car is under a sheet, kerb to kerb, nose to tail. So are the cars in some car parks. The bays
+  are all taken.
+- In others it is the same car, again and again. In others there is hardly one.
+- The pavements have something on them at last, and only one thing at a time: a street of trees, a street of scooters, a
+  street of telephone boxes with the glass gone and the light still on.
+- The market has set out one stall, many times.
+- Seven motorcycles stand in a row. Across the lane, on its own, stands an eighth.
+
 ## 25 December 2026, 04:30
 
 Rooms with a view of the sea.

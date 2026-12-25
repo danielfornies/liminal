@@ -166,19 +166,19 @@ export const addBollard = (context: ChunkContext, placement: PropPlacement): voi
                               [0, height],
                           ] as Vec2[])),
                 ],
-                14,
+                9,
             );
-            mesh.cylinder('metalDark', [0, 0], 0.125, [0.04, 0.06], { segments: 14 });
-            mesh.cylinder('metalDark', [0, 0], 0.104, [height - 0.12, height - 0.1], { segments: 14 });
-            if (!flat) mesh.cylinder('metalDark', [0, 0], 0.088, [height - 0.04, height - 0.025], { segments: 14 });
+            mesh.cylinder('metalDark', [0, 0], 0.125, [0.04, 0.06], { segments: 9 });
+            mesh.cylinder('metalDark', [0, 0], 0.104, [height - 0.12, height - 0.1], { segments: 9 });
+            if (!flat) mesh.cylinder('metalDark', [0, 0], 0.088, [height - 0.04, height - 0.025], { segments: 9 });
             if (paint === 'paintYellow' || random.chance(0.4)) {
                 const band = random.range(0.55, height - 0.2);
-                mesh.cylinder('plasticWhite', [0, 0], 0.102, [band, band + 0.06], { segments: 14, capped: false });
-                mesh.cylinder('metalDark', [0, 0], 0.105, [band - 0.04, band - 0.02], { segments: 14, capped: false });
-                mesh.cylinder('metalDark', [0, 0], 0.105, [band + 0.06, band + 0.08], { segments: 14, capped: false });
+                mesh.cylinder('plasticWhite', [0, 0], 0.102, [band, band + 0.06], { segments: 9, capped: false });
+                mesh.cylinder('metalDark', [0, 0], 0.105, [band - 0.04, band - 0.02], { segments: 9, capped: false });
+                mesh.cylinder('metalDark', [0, 0], 0.105, [band + 0.06, band + 0.08], { segments: 9, capped: false });
                 if (band + 0.17 < height - 0.12)
                     mesh.cylinder('plasticWhite', [0, 0], 0.103, [band + 0.11, band + 0.17], {
-                        segments: 14,
+                        segments: 9,
                         capped: false,
                     });
             }
