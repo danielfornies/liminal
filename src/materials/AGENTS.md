@@ -75,7 +75,7 @@ Glass lit from behind by the day (`catalog/backlitMaterials.ts`, `textures/backl
 and not dimmed with the zone's sun, since the sun it lets in is somewhere beyond the building: frosted panes,
 glass block, reeded, leaded and milk glass, paper screens, louvres and frosting with the shadows of leaves
 lying on it. `construction/elements/backlit.ts` hangs it. `backlitBottles` is a bar's wall of bottles, painted, four
-shelves to a repeat, since hundreds of small lit things cost far more than a picture of them.
+shelves to a repeat, since hundreds of small lit things cost far more than a picture of them. `backlitNightCity` is a whole skyline the same way.
 
 `stillBlackWater` is a plain, dark, glossy surface to lay level where water is only to be looked at: it mirrors the room
 and costs nothing, where a real pool costs every view of the neighbourhood over a millisecond.

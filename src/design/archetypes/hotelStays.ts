@@ -14,13 +14,7 @@ import {
     type PlanStyle,
     roomCentre,
 } from '../../construction/floorPlan';
-import {
-    addArmchair,
-    addChandelier,
-    addFlushLight,
-    addGiltChair,
-    addLampTable,
-} from '../../construction/props/grandProps';
+import { addArmchair, addFlushLight, addGiltChair, addLampTable } from '../../construction/props/grandProps';
 import { addBasin, addBathtub, addDustSheet, addToilet, addToiletStall } from '../../construction/props/guestProps';
 import {
     addBookcase,
@@ -412,8 +406,8 @@ const penthouseBar = (context: ChunkContext, glazed: readonly Side[]): void => {
 
 /**
  * The penthouse: one open room across the chunk, a wall or two of glass over a night city, a seating pit
- * sunk in the floor with sofas round a low table, a bar, a grand piano and a rug, and a chandelier hung
- * low in the middle. The lamps are few, so the city's light does most of the work.
+ * sunk in the floor with sofas round a low table, a bar, a grand piano and a rug. One
+ * lamp is lit, down in the pit, so the city's light does most of the work.
  */
 const penthouse: Archetype = {
     zone: 'hotel',
@@ -421,6 +415,8 @@ const penthouse: Archetype = {
     weight: 0.9,
     build: (context) => {
         const { random, size } = context;
+        context.standAlone();
+        context.raiseCeiling(6.2);
         const windowed = random.shuffle([...sides]).flatMap((side) => {
             const span = glassSpan(context, side);
             return span ? [{ side, span }] : [];
@@ -444,8 +440,7 @@ const penthouse: Archetype = {
                 [[middle[0], pit.z1 - 0.5], 2],
             ] as const)
                 addSofa(context, { position: [...at], turns, elevation: -depth }, cover, 2.6);
-            addLampTable(context, { position: middle, turns: 0, elevation: -depth }, false);
-            addChandelier(context, middle, context.ceilingHeight - 1.2, 0.9);
+            addLampTable(context, { position: middle, turns: 0, elevation: -depth }, true);
         }
         penthouseBar(
             context,

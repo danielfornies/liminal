@@ -902,8 +902,9 @@ colour of the shadows changes from building to building:
   rusted alleys into a red like old blood.
 - Autumn birch turns the forest's moss to amber, violet cliffs give the canyon a lavender shade, and the salt
   flats go a cold blue in the desert's ochre.
-- The hotel's blue damask sinks into midnight under its burgundy, the palace's ebony into plum under its gilt,
-  and the megastructure's riveted works into rust under its cold steel.
+- The hotel has six storeys: burgundy, bottle-green tartan, blue damask sunk into midnight, fans on sea green, one that
+  is red from carpet to ceiling, and one in black, white and silver.
+- The palace's ebony sinks into plum under its gilt, and the megastructure's riveted works into rust under its cold steel.
 - The hammam sinks into terracotta among the spa's sea-green, the saunas' salt brick into rose under their
   ember, and the tiled dream's butter and mint wings into butter and mint.
 

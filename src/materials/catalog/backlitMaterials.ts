@@ -7,6 +7,7 @@ import {
     leadedGlassTexture,
     louvreTexture,
     milkGlassTexture,
+    nightCityTexture,
     paperScreenTexture,
     reededGlassTexture,
 } from '../textures/backlitTextures';
@@ -23,6 +24,7 @@ const textures = {
     louvre: recipe(() => louvreTexture(309)),
     milk: recipe(() => milkGlassTexture(310)),
     bottles: recipe(() => bottleWallTexture(311)),
+    nightCity: recipe(() => nightCityTexture(312)),
 };
 
 /**
@@ -107,5 +109,13 @@ export const backlitMaterials = {
         luminance: 2.4,
         textures: textures.bottles,
         repeatMeters: [1.89, 1.92],
+    },
+    /** A city by night from a high floor, one repeat across and as tall as the glass it is behind. */
+    backlitNightCity: {
+        kind: 'emissive',
+        color: '#ffffff',
+        luminance: 1.5,
+        textures: textures.nightCity,
+        repeatMeters: [9, 6],
     },
 } as const satisfies Record<string, MaterialSpec>;

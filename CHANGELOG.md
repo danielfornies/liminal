@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at the hotel
+
+The hotel has more floors than it had. We did not hear any building work.
+
+- One floor is sea green with fans on the carpet, one is black and white and very clean, and one is red. All of it. The ceiling too.
+- The lifts have moved to the middle of the room. Every dial says a different floor. One of them has been holding the door for you, and we do not know for how long.
+- Reception now keeps its keys on the walls, all the way up. Nearly every key is in, so nearly nobody is out, so where are they.
+- There is a room of telephones. In one booth the light is on and somebody was in the middle of saying something.
+- From the penthouse you can see a city, all the way down to the haze. Somebody is up late in most of it. You will not find the way there.
+- The dormitory beds have been given curtains, hung from a ceiling nobody has seen. One bed has moved closer to the lamp.
+
 ## 25 December 2026, about the weather
 
 There is something on the horizon. It has been there a while. It is taller than it was.

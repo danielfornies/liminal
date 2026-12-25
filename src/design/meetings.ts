@@ -112,6 +112,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     barLounge: ['arcade', 'club'],
     lobby: ['street', 'office', 'parking', 'palace'],
     hotelLiftLobby: ['parking', 'office'],
+    telephoneHall: ['office', 'street', 'palace'],
     grandSuite: ['palace'],
     diningRoom: ['palace'],
     enfilade: ['hotel', 'gallery'],

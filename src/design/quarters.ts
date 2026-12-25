@@ -110,6 +110,7 @@ export const quarterConfig = {
         hotel: [
             ['hotelWing', 'hotelCorridor', 'guestRooms', 'apartmentFloor', 'grandSuite', 'penthouse'],
             ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
+            ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
         ],
         palace: [

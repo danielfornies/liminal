@@ -355,6 +355,8 @@ export const moodConfig = {
             'hotelWing',
             'guestRooms',
             'apartmentFloor',
+            'telephoneHall',
+            'dormitory',
             'staffQuarters',
             'cubicleMaze',
             'openPlan',

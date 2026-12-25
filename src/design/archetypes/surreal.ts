@@ -12,6 +12,7 @@ import {
     addWallFlat,
 } from '../../construction/elements/surreal';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
+import { addBedCanopy } from '../../construction/props/bedCanopies';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addFigure } from '../../construction/props/figures';
 import { addArmchair, addBanquette, addBed, addLampTable } from '../../construction/props/grandProps';
@@ -23,12 +24,13 @@ import {
     addTelevision,
 } from '../../construction/props/homeProps';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { addMattress, drawPainting } from '../../construction/props/sculptureProps';
+import { drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import { paintingSubjects } from '../artworks';
+import { wingRandom } from '../moods';
 import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalistKit';
@@ -43,6 +45,7 @@ import {
     randomTurns,
     solidSides,
     turnsToward,
+    twinsIn,
 } from './recipes';
 import { surrealDreams } from './surrealDreams';
 
@@ -383,73 +386,41 @@ const hangingColonnade: Archetype = {
 };
 
 /**
- * A hotel floor with its rooms taken away and only the beds left: rows of identical made beds in one long
- * dim room, all facing the same way. One has been moved.
+ * A hotel floor with its rooms taken away and only the beds left: ranks of them in one tall dim room, all made, all facing one
+ * way, each under a canopy on a cord from a ceiling out of sight. A lamp is on beside one, and that one has been moved.
  */
 const dormitory: Archetype = {
     zone: 'hotel',
     label: 'Dormitory',
-    weight: 0.6,
+    weight: 1.4,
+    takesStairs: false,
     build: (context) => {
-        const { random } = context;
+        const { random, size } = context;
+        context.standAlone();
+        context.raiseCeiling(8.4);
         const frame = axisFrame(preferredAxis(context));
-        const turns = frame.facingAcross(1);
-        const odd = random.integer(0, 14);
-        const sheets = random.pick(['damask', 'damask', 'fabric', 'velvet'] as const);
-        const beside = random.weighted({ lamp: 3, chair: 1, none: 1.4 });
-        let index = 0;
-        for (const across of [2.9, 7.1, 11.3]) {
-            for (const along of [2, 4.7, 7.4, 10.1, 12.8]) {
-                const footprint = frame.rect([along - 0.9, along + 0.9], [across - 1.2, across + 1.2]);
-                if (!context.placement.claim(footprint)) {
-                    index++;
+        const wing = wingRandom(context.info, 'dormitory');
+        const cloth = wing.pick(['linen', 'linen', 'velvet', 'grandVelvetBlue'] as const);
+        const spread = wing.pick(['linen', 'damask', 'fabric'] as const);
+        const alike = twinsIn(context, 1);
+        const odd = random.integer(0, 11);
+        for (const [rank, across] of [3, 8, 13].entries())
+            for (let file = 0; file < 4; file++) {
+                const along = size / 2 + (file - 1.5) * 3.4;
+                if (!context.placement.claim(frame.rect([along - 1.1, along + 1.1], [across - 1.3, across + 1.2])))
                     continue;
-                }
-                const isOdd = index++ === odd;
-                const missing = !isOdd && random.chance(0.06);
-                const at = frame.point(along + random.range(-0.1, 0.1), across);
-                // Where a bed was, only its mattress is left on the boards, dragged askew.
-                if (missing)
-                    addMattress(context, {
-                        position: at,
-                        turns: ((turns + random.pick([0, 2])) % 4) as QuarterTurns,
-                        pose: { yaw: random.range(-0.3, 0.3) },
-                    });
-                else
-                    addBed(
-                        context,
-                        {
-                            position: at,
-                            turns,
-                            pose: isOdd ? { yaw: random.range(0.3, 0.6) } : askew(random, 0.035),
-                        },
-                        isOdd ? 'velvet' : sheets,
-                    );
-                const table = frame.point(along + 1.35, across - 0.8);
-                // The turned bed swings its corners out over the tables either side of it.
-                if (
-                    !missing &&
-                    !isOdd &&
-                    index !== odd &&
-                    along < 12 &&
-                    beside !== 'none' &&
-                    random.chance(0.85) &&
-                    context.placement.claim(rectAround(table, 0.3))
-                ) {
-                    if (beside === 'lamp')
-                        addLampTable(
-                            context,
-                            { position: table, turns: 0, pose: askew(random, 0.2) },
-                            random.chance(0.35),
-                        );
-                    else
-                        addPlainChair(context, {
-                            position: table,
-                            turns: randomTurns(random),
-                            pose: { yaw: random.range(-0.5, 0.5) },
-                        });
-                }
+
+                const isOdd = rank * 4 + file === odd;
+                const bed = { position: frame.point(along, across), turns: frame.facingAcross(1) };
+                alike(() => addBed(context, { ...bed, ...(isOdd && { pose: { yaw: 0.35 } }) }, spread));
+                addBedCanopy(context, bed, cloth);
+                const table = frame.point(along + 1.45, across - 0.85);
+                if (isOdd && context.placement.claim(rectAround(table, 0.3)))
+                    addLampTable(context, { position: table, turns: 0 }, true);
             }
+        for (const at of [size / 3, (size * 2) / 3]) {
+            const [x, z] = frame.point(size / 2, at);
+            addBulb(context, [x, 3.8, z], { cableTop: context.ceilingHeight, candela: 9 });
         }
     },
 };

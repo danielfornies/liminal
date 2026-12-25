@@ -884,7 +884,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house, by night and by day; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
 | Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
-| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it), a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
@@ -926,7 +926,13 @@ chamber with day falling into it (`piledBlocks`).
 - **Cloakroom**: coats travelling by behind the counter on three conveyors, in at one hatch and out at the other.
 - **Ballroom** (`hotel.ts`): a bare floor, and every balloon that was let go of against its ceiling, all of one colour.
 - **Reception of echoes** (`hotelRooms.ts`): the same desk on all four sides of a closed square, a bell and a ledger on
-  each, and no way behind it.
+  each, and no way behind it, between walls of pigeonholes with their keys in (`keyRack`) up to a ceiling of 7.4 m.
+- **Lift lobby** (`hotelRooms.ts`): the lifts stand free in the middle in a block of stone, three a side, every dial at
+  another floor (`addLiftCore`). One car is there, open and lit.
+- **Telephone room** (`hotelRooms.ts`): four ranks of nine wooden booths (`addPhoneBooths`), all dark but the one whose
+  receiver has been left hanging. That one rings now and then.
+- **Penthouse** (`hotelStays.ts`): one lamp in a sunken pit, and a city by night the whole height of the glass
+  (`addNightGlass`, painted in `backlitNightCity`).
 - **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
 
 **And four decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
@@ -1358,7 +1364,7 @@ Some rooms are surreal by design (`surreal.ts`). They come up only where the wor
 - a room built inside a palace hall;
 - stairs to nowhere in the concrete halls;
 - a colonnade hanging over the spa;
-- a hotel dormitory;
+- a hotel dormitory: twelve beds in ranks under canopies on cords from a ceiling of 8.4 m (`addBedCanopy`), one moved;
 - a living room left out in the field, on the street or in the desert.
 
 More are in `surrealDreams.ts`. **Each is one thing gone wrong, set out in order**, and stands alone:

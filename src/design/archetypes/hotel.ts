@@ -501,9 +501,9 @@ const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: 
     const guard = stairLookFor(context).guard;
     addSlab(context, corners, top, {
         thickness: 0.45,
-        material: 'hotelCarpet',
+        material: context.info.zone.materials.floor,
         sideMaterial: 'woodPanel',
-        underside: 'hotelCeiling',
+        underside: context.info.zone.materials.ceiling,
         guard,
         openEdges: [1, 3],
     });
@@ -563,9 +563,9 @@ const spiralGallery: Archetype = {
         const bridgeStart = polar(center, end, (inner + outer) / 2);
         addSlab(context, orientedRect(bridgeStart, turn, 5.8, outer - inner), top, {
             thickness: 0.45,
-            material: 'hotelCarpet',
+            material: context.info.zone.materials.floor,
             sideMaterial: 'woodPanel',
-            underside: 'hotelCeiling',
+            underside: context.info.zone.materials.ceiling,
             guard: stairLookFor(context).guard,
             openEdges: [1, 3],
         });
@@ -914,9 +914,9 @@ const ballroomGallery: Archetype = {
                 height,
                 depth,
                 thickness,
-                floor: 'hotelCarpet',
+                floor: context.info.zone.materials.floor,
                 fascia: 'woodPanel',
-                underside: 'hotelCeiling',
+                underside: context.info.zone.materials.ceiling,
                 guard: stairLookFor(context).guard,
                 stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
                 piers: { material: 'marbleWhite', half: 0.22, spacing: 3.6 },
