@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, nearer the water
+
+The sea has moved closer. It was always there. You kept walking past it.
+
+- However short a dream you ask for, there is a beach in it now, not far from the bed. Even in the hotel. Especially in the hotel.
+- On the long walk the shore comes in to meet you, and fewer of the doors that face it are walled up.
+- Dreams of the sky, and of the house, still have no way down. Do not look for one.
+- The penthouse has its view back. The windows across the city are whole again, and some of them are lit.
+- Dreams you have already begun stay as you left them.
+
 ## 25 December 2026, 16:00
 
 We have cleared the sky. There was far too much in it.
