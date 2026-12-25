@@ -787,6 +787,7 @@ const hellWarren: Archetype = {
     label: 'Warren',
     weight: 2.4,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
         const half = random.range(1.05, 1.25);

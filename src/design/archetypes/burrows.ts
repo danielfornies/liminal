@@ -351,6 +351,7 @@ const drownedPassage: Archetype = {
     label: 'Drowned passage',
     weight: 1,
     takesStairs: false,
+    holdsOddities: false,
     build: burrowRoom(
         (context) => ({
             width: [1.3, 1.5],

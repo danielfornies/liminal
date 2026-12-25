@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the canyon
+
+The canyon has been let out a little. It had been holding its breath.
+
+- The big square walls between one part of the canyon and the next have gone. It was all one canyon. Someone had forgotten.
+- The rock lies in stripes now, at the same height wherever you go. You may find this restful. The rock does not mind either way.
+- A river has moved in, wall to wall. You will have to go through it. It has been told to stay below the knee.
+- One stone stands alone in the middle of the way with a neck too thin for its head. Pick a side. It is not listening.
+- There is a village up against the cliff. The ladders are still out. One window is lit, and nobody has said why.
+- It is brighter at the bottom. The sun has been reaching further down.
+
 ## 25 December 2026, in the concrete
 
 The concrete halls have been tidied. The concrete did most of it.

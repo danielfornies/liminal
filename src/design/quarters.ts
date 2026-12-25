@@ -59,8 +59,9 @@ export const quarterConfig = {
         ],
         canyon: [
             ['slot', 'ladderSlot', 'ropeGorge'],
-            ['wash', 'arch', 'hoodooGarden', 'dryFall'],
-            ['tombFront', 'pictographWall', 'hangingGarden'],
+            ['narrows', 'wash', 'hangingGarden'],
+            ['loneTower', 'arch', 'hoodooGarden', 'dryFall'],
+            ['tombFront', 'cliffVillage', 'pictographWall'],
         ],
         desert: [
             ['saltPan', 'buriedCar'],

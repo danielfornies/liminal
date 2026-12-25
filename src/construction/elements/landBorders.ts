@@ -18,7 +18,7 @@ import { cornLine } from './cornOutline';
 const { wallHalfThickness } = worldConfig;
 
 /** How thick a border is at its foot, from the chunk's edge, and how high its collider keeps a body in. */
-const reach = { hedgebank: 0.9, corn: 1.1, flowerbank: 0.9, railings: 0.42 } as const satisfies Record<
+const reach = { hedgebank: 0.9, corn: 1.1, flowerbank: 0.9, railings: 0.42, cliff: 0.12 } as const satisfies Record<
     LandBorder,
     number
 >;
@@ -198,6 +198,8 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
         const [bx, , bz] = wallFacePoint(side, to, 0, depth - wallHalfThickness);
         const rect = { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
         context.addWallCollider(rect, true);
+        if (border === 'cliff') continue;
+
         context.mesh.withoutHolding(() => {
             if (border === 'hedgebank') drawHedgeBank(context, side, [from, to]);
             else if (border === 'flowerbank') drawFlowerBank(context, side, [from, to]);
@@ -221,6 +223,8 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
 /** A border seen from afar: one low band along the closed stretches, in the colour of what grows there. */
 export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const border = borderOf(owner, side);
+    if (border === 'cliff') return;
+
     const corn = border === 'corn';
     // The rest of a corn field, seen over its edge: a level top of tassels.
     if (corn && side === 'n') mesh.level('cornFar', { x0: 0, z0: 0, x1: owner.size, z1: owner.size }, 2.2);

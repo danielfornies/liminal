@@ -541,6 +541,7 @@ const catwalkGrid: Archetype = {
     label: 'Catwalk grid',
     takesStairs: false,
     weight: 1.4,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([30, 36]));

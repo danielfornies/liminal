@@ -259,6 +259,9 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     tilesInLeaves: ['poolrooms', 'spa', 'winterGarden'],
     hangingGarden: ['cave', 'forest', 'field'],
     slot: ['cave', 'desert'],
+    narrows: ['cave', 'forest'],
+    loneTower: ['desert'],
+    cliffVillage: ['desert'],
     wash: ['desert', 'field', 'sea'],
     dryFall: ['cave', 'desert'],
     // The dark under it

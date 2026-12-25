@@ -149,13 +149,20 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - `layWreck` lays a wrecked machine in half the halls and most yards. A whole one may get up
     (`design/AGENTS.md` § The beasts that hunt).
 - **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
-  - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
-    wedged high between them;
+  - a slot canyon fifty times as deep as it is wide, its walls leaning together overhead: over a whole stretch it is a
+    squeeze, a corridor or broad enough for the sun to lie on the sand (`slotBreadths`);
+  - the narrows, where the river has the whole floor from wall to wall and the only way on is to wade it;
+  - a lone tower worn almost through at the neck, in a round of sand the way parts to go round;
+  - a cliff village under an overhang (`addCliffVillage` in `construction/elements/cliffVillage.ts`), every window
+    dark but one;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead;
   - a tomb front cut in the cliff over a court, after Petra (`addRockCutTomb` in
-    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber. `tombPlace` finds where its block
-    keeps clear of the trails.
+    `construction/elements/rockCutTomb.ts`), its door open on a bare chamber.
+
+  The rock lies in beds at one height all through the canyon (`bedTops`), dipping a little over a long way, so ledges and
+  colours run on from room to room. `frontCourt` keeps a block of the cliff free for something built into it, clear of
+  the trails.
 
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down

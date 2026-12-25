@@ -620,6 +620,7 @@ const plantBasement: Archetype = {
     zone: 'service',
     label: 'Plant basement',
     weight: 1.5,
+    holdsOddities: false,
     build: (context) => {
         const basement = addBasement(context, {
             depth: context.ceilingHeight + 0.3,

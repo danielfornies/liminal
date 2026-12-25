@@ -140,6 +140,8 @@ export type RockTier = {
     back?: number;
     /** Runs up from the tier below without a ledge. */
     sheer?: boolean;
+    /** What the tier is cut from, if not the next of the mass's finishes. */
+    material?: MaterialKey;
 };
 
 export type RockMassOptions = {
@@ -187,6 +189,23 @@ const cross3 = (a: Vec3, b: Vec3): Vec3 => [
 const unit3 = (v: Vec3, fallback: Vec3): Vec3 => {
     const length = Math.hypot(...v);
     return length < 1e-9 ? fallback : [v[0] / length, v[1] / length, v[2] / length];
+};
+
+/**
+ * How far round a mass each of its corners stands, in metres, taken over all its rings: one measure from foot to top, so that
+ * stains and cracks run on up the rock from ring to ring. The last entry is the whole way round.
+ */
+const roundTheMass = (grid: readonly (readonly Vec3[])[]): number[] => {
+    const count = grid[0].length;
+    const spans = [0];
+    for (let corner = 0; corner < count; corner++) {
+        const lengths = grid.map((ring) => {
+            const [a, b] = [ring[corner], ring[(corner + 1) % count]];
+            return Math.hypot(b[0] - a[0], b[2] - a[2]);
+        });
+        spans.push(spans[corner] + Math.max(0.01, lengths.reduce((sum, length) => sum + length, 0) / grid.length));
+    }
+    return spans;
 };
 
 /**
@@ -240,7 +259,8 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
             return [start[0] + Math.cos(angle) * pulled, ring.y, start[1] + Math.sin(angle) * pulled];
         });
     });
-    const material = (tier: number) => options.materials[(first + tier) % options.materials.length];
+    const material = (tier: number) =>
+        options.tiers[tier]?.material ?? options.materials[(first + tier) % options.materials.length];
     const [repeatU, repeatV] = repeatMetersOf(material(0));
     const faceNormals = new Map<string, Vec3>();
     const strips = rings.length - 1;
@@ -293,10 +313,10 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
             normals[strip + 1][0][i] = [sum[0], sum[1], sum[2]];
         }
     }
+    const spans = roundTheMass(grid);
     for (let strip = 0; strip < strips; strip++) {
         const slot = material(rings[strip + 1].tier);
         const flat = level(strip);
-        let along = 0;
         for (let i = 0; i < count; i++) {
             const next = (i + 1) % count;
             const [a, b, c, d] = [grid[strip][i], grid[strip][next], grid[strip + 1][next], grid[strip + 1][i]];
@@ -304,8 +324,9 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
             const area = Math.hypot(
                 ...cross3([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]),
             );
-            const [u0, u1] = [along / repeatU, (along + length) / repeatU];
-            along += length;
+            // Rounded to whole repeats, so the pattern meets itself where it comes full circle.
+            const repeats = Math.max(1, Math.round(spans[count] / repeatU)) / spans[count];
+            const [u0, u1] = [spans[i] * repeats, spans[i + 1] * repeats];
             if (area < 1e-5 && length < 1e-3) continue;
 
             const fallback = faceNormals.get(`${strip}:${i}`) ?? [0, 1, 0];
