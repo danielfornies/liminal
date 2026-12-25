@@ -321,7 +321,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Its walkways are mostly bare. In some wings one of the two holds a row of one thing (`lineWalkway`): the same chair
     drawn up to the water, the same bin along the wall, or crates.
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
-    walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
+    walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways, parted where a way out opens behind
+    them, one lamp hung on a wire over it (`lampOverLane`); the fire escape well climbs
     on a switchback stair, a landing and a steep flight to each storey.
   - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
     bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine

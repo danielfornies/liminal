@@ -32,6 +32,7 @@ import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { facingInto, pointOnSide, randomSolidSide, sideStrip } from './cityRecipes';
+import { outsideOf } from './megastructureParts';
 import {
     type AxisFrame,
     alongWall,
@@ -197,8 +198,8 @@ const backDoor = (context: ChunkContext, side: Side, along: number, inset = 0, d
 };
 
 /**
- * The span across a back alley left open as its lane, 3 to 5 m wide, widened to take in the doorways at its
- * two ends; none where an end is too wide to narrow.
+ * The span across a back alley left open as its lane, 3 to 5 m wide, widened to take in the ways through at
+ * its two ends; none where an end is too wide to narrow.
  */
 const laneOf = (context: ChunkContext, frame: AxisFrame): Vec2 | null => {
     const { random, size } = context;
@@ -213,43 +214,52 @@ const laneOf = (context: ChunkContext, frame: AxisFrame): Vec2 | null => {
         lane[0] = Math.min(lane[0], span[0] - 0.5);
         lane[1] = Math.max(lane[1], span[1] + 0.5);
     }
-    return lane[1] - lane[0] > 7 ? null : lane;
+    return lane[1] - lane[0] > 9.6 ? null : lane;
+};
+
+/** What the face of a block's back carries over the stretch `from`..`to` of its side. */
+const backOfBlock = (context: ChunkContext, face: { side: Side; depth: number }, [from, to]: Vec2): void => {
+    const { random, ceilingHeight } = context;
+    const { side } = face;
+    faceBox(context, context.info.zone.materials.wallLower, face, [from, to], [0, 1.2], [0, 0.05], [side]);
+    faceBox(context, 'concrete', face, [from, to], [ceilingHeight - 0.4, ceilingHeight], [0, 0.3], [side]);
+    for (let floor = windowBays.sill; floor + 1.7 < ceilingHeight; floor += windowBays.storey)
+        for (let along = windowBays.first; along < to - 0.7; along += windowBays.pitch) {
+            if (along < from + 0.7) continue;
+
+            const glass = random.chance(0.1) ? 'litWindow' : 'darkWindow';
+            faceBox(context, glass, face, [along - 0.45, along + 0.45], [floor, floor + 1.2], [0, 0.02], [side]);
+            const frame: Vec2 = [along - 0.55, along + 0.55];
+            faceBox(context, 'concrete', face, frame, [floor + 1.2, floor + 1.3], [0, 0.1], [side]);
+            faceBox(context, 'concrete', face, frame, [floor - 0.1, floor], [0, 0.14], [side]);
+        }
 };
 
 /**
- * The back of a block along the whole of an alley's side, standing the lane's edge out from the wall: brick
- * to the top, its storeys of small dark windows over concrete lintels, a few lit. Returns how far its face
- * stands out of the wall.
+ * The back of a block along an alley's side, standing the lane's edge out from the wall: brick to the top, its
+ * storeys of small dark windows over concrete lintels, a few lit. Where a way out opens in the wall behind it, the
+ * block is two, and a gap between them leads to it. Returns how far its face stands out of the wall.
  */
 const backBlock = (context: ChunkContext, frame: AxisFrame, side: Side, lane: Vec2): number => {
-    const { random, size, ceilingHeight } = context;
+    const { size, ceilingHeight } = context;
     const depth = side === frame.acrossSides[0] ? lane[0] : size - lane[1];
     const inset = depth - worldConfig.wallHalfThickness;
-    if (inset < 0.5) return 0;
-
     const across: Vec2 = side === frame.acrossSides[0] ? [0, depth] : [size - depth, size];
-    const rect = frame.rect([0, size], across);
-    context.mesh.box('brickRed', [rect.x0, 0, rect.z0], [rect.x1, ceilingHeight, rect.z1], ['top', 'bottom']);
-    context.addBoxCollider(rect);
-    context.placement.reserve(rect);
-    const face = { side, depth: inset };
-    faceBox(context, 'grimeConcrete', face, [0, size], [0, 1.2], [0, 0.05], [side]);
-    faceBox(context, 'concrete', face, [0, size], [ceilingHeight - 0.4, ceilingHeight], [0, 0.3], [side]);
-    for (let floor = windowBays.sill; floor + 1.7 < ceilingHeight; floor += windowBays.storey)
-        for (let along = windowBays.first; along < size - 1; along += windowBays.pitch) {
-            const glass = random.chance(0.1) ? 'litWindow' : 'darkWindow';
-            faceBox(context, glass, face, [along - 0.45, along + 0.45], [floor, floor + 1.2], [0, 0.02], [side]);
-            faceBox(
-                context,
-                'concrete',
-                face,
-                [along - 0.55, along + 0.55],
-                [floor + 1.2, floor + 1.3],
-                [0, 0.1],
-                [side],
-            );
-            faceBox(context, 'concrete', face, [along - 0.55, along + 0.55], [floor - 0.1, floor], [0, 0.14], [side]);
-        }
+    if (inset < 0.5 || !context.clearOfStairs(frame.rect([0, size], across))) return 0;
+
+    const { wallUpper } = context.info.zone.materials;
+    const wayOut = openSpanOf(context.info.edges[side].shape);
+    const gap: Vec2[] = wayOut ? [[wayOut[0] - 0.6, wayOut[1] + 0.6]] : [];
+    // Nothing the alley is lined with stands across the mouth of the gap.
+    const mouth: Vec2 = side === frame.acrossSides[0] ? [0, depth + 1.3] : [size - depth - 1.3, size];
+    for (const span of gap) context.placement.reserve(frame.rect(span, mouth));
+    for (const block of outsideOf([0, size], gap)) {
+        const rect = frame.rect(block, across);
+        context.mesh.box(wallUpper, [rect.x0, 0, rect.z0], [rect.x1, ceilingHeight, rect.z1], ['top', 'bottom']);
+        context.addBoxCollider(rect);
+        context.placement.reserve(rect);
+        backOfBlock(context, { side, depth: inset }, block);
+    }
     return inset;
 };
 
@@ -303,9 +313,21 @@ const rowOfDoors = (context: ChunkContext, side: Side, inset: number): void => {
     for (const [index, along] of doors.entries()) alike(() => backDoor(context, side, along, inset, index !== lit));
 };
 
+/** A lamp hung on a wire over the middle of an alley, the one light every alley has. */
+const lampOverLane = (context: ChunkContext, frame: AxisFrame, [near, far]: Vec2): void => {
+    const height = 5.2;
+    const over = (across: number, y: number): Vec3 => {
+        const [x, z] = frame.point(context.size / 2, across);
+        return [x, y, z];
+    };
+    const middle = over((near + far) / 2, height - 0.5);
+    addWires(context, [over(near, height)], [over(far, height)], 0.5);
+    addBulb(context, middle, { material: 'workLamp', candela: 24, state: 'lit', cableTop: middle[1] + 0.4 });
+};
+
 /**
- * A lane between the backs of two blocks. One wall of it carries what its whole stretch of alleys is about, all
- * alike and all the way along: bins, skips, bicycles or doors. The other has nothing against it.
+ * A lane between the backs of two blocks, a lamp hung over it. One wall of it carries what its whole stretch of alleys
+ * is about, all alike and all the way along: bins, skips, bicycles or doors. The other has nothing against it.
  */
 const backAlley: Archetype = {
     zone: 'alley',
@@ -321,21 +343,25 @@ const backAlley: Archetype = {
             frame.acrossSides.find((side) => kindOf(side) === 'wall') ??
             frame.acrossSides.find((side) => kindOf(side) !== 'open');
         for (const side of frame.acrossSides) {
-            const solid = kindOf(side) === 'wall';
-            const inset = solid && lane ? backBlock(context, frame, side, lane) : 0;
-            if (solid) {
-                /** A spot `length` long along the façade. */
-                const free = (length: number): number => random.range(1, size - 1 - length);
-                pipes(context, side, free(0.3), inset);
-                if (random.chance(0.5)) fireEscape(context, side, free(3.6), inset);
-                else airConditioners(context, side, inset);
-                if (random.chance(0.7)) bladeSign(context, side, free(0.2) + 0.1, inset);
-            }
+            if (kindOf(side) === 'open') continue;
+
+            const inset = lane ? backBlock(context, frame, side, lane) : 0;
+            /** A spot `length` long along the façade, clear of any way out through it. */
+            const free = (length: number): number => {
+                const spots = Array.from({ length: 6 }, () => random.range(1, size - 1 - length));
+                return spots.find((at) => isSolidAt(context, side, at) && isSolidAt(context, side, at + length)) ?? 1;
+            };
+            pipes(context, side, free(0.3), inset);
+            if (random.chance(0.5) && kindOf(side) === 'wall') fireEscape(context, side, free(3.6), inset);
+            else airConditioners(context, side, inset);
             if (side !== ranked) continue;
+
+            if (random.chance(0.5)) bladeSign(context, side, free(0.2) + 0.1, inset);
 
             if (idea === 'doors') rowOfDoors(context, side, inset);
             else rankAlong(context, side, { ...alleyRanks[idea], inset });
         }
+        lampOverLane(context, frame, lane ?? [0.4, size - 0.4]);
     },
 };
 

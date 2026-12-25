@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, round the back
+
+- The back alleys have been narrowed until they are alleys. There is one lamp in each, and it is over the part you have to cross.
+- The brick paving turned out to have been floorboards all along. It has been taken up and laid properly, there and in the streets.
+
 ## 25 December 2026, on the stairs
 
 - The hall of stairs was found to have no stairs. It now has too many, and some of them are for people who walk on the underside.

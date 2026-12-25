@@ -88,7 +88,6 @@ const textures = {
             seed: 7104,
             colors: [hex('#5c5e62'), hex('#4f5156'), hex('#686a6e')],
             joint: hex('#1c1d20'),
-            pavers: 10,
         }),
     ),
     streakedConcrete: recipe(() =>

@@ -61,7 +61,6 @@ const textures = {
             seed: 7131,
             colors: [hex('#3c3e44'), hex('#34363c'), hex('#444850')],
             joint: hex('#0c0d10'),
-            pavers: 9,
         }),
     ),
     blockTerrazzo: recipe(() =>

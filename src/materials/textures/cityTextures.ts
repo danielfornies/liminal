@@ -66,25 +66,28 @@ export const cobbleTexture = (options: CobbleOptions, size = 512): TextureSet =>
     return canvas.toTextureSet(2.2);
 };
 
-export type HerringboneOptions = { seed: number; colors: Rgb[]; joint: Rgb; pavers?: number };
+export type HerringboneOptions = { seed: number; colors: Rgb[]; joint: Rgb };
 
-/** Brick pavers laid in herringbone: each a long block set at right angles to the next. Tiles. */
+/** Half-bricks across a herringbone texture: a multiple of four, or it would not tile. */
+const lattice = 24;
+
+/** Brick pavers laid in herringbone: each twice as long as it is wide, its end against the side of the next. Tiles. */
 export const herringboneTexture = (options: HerringboneOptions, size = 512): TextureSet => {
-    const pavers = options.pavers ?? 8;
     const noise = new PeriodicNoise(options.seed);
+    const wrapped = (cell: number): number => ((cell % lattice) + lattice) % lattice;
     const canvas = new TexelCanvas(size).paint((texel, { u, v }) => {
-        // Rotate the lattice a quarter turn in alternate columns of the zig-zag.
-        const [x, y] = [u * pavers, v * pavers];
-        const diagonal = x + y;
-        const stripe = Math.floor(diagonal / 2);
-        const across = (diagonal / 2 - stripe) * 2;
-        const cell = Math.floor(across < 1 ? y : x);
-        const along = (across < 1 ? across : across - 1) / 1;
-        const edge = Math.min(along, 1 - along, 0.5);
-        const group = Math.abs(stripe * 3 + cell + (across < 1 ? 0 : 7));
-        const tone = hashUnit(options.seed, 'paver', group % 97);
+        const [x, y] = [u * lattice, v * lattice];
+        const [column, row] = [Math.floor(x), Math.floor(y)];
+        // Four cells along any row are the two halves of a brick lying across, then a half each of two standing up.
+        const part = (((column - row) % 4) + 4) % 4;
+        const lying = part < 2;
+        const first: Vec2 = lying ? [column - part, row] : [column, row - (part === 2 ? 1 : 0)];
+        const [alongX, alongY] = [x - first[0], y - first[1]];
+        const [length, width] = lying ? [alongX, alongY] : [alongY, alongX];
+        const edge = Math.min(length, 2 - length, width, 1 - width);
+        const tone = hashUnit(options.seed, 'paver', wrapped(first[0]), wrapped(first[1]));
         const base = options.colors[Math.floor(tone * options.colors.length) % options.colors.length];
-        const dome = smoothstep(0.02, 0.1, edge);
+        const dome = smoothstep(0.03, 0.14, edge);
         const dirt = noise.fractal(u, v, 10, 3);
         writeRgb(texel.color, mixRgb(options.joint, scaleRgb(base, 0.85 + dirt * 0.3), dome));
         texel.relief = dome;
