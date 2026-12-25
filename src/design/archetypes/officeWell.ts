@@ -14,11 +14,11 @@ import type { Archetype } from './archetype';
 import { leftInOffice } from './officeKit';
 import { gridCenters } from './recipes';
 
-/** The well's measures: half its width, how far the floors run back behind their glass, and the thickness between two of them. */
+/** The well's measures: half its width, how far the floors run back behind their frames, and the thickness between two of them. */
 const well = { half: 3, back: 2.3, slab: 0.5, storey: 3.2, above: 3, pane: 1.5 } as const;
 
-/** An office floor cut open by the well: where its carpet and its ceiling lie, on which sides it is glazed, and whether it works late. */
-type OpenFloor = { floor: number; ceiling: number; glazed: readonly Side[]; deskSide: Side; isDark: boolean };
+/** An office floor cut open by the well: where its carpet and its ceiling lie, on which sides it is framed, and whether it works late. */
+type OpenFloor = { floor: number; ceiling: number; framed: readonly Side[]; deskSide: Side; isDark: boolean };
 
 /** The corners of a rect from its north-west round, and the side of it that runs from each to the next. */
 const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
@@ -29,7 +29,7 @@ const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
 ];
 const sideFrom = ['n', 'e', 's', 'w'] as const satisfies readonly Side[];
 
-/** The strip of floor behind the glass on `side` of the well. */
+/** The strip of floor behind the frames on `side` of the well. */
 const stripBehind = ({ x0, z0, x1, z1 }: Rect, side: Side): Rect =>
     ({
         n: { x0, z0: z0 - well.back, x1, z1: z0 },
@@ -38,17 +38,17 @@ const stripBehind = ({ x0, z0, x1, z1 }: Rect, side: Side): Rect =>
         e: { x0: x1, z0, x1: x1 + well.back, z1 },
     })[side];
 
-/** The rooms of one floor round `hole`: a strip behind each glazed side, and the corner between two that meet. */
-const roomsRound = (hole: Rect, glazed: readonly Side[]): { rect: Rect; walls: Side[] }[] => {
+/** The rooms of one floor round `hole`: a strip behind each framed side, and the corner between two that meet. */
+const roomsRound = (hole: Rect, framed: readonly Side[]): { rect: Rect; walls: Side[] }[] => {
     const outer = expandRect(hole, well.back);
-    const strips = glazed.map((side) => {
+    const strips = framed.map((side) => {
         const at = sideFrom.indexOf(side as (typeof sideFrom)[number]);
         const beside = [sideFrom[(at + 1) % 4], sideFrom[(at + 3) % 4]];
-        return { rect: stripBehind(hole, side), walls: [side, ...beside.filter((each) => !glazed.includes(each))] };
+        return { rect: stripBehind(hole, side), walls: [side, ...beside.filter((each) => !framed.includes(each))] };
     });
     const corners = (['n', 's'] as const).flatMap((across) =>
         (['w', 'e'] as const)
-            .filter((along) => glazed.includes(across) && glazed.includes(along))
+            .filter((along) => framed.includes(across) && framed.includes(along))
             .map((along) => ({
                 rect: {
                     x0: along === 'w' ? outer.x0 : hole.x1,
@@ -62,13 +62,15 @@ const roomsRound = (hole: Rect, glazed: readonly Side[]): { rect: Rect; walls: S
     return [...strips, ...corners];
 };
 
-/** The glass between the well and the floor behind it, floor to ceiling, in frames of steel. */
-const glaze = (context: ChunkContext, [a, b]: [Vec2, Vec2], { floor, ceiling }: OpenFloor): void => {
+/**
+ * The steel frames between the well and the floor behind it, floor to ceiling. They hold no glass, which nobody sees and
+ * which, floor behind floor of it, costs every frame more than a millisecond.
+ */
+const frameFloor = (context: ChunkContext, [a, b]: [Vec2, Vec2], { floor, ceiling }: OpenFloor): void => {
     const { mesh } = context;
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const panes = Math.round(length / well.pane);
     const at = (share: number): Vec2 => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
-    mesh.wall('clearPane', [a, b], [floor, ceiling], 1);
     const bar = ([x0, z0]: Vec2, [x1, z1]: Vec2, [bottom, top]: Vec2) =>
         mesh.box('metalPaint', [x0 - 0.025, bottom, z0 - 0.025], [x1 + 0.025, top, z1 + 0.025]);
     bar(a, b, [floor, floor + 0.07]);
@@ -103,8 +105,8 @@ const layDesk = (context: ChunkContext, hole: Rect, { floor, deskSide, isDark }:
 const openFloor = (context: ChunkContext, hole: Rect, storey: OpenFloor): void => {
     const { mesh } = context;
     const { materials } = context.info.zone;
-    const { floor, ceiling, glazed, deskSide, isDark } = storey;
-    for (const { rect, walls } of roomsRound(hole, glazed)) {
+    const { floor, ceiling, framed, deskSide, isDark } = storey;
+    for (const { rect, walls } of roomsRound(hole, framed)) {
         mesh.level(materials.floor, rect, floor);
         mesh.level(materials.ceiling, rect, ceiling, 'down');
         const corners = cornersOf(rect);
@@ -114,9 +116,9 @@ const openFloor = (context: ChunkContext, hole: Rect, storey: OpenFloor): void =
     }
     const rim = cornersOf(hole);
     for (const [index, side] of sideFrom.entries()) {
-        if (!glazed.includes(side)) continue;
+        if (!framed.includes(side)) continue;
 
-        glaze(context, [rim[index], rim[(index + 1) % 4]], storey);
+        frameFloor(context, [rim[index], rim[(index + 1) % 4]], storey);
         const strip = stripBehind(hole, side);
         const [x, z] = rectCenter(strip);
         const axis = side === 'n' || side === 's' ? 'x' : 'z';
@@ -148,23 +150,23 @@ const stackFloors = (context: ChunkContext, hole: Rect, depth: number, way: Side
     const below = Math.max(1, Math.round(depth / storey));
     const height = depth / below;
     const late = random.integer(0, below - 1);
-    const glazed = sides.filter((side) => side !== way);
+    const framed = sides.filter((side) => side !== way);
     for (let down = 0; down < below; down++) {
         const [top, floor] = [-down * height, -(down + 1) * height];
-        cutEdge(context, hole, glazed, [top - slab, top]);
-        openFloor(context, hole, { floor, ceiling: top - slab, glazed, deskSide, isDark: down === late });
+        cutEdge(context, hole, framed, [top - slab, top]);
+        openFloor(context, hole, { floor, ceiling: top - slab, framed, deskSide, isDark: down === late });
     }
     context.ceilingHoles.push(hole);
     for (let up = 0; up < above; up++) {
         const floor = ceilingHeight + slab + up * storey;
         cutEdge(context, hole, sides, [floor - slab, floor]);
-        openFloor(context, hole, { floor, ceiling: floor + storey - slab, glazed: sides, deskSide, isDark: false });
+        openFloor(context, hole, { floor, ceiling: floor + storey - slab, framed: sides, deskSide, isDark: false });
     }
     mesh.level(context.info.zone.materials.ceiling, hole, ceilingHeight + above * storey, 'down');
 };
 
 /**
- * A square well cut down through the office, floor after floor of it laid open behind glass, above as far as below: the same
+ * A square well cut down through the office, floor after floor of it laid open between steel frames, above as far as below: the same
  * carpet, the same light, the same desk in the same place. A stair winds down past them. On one floor the lights are off, and
  * the chair has been turned round.
  */
