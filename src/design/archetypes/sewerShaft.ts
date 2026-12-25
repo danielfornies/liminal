@@ -2,7 +2,6 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addFall, addFallRing, addFoam } from '../../construction/elements/fallingWater';
 import { addBulb } from '../../construction/elements/lighting';
-import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../construction/elements/organic';
 import {
     addDome,
     addDomeRibs,
@@ -10,7 +9,7 @@ import {
     circlePoints,
     openCeilingOverCircle,
 } from '../../construction/elements/rotunda';
-import { addSpiralStair } from '../../construction/elements/stairs';
+import { addRoundWellStair } from '../../construction/elements/roundWell';
 import { sideAngle } from '../../construction/elements/windingShaft';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -22,11 +21,8 @@ import { fixtureState } from './recipes';
 /** The drop shaft's measures: the room round it, the brick shaft, the open eye its stair leaves, and the eye of the dome. */
 const drop = { room: 7.6, shaft: 5.2, eye: 3.7, oculus: 1.75, rise: 3, collar: 1.3 } as const;
 
-/** How far the stair falls in one whole turn, and how far short of the doorway at its foot it ends, as an angle. */
-const [fallPerTurn, footGap] = [12, 0.5];
-
-/** The level brick the stair sets out from, as an angle. */
-const landing = 0.42;
+/** How far the stair falls in one whole turn. */
+const fallPerTurn = 12;
 
 const rust = { style: 'railing', material: 'metalRust', height: 1.05 } as const;
 
@@ -116,40 +112,6 @@ const roofShaft = (context: ChunkContext, center: Vec2, opensOnStreet: boolean):
     }
 };
 
-/** A stair of brick winding down the wall of the shaft to the doorway at its foot, an iron rail on its open side. */
-const windDown = (context: ChunkContext, center: Vec2, depth: number, below: number | undefined): void => {
-    const { random } = context;
-    const { shaft, eye } = drop;
-    const direction = random.pick([1, -1]);
-    const sweep = direction * (depth / fallPerTurn) * Math.PI * 2;
-    const foot = below === undefined ? random.range(0, Math.PI * 2) : below - direction * footGap;
-    const head = foot - sweep;
-    const back = head - direction * landing;
-    const outer = shaft - 0.04;
-    addSlab(context, [...arcPath(center, shaft + 0.02, back, head, 6), ...arcPath(center, eye, head, back, 4)], 0, {
-        thickness: 0.35,
-        material: 'sewerConcrete',
-        guard: false,
-    });
-    addPathGuard(context, arcPath(center, eye + 0.06, back, head, 4), 0, rust);
-    addEdgeGuard(context, polar(center, back, eye + 0.06), polar(center, back, shaft + 0.06), 0, rust);
-    addSpiralStair(context, {
-        center,
-        inner: eye,
-        outer,
-        startAngle: head,
-        sweep,
-        from: 0,
-        to: -depth,
-        material: 'sewerConcrete',
-        guard: rust,
-        wall: { radius: shaft },
-    });
-    const start = Math.min(back, head);
-    const round = start + landing;
-    addPathGuard(context, arcPath(center, shaft + 0.08, round, start + Math.PI * 2, 44), 0, rust);
-};
-
 /**
  * A drop shaft: a round brick well under a brick dome, as deep as the sewers below it, a stair winding down against its
  * wall and one thing coming down the open middle. A stretch of sewer has the same thing in all of its shafts.
@@ -163,14 +125,23 @@ export const sewerCascade: Archetype = {
     build: (context) => {
         const { random, size, ceilingHeight } = context;
         const center: Vec2 = [size / 2, size / 2];
-        const { shaft, room } = drop;
+        const { shaft, eye, room } = drop;
         const { depth, descent } = addDescendingShaft(context, rectAround(center, shaft), {
             fallback: random.pick([6, 9]),
             wall: 'sewerBrick',
             floor: 'sewerConcrete',
             round: circlePoints(center, shaft, 48),
         });
-        windDown(context, center, depth, descent && sideAngle[descent.side]);
+        addRoundWellStair(context, {
+            center,
+            radius: shaft,
+            eye,
+            depth,
+            fallPerTurn,
+            below: descent && sideAngle[descent.side],
+            material: 'sewerConcrete',
+            guard: rust,
+        });
         addRoundRoom(context, {
             radius: room,
             height: ceilingHeight,

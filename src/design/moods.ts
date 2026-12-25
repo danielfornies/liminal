@@ -518,6 +518,7 @@ export const moodConfig = {
             'fallenRoof',
             'sinkhole',
             'hellDescent',
+            'hellCircles',
             'lavaAbyss',
             'lavaFall',
             'giantFall',
