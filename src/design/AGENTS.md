@@ -956,7 +956,7 @@ gives every new chunk that mood, to look at it. The dream colours a place's trai
 
 The open air has weather, and it changes as you walk (`weather.ts`, words in `types/weather.ts`): `clear`,
 `overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm`,
-`storm`, `snowfall`, `blizzard` or `northernLights`.
+`thunderhead`, `storm`, `snowfall`, `blizzard` or `northernLights`.
 
 - **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
   fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
@@ -966,7 +966,23 @@ The open air has weather, and it changes as you walk (`weather.ts`, words in `ty
 - **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
   rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
   Heaven has only `mist`, thin and high, with nothing low over the ground.
+  - **It comes in walls** (`walls`), a hundred metres and more across with clear air between, which drift slowly over the
+    player. What stood in plain sight a minute ago is gone, and something else comes out where nothing was.
+  - **No two spells are as thick** (`thickness`): one is a haze over the grass, the next hides the end of the path.
+  - Between two walls a place keeps most of the haze it has of its own, so the swamps never clear.
 - **The swamps have only fog.** Any other weather lights their haze and lets their sky go dark over it.
+- **Thunderheads.** In the `thunderhead` weather storm clouds kilometres high stand over the horizon in a clear sky,
+  lightning going about inside them and down through them to the ground (`thunderheads`). They grow and come slowly
+  nearer. Their storm is always far off, and it can turn into one overhead. In a `distantStorm` they are smaller
+  and further away.
+  - They need the horizon, so they come over open country: the desert, the downs, the fields, the corn, the sea. The
+    forest has none.
+  - Never close the sky under them (`clouds`), or nobody sees them.
+- **Fronts** (`fronts`). A dust storm and a blizzard come at the player as a wall that stands low on the horizon upwind, then
+  climbs the sky over a minute or so, the old weather still clear before it. The wind and the first dust run ahead. Only as
+  it gets here does the haze close in.
+- **Squalls.** Rain, snow and blown sand come in sheets, harder in each wall of haze and easing between two, so the player
+  sees a grey wall cross the land and then it pours.
 - **Snow.** Only the barren winter has `snowfall`, `blizzard` and `northernLights`. A blizzard leaves a few white
   metres to see by, and thins in its lulls. The aurora comes on hard clear nights.
 - **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then

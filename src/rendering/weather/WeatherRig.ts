@@ -1,10 +1,12 @@
 import type { Object3D, PerspectiveCamera, Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
-import { dampFactor } from '../../shared/math';
-import type { Vec3 } from '../../types/geometry';
+import { dampFactor, lerp } from '../../shared/math';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { type ParticleKind, particleKinds } from '../../types/zones';
-import type { WeatherNow } from '../../world/WeatherSpells';
+import type { WeatherFront, WeatherNow } from '../../world/WeatherSpells';
+import { fogPeriods, fogWallAt } from '../atmosphere/fogNoise';
+import type { CloudNoise } from '../CloudNoise';
 import { AirParticles } from './AirParticles';
 import { CoverMap } from './CoverMap';
 import { CrowFlight } from './CrowFlight';
@@ -13,7 +15,8 @@ import { PoolMist, type SteamingPool } from './PoolMist';
 import { particleLooks } from './particleLooks';
 import { RainSplashes } from './RainSplashes';
 import { sunBreakAt } from './sunBreaks';
-import { hazeBankPeriod, showWeatherAir } from './weatherAir';
+import { Thunderheads } from './Thunderheads';
+import { showWeatherAir, squallAt, thickenedByWall } from './weatherAir';
 import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
 
 /** What the weather reads of the world each frame. */
@@ -23,8 +26,9 @@ export type WeatherWorld = {
     camera: PerspectiveCamera;
     /** The height of the picture in pixels. */
     pixelHeight: number;
-    /** How much of the wind reaches the eye, from 0 to 1. */
+    /** How much of the wind reaches the eye, and how open to the sky it is, each from 0 to 1. */
     windHere: number;
+    open: number;
     /** How far the sun comes out through breaks in the cloud where the player is (`Atmosphere.sunBreaks`). */
     sunBreaks: number;
     /** The most snow lying anywhere near, from 0 to 1 (`Atmosphere.snowCover`). */
@@ -57,6 +61,12 @@ const openAirKinds = particleKinds.filter((kind) => particleLooks[kind].fromSky)
  * forgotten once the player is away from any rain.
  */
 const soakConfig = { soakRate: 0.4, dryRate: 0.02, awayRate: 1.5 } as const;
+
+/**
+ * How fog rides the wind, as shares of its speed: its banks, and the walls they gather into, which are slower and lie a
+ * little `aslant` of it, in radians, so the banks roll through the walls and no fog slides by all of a piece.
+ */
+const fogDriftConfig = { banks: 1, walls: 0.7, aslant: 0.5, calmest: 0.25 } as const;
 
 /** Seconds between looks at which pools near the player steam. */
 const poolSeconds = 0.5;
@@ -91,14 +101,16 @@ export class WeatherRig {
     private readonly cover: CoverMap;
     private readonly lightning = new Lightning();
     private readonly splashes: RainSplashes;
-    /** How far the air has drifted on the wind, in metres, wrapped where the haze's banks repeat. */
-    private readonly drift: [number, number] = [0, 0];
+    private readonly thunderheads: Thunderheads;
+    /** How far the air has drifted on the wind, in metres, and its walls of fog, each wrapped where they repeat. */
+    private readonly drift: Vec2 = [0, 0];
+    private readonly wallDrift: Vec2 = [0, 0];
     private lastPools = Number.NEGATIVE_INFINITY;
     private cloudRate: number = cloudConfig.calmDrift;
 
     /**
      * `particleShare` of each kind's motes are drawn, as the quality allows; on `layer`. `coverLayers` hold
-     * what keeps the rain off.
+     * what keeps the rain off. The storm clouds are made of `noise`.
      */
     constructor(
         private readonly scene: Scene,
@@ -106,35 +118,42 @@ export class WeatherRig {
         layer: number,
         particleShare: number,
         coverLayers: number[],
+        renderer: WebGPURenderer,
+        noise: CloudNoise,
     ) {
         this.air = new AirParticles(scene, shared, layer, particleShare);
         this.mist = new PoolMist(scene, shared, layer);
         this.crows = new CrowFlight(scene, shared, layer);
         this.cover = new CoverMap(shared, coverLayers);
         this.splashes = new RainSplashes(scene, shared, layer, particleShare);
+        this.thunderheads = new Thunderheads(renderer, shared, noise);
     }
 
     update(world: WeatherWorld): WeatherHeard {
         const { seconds, deltaSeconds, camera, sky } = world;
         const { traits, veer } = sky;
         const windDirection = windDirectionAt(seconds, veer);
-        const rain = traits.rain * showerAt(seconds);
-        this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
         const { x, z } = camera.position;
+        const wall = fogWallAt([x, z], this.wallDrift);
+        const squall = squallAt(wall, traits);
+        const rain = Math.min(1, traits.rain * showerAt(seconds) * squall);
+        this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
         // The gust front where the eye is, as the trees there sway with it and the ears hear it.
         const gust = gustAtPoint(seconds, [x, z], veer, traits.gustiness);
         const windSpeed = windSpeedOf(gust) * traits.wind;
-        for (const axis of [0, 1] as const) {
-            const moved = this.drift[axis] + windDirection[axis] * windSpeed * deltaSeconds;
-            this.drift[axis] = ((moved % hazeBankPeriod) + hazeBankPeriod) % hazeBankPeriod;
-        }
+        this.driftFog(deltaSeconds, windDirection, windSpeed);
         this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
-        const strike = this.lightning.update(seconds, deltaSeconds, traits);
-        showWeatherAir(this.shared, { traits, drift: this.drift, flash: this.lightning.flashAt(seconds) });
+        this.thunderheads.update(deltaSeconds, traits.thunderheads, camera.rotation.y);
+        const strike = this.lightning.update(seconds, deltaSeconds, traits, this.thunderheads.strikable());
+        const flash = this.lightning.flashAt(seconds);
+        showWeatherAir(this.shared, { traits, drift: this.drift, wallDrift: this.wallDrift, flash });
+        // What glows fades by the haze where the eye is, so by the wall of fog it stands in.
+        this.shared.u_fogDensity.value *= lerp(1, thickenedByWall(wall, traits), world.open);
+        this.showFront(windDirection, sky.front);
         const out = sunBreakAt(seconds, traits) * world.sunBreaks;
         this.shared.u_sunBreak.value = out < 0.004 ? 0 : out;
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
-        const weather = { rain, dust: traits.dust, wind: traits.wind, snow: traits.snow };
+        const weather = { rain, dust: traits.dust * squall, wind: traits.wind, snow: traits.snow * squall };
         const densityNear = (kind: ParticleKind) => {
             const { follows } = particleLooks[kind];
             return world.densityNear(kind) * (follows ? weather[follows] : 1);
@@ -162,6 +181,26 @@ export class WeatherRig {
             this.mist.show(world.pools());
         }
         return { gust, windHere: world.windHere, wind: traits.wind, rain, ...(strike ? { strike } : {}) };
+    }
+
+    /** Stands the front the next weather comes behind upwind, where there is one. */
+    private showFront([x, z]: Vec2, front: WeatherFront | undefined): void {
+        this.shared.u_front.value.set(-x, -z, front?.comes ?? 0, front?.shows ?? 0);
+        if (front) this.shared.u_frontTint.value.set(...front.tint);
+    }
+
+    /** Carries the haze's banks and walls along the wind, never quite still, however calm it is. */
+    private driftFog(deltaSeconds: number, [x, z]: Vec2, windSpeed: number): void {
+        const { banks, walls, aslant, calmest } = fogDriftConfig;
+        const metres = Math.max(windSpeed, calmest) * deltaSeconds;
+        const [cos, sin] = [Math.cos(aslant), Math.sin(aslant)];
+        const carry = (drift: Vec2, [alongX, alongZ]: Vec2, share: number, period: number) => {
+            const wrapped = (moved: number) => ((moved % period) + period) % period;
+            drift[0] = wrapped(drift[0] + alongX * metres * share);
+            drift[1] = wrapped(drift[1] + alongZ * metres * share);
+        };
+        carry(this.drift, [x, z], banks, fogPeriods.fine);
+        carry(this.wallDrift, [x * cos - z * sin, x * sin + z * cos], walls, fogPeriods.walls);
     }
 
     /**

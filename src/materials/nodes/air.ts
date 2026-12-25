@@ -23,7 +23,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphere/atmosphereBlend';
 import { lightFieldConfig } from '../../rendering/lightField/bake';
-import { groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
+import { fogLyingAt, groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
 import { leftByDark } from './followingDark';
 import { namedLoop } from './namedLoop';
@@ -94,11 +94,27 @@ export const atmosphereLayer = (
         const exposed = open.toVar();
         // Under a roof the weather changes nothing, so its banks and flashes are not worked out.
         If(exposed.greaterThan(0), () => {
-            const fill = layer === 3 ? rawLayer(shared, position, 0).rgb : vec3(0);
-            air.assign(weatheredAir(shared, air, layer, exposed, position, fill));
+            if (layer === 3) air.assign(weatheredHazeAt(shared, position, air, exposed, fogLyingAt(shared, position)));
+            else air.assign(weatheredAir(shared, air, layer, exposed));
         });
         return air;
     })();
+};
+
+/** The haze at a world point under the weather, `air` as the map has it there, the fog lying as `lies` says. */
+const weatheredHazeAt = (
+    shared: SharedUniforms,
+    position: Node<'vec2'>,
+    air: Node<'vec4'>,
+    open: Node<'float'>,
+    lies: Node<'vec3'>,
+): Node<'vec4'> => {
+    const fill = vec3(0).toVar();
+    // Only haze that glows is lit by the sky.
+    If(shared.u_weatherGlow.greaterThan(0), () => {
+        fill.assign(rawLayer(shared, position, 0).rgb);
+    });
+    return weatheredAir(shared, air, 3, open, fill, lies);
 };
 
 /** How many metres of sea lie over a world point: 0 out of the water, and anywhere that is not the sea's. */
@@ -137,10 +153,11 @@ export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node
 };
 
 /**
- * Stretches of the view ray the haze is marched through: one for every `stretch` metres, from `fewest` to `most`.
- * Close by there is too little haze for more to show, unless mist lies over the ground, which always takes the most.
+ * Stretches of the view ray the haze is marched through: one for every `stretch` metres, or `misty` metres where mist lies
+ * over the ground, from `fewest` to `most`. Close by there is too little haze for more to show, and once less than
+ * `swallowed` of the light behind comes through, nothing more is looked for.
  */
-const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
+const fogSteps = { stretch: 3, misty: 1.5, fewest: 2, most: 6, swallowed: 0.008 } as const;
 
 /** The glow of the lamps round a point in the sea, out as far as the light field is read. */
 export const lampsInSea =
@@ -190,25 +207,28 @@ const throughAir = (
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
     const rayLength = length(ray).toVar();
-    const steps = select(
-        shared.u_groundMist.greaterThan(0),
-        fogSteps.most,
-        clamp(ceil(rayLength.div(fogSteps.stretch)), fogSteps.fewest, fogSteps.most),
-    ).toVar();
+    const stretch = select(shared.u_groundMist.greaterThan(0), fogSteps.misty, fogSteps.stretch);
+    const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, fogSteps.most).toVar();
     const stepLength = rayLength.div(steps).toVar();
     const opticalDepth = float(0).toVar();
     const transmittance = float(1).toVar();
     const scattered = vec3(0).toVar();
     namedLoop('fogStep', { start: 0, end: fogSteps.most }, (i) => {
-        If(float(i).greaterThanEqual(steps), () => {
+        If(float(i).greaterThanEqual(steps).or(transmittance.lessThan(fogSteps.swallowed)), () => {
             Break();
         });
         const along = float(i).add(0.5).div(steps).toVar();
         const point = cameraPosition.add(ray.mul(along)).toVar();
         const open = openAt(shared, point.xz).toVar();
-        const fog = atmosphereLayer(shared, point.xz, 3, open).toVar();
+        const fog = rawLayer(shared, point.xz, 3).toVar();
+        const mist = float(0).toVar();
+        If(open.greaterThan(0), () => {
+            const lies = fogLyingAt(shared, point.xz).toVar();
+            fog.assign(weatheredHazeAt(shared, point.xz, fog, open, lies));
+            mist.assign(groundMistAt(shared, point, open, lies));
+        });
         const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
-        const density = fog.a.mul(thinning).add(groundMistAt(shared, point, open));
+        const density = fog.a.mul(thinning).add(mist);
         // In a cabin the haze begins outside its walls: only what of this stretch lies past them has any in it.
         const past = clamp(stepLength.mul(float(i).add(1)).sub(shared.u_shelteredReach), 0, stepLength);
         opticalDepth.addAssign(density.mul(past));

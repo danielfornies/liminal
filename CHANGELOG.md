@@ -10,6 +10,19 @@ You could see the outside of your hallway from up there. It had not been expecti
 - Over the red sky it is the same, in black. Nobody asked for that.
 - The door is in the middle arch. It is still your door.
 
+## 25 December 2026, about the weather
+
+There is something on the horizon. It has been there a while. It is taller than it was.
+
+- Storms now stand up. You will see one from a long way off, with its own light going on and off inside it, as if somebody were looking for something.
+- The lightning comes all the way down. It is not aimed.
+- If the thunder is only a grumble, that is distance. Keep the distance.
+- The fog has started going places. Something you could see is gone, and something else is there instead. It was there before.
+- Some fog is thicker than other fog. We do not decide which.
+- The sky in a storm has gone darker. It was being brave.
+- In the desert the dust arrives as a wall now. It is a long way off, and then it is not. The snow has asked to do it too.
+- Rain comes in sheets. You can watch the next one crossing the field. It knows where you are standing.
+
 ## 25 December 2026, above the clouds
 
 We have tidied up under the sky. Some of the ground had been following you.

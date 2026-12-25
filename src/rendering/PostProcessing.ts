@@ -15,6 +15,7 @@ import { nodeOf } from '../materials/nodes/nodeOf';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion } from './AmbientOcclusion';
+import type { CloudNoise } from './CloudNoise';
 import { CloudSea } from './CloudSea';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
@@ -95,10 +96,11 @@ export class PostProcessing {
         private readonly camera: PerspectiveCamera,
         quality: QualityPreset,
         private readonly shared: SharedUniforms,
+        noise: CloudNoise,
     ) {
         this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
         this.occlusion = quality.ambientOcclusion;
-        this.clouds = new CloudSea(shared, quality.cloudSteps);
+        this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
         this.pipeline = new RenderPipeline(renderer);
         this.pipeline.outputColorTransform = false;

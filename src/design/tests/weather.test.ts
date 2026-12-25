@@ -83,9 +83,10 @@ describe('weather over the open air', () => {
         }
     });
 
-    test('a storm comes on only through a distant one or out of the rain', () => {
+    test('a storm comes on only through one seen from far off or out of the rain', () => {
         for (const from of weatherStates)
-            if (weatherConfig.turns[from].includes('storm')) expect(['distantStorm', 'rain']).toContain(from);
+            if (weatherConfig.turns[from].includes('storm'))
+                expect(['distantStorm', 'thunderhead', 'rain']).toContain(from);
     });
 
     test('every weather can turn into another, and none into itself', () => {
@@ -100,12 +101,23 @@ describe('weather over the open air', () => {
             const { strikesPerMinute } = weatherConfig.states[state];
             expect({ state, lightning: strikesPerMinute > 0 }).toEqual({
                 state,
-                lightning: state === 'storm' || state === 'distantStorm',
+                lightning: ['storm', 'distantStorm', 'thunderhead'].includes(state),
             });
         }
         const near = weatherConfig.states.storm.strikeMeters;
-        const far = weatherConfig.states.distantStorm.strikeMeters;
-        expect(near[1]).toBeLessThan(far[0]);
+        for (const { strikeMeters } of [weatherConfig.states.distantStorm, weatherConfig.states.thunderhead])
+            expect(near[1]).toBeLessThan(strikeMeters[0]);
+    });
+
+    test('storm clouds stand where lightning goes through them, and never behind a closed sky', () => {
+        for (const state of weatherStates) {
+            const { thunderheads, strikesPerMinute, clouds } = weatherConfig.states[state];
+            if (!thunderheads) continue;
+
+            expect({ state, struck: strikesPerMinute > 0 }).toEqual({ state, struck: true });
+            expect(clouds).toBeLessThan(0.75);
+        }
+        expect(weatherConfig.states.thunderhead.thunderheads).toBe(1);
     });
 
     test('rooms lean the weather only out in the open, and rooms and moods only lean it, never rule it out', () => {
