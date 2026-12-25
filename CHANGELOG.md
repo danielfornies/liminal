@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the gardens
+
+It is nearly evening in the gardens. It has been nearly evening for some time.
+
+- The winter garden has become the botanical gardens. The glasshouses are full now: palms, ferns, orchids, a fig that has got hold of the roof. Mind the cactus.
+- Outside there are Japanese gardens, with red bridges, raked gravel, and a stream under cherry trees that are always just finishing.
+- There is a room of straw mats with its cushions put out. You are expected, or somebody was.
+- The sun comes in low through all of it. You can see the light standing in the air. It will let you through.
+- One floor is polished so well that the garden is underneath it too.
+- If you had been in the glasshouses before, you will find they have been replanted. Nobody asked you.
+- The carousel, the penny arcade and the dodgems have gone back to the fair, where they were happier.
+- Places with water in them run more smoothly. The water has stopped worrying about walls.
+- There is a new kind of dream, the golden hour, for anyone who would like to stay.
+
 ## 25 December 2026, at the front door
 
 There is somebody at the door. It is quite late.
