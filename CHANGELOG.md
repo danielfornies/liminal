@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 01:11
+
+Calmer music, from the top of a mountain.
+
+- Two new pieces, "Ascent" and "Staring At The World", play only their stillest minutes: long warm notes that hardly move.
+- Listen for them above the clouds, in the canyon, over the hills and in the snow.
+- Lie back in the spa or by the night pools, and a warm drone may come up under a thin high one.
+
 ## 25 December 2026, 00:56
 
 Emptier hills, and fire in the red sky.

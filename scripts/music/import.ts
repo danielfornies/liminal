@@ -34,8 +34,11 @@ const shortestPassage = 40;
 const longestPassage = 180;
 /** A track's lead-in and tail count as silence below its loud moments by this many dB. */
 const silenceBelowPeak = 28;
-/** AAC at this rate, with the encoder's best quality, sounds about as good as MP3 at 192 kbps. */
-const encodeBitRate = 128_000;
+/**
+ * AAC at this rate, with the encoder's best quality, sounds close to MP3 at 192 kbps. The site's size sets it
+ * (infra/AGENTS.md): at 128 kbps the drones are about 2 dB cleaner, and a variable rate saves nothing on them.
+ */
+const encodeBitRate = 112_000;
 /**
  * The most seconds kept from any one recording: its stillest passages up to this, the last cut down to its
  * stillest stretch. A piece plays a minute or two, so beyond this one recording adds size more than variety.
@@ -71,6 +74,16 @@ const partedByHand: Readonly<Record<string, Readonly<Record<string, readonly num
         undertow: [132, 200, 262],
         falling: [262, 350, 418],
         turning: [418, 501, 575],
+    },
+    ascent: {
+        climb: [392, 490, 590, 679],
+        plateau: [999, 1125, 1262],
+        descent: [1890, 2010, 2148],
+    },
+    'staring-at-the-world': {
+        haze: [152, 270, 401],
+        rocking: [700, 782, 861, 962],
+        thinning: [1299, 1424],
     },
 };
 

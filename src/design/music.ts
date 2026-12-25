@@ -245,6 +245,18 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         ],
         moods: ['solitary', 'lonely'],
     },
+    'ascent-climb': {
+        zones: ['skyway', 'canyon', 'winter', 'field', 'desert', 'downs', 'cathedral'],
+        moods: ['serene', 'dreamy', 'solitary', 'hopeful'],
+    },
+    'ascent-plateau': {
+        zones: ['skyway', 'celestial', 'canyon', 'amberHalls', 'desert', 'sauna', 'winter'],
+        moods: ['serene', 'dreamy', 'solitary'],
+    },
+    'ascent-descent': {
+        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery'],
+        moods: ['solitary', 'melancholy', 'lonely', 'serene'],
+    },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
     atbassphere2: {
         zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky', 'works', 'gasworks'],
@@ -321,6 +333,18 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'gasworks',
         ],
         moods: ['eerie', 'menacing', 'creepy'],
+    },
+    'staring-at-the-world-haze': {
+        zones: ['spa', 'sauna', 'bedroom', 'nightPools', 'gallery', 'winterGarden', 'meadow'],
+        moods: ['serene', 'dreamy'],
+    },
+    'staring-at-the-world-rocking': {
+        zones: ['celestial', 'skyway', 'meadow', 'downs', 'amberHalls', 'spa', 'canyon'],
+        moods: ['serene', 'dreamy', 'curious'],
+    },
+    'staring-at-the-world-thinning': {
+        zones: ['sea', 'poolrooms', 'winter', 'winterGarden', 'cathedral', 'gallery', 'hotel'],
+        moods: ['serene', 'solitary', 'dreamy'],
     },
     'the-breeze-above-the-horizon': {
         zones: ['sea', 'field', 'cornfield', 'backyards', 'desert', 'canyon', 'winter'],

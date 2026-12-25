@@ -261,6 +261,17 @@ this way from its tenth minute, from the most intense to the lowest drone:
 | `falling` | A sudden step up, then notes that slide down and hang there | Catacombs, sewers, alleys, hell, the works |
 | `turning` | The bass itself drops away and moves from chord to chord | The megastructure, the megablocks, the canyon |
 
+"Ascent" and "Staring At The World" give only their stillest stretches, warm and open where "A New Day" is dark:
+
+| Part | What it is | Where it belongs |
+| --- | --- | --- |
+| `ascent-climb` | A low note held while the air above it slowly opens | The clouds, the canyon, the winter, the fields |
+| `ascent-plateau` | One deep chord, hardly moving | The clouds, heaven, the amber halls |
+| `ascent-descent` | A few small notes, one long slide down, then the drone alone | The winter, the sea, the abandoned park |
+| `staring-at-the-world-haze` | A warm drone coming up under a thin high one | The spa, the bedroom, the night pools |
+| `staring-at-the-world-rocking` | The bass rocks slowly between two notes, always as loud | Heaven, the meadows, the hills |
+| `staring-at-the-world-thinning` | The last chord, thinning out | The poolrooms, the sea, the winter garden |
+
 A sudden moment needs room on both sides, or it is lost under a fade: the note on `partedByHand` says how much.
 
 To take a recording out of the game, add its id to `leftOut` in the import, remove its `trackHints` and run
