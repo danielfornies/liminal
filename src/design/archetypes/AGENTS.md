@@ -883,7 +883,7 @@ is laid in one of several ways:
   cleared floor with a lit floor, lasers, moving heads or a wall of LEDs, and someone dancing.
 - **The room as an exhibit** (`exhibitRoom`, gallery to anywhere): the place next door set up as a work of art, its
   floor, its walls and its things roped off under spotlights, a real door in it. `exhibits` lists what each of
-  twenty-two places is shown by: lived in, one thing over and over in rows, or one thing alone.
+  twenty-two places is shown by: one thing over and over in rows, or one thing alone.
 - **Playing field** (`playingField`, field to school): a football or rugby pitch, a netball court or a running track,
   its lines half gone, with changing cabins, a scoreboard and a lost ball.
 - **Scorched hillside** (`scorchedHillside`, meadow to hell): flowers, then dry grass, then ash and dead trunks, towards

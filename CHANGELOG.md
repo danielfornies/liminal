@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, at the gallery
+
+- The rooms on show have been hung properly. There is one of everything, or a great many of one thing. Please do not touch the ferns.
+
 ## 25 December 2026, in the changing rooms under the water
 
 - The cabins have been straightened and shut. All of them are empty except the one with the light on, which we have not checked.

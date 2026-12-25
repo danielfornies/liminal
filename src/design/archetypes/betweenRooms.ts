@@ -40,7 +40,7 @@ import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
-import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import { indoorStyle } from '../doors';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -456,40 +456,37 @@ const buildSet = (
     return { span, height: doorHeight, at, into: before < at ? (-1 as const) : (1 as const) };
 };
 
-/** What stands in the set: as it would in its own place, one thing over and over in rows, or one thing alone. */
+/** What stands in the set, as a museum would show it: one thing over and over in rows, or one thing alone. */
 const furnishSet = (context: ChunkContext, zone: ExhibitZone, floor: Rect, door: Rect): void => {
     const { random } = context;
-    const things: readonly StrayId[] = exhibits[zone];
-    const taken: Rect[] = [door];
-    const set = (id: StrayId, at: Vec2, turns?: QuarterTurns): void => {
-        const { half, place }: Stray = strays[id];
-        const reach = Math.max(...half);
-        const spot = rectAround(at, reach);
-        const inside = spot.x0 > floor.x0 && spot.z0 > floor.z0 && spot.x1 < floor.x1 && spot.z1 < floor.z1;
-        if (!inside || taken.some((rect) => rectsOverlap(rect, spot))) return;
-
-        taken.push(spot);
-        place(
-            context,
-            turns === undefined ? anyWay(random, at) : { position: at, turns, pose: askew(random, 0.04) },
-            random,
-        );
+    const [x, z]: Vec2 = [(floor.x0 + floor.x1) / 2, (floor.z0 + floor.z1) / 2];
+    // The places in rows over the floor where a thing `reach` either way stands clear of the door.
+    const placesFor = (reach: number): Vec2[] => {
+        const inside = expandRect(floor, -reach);
+        const pitch = reach * 2 + 0.25;
+        const along = (from: number, to: number): number[] => {
+            const count = to < from ? 0 : Math.floor((to - from) / pitch) + 1;
+            return Array.from({ length: count }, (_, index) => (from + to) / 2 + (index - (count - 1) / 2) * pitch);
+        };
+        return along(inside.x0, inside.x1)
+            .flatMap((a) => along(inside.z0, inside.z1).map((b): Vec2 => [a, b]))
+            .filter((at) => !rectsOverlap(door, rectAround(at, reach)));
     };
-    const manner = random.weighted({ lived: 3, rows: 1.6, alone: 0.8 });
-    if (manner === 'alone') {
-        set(random.pick(things), [(floor.x0 + floor.x1) / 2, (floor.z0 + floor.z1) / 2]);
-        return;
-    }
-    if (manner === 'rows') {
-        const id = random.pick(things);
-        const pitch = Math.max(...strays[id].half) * 2 + 0.25;
-        const turns = random.pick([0, 1, 2, 3] as const);
-        for (let x = floor.x0 + pitch / 2 + 0.1; x < floor.x1; x += pitch)
-            for (let z = floor.z0 + pitch / 2 + 0.1; z < floor.z1; z += pitch) set(id, [x, z], turns);
-        return;
-    }
-    for (let attempt = 0; attempt < 14 && taken.length < 7; attempt++)
-        set(random.pick(things), [random.range(floor.x0, floor.x1), random.range(floor.z0, floor.z1)]);
+    const shown = random
+        .shuffle<StrayId>([...exhibits[zone]])
+        .map((id): { thing: Stray; places: Vec2[] } => ({
+            thing: strays[id],
+            places: placesFor(Math.max(...strays[id].half)),
+        }))
+        .find(({ places }) => places.length > 0);
+    if (!shown) return;
+
+    const turns = random.pick([0, 1, 2, 3] as const);
+    const fromMiddle = (at: Vec2): number => Math.hypot(at[0] - x, at[1] - z);
+    const alone = random.chance(0.4);
+    const nearest = [...shown.places].sort((a, b) => fromMiddle(a) - fromMiddle(b)).slice(0, 1);
+    for (const position of alone ? nearest : shown.places)
+        shown.thing.place(context, { position, turns, pose: askew(random, 0.04) }, random);
 };
 
 /** Ropes round the front of the set, with a gap for whoever would walk into the picture. */
