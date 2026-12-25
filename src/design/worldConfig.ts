@@ -320,8 +320,10 @@ export const openingConfig = {
 export const bedroomConfig = {
     chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
     door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
-    /** The chunk beyond its door, where the rest of the home stands once the player is home for real. */
+    /** The chunk beyond its door, where the rest of the home stands. */
     house: { x: 0, z: -1 } satisfies ChunkCoordinates,
+    /** The house's front door, in the west wall of its entrance hall. */
+    frontDoor: { side: 'w' satisfies Side, span: [8.4, 9.4] satisfies [number, number] },
     /** Its one window, where the birds are heard in the real bedroom: along the wall, and sill to head. */
     window: {
         side: 'w' satisfies Side,
@@ -329,6 +331,14 @@ export const bedroomConfig = {
         heights: [0.95, 2.1] satisfies [number, number],
     },
 } as const;
+
+/** The doors of the player's home a dream may set off from, by the chunk each one opens out of. */
+export const homeDoors = {
+    bedroom: { chunk: bedroomConfig.chunk, door: bedroomConfig.door },
+    house: { chunk: bedroomConfig.house, door: bedroomConfig.frontDoor },
+} as const;
+
+export type HomeDoor = keyof typeof homeDoors;
 
 /** Hand-authored chunks, by `"x,z"`. They win over the procedural rules. */
 export const fixedChunks: Record<string, ChunkRecord> = {

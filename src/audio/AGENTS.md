@@ -328,7 +328,7 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
 - It plays on unbroken from the card's first choice through the loading of the world chosen, since a new
   world opens in the same page (`Game.ts`). Leaving a world for another brings it back as the next loads.
-- It fades out as the player enters, just before a knock at the bedroom door. The eyes open a moment after
+- It fades out as the player enters, just before a knock at the front door of the house. The eyes open a moment after
   (`wakingUp` in `player/sleep.ts`).
 - The knock is a recording, CC0 from Freesound (`knock-bedroom-door`): three knuckles on a wooden door,
   heard from the door's side (`RecordedSounds.knock`). It loads when the sound starts, and a knock whose

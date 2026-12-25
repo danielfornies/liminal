@@ -96,7 +96,7 @@ export type Soils = readonly (MaterialKey | undefined)[];
 export type CornerAmplitudes = [number, number, number, number];
 
 /**
- * A room of a hallway of the player's home: whether the hallway `leads` out of the bedroom or home to the exit,
+ * A room of a hallway of the player's home: whether the hallway `leads` out of the home or back to the exit,
  * how many rooms (`step`) it lies from its end at home, and where along each side it is walked into and out of.
  */
 export type HallwayPart = { leads: 'out' | 'home'; step: number; mouths: { side: Side; along: number }[] };

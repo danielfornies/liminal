@@ -155,6 +155,14 @@ export const dreamMaterials = {
         textures: textures.paintedSky,
         repeatMeters: [9, 9],
     },
+    /** The same sky by night, clouds with the moon behind them: what the windows of the home show before the dream. */
+    paintedNight: {
+        kind: 'emissive',
+        color: '#6f7c94',
+        luminance: 0.16,
+        textures: textures.paintedSky,
+        repeatMeters: [9, 9],
+    },
     /** The painted sky's own weather, endlessly far off: what is seen over a garden through a window. */
     skyAfar: { kind: 'emissive', color: '#ffffff', luminance: 1.6, textures: textures.paintedSky, afar: true },
     portalLight: glow('#fff6e6', 10),

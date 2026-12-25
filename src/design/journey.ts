@@ -9,7 +9,7 @@ import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
-import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
+import { bedroomConfig, type FamilyId, type HomeDoor, regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
 
 /**
@@ -78,8 +78,11 @@ type JourneyShape = {
     factories?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
-    /** Whether the hallway of the player's home runs from the bedroom to the first room, and from the last to the exit (`hallways.ts`). */
-    hallways?: true;
+    /**
+     * Where the hallway of the player's home that runs to the first room sets off from, the bedroom's door or the
+     * house's; another runs from the last room to the exit (`hallways.ts`). None where a world has no hallways.
+     */
+    hallways?: HomeDoor;
     /** The sea that runs along one side of the band, in bays (`coastBays.ts`), by how its bed goes down. */
     coast?: SeaProfile;
     /**
@@ -231,7 +234,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'rooms',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -244,7 +247,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'rooms',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         fairHalls: true,
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
@@ -258,7 +261,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'rooms',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         fairHalls: true,
         coast: 'shelf',
         start: aheadOfTheBedroom,
@@ -273,7 +276,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'rooms',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         fairHalls: true,
         coast: 'deep',
         start: aheadOfTheBedroom,
@@ -288,7 +291,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'rooms',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         fairHalls: true,
         factories: true,
         coast: 'deep',
@@ -304,7 +307,7 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'lanes',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
         fairHalls: true,
         factories: true,
         coast: 'deep',
@@ -320,7 +323,24 @@ export const journeyEditions = {
         asWalked: true,
         skyLines: 'lanes',
         kindredBands: true,
-        hallways: true,
+        hallways: 'bedroom',
+        fairHalls: true,
+        factories: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the fourteenth, setting off through the house at night and out of its front door. */
+    15: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
         fairHalls: true,
         factories: true,
         coast: 'deep',
@@ -350,10 +370,13 @@ export const laysKindredBands = (edition: JourneyEdition): boolean => {
     return shape.kindredBands === true;
 };
 
-/** Whether worlds planned by `edition` start and end in a hallway of the player's home. */
-export const laysHallways = (edition: JourneyEdition): boolean => {
+/**
+ * The door of the player's home that the hallway into worlds planned by `edition` sets off from; undefined where they
+ * start and end in no hallway.
+ */
+export const hallwaysFrom = (edition: JourneyEdition): HomeDoor | undefined => {
     const shape: JourneyShape = journeyEditions[edition];
-    return shape.hallways === true;
+    return shape.hallways;
 };
 
 /** Whether the fairs of worlds planned by `edition` have halls standing in them. */
@@ -375,7 +398,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 14;
+export const latestJourney: JourneyEdition = 15;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

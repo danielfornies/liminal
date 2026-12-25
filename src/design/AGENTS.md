@@ -9,7 +9,7 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
-| `hallways.ts`, `firstRooms.ts` | The hallway of home that leads out of the bedroom and back to the exit, and the large rooms the dream may open with |
+| `hallways.ts`, `firstRooms.ts` | The hallway of home that leads out of the house and back to the exit, and the large rooms the dream may open with |
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
@@ -1418,7 +1418,7 @@ who has walked that way a while (`dreamerPresets`), in place of what the save re
 
 ### Knocking doors
 
-Now and then someone knocks on a door, as someone knocked on the bedroom door (`knocking.ts`, played out by
+Now and then someone knocks on a door, as someone knocked on the front door (`knocking.ts`, played out by
 `world/Knocking.ts`), and the leaf jumps in its frame at each knuckle (`DoorSystem.knockOn`). At a dead end's door:
 
 - **Whether a door knocks** is decided as the player first comes within earshot of it, seeded by the door,
@@ -1520,22 +1520,39 @@ at the origin by `worldConfig.bedroomConfig`. It is the same room in every world
 `sameInEveryWorld`, so its random stream leaves out the seed. The layout gives it fixed edges: walls on three
 sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner,
 and the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it. It is hushed:
-no hum, no wind and nothing stirring in the distance, only your own steps, until the door at the end of its hallway opens on the
-world's sounds.
+no hum, no wind and nothing stirring in the distance, only your own steps, until the door at the end of the hallway opens on the
+world's sounds. Its window looks out on a moonlit night (`paintedNight`), and on the day in the real bedroom.
 
 A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow. The
 eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the
 door, and the controls are yours. A world first played before there was a bedroom keeps the hall it started
 in.
 
+## The house at night
+
+What wakes you is a knock at the front door, and beyond the bedroom door lies the rest of your house. From journey
+edition 15 on, and in the curated world, you cross it to answer (`archetypes/house.ts`, built in the `bedroom` zone):
+
+- **It is ordinary, and the same house you come home to** (§ The exit and the house), so what the dream leaves in it
+  shows against what you saw before you went. Nothing strange or frightening ever happens in it.
+- **It is dark but for two lights left on**, one in the hall and a lamp in the living room, under a moonlit sky.
+- **The front door knocks until you open it** (`home` in `knockConfig`), so the way on can be heard. The dream
+  remembers nothing of that answer.
+- **It is some twelve metres from the bed to the front door** (`bedroomConfig.frontDoor`). Keep it short: every new
+  world begins here.
+
+The front door opens on the hall of the house again. A world of an earlier edition keeps the hallway straight out of
+its bedroom door (`hallways` in `journeyEditions` says which door each edition sets off from).
+
 ## The hallway of home
 
 The dream begins and ends in the same place: the hallway outside the player's own bedroom, gone wrong
-(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the bedroom door,
+(`hallways.ts`, `archetypes/homeHallway.ts`). It keeps the big rooms from being given away at the front door,
 and makes the way to the exit a walk home. Worlds of journey edition 8 on have both, and so has the curated world.
 
-- **Out of the bedroom** it starts as the hall of the house does, with the same two doors, painting, runner and
-  light in the same places (`houseHall` in `archetypes/house.ts`), so coming home shows what it was. Then it is
+- **Out of the house** it starts as its hall does, with the same two doors, painting, runner and
+  light in the same places (`houseHall` in `archetypes/house.ts`), so you step out of your front door into the hall
+  you just walked down. Then it is
   too long and turns where no house could, at least twice in three rooms. Each room of it has less than the one
   before, until walls and boards are bare.
 - **It ends at a large room.** Its last door opens on one of the `firstRooms` of that place, never on
@@ -1553,7 +1570,7 @@ The way out follows from the seed alone and lies on the band. The way home lies 
 the journey never uses. It is chosen with the exit, and the save keeps the exit and the room the hallway leaves
 from (`exitFrom`). `WorldLayout` answers for both before any other rule, and tells the builder which hallway a
 room is of, how far from home and where it crosses its edges (`ChunkInfo.hallway`). In the curated world they are
-the rooms of the `bedroom` zone in the plan (`plannedHallways`).
+the rooms of the `bedroom` zone in the plan but for the house (`plannedHallways`).
 
 `world/tests/hallways.test.ts` checks where they lie, and `construction/tests/homeHallways.test.ts` that they, and
 the rooms they open onto, can be walked.
@@ -1576,7 +1593,8 @@ dream made of how you walked it (§ The house woken to).
 Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the
 dream. It has a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same
 daylight, birds outside every window. It is built on reaching the exit (`WorldLayout.wakeHome`), in the
-chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of the dream stood there, and
+chunk beyond the bedroom door (`bedroomConfig.house`), in place of the house at night, or whatever of the dream stood
+there, and
 walled off from the dream on every side. A world whose exit was reached before the house existed finds it
 there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
 

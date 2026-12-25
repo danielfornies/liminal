@@ -269,6 +269,11 @@ export class DoorSystem {
         return this.stateOf(door).openness;
     }
 
+    /** Whether a door was ever opened, or closed, by hand. */
+    wasUsed(door: Door): boolean {
+        return door.key in this.saved;
+    }
+
     /** Whether a door is opening or open, rather than closing or shut. */
     isOpening(door: Door): boolean {
         return this.stateOf(door).target > 0.5;

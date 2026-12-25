@@ -30,6 +30,7 @@ import {
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
 import { beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
+import { knockConfig } from './design/knocking';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -228,27 +229,27 @@ export type AppHost = {
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
-/** A point of the bedroom's chunk, `[x, z]` there, in the world. */
-const inBedroom = ([x, z]: Vec2): Vec2 => [
-    bedroomConfig.chunk.x * worldConfig.chunkSize + x,
-    bedroomConfig.chunk.z * worldConfig.chunkSize + z,
+/** The front door of the house at night, onto the dream. */
+const frontDoorKey = edgeKey(bedroomConfig.house, bedroomConfig.frontDoor.side);
+/** A point `[x, z]` of a chunk of the home, in the world. */
+const inChunk = (chunk: ChunkCoordinates, [x, z]: Vec2): Vec2 => [
+    chunk.x * worldConfig.chunkSize + x,
+    chunk.z * worldConfig.chunkSize + z,
 ];
-/** The middle of an opening in the bedroom's wall, in the world. */
-const middleOf = ({ side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
+/** The middle of an opening in the wall of a chunk of the home, in the world. */
+const middleOf = (chunk: ChunkCoordinates, { side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
     const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
-    return inBedroom([x, z]);
+    return inChunk(chunk, [x, z]);
 };
 /** The middle of the bedroom window: where the birds sing in the real bedroom. */
-const bedroomWindow = middleOf(bedroomConfig.window);
-/** The middle of the bedroom door: where the knock comes from that wakes the sleeper. */
-const bedroomDoor = middleOf(bedroomConfig.door);
+const bedroomWindow = middleOf(bedroomConfig.chunk, bedroomConfig.window);
+/** The middle of the bedroom door, and of the front door: where the knock may come from that wakes the sleeper. */
+const bedroomDoor = middleOf(bedroomConfig.chunk, bedroomConfig.door);
+const frontDoor = middleOf(bedroomConfig.house, bedroomConfig.frontDoor);
 /** The alarm clock on the nightstand, ticking in the real bedroom. */
-const bedroomClock = inBedroom(alarmClock);
+const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
-const houseWindowsInWorld: Vec2[] = houseWindows.map(([x, z]) => [
-    bedroomConfig.house.x * worldConfig.chunkSize + x,
-    bedroomConfig.house.z * worldConfig.chunkSize + z,
-]);
+const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
 /** Seconds from opening the front door until the morning fills the view and the game ends. */
 const goingOutSeconds = 2;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
@@ -1009,11 +1010,15 @@ export class App {
         return new KnockingDoors(this.layout.seed, this.dreamer, {
             knock: (door, level) => {
                 const heard = this.placeSound(door.center);
-                this.audio.knockAtDoor({ ...heard, level: heard.level * level });
+                const loudest = door.key === frontDoorKey ? knockConfig.home.most : Number.POSITIVE_INFINITY;
+                this.audio.knockAtDoor({ ...heard, level: Math.min(heard.level * level, loudest) });
                 this.doors.knockOn(door);
             },
             behind: (door) => {
                 if (door.ofProp || door.key === bedroomDoorKey || this.doors.isLocked(door)) return undefined;
+                // Once answered, nobody knocks there again.
+                if (door.key === frontDoorKey && this.layout.startsInHouse)
+                    return this.doors.wasUsed(door) ? undefined : 'home';
 
                 const deadEnd = this.layout.isDeadEndDoor(door.key);
                 // To try the statue at a door that knocks, every one that may does.
@@ -1216,14 +1221,20 @@ export class App {
         if (!scene) return;
 
         this.input.consumeLook();
-        for (const sound of scene.eye.advance(deltaSeconds))
-            if (sound === 'knock') this.audio.knockAtDoor(this.placeSound(bedroomDoor));
+        for (const sound of scene.eye.advance(deltaSeconds)) if (sound === 'knock') this.hearFirstKnock();
         this.eyes.openness = scene.eye.eyesOpen;
         this.showEye(scene.eye.pose);
         if (!scene.eye.done) return;
 
         this.bedScene = undefined;
         scene.then(scene.eye.last);
+    }
+
+    /** The knock that wakes the sleeper: at the front door, or the bedroom's in a world begun before there was a house. */
+    private hearFirstKnock(): void {
+        const atHouse = this.layout.startsInHouse;
+        const heard = this.placeSound(atHouse ? frontDoor : bedroomDoor);
+        this.audio.knockAtDoor(atHouse ? { ...heard, level: heard.level * knockConfig.home.level } : heard);
     }
 
     /** Hands the player the eye's pose, standing on the floor beneath it. */

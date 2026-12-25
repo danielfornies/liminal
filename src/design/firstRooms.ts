@@ -2,7 +2,7 @@ import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 
 /**
- * The rooms of each place that may stand at the end of the hallway out of the bedroom, the first of the dream:
+ * The rooms of each place that may stand at the end of the hallway out of the home, the first of the dream:
  * large, and read at a glance from the door. The places a preset may start in are here; anywhere else, and in
  * streets and yards that are open whatever is built in them, the first room is any of its place's.
  */

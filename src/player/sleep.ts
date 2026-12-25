@@ -16,7 +16,7 @@ type Key = { at: number; pose: EyePose };
 /** How far open the eyes are, from 0 to 1, `[seconds, openness]`, eased in between. */
 type EyeCurve = Vec2[];
 
-/** A sound a scene of the eye asks for along the way: someone knocking at the bedroom door. */
+/** A sound a scene of the eye asks for along the way: someone knocking at the door. */
 export type SceneSound = 'knock';
 
 /** A sound heard `at` seconds into a scene. */

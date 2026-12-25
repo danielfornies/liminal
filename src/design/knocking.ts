@@ -2,13 +2,14 @@ import { hashUnit } from '../shared/random';
 import type { Dreamer } from '../types/dreamer';
 
 /**
- * Now and then someone knocks on the door of a dead end, as someone knocked on the bedroom door. Open it,
+ * Now and then someone knocks on the door of a dead end, as someone knocked on the front door. Open it,
  * and the knocking stops. Walk on, and it lingers: the next dead end is likelier to knock, heard from
  * further off, louder and more often, until the dreamer opens one. Each step of `insistence` is one more
  * knocking door walked past since the last one opened.
  *
  * Between dead ends, any shut door near the way may knock too, one at a time and minutes apart, so that nobody walks
- * long without hearing one. Those ask nothing: neither answer to them is remembered.
+ * long without hearing one. Those ask nothing: neither answer to them is remembered. Nor is the first knock of all, at
+ * the front door of the house at night, which goes on until it is opened.
  */
 export const knockConfig = {
     /** Odds that a dead end's door knocks, by insistence. */
@@ -31,6 +32,11 @@ export const knockConfig = {
      * that ever do; and the seconds of walking before the first and between one and the next.
      */
     onTheWay: { near: 11, share: 0.6, first: [45, 90], rest: [110, 220] },
+    /**
+     * The front door of the house at night: loud enough to wake someone two rooms away, but at `most` this loud up
+     * close, where it should not make anyone jump, and in no hurry.
+     */
+    home: { level: 1.8, most: 0.75, between: [7, 10] },
 } as const;
 
 /** How many knocking doors in a row the dreamer has walked past, up to the last step of insistence. */
