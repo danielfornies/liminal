@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, kept for you
+
+Your dreams have been kept. All of them. You did not ask, before.
+
+- Starting a new world no longer takes the place of the last one. It is still there. It has been waiting very quietly.
+- There is a wall of pictures now, under Your dreams. Each is the last thing you saw before you left.
+- Choose one and you will be standing exactly there. Nothing has moved. We checked.
+- Some of the older ones have no picture. We have hung one of a room very like it.
+- You may forget a dream for good. You will be asked if you are sure.
+- You may also keep a copy, in a file, and carry it to another computer. Please carry it level.
+
 ## 25 December 2026, in the canyon
 
 The canyon has been let out a little. It had been holding its breath.
