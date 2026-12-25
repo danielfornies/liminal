@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { terrazzoTexture } from '../textures/bathTextures';
 import {
     aggregateTexture,
     bookWallTexture,
@@ -12,7 +13,7 @@ import {
     wovenTextileTexture,
 } from '../textures/grandTextures';
 import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
-import { boardFormedConcreteTexture, marbleTexture, terrazzoTexture } from '../textures/stoneTextures';
+import { boardFormedConcreteTexture, marbleTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { parquetTexture, plankTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
@@ -105,7 +106,7 @@ const textures = {
     hallTerrazzo: recipe(() =>
         terrazzoTexture({
             seed: 8024,
-            matrix: hex('#b8b2a6'),
+            base: hex('#b8b2a6'),
             chips: [hex('#6a7a6a'), hex('#d8d0c0'), hex('#8a6a5a')],
         }),
     ),
@@ -115,6 +116,8 @@ const textures = {
 
 /** The hotel, the palace and the brutalist halls. */
 export const grandMaterials = {
+    /** The red silk shade of a lamp on a supper table. */
+    supperShade: { kind: 'emissive', color: '#ff5638', luminance: 3 },
     hotelCarpet: { kind: 'standard', textures: textures.hotelCarpet, repeatMeters: [2, 2] },
     damask: {
         kind: 'standard',

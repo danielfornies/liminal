@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { addGlow } from '../elements/lighting';
 
 /** What a grand hotel's public rooms are built round: the long bar, the coats that travel by, the hill under the chute. */
 
@@ -91,6 +93,47 @@ export const addTableForOne = (context: ChunkContext, placement: PropPlacement):
         mesh.cylinder('porcelain', [0.2, -0.04], 0.035, [0.76, 0.83], { segments: 10, topRadius: 0.045 });
         for (const x of [-0.16, 0.16]) mesh.box('chrome', [x - 0.007, 0.76, 0.08], [x + 0.007, 0.765, 0.26]);
         context.addCircleCollider([0, 0], 0.44);
+    });
+
+/** A supper booth: how far out its padded back and its seat reach from the middle of its table, and how much of the ring is left open. */
+export const supperBooth = { back: 1.28, seat: [0.68, 1.16], open: 1.9 } as const;
+
+/** Points round a booth at `radius`, from one end of its bench to the other, the way in at +z. */
+const roundBooth = (radius: number, steps: number): Vec2[] =>
+    Array.from({ length: steps + 1 }, (_, step) => {
+        const angle = Math.PI / 2 + supperBooth.open / 2 + ((Math.PI * 2 - supperBooth.open) * step) / steps;
+        return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+    });
+
+/**
+ * A booth of a supper club, open towards +z: a bench of velvet round a small black table, its back in upright rolls as high as a
+ * head, and on the table a lamp with a red shade.
+ */
+export const addSupperBooth = (context: ChunkContext, placement: PropPlacement, velvet: MaterialKey): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh } = context;
+        const [near, far] = supperBooth.seat;
+        const steps = 12;
+        mesh.prism(velvet, [...roundBooth(far, steps), ...roundBooth(near, steps).reverse()], [0.1, 0.46]);
+        mesh.prism('grandEbony', [...roundBooth(far, steps), ...roundBooth(near + 0.06, steps).reverse()], [0, 0.1]);
+        for (const [x, z] of roundBooth(1.06, 17))
+            mesh.cylinder(velvet, [x, z], 0.125, [0.3, 1.34], { segments: 8, topRadius: 0.11 });
+        const outer = roundBooth(supperBooth.back, steps);
+        const inner = roundBooth(1, steps);
+        mesh.prism('woodPanel', [...outer, ...roundBooth(1.16, steps).reverse()], [0, 1.4]);
+        mesh.cylinder('grandEbony', [0, 0], 0.045, [0, 0.72], { segments: 8 });
+        mesh.cylinder('brass', [0, 0], 0.24, [0, 0.03], { segments: 16 });
+        mesh.cylinder('marbleBlack', [0, 0], 0.46, [0.72, 0.755], { segments: 24 });
+        mesh.cylinder('brass', [0, 0], 0.02, [0.755, 1], { segments: 6 });
+        mesh.cylinder('brass', [0, 0], 0.07, [0.755, 0.775], { segments: 12 });
+        const lamp = { behavior: steadyLight, lightPosition: [0, 1.25, 0.1] as Vec3, candela: 5 };
+        addGlow(context, 'supperShade', lamp, (slot) =>
+            mesh.cylinder(slot, [0, 0], 0.13, [0.96, 1.13], { segments: 14, topRadius: 0.07 }),
+        );
+        for (let step = 0; step < steps; step++)
+            context.addPolygonCollider([outer[step], outer[step + 1], inner[step + 1], inner[step]], { top: 1.4 });
+        context.addCircleCollider([0, 0], 0.46);
+        context.addSeat([0, 0.46, -0.9]);
     });
 
 const coatCloths = ['fabricDark', 'woolRed', 'grandLeatherBlack', 'feltGreen', 'fabricDark', 'grandLeather'] as const;

@@ -103,7 +103,7 @@ export const quarterConfig = {
             ['concreteTank', 'brickGallery', 'turbineHall', 'installationHall', 'darkRoom', 'blackBox'],
         ],
         school: [
-            ['lockerCorridor', 'scienceLab', 'infantsClassroom'],
+            ['lockerCorridor', 'scienceLab', 'infantsClassroom', 'artRoom'],
             ['sportsHall', 'dinnerHall', 'assemblyHall', 'schoolLibrary'],
             ['greatHall', 'refectory', 'examHall', 'lectureAmphitheatre', 'lectureTheatre', 'campusQuad'],
         ],
@@ -245,6 +245,7 @@ export const greatSights = [
     'clawPit',
     'cloudLighthouse',
     'carTower',
+    'floodedDeck',
     'foldedStreet',
     'hologramCarp',
     'umbrellaRoof',

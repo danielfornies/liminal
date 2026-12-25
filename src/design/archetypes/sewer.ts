@@ -20,8 +20,9 @@ import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { alikeInWing, pointOnSide } from './cityRecipes';
+import { roofWithBarrel } from './grandKit';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis } from './recipes';
-import { addGreatMouth, addRoundMouth, chandelierHall, greatMouth, roofWithBarrel } from './sewerVaults';
+import { addGreatMouth, addRoundMouth, chandelierHall, greatMouth } from './sewerVaults';
 
 const finish: Partial<PoolFinish> = {
     coping: 'sewerConcrete',

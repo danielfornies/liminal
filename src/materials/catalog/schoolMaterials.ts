@@ -1,7 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { terrazzoTexture } from '../textures/bathTextures';
 import { linoleumTexture, paintedBlockTexture } from '../textures/officeTextures';
 import { honoursBoardTexture } from '../textures/schoolTextures';
-import { terrazzoTexture } from '../textures/stoneTextures';
 import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { grout, hex, plain, swatches, tiles } from './helpers';
 
@@ -67,8 +67,9 @@ const textures = {
     terrazzo: recipe(() =>
         terrazzoTexture({
             seed: 12008,
-            matrix: hex('#b8b2a4'),
+            base: hex('#b8b2a4'),
             chips: [hex('#5e5a54'), hex('#e8e2d6'), hex('#8a6a52')],
+            density: 44,
         }),
     ),
 };
@@ -118,6 +119,8 @@ export const schoolMaterials = {
         repeatMeters: [1.5, 1.5],
         footstep: 'carpet',
     },
+    /** The flame of a gas burner with its collar open. */
+    gasFlame: { kind: 'emissive', color: '#2a6bff', luminance: 5 },
     schoolCarpetGrey: { kind: 'standard', textures: textures.carpetGrey, repeatMeters: [1.5, 1.5], footstep: 'carpet' },
     schoolLinoOrange: { kind: 'standard', textures: textures.linoOrange, repeatMeters: [1.5, 1.5], footstep: 'tile' },
     /** Green chalkboard, and the white of a classroom's ceiling. */

@@ -222,7 +222,7 @@ const liftLobby: Archetype = {
     zone: 'parking',
     label: 'Lift lobby',
     takesStairs: false,
-    weight: 1,
+    weight: 0.7,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -455,7 +455,7 @@ const storageCage = (context: ChunkContext, room: PlanRoom): void => {
 const serviceDeck: Archetype = {
     zone: 'parking',
     label: 'Bays and plant rooms',
-    weight: 2,
+    weight: 1.4,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));

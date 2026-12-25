@@ -123,9 +123,6 @@ const textures = {
             scale: 22,
         }),
     ),
-    parkingLino: recipe(() =>
-        linoleumTexture({ seed: 7114, colors: [hex('#8a6a3c'), hex('#6a5a40')], squares: 6, wear: 0.9 }),
-    ),
     yellowBrick: tiles({
         seed: 7115,
         size: 512,
@@ -323,13 +320,8 @@ export const cityMaterials = {
         reflection: { intensity: 0.4 },
         footstep: 'tile',
     },
-    parkingLino: {
-        kind: 'standard',
-        textures: textures.parkingLino,
-        repeatMeters: [3, 3],
-        reflection: { intensity: 0.3 },
-        footstep: 'tile',
-    },
+    /** Water that has stood for years on the bottom deck of a car park: green, and only as clear as it has settled. */
+    floodWater: { kind: 'water', color: '#26352a', clarity: 0.55 },
     yellowBrick: { kind: 'standard', textures: textures.yellowBrick, repeatMeters: [1, 1.2], normalScale: 1.2 },
     tealTile: { kind: 'standard', textures: textures.tealTile, repeatMeters: [1, 0.6], reflection: { intensity: 0.5 } },
     pinkTile: { kind: 'standard', textures: textures.pinkTile, repeatMeters: [0.8, 0.8] },

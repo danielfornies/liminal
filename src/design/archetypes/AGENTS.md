@@ -716,7 +716,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     in lines or in rings with one of its things not like the rest:
     - streets of lockers two storeys high, one standing open with the light of the lane coming out of it;
     - story time: three rings of tiny chairs looking in at one three times too big;
-    - a dinner hall with the same yellow tray at every place;
+    - a dinner hall under a barrel of plaster and oak ribs (`roofWithBarrel` in `grandKit.ts`, which the sewers share), two
+      tables the length of it and the same yellow tray at every place;
     - an assembly hall where rows of chairs face a red curtain the height of the room and one lit chair before it, and
       where a door behind the curtain lets you in at the back of it;
     - an exam under a clock three metres across, with one desk turned to face the others;
@@ -724,9 +725,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - a great hall walled with honours boards up to the roof, one of them still blank;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
     and rails, tall windows, noticeboards, an extinguisher and exit signs;
-  - a sports hall of thirty-six climbing ropes in line, a science lab, a library (`schoolStudies.ts`) of low shelves in two
-    rings or of steel stacks in line;
-  - a lecture theatre (`schoolLectures.ts`): straight tiers of tablet-arm chairs raised from the lecturer's floor,
+  - a sports hall of thirty-six climbing ropes in line, and in `schoolStudies.ts` a science lab lit by nothing but the gas
+    burners on its benches, an art room where a ring of easels all hold the same portrait of whoever sat in the empty chair
+    between them, and a library of low shelves in two rings or of steel stacks in line;
+  - a lecture theatre (`schoolLectures.ts`): straight tiers of red tablet-arm chairs raised from the lecturer's floor,
+    lit by the white screen of a projector left running,
     two aisles of steps with lit nosings, side aisles and a back walkway at floor level, a panelled back wall;
   - a lecture amphitheatre: nine curved terrazzo tiers of tablet-arm chairs fanning from the lecturer's floor;
   - a campus quad.
@@ -891,7 +894,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Home | `bedroom.ts`, `homeHallway.ts`, `house.ts`, `houseGarden.ts` | the bedroom, the hallway that leads out of it and home to the exit, and the house, by night and by day; the layout alone lays them (`design/AGENTS.md` § The hallway of home) |
 | Offices | `officeFloors.ts`, `officeHalls.ts`, with `officeKit.ts` for what the floors share | a dozen floors each of one thing (below); a boardroom and a reception, each one sized room with corridors to it and the building's solid core round it, an office in it now and then (`roomOnFloor`); a call centre, cubicles (a column in the aisle every 7.2 m, in the open office every 14.4 m), a cubicle maze, a server room of glazed cold aisles |
 | Furniture store | `furnitureStoreHalls.ts` | ten departments, each one thing (below), and the exit bistro |
-| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Hotel | `hotel.ts` (the lobby stands 5 to 7 m tall under a beamed ceiling, its side rooms under ceilings of 3 m), `hotelHalls.ts`, `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a cloakroom, a conservatory, a reception of echoes, a lift lobby, a telephone room, a washroom one has to walk through (`hotelWashroom.ts`, weight 0, so only where a plan pins it: a wall shuts the lobby off, and the way on is through a small room in black marble whose wide glass faces whoever comes in, with someone in it who is not there, `../AGENTS.md` § The one in the looking-glass); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceHalls.ts`, `palaceRooms.ts`, `palaceStair.ts` | an imperial grand staircase, a chapel built as a nave between arcaded aisles, and a dozen halls each of one thing (below) |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
@@ -932,6 +935,8 @@ chamber with day falling into it (`piledBlocks`).
 - **Bar lounge**: one black bar up to 10 m long under a wall of lit bottles, and across the floor a row of green
   armchairs all alike, turned to it. The bar takes the longest stretch of wall that fits it, so it always stands. The
   bottles are painted (`backlitBottles`): drawn one by one they cost a millisecond a frame.
+- **Dining room** (`diningRoom`, a supper club): eight velvet booths in a ring, a red lamp in each, all open to a round dance
+  floor with a spotlight on nobody. A booth steps inwards where a doorway wants its place.
 - **Breakfast room**: ranks of tables under white cloths, each laid for one, every chair facing the windows.
 - **Linen store**: a hill of tied bundles under the chute they fell from.
 - **Cloakroom**: coats travelling by behind the counter on three conveyors, in at one hatch and out at the other.
@@ -946,8 +951,9 @@ chamber with day falling into it (`piledBlocks`).
   (`addNightGlass`, painted in `backlitNightCity`).
 - **Conservatory** (`hotelRooms.ts`): one palm grown up to the glass, and wicker chairs in a ring, turned to it.
 
-**And four decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
+**And five decks of the car park** (`parkingSets.ts`), drawn in `parkingProps.ts`:
 
+- **Flooded deck**: the bottom one, three of the same car side by side under green water, their headlamps on, and no other light;
 - **Ticket hall**: a lane through six pairs of gates, every arm raised on green but for one pair, down on red.
 - **Car wash**: three gantries in a tunnel of brushes over a sheet of water, a car still in the middle one.
 - **Rooftop deck**: a birch parked in every bay, under a ceiling of glass.

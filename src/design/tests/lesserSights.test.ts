@@ -16,7 +16,7 @@ const dressedRooms = (id: ArchetypeId): ChunkContext[] =>
     });
 
 describe('things to look at in dressed rooms', () => {
-    const rooms = (['guestRooms', 'apartmentFloor', 'diningRoom'] as const).flatMap(dressedRooms);
+    const rooms = (['guestRooms', 'apartmentFloor', 'lobby'] as const).flatMap(dressedRooms);
 
     test('most dressed rooms hold something with a tone to look at, and many something small', () => {
         const toned = (sights: ChunkContext['sights']) => sights.some((sight) => sight.tone);

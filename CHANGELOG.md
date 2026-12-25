@@ -9,6 +9,28 @@ You will be able to see it coming. We thought that would help.
 - The lightning now walks ahead of the storm. It is still sunny where you are. That is not a promise.
 - The thunder is late. It is waiting until it is quiet enough to be heard.
 
+## 25 December 2026, after dinner at the hotel
+
+- The dining room has become a supper club. Eight booths, eight lamps, and a light on the dance floor for whoever it is.
+- Nobody has asked who ordered the light.
+
+## 25 December 2026, in the car park
+
+- The bottom deck is closed. It has flooded. There are three cars down there and somebody has left their lights on.
+- The pipes under the ceilings now go somewhere. Where they go into a wall they come out of it in the next room, which has surprised several rooms.
+- The orange floor has been taken up. It was from a kitchen.
+
+## 25 December 2026, in the school
+
+Term is over. Several lessons have not been told.
+
+- Someone has left the gas on in the science lab. All of them. The lamps are off, to save money.
+- The art class has painted whoever was sitting in the chair. They have all painted the same person. The chair is empty and was empty at the time.
+- Dinner has been moved under a better ceiling. It is the same dinner.
+- The projector in the lecture theatre is still on. There is nothing in it. Attendance is good.
+- Easels no longer stand in front of the paintings they are holding.
+- The terrazzo has been looked at closely, which it had been hoping nobody would do. It has been relaid.
+
 ## 25 December 2026, before the storm
 
 It has gone very quiet out there.
