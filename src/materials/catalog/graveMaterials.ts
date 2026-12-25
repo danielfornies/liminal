@@ -112,6 +112,8 @@ export const graveMaterials = {
     effigyStone: { ...plain('#b5a98f', 0.62), translucency: { color: '#8c8068', wrap: 0.12 } },
     /** What burns inside a lantern, seen as a flickering lump of light. */
     candleFlame: glow('#ffbd66', 6),
+    /** Thread by candlelight, too thin to be worth lighting: scores of them lit as cloth is cost a frame two milliseconds. */
+    bellCord: glow('#c08a4a', 0.2),
     /** The bare flame of a candle. */
     nakedFlame: { kind: 'flame', color: '#ffbd66', luminance: 6 },
     /** Headstones: grey stone gone green and black with weather. */

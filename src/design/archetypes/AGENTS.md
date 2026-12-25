@@ -1394,9 +1394,15 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
     light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it;
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
-  - the sewers' **drop shaft** and the caves' **sinkhole**;
-  - the catacombs' **well of bones** and hell's **descent**. The sinkhole and the descent are `buildSinkhole`: a hole of
-    so many corners, broken so far in, with a ledge down it (`construction/elements/windingShaft.ts`);
+  - the sewers' **drop shaft**;
+  - the caves' **sinkhole** and **great pillar** (`cavePillar.ts`), a pillar of flowstone left standing in the hole, the way
+    winding down round it with the drop on its outside;
+  - the catacombs' **well of bones** and **bell well** (`bellWell.ts`), a cord for everybody in the tomb at its foot, each up
+    to a bell under the roof, one of them ringing;
+  - hell's **descent** and **circles** (`hellCircles.ts`), three horseshoes of rock each lower than the last, the damned
+    standing in the banks as the wall along every brink, one of them turned round, and ice at the bottom giving the light.
+    The sinkhole, the pillar and the descent are `buildSinkhole`: a hole of so many corners, broken so far in, with a ledge
+    down its wall or round its pillar (`construction/elements/windingShaft.ts`);
   - hell on earth's **slide into hell**, which falls only into hell.
 
   The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
@@ -1405,6 +1411,9 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
 
   **No two zones share a shaft.** What hangs, falls or is laid open in the middle is what tells one from another, so a new one
   starts from that and never from a square hole with a rail round it.
+
+  **A zone with one shaft is mostly that shaft**, since six in ten rooms over a drop become it. A second with the same `drops`
+  halves that, and moves no edge of a world already planned.
 
 ## Rooms built on plans and many levels
 

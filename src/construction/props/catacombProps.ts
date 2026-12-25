@@ -14,9 +14,9 @@ const candleCandela = 2.4;
 
 /**
  * A candle at `at` in the current frame: a stub of wax, and if it is lit a flame and the light that goes
- * with it. A dead one keeps its blackened wick.
+ * with it, or the flame alone where it only `glows` among others. A dead one keeps its blackened wick.
  */
-export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean, height = 0.12): void => {
+export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean | 'glows', height = 0.12): void => {
     const { mesh } = context;
     mesh.cylinder('candleWax', [x, z], 0.015, [y, y + height], { segments: 5 });
     if (!lit) {
@@ -26,7 +26,10 @@ export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean,
     addGlow(
         context,
         'nakedFlame',
-        { behavior: flame, lightPosition: [x, y + height + 0.12, z], candela: candleCandela },
+        {
+            behavior: flame,
+            ...(lit === 'glows' ? {} : { lightPosition: [x, y + height + 0.12, z], candela: candleCandela }),
+        },
         (slot) => mesh.flame(slot, [x, y + height, z], 0.055, 30),
     );
 };

@@ -234,7 +234,7 @@ const shaftLedges = (context: ChunkContext, pit: Rect, depth: number): void => {
 const boneWell: Archetype = {
     zone: 'catacombs',
     label: 'Well of bones',
-    weight: 1.5,
+    weight: 0.7,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },
     build: (context) => {

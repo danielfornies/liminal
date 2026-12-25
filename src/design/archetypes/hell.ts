@@ -860,7 +860,7 @@ const hellDescent: Archetype = {
     zone: 'hell',
     label: 'The descent',
     holdsOddities: false,
-    weight: 1.6,
+    weight: 0.7,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },
     build: (context) =>

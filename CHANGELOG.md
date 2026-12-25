@@ -10,6 +10,12 @@ You could see the outside of your hallway from up there. It had not been expecti
 - Over the red sky it is the same, in black. Nobody asked for that.
 - The door is in the middle arch. It is still your door.
 
+## 25 December 2026, three ways down
+
+- In the catacombs there is a well with a cord for everybody at the bottom of it, tied to a small brass bell at the top, in case there had been a mistake. One of the bells is moving.
+- Hell has been cut into circles. Everyone along the edge is looking down at the ice. One of them is looking at you.
+- In the caves, a floor has fallen in all the way round a pillar. The way down goes round the pillar. There is nothing on the other side of the way down.
+
 ## 25 December 2026, behind the houses
 
 - Most of the back gardens have been let go. The grass is up to your waist by the fences and has started on the path.

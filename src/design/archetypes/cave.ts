@@ -19,6 +19,7 @@ import { addSnowdrift } from '../../construction/elements/snowpack';
 import { addFlight } from '../../construction/elements/stairs';
 import {
     addBrokenRing,
+    addPillarShaft,
     addWindingShaft,
     type WindingShaft,
     type WindingShaftOptions,
@@ -69,6 +70,7 @@ import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { burrowArchetypes } from './burrows';
+import { cavePillarArchetypes } from './cavePillar';
 import { glowWormArchetypes } from './glowWorms';
 import { climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import { layRound } from './openCabins';
@@ -102,7 +104,7 @@ export const wetOf = (context: ChunkContext): MaterialKey => stoneOf(context).at
 export const floorOf = (context: ChunkContext): MaterialKey => context.info.zone.materials.floor;
 
 /** A work lamp's state: some of those left in a cave have long since failed, and more flicker. */
-const lampState = (context: ChunkContext, at: Vec2) =>
+export const lampState = (context: ChunkContext, at: Vec2) =>
     fixtureState(context.random, { flickering: 0.2, dead: 0.2 }, context.blackoutAt(at));
 
 /**
@@ -601,17 +603,20 @@ export type SinkholeParts = { cave: Cave; shaft: WindingShaft; trails: Trail[]; 
 /**
  * A domed chamber whose floor has fallen in: a hole broken through to the level below, open the whole way down, a
  * ledge of rock winding round its wall past lamps of `lamp`; with no level beneath it, to a floor of its own. Its mouth
- * has `corners`, falling in as far as `broken`, and a `lip`. `furnish` dresses the rock.
+ * has `corners`, falling in as far as `broken`, and a `lip`. Where a `pillar` that thick is left standing in the middle,
+ * the ledge winds round that instead, unlit. `furnish` dresses the rock, and draws and lights the pillar.
  */
 export const buildSinkhole = (
     context: ChunkContext,
     {
         lamp,
         mouth,
+        pillar,
         furnish,
     }: {
         lamp: MaterialKey;
         mouth: Pick<WindingShaftOptions, 'corners' | 'broken' | 'lip'>;
+        pillar?: number;
         furnish: (parts: SinkholeParts) => void;
     },
 ): void => {
@@ -619,17 +624,20 @@ export const buildSinkhole = (
     const roof = random.range(8.5, 11);
     context.raiseCeiling(roof + 1.2);
     const middle: Vec2 = [size / 2, size / 2];
-    const reach = random.range(4.7, 5);
+    const reach = pillar ? 5.7 : random.range(4.7, 5);
     const trails = layTrails(context, [size / 2, size / 2 - reach - 0.8], 0.9);
-    const shaft = addWindingShaft(context, middle, {
+    const hole = {
         ...mouth,
         reach,
-        ledge: 2.3,
+        ledge: pillar ? 2 : 2.3,
         fallback: random.pick([12, 18]),
         wall: wetOf(context),
         floor: floorOf(context),
-    });
-    const lamps = Math.floor(shaft.depth / 4.5);
+    };
+    const shaft = pillar
+        ? addPillarShaft(context, middle, { ...hole, pillar })
+        : addWindingShaft(context, middle, hole);
+    const lamps = pillar ? 0 : Math.floor(shaft.depth / 4.5);
     for (let each = 0; each < lamps; each++) {
         const [x, y, z] = shaft.along((each + 0.6) / lamps, reach - 0.35);
         addBulb(context, [x, y + 2.3, z], { material: lamp, candela: 9, state: lampState(context, [x, z]) });
@@ -650,7 +658,7 @@ const sinkhole: Archetype = {
     zone: 'cave',
     label: 'Sinkhole',
     holdsOddities: false,
-    weight: 1.6,
+    weight: 0.7,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },
     build: (context) =>
@@ -1594,4 +1602,5 @@ export const caveArchetypes = {
     piercedRoof,
     iceCave,
     ...glowWormArchetypes,
+    ...cavePillarArchetypes,
 } satisfies Record<string, Archetype>;
