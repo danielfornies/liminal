@@ -8,7 +8,7 @@ There is something on the horizon. It has been there a while. It is taller than 
 
 - Storms now stand up. You will see one from a long way off, with its own light going on and off inside it, as if somebody were looking for something.
 - The lightning comes all the way down. It is not aimed.
-- When you cannot hear the thunder, that is distance. Keep the distance.
+- If the thunder is only a grumble, that is distance. Keep the distance.
 - The fog has started going places. Something you could see is gone, and something else is there instead. It was there before.
 - Some fog is thicker than other fog. We do not decide which.
 - The sky in a storm has gone darker. It was being brave.

@@ -478,7 +478,8 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
   lifts. Beams of a `fleeting` material stand only then, and are not drawn at all the rest of the time;
 - fog lies low as well (`groundMist`, `groundMistConfig` in `weather/weatherAir.ts`): a layer thickest at the feet,
   its top rising and sinking in billows that roll on the wind. It veils what is near, turns paler than its place,
-  and lamps glow into it. Surfaces and sky fog to one colour (`skyHaze`), so what is far melts into the sky;
+  and lamps glow into it, before the sky (`hazeBefore` in `SkyDome.ts`) as before a wall. Surfaces and sky fog to one colour
+  (`skyHaze`), so what is far melts into the sky;
 - the eye opens a little as the weather takes the open air's light (`weatherExposure`), as it would under
   any grey sky, though a storm stays darker than a clear day;
 - the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air. In fog it gathers into

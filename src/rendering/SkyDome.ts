@@ -26,7 +26,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { lampsInSea } from '../materials/nodes/air';
+import { lampsInSea, openAt, sampleLightField } from '../materials/nodes/air';
 import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
@@ -38,7 +38,14 @@ import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
 import { boltIn } from './weather/bolts';
 import { thunderheadsIn } from './weather/Thunderheads';
-import { afterglow, lightningColor, lightningInSky, towardStrike } from './weather/weatherAir';
+import {
+    afterglow,
+    lampsInMist,
+    lightningColor,
+    lightningInSky,
+    throughHaze,
+    towardStrike,
+} from './weather/weatherAir';
 
 /**
  * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
@@ -56,7 +63,9 @@ const cloudDeck = 70;
 const moonLook = { radius: 0.036, sunFrom: [0.62, 0.3, 0.72], shines: 1.5, halo: 0.05 } as const;
 /** The sun of a place whose own time is night is fainter than this, from none to all of it taken for the moon. */
 const faintSun = { from: 0.65, to: 0.35 } as const;
+/** Stretches the haze before the sky is marched through, and how many of the first are near enough for lamps to light. */
 const skyHazeSteps = 6;
+const lampsWithin = 2;
 
 const skyHash3 = Fn(
     ([point]: [Node<'vec3'>]) => {
@@ -414,7 +423,12 @@ const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         const fog = skyAir(shared, point.xz, 0).toVar();
         const thinning = exp(max(point.y.sub(4), 0).negate().mul(thinningRate));
         opticalDepth.addAssign(fog.a.mul(thinning).mul(stepLength));
-        const remaining = exp(opticalDepth.mul(opticalDepth).negate()).toVar();
+        const remaining = throughHaze(shared, opticalDepth).toVar();
+        // Mist close by glows with the lamps before the sky as it does before a wall.
+        If(shared.u_groundMist.greaterThan(0).and(float(i).lessThan(lampsWithin)), () => {
+            const field = sampleLightField(shared, point);
+            fog.rgb.addAssign(lampsInMist(shared, field.rgb, openAt(shared, point.xz)));
+        });
         scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb));
         transmittance.assign(remaining);
     });
