@@ -97,7 +97,7 @@ const coatCloths = ['fabricDark', 'woolRed', 'grandLeatherBlack', 'feltGreen', '
 const hangerPitch = 0.26;
 
 /** One coat on a hanger at `x` along a rail at `rail`, its shoulders across the rail. */
-const drawHungCoat = (context: ChunkContext, x: number, rail: number, cloth: MaterialKey): void => {
+export const drawHungCoat = (context: ChunkContext, x: number, rail: number, cloth: MaterialKey): void => {
     const { mesh } = context;
     const shoulders = rail - 0.16;
     mesh.lathe(

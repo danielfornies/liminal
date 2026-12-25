@@ -149,6 +149,7 @@ export const moodConfig = {
         listingOffice: 'eerie',
         fusedRoom: 'eerie',
         chandelierHall: 'dreamy',
+        changingHall: 'melancholy',
         receptionEchoes: 'eerie',
         doorRoom: 'eerie',
         narrowing: 'eerie',

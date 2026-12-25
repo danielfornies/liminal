@@ -921,6 +921,10 @@ chamber with day falling into it (`piledBlocks`).
 - **Pump hall**: three iron vessels as long as lorries side by side on cradles, lanes a body wide between them.
 - **Laundry**: seven rails of wet sheets hung nearly to the floor, bulbs low among them, now and then somebody under one.
 - **Linen store**: racks of folded sheets up to 6 m high, going up out of the light.
+- **Changing hall**: everyone's clothes hoisted to the ceiling on chains, as the mines had them, over rows of benches the
+  chains are locked to (`changingProps.ts`). All are one cloth to a wing. One set is let down, under the only lamp.
+- **Showers**: forty-nine showers all alike over an open tiled floor, one of them running under the one good lamp.
+- **Air plant** (`servicePlaces.ts`): two rows of machines all alike breathing up into one great round duct.
 - **Staff room**: a small room with one long table, by `roomOnFloor` in a finish of its own (`FloorFinish`).
 
 **So is each public room of the hotel** (`hotelHalls.ts`), drawn in `hotelHallProps.ts`:

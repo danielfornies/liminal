@@ -63,6 +63,7 @@ const suitedTo: Partial<Record<ArchetypeId, readonly ZoneId[]>> = {
     // The back-of-house
     lockerRoom: ['spa', 'sauna', 'school', 'nightPools', 'club'],
     showers: ['spa', 'sauna', 'poolrooms', 'nightPools'],
+    changingHall: ['works', 'cave', 'school', 'poolrooms'],
     towelStore: ['spa', 'sauna', 'hotel', 'nightPools'],
     laundry: ['hotel', 'spa', 'palace'],
     staffRoom: ['hotel', 'office', 'school', 'furnitureStore', 'arcade', 'club'],

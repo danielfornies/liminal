@@ -255,6 +255,8 @@ export const sprawlMaterials = {
     streetGlow: glow('#a8c4da', 1.2),
     /** Water falling from an outflow pipe or over a weir. */
     sewerFall: { kind: 'falls', color: '#c4cbb4', opacity: 0.85 },
+    /** Clean water falling from a shower or a tap. */
+    tapFall: { kind: 'falls', color: '#dcebf2', opacity: 0.6 },
     /** Stained plastic sheeting over a stall, lit from under. */
     stallAwning: { ...plain('#6f2a2a', 0.6), translucency: { color: '#ff8a5c', wrap: 0.5 } },
 } as const satisfies Record<string, MaterialSpec>;

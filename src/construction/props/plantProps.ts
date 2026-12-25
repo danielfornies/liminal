@@ -1,12 +1,17 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /**
  * An air handling unit on a concrete plinth: panelled sections end to end, each with an inspection door and
- * two latches, a filter gauge, flexible connectors and a duct up through the ceiling at each end. Faces +z.
+ * two latches, a filter gauge, flexible connectors and a duct at each end up to `outlet`, the ceiling unless given. Faces +z.
  */
-export const addAirHandler = (context: ChunkContext, placement: PropPlacement, length = 3.6): void =>
+export const addAirHandler = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length = 3.6,
+    outlet = context.ceilingHeight,
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         context.addEmitter('boiler', [0, 1, 0]);
@@ -32,7 +37,7 @@ export const addAirHandler = (context: ChunkContext, placement: PropPlacement, l
         const ducts: number[] = [-half + 0.45, half - 0.45];
         for (const x of ducts) {
             mesh.box('metalDark', [x - 0.3, top, -0.3], [x + 0.3, top + 0.2, 0.3]);
-            mesh.box(casing, [x - 0.32, top + 0.2, -0.32], [x + 0.32, context.ceilingHeight, 0.32]);
+            mesh.box(casing, [x - 0.32, top + 0.2, -0.32], [x + 0.32, outlet, 0.32]);
             mesh.box('metalDark', [x - 0.34, top + 0.7, -0.34], [x + 0.34, top + 0.74, 0.34]);
         }
         mesh.tube('metalDark', [half + 0.02, 0.2, 0.3], [half + 0.12, 0.2, 0.3], 0.02, 6);
@@ -43,36 +48,33 @@ export const addAirHandler = (context: ChunkContext, placement: PropPlacement, l
     });
 
 /**
- * A rectangular galvanised duct along the ceiling from `from` to `to`, `width` across and `height` deep,
- * its flanged joints every 1.2 m and its hangers on rods. Runs along one axis.
+ * A round duct from `from` to `to`, `radius` wide with its middle `axle` off the floor, its seams ringed every metre and a half and
+ * carried on straps from the ceiling. Runs along one axis.
  */
-export const addDuctRun = (
+export const addGreatDuct = (
     context: ChunkContext,
     from: Vec2,
     to: Vec2,
-    { width, height, drop }: { width: number; height: number; drop: number },
+    { radius, axle }: { radius: number; axle: number },
 ): void => {
-    const { mesh } = context;
-    const top = context.ceilingHeight - drop;
-    const [x0, x1] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
-    const [z0, z1] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
-    const alongX = x1 - x0 >= z1 - z0;
-    const [halfX, halfZ] = alongX ? [0, width / 2] : [width / 2, 0];
-    mesh.box('metalPaint', [x0 - halfX, top - height, z0 - halfZ], [x1 + halfX, top, z1 + halfZ]);
-    const length = alongX ? x1 - x0 : z1 - z0;
-    for (let joint = 0.6; joint < length; joint += 1.2) {
-        const [x, z] = alongX ? [x0 + joint, z0] : [x0, z0 + joint];
-        mesh.box(
-            'metalDark',
-            [x - halfX - (alongX ? 0.015 : 0.03), top - height - 0.03, z - halfZ - (alongX ? 0.03 : 0.015)],
-            [x + halfX + (alongX ? 0.015 : 0.03), top + 0.03, z + halfZ + (alongX ? 0.03 : 0.015)],
-        );
+    const { mesh, ceilingHeight } = context;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    mesh.tube('metalPaint', [from[0], axle, from[1]], [to[0], axle, to[1]], radius, 28);
+    const seams = Math.round(length / 1.5);
+    for (let seam = 0; seam <= seams; seam++) {
+        const along = (seam * length) / seams;
+        const [x, z] = [from[0] + ux * along, from[1] + uz * along];
+        const [a, b] = [along - 0.03, along + 0.03].map((at): Vec3 => [from[0] + ux * at, axle, from[1] + uz * at]);
+        mesh.tube('metalDark', a, b, radius + 0.03, 28, true);
+        if (seam % 2 === 0) continue;
+
         for (const side of [-1, 1])
             mesh.tube(
                 'metalDark',
-                [x + (alongX ? 0 : (side * width) / 2), top, z + (alongX ? (side * width) / 2 : 0)],
-                [x + (alongX ? 0 : (side * width) / 2), context.ceilingHeight, z + (alongX ? (side * width) / 2 : 0)],
-                0.008,
+                [x - uz * side * radius, axle, z + ux * side * radius],
+                [x - uz * side * radius, ceilingHeight, z + ux * side * radius],
+                0.018,
                 4,
             );
     }

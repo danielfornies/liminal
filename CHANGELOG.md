@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, below stairs
+
+We have been behind the door marked Staff Only. There was more of it than the front.
+
+- Nobody has a locker any more. Everyone's clothes go up to the ceiling on a chain. There are several hundred coats up there and no one is in to ask about it.
+- One has been let down. It is still turning.
+- The showers are one room now, with forty-nine of them in it. Forty-eight are off.
+- All the air in the building goes through one pipe. You may stand under it. Please do not listen to it.
+- There are fewer corridors. They have not gone. They are elsewhere, being corridors.
+
 ## 25 December 2026, in the sewers
 
 Everything that did not need to be in the sewers has been taken out of the sewers.

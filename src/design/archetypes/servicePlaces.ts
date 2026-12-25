@@ -1,133 +1,59 @@
-import type { ChunkContext } from '../../construction/ChunkContext';
-import { addTubeLight } from '../../construction/elements/lighting';
-import { addBoxStack } from '../../construction/props/officeProps';
-import { addAirHandler, addDuctRun } from '../../construction/props/plantProps';
-import { addFuseCabinet, addMopBucket, addSafetySigns, addWorkbench } from '../../construction/props/serviceProps';
-import type { Axis, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
-import { worldConfig } from '../worldConfig';
+import { addBulb } from '../../construction/elements/lighting';
+import { addAirHandler, addGreatDuct } from '../../construction/props/plantProps';
 import type { Archetype } from './archetype';
-import { againstWall } from './bathRecipes';
-import { type AxisFrame, anyWay, axisFrame, claimFreeSpot, fixtureState, gridCenters, preferredAxis } from './recipes';
+import { alikeInWing } from './cityRecipes';
+import { axisFrame, fixtureState, preferredAxis } from './recipes';
 
 const lightOdds = { flickering: 0.14, dead: 0.14 };
 
-/** A tube light on the ceiling at `at`, left dark where the day already lights it. */
-const tubeAt = (context: ChunkContext, at: Vec2, axis: 'x' | 'z' = 'x'): void =>
-    addTubeLight(
-        context,
-        at,
-        axis,
-        context.lampsOffAt(at) ? 'dead' : fixtureState(context.random, lightOdds, context.blackoutAt(at)),
-    );
-
 /**
- * A plant room's long wall as equipment stands against it: `at` and `rect` measure along the wall and out
- * from its face, `facing` turns a prop's front into the room and `alongSign` says which way a prop so
- * turned has its own x axis run along the wall.
- */
-type PlantRow = {
-    frame: AxisFrame;
-    back: Side;
-    front: Side;
-    facing: QuarterTurns;
-    alongSign: 1 | -1;
-    at: (along: number, out: number) => Vec2;
-    rect: (along: Vec2, out: Vec2) => Rect;
-};
-
-const rowAlong = (context: ChunkContext, axis: Axis, sign: 1 | -1): PlantRow => {
-    const frame = axisFrame(axis);
-    const wall = sign === 1 ? worldConfig.wallHalfThickness : context.size - worldConfig.wallHalfThickness;
-    return {
-        frame,
-        back: sign === 1 ? frame.acrossSides[0] : frame.acrossSides[1],
-        front: sign === 1 ? frame.acrossSides[1] : frame.acrossSides[0],
-        facing: frame.facingAcross(sign),
-        alongSign: axis === 'x' ? sign : sign === 1 ? -1 : 1,
-        at: (along, out) => frame.point(along, wall + sign * out),
-        rect: (along, [near, far]) => frame.rect(along, [wall + sign * near, wall + sign * far]),
-    };
-};
-
-/**
- * A long wall of the chunk to stand a plant room's equipment against: one of the preferred axis drawn at
- * random, or where `slots` finds the floor along it taken, the first wall with at least `wanted` free.
- */
-const backRow = (context: ChunkContext, slots?: (row: PlantRow) => number, wanted = 2): PlantRow => {
-    const { random } = context;
-    const axis = preferredAxis(context);
-    const other = axis === 'x' ? 'z' : 'x';
-    const candidates = [
-        ...random.shuffle([1, -1] as const).map((sign) => rowAlong(context, axis, sign)),
-        ...random.shuffle([1, -1] as const).map((sign) => rowAlong(context, other, sign)),
-    ];
-    return (slots && candidates.find((row) => slots(row) >= wanted)) || candidates[0];
-};
-
-const unitSpans: Vec2[] = [
-    [2, 6.2],
-    [7.3, 11.5],
-];
-
-/**
- * The air handling plant: two units on plinths end to end against one wall, each with a duct up through the
- * ceiling that runs on across the room overhead, room to pull a filter between them, spare filters on a
- * pallet, a control cabinet and the notices on the far wall.
+ * The air handling plant: one round duct wide enough to drive down, hung on straps the length of the hall from wall to wall, and
+ * under either side of it a row of machines all alike breathing up into it. All the air in the building comes through here.
  */
 const airPlant: Archetype = {
     zone: 'service',
     label: 'Air handling plant',
-    weight: 1.2,
+    weight: 1.4,
+    takesStairs: false,
     build: (context) => {
-        const { size, random } = context;
-        const row = backRow(
-            context,
-            (candidate) =>
-                unitSpans.filter((span) => context.placement.isFree(candidate.rect(span, [0.2, 1.8]))).length,
-            1,
-        );
-        let along = random.range(1.6, 2.6);
-        for (const length of [random.pick([3.2, 3.6, 4.2]), random.pick([3, 3.6])]) {
-            const centre = along + length / 2 + 0.1;
-            if (centre + length / 2 > size - 1.4) break;
+        context.standAlone();
+        const { size, random, placement } = context;
+        context.raiseCeiling(7);
+        context.fitsItsCeiling = true;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const duct = { radius: 1.35, axle: 4.9 };
+        addGreatDuct(context, frame.point(0.12, middle), frame.point(size - 0.12, middle), duct);
+        for (const side of [-1, 1] as const)
+            for (const along of [2.6, 6.2, 9.8, 13.4]) {
+                const across = middle + side * 4.4;
+                if (!placement.claim(frame.rect([along - 1.3, along + 1.3], [across - 0.8, across + 0.8]))) continue;
 
-            along = centre + length / 2 + 1.1;
-            if (!context.placement.claim(row.rect([centre - length / 2 - 0.1, centre + length / 2 + 0.1], [0.2, 1.8])))
-                continue;
-
-            addAirHandler(context, { position: row.at(centre, 0.9), turns: row.facing }, length);
-            const supply = centre + row.alongSign * (length / 2 - 0.45);
-            addDuctRun(context, row.at(supply, 0.9), row.at(supply, size - 1.2), {
-                width: 0.6,
-                height: 0.45,
-                drop: 0.02,
+                const outlet = 2.7;
+                alikeInWing(context, 'airHandler', () =>
+                    addAirHandler(
+                        context,
+                        { position: frame.point(along, across), turns: frame.facingAcross(side === 1 ? -1 : 1) },
+                        2.4,
+                        outlet,
+                    ),
+                );
+                const reach = Math.sqrt(duct.radius ** 2 - 0.5 ** 2);
+                for (const end of [-0.75, 0.75]) {
+                    const [x, z] = frame.point(along + end, across);
+                    const [dx, dz] = frame.point(along + end, middle + side * reach);
+                    context.mesh.tube('metalPaint', [x, outlet - 0.05, z], [dx, duct.axle - 0.5, dz], 0.26, 9);
+                }
+            }
+        for (const along of [3, 8, 13]) {
+            const [x, z] = frame.point(along, middle);
+            const drawn = fixtureState(random, lightOdds, context.blackoutAt([x, z]));
+            addBulb(context, [x, 2.7, z], {
+                cableTop: duct.axle - duct.radius,
+                state: along === 8 ? 'lit' : drawn,
+                candela: 20,
             });
         }
-        againstWall(
-            context,
-            random.pick([row.frame.startSide, row.frame.endSide]),
-            [0.9, 0.5],
-            (placement) => addFuseCabinet(context, placement),
-            { stand: 0.2, offset: random.range(-3, 3) },
-        );
-        againstWall(context, row.front, [1.2, 0.2], (placement) => addSafetySigns(context, placement, 2), {
-            stand: 0,
-            offset: random.range(-3, 3),
-        });
-        const filters = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 1 });
-        if (filters) addBoxStack(context, anyWay(random, filters));
-        if (random.chance(0.5))
-            againstWall(context, random.pick(sides), [1.8, 0.8], (placement) => addWorkbench(context, placement, 1.8), {
-                stand: 0.4,
-                offset: random.range(-2, 2),
-            });
-        if (random.chance(0.3)) {
-            const spot = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.8 });
-            if (spot) addMopBucket(context, anyWay(random, spot));
-        }
-        for (const out of [2.6, 5.8, 9])
-            for (const distance of gridCenters(size, 4)) tubeAt(context, row.at(distance, out), row.frame.axis);
     },
 };
 
