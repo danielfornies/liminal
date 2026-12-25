@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, on every other floor
+
+- The hole in the office carpet has been opened up. It goes through all the other floors, which turn out to be this floor.
+- Every one of them has the same desk. Facilities say this is a coincidence and would like the hole closed.
+- On one floor somebody has worked late, turned out the lights and turned the chair round to see who was coming down.
+
 ## 25 December 2026, down the drain
 
 - The ways down through the sewers are now round, as anybody who has met water would expect.

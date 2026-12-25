@@ -1059,6 +1059,8 @@ school, church, gallery and concrete recipes all place their loose furniture wit
     stopped overhead and chandeliers at two heights. Galleries above the second are drawn coarsely.
   - **Office in rings** (`officeRings.ts`): desks in circles about an empty glass box on a stem, storeys of other
     offices looking in. Its desks and lamp rings stay out of refinement (`mesh.withoutRefinement`).
+  - **Stairwell void** (`officeWell.ts`): the well goes down through floor after floor of the same office behind glass, and up
+    through three more, each with the same desk in the same place. On one the lights are off and the chair is turned round.
   - **Planetarium** (`schoolPlanetarium.ts`): a projected night in a dome that opens in an ordinary ceiling, a black
     town cut out round its foot, tablet chairs in rings about the projector.
   - **Sauna in the round** (`saunaRound.ts`): four quarters of steps (`addRoundTier` in `elements/rotunda.ts`)
@@ -1375,7 +1377,7 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** and the megastructure **void crossing**;
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
-  - the sewers' **overflow cascade** and the caves' **sinkhole**;
+  - the sewers' **drop shaft** and the caves' **sinkhole**;
   - the catacombs' **well of bones** and hell's **descent**. The sinkhole and the descent are `buildSinkhole`: a hole of
     so many corners, broken so far in, with a ledge down it (`construction/elements/windingShaft.ts`);
   - hell on earth's **slide into hell**, which falls only into hell.
