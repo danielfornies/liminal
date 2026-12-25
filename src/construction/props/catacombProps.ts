@@ -165,7 +165,7 @@ export const addBoneStack = (
             drawSkull(
                 mesh,
                 [random.range(-half + 0.12, half - 0.12), height, random.range(0.12, depth - 0.1)],
-                random.range(-0.6, 0.6) + Math.PI,
+                random.range(-0.6, 0.6),
                 random.range(0.9, 1.05),
                 random.range(-0.4, 0.1),
             );
@@ -187,7 +187,7 @@ export const addSkullShelf = (context: ChunkContext, placement: PropPlacement, l
             drawSkull(
                 mesh,
                 [-half + 0.12 + ((skull + 0.5) / count) * (length - 0.24), height, 0.13],
-                Math.PI + random.range(-0.3, 0.3),
+                random.range(-0.3, 0.3),
                 0.95 + random.range(0, 0.1),
             );
         }
@@ -498,7 +498,7 @@ export const addLoculiBank = (
             if (!random.chance(0.6)) continue;
 
             const at = random.range(-half + 0.35, half - 0.35);
-            drawSkull(mesh, [at, floor, 0.045], random.range(-0.5, 0.5) + Math.PI, 0.9, random.range(-0.3, 0));
+            drawSkull(mesh, [at, floor, 0.045], random.range(-0.5, 0.5), 0.9, random.range(-0.3, 0));
             drawLongBone(mesh, [at - 0.5, floor + 0.015, 0.035], [at - 0.15, floor + 0.015, 0.05]);
         }
         const top = 0.2 + options.tiers * (loculusTier + lip);
