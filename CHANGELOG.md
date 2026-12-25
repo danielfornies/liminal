@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, in the caves
+
+Some of the lamps in the caves have been taken away. You will find you can see better.
+
+- There is a cave with stars in it. They are not stars. They will show you the way out, or a way.
+- The crystals have been asked to do their own lighting. They have made an effort.
+- Somebody has rowed out on the lake with a lantern and not come back for the boat.
+- A fire is burning in front of the old paintings. The stones round it are warm.
+- One cave used to be open to visitors. The pink light is still on. There is nobody at the desk.
+- There is light at the bottom of the crack in the floor. It was not there before, and it is breathing.
+
 ## 25 December 2026, very late
 
 You are nearly home. It is the door at the end of the hall.

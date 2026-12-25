@@ -247,6 +247,7 @@ export const moodConfig = {
             'hallCarousel',
             'rooftopSea',
             'crystalGrotto',
+            'glowWormGrotto',
             'sunChapel',
             'piercedRoof',
             'clubLaserHall',

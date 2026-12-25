@@ -12,8 +12,8 @@ import { addBoulder } from '../../construction/props/rockProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { courtPoints, cutSlot, frontCourt, openCourt, pointsOf, strataOf, sunInto } from './canyon';
-import { layTrails, type Trail } from './recipes';
+import { courtPoints, cutSlot, frontCourt, openCourt, strataOf, sunInto } from './canyon';
+import { layTrails, pointsOf, type Trail } from './recipes';
 
 /**
  * The places where the canyon is something other than a crack: a river that fills it from wall to wall, a tower of rock the way

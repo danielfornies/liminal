@@ -218,21 +218,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
-  canyon. Every cave keeps a lamp bolted to the rock a few metres in from each mouth, so the ways on show
-  as lights, and scree lies at the foot of its walls (`lightTheWay`). Most chambers have a floodlight
-  aimed at the rock, on a tripod or bolted high on a wall, so a lit patch shows how far the chamber goes.
-  These lamps were strung on a line of their own, so a wing whose power is failing takes fewer of them.
+  canyon. **Each cave is lit by one thing of its own**, and everything else in it is left dark. Most keep a lamp bolted to the
+  rock a few metres in from each mouth, so the ways on show as lights (`lightTheWay`), strung on a line of their own, so a
+  wing whose power is failing takes fewer of them; where that would spoil the dark, moss or worms mark the mouths instead.
+  What a cave is lit by claims its floor before the rock is carved (`nookBy`), and the rock opens round it.
   Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
-  - a cavern of stalagmites, stalactites and a black pool;
+  - a cavern of stalagmites and stalactites, lit over a whole stretch by a fire before painted walls, by moss, or by a pool with a
+    light under its water;
+  - a glow-worm grotto (`glowWorms.ts`): nothing in it but a night sky of small blue lights on the roof, running out along
+    every passage;
+  - a crystal grotto, its crystals all of one kind in a stretch, one great cluster and small ones along the walls;
+  - a bat roost round one blade of day from a crack in its crown;
+  - flowstone terraces that were a show cave once, their coloured floodlights still on (`showGlass`);
   - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead. Its passages have a
     `core` the rock never bulges into (`CaveSpace` in `caveHollow.ts`), so it is never too tight to pass;
-  - a chasm crossed by a plank bridge;
+  - a chasm crossed by a plank bridge, a pale light coming up it from far below;
   - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
   - a roof pierced by chimneys, each letting down a shaft of day;
   - a mine gallery shored with timber, its carts left in bays cut into the rock;
-  - a lake under a roof that comes down close to the water;
+  - a lake under a low roof, one lantern out on it, in the bow of an empty boat or on a stepping stone;
   - an ice cave, blue as the inside of a glacier, a frozen lake for its floor;
-  - a sinkhole whose stair winds down to the level below;
+  - a sinkhole whose stair winds down to the level below, lighting its dome from under the floor;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
   street grid), the fronts of the blocks either side of every street:
