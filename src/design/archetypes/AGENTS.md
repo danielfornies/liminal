@@ -287,8 +287,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   zone, its odds of lit bulbs, its kind of light, its stripes, its rink deck and whether its iron has rusted.
   Every fair is laid out as a theme park gone to seed (`fairPark.ts`):
   - Paved promenades wind from every opening to a hub, kerbed, branching now and then into a dead-end spur
-    with a bench. Round and oval beds of seeded stalks, hedges, a few trees, a pond with a footbridge and a
-    terrace a step or two up take the ground between.
+    with a bench. The beds between them are all of one shape and one planting in a room, and a kerb never runs
+    over other paving. Only the lakeside has a pond.
+  - **One hand painted a fair.** Every ride, stall, booth and pole of a wing wears the same two paints
+    (`fairPaint`), and what a stall gives away is in them too.
+  - Lamps go round things in order: one ring of poles and bulbs round a ride (`festoonRing`), benches in a ring
+    facing it, a ticket booth at one corner (`boothAtCorner`). A ring burns as one lamp, for the frame's sake.
+  - A lane of stalls runs straight through its room (`layStallLane`), each side of it one trade from end to end
+    (`stallRows`). Every second stall is lit. Nothing is strewn about, neither on the ground nor on the counters.
   - Rides stand set back behind low railings, a gate where a path meets each, on a paved round or a kerbed
     forecourt. The big wheel has a zigzag queue of rails before its gate.
   - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,

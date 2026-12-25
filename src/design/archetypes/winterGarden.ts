@@ -14,7 +14,7 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { dodgems, type FairStyle, festoonPole, lightsOf, litter, stringFestoons } from './fair';
+import { dodgems, type FairStyle, fairPaint, festoonPole, lightsOf, stringFestoons } from './fair';
 import { lilyHouse } from './lilyHouse';
 import { nestedHouses } from './nestedHouses';
 import { openCage } from './openCage';
@@ -150,7 +150,7 @@ const palmHouse: Archetype = {
                 { position: horse, turns: randomTurns(random), decay: randomPropDecay(random, 7) },
                 { coat: 'fairCream', saddle: 'velvet' },
             );
-        const paint = random.pick(fairStripes)[0];
+        const paint = fairPaint(context, fairStripes)[0];
         const poles: (Vec3 | undefined)[] = [];
         for (const [px, pz] of [
             [1.4, 1.6],
@@ -160,7 +160,6 @@ const palmHouse: Archetype = {
         ])
             poles.push(festoonPole(context, [x(px), pz], 3.4, paint));
         stringFestoons(context, gardenFair, poles);
-        litter(context, random.integer(1, 3));
     },
 };
 
@@ -176,7 +175,7 @@ const domeCarousel: Archetype = {
         const radius = random.range(3.5, 4);
         context.placement.reserve(rectAround(centre, radius + 0.9));
         addCarousel(context, centre, radius, {
-            stripe: random.pick(fairStripes),
+            stripe: fairPaint(context, fairStripes),
             lights: lightsOf(context, gardenFair),
         });
         // The dome's ribs, from eight iron columns up to the lantern.
@@ -215,7 +214,6 @@ const domeCarousel: Archetype = {
             [1.6, size / 2],
         ])
             if (random.chance(0.6)) benchFacing(context, [px + random.range(-1.5, 1.5), pz], centre);
-        litter(context, random.integer(1, 3));
     },
 };
 
@@ -304,7 +302,6 @@ const pennyArcade: Archetype = {
         ])
             poles.push(festoonPole(context, [x, z], 3.2, paints[0]));
         stringFestoons(context, gardenFair, poles);
-        litter(context, random.integer(1, 3));
     },
 };
 

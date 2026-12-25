@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 25 December 2026, 03:35
+
+Somebody has put the fairs in order.
+
+- The stalls stand in two long rows now, every one the same as the next, right to the end. All the prizes are the same prize.
+- Four tents, all alike, and all facing the same pole.
+- Eight horses stand in a ring in the grass. Seven of them are perfect.
+- Every ride has its circle of lamps, and a circle of benches turned to watch it. Nobody has left anything on them.
+- A stretch of the fair is painted in two colours, and only two.
+
 ## 25 December 2026, 03:10
 
 The dead look back.
