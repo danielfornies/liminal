@@ -253,6 +253,9 @@ const alikeOdds = (
 /** How many chunks off the floors around a room may still change what the rules make of it. */
 const planReach = 4;
 
+/** How many rooms a chunk lies from the bedroom, walking square to the grid. */
+const stepsFromBedroom = ({ x, z }: ChunkCoordinates): number => Math.abs(x) + Math.abs(z);
+
 /** The hallways of a world: the rooms they run through and where they cross each edge, by key. */
 type LaidHallways = {
     rooms: Map<string, { hallway: Hallway; step: number }>;
@@ -663,6 +666,7 @@ export class WorldLayout {
             const crossing = this.crossing(coordinates, neighbor);
             const isAloft = [coordinates, neighbor].some((chunk) => isSkyway(this.zoneOf(chunk)));
             const lane = this.laned && isAloft ? skyCrossing(this.seed, coordinates, neighbor) : undefined;
+            const opensInto = this.save.opensInto?.[key];
             return {
                 key,
                 shape: this.edge(key),
@@ -670,16 +674,57 @@ export class WorldLayout {
                 rise: this.elevation(neighbor) - elevation,
                 level: crossing ? crossing.level - elevation : 0,
                 ...(lane ? { crossing: lane } : {}),
+                ...(opensInto === undefined ? {} : { opensInto }),
             };
         });
     }
 
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
+        const isNew = !this.isBuilt(coordinates);
         this.commit(coordinates);
         this.keepWayIn(coordinates);
         const onward = this.onwardFrom(coordinates);
+        if (isNew) this.settleDoors(coordinates, onward);
         return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /** How far along the walk a chunk lies, a dead end's rooms each further than the last from its door; undefined off it. */
+    private walkedTo(coordinates: ChunkCoordinates): number | undefined {
+        const plan = this.journey;
+        const place = plan && placeOf(plan, coordinates);
+        if (!place) return undefined;
+        // A dead end lies all at one point along the walk, its rooms listed from its door inwards.
+        if (place.deadEnd === undefined) return place.along;
+
+        const inwards = plan.deadEnds[place.deadEnd].chunks.findIndex(
+            (chunk) => chunkKey(chunk) === chunkKey(coordinates),
+        );
+        return place.along + (inwards + 1) / 1000;
+    }
+
+    /**
+     * Settles which way each door of a room built for the first time opens: with the walk, by the way on to the
+     * exit if it leaves through it, or else into the room further along. A door someone may have seen from a room
+     * already built beyond it stays as it hangs.
+     */
+    private settleDoors(coordinates: ChunkCoordinates, onward: Side | undefined): void {
+        const settled = (this.save.opensInto ??= {});
+        for (const side of sides) {
+            const key = edgeKey(coordinates, side);
+            const neighbor = neighborOf(coordinates, side);
+            if (key in settled || this.edge(key).kind !== 'door' || this.isBuilt(neighbor)) continue;
+
+            const [here, beyond] = [this.walkedTo(coordinates), this.walkedTo(neighbor)];
+            const isFurther =
+                here === undefined || beyond === undefined
+                    ? stepsFromBedroom(neighbor) > stepsFromBedroom(coordinates)
+                    : beyond > here;
+            const [first] = chunksOfEdge(key);
+            const isFirst = chunkKey(first) === chunkKey(coordinates);
+            settled[key] = (side === onward || isFurther) === isFirst ? 1 : 0;
+            this.dirty = true;
+        }
     }
 
     /**
@@ -690,17 +735,9 @@ export class WorldLayout {
         const record = this.save.chunks[chunkKey(coordinates)];
         if (!record?.turned || record.wayIn) return;
 
-        const plan = this.journey;
         const walked = (side: Side): number => {
             const neighbor = neighborOf(coordinates, side);
-            const place = plan && placeOf(plan, neighbor);
-            if (!place) return Math.abs(neighbor.x) + Math.abs(neighbor.z);
-            // A dead end lies all at one point along the walk, its rooms listed from its door inwards.
-            if (place.deadEnd === undefined) return place.along;
-            const inwards = plan.deadEnds[place.deadEnd].chunks.findIndex(
-                (chunk) => chunkKey(chunk) === chunkKey(neighbor),
-            );
-            return place.along + (inwards + 1) / 1000;
+            return this.walkedTo(neighbor) ?? stepsFromBedroom(neighbor);
         };
         const [wayIn] = sides
             .filter((side) => this.edge(edgeKey(coordinates, side)).kind !== 'wall')
@@ -1225,6 +1262,7 @@ export class WorldLayout {
         const before = surroundings();
         save.chunks = {};
         save.edges = {};
+        delete save.opensInto;
         delete save.edits;
         this.forgetGround();
         if (surroundings() !== before) delete save.player;
@@ -1238,7 +1276,10 @@ export class WorldLayout {
         const chunk = chunkKey(coordinates);
         const edges = sides.map((side) => edgeKey(coordinates, side));
         delete this.save.chunks[chunk];
-        for (const key of edges) delete this.save.edges[key];
+        for (const key of edges) {
+            delete this.save.edges[key];
+            delete this.save.opensInto?.[key];
+        }
         const { edits } = this.save;
         if (edits) {
             edits.chunks = edits.chunks.filter((key) => key !== chunk);

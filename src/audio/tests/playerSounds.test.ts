@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { playerRecordings, takeRanges } from '../playerSounds';
+import { playerRecordings } from '../playerSounds';
+import { takeRanges } from '../recordedTakes';
 
 /** The sets in `public/sounds/player/`, by file name. */
 const setFiles = Object.keys(import.meta.glob('../../../public/sounds/player/*.m4a')).map((path) =>

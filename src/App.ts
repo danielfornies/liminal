@@ -125,7 +125,7 @@ import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
 import { chunkAt, chunkKey, edgeKey, neighborOf } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
@@ -2011,9 +2011,9 @@ export class App {
     }
 
     /** Plays a door's sound from where it stands relative to the player. */
-    private hearDoor({ door, kind }: DoorEvent): void {
-        this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
-        if (kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+    private hearDoor({ door, ...deed }: DoorEvent): void {
+        this.audio.door(door, deed, this.placeSound(door.center));
+        if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
     }
 
     /**
@@ -2745,7 +2745,7 @@ export class App {
         const locked = this.layout.save.locked ?? [];
         if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
             this.doors.lock(door.key);
-        return { distance, seconds: doorSeconds(door) };
+        return { distance, seconds: shuttingSeconds(door) };
     }
 
     /**

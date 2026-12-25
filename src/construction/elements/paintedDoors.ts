@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { swingToward } from '../../shared/doorMath';
 import { inverseSmoothFraction } from '../../shared/math';
-import type { Door, DoorHandle, DoorMotion, DoorStyle } from '../../types/doors';
+import type { Door, DoorHandle, DoorMotion } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -40,8 +40,7 @@ export const doorwayOnWall = (side: Side, [start, end]: Vec2, [bottom, top]: Vec
 });
 
 /** What a painted door is made of, how it gives when it is tried, and the handle on it, if a hand can work one. */
-export type PaintedDoorLook = {
-    style: DoorStyle;
+export type PaintedDoorLook = Pick<Door, 'style' | 'manner'> & {
     /** A leaf on hinges jolts at its free edge, one that slides shudders sideways and a shutter is heaved up. */
     motion?: DoorMotion;
     handle?: { at: Vec3; turn: number; draw: () => void };
@@ -55,7 +54,7 @@ export type PaintedDoorLook = {
 export const addPaintedDoor = (
     context: ChunkContext,
     doorway: PaintedDoorway,
-    { style, motion = 'swing', handle }: PaintedDoorLook,
+    { handle, motion = 'swing', ...look }: PaintedDoorLook,
     draw: () => void,
 ): void => {
     const { mesh } = context;
@@ -66,7 +65,7 @@ export const addPaintedDoor = (
     }
     const parts = mesh.lift(draw);
     const { toLeaf, door: hung } = doorIn(context, doorway, 'painted');
-    const door: Door = { ...hung, style, motion, sealed: true, painted: true };
+    const door: Door = { ...hung, ...look, motion, sealed: true, painted: true };
     if (!handle) {
         context.addPaintedDoor(door, { parts, toLeaf });
         return;
@@ -80,7 +79,7 @@ export const addPaintedDoor = (
 };
 
 /** How a prop's own door hangs: how far open it was left, in radians, and how far it goes, if further than that. */
-export type PropDoorLook = { style: DoorStyle; stands: number; widest?: number };
+export type PropDoorLook = Pick<Door, 'style' | 'manner'> & { stands: number; widest?: number };
 
 /**
  * A door that is part of a prop, as a stall's, a hut's or a gate's is, which opens and shuts like any other: `draw` draws
@@ -89,7 +88,7 @@ export type PropDoorLook = { style: DoorStyle; stands: number; widest?: number }
 export const addPropDoor = (
     context: ChunkContext,
     doorway: PaintedDoorway,
-    { style, stands, widest = Math.max(stands, 1.45) }: PropDoorLook,
+    { stands, widest = Math.max(stands, 1.45), ...look }: PropDoorLook,
     draw: () => void,
 ): void => {
     const { mesh } = context;
@@ -105,7 +104,7 @@ export const addPropDoor = (
     const { toLeaf, door } = doorIn(context, doorway, 'prop');
     door.leaves[0].maxAngle = widest;
     context.addPaintedDoor(
-        { ...door, style, motion: 'swing', initial: inverseSmoothFraction(stands / widest), ofProp: true },
+        { ...door, ...look, motion: 'swing', initial: inverseSmoothFraction(stands / widest), ofProp: true },
         { parts, toLeaf },
     );
 };

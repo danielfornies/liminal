@@ -1,4 +1,4 @@
-import type { Door, DoorLeaf } from '../types/doors';
+import type { Door, DoorLeaf, DoorManner } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { smoothFraction } from './math';
 
@@ -30,6 +30,9 @@ export const leafSegment = (leaf: DoorLeaf, thickness: number, angle: number): [
     const base: Vec2 = [leaf.hinge[0] - dz * offset, leaf.hinge[1] + dx * offset];
     return [base, [base[0] + dx * leaf.width, base[1] + dz * leaf.width]];
 };
+
+/** How a door moves and sounds. */
+export const mannerOf = ({ manner, style }: Door): DoorManner => manner ?? style;
 
 /** A smooth start and stop: how far through its swing a leaf is, `openness` of the way from shut to open. */
 export const easeSwing = (openness: number): number => smoothFraction(openness);
