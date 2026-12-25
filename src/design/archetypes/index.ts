@@ -132,6 +132,7 @@ import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { seaBedArchetypes } from './seaBed';
 import { seaDeepArchetypes } from './seaDeep';
+import { seafrontArchetypes } from './seafrontRooms';
 import { seaRoomArchetypes } from './seaRooms';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
@@ -181,7 +182,8 @@ const raiseWoods = (context: ChunkContext, { relief = 1 }: Archetype): Crags | u
  * leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
  * nature grow into it (see {@link overgrowRoom}). A turned hall gets its crowd in place of everything from the
- * dais on (see {@link standTurnedCrowd}).
+ * dais on (see {@link standTurnedCrowd}). A room with its front on the sea gets only what was left on its furniture, so
+ * nothing stands between it and the view.
  */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
@@ -201,6 +203,10 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     // A turned hall holds its figures and nothing the dream adds to a room besides.
                     if (context.info.record.turned) {
                         standTurnedCrowd(context);
+                        return;
+                    }
+                    if (archetype.seafront) {
+                        context.underLining(() => leaveThingsBehind(context));
                         return;
                     }
                     context.underLining(() => {
@@ -362,6 +368,7 @@ export const archetypes = dressed({
     ...seaBedArchetypes,
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
+    ...seafrontArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
@@ -445,6 +452,10 @@ export const descenderWeights = (zone: ZoneId): ({ id: ArchetypeId } & Descender
         const { descender } = archetypes[id];
         return descender ? [{ id, ...descender }] : [];
     });
+
+/** The rooms of `zone` with their front on the sea, for where it meets a beach. */
+export const seafrontRooms = (zone: ZoneId): ArchetypeId[] =>
+    ownArchetypes(zone).filter((id) => archetypes[id].seafront === true);
 
 /** The odds of a hall climbed by one wide flight, in the places built on a grand scale. */
 const grandFlight = { grandFlight: 1.6 };

@@ -1,9 +1,10 @@
 import { valueNoise } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
-import type { ChunkCoordinates, Side } from '../../types/world';
-import { edgeKey } from '../../world/chunkKeys';
+import { type ChunkCoordinates, type Side, sides } from '../../types/world';
+import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { archetypes } from '../archetypes';
 import { bayConfig, hasWave, layBays, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
@@ -209,5 +210,63 @@ describe('the coast', () => {
             expect(Math.hypot(x / size - from.x, z / size - from.z)).toBeGreaterThan(7);
             expect(Math.hypot(...shore.outward)).toBeGreaterThan(0.5);
         }
+    });
+});
+
+/** The rooms of a world's walk that have their front on the sea, each with the side it is on. */
+const frontsAlong = (layout: WorldLayout): { chunk: ChunkCoordinates; side: Side }[] =>
+    [...(layout.journey?.places.keys() ?? [])].flatMap((key) => {
+        const [x, z] = key.split(',').map(Number);
+        const chunk = { x, z };
+        const seaward = sides.filter((side) => layout.isSea(neighborOf(chunk, side)));
+        if (!seaward.length || !archetypes[layout.chunk(chunk).archetype].seafront) return [];
+
+        const side = seaward.find((each) => layout.edgesOf(chunk)[each].shape.kind === 'open');
+        return side ? [{ chunk, side }] : [];
+    });
+
+describe('rooms with their front on the sea', () => {
+    const walks = [7, 11, 23, 42].map((seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        return { seed, layout, fronts: frontsAlong(layout) };
+    });
+
+    test('stand along most walks, one to a stretch of the shore', () => {
+        expect(walks.filter(({ fronts }) => fronts.length > 0).length).toBeGreaterThan(walks.length / 2);
+        for (const { fronts } of walks) {
+            for (const [index, { chunk }] of fronts.entries())
+                for (const { chunk: other } of fronts.slice(index + 1))
+                    expect(Math.abs(chunk.x - other.x) + Math.abs(chunk.z - other.z)).toBeGreaterThan(3);
+        }
+    });
+
+    test('belong to the place they stand in, and meet the beach on the level', () => {
+        for (const { layout, fronts } of walks)
+            for (const { chunk, side } of fronts) {
+                const { archetype, zone } = layout.chunk(chunk);
+                expect(archetypes[archetype].zone).toBe(zone);
+                expect(layout.edgesOf(chunk)[side].level).toBe(0);
+            }
+    });
+
+    test('stand nowhere else', () => {
+        for (const { layout, fronts } of walks) {
+            const laid = [...(layout.journey?.places.keys() ?? [])].filter((key) => {
+                const [x, z] = key.split(',').map(Number);
+                return archetypes[layout.chunk({ x, z }).archetype].seafront;
+            });
+            expect(laid.sort()).toEqual(fronts.map(({ chunk }) => chunkKey(chunk)).sort());
+        }
+    });
+
+    test('leave an edge that a walk already holds as it is', () => {
+        for (const { seed, fronts } of walks)
+            for (const { chunk, side } of fronts) {
+                const save = emptySave();
+                save.edges[edgeKey(chunk, side)] = { kind: 'wall' };
+                const layout = new WorldLayout(seed, save);
+                expect(layout.edgesOf(chunk)[side].shape.kind, chunkKey(chunk)).toBe('wall');
+                expect(archetypes[layout.chunk(chunk).archetype].seafront).toBeUndefined();
+            }
     });
 });

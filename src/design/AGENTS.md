@@ -285,6 +285,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
   `shores.ts`): dunes by the desert, a wood by the forest, concrete by the megastructure. Each finish in
   `zones/sea.ts` carries the light of the place it borders, over a colour of water.
+- **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
+  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
+  a walk (`WorldLayout.seafrontRoom`):
+  - It stands only on the band, where it meets the beach on the level and no doorway stands above its floor, since a stair
+    would come between it and its view.
+  - No two lie within `shoreConfig.frontsApart` of one another, and one takes the place only of a room that climbs and
+    descends as it does.
+  - Its edge to the beach is `open`, so the light, the weather and the hour of the coast come in. The room raises its own
+    front up to its ceiling (`frontCeilingOf` in `construction/walls.ts`), and the shore builds the rest of the house over
+    it, dressed like its neighbours, so nothing further inland shows above the glass.
+  - A walk that already holds that edge as a wall or a door keeps it, and the room it had.
 - **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
   waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched.
 - **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
@@ -319,7 +330,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **What lies on the bed** is strewn by `archetypes/seaThings.ts`, by depth and by shore. Near things are stone,
   bronze and rust, and keep still. What moves is far off, and turns away (`rendering/sea/DeepShapes.ts`).
 
-`?zone=sea` lays a plain coast to the south, with another shore every five chunks east.
+`?zone=sea` lays a plain coast to the south, with another shore every five chunks east. `?archetype=` with a room that has
+its front on the sea lays a row of them along such a coast, their glass to the south.
 
 ## The hours
 

@@ -40,6 +40,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
+| `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
@@ -680,6 +681,27 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - A room of `seaRooms.ts` has nothing in it but its own, and no oddity comes to the sea (`keptEmpty` in `oddities.ts`).
   - Wrecks are the ribs of wooden ships (`addShipRibs`) or the bow of an iron one, plates gone from her sides
     (`addIronWreck`). Statues are cut in drowned stone or cast in bronze the sea has had for a century.
+
+## Rooms with their front on the sea
+
+Fifteen kinds of place under a roof have a room that looks out on the beach they meet (`seafrontRooms.ts`; where they are
+laid is in `design/AGENTS.md` § The sea). The others, such as caves, sewers, crypts and the works, only have doorways onto it. **Each does one thing, facing the water**, and nothing else comes in: no art, no
+oddity, nothing from a neighbour, only what was left on its desks and tables.
+
+- the hotel's ballroom, its gilt chairs in rows before the long windows, one of them turned to watch whoever comes in;
+- the palace's throne, a red carpet running from its foot out to the beach;
+- the office's boardroom, every chair on the one side of its table; the school's classroom, its desks turned from the board;
+- the gallery's white room, whose only work is the sea in a gilt frame, with a rope and a bench before it;
+- the car park's deck, open to the wind, its cars nosed up to the wall; the store's beds, made up and priced for the view;
+- the brutalist hall, shut but for one slot at the height of the eye; the megastructure's, one armchair and a lamp before
+  glass 26 m high; the amber hall's bare piers, with nothing in it at all;
+- the arcade's cabinets, turned round to play to the window; the club's crowd, stopped and looking out;
+- the cathedral's pews, facing clear glass where an altar would be; the baths' row of empty loungers;
+- the white rooms' pool, run to the foot of the glass so that its water seems to go on into the sea's.
+
+A new one is a call to `seafrontRoom` (`seafrontKit.ts`): a `SeafrontStyle` for its wall, bays, glazing and door, and a
+`furnish` that sets out its one thing. In its frame `along` grows towards the water, `facingAlong(1)` turns a thing to face
+it, and `setOutRows` lays rows of one thing. The floor before the way out is already kept clear.
 
 ## Rooms between two places
 

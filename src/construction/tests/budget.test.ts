@@ -8,7 +8,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { buildShell } from '../shell';
-import { roomsUnderTest } from './roomsUnderTest';
+import { roomsUnderTest, testedAt } from './roomsUnderTest';
 
 /**
  * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. Drawn at the
@@ -30,7 +30,7 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id, overgrowth });
         return Array.from({ length: chunksPerSeed }, (_, index) => {
-            const context = new ChunkContext(layout.commitInfo({ x: 2 + index * 2, z: 3 }), detail);
+            const context = new ChunkContext(layout.commitInfo(testedAt(id, { x: 2 + index * 2, z: 3 })), detail);
             archetypes[id].build(context);
             addOddities(context, { always: true });
             workWalls(context);

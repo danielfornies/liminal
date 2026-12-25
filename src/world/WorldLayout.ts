@@ -7,12 +7,13 @@ import {
     descenderWeights,
     isArchetypeId,
     plausibleOdds,
+    seafrontRooms,
     stairSeatOf,
     wondrousOdds,
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
-import { type Coast, layCoast, middleOf, previewCoast } from '../design/coast';
+import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
 import { curatedWorld } from '../design/curated';
@@ -207,7 +208,12 @@ const shoreConfig = {
         outdoor: { open: 0.7, wide: 0.15, wall: 0.15 },
     },
     ownRooms: 3,
+    /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
+    frontsApart: 3,
 } as const;
+
+/** The chunks near enough to a room with its front on the sea that none of them has one too. */
+const frontsBeside = offsetsWithin(1, shoreConfig.frontsApart);
 
 /** The chunks a built chunk decides with it: itself, then every chunk within two rooms of it. */
 const decidedAround = offsetsWithin(0, 2);
@@ -872,6 +878,7 @@ export class WorldLayout {
     zoneOf(coordinates: ChunkCoordinates): ZoneId {
         const saved = this.save.chunks[chunkKey(coordinates)];
         if (saved) return saved.zone;
+        if (this.previewsSeafront && this.isSea(coordinates)) return 'sea';
         if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
         if (this.overrides.zone) return this.overrides.zone;
 
@@ -1227,10 +1234,61 @@ export class WorldLayout {
             if (archetype && archetypes[archetype].zone === 'sea') {
                 const [from, to] = archetypes[archetype].offshore?.[this.seaProfile] ?? [0, 0];
                 this.laidCoast = previewCoast((from + to) / 2);
-            } else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
+            } else if (this.previewsSeafront) this.laidCoast = previewSeafront();
+            else if (!archetype && zone === 'sea') this.laidCoast = previewCoast();
             else this.laidCoast = journey?.bays ? layCoast(this.seed, journey, journey.bays) : null;
         }
         return this.laidCoast ?? undefined;
+    }
+
+    /** Whether this world previews a room with its front on the sea: the rooms run up to a coast to the south. */
+    private get previewsSeafront(): boolean {
+        const { archetype } = this.overrides;
+        return archetype !== undefined && archetypes[archetype].seafront === true;
+    }
+
+    /**
+     * The side a room could front the sea by: the furthest out of those it meets the beach by on the level, where its
+     * zone has such rooms and it lies on the band. The plan alone decides it, never the room that comes to stand there.
+     */
+    private seafrontSide(chunk: ChunkCoordinates): Side | undefined {
+        const { coast } = this;
+        if (!coast || this.isSea(chunk)) return undefined;
+
+        const facing = sides.filter((side) => this.isSea(neighborOf(chunk, side)));
+        if (!facing.length || !seafrontRooms(this.zoneOf(chunk)).length) return undefined;
+        if (!this.previewsSeafront && (!this.onBand(chunk) || this.isLanding(chunk))) return undefined;
+        // A stair up to a raised doorway would stand between the room and its view.
+        if (this.liesBelowNeighbor(chunk, this.elevation(chunk))) return undefined;
+
+        const outTo = (side: Side) => coast.offshoreAt(middleOf(neighborOf(chunk, side)));
+        return facing
+            .filter((side) => this.crossing(chunk, neighborOf(chunk, side)))
+            .sort((one, other) => outTo(other) - outTo(one))[0];
+    }
+
+    /**
+     * The room with its front on the sea that stands here in place of `ruled`: one to a stretch of the shore, and only
+     * one that climbs and descends as `ruled` does, so every way through stays as the journey planned it.
+     */
+    private seafrontRoom(chunk: ChunkCoordinates, zone: ZoneId, ruled: ArchetypeId): ArchetypeId | undefined {
+        const side = this.seafrontSide(chunk);
+        if (!side) return undefined;
+        // A walk begun before there were such rooms may already hold the edge, as something else.
+        const kept = this.save.edges[edgeKey(chunk, side)];
+        if (kept && kept.kind !== 'open') return undefined;
+
+        const rank = ({ x, z }: ChunkCoordinates) => hashUnit(this.seed, x, z, 'seafront');
+        const own = rank(chunk);
+        const outranked = frontsBeside.some(([dx, dz]) => {
+            const other = { x: chunk.x + dx, z: chunk.z + dz };
+            return rank(other) > own && this.seafrontSide(other) !== undefined;
+        });
+        if (outranked) return undefined;
+
+        const alike = alikeOdds(zone, Object.fromEntries(seafrontRooms(zone).map((id) => [id, 1])), ruled);
+        const random = new SeededRandom(hash(this.seed, chunk.x, chunk.z, 'seafront room'));
+        return Object.keys(alike).length ? random.weighted(alike) : undefined;
     }
 
     /** Which sea this world has, by how its bed goes down. */
@@ -1432,10 +1490,11 @@ export class WorldLayout {
 
     /**
      * The level of the sea in the bay a chunk lies by: as saved, or where it meets the most of the floors along the
-     * band there, a little below them. A preview's lies at 0.
+     * band there, a little below them. A preview's lies at 0, or under the floors of a room with its front on the sea.
      */
     private seaLevelBy(chunk: ChunkCoordinates): number {
         const { coast, journey } = this;
+        if (this.previewsSeafront) return -coastConfig.backshore;
         if (!coast || !journey?.bays) return 0;
 
         const bay = coast.bayOf(chunk);
@@ -1510,8 +1569,12 @@ export class WorldLayout {
 
         const ashore = seaA ? b : a;
         const zone = this.zoneOf(ashore);
-        if (!this.onBand(ashore) || isSkyway(zone) || !this.crossing(a, b)) return { kind: 'wall' };
+        const onBand = this.previewsSeafront || this.onBand(ashore);
+        if (!onBand || isSkyway(zone) || !this.crossing(a, b)) return { kind: 'wall' };
         if (isLand(zone)) return { kind: 'open' };
+        // The room raises its own front there, all glass, with a door in it.
+        const front = archetypes[this.chunk(ashore).archetype].seafront && this.seafrontSide(ashore);
+        if (front && edgeKey(ashore, front) === key) return { kind: 'open' };
 
         const random = new SeededRandom(hash(this.seed, key, 'shore'));
         return this.shapeEdge(random.weighted(shoreConfig.edges[zones[zone].enclosure]), random);
@@ -1522,7 +1585,8 @@ export class WorldLayout {
         const inland = this.coast?.inlandOf(coordinates);
         if (inland) return finishOfShore(shoreOf[this.zoneOf(inland)]);
 
-        const asked = this.overrides.archetype && archetypes[this.overrides.archetype].shores?.[0];
+        const previewed = this.overrides.archetype && archetypes[this.overrides.archetype];
+        const asked = previewed && (previewed.seafront ? shoreOf[previewed.zone] : previewed.shores?.[0]);
         if (asked) return finishOfShore(asked);
         const { length } = shoreStyles;
         return this.overrides.zone ? ((Math.floor((coordinates.x + 2) / 5) % length) + length) % length : 0;
@@ -2026,8 +2090,9 @@ export class WorldLayout {
     private ruledChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const { overrides } = this;
         if (overrides.archetype) {
-            const zone = archetypes[overrides.archetype].zone;
+            const zone = this.zoneOf(coordinates);
             const elevation = this.proceduralElevation(coordinates, zone);
+            if (zone === 'sea' && this.previewsSeafront) return this.seaChunk(coordinates, elevation);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
             const finish = zone === 'sea' ? this.shoreFinish(coordinates) : finishOf(this.seed, coordinates, zone);
             return this.turnedRoom(coordinates, false, {
@@ -2064,10 +2129,12 @@ export class WorldLayout {
         const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
         const dreamt = !(overrides.zone || overrides.mood || planned);
+        const front = dreamt && !deadEnd ? this.seafrontRoom(coordinates, zone, ruled) : undefined;
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const suitedOdds = dreamt && !deadEnd ? this.bordersOdds(coordinates, zone, roomOdds) : roomOdds;
         const met = suitedOdds === roomOdds ? ruled : this.metRoom(coordinates, zone, suitedOdds, ruled, ruledWing);
         const archetype =
+            front ||
             (dreamt && this.firstRoom(coordinates, zone, elevation)) ||
             (dreamt ? this.dreamtRoom(coordinates, zone, suitedOdds, met, wing) : ruled);
         const record: ChunkRecord = {
@@ -2081,6 +2148,8 @@ export class WorldLayout {
             ...(dreamt && !this.plan ? { mingles: true as const } : {}),
             ...this.dreamtTurns(coordinates, dreamt),
         };
+        if (front) return record;
+
         return this.turnedRoom(coordinates, dreamt, this.fearReturned(coordinates, dreamt, record, roomOdds));
     }
 

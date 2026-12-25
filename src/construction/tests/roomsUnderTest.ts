@@ -5,6 +5,7 @@
  */
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { typedKeys } from '../../shared/objects';
+import type { ChunkCoordinates } from '../../types/world';
 
 const recipeFiles = import.meta.glob<Record<string, unknown>>('../../design/archetypes/*.ts', { eager: true });
 
@@ -26,3 +27,10 @@ export const roomsUnderTest: ArchetypeId[] = named
           .filter(([path]) => named.some((file) => path.endsWith(`/${file}`)))
           .flatMap(([, exports]) => definedIn(exports))
     : typedKeys(archetypes);
+
+/**
+ * Where a room of `id` is built to be tested, in place of `at` in its preview: a room with its front on the sea only has
+ * one in the row along the coast.
+ */
+export const testedAt = (id: ArchetypeId, at: ChunkCoordinates): ChunkCoordinates =>
+    archetypes[id].seafront ? { x: at.x + at.z * 40, z: 0 } : at;

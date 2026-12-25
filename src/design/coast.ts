@@ -143,3 +143,11 @@ export const previewCoast = (out?: number): Coast => ({
     isSea: () => true,
     inlandOf: () => undefined,
 });
+
+/** The coast a preview of a room with its front on the sea is laid on: rooms to the north, their floors on its beach. */
+export const previewSeafront = (): Coast => ({
+    offshoreAt: ([, z]) => z - size,
+    bayOf: () => 0,
+    isSea: ({ z }) => z > 0,
+    inlandOf: () => undefined,
+});

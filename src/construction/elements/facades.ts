@@ -3,6 +3,7 @@ import type { Side, ZoneId } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
 import type { CornerPlan } from '../perimeter';
+import { isSeafrontEdge } from '../walls';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { estateFacade } from './estateFacades';
@@ -107,7 +108,8 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
     const hallBeyond =
         context.info.zone.form?.facade === 'estate' && hallZones.has(context.info.edges[side].neighbor.zone);
     const style = hallBeyond ? 'fair' : context.info.zone.form?.facade;
-    if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
+    if (!style || !context.isOutdoor) return;
+    if (context.info.edges[side].shape.kind === 'open' && !isSeafrontEdge(context, side)) return;
     if (context.builtOver.has(side) || context.bordered(side)) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);

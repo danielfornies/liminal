@@ -26,10 +26,13 @@ export const stepZones: readonly ZoneId[] = zoneIds
             shareOfFamily(b) - shareOfFamily(a),
     );
 
-/** The rooms a step in a place may ask for: every archetype of the zone but the exit, the commonest first. */
+/**
+ * The rooms a step in a place may ask for, the commonest first: every archetype of the zone but the exit and the rooms
+ * that need the sea outside.
+ */
 export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
     typedKeys(archetypes)
-        .filter((id) => archetypes[id].zone === zone && id !== 'exitDoor')
+        .filter((id) => archetypes[id].zone === zone && id !== 'exitDoor' && !archetypes[id].seafront)
         .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
 
 /** What the dreamer calls a step: its place, and the room it asks for, if any. */

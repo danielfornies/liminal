@@ -1228,14 +1228,19 @@ const drawConferenceTableBody = (
 };
 
 /** The chairs down both sides of a boardroom table, pushed back, turned or taken away. */
-const drawConferenceChairs = (context: ChunkContext, length: number, wide: number): void => {
+const drawConferenceChairs = (
+    context: ChunkContext,
+    length: number,
+    wide: number,
+    seated: readonly (1 | -1)[],
+): void => {
     const { random } = context;
     const half = length / 2;
     const make = random.chance(0.75) ? pickChair(random) : undefined;
     const seats = Math.floor(length / 0.9);
     for (let seat = 0; seat < seats; seat++) {
         const x = -half + 0.45 + seat * ((length - 0.9) / Math.max(1, seats - 1));
-        for (const side of [-1, 1]) {
+        for (const side of seated) {
             if (!random.chance(0.85)) continue;
 
             const away = random.chance(0.12);
@@ -1252,8 +1257,16 @@ const drawConferenceChairs = (context: ChunkContext, length: number, wide: numbe
     }
 };
 
-/** A long boardroom table, in pedestal, trestle, boat or pushed-together makes, chairs down both sides, its length along x. */
-export const addConferenceTable = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+/**
+ * A long boardroom table, in pedestal, trestle, boat or pushed-together makes, its length along x, with chairs down the
+ * sides `seated`: at -z, facing +z, and at +z.
+ */
+export const addConferenceTable = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    seated: readonly (1 | -1)[] = [-1, 1],
+): void =>
     context.withFrame(placement, () => {
         const { random } = context;
         const half = length / 2;
@@ -1275,9 +1288,9 @@ export const addConferenceTable = (context: ChunkContext, placement: PropPlaceme
                 'table',
             );
         // Papers and a cup or two where people sat; the chairs are pushed back, turned, or have been taken away.
-        drawConferenceChairs(context, length, wide);
-        // A chair at the head of it, now and then.
-        if (random.chance(0.35))
+        drawConferenceChairs(context, length, wide, seated);
+        // A chair at the head of it, now and then, where people sat round it.
+        if (seated.length > 1 && random.chance(0.35))
             addOfficeChair(
                 context,
                 { position: [half + 0.5, 0], turns: 3, pose: turned(random, 0.5) },

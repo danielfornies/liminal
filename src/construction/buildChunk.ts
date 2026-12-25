@@ -352,8 +352,9 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
         const { turned, wayIn, ...record } = info.record;
         return assembleChunk({ ...info, record }, detail, oddities);
     }
-    // Nothing the dream brings in besides stands in a turned hall.
-    if (!info.record.turned) {
+    // Nothing the dream brings in besides stands in a turned hall, or between a room and its view of the sea.
+    const keepsToItself = info.record.turned !== undefined || archetypes[info.record.archetype].seafront === true;
+    if (!keepsToItself) {
         try {
             bringBack(context);
         } catch (error) {
@@ -370,7 +371,7 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
     } catch (error) {
         console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
-    if (!info.record.turned) {
+    if (!keepsToItself) {
         try {
             mingle(context);
         } catch (error) {
