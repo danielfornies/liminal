@@ -205,8 +205,8 @@ const shoreConfig = {
     highest: 7,
     drop: 2.4,
     edges: {
-        indoor: { wide: 0.45, door: 0.3, wall: 0.25 },
-        outdoor: { open: 0.7, wide: 0.15, wall: 0.15 },
+        indoor: { wide: 0.55, door: 0.35, wall: 0.1 },
+        outdoor: { open: 0.77, wide: 0.15, wall: 0.08 },
     },
     ownRooms: 3,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */

@@ -5,10 +5,10 @@ import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { archetypes } from '../archetypes';
-import { bayConfig, hasWave, layBays, standoffAt } from '../coastBays';
+import { bayConfig, hasWave, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
-import { useJourneyEdition } from '../journey';
+import { journeyEditions, latestJourney, useJourneyEdition } from '../journey';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
 import { worldConfig } from '../worldConfig';
@@ -32,7 +32,7 @@ const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
 describe('the coast', () => {
     test('has the great wave off a bay or two of every walk, and never off them all', () => {
         for (let seed = 1; seed <= 200; seed++) {
-            const bays = layBays(seed, 220, false);
+            const bays = layBays(seed, 220, 'drift');
             const waves = bays.bays.filter((_, bay) => hasWave(seed, bays, bay)).length;
             expect(waves).toBeGreaterThan(0);
             expect(waves).toBeLessThan(bays.bays.length);
@@ -68,18 +68,55 @@ describe('the coast', () => {
 
     test('every walk of a drift comes by the sea, some way out from the bedroom', () => {
         for (let seed = 0; seed < 60; seed++) {
-            const { bays } = layBays(seed, 120, false);
+            const { bays } = layBays(seed, 120, 'drift');
             expect(bays.length).toBeGreaterThan(0);
-            expect(bays[0].from).toBeGreaterThanOrEqual(bayConfig.from.drift[0]);
+            expect(bays[0].from).toBeGreaterThanOrEqual(bayConfig.lies.drift.from[0]);
             for (const [index, bay] of bays.entries()) if (index) expect(bay.from).toBeGreaterThan(bays[index - 1].to);
         }
     });
 
+    test('a custom dream of any length comes by the sea, soon after the bedroom', () => {
+        const { from } = bayConfig.lies.customInlets;
+        for (const steps of [1, 2, 3, 6])
+            for (let seed = 0; seed < 60; seed++) {
+                const { bays } = layBays(seed, steps * journeyEditions[latestJourney].stepLength, 'customInlets');
+                expect(bays.length).toBeGreaterThan(0);
+                expect(bays[0].from).toBeLessThanOrEqual(from[1]);
+            }
+    });
+
+    test.each(['hotel', 'forest', 'cave'] as const)('a dream of the %s alone has ways down to a beach', (zone) => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, { ...emptySave(), steps: [{ zone }] });
+            const ways = [...(layout.journey?.places ?? [])].flatMap(([key]) => {
+                const [x, z] = key.split(',').map(Number);
+                return sides.filter(
+                    (side) =>
+                        layout.isSea(neighborOf({ x, z }, side)) &&
+                        layout.edgesOf({ x, z })[side].shape.kind !== 'wall',
+                );
+            });
+            expect(ways.length).toBeGreaterThan(0);
+        }
+    });
+
+    test('a bay cuts into the band on its seaward side, but only in walks planned since it did', () => {
+        const inlets = layBays(7, 120, 'driftInlets');
+        const before = layBays(7, 120, 'drift');
+        const [{ from, to }] = inlets.bays;
+        expect(before.bays).toEqual(inlets.bays);
+        expect(seawardWidthAt(inlets, (from + to) / 2, 6)).toBe(bayConfig.lies.driftInlets.shoulder);
+        expect(seawardWidthAt(inlets, 0, 6)).toBe(6);
+        expect(seawardWidthAt(before, (from + to) / 2, 6)).toBe(6);
+        const beneathSky = layBays(7, 120, 'driftInlets', [{ from, to }]);
+        expect(seawardWidthAt(beneathSky, (from + to) / 2, 6)).toBe(6);
+    });
+
     test('headlands hold the sea off between the bays, and in them it comes up to the walk', () => {
-        const bays = layBays(7, 120, false);
+        const bays = layBays(7, 120, 'drift');
         const [{ from, to }] = bays.bays;
         expect(standoffAt(7, bays, (from + to) / 2)).toBeLessThan(1.5);
-        expect(standoffAt(7, bays, to + 3)).toBe(bayConfig.headland.reach);
+        expect(standoffAt(7, bays, to + 3)).toBe(bayConfig.reach);
     });
 
     test.each(profiles)('the land goes down to the water, under it, and off the lip of the %s’s abyss', (profile) => {

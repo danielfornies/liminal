@@ -180,6 +180,11 @@ export class FacadeSite {
         return this.context.mountOnWall(this.side, this.toFacadeSpan(span), heights);
     }
 
+    /** Whether nothing is fixed over the patch of wall yet, without taking it. */
+    isBare({ span, heights }: FacadePatch): boolean {
+        return this.context.isWallFree(this.side, this.toFacadeSpan(span), heights);
+    }
+
     /** A box over `patch`, from `depth[0]` to `depth[1]` out of the face, cut round the opening. */
     slab(material: MaterialKey, patch: FacadePatch, [front, back]: Vec2 = [0, 0.03]): void {
         for (const { span, heights } of this.parts(patch)) {

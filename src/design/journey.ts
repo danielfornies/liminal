@@ -5,7 +5,7 @@ import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf, sideToward } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
-import { type Bays, layBays } from './coastBays';
+import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
@@ -82,6 +82,11 @@ type JourneyShape = {
     hallways?: true;
     /** The sea that runs along one side of the band, in bays (`coastBays.ts`), by how its bed goes down. */
     coast?: SeaProfile;
+    /**
+     * Whether the bays cut into the band, so the shore lies a few rooms from its middle, and come early enough for every
+     * custom dream, however short, to have one (`driftInlets` and `customInlets` in `coastBays.ts`).
+     */
+    inlets?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -306,6 +311,23 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirteenth, the sea coming in to meet the walk, and beside every custom dream, even of a single step. */
+    14: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: true,
+        fairHalls: true,
+        factories: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -353,7 +375,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 13;
+export const latestJourney: JourneyEdition = 14;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -743,12 +765,17 @@ const growDeadEnds = (
 type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances' | 'bays'>;
 
 const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
-    const { length: span, stepLength, start, blindWays, coast }: JourneyShape = journeyEditions[edition];
+    const { length: span, stepLength, start, blindWays, coast, inlets }: JourneyShape = journeyEditions[edition];
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
     const length = dream.kind === 'custom' ? dream.steps.length * stepLength : shortest + roll * (longest - shortest);
     const spine = laySpine(seed, length);
+    const walk = dream.kind === 'custom' ? 'custom' : 'drift';
+    const aloft = (dream.kind === 'custom' ? dream.steps : []).flatMap(({ zone }, step) =>
+        zones[zone].aloft ? [{ from: step * stepLength, to: (step + 1) * stepLength }] : [],
+    );
+    const bays = coast ? layBays(seed, length, inlets ? `${walk}Inlets` : walk, aloft) : undefined;
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + blindWays.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
     const zs = spine.map(({ z }) => z);
@@ -760,14 +787,17 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
             const [cx, cz] = [x + 0.5, z + 0.5];
             const nearest = nearestSample(spine, cx, cz);
             const behind = (origin[0] - cx) * setOff.tangent[0] + (origin[1] - cz) * setOff.tangent[1];
+            const { tangent, along } = nearest;
+            const across = (cz - nearest.z) * tangent[0] - (cx - nearest.x) * tangent[1];
+            const half = bandHalfWidthAt(seed, along);
             const inside =
                 behind <= start.behind &&
-                (Math.hypot(nearest.x - cx, nearest.z - cz) <= bandHalfWidthAt(seed, nearest.along) ||
+                (Math.hypot(nearest.x - cx, nearest.z - cz) <=
+                    (bays && across * bays.side > 0 ? seawardWidthAt(bays, along, half) : half) ||
                     Math.hypot(origin[0] - cx, origin[1] - cz) <= start.radius);
-            if (inside) places.set(chunkKey({ x, z }), { along: nearest.along });
+            if (inside) places.set(chunkKey({ x, z }), { along });
         }
     }
-    const bays = coast ? layBays(seed, length, dream.kind === 'custom') : undefined;
     const deadEnds = growDeadEnds(seed, blindWays, length, spine, places, bays);
     const entrances = new Set(deadEnds.map(({ entrance }) => entrance));
     return { length, spine, places, deadEnds, entrances, ...(bays ? { bays } : {}) };

@@ -2,7 +2,7 @@ import { smoothstep } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
-import { type Bays, bayNear, standoffAt } from './coastBays';
+import { type Bays, bayNear, seawardWidthAt, standoffAt } from './coastBays';
 import { coastConfig, waterlineOf } from './coastLand';
 import { bandHalfWidthAt, bandHeading, type JourneyPlan, placeOf } from './journey';
 import { worldConfig } from './worldConfig';
@@ -81,7 +81,8 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
     const offshoreAt = onLattice((point) => {
         const { sample, distance, across } = nearest(point);
         const reach = Math.min(distance, outOfReach);
-        const beyond = (across < 0 ? -reach : reach) - bandHalfWidthAt(seed, sample.along);
+        const beyond =
+            (across < 0 ? -reach : reach) - seawardWidthAt(bays, sample.along, bandHalfWidthAt(seed, sample.along));
         return (beyond - standoffAt(seed, bays, projected(point))) * size;
     });
     const seaChunks = new Map<string, boolean>();

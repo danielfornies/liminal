@@ -1,9 +1,18 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { glowColorOf } from './lighting';
+
+/**
+ * How far off the wall each layer of the view stands, in metres, the furthest thing seen nearest the wall. No two may
+ * share a depth, or they flicker through one another as the eye moves.
+ */
+const viewDepths = { roomSetNavy: 0.012, darkWindow: 0.02, litWindow: 0.028 } as const satisfies Partial<
+    Record<MaterialKey, number>
+>;
 
 /**
  * A wall of glass over a night city, on the room's own side of the edge wall at `side` from `along[0]` to
@@ -20,11 +29,19 @@ export const addNightGlass = (context: ChunkContext, side: Side, along: Vec2): b
     if (along[0] < 0.6 || along[1] > context.size - 0.6) return false;
     if (!context.mountOnWall(side, along, [0, top])) return false;
 
-    const point = (at: number, height: number, depth = 0.012): Vec3 => wallFacePoint(side, at, height, depth);
+    const point = (at: number, height: number, depth: number): Vec3 => wallFacePoint(side, at, height, depth);
     const normal = wallFaceNormal(side);
-    const quad = (material: 'darkPaint' | 'darkWindow' | 'litWindow', [a, b]: Vec2, [low, high]: Vec2) =>
-        mesh.quad(material, [point(a, low), point(b, low), point(b, high), point(a, high)], normal);
-    quad('darkPaint', along, [0, top]);
+    const quad = (material: keyof typeof viewDepths, [a, b]: Vec2, [low, high]: Vec2) => {
+        const depth = viewDepths[material];
+        const corners: [Vec3, Vec3, Vec3, Vec3] = [
+            point(a, low, depth),
+            point(b, low, depth),
+            point(b, high, depth),
+            point(a, high, depth),
+        ];
+        mesh.quad(material, corners, normal);
+    };
+    quad('roomSetNavy', along, [0, top]);
     for (let at = along[0]; at < along[1] - 0.3; ) {
         const width = Math.min(random.range(0.9, 2.2), along[1] - at);
         const height = random.range(0.7, top - 0.5);

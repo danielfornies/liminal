@@ -258,7 +258,7 @@ const panelledOrder: OrderBays = {
     drawJoint: (site, x) => {
         const dado = site.context.info.zone.wainscotHeight;
         const patch: FacadePatch = { span: [x - 0.06, x + 0.06], heights: [0.18, dado - 0.05] };
-        if (dado > 0.6 && site.isClearOfOpening(patch))
+        if (dado > 0.6 && site.isClearOfOpening(patch) && site.isBare(patch))
             site.mesh.box(finishOf(site).wallLower, [x - 0.06, 0.18, 0], [x + 0.06, dado - 0.05, 0.03], ['n']);
     },
 };
