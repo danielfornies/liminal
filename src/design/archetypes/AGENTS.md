@@ -300,7 +300,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     court to a gallery of shops;
   - **plazas** (`megablockPlaza.ts`) of two chunks by two, under one tower that hangs from 21 m to 62 m on four
     pylons, with a well up its middle. Walkways round the pylons join over the borders, and a hologram stands on
-    the steps in the middle. Each chunk builds a quarter (`plazaAt`);
+    the steps in the middle. Each chunk builds a quarter (`plazaAt`), and all four are of one kind (`blockOdds`). Two
+    kinds have no tower (`megablockSquares.ts`): a square sunk in steps to a black floor, every fifth step edged with
+    light, whose hollow runs on from quarter to quarter (`context.hollowThrough`), and bare wet paving under one great
+    ring of light;
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or

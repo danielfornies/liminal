@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, three kinds of square
+
+- Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.
+- Another has been left empty, except for a ring of light the size of a house. It is not advertising anything. It has been checked.
+
 ## 26 December 2026, in rows
 
 - The flowers have been asked to stand in rows, one colour to a row. They run over the hills like that, and so does the path.

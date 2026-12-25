@@ -297,6 +297,8 @@ export class ChunkContext {
     private readonly drawingSeed: number;
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
+    /** The open sides a hollow in the floor runs on past into the next chunk, so nothing is founded under the floor there. */
+    readonly hollowThrough = new Set<Side>();
     /**
      * Where a stair climbs to a raised opening, laid before the room: its structure (columns, partitions)
      * keeps out, as its furniture keeps out of what placement holds.

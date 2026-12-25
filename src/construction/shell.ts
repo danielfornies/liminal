@@ -566,7 +566,7 @@ export const buildShell = (context: ChunkContext): void => {
     const corners = planCorners(context);
     const head = wallHeadOf(context);
     for (const side of sides) {
-        if (context.cragged.has(side)) continue;
+        if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
         else buildEdgeWall(context, side);
     }
