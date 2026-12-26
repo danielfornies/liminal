@@ -4,6 +4,7 @@ import {
     cameraPosition,
     clamp as clampNode,
     cos,
+    Discard,
     dot,
     exp,
     exp2,
@@ -39,13 +40,15 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp, dampFactor, lerp, turnTo } from '../../shared/math';
 import { anyWithin } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
-import { fishGeometry, leviathanGeometry, sharkGeometry } from './swimmers';
+import { type AbyssGlow, stirredWater } from './AbyssGlow';
+import { GreatThing } from './GreatThing';
+import { fishGeometry, sharkGeometry } from './swimmers';
 import { humpbackGeometry, spermWhaleGeometry } from './whales';
 
 /**
  * What moves far off in the sea, as slow as a bad thought and never near: `sharks` alone, `banks` of small fish that
- * turn as one, one of the `whales` once in a while, and, off the lip of the abyss, something too large to be seen whole. All lengths in metres, all speeds
- * in metres a second.
+ * turn as one, and one of the `whales` once in a while. What lives past the lip of the abyss is in `GreatThing.ts`. All
+ * lengths in metres, all speeds in metres a second.
  *
  * - `near` and `far` bound how close one comes and how far it strays before it is let go and another drifts in.
  * - It `stays` so many seconds before it makes off, and the water is left empty while the next `waits`.
@@ -97,22 +100,10 @@ export const deepConfig = {
             sperm: { length: 17, gait: { beats: 0.11, swings: 0.07, waves: 4, paddles: 0.12 } },
         },
     },
-    leviathan: {
-        length: 46,
-        speed: 2.1,
-        gait: { beats: 0.09, swings: 0.16, waves: 6.5, paddles: 0.24 },
-        /** How far out from the waterline the player must stand for it to come, and how far past them it goes by. */
-        from: 66,
-        past: [30, 42],
-        /** How far either side it comes out of the dark, and goes back into it. */
-        span: 78,
-        /** How far over the bed it keeps its middle. */
-        clears: 8,
-        /** Seconds between one passing and the next. */
-        waits: [35, 110],
-    },
     /** How far off half of a thing's darkness is lost in the water between. */
     fades: 14,
+    /** Before the glow of the abyss: how far off half of that shows through a thing, and between where and where all of it. */
+    glow: { clears: 62, lost: [92, 122] },
 } as const;
 
 /** What the sea tells whoever swims in it of a point; undefined off the chart. */
@@ -217,9 +208,15 @@ class Cruiser {
 const skinConfig = { under: 0.1, above: 0.62, most: 0.8, rim: 0.14, blotches: 0.7, shows: [8, 34] } as const;
 
 /** What a swimmer's skin is at a point: which way it faces, how pale it is, and where on its body it lies, in metres. */
-type Skin = { normal: Node<'vec3'>; pale: Node<'float'>; place: Node<'vec3'> };
+type Skin = {
+    normal: Node<'vec3'>;
+    pale: Node<'float'>;
+    place: Node<'vec3'>;
+    /** For one that swims alone: the light of the water it stirs, how far it is lost in the glow, and that glow. */
+    alone?: { stirred: Node<'float'>; faded: Node<'float'>; glow: AbyssGlow };
+};
 
-/** How a point of a swimmer lies: how pale it is there, and how far out along a paddle. */
+/** How a point of a swimmer lies: how pale it is there, and how far out along a paddle, or below 0 along a jaw. */
 const skinAttribute = attribute<'vec2'>('skin', 'vec2');
 
 /**
@@ -228,7 +225,7 @@ const skinAttribute = attribute<'vec2'>('skin', 'vec2');
  * gathers, and gives a share of it back. As a share of the water's own light it is never paler than the water behind it.
  * From over the sea, a shadow in it.
  */
-const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'vec4'> => {
+const shapeIn = (shared: SharedUniforms, { normal, pale, place, alone }: Skin): Node<'vec4'> => {
     const ray = positionWorld.sub(cameraPosition).toVar();
     const distance = length(ray).toVar();
     const look = ray.div(distance).toVar();
@@ -257,7 +254,7 @@ const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'v
                 .mul(mix(1 - blotches, 1 + blotches, blotch))
                 .add(edge);
             const water = seaWithoutEnd(shared, look, lampsInSea(shared));
-            return water.mul(
+            const dark = water.mul(
                 stopped
                     .mul(
                         min(lit, most)
@@ -266,6 +263,24 @@ const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'v
                     )
                     .oneMinus(),
             );
+            if (!alone) return dark;
+
+            const { stirred, faded, glow } = alone;
+            // Nothing shows of it there any more, and it would stand before the glow, or behind it.
+            Discard(distance.greaterThan(deepConfig.glow.lost[1]));
+
+            const edged = pow(max(dot(facing, look).add(1), 0), 2)
+                .mul(0.7)
+                .mul(smoothstep(0, 0.2, pale))
+                .add(pale.mul(up).mul(blotch).mul(0.6))
+                .mul(stirred)
+                .mul(exp2(distance.div(-24)));
+            // The glow behind it, less what it stops: all but what the water between gives, and nothing out of sight.
+            const { clears, lost } = deepConfig.glow;
+            const stops = exp2(distance.div(-clears))
+                .mul(smoothstep(...lost, distance).oneMinus())
+                .mul(faded.oneMinus());
+            return dark.add(vec3(...stirredWater).mul(edged)).add(glow.lightAlong(look).mul(stops.oneMinus()));
         },
         () => shared.u_seaLight.mul(0.08),
     );
@@ -273,16 +288,22 @@ const shapeIn = (shared: SharedUniforms, { normal, pale, place }: Skin): Node<'v
 };
 
 /** How a swimmer moves: `beats` a second, how far it `swings` its tail, in `waves` down its body, and beats its `paddles`. */
-type Gait = { beats: number; swings: number; waves: number; paddles: number };
+export type Gait = { beats: number; swings: number; waves: number; paddles: number };
+
+/** What a mesh with nothing of its own to show is `alight` with. */
+const unlit = new Vector3();
 
 /**
  * The material of all that swims alone, by the {@link Gait} its mesh carries: its body swings from side to side, or
- * up and down as a whale's does, the more towards the tail, and bends into its turns, and its paddles beat.
+ * up and down as a whale's does, the more towards the tail, and bends into its turns, and its paddles beat. A mesh may be
+ * `alight`: how far its jaws are open, in radians, how much light of the water it stirs lies on it, and how far it is lost in
+ * the glow of the abyss.
  */
-const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
+const swimmingMaterial = (shared: SharedUniforms, glow: AbyssGlow): MeshBasicNodeMaterial => {
     const material = new MeshBasicNodeMaterial({ name: 'swimmer', fog: false });
     const gait = uniform(new Vector4()).onObjectUpdate(({ object }) => object?.userData.gait);
     const own = uniform(new Vector4()).onObjectUpdate(({ object }) => object?.userData.own);
+    const alight = uniform(new Vector3()).onObjectUpdate(({ object }) => object?.userData.alight ?? unlit);
     const [turning, waves, swings, paddles] = [gait.x, gait.y, gait.z, gait.w];
     const [phase, bend, long, upright] = [own.x, own.y, own.z, own.w];
     const { x, y, z: along } = positionGeometry;
@@ -290,9 +311,18 @@ const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
     const beat = along.mul(waves).add(shared.u_time.mul(turning)).add(phase);
     const swung = sin(beat).mul(swings);
     const stroke = sin(beat.sub(along.mul(4))).mul(paddles);
+    // The lower jaw turns about its hinge.
+    const jaw = max(skinAttribute.y.negate(), 0);
     const across = swung.mul(upright.oneMinus()).add(bend).mul(rear.pow(2));
-    const over = swung.mul(upright).mul(rear.pow(2)).add(stroke.mul(skinAttribute.y));
-    material.positionNode = vec3(x.add(across), y.add(over), along);
+    const over = swung
+        .mul(upright)
+        .mul(rear.pow(2))
+        .add(stroke.mul(max(skinAttribute.y, 0)));
+    material.positionNode = vec3(
+        x.add(across),
+        y.add(over).sub(jaw.mul(sin(alight.x))),
+        along.sub(jaw.mul(cos(alight.x).oneMinus())),
+    );
     // Leaning with the body where it swings.
     const slope = cos(beat).mul(waves).mul(swings).mul(rear.pow(2)).sub(swung.mul(rear).mul(2)).toVar();
     const slopeAcross = slope.mul(upright.oneMinus()).sub(bend.mul(rear).mul(2));
@@ -302,6 +332,7 @@ const swimmingMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
         normal: varying(modelWorldMatrix.mul(vec4(normal, 0)).xyz),
         pale: varying(skinAttribute.x),
         place: varying(positionGeometry.mul(long)),
+        alone: { stirred: alight.y, faded: alight.z, glow },
     };
     material.outputNode = Fn(() => shapeIn(shared, skin))();
     return material;
@@ -372,8 +403,8 @@ const steer = (mesh: Mesh, { heading, lean }: Cruiser, bends: number): void => {
     mesh.userData.own.y = lean * bends;
 };
 
-/** What passes off the lip now and then: where it is on its way by, or how long until it next comes. */
-type Passing = { along: number; side: 1 | -1; past: number; down: number; middle: Vector3; across: Vec2; out: Vec2 };
+/** Makes a swimmer: its shape, how long it is, where in its stroke it starts, how it moves, and 1 if it swims as a whale does. */
+export type MakeSwimmer = (geometry: BufferGeometry, long: number, phase: number, gait: Gait, upright?: number) => Mesh;
 
 /** Everything that swims far off about the player, drawn as shapes in the murk. */
 export class DeepShapes {
@@ -381,24 +412,19 @@ export class DeepShapes {
     private readonly banks: { cruiser: Cruiser; mesh: Mesh }[];
     /** One whale at a time, of whichever kind it came as. */
     private readonly whale: { cruiser: Cruiser; kinds: Mesh[]; mesh: Mesh };
-    private readonly leviathan: Mesh;
-    private passing?: Passing;
-    private waits = 14;
-    /** The world height the great thing swims at. */
-    private height = 0;
-    /** Called as the great thing comes near, about when it can first be made out. */
-    onPassing?: () => void;
+    /** What lives past the lip of the abyss. */
+    readonly great: GreatThing;
 
-    constructor(scene: Scene, shared: SharedUniforms, layer: number) {
-        const { sharks, banks, whales, leviathan } = deepConfig;
+    constructor(scene: Scene, shared: SharedUniforms, layer: number, glow: AbyssGlow) {
+        const { sharks, banks, whales } = deepConfig;
         const add = <T extends Mesh>(mesh: T): T => {
             mesh.visible = false;
             mesh.layers.set(layer);
             scene.add(mesh);
             return mesh;
         };
-        const material = swimmingMaterial(shared);
-        const swimmer = (geometry: BufferGeometry, long: number, phase: number, gait: Gait, upright = 0): Mesh => {
+        const material = swimmingMaterial(shared, glow);
+        const swimmer: MakeSwimmer = (geometry, long, phase, gait, upright = 0) => {
             const mesh = add(new Mesh(geometry, material));
             mesh.scale.setScalar(long);
             mesh.userData.gait = new Vector4(gait.beats * Math.PI * 2, gait.waves, gait.swings, gait.paddles);
@@ -423,7 +449,7 @@ export class DeepShapes {
             swimmer(spermWhaleGeometry(), sperm.length, 0, sperm.gait, 1),
         ];
         this.whale = { cruiser: new Cruiser(whales), kinds, mesh: kinds[0] };
-        this.leviathan = swimmer(leviathanGeometry(), leviathan.length, 0, leviathan.gait);
+        this.great = new GreatThing(swimmer);
     }
 
     /** What to compile ahead of the first sea. */
@@ -434,82 +460,31 @@ export class DeepShapes {
     hide(): void {
         for (const { mesh } of [...this.sharks, ...this.banks]) mesh.visible = false;
         for (const mesh of this.whale.kinds) mesh.visible = false;
-        this.leviathan.visible = false;
+        this.great.hide();
     }
 
-    update(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
+    /** Moves it all on, but for the great thing, which the abyss itself moves. By the lip nothing else is left in the water. */
+    update(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow, isAtLip: boolean): void {
         for (const { cruiser, mesh } of [...this.sharks, ...this.banks]) {
+            if (isAtLip) cruiser.flee();
             cruiser.update(deltaSeconds, eye, sea, below);
             mesh.visible = cruiser.isAbroad;
             mesh.position.copy(cruiser.position);
         }
         for (const { cruiser, mesh } of this.sharks) steer(mesh, cruiser, deepConfig.sharks.bends);
-        this.roam(deltaSeconds, eye, sea, below);
-        this.pass(deltaSeconds, eye, sea, below);
+        this.roam(deltaSeconds, eye, sea, below, isAtLip);
     }
 
-    /** Has a whale come by, of either kind. It makes off as the great thing comes, and none comes while that passes. */
-    private roam(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
+    /** Has a whale come by, of either kind. */
+    private roam(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow, isAtLip: boolean): void {
         const { whale } = this;
         const { cruiser, kinds } = whale;
-        if (this.passing) cruiser.flee();
+        if (isAtLip) cruiser.flee();
         const wasAbroad = cruiser.isAbroad;
         cruiser.update(deltaSeconds, eye, sea, below);
         if (cruiser.isAbroad && !wasAbroad) whale.mesh = kinds[Math.floor(Math.random() * kinds.length)];
         for (const mesh of kinds) mesh.visible = cruiser.isAbroad && mesh === whale.mesh;
         whale.mesh.position.copy(cruiser.position);
         steer(whale.mesh, cruiser, deepConfig.whales.bends);
-    }
-
-    /** Lets the great thing go by, out past the lip, for whoever stands far enough down to see it. */
-    private pass(deltaSeconds: number, eye: Vector3, sea: number, below: SeaBelow): void {
-        const { from, past, span, speed, waits, clears } = deepConfig.leviathan;
-        const here = below([eye.x, eye.z]);
-        this.leviathan.visible = this.passing !== undefined;
-        if (!this.passing) {
-            if (!here || here.out < from || eye.y > sea) return;
-
-            this.waits -= deltaSeconds;
-            if (this.waits > 0) return;
-
-            const [x, z] = here.outward;
-            this.passing = {
-                along: -span,
-                side: Math.random() < 0.5 ? 1 : -1,
-                past: anyWithin(past),
-                down: anyWithin([-9, 5]),
-                middle: eye.clone(),
-                across: [-z, x],
-                out: [x, z],
-            };
-            return;
-        }
-        const { side, middle, across, out, down } = this.passing;
-        const before = this.passing.along;
-        this.passing.along += speed * deltaSeconds;
-        const { along } = this.passing;
-        if (before < -span / 2 && along >= -span / 2) this.onPassing?.();
-        if (along > span) {
-            this.passing = undefined;
-            this.waits = anyWithin(waits);
-            return;
-        }
-        // It comes in out of the dark, bends a little nearer, and goes back into it.
-        const reach = this.passing.past + (along / span) ** 2 * 16;
-        const [x, z] = [
-            middle.x + across[0] * along * side + out[0] * reach,
-            middle.z + across[1] * along * side + out[1] * reach,
-        ];
-        // It clears the bed, however near that comes to the surface of the sea.
-        const bed = sea - (below([x, z])?.depth ?? Number.POSITIVE_INFINITY);
-        const wanted = Math.max(bed + clears, middle.y + down + Math.sin(along * 0.03) * 2.5);
-        this.height = before === -span ? wanted : lerp(this.height, wanted, dampFactor(0.4, deltaSeconds));
-        this.leviathan.position.set(x, Math.min(sea - 7, this.height), z);
-        const bend = ((2 * along) / span ** 2) * 16;
-        this.leviathan.rotation.set(
-            0,
-            Math.atan2(across[0] * side + out[0] * bend, across[1] * side + out[1] * bend),
-            0,
-        );
     }
 }

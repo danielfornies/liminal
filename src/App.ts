@@ -15,6 +15,7 @@ import {
 } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
+import { abyssConfig } from './design/abyss';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { yawToward } from './design/archetypes/recipes';
@@ -51,6 +52,7 @@ import { lookRadiansPerPixel, PlayerController } from './player/PlayerController
 import { PlayerInput } from './player/PlayerInput';
 import { Repose } from './player/Repose';
 import {
+    allDark,
     asleep,
     comingIn,
     comingRound,
@@ -141,6 +143,7 @@ import { Prompt } from './ui/Prompt';
 import { photographOf } from './ui/photograph';
 import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
+import { Abyss } from './world/Abyss';
 import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
@@ -240,6 +243,8 @@ export type AppOptions = {
     weather?: WeatherState;
     /** Holds the great wave this near, from 0 to 1, to look at it. */
     wave?: number;
+    /** Starts by the lip of the sea's abyss, under `?zone=sea`, to look into it. */
+    abyss?: boolean;
     /** Has the great wave do this impossible thing off every shore, to look at it. */
     wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -358,6 +363,15 @@ export class App {
     private readonly lockSigns: LockSigns;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
+    /** What waits past the lip of the sea's abyss. */
+    private readonly abyss = new Abyss({
+        call: (far) => this.audio.fromTheAbyss?.call(this.abyssBearing, far),
+        click: () => this.audio.fromTheAbyss?.click(this.abyssBearing),
+        strike: (seconds) => this.audio.fromTheAbyss?.strike(this.abyssBearing, seconds),
+        take: () => this.takenByTheGreatThing(),
+    });
+    /** The beach nearest the lip the player is at, for them to be washed up on, and which chunk it was looked for from. */
+    private beachAbove?: { from: string; beach: ReturnType<WorldLayout['beachNear']> };
     private readonly fixtureLights: FixtureLights;
     private readonly spotLights: SpotLights;
     /** The wind, the showers, and what hangs in the air around the player. */
@@ -543,7 +557,6 @@ export class App {
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
         this.fireballs = new Fireballs(this.scene, this.shared, airLayer);
         this.ocean = this.createOcean();
-        this.ocean.shapes.onPassing = () => this.audio.groan();
         this.locks = new LockPassage({
             chunkAt: (position) => this.streamer.chunkAt(position),
             ensure: (coordinates) => this.streamer.ensure(coordinates),
@@ -944,6 +957,67 @@ export class App {
             this.save();
         });
         return true;
+    }
+
+    /** How far round the head from ahead the open sea lies. */
+    private get abyssBearing(): number {
+        const { x, z } = this.player.position;
+        const [outX, outZ] = this.ocean.outward;
+        return this.placeSound([x + outX * 10, z + outZ * 10]).bearing;
+    }
+
+    /** Has what waits past the lip of the abyss watch the player, down there. */
+    private lookIntoTheAbyss(deltaSeconds: number): void {
+        const { abyss, ocean, physics, player, streamer } = this;
+        const isAbout = this.input.locked && !this.architecting && !this.bedScene && !this.homecoming;
+        if (ocean.out !== undefined) this.audio.fromTheAbyss?.prepare();
+        const isNear = ocean.out !== undefined && ocean.out > ocean.lip - abyssConfig.lip.until;
+        if (isNear) {
+            const here = chunkAt(player.position.x, player.position.z, worldConfig.chunkSize);
+            const from = chunkKey(here);
+            if (this.beachAbove?.from !== from && !(abyss.hasLetGo && this.beachAbove?.beach))
+                this.beachAbove = { from, beach: this.layout.beachNear(here) };
+        }
+        // Nothing takes someone it could wash up nowhere.
+        const isDue = !isNear || this.beachAbove?.beach !== undefined;
+        abyss.update(isAbout ? deltaSeconds : 0, {
+            out: isDue ? ocean.out : undefined,
+            lip: ocean.lip,
+            under: player.waterDepth - physics.brink,
+            pushes: player.pushesAtLip,
+        });
+        player.drawnOut = abyss.hasLetGo ? ocean.outward : undefined;
+        ocean.abyss = abyss.now;
+        const beach = abyss.mayTake ? this.beachAbove?.beach : undefined;
+        streamer.ahead ??= beach && chunkAt(...beach.position, worldConfig.chunkSize);
+    }
+
+    /** The jaws shut on the player: they are carried off through the water, and come round on the beach, facing the sea. */
+    private takenByTheGreatThing(): void {
+        const beach = this.beachAbove?.beach;
+        if (!beach) return;
+
+        const { carried, ashore, hurts } = abyssConfig;
+        this.audio.fromTheAbyss?.carry(carried);
+        this.playScene(allDark(this.eyePose, carried), () => {
+            const [x, z] = beach.position;
+            this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
+            const feet: Vec3 = [x, this.physics.floorAt(beach.position).height, z];
+            const yaw = yawToward(beach.outward);
+            this.lastFooting = undefined;
+            this.beachAbove = undefined;
+            this.abyss.letGo();
+            this.player.teleport(feet, yaw);
+            this.player.stamina.hurt(hurts);
+            this.atmosphere.invalidate();
+            this.ocean.invalidate();
+            this.playScene(comingRound(feet, yaw, ashore), ({ yaw: looks, pitch }) => {
+                this.player.teleport(feet, looks, pitch);
+                this.eyes.opennessAfterBlow = 1;
+                this.save();
+            });
+            this.rollSea(0, this.shared.u_weather.value.w, true);
+        });
     }
 
     /**
@@ -1388,6 +1462,10 @@ export class App {
             this.player.teleport([x, ground + debugView.height, z], debugView.yaw, debugView.pitch);
             return;
         }
+        if (this.options.abyss) {
+            this.standAtTheLip();
+            return;
+        }
         if (saved) {
             this.player.teleport(saved.position, saved.yaw);
             return;
@@ -1402,6 +1480,22 @@ export class App {
         // Asleep in bed with the eyes shut, to wake at a knock once they enter. They already stand where they
         // will get up, so the world loads and lights around the bedroom.
         if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn, !this.homecoming), (stood) => this.standUp(stood));
+    }
+
+    /** Puts the player on the bed of the sea a little short of its abyss, straight out from where the world begins. */
+    private standAtTheLip(): void {
+        const { layout } = this;
+        const [outX, outZ] = layout.outToSea;
+        const { chunkSize } = worldConfig;
+        const wanted = this.ocean.lip - abyssConfig.lip.from - 12;
+        const steps = Array.from({ length: 200 }, (_, step): Vec2 => [8 + outX * step * 2, 8 + outZ * step * 2]);
+        const at = steps.find((point) => {
+            const level = layout.seaLevelNear(chunkAt(...point, chunkSize));
+            return level !== undefined && layout.seaAt(point, level).out > wanted;
+        });
+        const [x, z] = at ?? steps[0];
+        const ground = this.streamer.ensure(chunkAt(x, z, chunkSize)).ground([x, z]);
+        this.player.teleport([x, ground, z], yawToward([outX, outZ]));
     }
 
     /** Plays a scene of the eye, then `then`. */
@@ -1661,6 +1755,7 @@ export class App {
         this.checkExit(focus);
         this.checkWayToShore(focus);
         this.passLocks(deltaSeconds, focus);
+        this.lookIntoTheAbyss(deltaSeconds);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
     }
@@ -2374,7 +2469,9 @@ export class App {
 
         const { x, y, z } = this.player.position;
         const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
-        return tremorAt(jolts, [x, y, z], this.seconds);
+        const [across, up, along] = tremorAt(jolts, [x, y, z], this.seconds);
+        const shaken = this.abyss.shakes(this.seconds);
+        return [across + shaken[0], up + shaken[1], along + shaken[2]];
     }
 
     /**
@@ -2587,6 +2684,11 @@ export class App {
         const { eyesOpen } = this.uneaseEffects;
         if (eyesOpen !== eyesBefore && !this.bedScene) this.eyes.opennessAfterBlow = eyesOpen ?? 1;
         this.takeStatue(deltaSeconds, position, roofed);
+        this.uneaseEffects = {
+            ...this.uneaseEffects,
+            power: Math.min(this.uneaseEffects.power, this.abyss.power),
+            dread: Math.max(this.uneaseEffects.dread, this.abyss.dread),
+        };
         this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
     }

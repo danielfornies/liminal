@@ -8,6 +8,39 @@ This applies to every dream, including the one you are in.
 
 - The fog used to be worked out again for every speck of every wall, floor and leaf. It is now worked out once, and everything in front of you shares it. The fog has not changed. Out of doors the dream runs a good deal faster for it, and indoors a little. You will still not see what is in it.
 
+## 26 December 2026, a strip of sea
+
+This applies to dreams begun from now on. A dream you are already in keeps the coast it has.
+
+- The sea no longer throws itself at you. The first time, you will hear it, behind a bank or a wall, and there will be a gap here and there. The gaps are not wide.
+- The second time you may see all of it, from the top of a cliff. There is a railing. There is no way down, and we have looked.
+- After that there are beaches again, about as far into the dream as the first one used to be. By then you may have been thinking about it for some time.
+- The headlands between the bays are shorter, so from up there you can see where they end.
+
+## 26 December 2026, where the mud begins
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness meet snow, woods or graves, there was a thin line along the foot of the bank, as if it had been set down there afterwards. The line has gone. It is no longer possible to say where the ground stops.
+
+## 26 December 2026, a cathedral, from outside
+
+This applies to every dream, including the one you are in.
+
+- Seen from the graves, the cathedral was a very tall hedge. It is now a cathedral: buttresses, pinnacles, gables, a spire or two. A few of its windows are lit. No service is scheduled.
+- The office on the downs was a blank sheet from a distance. It has floors now, and somebody is working late.
+
+## 26 December 2026, the edge
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The very old thing that used to swim past in the deep has gone back to where the sea floor ends. You will not see it before then. You will hear it before then.
+- It is a long way off. It goes on being a long way off until you reach the edge, and then it is not.
+- Now and then something lights up at the bottom. It would have been better not to see what was in front of it.
+- You are free to stand there and look down. It would be wise not to make an evening of it.
+- The water still stops you at the edge. If you insist, it will stop stopping you.
+- Whoever it takes is washed up on the beach, a little the worse for it. So far.
+
 ## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.

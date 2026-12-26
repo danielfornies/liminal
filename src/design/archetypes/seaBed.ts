@@ -16,6 +16,7 @@ const seaBeach: Archetype = {
     weight: 1,
     relief: 0.3,
     offshore: { shelf: [never, 2], deep: [never, 2] },
+    landsEnd: 'beach',
     build: (context) => {
         const road = layCoastRoad(context);
         const tale = layTale(context);

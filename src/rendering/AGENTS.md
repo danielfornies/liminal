@@ -101,9 +101,14 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - rooms take in a little of the air beyond their doorways;
 - walls keep each side to itself.
 
-Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses, in a step for every few metres, so what is near costs little, and no further than fog lets anything
-through (`fogSteps` in `materials/nodes/air.ts`). **Under a roof a step tests once whether it is open to the sky** and
+Every surface is lit by the air of its own place. **The haze of the player's view is marched once a frame** into a coarse
+grid of it (`HazeGrid.ts`), 160 by 90 rays in 56 layers, and every surface reads it once. It takes 0.1 ms, where a march at
+every pixel took a third of an open view. The layers begin where a cabin's shelter ends, so its edge stays sharp.
+
+The mirrors and the rooms' captures see from elsewhere, and WebGL and a GPU with room for no more than 16 textures have no
+grid. There each pixel marches through every place its view crosses, in a step for every few metres, so what is near costs
+little, and no further than fog lets anything through (`fogSteps` in `materials/nodes/air.ts`). Both take each step alike
+(`hazeOver`). **Under a roof a step tests once whether it is open to the sky** and
 skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
@@ -499,9 +504,17 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts` and `whales.ts`) is a share of the light of the water behind it, so it is
   never paler than that water. Far off it is all darkness. From near, its back takes the day from above and its skin
   shows (`skinConfig`). Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and
-  leave the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
-  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it, and
-  makes off as the great thing comes.
+  leave the water empty again (`stays` and `waits`).
+  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it. By the lip
+  all of them make off, and the water there is left to what lives past it.
+- **What lives in the abyss** (`GreatThing.ts`) is drawn only for someone at the lip or past it (`design/AGENTS.md` § The sea).
+  Out in the dark nothing shows it but the glow (`AbyssGlow.ts`), a light on a sphere round the eye:
+  - **A shape there is the glow less what it stops** (`glow` in `deepConfig`), worked out from the same `lightAlong` as the glow
+    itself, so the water between closes over it with distance. One flat colour makes a paper cut-out of it.
+  - Past `lost` it is discarded: beyond the sphere it would have the glow both on it and before it.
+  - Keep the shapes few, unlike in size and mostly under the edge of the bed. Two are enough.
+  - As it strikes, its head is thrown back by half of what its jaws are open, so one goes over the eye and one under.
+    Vertices with a negative `skin.y` are its lower jaw, by how far they lie from its hinge.
 - **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
   shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
 - **The wave that never arrives** (`Tsunami.ts`) stands across the whole horizon, as near as the walk has brought it

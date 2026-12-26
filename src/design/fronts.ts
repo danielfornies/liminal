@@ -10,22 +10,33 @@ export type Front = {
     height?: number;
     /** What it is faced with, as seen from too far off for anything else to show. */
     facing?: MaterialKey;
+    /** Whether the wall itself is of what the building is built of inside, in place of the wall the place would raise. */
+    ownStone?: true;
 };
+
+/** What a cathedral shows to a place in the wild: its own stone, buttressed and gabled. */
+const minster: Front = { style: 'minster', ownStone: true };
 
 /** The fronts of buildings that stand in a place whose own sides are something else, by that place and the building. */
 const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
-    ghostPark: { fairHall: { style: 'fair' } },
-    field: { fairHall: { style: 'fair' } },
+    ghostPark: { fairHall: { style: 'fair' }, cathedral: minster },
+    field: { fairHall: { style: 'fair' }, cathedral: minster },
+    cemetery: { cathedral: minster },
+    swamp: { cathedral: minster },
+    backyards: { cathedral: minster },
+    meadow: { cathedral: minster },
     winter: {
+        cathedral: minster,
         hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' },
         sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
     },
     cornfield: {
+        cathedral: minster,
         furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
         houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
     },
-    downs: { office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
-    forest: { winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
+    downs: { cathedral: minster, office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
+    forest: { cathedral: minster, winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16 } },
     // No sheet of concrete stands over the works: they come down to the beach in a face of their own plant.
     sea: {

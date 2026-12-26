@@ -1,6 +1,6 @@
 import type { BufferGeometry } from 'three';
 import { lerp, smoothstep } from '../../shared/math';
-import type { Vec3 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import { bodyThrough, eyes, finsThrough, finThrough, geometryOf, type Part, type SkinAt, spike } from './swimmerParts';
 
 /** A shark: a blunt nose, a high fin and a tail like a sickle, dark over a white belly. */
@@ -143,31 +143,47 @@ export const fishGeometry = (): BufferGeometry =>
     ]);
 
 /** How a point of the great creature's jaws runs from their hinge to their tip: its half width, and its height. */
-const jaws = { hinge: 0.385, tip: 0.482, wide: [0.026, 0.0105], upper: [-0.003, 0.0015], lower: [-0.0045, -0.0185] };
+export const jaws = {
+    hinge: 0.385,
+    tip: 0.482,
+    wide: [0.026, 0.0105],
+    upper: [-0.003, 0.0015],
+    lower: [-0.0045, -0.0185],
+};
+
+/** A part of the lower jaw, which drops as the mouth opens, the more the further it lies from the hinge. */
+const gaping = (part: Part): Part => ({
+    ...part,
+    skins: part.skins.map(([pale], index): Vec2 => [pale, Math.min(0, jaws.hinge - part.points[index][2])]),
+});
 
 const teeth = (): Part[] =>
     ([-1, 1] as const).flatMap((side) =>
         (['upper', 'lower'] as const).flatMap((jaw) =>
-            Array.from({ length: 16 }, (_, index) => {
-                const t = (index + (jaw === 'upper' ? 0.2 : 0.7)) / 16;
+            Array.from({ length: 14 }, (_, index) => {
+                const t = (index + (jaw === 'upper' ? 0.2 : 0.7)) / 14;
                 const own = Math.sin(index * 12.9 + side * 4.1 + (jaw === 'upper' ? 0 : 7.7)) * 0.5 + 0.5;
-                const long = (0.0035 + 0.0045 * own) * (jaw === 'upper' ? -1 : 1);
+                const long = (0.006 + 0.008 * own) * (jaw === 'upper' ? -1 : 1);
                 const foot: Vec3 = [
                     side * lerp(jaws.wide[0], jaws.wide[1], t) * 0.86,
                     lerp(jaws[jaw][0], jaws[jaw][1], t) - long * 0.25,
                     lerp(jaws.hinge, jaws.tip, t),
                 ];
-                return spike(foot, [foot[0] * 1.06, foot[1] + long * 1.25, foot[2] - 0.002], 0.0013, 0.9);
+                const tooth = spike(foot, [foot[0] * 1.06, foot[1] + long * 1.25, foot[2] - 0.002], 0.0021, 0.95);
+                return jaw === 'lower' ? gaping(tooth) : tooth;
             }),
         ),
     );
 
 /**
- * What passes in the abyss: a long head with its jaws a little open, a ridge down its back, four paddles, and a tail
+ * What lives in the abyss: a long head with its jaws a little open, for its material to open further, a ridge down its back, four paddles, and a tail
  * that goes on after the rest of it has gone by.
  */
 export const leviathanGeometry = (): BufferGeometry => {
     const pale: SkinAt = (_, up) => lerp(0.85, 0.45, smoothstep(-0.6, 0.05, up));
+    // Its mouth is black, from the roof of it down to its throat.
+    const head: SkinAt = (along, up) => (along > 0.33 && up < -0.3 ? 0 : pale(along, up));
+    const jaw: SkinAt = (along, up) => (up > 0.3 ? 0 : pale(along, up));
     const look = { sides: 44, steps: 8, pale };
     const fin = { pale: 0.42, spans: 14, chords: 8 };
     return geometryOf([
@@ -194,6 +210,7 @@ export const leviathanGeometry = (): BufferGeometry => {
             ],
             {
                 ...look,
+                pale: head,
                 swells: (along, up) =>
                     up > 0.995
                         ? Math.abs(Math.sin(along * 71)) *
@@ -203,20 +220,22 @@ export const leviathanGeometry = (): BufferGeometry => {
                         : 0,
             },
         ),
-        bodyThrough(
-            [
-                [0.488, 0, 0, 0, -0.0225],
-                [0.484, 0.006, 0.0025, 0.003, -0.0222],
-                [0.465, 0.0115, 0.0035, 0.005, -0.02],
-                [0.43, 0.017, 0.005, 0.0075, -0.0165],
-                [0.395, 0.024, 0.008, 0.011, -0.012],
-                [0.36, 0.027, 0.012, 0.014, -0.008],
-                [0.32, 0, 0, 0, -0.006],
-            ],
-            { ...look, sides: 28 },
+        gaping(
+            bodyThrough(
+                [
+                    [0.488, 0, 0, 0, -0.0225],
+                    [0.484, 0.006, 0.0025, 0.003, -0.0222],
+                    [0.465, 0.0115, 0.0035, 0.005, -0.02],
+                    [0.43, 0.017, 0.005, 0.0075, -0.0165],
+                    [0.395, 0.024, 0.008, 0.011, -0.012],
+                    [0.36, 0.027, 0.012, 0.014, -0.008],
+                    [0.32, 0, 0, 0, -0.006],
+                ],
+                { ...look, sides: 28, pale: jaw },
+            ),
         ),
         ...teeth(),
-        ...eyes([0.029, 0.015, 0.374], 0.0042),
+        ...eyes([0.0268, 0.015, 0.374], 0.004),
         ...finsThrough(
             [
                 [[0.04, -0.03, 0.225], [0.04, -0.035, 0.115], 0.012],

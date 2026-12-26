@@ -223,6 +223,7 @@ const reliquary: Archetype = {
     weight: 1,
     takesStairs: false,
     worksWalls: true,
+    holdsOddities: false,
     build: (context) => {
         const { size, placement, mesh } = context;
         const middle = size / 2;

@@ -5,7 +5,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
 import { smoothstep } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
-import { minus } from '../../shared/vectors';
+import { cross, minus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { LandBorder } from '../../types/zones';
@@ -203,16 +203,19 @@ const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2):
 /** How long the pieces of a drawn bank of mud are, and how far from a way through it is down to the ground. */
 const mireBank = { every: 0.8, slumps: 1.6 } as const;
 
-/** The section of a drawn bank of mud, as how far in from the wall's face it stands and how much of its height it has. */
+/**
+ * The slope of a drawn bank of mud, as how far in from the wall's face it stands and how much of its height it has. It runs
+ * out flat over the ground at its foot, and starts under it by as many metres as its share is below 0.
+ */
 const mireProfile: readonly Vec2[] = [
-    [1.25, -0.12],
-    [0.95, 0.16],
-    [0.72, 0.5],
-    [0.4, 0.86],
+    [1.75, -0.08],
+    [1.4, 0.035],
+    [1.12, 0.13],
+    [0.88, 0.32],
+    [0.66, 0.58],
+    [0.38, 0.86],
     [0, 1],
-    // Over its crest and down behind, for whoever sees it from the other side.
     [-wallHalfThickness, 0.94],
-    [-wallHalfThickness, -0.12],
 ];
 
 /** Where a bank's slope lies, so many metres along its side and by how far up the bank from 0 to 1. */
@@ -232,25 +235,49 @@ const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): Slop
         const height = bankHeight(context, [x, z]) * smoothstep(0, mireBank.slumps, toWay);
         return [x, context.groundHeight([x, z]) + (share > 0 ? height * share : share), z];
     };
+    /** Which way the slope looks at a point of the profile: at its foot as the ground does, so the light runs on from one to the other. */
+    const normalAt = (along: number, part: number): Vec3 => {
+        const at = mireProfile[part];
+        const [low, high]: [Vec2, Vec2] =
+            part === 0
+                ? [
+                      [at[0] + 0.2, 0],
+                      [at[0] - 0.2, 0],
+                  ]
+                : [mireProfile[part - 1], mireProfile[part + 1] ?? at];
+        const across = minus(lieOf(along + 0.2, at), lieOf(along - 0.2, at));
+        const normal = unit(cross(across, minus(lieOf(along, high), lieOf(along, low))));
+        return normal[1] < 0 ? times(normal, -1) : normal;
+    };
     /** The section `step` pieces along, and the mud's texture unrolled over it from where the ground's leaves off at its foot. */
-    const sectionAt = (step: number): { at: Vec3; uv: Vec2 }[] => {
-        const section = mireProfile.map((at) => lieOf(from + ((to - from) * step) / steps, at));
+    const sectionAt = (step: number): { at: Vec3; normal: Vec3; uv: Vec2 }[] => {
+        const along = from + ((to - from) * step) / steps;
+        const section = mireProfile.map((at) => lieOf(along, at));
         const [[footX, , footZ]] = section;
         let up = 0;
-        return section.map((at, index) => {
-            if (index) up += Math.hypot(...minus(at, section[index - 1]));
-            return { at, uv: mesh.planarUvOf('swampMud', [footX - nx * up, 0, footZ - nz * up], [0, 1, 0]) };
+        return section.map((at, part) => {
+            if (part) up += Math.hypot(...minus(at, section[part - 1]));
+            const uv = mesh.planarUvOf('swampMud', [footX - nx * up, 0, footZ - nz * up], [0, 1, 0]);
+            return { at, normal: normalAt(along, part), uv };
         });
     };
     const sections = Array.from({ length: steps + 1 }, (_, step) => sectionAt(step));
-    for (let step = 0; step < steps; step++)
+    for (let step = 0; step < steps; step++) {
+        const [here, next] = [sections[step], sections[step + 1]];
         for (let part = 0; part + 1 < mireProfile.length; part++) {
-            const into = part + 2 < mireProfile.length ? 0.8 : -1;
-            const [here, next] = [sections[step], sections[step + 1]];
             const [a, b, c, d] = [here[part], next[part], next[part + 1], here[part + 1]];
-            const normal: Vec3 = [nx * into, into > 0 ? 0.6 : 0, nz * into];
-            mesh.quad('swampMud', [a.at, b.at, c.at, d.at], normal, [a.uv, b.uv, c.uv, d.uv]);
+            mesh.smoothQuad(
+                'swampMud',
+                [a.at, b.at, c.at, d.at],
+                [a.normal, b.normal, c.normal, d.normal],
+                [a.uv, b.uv, c.uv, d.uv],
+            );
         }
+        // Down behind its crest, for whoever sees it from the other side.
+        const [top, nextTop] = [here[here.length - 1].at, next[next.length - 1].at];
+        const down = ([x, , z]: Vec3): Vec3 => [x, context.groundHeight([x, z]) - 0.12, z];
+        mesh.quad('swampMud', [top, nextTop, down(nextTop), down(top)], [-nx, 0, -nz]);
+    }
     return (along, share) => lieOf(along, [0.5, share]);
 };
 

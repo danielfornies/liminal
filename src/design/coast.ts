@@ -3,7 +3,7 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
 import { type Bays, bayNear, seawardWidthAt, standoffAt } from './coastBays';
-import { coastConfig, waterlineOf } from './coastLand';
+import { backshoreOf, coastConfig, type LandsEnd, waterlineOf } from './coastLand';
 import { bandHalfWidthAt, bandHeading, bandRoomToward, type JourneyPlan, placeOf } from './journey';
 import { worldConfig } from './worldConfig';
 
@@ -120,19 +120,20 @@ export const layCoast = (seed: number, plan: JourneyPlan, bays: Bays): Coast => 
     };
 };
 
-/** The waterline, in metres offshore, over the plain backshore every preview has. */
-export const plainWaterline = waterlineOf(coastConfig.backshore, 0);
+/** The waterline of a preview, in metres offshore, over a plain back of the shore. */
+const plainWaterline = (end: LandsEnd): number => waterlineOf(backshoreOf(end), 0, end);
 
 /**
  * The coast a preview is laid on. Of the whole zone: the sea to the south, the origin on its beach. Of one room of it:
- * every chunk as far `out` past the waterline as that room lies, give or take a few metres, so the bed rolls under it.
+ * every chunk as far `out` past the waterline as that room lies, give or take a few metres, so the bed rolls under it, and
+ * the land meeting the sea in the way it asks for.
  */
-export const previewCoast = (out?: number): Coast => ({
+export const previewCoast = (out?: number, end: LandsEnd = 'beach'): Coast => ({
     offshoreAt: ([x, z]) => {
-        if (out === undefined) return z + plainWaterline - 26;
+        if (out === undefined) return z + plainWaterline(end) - 26;
 
         const wave = (at: number) => smoothstep(0, 1, Math.abs(((((at / (size * 2)) % 2) + 2) % 2) - 1)) - 0.5;
-        return plainWaterline + out + 5 * wave(x) + 9 * wave(z + size);
+        return plainWaterline(end) + out + 5 * wave(x) + 9 * wave(z + size);
     },
     bayOf: () => 0,
     isSea: () => true,

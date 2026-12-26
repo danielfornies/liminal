@@ -9,6 +9,7 @@ import type { Door, DoorDeed } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
+import { AbyssVoice } from './abyssVoice';
 import { BeastVoice, type HeardBeast } from './beastVoice';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
@@ -193,6 +194,7 @@ export class AudioEngine {
     private wading?: WadingSound;
     private inLock?: LockSound;
     private deep?: DeepVoices;
+    private abyss?: AbyssVoice;
     private wave?: FarWave;
     /** The player's own steps and breathing, recorded. */
     private playerSounds?: PlayerSounds;
@@ -314,6 +316,10 @@ export class AudioEngine {
         this.inLock = new LockSound(context, this.output, (id) => recorded.buffer(id));
         const beast = (kind: Beast) => new BeastVoice(kind, context, noise, this.output, (id) => recorded.buffer(id));
         this.beasts = { wolf: beast('wolf'), goat: beast('goat'), wreck: beast('wreck') };
+        const deepEcho = context.createConvolver();
+        deepEcho.buffer = impulseResponse(context, 6.5);
+        deepEcho.connect(filter(context, 'lowpass', 700)).connect(context.destination);
+        this.abyss = new AbyssVoice(context, throughWater, deepEcho, this.passing, (id) => recorded.buffer(id));
         this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
@@ -479,9 +485,9 @@ export class AudioEngine {
         this.inLock?.update(heard);
     }
 
-    /** Something vast goes by, far down in the sea. */
-    groan(): void {
-        this.wading?.groan(1);
+    /** What lives in the abyss, as `audio/abyssVoice.ts` has it; none before there is any sound. */
+    get fromTheAbyss(): AbyssVoice | undefined {
+        return this.abyss;
     }
 
     /** What a door does, heard `at` where it stands. */

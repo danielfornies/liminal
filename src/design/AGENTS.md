@@ -25,8 +25,10 @@ the save, physics, doors and unease.
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
+| `abyss.ts` | What waits past the lip of the abyss: when it calls, goes by and comes, and how long whoever is let go falls |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
+| `clifftops.ts` | What stands at the top of a cliff over the sea on each shore: its rock, its railing, and the wall or bank before it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -413,6 +415,19 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   over the clouds, which has no way down to a beach. In a custom
   dream the first bay opens a few rooms from the bedroom, even in a dream of a single step. Before that edition, a dream
   of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
+- **It is unveiled little by little** (`unveils`, `BayKind`), in walks planned by edition 29 or later. Nobody can walk the
+  whole dream along its beaches, and the first ones are only looked at:
+  - The first bay is **glimpsed**: a bank, or by the streets a wall, stands between the walk and the sea, with the sound of
+    surf over it. About every 21 m is a gap a few metres wide with a strip of far water in it (`bankWhole`). No room there
+    has its front on the sea, which would give it away.
+  - The second is a **clifftop**: the whole sea from 17 m above it, behind a rope or a railing, and no way down.
+  - From the third on, the shore can be walked. A walk of fewer than four bays holds back one at the most, and one of fewer
+    than three none (`bayConfig.withheld`), so every walk with a sea has a beach in it.
+  - **The drop is what keeps people out, never a locked door**, and no hatch or door in the deep lets anyone out under
+    these cliffs. The guard at the brink stops them (`guardOut`), and `clifftop.test.ts` checks that nobody gets past it.
+  - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
+    did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
+  - `?archetype=seaBank` and `?archetype=seaCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds both.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in
@@ -423,7 +438,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   haze (`WorldLayout.lightAshore`), and its own light comes in over the metres of `shoreConfig.lent`. The weather comes along
   too (§ Weather), and so does a garden's evening (§ The hours).
 - **How a room under a roof meets it.** Most have a doorway onto the beach, or a wall. Now and then one is a room with its
-  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, nearly two to
+  front on the sea (`Archetype.seafront`), all glass towards the water with a way out that is never locked, about one to
   a walk (`WorldLayout.seafrontRoom`):
   - It stands only on the band, where it meets the beach on the level and no doorway stands above its floor, since a stair
     would come between it and its view.
@@ -434,7 +449,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     it, dressed like its neighbours, so nothing further inland shows above the glass.
   - A walk that already holds that edge as a wall or a door keeps it, and the room it had.
 - **How the land goes down.** `coastLand` works out the ground from how far `offshore` a point lies: a beach, the
-  waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched.
+  waterline, shallows, a bed that falls away, and at `lip` the abyss. The band's own ground is never touched. Where the
+  land ends in a `cliff` or behind a `bank` (`LandsEnd`), it breaks off over the beach instead.
 - **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
   later, goes on past the end of the daylight, down two long slopes with a terrace between them, to a floor 80 m down.
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
@@ -484,6 +500,19 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
+- **What lives past the lip** (`abyss.ts`, played out by `world/Abyss.ts`) is heard from far up the slope, and seen only by
+  someone who stands at the lip. Its times and distances are in `abyssConfig`:
+  - **Its voice is far off** all the way down (`heard`, `abyssDistance`), and close only at the lip.
+  - **At the lip a cold light wells up far down now and then** (`glow`), and shapes too big to make out whole pass before it.
+    After a few seconds the thing itself goes by (`passes`).
+  - **Whoever lingers is come for** (`comes`). Something clicks close by, its voice stops and the lamps fail (`hushed`), and
+    then it is there. Going back up the slope in time is enough, though it remembers for a while (`forgets`).
+  - **Whoever pushes on is let go** (`insists`). They plunge into the dark with hardly a say in where, and it finds them on
+    the way down (`falls`). Nothing brings them back up.
+  - **It harms as the beasts that hunt do**: all goes dark, and they come round on the nearest beach
+    (`WorldLayout.beachNear`), facing the sea, hurt for a minute or so. Nothing in the save changes but where they are. Where no
+    beach is in reach, it leaves them be and the water holds them.
+  - `?zone=sea&abyss` begins the walk just short of the lip.
 - **A way along the bottom.** A lit door on the bed of the deep comes out on the bed off another shore, a dozen rooms off or
   more and as deep as they went in, for whoever has walked down that far (`WorldLayout.otherShore`). It goes one way, and the
   climb to the beach is before them.

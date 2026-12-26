@@ -1,9 +1,12 @@
+import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp, lerp, smoothstep } from '../shared/math';
-import { valueNoise } from '../shared/random';
+import { hashUnit, valueNoise } from '../shared/random';
 import type { CoastGround } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { type Clifftop, clifftops, isBanked } from './clifftops';
 import { roadCut } from './coastRoads';
 import { bedLift, type ShoreShares, sharesOf } from './seaFloors';
+import type { ShoreStyle } from './shores';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -21,6 +24,18 @@ export const coastConfig = {
     beach: 10,
     /** Over how many metres the land comes down to the beach, by how high it stands, and never more than `most`. */
     descent: { least: 8, perMeter: 1.3, most: 34 },
+    /**
+     * Where a cliff stands over the beach instead: how high its top lies over the sea beside buildings, and at the `least`
+     * wherever the land is lower; how far past `bends` its brink is, how much further in or out that wanders and over what
+     * length, and how far the face runs from there to its foot.
+     */
+    cliff: { top: 17, least: 12, brink: 2.4, wanders: 1.1, wavelength: 9, face: 4.2 },
+    /**
+     * Where the sea is only glimpsed: a bank between the land and its cliff, how `high` it stands over the land and how
+     * `wide` it is at its foot, and how far that sets the brink back. The `gaps` in it come this far `apart` along the
+     * shore, each up to `strays` of that out of its place; one is open for `open` metres, and `whole` again so far past.
+     */
+    bank: { high: 2.9, wide: 7.5, back: 11, gaps: { apart: 21, strays: 0.5, open: [0.6, 1.6], whole: 2.8 } },
     /** Banks and troughs on the sea bed, as deep as they may be at most. */
     ripple: { amplitude: 0.5, wavelength: 13 },
     /** Metres between the points the coast is worked out at; between them it is even. */
@@ -82,14 +97,78 @@ export const bedDepth = (out: number, profile: SeaProfile): number => {
     return bed[bed.length - 1][1];
 };
 
+/**
+ * How the land meets the sea: it runs down to the `beach`, or breaks off in a `cliff` that nobody gets down, or does so
+ * behind a `bank` that hides all but a strip of the water.
+ */
+export type LandsEnd = 'beach' | 'cliff' | 'bank';
+
 /** The coast at a point of the world: how far offshore it lies, how wild its land is, the sea, its level, and its shores. */
-export type CoastPoint = { offshore: number; wild: number; level: number; shores: ShoreShares; profile: SeaProfile };
+export type CoastPoint = {
+    offshore: number;
+    wild: number;
+    level: number;
+    shores: ShoreShares;
+    profile: SeaProfile;
+    end: LandsEnd;
+    /** The way out to the open sea, a unit vector. */
+    outward: Vec2;
+};
+
+/** How far a bank sets a cliff's brink back from where it stands without one. */
+const setBack = (end: LandsEnd): number => (end === 'bank' ? coastConfig.bank.back : 0);
+
+/** How high the coast's own ground lies over the sea beside buildings, where nothing wild holds the land higher. */
+export const backshoreOf = (end: LandsEnd): number => (end === 'beach' ? coastConfig.backshore : coastConfig.cliff.top);
 
 /** Where the water begins, in metres offshore, below land standing at `land` over a sea at `level`. */
-export const waterlineOf = (land: number, level: number): number => {
-    const { bends, crest, beach, descent } = coastConfig;
+export const waterlineOf = (land: number, level: number, end: LandsEnd = 'beach'): number => {
+    const { bends, crest, beach, descent, cliff } = coastConfig;
+    if (end !== 'beach') return bends + setBack(end) + cliff.brink + cliff.face + beach;
+
     const over = Math.max(0, land - level - crest);
     return bends + clamp(descent.least + over * descent.perMeter, descent.least, descent.most) + beach;
+};
+
+/** How far `out` from the waterline nobody gets past: a stride back from the furthest in a brink wanders, or the foot of a bank. */
+export const guardOut = (end: Exclude<LandsEnd, 'beach'>): number =>
+    -coastConfig.beach - coastConfig.cliff.face - coastConfig.cliff.wanders - 0.9 - setBack(end);
+
+/** How whole the bank is at a world point along it, from 0 in a gap to 1, on a shore whose sea lies `outward`. */
+export const bankWhole = ([x, z]: Vec2, [outX, outZ]: Vec2): number => {
+    const { apart, strays, open, whole } = coastConfig.bank.gaps;
+    const along = z * outX - x * outZ;
+    const nearest = Math.round(along / apart);
+    const past = [nearest - 1, nearest, nearest + 1].map((gap) => {
+        const middle = (gap + (hashUnit(gap, 'gap') - 0.5) * strays) * apart;
+        return Math.abs(along - middle) - lerp(...open, hashUnit(gap, 'open')) / 2;
+    });
+    return smoothstep(0, whole, Math.min(...past));
+};
+
+/** How high a bank stands over the land at a world point `out` from the waterline. */
+const bankOver = (point: Vec2, out: number, { shores, outward }: Pick<CoastPoint, 'shores' | 'outward'>): number => {
+    const { high, wide } = coastConfig.bank;
+    const across = (out - guardOut('bank')) / wide;
+    if (across <= 0 || across >= 1) return 0;
+
+    const banked = shores.reduce((sum, [style, share]) => sum + (isBanked(style) ? share : 0), 0);
+
+    const rough = 1 + 0.18 * valueNoise(point[0] / 3.1, point[1] / 3.1, 4179);
+    return (
+        high *
+        rough *
+        smoothstep(0.3, 0.7, banked) *
+        bankWhole(point, outward) *
+        smoothstep(0, 0.52, across) *
+        smoothstep(1, 0.48, across)
+    );
+};
+
+/** How far out from the waterline a cliff's foot is at a world point. */
+export const cliffFoot = ([x, z]: Vec2): number => {
+    const { beach, cliff } = coastConfig;
+    return valueNoise(x / cliff.wavelength, z / cliff.wavelength, 4177) * cliff.wanders - beach;
 };
 
 /**
@@ -99,14 +178,17 @@ export const waterlineOf = (land: number, level: number): number => {
  */
 export const coastLand = (
     natural: number,
-    { offshore, wild, level, shores, profile }: CoastPoint,
+    { offshore, wild, level, shores, profile, end, outward }: CoastPoint,
     [x, z]: Vec2,
 ): number => {
-    const { bends, backshore, crest, beach, ripple } = coastConfig;
-    const land = lerp(level + backshore, natural, wild);
+    const { bends, crest, beach, ripple, cliff } = coastConfig;
+    const lies = lerp(level + backshoreOf(end), natural, wild);
+    // Low land comes up to a cliff's brink before the band's edge is far behind, or it would be no cliff.
+    const land =
+        end !== 'beach' ? Math.max(lies, lerp(lies, level + cliff.least, smoothstep(0, bends, offshore))) : lies;
     if (offshore <= bends) return land;
 
-    const waterline = waterlineOf(land, level);
+    const waterline = waterlineOf(land, level, end);
     const out = offshore - waterline;
     const deep = bedDepth(out, profile);
     const rolling =
@@ -115,7 +197,13 @@ export const coastLand = (
         out < 0
             ? level + crest * smoothstep(0, beach, -out)
             : level - deep + rolling + bedLift(shores, { x, z, out, deep }, seaProfiles[profile].lip);
-    const ground = lerp(land, shore, smoothstep(bends, waterline - beach, offshore));
+    const foot = cliffFoot([x, z]);
+    const down =
+        end !== 'beach' ? smoothstep(foot - cliff.face, foot, out) : smoothstep(bends, waterline - beach, offshore);
+    const ground = lerp(land, shore, down);
+    if (end === 'bank') return ground + bankOver([x, z], out, { shores, outward });
+    if (end === 'cliff') return ground;
+
     return out < 0 ? roadCut(ground, level, shores, { x, z, out }) : ground;
 };
 
@@ -142,14 +230,24 @@ export const readCoast = (coast: CoastGround, origin: Vec2, [x, z]: Vec2): Coast
         level: coast.level,
         shores: sharesOf(corners, u / size - column, v / size - row),
         profile: coast.profile,
+        end: coast.end,
+        outward: coast.outward,
     };
 };
 
 /** How far out from the waterline a world point lies, and how deep the even bed is there, over `natural` land. */
 export const outAt = (
     natural: number,
-    { offshore, wild, level, profile }: CoastPoint,
+    { offshore, wild, level, profile, end }: CoastPoint,
 ): { out: number; deep: number } => {
-    const out = offshore - waterlineOf(lerp(level + coastConfig.backshore, natural, wild), level);
+    const out = offshore - waterlineOf(lerp(level + backshoreOf(end), natural, wild), level, end);
     return { out, deep: bedDepth(out, profile) };
+};
+
+/** What a cliff is of at a point `out` from the waterline; undefined at its foot, where the beach begins. */
+export const cliffSoil = (style: ShoreStyle, out: number, end: Exclude<LandsEnd, 'beach'>): MaterialKey | undefined => {
+    const { top, rock }: Clifftop = clifftops[style];
+    if (out > -coastConfig.beach - 0.4) return undefined;
+    // The turf runs out just past a railing, and over the whole of a bank.
+    return out > guardOut('cliff') + (end === 'bank' ? 0.9 : 0.7) ? rock : top;
 };

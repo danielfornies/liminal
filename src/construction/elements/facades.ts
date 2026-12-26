@@ -18,6 +18,7 @@ import { gableFacade } from './gableFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
+import { drawMinster, minsterFacade } from './minster';
 import { plantFacade } from './plantFacades';
 import { drawRooftops } from './rooftops';
 import { drawSeawall, seawallFacade } from './seawall';
@@ -45,6 +46,7 @@ const facadeBuilders = {
     store: storeFacade,
     office: officeFacade,
     seawall: seawallFacade,
+    minster: minsterFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -141,5 +143,6 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         drawFlank(context, context.mesh, side, style);
         drawRooftops(context, context.mesh, side, style);
         drawSeawall(context, context.mesh, side, style);
+        drawMinster(context, context.mesh, side, style);
     });
 };

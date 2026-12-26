@@ -8,7 +8,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
  * and fins as thick as fins are, with a rounded front edge and a thin back one. Every part is closed and faces outwards.
  *
  * Besides its position and normal, a point carries its `skin`: how pale it is there, from 0 to 1, and how far out along
- * a paddle it lies, for the paddle to beat.
+ * a paddle it lies, for the paddle to beat. Below 0 that says how far out along a jaw it lies, for the jaw to open.
  */
 
 /** A round of a body: how far along it lies, its half width, how far it goes over and under its middle, and its lift. */
