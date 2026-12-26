@@ -124,7 +124,7 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, this.lures.mesh, this.tsunami.mesh, ...this.shapes.meshes];
+        return [this.mesh, this.snow.mesh, this.lures.mesh, ...this.tsunami.meshes, ...this.shapes.meshes];
     }
 
     /** Whether the eye is under the sea. */

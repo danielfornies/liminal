@@ -50,6 +50,10 @@ const oceanLook = {
     foam: { meters: 5.2, coarse: 17 },
 } as const;
 
+/** How much of the sea, and of what floats on it, the haze has `distance` metres off, where it lies `thick` to the metre. */
+export const seaVeil = (distance: Node<'float'>, thick: Node<'float'>): Node<'float'> =>
+    exp(pow(distance.mul(thick).div(oceanLook.fades), 0.9).negate()).oneMinus();
+
 /** What the chart says of the sea at a world point, as the tide has it. */
 const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
     const { u_seaWindow, u_seaChart, u_seaTide } = shared;
@@ -188,9 +192,7 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
         froth,
         white.mul(0.92),
     );
-    const veil = exp(pow(distance.mul(haze.a).div(oceanLook.fades), 0.9).negate())
-        .oneMinus()
-        .toVar();
+    const veil = seaVeil(distance, haze.a).toVar();
     const alpha = mix(covered, 1, veil).toVar();
     const colour = mix(added.div(max(covered, 0.02)), haze.rgb, veil);
     // Where the last of a wave runs out, it thins to nothing.

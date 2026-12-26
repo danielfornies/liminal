@@ -500,7 +500,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
 - **It must look far off.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind haze, the
   thickest along its foot. Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
-  on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
+  on end: the same ripples, and the same sky mirrored in it (`skyIn`). A ship (`FarShip.ts`)
+  lies on the sea before it, its bow to it, for the wave to be measured by. It floats in the water and never on the wave: the
+  sea cuts its hull off and mirrors it, and the haze has it as it has the sea there (`seaVeil`). It lies past the far plane,
+  so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`).
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.

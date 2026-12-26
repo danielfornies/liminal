@@ -60,9 +60,6 @@ const waveLook = { rush: 24, swell: 19, veiled: { crest: 0.3, foot: 0.66 } } as 
  */
 export const lostIn = { from: 0.02, to: 0.05 } as const;
 
-/** How much of the way up the face the ship is. */
-const shipRides = 0.52;
-
 /** What the wave's shader is told of it. */
 export const createTsunamiState = () => ({
     height: uniform(0),
@@ -71,8 +68,6 @@ export const createTsunamiState = () => ({
     way: uniform(new Vector2(0, 1)),
     /** How far along it the eye has walked, in metres. */
     walked: uniform(0),
-    /** Where along it the ship is. */
-    ship: uniform(0),
 });
 export type TsunamiState = ReturnType<typeof createTsunamiState>;
 
@@ -123,26 +118,6 @@ const fallenAlong = (along: Node<'float'>, time: Node<'float'>): Node<'float'> =
             .mul(0.62),
     );
 
-/** A ship on its way up the face, side on: how much of it there is at a point `at` metres from its middle, and its lamps. */
-const shipAt = (at: Node<'vec2'>): Node<'vec2'> => {
-    const box = (x: number, y: number, wide: number, high: number) =>
-        smoothstep(wide + 1.5, wide - 1.5, abs(at.x.sub(x))).mul(smoothstep(high + 1.2, high - 1.2, abs(at.y.sub(y))));
-    // Flat along the water, and its deck sweeping up to both ends.
-    const deck = at.x.mul(at.x).mul(0.0011).add(4);
-    const bow = smoothstep(2, -2, abs(at.x).sub(at.y.mul(0.5).add(66)));
-    const hull = smoothstep(-8, -6, at.y)
-        .mul(smoothstep(1, -1, at.y.sub(deck)))
-        .mul(bow);
-    const body = max(
-        max(hull, box(-46, 15, 8, 11)),
-        max(box(-46, 29, 2, 6), max(box(4, 14, 1.2, 11), box(38, 14, 1.2, 11))),
-    );
-    const lamps = box(-46, 21, 7, 0.9)
-        .add(box(4, 25, 0.9, 1))
-        .add(box(60, 12, 0.8, 1));
-    return vec2(body, lamps);
-};
-
 type Shaded = {
     shared: SharedUniforms;
     state: TsunamiState;
@@ -164,7 +139,7 @@ type Shaded = {
  */
 const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Shaded) => {
     const { u_time, u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
-    const { way, height, ship } = state;
+    const { way } = state;
     const { crestAt, lipAt } = waveShape;
     const { rush } = waveLook;
     const face = clamp(up.div(crestAt), 0, 1).toVar();
@@ -248,28 +223,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(blown.oneMinus().pow(1.7))
         .mul(thrown.mul(0.7).add(0.3));
 
-    const color = mix(water, froth, white.mul(0.85)).toVar();
-    // It rides part of the way up, bow to the crest and never nearer to it.
-    const rides = vec2(
-        along.sub(ship),
-        up
-            .sub(shipRides * crestAt)
-            .mul(height)
-            .mul(0.62),
-    );
-    const heel = sin(u_time.mul(0.23)).mul(0.05).add(0.2).toVar();
-    const seen = shipAt(
-        vec2(
-            rides.x.mul(cos(heel)).add(rides.y.mul(sin(heel))),
-            rides.y
-                .mul(cos(heel))
-                .sub(rides.x.mul(sin(heel)))
-                .sub(sin(u_time.mul(0.31)).mul(3)),
-        ),
-    ).toVar();
-    color.assign(mix(color, body.mul(0.16), seen.x));
-    color.addAssign(vec3(1, 0.62, 0.3).mul(seen.y).mul(0.75));
-    return { color, shows: mix(1, smoke, spray), face };
+    return { color: mix(water, froth, white.mul(0.85)), shows: mix(1, smoke, spray), face };
 };
 
 /** The wave's material: laid by its `profile` (how far forward, how high, how long up, each to its height) and `turned`. */

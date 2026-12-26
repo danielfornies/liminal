@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, test } from 'vitest';
 import { createSharedUniforms } from '../../materials/sharedUniforms';
+import { shipConfig } from '../sea/FarShip';
 import { Tsunami, tsunamiConfig } from '../sea/Tsunami';
 
 const frame = 0.1;
@@ -17,7 +18,7 @@ const shore = () => {
         camera.updateMatrixWorld();
         for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, isDue);
     };
-    return { wave, look, shared };
+    return { wave, look, shared, camera };
 };
 
 describe('the wave that never comes', () => {
@@ -70,6 +71,21 @@ describe('the wave that never comes', () => {
             return (rise - climbs[index].rise) / (travelled - climbs[index].travelled);
         });
         expect(paces).toEqual([...paces].sort((a, b) => a - b));
+    });
+
+    test('has a ship lie before it, in the water, that nobody can come up to', () => {
+        const { wave, look, camera } = shore();
+        const [, ship] = wave.meshes;
+        look(1, 'out');
+        expect(ship.visible).toBe(false);
+        look(tsunamiConfig.after + 1, 'inland');
+        look(1, 'out');
+        expect(ship.visible).toBe(true);
+        expect(ship.position.z).toBeCloseTo(shipConfig.out);
+        expect(Math.abs(ship.position.y)).toBeLessThanOrEqual(shipConfig.heaves);
+        camera.position.z = shipConfig.out;
+        look(1, 'out');
+        expect(ship.position.z - camera.position.z).toBeCloseTo(shipConfig.nearest);
     });
 
     test('stands off no other shore, and is not seen from under the sea', () => {

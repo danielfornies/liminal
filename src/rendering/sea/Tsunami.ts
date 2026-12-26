@@ -3,6 +3,7 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { createTsunamiMaterial, createTsunamiState, lostIn, waveShape } from '../../materials/tsunamiMaterial';
 import { dampFactor } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
+import { FarShip } from './FarShip';
 
 /**
  * The wave on the horizon, right across it, that is always about to come. It keeps as far off however anyone walks, and its
@@ -12,7 +13,6 @@ import type { Vec2 } from '../../types/geometry';
  * - It is `least` high as it is first seen, and `grows` a little each time it goes unseen for `unseen` seconds, up to `most`.
  *   While it is watched it still rises, by `creeps` a second: less than anyone could swear to.
  * - It rises once someone has stood on the shore for `after` seconds, and only while they look elsewhere.
- * - A ship is on its way up it, `shipAside` along from whoever first sees it.
  */
 export const tsunamiConfig = {
     least: 215,
@@ -23,7 +23,6 @@ export const tsunamiConfig = {
     after: 26,
     /** How far round from straight out to sea a look must be turned for none of it to be seen, in radians. */
     turnedAway: 2.3,
-    shipAside: 640,
 } as const;
 
 /** The points across it, and up its face and over its crest. */
@@ -81,6 +80,8 @@ const sheetGeometry = (): BufferGeometry => {
  */
 export class Tsunami {
     readonly mesh: Mesh;
+    /** On the sea before it. */
+    private readonly ship: FarShip;
     private readonly state = createTsunamiState();
     /** Seconds on the shore before it rose, and seconds since it was last in sight. */
     private ashore = 0;
@@ -104,6 +105,12 @@ export class Tsunami {
         // Straight after the sea it stands in, before rain and spray.
         this.mesh.renderOrder = -9;
         scene.add(this.mesh);
+        this.ship = new FarShip(scene, shared, layer, way);
+    }
+
+    /** Everything of it there is to compile a shader for. */
+    get meshes(): Mesh[] {
+        return [this.mesh, ...this.ship.meshes];
     }
 
     /** How near it seems to be to coming, from 0 where there is none to 1 at its tallest. */
@@ -113,13 +120,14 @@ export class Tsunami {
 
     hide(): void {
         this.mesh.visible = false;
+        this.ship.hide();
     }
 
     /** Stands it out to sea from the eye at `level`, where `isDue`: the walk's one bay that has it. */
     update(deltaSeconds: number, camera: Camera, level: number, isDue: boolean): void {
-        const { least, most, grows, creeps, unseen, after, turnedAway, shipAside } = tsunamiConfig;
-        const { u_sea } = this.shared;
-        const { height, shown, walked, ship } = this.state;
+        const { least, most, grows, creeps, unseen, after, turnedAway } = tsunamiConfig;
+        const { u_sea, u_time } = this.shared;
+        const { height, shown, walked } = this.state;
         const isOut = isDue && u_sea.value.z === 0 && u_sea.value.y > 0.5;
         if (isDue) this.ashore += deltaSeconds;
         camera.getWorldDirection(this.ahead);
@@ -131,7 +139,7 @@ export class Tsunami {
         if (!isUnseen) this.isGrown = false;
         walked.value = camera.position.z * x - camera.position.x * z;
         if (this.ashore > after && this.unseen > unseen && !this.isGrown) {
-            if (!this.wanted) ship.value = walked.value + shipAside;
+            if (!this.wanted) this.ship.layOff(camera);
             this.wanted = this.wanted ? Math.min(most, this.wanted + grows) : least;
             height.value = this.wanted;
             this.isGrown = true;
@@ -140,6 +148,7 @@ export class Tsunami {
         height.value += (this.wanted - height.value) * dampFactor(0.5, deltaSeconds);
         shown.value = u_sea.value.y;
         this.mesh.visible = isOut && !isHidden && this.wanted > 0;
+        this.ship.update(camera, level, u_time.value, this.mesh.visible);
         this.mesh.position.set(camera.position.x, level, camera.position.z);
         this.mesh.updateMatrixWorld();
     }
