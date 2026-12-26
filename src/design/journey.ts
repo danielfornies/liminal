@@ -82,7 +82,7 @@ type JourneyShape = {
     courts?: true;
     /** Whether great buildings stand by themselves out in the snow and the desert (`precincts.ts`). */
     outposts?: true;
-    /** Whether people's homes stand behind the streets, and a lake in the court of the concrete halls. */
+    /** Whether flats stand among the streets and houses between the back gardens, and what else came with them (`precincts.ts`). */
     homes?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
@@ -413,6 +413,7 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the eighteenth, with flats, empty houses, two more courts, and great buildings in the woods and the farmland. */
     19: {
         length: [210, 250],
         families: 'every',
@@ -494,7 +495,7 @@ export const laysOutposts = (edition: JourneyEdition): boolean => {
     return shape.outposts === true;
 };
 
-/** Whether people's homes stand behind the streets of worlds planned by `edition`, and a lake in their concrete halls. */
+/** Whether worlds planned by `edition` have flats in their streets, houses between their back gardens, and what else came with them. */
 export const laysHomes = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.homes === true;

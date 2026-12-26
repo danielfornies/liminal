@@ -106,6 +106,60 @@ export const cityZones = {
             weather: { wind: 0.2 },
         },
     },
+    // The homes over the shops: tiled to the shoulder and plastered over, the plaster gone the colour of tea.
+    flats: {
+        label: 'Tenement Flats',
+        mapColor: '#8a6a3c',
+        enclosure: 'indoor',
+        ceilingHeight: 3.5,
+        wainscotHeight: 1.45,
+        form: { trim: 'skirting', cornerRadius: 0.3, ceilingCove: 0.16, edgeRadius: 0.02, propEdgeRadius: 0.012 },
+        materials: {
+            floor: 'schoolTerrazzo',
+            ceiling: 'officePlasterCeiling',
+            wallLower: 'tealTile',
+            wallUpper: 'schoolDistemper',
+        },
+        // One wing goes with the yellow brick outside, sunk into its sodium lamps, and one with the red.
+        finishes: [
+            {
+                floor: 'checkerFloor',
+                ceiling: 'officePlasterCeiling',
+                wallLower: 'schoolDadoOchre',
+                wallUpper: 'schoolDistemper',
+                grade: { tint: [1.04, 0.98, 0.93], shade: [1.05, 0.88, 0.7] },
+            },
+            {
+                floor: 'herringboneRed',
+                ceiling: 'officePlasterCeiling',
+                wallLower: 'sewerWhiteTile',
+                wallUpper: 'brickRed',
+                grade: { tint: [1.04, 0.96, 0.95], shade: [1.04, 0.84, 0.8] },
+            },
+        ],
+        edges: { door: 0.5, wide: 0.3, open: 0.06, wall: 0.14 },
+        footsteps: 'tile',
+        // The street goes on outside, through the walls.
+        soundscape: { beds: { rain: 0.22, city: 0.2, hum: 0.25 }, reverb: 0.5, eventsPerMinute: 1 },
+        atmosphere: {
+            fog: { color: '#1f1c1a', densityPerMeter: 0.03 },
+            sky: { zenithColor: '#05070f', stars: 0.15, clouds: 0.85 },
+            hemisphere: { skyColor: '#ffdcae', groundColor: '#241c18', intensity: 0.3 },
+            sun: { intensity: 0, color: '#9fb4ff' },
+            environment: { intensity: 0.08 },
+            exposure: 1.15,
+            darkness: 0.8,
+            reflection: { intensity: 0.8 },
+            grade: {
+                tint: [1.03, 0.99, 0.94],
+                shade: [0.86, 0.92, 0.98],
+                saturation: 0.95,
+                contrast: 1.1,
+                vignette: 0.65,
+            },
+            particles: { dust: 0.08 },
+        },
+    },
     arcade: {
         label: 'Neon Arcade',
         mapColor: '#d13ba0',

@@ -52,6 +52,43 @@ export type Precincts = {
     laidBy: (edition: JourneyEdition) => boolean;
 };
 
+/** What the blocks of the night city hold, before there are flats in them. */
+const nightCity = {
+    /** What stands behind the night streets: a building to a block, gone into from one street and out of on the next. */
+    city: {
+        blocks: { street: { parking: 1.4, arcade: 1, furnitureStore: 0.9, club: 0.8, hotel: 0.6 } },
+        plan: { kind: 'behindStreets', share: cityGridConfig.buildingShare },
+        stream: 'buildingKind',
+        ways: { door: 0.55, wide: 0.27, wall: 0.18 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** The backs of clubs, arcades and car parks, among the alleys. */
+    alleys: {
+        blocks: { alley: { parking: 1, arcade: 1, club: 1.2 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.6,
+            shapes: { square: 1, wide: 2, deep: 2 },
+            streams: { row: 'alleyRow', block: 'alleyBlock', shape: 'alleyShape' },
+        },
+        stream: 'alleyKind',
+        ways: { door: 0.65, wide: 0.15, wall: 0.2 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** The inside of the blocks in the neon rain: car parks, arcades, clubs, and halls as big as the block. */
+    rain: {
+        blocks: { megablock: { megastructure: 2, parking: 0.8, club: 0.8, arcade: 0.8 } },
+        plan: { kind: 'besidePlazas', share: 0.4 },
+        stream: 'rainKind',
+        ways: { door: 0.3, wide: 0.55, wall: 0.15 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+} as const satisfies Record<string, Precincts>;
+
 export const precincts = {
     /** The halls standing in the fairs: off the midway under a roof, and out on the far side. */
     fairs: {
@@ -96,38 +133,52 @@ export const precincts = {
         stream: 'plantKind',
         laidBy: laysFactories,
     },
-    /** What stands behind the night streets: a building to a block, gone into from one street and out of on the next. */
-    city: {
-        blocks: { street: { parking: 1.4, arcade: 1, furnitureStore: 0.9, club: 0.8, hotel: 0.6 } },
-        plan: { kind: 'behindStreets', share: cityGridConfig.buildingShare },
-        stream: 'buildingKind',
-        ways: { door: 0.55, wide: 0.27, wall: 0.18 },
-        onItsHost: true,
-        laidBy: laysMixedDistricts,
+    /** Flats behind the night streets, in most of the blocks; before there were any, see `city`. */
+    streetHomes: {
+        ...nightCity.city,
+        blocks: { street: { ...nightCity.city.blocks.street, flats: 2 } },
+        laidBy: laysHomes,
     },
-    /** The backs of clubs, arcades and car parks, among the alleys. */
-    alleys: {
-        blocks: { alley: { parking: 1, arcade: 1, club: 1.2 } },
+    /** Flats among the alleys, their stairs in from the back; before there were any, see `alleys`. */
+    alleyHomes: {
+        ...nightCity.alleys,
+        blocks: { alley: { ...nightCity.alleys.blocks.alley, flats: 2 } },
+        laidBy: laysHomes,
+    },
+    /** Old flats nobody pulled down when the blocks of the neon rain went up round them; before, see `rain`. */
+    rainHomes: {
+        ...nightCity.rain,
+        blocks: { megablock: { ...nightCity.rain.blocks.megablock, flats: 1 } },
+        laidBy: laysHomes,
+    },
+    ...nightCity,
+    /** Blocks of flats standing by themselves in the waste ground, the rest of their estate never built. */
+    panelBlocks: {
+        blocks: { field: { flats: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.5,
+            shapes: { square: 1, wide: 1, deep: 1 },
+            streams: { row: 'panelRow', block: 'panelBlock', shape: 'panelShape' },
+        },
+        stream: 'panelKind',
+        ways: { door: 0.68, wide: 0.08, wall: 0.24 },
+        laidBy: laysHomes,
+    },
+    /** Empty houses in rows between the back gardens: in at a kitchen door, through, and out into the next garden. */
+    houseRows: {
+        blocks: { backyards: { houses: 1 } },
         plan: {
             kind: 'scattered',
             precinct: 3,
-            share: 0.6,
-            shapes: { square: 1, wide: 2, deep: 2 },
-            streams: { row: 'alleyRow', block: 'alleyBlock', shape: 'alleyShape' },
+            share: 0.65,
+            shapes: { square: 0, wide: 1, deep: 1 },
+            streams: { row: 'terraceRow', block: 'terraceBlock', shape: 'terraceShape' },
         },
-        stream: 'alleyKind',
-        ways: { door: 0.65, wide: 0.15, wall: 0.2 },
-        onItsHost: true,
-        laidBy: laysMixedDistricts,
-    },
-    /** The inside of the blocks in the neon rain: car parks, arcades, clubs, and halls as big as the block. */
-    rain: {
-        blocks: { megablock: { megastructure: 2, parking: 0.8, club: 0.8, arcade: 0.8 } },
-        plan: { kind: 'besidePlazas', share: 0.4 },
-        stream: 'rainKind',
-        ways: { door: 0.3, wide: 0.55, wall: 0.15 },
-        onItsHost: true,
-        laidBy: laysMixedDistricts,
+        stream: 'terraceKind',
+        ways: { door: 0.68, wide: 0.12, wall: 0.2 },
+        laidBy: laysHomes,
     },
     /** Courts of the megastructure open to the rain, with streets of their own at the bottom. */
     courts: {

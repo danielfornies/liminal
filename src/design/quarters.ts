@@ -121,6 +121,11 @@ export const quarterConfig = {
             ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
         ],
+        flats: [
+            ['landing', 'throughFlat', 'lightCourt', 'letterHall'],
+            ['cornerShop', 'launderette', 'letterHall', 'lightCourt'],
+            ['storageCages', 'launderette', 'landing', 'throughFlat'],
+        ],
         palace: [
             ['enfilade', 'stateApartments', 'throneHall', 'mirrorGallery', 'stateBedroom', 'grandStair'],
             ['salon', 'musicSalon', 'library', 'portraitGallery', 'orangery'],

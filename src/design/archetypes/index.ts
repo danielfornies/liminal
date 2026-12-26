@@ -61,6 +61,7 @@ import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
 import { drownedVillageArchetypes } from './drownedVillage';
 import { emberMoundArchetypes } from './emberMound';
+import { emptyHouseArchetypes } from './emptyHouses';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
@@ -69,6 +70,8 @@ import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
 import { fallenWingsArchetypes } from './fallenWings';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
+import { flatShopArchetypes } from './flatShops';
+import { flatArchetypes } from './flats';
 import { foldedStreetArchetypes } from './foldedStreet';
 import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
@@ -422,6 +425,9 @@ export const archetypes = dressed({
     ...megastructureStreets,
     ...megastructureHomes,
     ...megablockCourt,
+    ...flatArchetypes,
+    ...flatShopArchetypes,
+    ...emptyHouseArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

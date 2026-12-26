@@ -18,7 +18,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
-| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works and glasshouses in the gardens |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works, glasshouses in the gardens, flats in the night city and the waste ground, and houses between the back gardens |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -213,6 +213,11 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     evening in all its windows, seen between the trunks from far off.
   - **strays**, from the same edition: a furniture store alone in the corn with a chair alight on its roof, and a block of
     offices all of glass on a green hill, the hill and the sky in its windows.
+  - **homes**, from the nineteenth edition. Old flats stand behind the night streets, among the alleys and in the neon rain
+    (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
+    waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
+    kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+  - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
@@ -497,6 +502,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the glasshouses,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
+- panelled front doors in the flats and the empty houses;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves, the barren winter and the swamps;

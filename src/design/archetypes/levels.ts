@@ -63,6 +63,7 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         depth: 1.8,
     },
     nightPools: { stair: { width: 1.4, material: 'nightDeck' } },
+    flats: { fascia: 'schoolDistemper', stair: { width: 1.3, material: 'grimeConcrete' }, depth: 1.8 },
     office: {
         fascia: 'plaster',
         stair: { width: 1.3, material: 'concrete' },
@@ -183,6 +184,8 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     cave: { odds: 1, mass: 'caveRock', tunnels: 0.5, bridges: 0.15 },
     hell: { odds: 1, mass: 'hellBasalt', tunnels: 0.5, bridges: 0, hews: true },
     catacombs: { odds: 1, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
+    // A tenement's stairs stand open round the well its lift goes up.
+    flats: { odds: 0 },
 };
 
 /**
@@ -212,6 +215,7 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     sewer: { odds: 0.2, forms: { drum: 1 } },
     cave: { odds: 0.1, forms: { core: 1 } },
     catacombs: { odds: 0.35, forms: { core: 2, drum: 1 } },
+    flats: { odds: 0 },
     hell: { odds: 0 },
     canyon: { odds: 0 },
     winter: { odds: 0 },

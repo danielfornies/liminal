@@ -59,6 +59,8 @@ const furniture = {
         woods: ['plankOld'],
         chair: { stacking: 1, joinery: 1 },
     },
+    flats: homely,
+    houses: homely,
     arcade: institutional,
     club: institutional,
     school: { ...institutional, bench: { slats: 1, mesh: 0.5 } },

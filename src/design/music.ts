@@ -120,6 +120,8 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     gallery: { brightness: 0.7, depth: 0.6, motion: 0.2, intensity: 0.4, texture: 0.25 },
     street: { brightness: 0.35, depth: 0.65, motion: 0.5, intensity: 0.6, texture: 0.7 },
     alley: { brightness: 0.2, depth: 0.8, motion: 0.45, intensity: 0.5, texture: 0.7 },
+    flats: { brightness: 0.25, depth: 0.6, motion: 0.25, intensity: 0.35, texture: 0.6 },
+    houses: { brightness: 0.4, depth: 0.45, motion: 0.15, intensity: 0.25, texture: 0.6 },
     megablock: { brightness: 0.3, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.8 },
     sewer: { brightness: 0.1, depth: 0.9, motion: 0.45, intensity: 0.6, texture: 0.5 },
     amberHalls: { brightness: 0.55, depth: 0.85, motion: 0.15, intensity: 0.75, texture: 0.6 },
@@ -165,7 +167,19 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['solitary', 'dreamy', 'eerie'],
     },
     'a-new-day-undertow': {
-        zones: ['sea', 'nightPools', 'street', 'parking', 'service', 'cemetery', 'forest', 'winter', 'swamp'],
+        zones: [
+            'sea',
+            'nightPools',
+            'street',
+            'flats',
+            'houses',
+            'parking',
+            'service',
+            'cemetery',
+            'forest',
+            'winter',
+            'swamp',
+        ],
         moods: ['melancholy', 'lonely', 'eerie'],
     },
     'a-new-day-falling': {
@@ -250,6 +264,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'street',
             'field',
             'backyards',
+            'houses',
             'cornfield',
             'cemetery',
             'arcade',
@@ -267,7 +282,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'dreamy', 'solitary'],
     },
     'ascent-descent': {
-        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery', 'swamp', 'courtyard'],
+        zones: ['winter', 'sea', 'field', 'backyards', 'houses', 'ghostPark', 'house', 'gallery', 'swamp', 'courtyard'],
         moods: ['solitary', 'melancholy', 'lonely', 'serene'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
@@ -275,7 +290,10 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky', 'works', 'gasworks'],
         moods: ['menacing', 'eerie'],
     },
-    atbassphere3: { zones: ['parking', 'service', 'office', 'club', 'alley', 'school'], moods: ['lonely', 'eerie'] },
+    atbassphere3: {
+        zones: ['parking', 'service', 'office', 'club', 'alley', 'flats', 'school'],
+        moods: ['lonely', 'eerie'],
+    },
     atbassphere4: {
         zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer', 'alley', 'catacombs', 'hell', 'works'],
         moods: ['creepy', 'menacing'],
@@ -308,6 +326,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'field',
             'downs',
             'backyards',
+            'houses',
             'arcade',
             'realBedroom',
             'school',
@@ -333,7 +352,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['dreamy', 'solitary', 'melancholy'],
     },
     'she-saw-ebb': {
-        zones: ['sea', 'street', 'megablock', 'cemetery', 'ghostPark', 'hotel', 'winter', 'gasworks'],
+        zones: ['sea', 'street', 'flats', 'megablock', 'cemetery', 'ghostPark', 'hotel', 'winter', 'gasworks'],
         moods: ['melancholy', 'lonely'],
     },
     'she-saw-afterglow': {
@@ -379,6 +398,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'field',
             'downs',
             'backyards',
+            'houses',
             'desert',
             'hotel',
             'fair',

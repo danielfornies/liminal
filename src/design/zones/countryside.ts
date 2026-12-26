@@ -93,4 +93,45 @@ export const countrysideZones = {
             weather: { wind: 0.7 },
         },
     },
+    // The houses the gardens belong to, empty for years: paper gone the colour of tea, bare boards, and the day in at the back.
+    houses: {
+        label: 'Empty Houses',
+        mapColor: '#a39a86',
+        enclosure: 'indoor',
+        ceilingHeight: 2.9,
+        wainscotHeight: 0.14,
+        form: { trim: 'skirting', edgeRadius: 0.015, propEdgeRadius: 0.012 },
+        materials: {
+            floor: 'floorboards',
+            ceiling: 'officePlasterCeiling',
+            wallLower: 'creamPaint',
+            wallUpper: 'bedroomWallpaperWorn',
+        },
+        finishes: [
+            { floor: 'plankOld', ceiling: 'officePlasterCeiling', wallLower: 'creamPaint', wallUpper: 'paperRose' },
+            { floor: 'floorboards', ceiling: 'officePlasterCeiling', wallLower: 'woodPanel', wallUpper: 'paperOchre' },
+        ],
+        edges: { door: 0.55, wide: 0.27, wall: 0.18 },
+        footsteps: 'wood',
+        // The garden is heard through the walls, and the rain on the roof.
+        soundscape: { beds: { rain: 0.4, wind: 0.2, clock: 0.12 }, reverb: 0.2, eventsPerMinute: 0.8 },
+        atmosphere: {
+            fog: { color: '#8f9288', densityPerMeter: 0.022 },
+            sky: { zenithColor: '#6f86a6', stars: 0, clouds: 0.7 },
+            hemisphere: { skyColor: '#d3dade', groundColor: '#5a5244', intensity: 0.55 },
+            sun: { intensity: 2.2, color: '#ffe2b8' },
+            environment: { intensity: 0.15 },
+            exposure: 1.05,
+            darkness: 0.62,
+            reflection: { intensity: 0.12 },
+            grade: {
+                tint: [1.01, 0.99, 0.95],
+                shade: [0.92, 0.92, 0.9],
+                saturation: 0.86,
+                contrast: 1.06,
+                vignette: 0.55,
+            },
+            particles: { dust: 0.35 },
+        },
+    },
 } as const satisfies Record<string, ZoneDefinition>;

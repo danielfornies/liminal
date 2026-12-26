@@ -281,6 +281,12 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('skirted', 'floorboards', balusters('plasticWhite'), { side: 'plaster', trim: 'plasticWhite', raked }),
         made('skirted', 'teak', balusters('woodPanel'), { side: 'plaster', trim: 'creamPaint', raked }),
     ],
+    // A strip of worn carpet up the middle of the boards, or the paint worn through where it was.
+    houses: [
+        made('runner', 'floorboards', balusters('woodPanel'), { side: 'plaster', trim: 'chintz', raked }),
+        made('skirted', 'plankOld', balusters('creamPaint'), { side: 'plaster', trim: 'creamPaint', raked }),
+        made('runner', 'plankOld', balusters('creamPaint'), { side: 'plaster', trim: 'greenRug', raked }),
+    ],
     street: [
         made('coursed', 'blockPaving', railing('metalDark', 1.1), { side: 'concrete' }),
         made('coursed', 'concrete', railing('metalPaint', 1.1), { raked }),
@@ -299,6 +305,12 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('nosed', 'grimeConcrete', railing('metalRust'), { trim: 'metalRust' }),
         made('barred', 'metalDark', railing('metalDark'), { side: 'metalDark', trim: 'metalDark' }),
         made('block', 'concrete', railing('metalRust')),
+    ],
+    flats: [
+        made('whitened', 'grimeConcrete', bars('metalDark'), { side: 'plaster', trim: 'whitewash', raked }),
+        made('whitened', 'schoolTerrazzo', balusters('enamelGreen'), { side: 'plaster', trim: 'whitewash', raked }),
+        made('nosed', 'grimeConcrete', railing('metalDark'), { side: 'plaster', trim: 'metalDark' }),
+        made('whitened', 'brickRed', bars('metalRust'), { side: 'whitewash', trim: 'whitewash' }),
     ],
     catacombs: [
         made('boned', 'cryptStone', railing('metalDark', 0.9), { trim: 'bone' }),

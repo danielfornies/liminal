@@ -15,6 +15,7 @@ import {
     addStoppedPlanes,
     addWaterDrop,
 } from '../../construction/props/stairwellProps';
+import { addLiftCage, liftCage } from '../../construction/props/tenementProps';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
@@ -83,6 +84,11 @@ const wells: Partial<Record<ZoneId, Well>> = {
     fairHall: { half: 1.5, mood: 'nostalgic', draw: addLostBalloons },
     club: { half: 1.15, mood: 'wondrous', draw: addFallenMirrorBall },
     works: { half: 0.9, mood: 'dreadful', draw: addGreatHook },
+    flats: {
+        half: liftCage.half + 0.05,
+        mood: 'sombre',
+        draw: (context, at) => addLiftCage(context, at, { car: context.random.range(0.5, 1.4) }),
+    },
     catacombs: {
         half: 0.7,
         mood: 'dreadful',

@@ -445,6 +445,19 @@ export class ChunkContext {
         }
     }
 
+    /**
+     * Runs `build` over a way that passes under the room, as from the foot of a shaft: whatever it raises stands on the
+     * floor, and stops nobody below it.
+     */
+    overWayBelow<Built>(build: () => Built): Built {
+        this.isOverWayBelow = true;
+        try {
+            return build();
+        } finally {
+            this.isOverWayBelow = false;
+        }
+    }
+
     /** Runs `build` under the lining of the tunnel bored through the chunk, if one is (see {@link liningCrown}). */
     underLining(build: () => void): void {
         if (this.liningCrown === undefined) build();
@@ -932,6 +945,7 @@ export class ChunkContext {
         return frayingOf(chunkStrangeness(this.info.worldSeed, this.info.coordinates));
     }
 
+    private isOverWayBelow = false;
     private dreamOddsMemo?: number;
 
     /**
@@ -1636,7 +1650,8 @@ export class ChunkContext {
      */
     private liftSpan(span: ColliderSpan): ColliderSpan {
         const lift = this.lift;
-        const { bottom, top } = lift === 0 ? span : { bottom: span.bottom ?? -0.05, top: span.top ?? 2.6 };
+        const onFloor = this.isOverWayBelow ? { bottom: -0.05, ...span } : span;
+        const { bottom, top } = lift === 0 ? onFloor : { bottom: span.bottom ?? -0.05, top: span.top ?? 2.6 };
         return {
             ...(bottom === undefined ? {} : { bottom: bottom + lift }),
             ...(top === undefined ? {} : { top: top + lift }),

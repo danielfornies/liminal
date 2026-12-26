@@ -54,6 +54,14 @@ export const officeMaterials = {
         patches: { cover: 0.05, meters: 0.8, amount: 0.6, color: '#856b3d' },
         repeatMeters: [1.1, 1.1],
     },
+    /** The same stripe in an empty house, gone the colour of tobacco. */
+    paperOchre: {
+        kind: 'standard',
+        textures: textures.wallpaper,
+        color: '#dcbf8a',
+        patches: { cover: 0.35, meters: 1.4, amount: 0.65, color: '#5f4824' },
+        repeatMeters: [0.8, 0.8],
+    },
     ceilingTile: { kind: 'standard', textures: textures.ceilingTiles, repeatMeters: [1.2, 1.2] },
     baseboard: plain('#4a3b2c', 0.6),
     /** Sheet lino in two greens, seamed every half metre, and a blue one for the corridors. */

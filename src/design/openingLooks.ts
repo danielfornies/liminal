@@ -32,6 +32,8 @@ const openings = {
     poolrooms: { style: 'tiled', casing: 'dreamWall', frames: ['dreamWall'] },
     street: { style: 'steel', casing: 'metalDark', frames: ['metalDark', 'metalPaint'] },
     alley: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
+    flats: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'metalDark'] },
+    houses: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'plasticWhite'] },
     arcade: { style: 'steel', casing: 'chrome', frames: ['chrome', 'metalDark'] },
     club: { style: 'steel', casing: 'metalDark', frames: ['metalDark', 'chrome'] },
     school: { style: 'steel', casing: 'metalPaint', frames: ['metalPaint', 'frame'] },

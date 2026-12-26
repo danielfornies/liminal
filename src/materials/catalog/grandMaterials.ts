@@ -125,6 +125,14 @@ export const grandMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [1.2, 1.6],
     },
+    /** A smaller print of it, on the walls of an empty house. */
+    paperOlive: {
+        kind: 'standard',
+        textures: textures.damask,
+        color: '#efe3c4',
+        patches: { cover: 0.3, meters: 1.6, amount: 0.6, color: '#4f4426' },
+        repeatMeters: [0.42, 0.56],
+    },
     /** Three storeys of the hotel in a colour of their own: fans on sea green, everything red, and black, white and silver. */
     hotelFans: { kind: 'standard', textures: textures.hotelFans, repeatMeters: [3.2, 3.2], footstep: 'carpet' },
     hotelSeaStripe: { kind: 'standard', textures: textures.hotelSeaStripe, repeatMeters: [1.8, 2] },
