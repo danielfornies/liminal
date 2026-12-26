@@ -1038,7 +1038,7 @@ export const guardPastFloor = (
         context.addBoxCollider({ x0, z0, x1, z1 }, { top: top - 0.02 });
     };
     if (shape.kind === 'open' && hollow !== undefined) raise(along, level - hollow);
-    for (const [start, end] of outside(span, [along])) {
+    for (const [start, end] of outsideOf(span, [along])) {
         // The hand's breadth a terrace leaves at the end of its wall is too narrow to fall into.
         if (end - start < 0.2) continue;
 
