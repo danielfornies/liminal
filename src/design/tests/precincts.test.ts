@@ -182,6 +182,8 @@ describe('places that stand within another', () => {
         expect(precinctsOf('winter', 18)).toBe(precincts.outposts);
         expect(precinctsOf('forest', 18)).toBeUndefined();
         expect(precinctsOf('forest', 19)).toBe(precincts.hothouses);
+        expect(precinctsOf('cornfield', 20)).toBe(precincts.strays);
+        expect(precinctsOf('cornfield', 21)).toBe(precincts.farmhouses);
         const wild: Precincts['blocks'] = {
             ...precincts.outposts.blocks,
             ...precincts.hothouses.blocks,

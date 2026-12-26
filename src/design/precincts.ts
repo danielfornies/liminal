@@ -342,7 +342,7 @@ export const precincts = {
         ways: { door: 0.62, wide: 0.1, wall: 0.28 },
         laidBy: laysOutposts,
     },
-    /** As `strays`, with farmhouses in the corn: in at a door, through the house, and out into the rows again. */
+    /** As `strays`, with a terrace of empty houses here and there in the corn: in at a door, through, and out into the rows again. */
     farmhouses: {
         ...earlier.strays,
         blocks: { ...earlier.strays.blocks, cornfield: { furnitureStore: 1, houses: 2.5 } },

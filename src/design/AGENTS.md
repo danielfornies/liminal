@@ -217,6 +217,11 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
     waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
     kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+  - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
+    behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
+  - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
+    corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
+    (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
   - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
