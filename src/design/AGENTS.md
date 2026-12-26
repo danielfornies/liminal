@@ -270,8 +270,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **Hell, caves, catacombs and sewers (`deepPlaces`) begin under the ground.** That room is then a crater,
     `skyLineConfig.crater` deep, its floor level with theirs and banks of land round it. Meadow lies over those places
     wherever the ways look down on them (`landOver`), since their bare roofs would show. Near the ways every
-    room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel goes down with
-    the sewers round it, and stays open to the sky.
+    room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel counts
+    as the sewers it stands in: it goes down with them, and stays open to the sky.
+  - **The foot always leads on.** The rooms behind it are never walled off as a pocket, and may be left by a climb
+    (`openPockets`).
   - **One straight slide goes all the way down** (`skySlides.ts`): from beside the way, up to seven rooms back, through the
     open air to that room's floor. It is planned once, in world metres, clear of every way, terrace and hill, and each
     room it crosses builds its own stretch. The save keeps it (`slides`) before any of those rooms is decided. Where none

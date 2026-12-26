@@ -2270,7 +2270,8 @@ export class WorldLayout {
      * (`pocketsOf`). Each gets a second way out, on the level, as far along the band as one can be opened, so
      * whoever walks in walks on; and one that can have none is walled off, so nobody walks in at all. The only
      * dead ends left are those the journey means (`BlindWays`). The bedroom, the exit, the ways over the clouds
-     * and whatever is built stay as they are.
+     * and whatever is built stay as they are. Rooms the sky comes down to are never walled off from it, and may be left
+     * by a climb where no way out lies level, or the slide would end nowhere.
      */
     private openPockets(
         plan: JourneyPlan,
@@ -2308,6 +2309,9 @@ export class WorldLayout {
 
             for (const { inside, way } of pockets) {
                 given.add(way);
+                const isUnderFoot =
+                    this.comesToGround && chunksOfEdge(way).some((chunk) => this.footAt(chunk)?.leadsOff);
+                const climbs = (edge: string) => (this.crossing(...chunksOfEdge(edge))?.raised ? 1 : 0);
                 const out = [...inside]
                     .flatMap((key) => sides.map((side) => ({ key, side })))
                     .map(({ key, side }) => {
@@ -2321,16 +2325,18 @@ export class WorldLayout {
 
                         const beyond = rooms.get(to) as ChunkCoordinates;
                         const crossing = this.crossing(chunk, beyond);
-                        return !!crossing && !crossing.raised && !crossing.sunk && this.mayOpen(chunk, beyond);
+                        if (!crossing || crossing.sunk || (crossing.raised && !isUnderFoot)) return false;
+
+                        return this.mayOpen(chunk, beyond);
                     })
-                    .sort((a, b) => along(b.to) - along(a.to))[0];
+                    .sort((a, b) => climbs(a.edge) - climbs(b.edge) || along(b.to) - along(a.to))[0];
                 if (out) {
                     settle(out.edge, this.openedEdge(out.edge));
                     continue;
                 }
                 const built = [...inside].some((key) => this.isBuilt(rooms.get(key) as ChunkCoordinates));
                 const holdsDoor = [...inside].some((key) => doorsFrom.has(key));
-                if (inside.size > mostWalled || built || holdsDoor) continue;
+                if (inside.size > mostWalled || built || holdsDoor || isUnderFoot) continue;
                 if (chunksOfEdge(way).some((chunk) => ends.has(chunkKey(chunk)) || this.isBuilt(chunk))) continue;
 
                 settle(way, { kind: 'wall' });
@@ -3247,8 +3253,12 @@ export class WorldLayout {
         return landHeight(this.seed, point) - landFall(zone.aloft?.depth ?? 0, within, standing);
     }
 
+    /** Whether a chunk belongs to a deep place, as a court open to the sky in the middle of one does. */
     private isDeep(coordinates: ChunkCoordinates): boolean {
-        return deepPlaces.includes(this.zoneOf(coordinates));
+        const zone = this.zoneOf(coordinates);
+        if (zone !== 'courtyard') return deepPlaces.includes(zone);
+
+        return roomsRoundCourtOf(this.seed, coordinates).some((room) => deepPlaces.includes(this.zoneOf(room)));
     }
 
     /**

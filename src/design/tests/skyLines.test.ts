@@ -152,4 +152,19 @@ describe('the storm channels in the sewers under the sky', () => {
             expect(Math.min(...off), `${chunk.x},${chunk.z}`).toBeLessThanOrEqual(elevationConfig.maximumRise);
         }
     });
+
+    test('leave no foot of the sky without a way on', () => {
+        const feet = [...(layout.journey?.places.keys() ?? [])]
+            .map(chunkOfKey)
+            .filter((chunk) => isSkyway(layout.zoneOf(chunk)) && layout.plannedInfo(chunk).crater);
+        expect(feet.length).toBeGreaterThan(0);
+        for (const foot of feet) {
+            const waysOn = sides.filter(
+                (side) =>
+                    !isSkyway(layout.zoneOf(neighborOf(foot, side))) &&
+                    layout.edge(edgeKey(foot, side)).kind !== 'wall',
+            );
+            expect(waysOn.length, `${foot.x},${foot.z}`).toBeGreaterThan(0);
+        }
+    });
 });
