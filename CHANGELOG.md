@@ -9,6 +9,19 @@ This applies to every dream, including the one you are in.
 - Every room draws a little faster than it did. Nothing in it has moved. We counted.
 - This includes the rooms you are not looking at, which were never slow, and which we would rather you did not check.
 
+## 26 December 2026, the door at the end
+
+- When you open the last door of the hallway, what is behind it now comes in and lies down on the floor. It is only light. It leaves when you shut the door.
+- Thunder no longer visits you at home. It waits until you open the door to it.
+
+## 26 December 2026, coming down
+
+This applies to dreams you have not started yet.
+
+- The way out of heaven now goes all the way to the ground. It used to stop wherever was convenient.
+- There is one slide. It is straight, and it is long. The stairs are still there if you would like to go back up and think about it.
+- The ground is also where you come out of hell on earth. If what you want is hell itself, or the caves, the catacombs or the sewers, those are below it. There is a hole.
+
 ## 26 December 2026, no longer held
 
 This applies to every dream, including the one you are in.

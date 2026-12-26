@@ -22,6 +22,7 @@ import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { isRecord, typedKeys } from '../shared/objects';
 import { hash } from '../shared/random';
+import type { SkySlide } from '../types/chunk';
 import {
     type DreamEcho,
     type Dreamer,
@@ -93,6 +94,8 @@ export type WorldSave = {
     seas?: Record<string, number>;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
+    /** The slide out of the sky to each room at its foot, by that room's key; null where the way down is by the stair alone. */
+    slides?: Record<string, SkySlide | null>;
     /**
      * The stretches of the band after the first, in order, as the dreamer chose each on nearing it (see
      * `dreamtJourney.ts`): only in a world whose journey is chosen as walked, and only so far as it has been.
@@ -433,6 +436,17 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
 const isLockRoom = (value: unknown): value is LockRoom =>
     isRecord(value) && parseCoordinates(value.room) !== undefined && sides.some((side) => side === value.opens);
 
+const isPlace = (value: unknown, axes: number): boolean =>
+    Array.isArray(value) && value.length === axes && value.every((at) => Number.isFinite(at));
+
+const isSkySlideOrNone = (value: unknown): value is SkySlide | null =>
+    value === null ||
+    (isRecord(value) &&
+        isPlace(value.from, 2) &&
+        isPlace(value.top, 3) &&
+        isPlace(value.foot, 3) &&
+        (value.zone === 'skyway' || value.zone === 'fallenSky'));
+
 const strings = (value: unknown): string[] | undefined =>
     Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
 
@@ -510,6 +524,7 @@ const readSave = (value: unknown): WorldSave => {
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
+        ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),
         stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,
