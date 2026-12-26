@@ -1,9 +1,10 @@
-import type { ArchetypeId } from '../../design/archetypes';
 import { isOpenYard } from '../../design/openYards';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
+import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import { drawGreatFan } from '../props/machineProps';
 import { yardBeacon } from '../props/yardProps';
 import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
@@ -27,11 +28,15 @@ export const plantHeightAt = (seed: number, [x, z]: Vec2): number => {
 };
 
 /**
- * How high the plant may be heaped at most over a wall `wall` metres high round a yard of `archetype`: just over whatever stands
- * behind it where the yard lies open, so that its sky comes down low.
+ * How high the plant may be heaped at most over a wall `wall` metres high on `side` of a chunk: just over whatever stands
+ * behind it where the yard on either side lies open, so that its sky comes down low.
  */
-export const plantLimitOf = (archetype: ArchetypeId, wall: number): number =>
-    isOpenYard(archetype) ? wall + 1 : Number.POSITIVE_INFINITY;
+export const plantLimitOf = (
+    { record, edges }: Pick<ChunkInfo, 'record' | 'edges'>,
+    side: Side,
+    wall: number,
+): number =>
+    [record, edges[side].neighbor].some(({ archetype }) => isOpenYard(archetype)) ? wall + 1 : Number.POSITIVE_INFINITY;
 
 const steels = ['rustDeep', 'rustBright', 'sootyIron', 'rustDeep', 'machineGreen'] as const;
 const claddings = ['worksPlate', 'worksConcrete', 'worksSheeting', 'worksBrick'] as const satisfies MaterialKey[];
@@ -485,8 +490,10 @@ const drawPlantBay = (site: FacadeSite, bay: Bay): number => {
     const { random, context, mesh } = site;
     const [x0, x1] = bay.span;
     const [wx, wz] = mesh.worldPoint([middleOf(bay.span), 0, 0]);
-    const { worldSeed, record } = context.info;
-    const summit = Math.min(plantHeightAt(worldSeed, [wx, wz]), plantLimitOf(record.archetype, site.top));
+    const summit = Math.min(
+        plantHeightAt(context.info.worldSeed, [wx, wz]),
+        plantLimitOf(context.info, site.side, site.top),
+    );
     const deck = bay.passage ? bay.passage.heights[1] + 0.75 : Math.max(bay.street + 3.1, 3.1) + random.range(0, 1.1);
     drawFoot(site, bay, deck);
     const low = heapTiers(site, bay.span, [deck, summit], random.range(1.1, 2.2), site.top);
@@ -514,9 +521,17 @@ export const plantFacade: FacadeBuilder = {
     },
 };
 
-/** How a heap of plant is drawn from afar: how many steps its outline takes along an edge, and its tallest chimneys. */
+/**
+ * How a heap of plant is drawn from afar: how many steps its outline takes along an edge, how tall the tiers of each are
+ * and what they are clad in, how far over its limit a heap comes to stand, how high whatever lies on top of a wall is, and
+ * its tallest chimneys.
+ */
 export const plantOutline = {
     steps: 5,
+    tiers: [3.4, 6.4],
+    claddings: ['rustDeep', 'sootyIron', 'worksPlate', 'rustDeep', 'machineGreen'],
+    overshoots: 4,
+    clutter: [0, 2.6],
     chimney: { width: 1.1, height: 21 },
     spire: { width: 1.5, beside: 0.75 },
 } as const;
@@ -526,13 +541,17 @@ export const plantSteps = (
     seed: number,
     from: Vec2,
     to: Vec2,
+    most: number,
 ): readonly { height: number; chimney: boolean; spire: boolean }[] =>
     Array.from({ length: plantOutline.steps }, (_, step) => {
         const t = (step + 0.5) / plantOutline.steps;
         const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
         const ragged = valueNoise(x * 0.9, z * 0.9, hash(seed, 'plant from afar'));
         return {
-            height: plantHeightAt(seed, [x, z]) * (1 + ragged * 0.25),
+            height: Math.min(
+                plantHeightAt(seed, [x, z]) * (1 + ragged * 0.25),
+                most + (ragged * 0.5 + 0.5) * plantOutline.overshoots,
+            ),
             chimney: ragged > 0.1,
             spire: ragged > 0.42,
         };

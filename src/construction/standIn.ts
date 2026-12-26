@@ -2,7 +2,7 @@ import { frontOn } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
-import { hash, valueNoise } from '../shared/random';
+import { hash, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
@@ -11,6 +11,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarFront } from './elements/farFronts';
 import { drawFarmOutline } from './elements/farmFacades';
+import { drawFarTrees } from './elements/farTrees';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
@@ -126,7 +127,18 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     }
 };
 
-/** The heap of plant over a yard's closed edge, as a stepped outline with chimneys out of it. */
+/** Whether `side` is faced with plant: a closed side of a yard, or of the works seen from the beach. */
+const showsPlant = (owner: EdgeOwner, side: Side): boolean => {
+    const { record, edges, zone } = owner.info;
+    const { shape, neighbor } = edges[side];
+    const style = frontOn(record.zone, neighbor.zone)?.style ?? zone.form?.facade;
+    return style === 'plant' && shape.kind !== 'open' && !borderOf(owner, side);
+};
+
+/**
+ * The heap of plant along a yard's closed edge: tiers of it one on another up from the ground, no two steps of them as high
+ * or clad alike, with chimneys out of the top. No bare wall shows, or it would stand pale against the dark plant past it.
+ */
 const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const { info, size } = owner;
     const wall = edgeWallHeight(owner, side);
@@ -145,14 +157,22 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
             ],
             wallFaceNormal(side),
         );
-    const width = size / plantOutline.steps;
-    const { chimney: tall, spire: great } = plantOutline;
-    const heap = plantSteps(info.worldSeed, world(0), world(size));
-    const most = plantLimitOf(info.record.archetype, wall);
+    const { steps, tiers, claddings, clutter, chimney: tall, spire: great } = plantOutline;
+    const width = size / steps;
+    const span = openSpanOf(info.edges[side].shape);
+    const overOpening = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side);
+    const heap = plantSteps(info.worldSeed, world(0), world(size), plantLimitOf(info, side, wall));
     for (const [step, { height: heaped, chimney, spire }] of heap.entries()) {
-        const height = Math.min(heaped, most);
         const from = step * width;
-        face(step % 2 ? 'worksPlate' : 'worksConcrete', [from, from + width], [wall - 1, Math.max(wall, height)]);
+        const isPassage = span && from < span[1] && from + width > span[0];
+        const random = new SeededRandom(hash(info.worldSeed, ...world(from), 'plant tiers from afar'));
+        const height = Math.max(wall + random.range(...clutter), heaped);
+        for (let low = isPassage ? overOpening : edgeWallBottom(owner, side); low < height; ) {
+            const next = low + random.range(...tiers);
+            const high = next > height - 1 ? height : next;
+            face(random.pick(claddings), [from, from + width], [low, high]);
+            low = high;
+        }
         const middle = from + width / 2;
         const stack = (at: number, wide: number, top: number): void =>
             face('worksBrick', [at - wide / 2, at + wide / 2], [height, top]);
@@ -170,8 +190,9 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
 
 /**
  * A rough likeness of a chunk too far off to build, from its plan alone: its floor or rolling ground, its
- * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room,
- * no props and no lamps, so it costs a few dozen triangles, and the haze and the distance blur do the rest.
+ * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room, no
+ * lamps, and no props but a Japanese garden's trees, so it costs a few hundred triangles at most, and the haze and the
+ * distance blur do the rest.
  */
 export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     const { zone } = info;
@@ -220,12 +241,12 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
             // The rock stands before a building's wall and before other land as well.
             if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
         }
-        if (zone.form?.facade === 'plant' && shape.kind !== 'open' && !borderOf(owner, side))
-            drawPlantOutline(owner, mesh, side);
+        if (showsPlant(owner, side)) drawPlantOutline(owner, mesh, side);
         if (frontOn(info.record.zone, neighbor.zone)) continue;
 
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);
     }
+    drawFarTrees(owner, mesh);
     if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
 };

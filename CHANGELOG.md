@@ -2,6 +2,49 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, over the wall
+
+This applies to every dream, including the one you are in.
+
+- The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
+- From far away the walls had no plaster on them. They were given it when they thought you were close enough to see.
+
+## 26 December 2026, the wave in the weather
+
+This applies to every dream, including the one you are in.
+
+- The great wave stood perfectly clear in air that had already taken the buildings in front of it, so there were buildings missing from it. It now fades with the haze like anything else that far away.
+- Under heavy cloud its crest goes up into the cloud. In rain there is only an outline. In fog there is nothing there, as far as you can tell.
+- The chimneys of the works no longer stand out at sea in front of it.
+- When you came within sight of the sea, the wave used to arrive all at once. It now takes a moment to be noticed.
+- A bank of fog now hides the water as well as the rocks. The foam was showing through.
+
+## 26 December 2026, the corner of your eye
+
+This applies to every dream, including the one you are in.
+
+- Floors and walls just outside your view were being drawn anyway, in case you looked. They now wait until you do, and rooms run a little faster.
+- How far each lamp reaches round the walls was worked out sixty times a second. The walls had not moved. It is now worked out once.
+
+## 26 December 2026, down to the water
+
+This applies to every dream, including the one you are in.
+
+- There was a very tall blank wall between the works and the sea. Nobody remembers asking for it. The works now go down to the beach themselves, with their furnaces lit.
+- From the yards, some of what stood in the distance was the colour of nothing in particular. It has been looked at more closely, and it was chimneys.
+
+## 26 December 2026, hedges
+
+This applies to every dream, including the one you are in.
+
+- The hedges and banks along the horizon were level. They have been allowed to grow.
+
+## 26 December 2026, behind you
+
+This applies to every dream, including the one you are in.
+
+- The chimneys of the works are now drawn only where you are looking, and the works run a little faster for it. The ones behind you are there again whenever you turn round. We have checked.
+
 ## 26 December 2026, the far end
 
 This applies to every dream, including the one you are in.

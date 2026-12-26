@@ -83,6 +83,13 @@ describe('hangLeaves', () => {
         for (const { geometry } of meshes)
             for (const x of [2, 8])
                 expect(geometry.boundingSphere?.distanceToPoint(new Vector3(x, 1.5, 3))).toBeLessThan(0.5);
+        for (const { geometry } of meshes) {
+            const positions = geometry.getAttribute('position');
+            for (let corner = 0; corner < positions.count; corner++)
+                expect(geometry.boundingBox?.containsPoint(new Vector3().fromBufferAttribute(positions, corner))).toBe(
+                    true,
+                );
+        }
     });
 
     test('sends only the corners of the leaf that moved to the GPU', () => {

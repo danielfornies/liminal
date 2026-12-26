@@ -1,6 +1,5 @@
 import { BufferGeometry, Matrix4, Mesh, type Scene, Vector3 } from 'three';
-import { cameraPosition, float, length, max, uniform } from 'three/tsl';
-import { InstancedMesh } from 'three/webgpu';
+import { cameraPosition, dot, float, length, max, smoothstep as smoothstepNode, uniform, vec2 } from 'three/tsl';
 import { drawPlume } from '../construction/elements/plumes';
 import { type BatchSlot, MeshBatcher } from '../construction/MeshBatcher';
 import { type Cathedral, chimneyCathedrals } from '../design/chimneyCathedrals';
@@ -15,6 +14,7 @@ import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey } from '../world/chunkKeys';
+import { PlantInstances } from './PlantInstances';
 import {
     belowClouds,
     chimneyTaper,
@@ -26,7 +26,6 @@ import {
     drawPipeRankAfar,
     fireBursts,
     instancedGeometry,
-    layInstances,
     mergedGeometry,
     placeRank,
     throughOpenAir,
@@ -43,6 +42,8 @@ const cathedralsConfig = {
     stands: [115, 900],
     /** How deep they are drawn: past every stand-in and short of the far plane. */
     drawnWithin: [122, 137],
+    /** None stands before the great wave: they go as they lie nearer the way out to it, by the cosine of the angle between. */
+    givesWay: [0, 0.3],
     /** How much nearer they seem in the haze than they are, and how much of it is left high up: paler than any plant before them. */
     haze: { nearer: 0.3, left: 0.55 },
     /**
@@ -69,7 +70,7 @@ type Plume = 'smoke' | 'fire';
  * they stay as far off however long the walk, and come and go with the works. Each kind of part is one draw for all of them.
  */
 export class ChimneyCathedrals {
-    private readonly parts: Record<PartKind, InstancedMesh>;
+    private readonly parts: Record<PartKind, PlantInstances>;
     private readonly plumes: Record<Plume, Mesh>;
     /** How far they have come out of the sky, from 0 to 1. */
     private readonly presence = uniform(0);
@@ -89,18 +90,23 @@ export class ChimneyCathedrals {
         layer: number,
         private readonly unveiler: Unveiler,
     ) {
-        const { most, stands, drawnWithin, haze, clouds, cloudsAt, breadth } = cathedralsConfig;
+        const { most, stands, drawnWithin, givesWay, haze, clouds, cloudsAt, breadth } = cathedralsConfig;
         const below = belowClouds(shared, clouds);
         const look: SkylineLook = {
             throughAir: throughOpenAir(shared, haze.left, haze.nearer),
             remains: (position) => {
-                const nearer = float(cloudsAt).div(max(length(position.xz.sub(cameraPosition.xz)), 1));
-                return below(cameraPosition.add(position.sub(cameraPosition).mul(nearer))).mul(this.presence);
+                const ray = position.sub(cameraPosition).toVar();
+                const away = max(length(ray.xz), 1).toVar();
+                const { x, y, z: risen } = shared.u_greatWave;
+                const seaward = smoothstepNode(...givesWay, dot(ray.xz.div(away), vec2(x, y)));
+                return below(cameraPosition.add(ray.mul(float(cloudsAt).div(away))))
+                    .mul(this.presence)
+                    .mul(seaward.mul(risen).oneMinus());
             },
             corners: drawnFarOff(stands, drawnWithin),
         };
         const plant = createStandInMaterial(shared, look);
-        const standing = (kind: PartKind) => new InstancedMesh(new BufferGeometry(), plant, most[kind]);
+        const standing = (kind: PartKind) => new PlantInstances(plant, most[kind]);
         this.parts = {
             bays: standing('bays'),
             chimneys: standing('chimneys'),
@@ -197,7 +203,7 @@ export class ChimneyCathedrals {
         });
         const away = ({ elements }: Matrix4): number => Math.hypot(elements[12], elements[14]);
         laid.sort((one, other) => away(one) - away(other));
-        layInstances(this.parts[kind], (put) => {
+        this.parts[kind].lay((put) => {
             for (const matrix of laid) put(matrix, 1);
         });
     }
@@ -213,9 +219,8 @@ export class ChimneyCathedrals {
                 }
         }
         for (const kind of ['smoke', 'fire'] as const) {
-            const mesh = this.plumes[kind];
-            mesh.geometry.dispose();
-            mesh.geometry = mergedGeometry(batchers[kind].entries());
+            const batches = batchers[kind].entries();
+            if (batches.length) this.plumes[kind].geometry = mergedGeometry(batches);
         }
     }
 }
