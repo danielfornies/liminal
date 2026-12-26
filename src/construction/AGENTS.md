@@ -170,7 +170,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   (`elements/flanks.ts`).
 
 Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`), and a
-Japanese garden's wall is plaster no higher than the real one. **Its trees stand over that wall**
+Japanese garden's wall is plastered as high up as the real one. **Its trees stand over that wall**
 (`elements/farTrees.ts`): maples, cherries, willows and bamboo, as many of each as its recipe plants. A new garden
 needs its line in `planted` there.
 

@@ -7,7 +7,7 @@ What changed in the game with each update of the live site, newest first.
 This applies to every dream, including the one you are in.
 
 - The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
-- The walls themselves were three times too tall. From nearby they always claimed otherwise.
+- From far away the walls had no plaster on them. They were given it when they thought you were close enough to see.
 
 ## 26 December 2026, the wave in the weather
 
