@@ -493,9 +493,11 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
   - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
     that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
-  - **Its two ends are as deep as each other**, to within `lockConfig.level`, and the room it lets out into is under the ground
-    with little but roofs round it (`isAsDeep`, `isRoofedRound`). Whoever drains the sea off themselves is still deep down, and
-    climbs out from there. **Every lock leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
+  - **Its two ends are about as deep as each other**, and it lets out indoors (`isAsDeep`, `isRoofedRound`). Whoever drains the
+    sea off themselves is still deep down, and climbs out from there. `lockConfig.fits` holds what it asks: first a room within
+    two storeys of the bed, under the ground, with little but roofs round it; and where there is none, one within three storeys,
+    never above the ground, with more roofs round it than not. No room next door is ever open to the sky.
+  - **Every lock leads somewhere**: where neither kind of room is left, another stretch of the bed is laid instead.
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
@@ -576,14 +578,15 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
-  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. A closed edge between two of its rooms is a bank
+  heaped out of the same mud (`groundBanks.ts`).
 - **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
   wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it
   whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
   and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
   grounds are loose, and which lies over which: a new ground takes its place in that list.
 - **The ash of the works lies over clinker.** The wind bares it up the banks round the open yards, most on their lee, and in patches
-  at their feet (`isBlownBare` in `slagBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
+  at their feet (`isBlownBare` in `groundBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
   middle of a yard and the crowded yards have none.
 - **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
   of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the

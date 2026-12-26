@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, more ways out
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- The iron hatches on the sea bed had become very particular about where they would let you out, and most of them had gone. About half as many again now lead somewhere. They may come out a little less deep than you went in, but always indoors, and never next door to a garden.
+
+## 26 December 2026, mud
+
+This applies to every dream, including the one you are in.
+
+- The banks in the Swamps of Sadness stopped as if they had been cut with a knife, and there was nothing inside. They are mud all the way through now, and where a way goes past they slump into the water like everything else there.
+- Reeds no longer grow to their full height on top of them. They had nothing to stand in.
+
 ## 26 December 2026, counting the lamps
 
 This applies to every dream, including the one you are in.

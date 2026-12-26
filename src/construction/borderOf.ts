@@ -1,4 +1,4 @@
-import { isSlagEdge } from '../design/slagBanks';
+import { bankBetween } from '../design/groundBanks';
 import { zones } from '../design/zones';
 import type { Side } from '../types/world';
 import type { LandBorder } from '../types/zones';
@@ -12,7 +12,7 @@ export const borderOf = ({ info }: Pick<ChunkContext, 'info'>, side: Side): Land
     const { border } = info.zone.form ?? {};
     const { neighbor } = info.edges[side];
     const { zone: beyond } = neighbor;
-    if (isSlagEdge(info.record, neighbor)) return 'slagbank';
+    if (bankBetween(info.record, neighbor) === 'slag') return 'slagbank';
     if (border === 'cliff') return beyond === info.record.zone ? border : undefined;
 
     return border && zones[beyond].enclosure === 'outdoor' ? border : undefined;

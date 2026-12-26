@@ -4,6 +4,7 @@ import { addGrassTuft } from '../../construction/props/groundCover';
 import { smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { bankLift } from '../groundBanks';
 import type { Archetype } from './archetype';
 import { layTrails, nearMiddle } from './recipes';
 
@@ -23,6 +24,7 @@ const reedBed: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const { random, size, placement } = context;
+        const { worldSeed, coordinates, ground } = context.info;
         layTrails(context, nearMiddle(context, 3), 0.75, 0.4, true);
         for (let x = reeds.spacing / 2; x < size; x += reeds.spacing)
             for (let z = reeds.spacing / 2; z < size; z += reeds.spacing) {
@@ -31,7 +33,10 @@ const reedBed: Archetype = {
                     placement.isFree(rectAround(point, reach), { borderMargin: 0, ignoreOpenEdges: true });
                 if (!isDry(0.1)) continue;
 
-                const height = random.range(...reeds.height);
+                // Reeds want their feet wet: they grow short up a bank.
+                const [worldX, worldZ] = [coordinates.x * size + point[0], coordinates.z * size + point[1]];
+                const up = bankLift(worldSeed, ground?.banks ?? [], [worldX, worldZ]);
+                const height = random.range(...reeds.height) * (1 - 0.7 * smoothstep(0.2, 1, up));
                 addGrassTuft(context, random, point, height, 'reedTuft', {
                     cards: isDry(reeds.front) ? 1 : 2,
                     width: height * reeds.breadth,
