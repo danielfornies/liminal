@@ -205,7 +205,7 @@ const stockShop = (context: ChunkContext, plan: FloorPlan, { frame, across }: Sh
 const cornerShop: Archetype = {
     zone: 'flats',
     label: 'The corner shop',
-    weight: 1.2,
+    weight: 0.8,
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
@@ -267,7 +267,7 @@ const buildInMachines = (
 const launderette: Archetype = {
     zone: 'flats',
     label: 'The launderette',
-    weight: 1.2,
+    weight: 0.9,
     takesStairs: false,
     build: (context) => {
         const { size, random } = context;

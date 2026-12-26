@@ -61,12 +61,13 @@ export const officeMaterials = {
         litFromAbove: true,
         castShadow: false,
     },
-    /** Sheets heaped so deep that nothing shows between them. */
+    /** Sheets heaped so deep that nothing shows between them, that give and rustle underfoot. */
     heapedPaper: {
         kind: 'standard',
         textures: textures.heapedPages,
         repeatMeters: [2.1, 2.1],
         roughness: 0.9,
+        footstep: 'snow',
         castShadow: false,
     },
     /** Paving with a sheet lying here and there on it, that rustles underfoot. */
