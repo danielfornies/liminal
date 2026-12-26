@@ -1,4 +1,5 @@
 import type { LandsEnd, SeaProfile } from '../design/coastLand';
+import type { LandForm } from '../design/landForm';
 import type { ShoreStyle } from '../design/shores';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
@@ -147,6 +148,8 @@ export type ChunkInfo = {
     /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
     bySea?: true;
     worldSeed: number;
+    /** What the land of the world is laid down to its one sea by, for whoever draws it; undefined where it lies by itself. */
+    landForm?: LandForm;
     /**
      * The side the way on to the exit leaves by, for whatever points somewhere. None in a dead end, in a
      * preview, in the exit's own room, or where no way on was found: there, nothing points.

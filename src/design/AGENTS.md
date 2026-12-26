@@ -20,6 +20,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
+| `landForm.ts` | How the land comes down to the one sea of a dream, and at what level that lies |
 | `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works, glasshouses in the gardens, flats in the night city and the waste ground, and houses between the back gardens |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
@@ -465,8 +466,19 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **There are two seas** (`seaProfiles` in `coastLand.ts`), alike down to 11 m. The `deep`, of walks planned by edition 11 or
   later, goes on past the end of the daylight, down two long slopes with a terrace between them, to a floor 80 m down.
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
-- **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
-  saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
+- **There is one sea, at one level** (`landForm.ts`), in walks planned by edition 31 or later (`oneSea`). Whoever has seen it
+  and goes deeper never sees it again before they have climbed back:
+  - **Its level is settled by how it is first met** (`landFormConfig.sea`). Home stands some 16 m over it where the first bay is
+    looked down at, and 7 m where the first bay is a beach.
+  - **The land comes down to it.** At a beach the ground stands a couple of metres over the water, at a clifftop 17, and the hills
+    rise over some 100 m inland. No open ground lies under the sea, so going to it is going down.
+  - **Built rooms come to the shore** (`shorePull` in `world/WorldLayout.ts`): beside it they stand level with the back of
+    the beach or a storey over it, and rooms further in step down to them a climb at a time.
+  - **A deep place comes out on a beach**, as a sea cave does, and nowhere else on the level.
+  - The land is worked out from the walk's line and its bays alone. `ChunkInfo.landForm` takes them to the workers, so anything
+    that keeps what it worked out from the land keys it by `landKey`.
+  - Before that edition the level belongs to each bay: where it meets the most of the floors along it. The first chunk built
+    there saves it (`save.seas`), and a reef stands between two bays' waters.
 - **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and never
   arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
   horizon, then it is a wave, and at the last it hangs over the beach.
@@ -606,8 +618,8 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
   its neighbours (`jitter`). The wings round the first room stay at 0. Caves sink deeper the further you go
   into them, so a cave district can go down many storeys.
-- **Open land rolls** (`land`): a long tilt, broad hills and winding valleys, one surface over the whole
-  world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground
+- **Open land rolls** (`land`): a long tilt, broad hills and winding valleys, coming down to the sea where a walk has one
+  (`landForm.ts`), one surface over the whole world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground
   bends to meet its doorways, over a longer slope the further it has to come. An archetype's pads (pools,
   ruins, swing sets) are levelled into the hill. Near a chunk's border the land cannot level all the way, so
   a bank of earth runs from the ground at the edge of a hole down to what fills it (`addHoleBanks` in

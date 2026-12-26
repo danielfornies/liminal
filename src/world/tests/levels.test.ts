@@ -1,7 +1,9 @@
+import { landsEndOf } from '../../design/coastBays';
 import { groundConfig, isOpenFloor, landHeight, standsInTheOpen } from '../../design/elevation';
 import { placeOf } from '../../design/journey';
 import { worldConfig } from '../../design/worldConfig';
-import type { ChunkCoordinates } from '../../types/world';
+import { type ChunkCoordinates, sides } from '../../types/world';
+import { edgeKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
 
@@ -11,14 +13,20 @@ const size = worldConfig.chunkSize;
 const planned = (seed: number) => {
     const layout = new WorldLayout(seed, emptySave());
     const { exit, journey } = layout;
-    const rooms = [...(journey?.places ?? [])].flatMap(([key, { deadEnd }]) => {
+    const rooms = [...(journey?.places ?? [])].flatMap(([key, { deadEnd, along }]) => {
         if (deadEnd !== undefined) return [];
 
         const [x, z] = key.split(',').map(Number);
         const chunk: ChunkCoordinates = { x, z };
         const zone = layout.zoneOf(chunk);
         const over = layout.elevation(chunk) - landHeight(seed, [(x + 0.5) * size, (z + 0.5) * size]);
-        return [{ chunk, zone, over }];
+        const nearBeach = [-2, -1, 0, 1, 2].some((dx) =>
+            [-2, -1, 0, 1, 2].some((dz) => {
+                const near = { x: x + dx, z: z + dz };
+                return Math.abs(dx) + Math.abs(dz) <= 2 && layout.isSea(near) && layout.landsEndBy(near) === 'beach';
+            }),
+        );
+        return [{ chunk, zone, over, nearBeach, along }];
     });
     return { seed, layout, exit, rooms };
 };
@@ -41,9 +49,10 @@ describe.each([2, 5])('the levels of a dream of seed %i', (seed) => {
         expect(open.filter(({ over }) => Math.abs(over) < 10).length / open.length).toBeGreaterThan(0.7);
     });
 
-    test('keep every deep place under the ground, but for a cave through a wall of rock', () => {
+    test('keep every deep place under the ground, but for a cave through a wall of rock and where one comes out on a beach', () => {
         const deep = rooms.filter(
-            ({ chunk, zone }) => zone in groundConfig.under && !standsInTheOpen(seed, chunk, zone),
+            ({ chunk, zone, nearBeach }) =>
+                zone in groundConfig.under && !nearBeach && !standsInTheOpen(seed, chunk, zone),
         );
         expect(deep.length).toBeGreaterThan(50);
         const shallow = deep.filter(({ over }) => over > -4.5);
@@ -60,6 +69,58 @@ describe.each([2, 5])('the levels of a dream of seed %i', (seed) => {
         });
         expect(courts.length).toBeGreaterThan(20);
         for (const { over, chunk } of courts) expect(over, `${chunk.x},${chunk.z}`).toBeGreaterThan(-9);
+    });
+});
+
+describe('a dream with one sea', () => {
+    const at = (chunk: ChunkCoordinates) => [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size] as const;
+
+    test.each([2, 5, 11])('of seed %i has it at one level off every bay, and no open land under it', (seed) => {
+        const { layout, rooms } = planned(seed);
+        const levels = new Set(rooms.map(({ chunk }) => layout.seaLevelNear(chunk)));
+        expect(levels.size).toBe(1);
+        const [sea = 0] = levels;
+        for (const { chunk } of rooms)
+            expect(landHeight(seed, [...at(chunk)]), `${chunk.x},${chunk.z}`).toBeGreaterThan(sea + 0.6);
+        for (const { chunk, zone } of rooms)
+            if (isOpenFloor(zone) && zone !== 'courtyard')
+                expect(layout.elevation(chunk), `${zone} at ${chunk.x},${chunk.z}`).toBeGreaterThan(sea);
+        expect(Math.abs(landHeight(seed, [size / 2, size / 2]))).toBeLessThan(0.5);
+    });
+
+    test('can be walked down to from every bay with a beach', () => {
+        for (const seed of [1, 4]) {
+            const { layout, rooms } = planned(seed);
+            const { bays = [], kinds = [] } = layout.journey?.bays ?? {};
+            const waysDown = rooms
+                .filter(({ chunk }) =>
+                    sides.some((side) => {
+                        const shore = neighborOf(chunk, side);
+                        return (
+                            layout.isSea(shore) &&
+                            layout.landsEndBy(shore) === 'beach' &&
+                            layout.edge(edgeKey(chunk, side)).kind !== 'wall'
+                        );
+                    }),
+                )
+                .map(({ along }) => along);
+            for (const [bay, { from, to }] of bays.entries())
+                if (landsEndOf[kinds[bay]] === 'beach')
+                    expect(
+                        waysDown.some((along) => along > from && along < to),
+                        `bay ${bay} of seed ${seed}`,
+                    ).toBe(true);
+        }
+    });
+
+    test('leaves the land of an older one as it was', () => {
+        const land = () => [100, 700, 1500].map((x) => landHeight(3, [x, -x]));
+        new WorldLayout(3, { ...emptySave(), journey: 30 });
+        const older = land();
+        new WorldLayout(3, emptySave());
+        expect(land()).not.toEqual(older);
+        new WorldLayout(3, { ...emptySave(), journey: 30 });
+        expect(land()).toEqual(older);
     });
 });
 
