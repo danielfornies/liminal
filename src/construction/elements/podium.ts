@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -75,15 +76,7 @@ export const addPodium = (context: ChunkContext, top: PodiumTop, options: Podium
         addPodiumStep(context, top, (steps - step) * tread, [(step - 1) * rise, step * rise], material);
     const height = steps * rise;
     const { rect } = top.kind === 'square' ? top : { rect: podiumGround(top, { ...options, steps: 1 }) };
-    context.standOn(
-        [
-            [rect.x0, rect.z0],
-            [rect.x1, rect.z0],
-            [rect.x1, rect.z1],
-            [rect.x0, rect.z1],
-        ],
-        height,
-    );
+    context.standOn(rectCorners(rect), height);
     context.placement.reserve(podiumGround(top, options));
     return height;
 };

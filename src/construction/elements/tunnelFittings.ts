@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { lerp2 } from '../../shared/geometry';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -70,8 +71,6 @@ const placeOf = (points: readonly Vec2[], place: RunPlace, out: number): { middl
     return { middle: [inset + (slope / length) * out, behind[1] - out / length], behind };
 };
 
-const lerp = (a: Vec2, b: Vec2, share: number): Vec2 => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
-
 type Mark = { at: Vec2; heading: Vec2 };
 
 /** How long `path` is, and where on it a distance from its start falls. */
@@ -87,7 +86,7 @@ const measure = (path: readonly Vec2[]): { total: number; markAt: (distance: num
             const [a, b] = [path[piece], path[piece + 1]];
             const length = starts[piece + 1] - starts[piece] || 1;
             return {
-                at: lerp(a, b, (distance - starts[piece]) / length),
+                at: lerp2(a, b, (distance - starts[piece]) / length),
                 heading: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
             };
         },
@@ -209,7 +208,7 @@ const drawTray = (context: ChunkContext, path: readonly Vec2[], place: { middle:
         const [a, b] = [path[i], path[i + 1]];
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
-        mesh.withFrame({ position: lerp(a, b, 0.5), turns: 0, pose: { yaw } }, () => {
+        mesh.withFrame({ position: lerp2(a, b, 0.5), turns: 0, pose: { yaw } }, () => {
             for (const side of [-half, half])
                 mesh.box('metalPaint', [side - 0.008, y - 0.03, -length / 2], [side + 0.008, y + 0.03, length / 2]);
             for (const [across, radius] of [

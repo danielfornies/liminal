@@ -426,6 +426,16 @@ export const addLedgerStone = (context: ChunkContext, placement: PropPlacement, 
         });
     });
 
+/** `count` ledger stones let into the floor wherever they fall, the way the church runs or across it. */
+export const layLedgers = (context: ChunkContext, count: number): void => {
+    const { random, size } = context;
+    for (let slab = count; slab > 0; slab--)
+        addLedgerStone(context, {
+            position: [random.range(2, size - 2), random.range(2, size - 2)],
+            turns: random.pick([0, 1] as const),
+        });
+};
+
 /** A reredos: a screen of stone standing behind an altar, pointed niches with gilt figures in them and a row of gilt crockets along its top. */
 export const addReredos = (context: ChunkContext, placement: PropPlacement, width = 6, height = 6.5): void =>
     context.withFrame(placement, () => {

@@ -17,12 +17,11 @@ import {
 import { addAirHandler } from '../../construction/props/plantProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { rectAround } from '../../shared/rect';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
-import { leftInOffice, roomOnFloor } from './officeKit';
+import { leftInOffice, type MazeEdge, roomOnFloor } from './officeKit';
 import { addRoomWallPanel, alongRoomWall, doorApproaches } from './planRecipes';
 import {
     axisFrame,
@@ -30,19 +29,13 @@ import {
     claimAgainstRoomWall,
     fixtureState,
     gridCenters,
+    hugWall,
     meetsEdgeDoor,
     nudged,
     preferredAxis,
     randomTurns,
     solidSides,
 } from './recipes';
-
-/** The whole chunk as a room, for props that stand against its walls. */
-const wholeRoom = (context: ChunkContext): Rect => rectOf(0, 0, context.size, context.size);
-
-/** A prop `size` (width, depth) standing against the edge wall at `side`, its origin `depth` off the wall. */
-const hug = (context: ChunkContext, side: Side, size: Vec2, depth: number, offset = 0): PropPlacement | null =>
-    claimAgainstRoomWall(context, wholeRoom(context), side, size, depth, offset);
 
 const troffersOf = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }) =>
     ({
@@ -151,11 +144,8 @@ const boardroom: Archetype = {
     },
 };
 
-/** Cell-index pairs of a grid's inner walls, as in the backrooms maze. */
-type CellWall = { from: Vec2; to: Vec2; cells: [number, number] };
-
-const cellWalls = (count: number, cell: number): CellWall[] => {
-    const walls: CellWall[] = [];
+const cellWalls = (count: number, cell: number): MazeEdge[] => {
+    const walls: MazeEdge[] = [];
     for (let i = 0; i < count; i++)
         for (let j = 0; j < count; j++) {
             const index = i * count + j;
@@ -176,10 +166,10 @@ const cellWalls = (count: number, cell: number): CellWall[] => {
 };
 
 /** Which of the cell walls a random tree of paths leaves standing between rooms: every cell stays reachable. */
-const treeOf = (random: SeededRandom, count: number, walls: CellWall[]): Set<CellWall> => {
+const treeOf = (random: SeededRandom, count: number, walls: MazeEdge[]): Set<MazeEdge> => {
     const parent = Array.from({ length: count * count }, (_, index) => index);
     const root = (cell: number): number => (parent[cell] === cell ? cell : (parent[cell] = root(parent[cell])));
-    const tree = new Set<CellWall>();
+    const tree = new Set<MazeEdge>();
     for (const wall of random.shuffle([...walls])) {
         const [a, b] = wall.cells.map(root);
         if (a === b) continue;
@@ -305,7 +295,7 @@ const serverRoom: Archetype = {
                 addAirHandler(context, { position, turns: frame.axis === 'x' ? 0 : 1 }, 2.1);
         }
         const desk = solidSides(context)
-            .map((side) => hug(context, side, [1.5, 0.75], 0.4))
+            .map((side) => hugWall(context, side, [1.5, 0.75], 0.4))
             .find(Boolean);
         if (desk) addDesk(context, desk, 1.5, 0.75, { screen: true });
         // Cold light, mostly gone off: the room does not need anyone to see it.

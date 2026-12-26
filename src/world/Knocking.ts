@@ -1,6 +1,7 @@
 import { statueConfig } from '../design/dreamerStatue';
 import { insistenceOf, knockConfig, knocksAt, mayKnockOnTheWay } from '../design/knocking';
 import { distanceBetween } from '../shared/geometry';
+import { anyWithin } from '../shared/random';
 import type { Door } from '../types/doors';
 import type { Dreamer, KnockAnswer } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
@@ -36,8 +37,6 @@ type Knocking = {
     nearest: number;
 };
 
-const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
-
 /**
  * The doors that knock as the dreamer walks by (see `design/knocking.ts`): each knocks while the dreamer is
  * in earshot, until it is opened or walked away from, and the answer goes into `dreamer`.
@@ -46,7 +45,7 @@ export class KnockingDoors {
     /** Every door met so far, by key: knocking, or quiet for good. */
     private readonly met = new Map<string, Knocking | 'quiet'>();
     /** Seconds of walking until a door on the way may knock. */
-    private untilOnTheWay = between(knockConfig.onTheWay.first);
+    private untilOnTheWay = anyWithin(knockConfig.onTheWay.first);
 
     constructor(
         private readonly seed: number,
@@ -92,7 +91,9 @@ export class KnockingDoors {
             const isHome = knocking.behind === 'home';
             this.hooks.knock(knocking.door, isHome ? knockConfig.home.level : knockConfig.level[knocking.insistence]);
             knocking.heard = true;
-            knocking.untilNext = between(isHome ? knockConfig.home.between : knockConfig.between[knocking.insistence]);
+            knocking.untilNext = anyWithin(
+                isHome ? knockConfig.home.between : knockConfig.between[knocking.insistence],
+            );
         }
     }
 
@@ -159,7 +160,7 @@ export class KnockingDoors {
             this.met.set(door.key, 'quiet');
             return;
         }
-        this.untilOnTheWay = between(rest);
+        this.untilOnTheWay = anyWithin(rest);
         this.begin(door, insistence, 'way');
     }
 
@@ -168,7 +169,7 @@ export class KnockingDoors {
             door,
             behind,
             insistence,
-            untilNext: between([0.5, 2]),
+            untilNext: anyWithin([0.5, 2]),
             heard: false,
             distance: Number.POSITIVE_INFINITY,
             nearest: Number.POSITIVE_INFINITY,

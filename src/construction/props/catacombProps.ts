@@ -420,22 +420,6 @@ export const addBoneAltar = (context: ChunkContext, placement: PropPlacement, li
         });
     });
 
-/** A sealed niche pulled open: its slab on the floor before it, the bones within spilt out in a fan. */
-export const addSpilledNiche = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.orientedBox('cryptStone', [0.15, 0.04, 0.4], [0.7, 0.07, 0.45], [0, random.range(-0.4, 0.4), 0]);
-        scatterBones(context, [-0.1, 0.3], 0.4, 8);
-        drawSkull(
-            mesh,
-            [random.range(-0.3, 0.1), 0.02, random.range(0.4, 0.7)],
-            random.range(0, 6),
-            1,
-            random.range(-0.3, 0.3),
-        );
-        context.addCircleCollider([-0.1, 0.35], 0.35);
-    });
-
 /** An iron stand with three arms, a candle on each, taller than a man's hip. */
 export const addCandelabra = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
     context.withFrame(placement, () => {

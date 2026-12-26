@@ -13,6 +13,7 @@ import {
     sinkingPersonFrom,
 } from '../../construction/props/swampProps';
 import { addGravePost, addSunkenCauseway } from '../../construction/props/swampWays';
+import { yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
@@ -34,9 +35,6 @@ const standTrees = (context: ChunkContext, count: number, height: Vec2, spacing 
         if (position) addTwistedTree(context, { position, turns: 0 }, { height: tall, girth });
     }
 };
-
-/** The heading about the vertical that faces `to` from `from`. */
-const facing = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 /** Mud and water, and a tree or two that did not get any further either. */
 const openMire: Archetype = {
@@ -181,7 +179,7 @@ const sinkingCrowd: Archetype = {
                 {
                     position,
                     turns: 0,
-                    pose: { yaw: facing(position, hub) + random.range(-0.2, 0.2), roll: random.range(-0.14, 0.14) },
+                    pose: { yaw: yawTo(position, hub) + random.range(-0.2, 0.2), roll: random.range(-0.14, 0.14) },
                 },
                 // The nearer to it, the deeper they got.
                 { person: sinkingPersonFrom(random), gone: away < 4 ? 2 : away < 6.5 ? 1 : 0, crowded: true },

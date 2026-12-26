@@ -109,6 +109,7 @@ import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { GlassPlace, Standing, StatueMemory } from './types/statue';
+import { type StoodPlace } from './types/statue';
 import type { WeatherState } from './types/weather';
 import type {
     Bed,
@@ -165,7 +166,7 @@ import { Shelter, showIndoors } from './world/Shelter';
 import { Stalker } from './world/Stalker';
 import { StandInRing } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
-import { type Staying, StoodPlaces } from './world/StoodPlaces';
+import { StoodPlaces } from './world/StoodPlaces';
 import {
     isBeside,
     mayStand,
@@ -268,7 +269,7 @@ const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
 const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
 /** Seconds the lamps round a wreck sag and stutter at each of its cries. */
-const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, falls: 0.9 };
+const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, stumbles: 0.4, falls: 0.9 };
 /** How near its open front door someone awake at home goes out through it, in metres. */
 const goesOutWithin = 0.8;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
@@ -519,7 +520,7 @@ export class App {
             lockSigns,
             (at, level) => this.spray.burst(at, level, this.seconds, 0.4),
         );
-        this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
+        this.fixtureLights = new FixtureLights(preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(
             this.scene,
@@ -538,8 +539,8 @@ export class App {
             plan: this.plan(),
             albedo: (key) => this.library.albedo(key),
         });
-        this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
-        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lights);
+        this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lamps);
+        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows.enabled = preset.contactShadows;
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, [
             airLayer,
@@ -1764,15 +1765,19 @@ export class App {
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
         const warmed = this.company.warmth;
         const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
-        this.post.render({
-            seconds: this.seconds,
-            tint: [r * dimmed, g * dimmed, b * dimmed],
-            shade: this.atmosphere.shade,
-            underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
-            heat: this.atmosphere.heat,
-            dread: this.uneaseEffects.dread,
-            blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
-        });
+        const drawView = () =>
+            this.post.render({
+                seconds: this.seconds,
+                tint: [r * dimmed, g * dimmed, b * dimmed],
+                shade: this.atmosphere.shade,
+                underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
+                heat: this.atmosphere.heat,
+                dread: this.uneaseEffects.dread,
+                blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+            });
+        // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
+        if (this.atmosphere.areShadowsDue) drawView();
+        else this.streamer.drawInSight(this.camera.position.toArray(), drawView);
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
@@ -2692,7 +2697,7 @@ export class App {
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */
-    private get staying(): Staying | undefined {
+    private get staying(): StoodPlace | undefined {
         const { repose, feet } = this;
         if (!repose)
             return this.player.speed < dreamerConfig.lingeringSpeed ? { feet, yaw: this.player.yaw } : undefined;

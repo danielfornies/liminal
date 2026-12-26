@@ -88,6 +88,12 @@ export const quarterConfig = {
             ['assemblyLines', 'robotLine', 'endlessWarehouse', 'controlRoom'],
             ['machineWarren', 'smelter', 'collapsedFloor', 'switchHall'],
         ],
+        // Where people live, where the structure runs, and where it opens on its own depths.
+        megastructure: [
+            ['roofedStreet', 'slabSquare', 'deckOverTheDrop', 'flatOverTheDrop', 'pillarHomes', 'roomInTheWall'],
+            ['conveyorHall', 'pipeGallery', 'cableForest', 'shaftField', 'coolingTower', 'catwalkGrid'],
+            ['archChasm', 'lightWell', 'canyonOfLights', 'monolithStreet', 'colonnade', 'spireWell', 'slabGallery'],
+        ],
         sewer: [
             ['sewerTube', 'sewerTrunk', 'eggJunction', 'sewerChannel'],
             ['sewerChannel', 'outfallGrille', 'weirGallery', 'sewerTrunk'],
@@ -114,6 +120,11 @@ export const quarterConfig = {
             ['lobby', 'diningRoom', 'barLounge', 'breakfastRoom', 'conservatory', 'cloakroomHall', 'hotelLiftLobby'],
             ['receptionEchoes', 'telephoneHall', 'hotelLiftLobby', 'barLounge'],
             ['linenStore', 'staffQuarters', 'dormitory', 'servantsPassages', 'trunkPassages'],
+        ],
+        flats: [
+            ['landing', 'throughFlat', 'lightCourt', 'letterHall'],
+            ['cornerShop', 'launderette', 'letterHall', 'lightCourt'],
+            ['storageCages', 'launderette', 'landing', 'throughFlat'],
         ],
         palace: [
             ['enfilade', 'stateApartments', 'throneHall', 'mirrorGallery', 'stateBedroom', 'grandStair'],
@@ -173,6 +184,8 @@ export const quarterConfig = {
             backyards: { door: 0.15, wide: 0.45, wall: 0.4 },
             gasworks: { open: 0.15, wide: 0.5, wall: 0.35 },
             ghostPark: { open: 0.3, wide: 0.45, wall: 0.25 },
+            // It has no doors from one part to the next: it only goes on.
+            megastructure: zones.megastructure.edges,
         },
         indoors: { open: 0.15, wide: 0.6, door: 2, wall: 1.2 },
     },

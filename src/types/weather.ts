@@ -30,8 +30,6 @@ export const weatherStates = [
 ] as const;
 export type WeatherState = (typeof weatherStates)[number];
 
-export const isWeatherState = (value: unknown): value is WeatherState => weatherStates.some((state) => state === value);
-
 /**
  * What a weather does to a place open to the sky, each a factor on the place's own look where 1 leaves it
  * as it is.

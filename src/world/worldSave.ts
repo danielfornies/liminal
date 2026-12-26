@@ -20,7 +20,7 @@ import { type LearntReactions, reactions } from '../design/reactions';
 import { isMotif } from '../design/returning';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
-import { typedKeys } from '../shared/objects';
+import { isRecord, typedKeys } from '../shared/objects';
 import { hash } from '../shared/random';
 import type { SkySlide } from '../types/chunk';
 import {
@@ -204,8 +204,6 @@ const isZoneId = (value: unknown): value is ZoneId => zoneIds.some((zone) => zon
 
 const isFamilyId = (value: unknown): value is FamilyId =>
     typeof value === 'string' && Object.hasOwn(regionConfig.families, value);
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const isChunkRecord = (value: unknown): value is ChunkRecord =>
     isRecord(value) &&

@@ -1,14 +1,14 @@
 import { Quaternion, Vector3 } from 'three';
+import { dot, minus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import { meshSolid, type SculptedMesh } from '../../sculpt/surfaceNets';
-import { minus, times, unit } from '../figures';
 import { sweatshirtFront } from './clothes';
 import { coatStones } from './coat';
 import { headFrame, trunkFrame } from './frames';
 import { handSolid } from './hand';
 import { headStones } from './head';
 import { type DreamerBody, dreamerBody } from './poses';
-import { dot, meshStones, type Plane, type Stone, slipped } from './stone';
+import { meshStones, type Plane, type Stone, slipped } from './stone';
 
 /**
  * A piece the statue has lost, found on a floor (`world/LostPiece.ts`): its hooded head tipped back

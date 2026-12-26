@@ -1,5 +1,6 @@
 import { Data3DTexture, LinearFilter, RepeatWrapping, RGFormat } from 'three';
 import { texture3D } from 'three/tsl';
+import { lerp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 
 /** Texels a side of the clouds' noise, which repeats every side. */
@@ -26,18 +27,16 @@ type Cells = ReturnType<typeof cellsAlong>;
 /** The lattice points a scattered lump lies in, laid out as offsets round a cell. */
 const around = [-1, 0, 1] as const;
 
-const mixed = (from: number, to: number, t: number) => from + (to - from) * t;
-
 /** Smooth noise at the texel `x`, `y`, `z`, from a lattice of values `period` cells a side. */
 const smoothAt = (values: Float32Array, period: number, cells: Cells, x: number, y: number, z: number): number => {
     const [a, b, c] = [cells[x], cells[y], cells[z]];
     const row = (j: number, k: number) => {
         const start = j * period + k * period * period;
-        return mixed(values[start + a.cell], values[start + a.next], a.eased);
+        return lerp(values[start + a.cell], values[start + a.next], a.eased);
     };
-    return mixed(
-        mixed(row(b.cell, c.cell), row(b.next, c.cell), b.eased),
-        mixed(row(b.cell, c.next), row(b.next, c.next), b.eased),
+    return lerp(
+        lerp(row(b.cell, c.cell), row(b.next, c.cell), b.eased),
+        lerp(row(b.cell, c.next), row(b.next, c.next), b.eased),
         c.eased,
     );
 };

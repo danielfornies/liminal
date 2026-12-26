@@ -1,5 +1,6 @@
 import { lerp, smoothFraction } from '../shared/math';
 import { hashUnit } from '../shared/random';
+import { lerp3 } from '../shared/vectors';
 import type { Vec3 } from '../types/geometry';
 
 /**
@@ -153,19 +154,13 @@ export const hourNames = { day: 0, gold: 470, sunset: 640, dusk: 725, night: 825
 
 export type HourName = keyof typeof hourNames;
 
-const between = (from: Vec3, to: Vec3, t: number): Vec3 => [
-    lerp(from[0], to[0], t),
-    lerp(from[1], to[1], t),
-    lerp(from[2], to[2], t),
-];
-
 /** One light turned `t` of the way into another. */
 export const mixedHours = (from: HourLight, to: HourLight, t: number): HourLight => ({
-    sun: between(from.sun, to.sun, t),
-    fill: between(from.fill, to.fill, t),
-    haze: between(from.haze, to.haze, t),
-    zenith: between(from.zenith, to.zenith, t),
-    glow: between(from.glow, to.glow, t),
+    sun: lerp3(from.sun, to.sun, t),
+    fill: lerp3(from.fill, to.fill, t),
+    haze: lerp3(from.haze, to.haze, t),
+    zenith: lerp3(from.zenith, to.zenith, t),
+    glow: lerp3(from.glow, to.glow, t),
     stars: lerp(from.stars, to.stars, t),
     clears: lerp(from.clears, to.clears, t),
     exposure: lerp(from.exposure, to.exposure, t),

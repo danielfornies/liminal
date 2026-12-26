@@ -32,14 +32,13 @@ import {
 } from '../../construction/props/officeProps';
 import { addWashstand } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { buildInteriorWall } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side, sides } from '../../types/world';
+import { oppositeSide } from '../../types/world';
 import { paintingSubjects } from '../artworks';
 import { wingRandom } from '../moods';
 import { rankOf } from './grandKit';
@@ -467,61 +466,6 @@ export const roomOnFloor = (
     hangPlanDoors(context, plan, finish.door);
 };
 
-/**
- * A room of glass on `rect`, a doorway in the wall at `front`: panes to the ceiling between dark steel mullions,
- * with a rail at head and foot and a frosted band at eye height, so that nobody walks into them.
- */
-export const addGlassRoom = (context: ChunkContext, rect: Rect, front: Side): void => {
-    const glass = { lower: 'glass', upper: 'glass', wainscotHeight: 0 } as const;
-    const high = 2.4;
-    const walls: Record<Side, [Vec2, Vec2]> = {
-        n: [
-            [rect.x0, rect.z0],
-            [rect.x1, rect.z0],
-        ],
-        s: [
-            [rect.x0, rect.z1],
-            [rect.x1, rect.z1],
-        ],
-        w: [
-            [rect.x0, rect.z0],
-            [rect.x0, rect.z1],
-        ],
-        e: [
-            [rect.x1, rect.z0],
-            [rect.x1, rect.z1],
-        ],
-    };
-    for (const side of sides) {
-        const [from, to] = walls[side];
-        const alongX = side === 'n' || side === 's';
-        const [start, end] = alongX ? [from[0], to[0]] : [from[1], to[1]];
-        const at = alongX ? from[1] : from[0];
-        const bays = Math.max(2, Math.round((end - start) / 1.15));
-        const pitch = (end - start) / bays;
-        const doorBay = side === front ? Math.floor(bays / 2) : -1;
-        const door: Vec2 = [start + doorBay * pitch + 0.03, start + (doorBay + 1) * pitch - 0.03];
-        const openings = side === front ? [{ start: door[0], end: door[1], height: 2.15 }] : [];
-        buildInteriorWall(context, from, to, { openings, thickness: 0.04, height: high, finish: glass });
-        const bar = ([a, b]: Vec2, [bottom, top]: Vec2, half = 0.03, material: MaterialKey = 'metalDark') =>
-            context.mesh.box(
-                material,
-                alongX ? [a, bottom, at - half] : [at - half, bottom, a],
-                alongX ? [b, top, at + half] : [at + half, top, b],
-            );
-        for (let bay = 0; bay <= bays; bay++)
-            bar([start + bay * pitch - 0.025, start + bay * pitch + 0.025], [0, high]);
-        bar([start, end], [high - 0.04, high + 0.02]);
-        for (let bay = 0; bay < bays; bay++) {
-            if (bay === doorBay) continue;
-
-            const pane: Vec2 = [start + bay * pitch + 0.03, start + (bay + 1) * pitch - 0.03];
-            bar(pane, [0, 0.08]);
-            bar(pane, [1.1, 1.5], 0.022, 'frostedGlass');
-        }
-    }
-};
-
 type OfficeLeaving = { count: number; half: Vec2; add: (context: ChunkContext, placement: PropPlacement) => void };
 
 /** What was left standing on the floors of a stretch of offices when everyone went. */
@@ -557,3 +501,6 @@ export const leftInOffice = (context: ChunkContext): void => {
     if (rankOf(context, count, half, (placement) => add(context, placement), 0.7))
         context.addSight([context.size / 2, context.size / 2], 2);
 };
+
+/** An inner wall of a grid, by its ends and the pair of cells it stands between. */
+export type MazeEdge = { from: Vec2; to: Vec2; cells: [number, number] };

@@ -160,7 +160,8 @@ describe('rooms on a border', () => {
             }));
         });
         const suited = met.filter(({ archetype, beside }) => {
-            const suiting = zonesSuiting(archetype);
+            // A court is made for the building round it.
+            const suiting = [...zonesSuiting(archetype), ...(archetypes[archetype].courtOf ?? [])];
             return beside.some((zone) => suiting.includes(zone));
         });
         expect(suited.length / met.length).toBeGreaterThan(meetingConfig.share * 0.4);

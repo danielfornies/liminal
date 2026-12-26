@@ -1,7 +1,8 @@
 import { smoothstep } from '../shared/math';
+import { anyBetween } from '../shared/random';
 import { filter, gain, type NoiseBank } from './soundBeds';
 import type { Output } from './soundEvents';
-import { between, leftOfSound, noiseAt } from './water';
+import { leftOfSound, noiseAt } from './water';
 
 /**
  * What is heard in the deep, below the end of the daylight: iron settling somewhere, and something that clicks. Nothing
@@ -22,12 +23,12 @@ const hullNotes = [
 
 /** The plates of something iron giving a little under the weight of the water, a long way off. */
 const settleIron = (context: BaseAudioContext, output: Output, noise: NoiseBank, level: number): void => {
-    const pan = between(-0.8, 0.8);
-    const root = between(82, 128);
+    const pan = anyBetween(-0.8, 0.8);
+    const root = anyBetween(82, 128);
     let at = context.currentTime;
-    for (let plate = Math.round(between(1, 3)); plate > 0; plate--) {
-        const seconds = between(1.8, 3.6);
-        const sags = between(0.86, 0.95);
+    for (let plate = Math.round(anyBetween(1, 3)); plate > 0; plate--) {
+        const seconds = anyBetween(1.8, 3.6);
+        const sags = anyBetween(0.86, 0.95);
         const far = filter(context, 'lowpass', 620, 0.7);
         for (const [note, share] of hullNotes) {
             const voice = context.createOscillator();
@@ -53,18 +54,18 @@ const settleIron = (context: BaseAudioContext, output: Output, noise: NoiseBank,
         const loudness = gain(context, 0.05 * level);
         far.connect(loudness);
         output(loudness, 0, pan);
-        at += seconds * between(0.45, 0.8);
+        at += seconds * anyBetween(0.45, 0.8);
     }
 };
 
 /** A run of clicks, closer and closer together, that stops dead. Each comes back once off whatever is out there. */
 const clickAt = (context: BaseAudioContext, output: Output, noise: NoiseBank, level: number): void => {
-    const pan = between(-0.8, 0.8);
-    const pitch = between(900, 1500);
-    const echo = between(0.24, 0.5);
+    const pan = anyBetween(-0.8, 0.8);
+    const pitch = anyBetween(900, 1500);
+    const echo = anyBetween(0.24, 0.5);
     let at = context.currentTime + 0.05;
-    let apart = between(0.34, 0.5);
-    for (let click = Math.round(between(7, 16)); click > 0; click--) {
+    let apart = anyBetween(0.34, 0.5);
+    for (let click = Math.round(anyBetween(7, 16)); click > 0; click--) {
         for (const [late, share] of [
             [0, 1],
             [echo, 0.28],
@@ -78,7 +79,7 @@ const clickAt = (context: BaseAudioContext, output: Output, noise: NoiseBank, le
             output(snap, 0, late ? -pan * 0.5 : pan);
         }
         at += apart;
-        apart *= between(0.82, 0.92);
+        apart *= anyBetween(0.82, 0.92);
     }
 };
 
@@ -99,12 +100,12 @@ export class DeepVoices {
         const here = smoothstep(deepVoices.from, deepVoices.to, depth) * leftOfSound(depth);
         // Up out of the deep, or at the lip where nothing is heard: the first of it is a while in coming.
         if (here < 0.2) {
-            this.next = now + between(...deepVoices.every);
+            this.next = now + anyBetween(...deepVoices.every);
             return;
         }
         if (now < this.next) return;
 
-        this.next = now + between(...deepVoices.every);
+        this.next = now + anyBetween(...deepVoices.every);
         (Math.random() < 0.6 ? settleIron : clickAt)(context, output, noise, here);
     }
 }

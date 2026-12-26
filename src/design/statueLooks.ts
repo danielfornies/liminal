@@ -225,6 +225,36 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'crouching', 'armsOpen', 'coveringEyes'],
         plinths: { plain: 1 },
     },
+    // The people of the house, in the plaster of its ceilings.
+    houses: {
+        stone: ['plasterCast', 'limestone'],
+        metal: ['metalRust'],
+        plinth: ['oakBeam'],
+        cast: 'plasterCast',
+        manners: { plain: 3, worn: 1 },
+        poses: goingAbout,
+        plinths: { plain: 1 },
+        scans: [],
+        outfits: [
+            { garment: 'coat', scarf: true },
+            { hat: 'cap', garment: 'coat' },
+        ],
+    },
+    // Neighbours, met on the stairs.
+    flats: {
+        stone: ['plasterCast', 'concrete', 'limestone'],
+        metal: ['metalRust', 'bronze'],
+        plinth: ['brickDark', 'concrete'],
+        cast: 'plasterCast',
+        manners: { plain: 1 },
+        poses: goingAbout,
+        plinths: { plain: 1 },
+        scans: [],
+        outfits: [
+            { hat: 'cap', garment: 'coat', held: 'bag', hand: 0 },
+            { garment: 'coat', scarf: true, held: 'umbrella' },
+        ],
+    },
     // Machines in the shape of people, waiting in the rain.
     megablock: {
         stone: ['machineWhite', 'machineWhite', 'plasticWhite'],
@@ -305,6 +335,17 @@ export const statueLooks = {
         plinths: { plain: 1 },
         scans: ['cupidShepherd', 'shepherdBoy'],
         outfits: [{ hat: 'brim', garment: 'coat' }],
+    },
+    courtyard: {
+        stone: ['limestone', 'marbleWhite', 'limestone'],
+        metal: ['bronze', 'verdigris'],
+        plinth: ['limestone'],
+        cast: 'limestone',
+        manners: { plain: 3, worn: 1 },
+        poses: ['standing', 'bowing', 'praying'],
+        plinths: { plain: 1 },
+        scans: ['cupidShepherd'],
+        outfits: [{ garment: 'coat' }],
     },
     // The same kings, after the sand has had them.
     desert: {

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
 import { clamp, lerp } from '../../shared/math';
+import { lerp3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /**
@@ -44,11 +45,6 @@ const curveThrough = (places: readonly number[], values: readonly number[]): ((p
 
 const crossOf = ([a, b, c]: Vec3, [x, y, z]: Vec3): Vec3 => [b * z - c * y, c * x - a * z, a * y - b * x];
 const less = ([a, b, c]: Vec3, [x, y, z]: Vec3): Vec3 => [a - x, b - y, c - z];
-const mixed = (from: Vec3, to: Vec3, t: number): Vec3 => [
-    lerp(from[0], to[0], t),
-    lerp(from[1], to[1], t),
-    lerp(from[2], to[2], t),
-];
 
 /** Joins rings of points one to the next, turned to face outwards whichever way round they were drawn. */
 const skinOver = (rings: readonly Vec3[][], skins: Vec2[]): Part => {
@@ -137,7 +133,7 @@ export const finThrough = (
         places,
         cuts.map(([, , thick]) => thick),
     );
-    const middleOf = (at: number): Vec3 => mixed(pointOf(front, at), pointOf(back, at), 0.5);
+    const middleOf = (at: number): Vec3 => lerp3(pointOf(front, at), pointOf(back, at), 0.5);
     const [[rootFront, rootBack]] = cuts;
     const flat = crossOf(less(rootBack, rootFront), less(middleOf(cuts.length - 1), middleOf(0)));
     const flatness = Math.hypot(...flat);
@@ -150,7 +146,7 @@ export const finThrough = (
     const stations = Array.from({ length: spans + 1 }, (_, step) => (step / spans) * (cuts.length - 1));
     const cutsAcross = stations.map((at) =>
         loop.map(([along, side]): Vec3 => {
-            const [x, y, z] = mixed(pointOf(front, at), pointOf(back, at), along - knobAt(at) * (1 - along));
+            const [x, y, z] = lerp3(pointOf(front, at), pointOf(back, at), along - knobAt(at) * (1 - along));
             const out = (side * thickness(at) * 2.6 * Math.sqrt(along) * (1 - along)) / flatness;
             return [x + flat[0] * out, y + flat[1] * out, z + flat[2] * out];
         }),

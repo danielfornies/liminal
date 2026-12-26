@@ -25,13 +25,14 @@ import {
     laserMaterials,
 } from '../../construction/props/clubProps';
 import { addBarCounter } from '../../construction/props/salonProps';
+import { yawTo } from '../../shared/geometry';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling, sideStrip } from './cityRecipes';
-import { dancersIn, fusedIn, headingTo, hysteriaOf, perhapsFused, pressIn, throngsIn } from './clubCrowd';
+import { dancersIn, fusedIn, hysteriaOf, perhapsFused, pressIn, throngsIn } from './clubCrowd';
 import { atHeight, boothAtEnd, hangTruss, laneAcross, raiseHall, rigDrop } from './clubRigging';
 import {
     type AxisFrame,
@@ -162,7 +163,7 @@ const warehouse: Archetype = {
                 clubBlink(index, 2, 3.2, 0.07),
             );
             const origin = atHeight(frame, size / 2, across, rig - 0.35);
-            const heading = headingTo(onFloor(origin), frame.point(size / 2, size - across));
+            const heading = yawTo(onFloor(origin), frame.point(size / 2, size - across));
             const material: LaserMaterial = laserMaterials[(index * 2 + random.integer(0, 1)) % laserMaterials.length];
             addLaserFan(context, { origin, material, beams: 7, spread: 1.1, heading, tilt: 0.28, plane: 'vertical' });
             addLaserFan(context, {
@@ -245,7 +246,7 @@ const mainRoom: Archetype = {
                 material: laserMaterials[random.integer(0, 3)],
                 beams: 6,
                 spread: 1.2,
-                heading: headingTo(frame.point(size / 2, across), frame.point(size / 2, size / 2)),
+                heading: yawTo(frame.point(size / 2, across), frame.point(size / 2, size / 2)),
                 tilt: 0.3,
                 plane: 'vertical',
                 periodSeconds: 2.6,
@@ -301,7 +302,7 @@ const cornerLasers = (context: ChunkContext, high: number): void => {
     ];
     corners.forEach(([x, z], index) => {
         const origin: Vec3 = [x, high, z];
-        const heading = headingTo(onFloor(origin), [middle, middle]);
+        const heading = yawTo(onFloor(origin), [middle, middle]);
         context.mesh.tube('clubTruss', [x, high, z], [x, context.ceilingHeight, z], 0.02, 4);
         addLaserFan(context, {
             origin,
@@ -348,7 +349,7 @@ const laserHall: Archetype = {
                 material: random.pick(laserMaterials),
                 beams: 6,
                 spread: 2,
-                heading: headingTo(frame.point(middle, across), frame.point(middle, across < middle ? 0 : size)),
+                heading: yawTo(frame.point(middle, across), frame.point(middle, across < middle ? 0 : size)),
                 tilt: 0.12,
                 plane: 'horizontal',
                 periodSeconds: 2.6,

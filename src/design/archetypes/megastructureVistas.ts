@@ -9,15 +9,15 @@ import { addSpiralStair } from '../../construction/elements/stairs';
 import { signedArea } from '../../construction/MeshBatcher';
 import { addSteamVent } from '../../construction/props/sprawlProps';
 import { edgeOpeningTop } from '../../construction/walls';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { dressFace, lightsGoingDown, rectFaces, veiledLightAt, wallFaceOf, webOfCables } from './megastructureFacades';
 import {
     addWallFlights,
+    chasmBulbs,
     coldBulb,
-    cornersOf,
     endlessDepth,
     guard,
     guardRim,
@@ -54,7 +54,7 @@ const hangSpire = (context: ChunkContext, [x, z]: Vec2, width: number, from: num
 
 /** A heavy concrete bridge over `deck`, its ends open where it meets the floor, a parapet slit with light along its sides. */
 const addHeavyBridge = (context: ChunkContext, deck: Rect, alongX: boolean): void => {
-    addSlab(context, cornersOf(deck), 0.03, {
+    addSlab(context, rectCorners(deck), 0.03, {
         thickness: 1.6,
         material: 'megaFloor',
         sideMaterial: 'megaConcrete',
@@ -109,10 +109,7 @@ const canyonOfLights: Archetype = {
                 hungFrom,
                 random.range(-14, 6),
             );
-            for (let bulb = 0; bulb < 3; bulb++) {
-                const [x, z] = frame.point(random.range(from + 0.6, to - 0.6), random.pick([low - 1.6, high + 1.6]));
-                coldBulb(context, [x, random.range(3.4, 4.6), z], hungFrom);
-            }
+            chasmBulbs(context, frame, { from, to, low, high }, hungFrom);
         }
         highCells(context);
     },
@@ -176,14 +173,14 @@ const shaftPlatform: Archetype = {
 
         context.floorHoles.push(hole);
         context.placement.reserve(expandRect(hole, 0.3));
-        const outline = cornersOf(hole);
+        const outline = rectCorners(hole);
         mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
         rectFaces(hole, 'in').forEach((face, index) => {
             windowFace(context, face, [-1.6, -34], random.range(0.2, 0.32));
             lightsGoingDown(context, face, [-35, 6 - endlessDepth], `shaft${index}`);
         });
         guardRim(context, hole, 0, { [side]: [gap] });
-        addSlab(context, cornersOf(platform), 0, {
+        addSlab(context, rectCorners(platform), 0, {
             thickness: endlessDepth,
             material: 'megaFloor',
             sideMaterial: 'megaPanel',

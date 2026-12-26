@@ -1,9 +1,10 @@
-import { Color, DirectionalLight, type Material, PointLight } from 'three';
+import { Color, type Material } from 'three';
 import {
     abs,
     atan,
     BRDF_Lambert,
     cameraPosition,
+    cameraViewMatrix,
     cameraWorldMatrix,
     clamp,
     cos,
@@ -14,10 +15,10 @@ import {
     Fn,
     faceDirection,
     float,
+    getDistanceAttenuation,
     getRoughness,
     If,
     length,
-    lightPosition,
     luminance,
     materialColor,
     materialReference,
@@ -53,7 +54,6 @@ import {
     vec4,
 } from 'three/tsl';
 import {
-    DirectionalLightNode,
     type LightingModelDirectInput,
     MeshBasicNodeMaterial,
     MeshPhysicalNodeMaterial,
@@ -61,12 +61,9 @@ import {
     type Node,
     type NodeBuilder,
     type NodeMaterial,
-    NodeUpdateType,
     PhysicalLightingModel,
-    PointLightNode,
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
-import { reachIndexOf } from '../rendering/PointReach';
 import { carriedPosition, shadowsAtRest } from '../rendering/weather/treeSway';
 import { windGustAt } from '../rendering/weather/wind';
 import type { Motion } from '../types/machinery';
@@ -81,6 +78,7 @@ import { fanOpening } from './nodes/fan';
 import { grainOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
+import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
 import { roomSheenAt } from './nodes/roomSheen';
 import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
@@ -91,7 +89,7 @@ import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
 import type { PaintTable } from './PaintTable';
-import type { SharedUniforms } from './sharedUniforms';
+import { lampCount, type SharedUniforms } from './sharedUniforms';
 
 /** World height of the frame a surface was built in: its chunk's floor, which caustics and running water measure from. */
 const floorPlane = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
@@ -181,40 +179,45 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     }
 
     direct(input: LightingModelDirectInput, builder: NodeBuilder): void {
-        const { lightNode } = input;
-        if (lightNode instanceof DirectionalLightNode && lightNode.light instanceof DirectionalLight) {
-            const { point, open, water } = this.ownPlace;
-            const sun = atmosphereLayer(this.shared, point, 2, open).rgb;
-            const airSun = water
-                ? sun.mul(water.daylight).mul(sunGathered(this.shared, positionWorld, water.drowned))
-                : sun;
-            // Never within an `If`: the first light works out what three.js shares with all the others.
-            this.shine({ ...input, lightColor: colourOf(input).mul(airSun) }, builder);
-            return;
-        }
-        const index =
-            lightNode instanceof PointLightNode && lightNode.light instanceof PointLight
-                ? reachIndexOf(lightNode.light)
-                : undefined;
-        if (index === undefined || !(lightNode instanceof PointLightNode) || !lightNode.light) {
-            this.shine(input, builder);
-            return;
-        }
-        // three.js brings a lamp's colour up to date once a frame, but a frame also draws views under other lamps.
-        lightNode.updateType = NodeUpdateType.RENDER;
-        const reach = pointReach(
-            this.shared,
-            index,
-            lightPosition(lightNode.light),
-            positionWorld,
-            normalWorld,
-            this.ownPlace.storey,
+        const { point, open, water } = this.ownPlace;
+        const sun = atmosphereLayer(this.shared, point, 2, open).rgb;
+        const airSun = (
+            water ? sun.mul(water.daylight).mul(sunGathered(this.shared, positionWorld, water.drowned)) : sun
         ).toVar();
-        // The lamps that light the view most also throw small shadows past what stands near the surface.
-        reach.mulAssign(contactLightThrough(this.shared, index, this.surfaceFinish.contactShadows));
-        // Most lamps reach only a part of the view: skip the rest rather than shade every lamp at every pixel.
-        If(reach.greaterThan(0), () => {
-            this.shine({ ...input, lightColor: colourOf(input).mul(reach) }, builder);
+        const sunlight = vec3(0).toVar();
+        // Its shadows are looked up only where any of it comes in.
+        If(airSun.greaterThan(0).any(), () => {
+            sunlight.assign(colourOf(input).mul(airSun));
+        });
+        // Never within an `If`: the first light works out what three.js shares with all the others.
+        this.shine({ ...input, lightColor: sunlight }, builder);
+        this.shineLamps(input, builder);
+    }
+
+    /** The light of the lamps near the player (`u_lamps`), in one loop, which keeps the shader short. */
+    private shineLamps(input: LightingModelDirectInput, builder: NodeBuilder): void {
+        const { shared } = this;
+        namedLoop('lamp', { start: 0, end: lampCount }, (index) => {
+            const lamp = shared.u_lamps.element(index.mul(2)).toVar();
+            const toLamp = lamp.xyz.sub(positionWorld).toVar();
+            // Nothing of a lamp that is out, or further off than it shines, reaches the surface.
+            If(dot(toLamp, toLamp).lessThan(lamp.w.mul(lamp.w)), () => {
+                const reach = pointReach(shared, index, lamp, positionWorld, normalWorld, this.ownPlace.storey);
+                // The lamps that light the view most also throw small shadows past what stands near the surface.
+                reach.mulAssign(contactLightThrough(shared, index, this.surfaceFinish.contactShadows));
+                // Most lamps reach only a part of the view: skip the rest rather than shade every lamp at every pixel.
+                If(reach.greaterThan(0), () => {
+                    const lightVector = cameraViewMatrix.mul(vec4(toLamp, 0)).xyz.toVar();
+                    const falloff = getDistanceAttenuation({
+                        lightDistance: length(lightVector),
+                        cutoffDistance: lamp.w,
+                        decayExponent: float(2),
+                    });
+                    const lightColor = shared.u_lamps.element(index.mul(2).add(1)).rgb.mul(falloff.mul(reach));
+                    const lightDirection = normalize(lightVector);
+                    this.shine({ ...input, lightDirection, lightColor }, builder);
+                });
+            });
         });
     }
 

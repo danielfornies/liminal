@@ -35,8 +35,8 @@ const swampMud = {
     textures: textures.swampMud,
     repeatMeters: swampMudMeters,
     normalScale: 1.3,
-    // Where the water has only just drawn off, it is darker, and slicker still.
-    patches: { cover: 0.4, meters: 2.4, amount: 0.35, color: '#1d1912', roughness: -0.2 },
+    // Where the water has only just drawn off, it is darker. Any gloss would strew its bumps with sparks of light.
+    patches: { cover: 0.4, meters: 2.4, amount: 0.35, color: '#1d1912' },
     footstep: 'mud',
 } satisfies StandardSpec;
 

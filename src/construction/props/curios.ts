@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { turnedOffset } from '../../shared/geometry';
+import { toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -202,13 +203,11 @@ export const curioReach: Record<Curio, number> = {
     soap: 0.06,
 };
 
-type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
-
-const cm = (value: number) => Math.round(value * 100) / 100;
+export type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 
 /** Whether the geometry detail draws the smallest parts: see `ChunkContext.withDetail`. */
 
-const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
+export const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
 
 const woods: readonly MaterialKey[] = [
     'teak',
@@ -267,7 +266,7 @@ const slab = (mesh: MeshBatcher, material: MaterialKey, at: Vec3, size: Vec3, ya
     mesh.orientedBox(
         material,
         [at[0], at[1] + size[1] / 2, at[2]],
-        [cm(size[0]), cm(size[1]), cm(size[2])],
+        [toCentimetres(size[0]), toCentimetres(size[1]), toCentimetres(size[2])],
         [0, yaw, roll],
     );
 
@@ -280,9 +279,9 @@ const cyl = (
     topRadius?: number,
     segments = 8,
 ): void =>
-    mesh.cylinder(material, at, cm(radius), heights, {
+    mesh.cylinder(material, at, toCentimetres(radius), heights, {
         segments,
-        topRadius: topRadius === undefined ? undefined : cm(topRadius),
+        topRadius: topRadius === undefined ? undefined : toCentimetres(topRadius),
     });
 
 /** Something turned on a lathe: `profile` lists `[radius, height]` from the foot up. */

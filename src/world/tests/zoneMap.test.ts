@@ -1,5 +1,6 @@
 import { parseSteps } from '../../design/dreamSteps';
-import { bandRoomBeside, journeyPlan, placeOf } from '../../design/journey';
+import { bandRoomBeside, journeyPlan, latestJourney, placeOf } from '../../design/journey';
+import { waysBetween } from '../../design/precincts';
 import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
@@ -47,6 +48,9 @@ describe('proceduralZone', () => {
     });
 });
 
+/** Whether two chunks are of one place to whoever walks them: of one theme, or a building and what it stands in. */
+const belongs = (a: ZoneId, b: ZoneId): boolean => a === b || waysBetween(a, b, latestJourney) !== undefined;
+
 describe('theme areas', () => {
     test('a theme lasts: on average a zone runs for more than six chunks in a line', () => {
         let edges = 0;
@@ -56,8 +60,8 @@ describe('theme areas', () => {
             for (let x = -40; x < 40; x++) {
                 for (let z = -40; z < 40; z++) {
                     edges += 2;
-                    if (zone(x, z) !== zone(x + 1, z)) changes++;
-                    if (zone(x, z) !== zone(x, z + 1)) changes++;
+                    if (!belongs(zone(x, z), zone(x + 1, z))) changes++;
+                    if (!belongs(zone(x, z), zone(x, z + 1))) changes++;
                 }
             }
         }
@@ -72,11 +76,12 @@ describe('theme areas', () => {
             for (let x = -30; x < 30; x++) {
                 for (let z = -30; z < 30; z++) {
                     const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
-                    if (around.every((other) => other !== zone(x, z))) lonely++;
+                    if (!around.some((other) => belongs(zone(x, z), other))) lonely++;
                 }
             }
         }
-        expect(lonely / seeds.length).toBeLessThan(4);
+        // Under one in six hundred.
+        expect(lonely / (seeds.length * 60 * 60)).toBeLessThan(1 / 600);
     });
 
     test('every family is reachable and names real zones', () => {

@@ -5,11 +5,13 @@ import { addEdgeGuard, type GuardOptions } from '../../construction/elements/org
 import { signedArea } from '../../construction/MeshBatcher';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { outsideOf } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
+import { rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { dressFace, type Face, towersOver, veiledLightAt, wallFaceOf, webOfCables } from './megastructureFacades';
-import { fixtureState, solidSides } from './recipes';
+import { type AxisFrame, fixtureState, solidSides } from './recipes';
 
 export const guard = { style: 'seamed', material: 'megaConcrete' } as const;
 export const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
@@ -39,7 +41,7 @@ export const overOpening = 60;
 export const openOntoStructure = (context: ChunkContext, rect: Rect): void => {
     const { ceilingHeight } = context;
     context.ceilingHoles.push(rect);
-    const outline = cornersOf(rect);
+    const outline = rectCorners(rect);
     context.mesh.wall(
         'megaConcrete',
         outline,
@@ -64,6 +66,20 @@ export const coldBulb = (
         dead: options.neverDead ? 0 : 0.3,
     });
     addBulb(context, position, { material: 'coldLight', candela: options.candela ?? 7, state, cableTop });
+};
+
+/** Three cold bulbs over the banks of a chasm that runs from `from` to `to` between `low` and `high` across. */
+export const chasmBulbs = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { from, to, low, high }: { from: number; to: number; low: number; high: number },
+    hungFrom: number,
+): void => {
+    const { random } = context;
+    for (let bulb = 0; bulb < 3; bulb++) {
+        const [x, z] = frame.point(random.range(from + 0.6, to - 0.6), random.pick([low - 1.6, high + 1.6]));
+        coldBulb(context, [x, random.range(3.4, 4.6), z], hungFrom);
+    }
 };
 
 /**
@@ -224,14 +240,6 @@ export const hangingCables = (
     }
 };
 
-/** A rectangle's corners, in order round it. */
-export const cornersOf = (rect: Rect): Vec2[] => [
-    [rect.x0, rect.z0],
-    [rect.x1, rect.z0],
-    [rect.x1, rect.z1],
-    [rect.x0, rect.z1],
-];
-
 /**
  * Cells above every opening in every wall of the chunk, and the structure above them to near the ceiling:
  * the monolithic faces of a tall hall, wherever the room opens onto its neighbours below them.
@@ -297,19 +305,6 @@ export const windowFace = (context: ChunkContext, face: Face, [from, to]: Vec2, 
             );
         }
     }
-};
-
-/** The parts of `range` outside every one of `gaps`. */
-export const outsideOf = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
-    const pieces: Vec2[] = [];
-    let cursor = start;
-    for (const [from, to] of [...gaps].sort((a, b) => a[0] - b[0])) {
-        if (to <= cursor || from >= end) continue;
-        if (from > cursor) pieces.push([cursor, from]);
-        cursor = Math.max(cursor, to);
-    }
-    if (cursor < end) pieces.push([cursor, end]);
-    return pieces.filter(([from, to]) => to - from > 0.05);
 };
 
 /**

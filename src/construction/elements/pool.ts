@@ -4,7 +4,7 @@ import { type MaterialKey, materialCatalog } from '../../materials/materialCatal
 import { pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectOf, subtractRects } from '../../shared/rect';
+import { expandRect, rectCorners, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -405,12 +405,7 @@ const addShapedBasin = (
     const { water, rim } = poolOutlines(rect, shape.plan, coping);
     // A hair wider than the hole, so the rim never touches the outline it is cut from.
     const hole = expandRect(rect, coping + 0.002);
-    const holeCorners: Vec2[] = [
-        [hole.x0, hole.z0],
-        [hole.x1, hole.z0],
-        [hole.x1, hole.z1],
-        [hole.x0, hole.z1],
-    ];
+    const holeCorners: Vec2[] = rectCorners(hole);
     mesh.polygon(surround, holeCorners, 0, 'up', [rim]);
     for (const triangle of triangulate(holeCorners, [rim]))
         context.addFloorPolygon(triangle.map(([x, z]): Vec3 => [x, 0, z]));
@@ -690,12 +685,7 @@ export const addRoundPool = (context: ChunkContext, center: Vec2, radius: number
         const angle = (step / 48) * Math.PI * 2;
         return [center[0] + Math.cos(angle) * outer, center[1] + Math.sin(angle) * outer];
     });
-    const corners: Vec2[] = [
-        [square.x0, square.z0],
-        [square.x1, square.z0],
-        [square.x1, square.z1],
-        [square.x0, square.z1],
-    ];
+    const corners: Vec2[] = rectCorners(square);
     mesh.polygon(context.info.zone.materials.floor, corners, 0, 'up', [rim]);
     mesh.disc(finish.coping, center, [radius, outer], copingTop);
     mesh.ring(finish.coping, center, outer, [0, copingTop], 'outward');

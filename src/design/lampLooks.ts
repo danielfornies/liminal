@@ -24,6 +24,8 @@ const lamps = {
     poolrooms: { pendant: { fitting: 'globe', frame: 'chrome' }, bulb: { fitting: 'globe', frame: 'chrome' } },
     street: { pendant: { fitting: 'enamel', frame: 'metalPaint' }, bulb: { fitting: 'enamel', frame: 'metalPaint' } },
     alley: { pendant: { fitting: 'enamel', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
+    flats: { pendant: { fitting: 'globe', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
+    houses: { pendant: { fitting: 'globe', frame: 'brass' }, bulb: { fitting: 'globe', frame: 'brass' } },
     arcade: {
         pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
         bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },
@@ -72,6 +74,10 @@ const lamps = {
     field: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },
     downs: { pendant: { fitting: 'lantern', frame: 'metalDark' }, bulb: { fitting: 'lantern', frame: 'metalDark' } },
     cornfield: {
+        pendant: { fitting: 'lantern', frame: 'metalDark' },
+        bulb: { fitting: 'lantern', frame: 'metalDark' },
+    },
+    courtyard: {
         pendant: { fitting: 'lantern', frame: 'metalDark' },
         bulb: { fitting: 'lantern', frame: 'metalDark' },
     },

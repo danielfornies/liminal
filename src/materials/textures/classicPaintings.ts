@@ -250,8 +250,6 @@ export const paintSeaStorm: Painter = (context, random, width, height) => {
     vignette(context, width, height, 0.45);
 };
 
-const _fleshTones = ['#e8c9a8', '#d9b08a', '#efd5b6'] as const;
-
 /** A shepherd's country in warm light: ruined arches on a rise, dark trees, sheep and tiny figures. */
 export const paintPastoral: Painter = (context, random, width, height) => {
     const [high, low] = random.pick([

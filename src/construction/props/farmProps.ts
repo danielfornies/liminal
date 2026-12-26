@@ -3,7 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addLeafClump, addLimb, addLump, type Foliage, trunkFoot, wanderingPath } from '../elements/nature';
-import { addPaintedDoor, addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
+import { addPaintedDoor, doorwayOnFace } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawCrow } from './frozenBeasts';
 import type { WireAnchors } from './outdoorProps';
@@ -1017,46 +1017,6 @@ export const addPlotShed = (context: ChunkContext, placement: PropPlacement): vo
             context.addCircleCollider([x, 0], 0.3);
         }
         context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep });
-    });
-
-/** A field gate standing on its own between two posts, left open on the grass, that still swings. */
-export const addFieldGate = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const width = random.range(2.2, 3.2);
-        for (const x of [0, width]) {
-            mesh.box('deadwood', [x - 0.09, -0.4, -0.09], [x + 0.09, 1.5, 0.09]);
-            mesh.cylinder('deadwood', [x, 0], 0.095, [1.5, 1.6], { segments: 4, topRadius: 0.0 });
-            mesh.box('metalRust', [x - 0.095, 0.4, -0.095], [x + 0.095, 0.43, 0.095]);
-            context.addCircleCollider([x, 0], 0.1);
-        }
-        const open = random.range(-0.5, 0.9);
-        const reach = width - 0.11;
-        const doorway: PaintedDoorway = {
-            from: [0.09, 0.3, 0],
-            to: [reach, 0.3, 0],
-            height: 1.05,
-            out: [0, 0, open > 0 ? -1 : 1],
-        };
-        const drawGate = () => {
-            for (const y of [0.3, 0.55, 0.8, 1.05, 1.3])
-                mesh.box('metalRust', [0, y, -0.02], [width - 0.2, y + 0.05, 0.02]);
-            mesh.tube('metalRust', [0, 0.3, 0], [width - 0.2, 1.3, 0], 0.015, 4);
-            mesh.box('metalRust', [0, 0.3, -0.02], [0.04, 1.35, 0.02]);
-            mesh.box('metalRust', [width - 0.24, 0.3, -0.02], [width - 0.2, 1.35, 0.02]);
-            mesh.box('metalRust', [0, 1.06, -0.03], [0.5, 1.09, 0.03]);
-            mesh.tube('metalDark', [width - 0.3, 0.9, 0.03], [width - 0.1, 0.95, 0.03], 0.012, 4, true);
-            mesh.tube('metalDark', [width - 0.28, 0.76, 0.04], [width - 0.28, 0.86, 0.04], 0.006, 4, true);
-            for (let slat = 1; slat < 4; slat++)
-                mesh.box(
-                    'metalRust',
-                    [(slat / 4) * (width - 0.2) - 0.02, 0.3, -0.02],
-                    [(slat / 4) * (width - 0.2) + 0.02, 1.3, 0.02],
-                );
-        };
-        addPropDoor(context, doorway, { style: 'gate', stands: Math.abs(open) }, () =>
-            mesh.withFrame({ position: [0.09, 0], turns: 0 }, drawGate),
-        );
     });
 
 /** A row of white hives on legs, lids askew, a few with a frame pulled out and left leaning. */

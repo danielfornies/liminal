@@ -1,12 +1,10 @@
 import { hashUnit } from '../../shared/random';
-import { type Rgb, writeRgb } from './colors';
+import { writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
-
-type SurfaceOptions = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /** Trowelled plaster or old paint: soft mottling and fine grit. Damp stains are the material's `patches`. */
-export const plasterTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
+export const plasterTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
@@ -20,7 +18,7 @@ export const plasterTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
 };
 
 /** Commercial loop-pile carpet with traffic wear. */
-export const carpetTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
+export const carpetTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
@@ -35,7 +33,7 @@ export const carpetTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
 };
 
 /** Faded vertical-stripe wallpaper with a small diamond motif. Water stains are the material's `patches`. */
-export const wallpaperTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
+export const wallpaperTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
@@ -53,7 +51,7 @@ export const wallpaperTexture = ({ seed, color, size = 512 }: SurfaceOptions) =>
 };
 
 /** Woven fabric, as on cubicle partitions and office chairs. */
-export const fabricTexture = ({ seed, color, size = 256 }: SurfaceOptions) => {
+export const fabricTexture = ({ seed, color, size = 256 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

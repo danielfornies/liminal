@@ -6,8 +6,9 @@ import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addSkylight } from '../../construction/elements/structure';
 import { signedArea } from '../../construction/MeshBatcher';
 import { edgeOpeningTop } from '../../construction/walls';
+import { outsideOf } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -15,15 +16,14 @@ import { dressFace, lightsGoingDown, rectFaces, slungCable, wallFaceOf } from '.
 import {
     cellFace,
     cellWall,
+    chasmBulbs,
     coldBulb,
-    cornersOf,
     endlessDepth,
     guardRim,
     hangingCables,
     highCells,
     openingRandom,
     openOntoStructure,
-    outsideOf,
     overOpening,
     railing,
     windowFace,
@@ -38,7 +38,7 @@ const deckTop = 0.03;
  * that it is stepped onto freely from either end).
  */
 export const addBridge = (context: ChunkContext, deck: Rect, rails: [Vec2, Vec2][]): void => {
-    addSlab(context, cornersOf(deck), deckTop, {
+    addSlab(context, rectCorners(deck), deckTop, {
         thickness: 0.5,
         material: 'grating',
         sideMaterial: 'megaConcrete',
@@ -110,7 +110,7 @@ export const addChasm = (
     const { mesh } = context;
     context.floorHoles.push(rect);
     context.placement.reserve(expandRect(rect, 0.4));
-    const outline = cornersOf(rect);
+    const outline = rectCorners(rect);
     const fall = depth === 'endless' ? endlessDepth : depth;
     mesh.wall('megaPanel', outline, [-fall, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
     if (depth !== 'endless') {
@@ -244,10 +244,7 @@ const archChasm: Archetype = {
             }
             archesOverChasm(context, frame, slot, bridged ? at : null);
             dropCables(context, expandRect(slot, -0.5), 6 - depth, hungFrom);
-            for (let bulb = 0; bulb < 3; bulb++) {
-                const [x, z] = frame.point(random.range(from + 0.6, to - 0.6), random.pick([low - 1.6, high + 1.6]));
-                coldBulb(context, [x, random.range(3.4, 4.6), z], hungFrom);
-            }
+            chasmBulbs(context, frame, { from, to, low, high }, hungFrom);
         }
         highCells(context);
     },
@@ -385,7 +382,7 @@ const rooftopSea: Archetype = {
 
         context.floorHoles.push(hole);
         context.placement.reserve(expandRect(hole, 0.3));
-        const outline = cornersOf(hole);
+        const outline = rectCorners(hole);
         mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
         rectFaces(hole, 'in').forEach((face, index) => {
             windowFace(context, face, [-2.4, -24], 0.2);
@@ -394,7 +391,7 @@ const rooftopSea: Archetype = {
         guardAround({ u0: 0, v0: 0, u1: span, v1: span }, { u0: [toRim], u1: [fromFar] });
         for (const island of [big, stepping, far]) {
             const rect = rectUv(island);
-            addSlab(context, cornersOf(rect), 0, {
+            addSlab(context, rectCorners(rect), 0, {
                 thickness: endlessDepth,
                 material: 'megaFloor',
                 sideMaterial: 'megaPanel',

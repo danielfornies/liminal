@@ -14,7 +14,7 @@ import { isSignatureForm, type SignatureForm, signatureForms } from './stairForm
 const maximumRise = 0.18;
 
 /** How many steps a flight climbing `rise` metres takes. */
-const stepCount = (rise: number): number => Math.max(1, Math.ceil(Math.abs(rise) / maximumRise));
+export const stepCount = (rise: number): number => Math.max(1, Math.ceil(Math.abs(rise) / maximumRise));
 
 /** How far a straight flight climbing `rise` metres runs, on treads `tread` deep. */
 export const flightLength = (rise: number, tread = 0.3): number => stepCount(rise) * tread;
@@ -908,6 +908,15 @@ const planWellStair = (rect: Rect, options: WellStairOptions): WellFlight[] => {
     }
     return flights;
 };
+
+/**
+ * Where a well stair turns on a landing: the wall (0 north, 1 east, 2 south, 3 west) met there, its first `width` before the
+ * landing, and the landing's height. A stair that winds round its corners has none.
+ */
+export const wellStairTurns = (rect: Rect, options: WellStairOptions): { wall: number; height: number }[] =>
+    planWellStair(rect, options)
+        .filter(({ last, winders }) => !last && !winders)
+        .map(({ wall, to }) => ({ wall: (wall + 1) % 4, height: to }));
 
 /**
  * The wall (0 north, 1 east, 2 south, 3 west) a well stair in `rect` must start along for its last

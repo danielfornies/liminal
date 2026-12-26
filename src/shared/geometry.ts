@@ -1,4 +1,4 @@
-import type { Rect, Vec2 } from '../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { clamp } from './math';
 import { expandRect, rectOf } from './rect';
@@ -127,4 +127,29 @@ export const shareWithin = (from: Vec2, to: Vec2, { x0, z0, x1, z1 }: Rect): Vec
         leave = Math.min(leave, Math.max(first, second));
     }
     return leave > enter ? [enter, leave] : undefined;
+};
+
+export const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+/** How far apart two points stand on the floor plan, whatever their heights. */
+export const groundDistance = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
+
+/** The heading from one point to another, measured from +x towards +z, as flights and trails take it. */
+export const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
+
+/** The yaw that turns something facing +z at `from` towards `to`. */
+export const yawTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+
+/** The parts of `range` outside every one of `gaps`, but for slivers. */
+export const outsideOf = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
+    const pieces: Vec2[] = [];
+    let cursor = start;
+    for (const [from, to] of [...gaps].sort((a, b) => a[0] - b[0])) {
+        if (to <= cursor || from >= end) continue;
+
+        if (from > cursor) pieces.push([cursor, from]);
+        cursor = Math.max(cursor, to);
+    }
+    if (cursor < end) pieces.push([cursor, end]);
+    return pieces.filter(([from, to]) => to - from > 0.05);
 };

@@ -23,9 +23,9 @@ import {
     addTrolleyBay,
 } from '../../construction/props/storeProps';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
-import { type Side, sides } from '../../types/world';
+import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
@@ -33,8 +33,8 @@ import {
     axisFrame,
     axisFrameTowards,
     ceilingLightGrid,
-    claimAgainstRoomWall,
     footprintOf,
+    hugWall,
     nudged,
     preferredAxis,
     solidSides,
@@ -44,11 +44,6 @@ import { hangOnWall } from './schoolKit';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame, dead = 0.18): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead } });
-
-const wholeRoom = (context: ChunkContext): Rect => rectOf(0, 0, context.size, context.size);
-
-const hug = (context: ChunkContext, side: Side, size: Vec2, depth: number, offset = 0): PropPlacement | null =>
-    claimAgainstRoomWall(context, wholeRoom(context), side, size, depth, offset);
 
 const storeGlasses = ['backlitPanes', 'backlitPanesWarm', 'backlitMilk', 'backlitGlassBlock'] as const;
 
@@ -229,7 +224,7 @@ const cafeCanteen: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         letStoreDay(context, 0.6, 'wall');
         const [wall] = random.shuffle(solidSides(context));
-        const line = wall && hug(context, wall, [6.4, 1.5], 0.45);
+        const line = wall && hugWall(context, wall, [6.4, 1.5], 0.45);
         if (line) {
             addTrayLine(context, line, 6.4);
             const [x, z] = line.position;
@@ -382,7 +377,7 @@ const exitBistro: Archetype = {
         letStoreDay(context, 0.9, 'wall');
         const [counterSide] = random.shuffle(solidSides(context));
         if (counterSide) {
-            const counter = hug(context, counterSide, [3.6, 0.9], 0.45, random.range(-2.5, 2.5));
+            const counter = hugWall(context, counterSide, [3.6, 0.9], 0.45, random.range(-2.5, 2.5));
             if (counter) addCafeCounter(context, counter, 3.4, true);
         }
         // Tall round tables, chest high, with no chairs: nobody stays long.
@@ -406,7 +401,7 @@ const exitBistro: Archetype = {
             .filter((wall) => wall !== counterSide)
             .slice(0, 2)) {
             const count = random.integer(4, 12);
-            const bay = hug(context, side, [0.9, 0.6 + count * 0.2], 0.3, random.range(-3.5, 3.5));
+            const bay = hugWall(context, side, [0.9, 0.6 + count * 0.2], 0.3, random.range(-3.5, 3.5));
             if (bay) addTrolleyBay(context, bay, count);
         }
         addAisleArrows(context, frame.axis, size / 2, 2);

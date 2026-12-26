@@ -1,5 +1,6 @@
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
+import { anyBetween } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { WaterBody, WaterImpulse } from './WaterSurface';
 
@@ -21,8 +22,6 @@ const strikes = {
     /** A body standing still sways, stirring the water now and then: seconds between stirs. */
     stir: { height: 0.0025, radius: 0.12, intervalSeconds: 2.4 },
 };
-
-const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 type Pending = WaterImpulse & { at: number };
 
@@ -63,13 +62,13 @@ export class WaterRipples {
         this.strike([x, z], seconds + jet.afterSeconds * Math.sqrt(strength), jet.radius, -jet.height * strength);
         const drops = Math.round(4 + 6 * clamp(strength, 0, 1.5));
         for (let i = 0; i < drops; i++) {
-            const angle = (i / drops + between(-0.15, 0.15)) * Math.PI * 2;
-            const distance = hole + between(0.15, 0.4 + 0.5 * strength);
+            const angle = (i / drops + anyBetween(-0.15, 0.15)) * Math.PI * 2;
+            const distance = hole + anyBetween(0.15, 0.4 + 0.5 * strength);
             this.strike(
                 [x + Math.cos(angle) * distance, z + Math.sin(angle) * distance],
-                seconds + between(0.3, 0.5 + 0.3 * strength),
+                seconds + anyBetween(0.3, 0.5 + 0.3 * strength),
                 drop.radius,
-                -drop.height * between(0.6, 1.4) * strength,
+                -drop.height * anyBetween(0.6, 1.4) * strength,
             );
         }
     }
@@ -87,10 +86,10 @@ export class WaterRipples {
         const drops = Math.round(2 + 4 * clamp(depth / 0.8, 0, 1));
         for (let i = 0; i < drops; i++) {
             this.strike(
-                [x - vx * back + between(-0.2, 0.2), z - vz * back + between(-0.2, 0.2)],
-                seconds + between(0.05, 1.6),
+                [x - vx * back + anyBetween(-0.2, 0.2), z - vz * back + anyBetween(-0.2, 0.2)],
+                seconds + anyBetween(0.05, 1.6),
                 strikes.drop.radius,
-                -strikes.drop.height * between(0.5, 1.2),
+                -strikes.drop.height * anyBetween(0.5, 1.2),
             );
         }
     }

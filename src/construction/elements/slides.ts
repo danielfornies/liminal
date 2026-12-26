@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clippedTo, distanceBetween, shareWithin } from '../../shared/geometry';
+import { minus } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
@@ -29,10 +30,8 @@ const slideBuild = { bed: 0.14, wall: 0.08, rim: 0.42 } as const;
 /** How long each stretch of a slide's walls is that stops a body as one. */
 const colliderStretch = 1;
 
-const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-
 const normalOf = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
-    const [u, v] = [subtract(b, a), subtract(c, a)];
+    const [u, v] = [minus(b, a), minus(c, a)];
     const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const length = Math.hypot(...n) || 1;
     return [n[0] / length, n[1] / length, n[2] / length];

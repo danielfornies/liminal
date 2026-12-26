@@ -47,6 +47,8 @@ export const fullnessConfig = {
         furnitureStore: 6,
         service: 2,
         hotel: 1.6,
+        flats: 0.5,
+        houses: 0.4,
         school: 1.4,
         arcade: 1.4,
         parking: 0.6,

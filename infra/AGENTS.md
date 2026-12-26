@@ -43,15 +43,17 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Browsers keep `/assets/` for a year without asking again.** Vite names every file there by a hash of its
   contents, so a changed file arrives under a new name. Never serve a file under `/assets/` whose name does not
   change with its contents.
-- **A release downloads only the parts it changes.** The page's code ships in a chunk for each part, such as
-  the rooms or three.js (`vite.config.ts`). An import map in the page names them for each other, so a changed
-  chunk does not rename those that import it. Each worker stays whole apart from three.js, since a worker
-  cannot read an import map.
+- **The page and the worker that draws chunks load the same files** (`sharedChunkWorker` in `vite.config.ts`), so the
+  rooms and props are downloaded once. The code ships in a chunk for each part, such as the rooms or three.js. The
+  parts of the world import each other in circles, so a change to one renames them all, but three.js and the
+  interface (`main`) keep their names. **No other part may import `src/App.ts`, `src/ui/`, `src/audio/` or
+  `src/player/` for its code**, or the interface joins the circle and the worker loads it too.
+- **The texture and music workers stay whole**, apart from three.js: they share little with the page, and start sooner so.
 - **The signature needs nothing but `index.html`.** Its styles and its four letters are inside the page, about
   3 kB in all. `src/boot.ts` holds it up while the game downloads. Keep both free of anything that has to be
   fetched first.
-- **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the workers and the scans,
-  one at a time and at low priority, while the player is still choosing.
+- **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the texture worker and the
+  scans, one at a time and at low priority, while the player is still choosing.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token, the host name and the music key
   live in GitHub secrets (`AZURE_STATIC_WEB_APPS_TOKEN`, `AZURE_STATIC_WEB_APP_HOSTNAME`,

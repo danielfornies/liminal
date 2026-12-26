@@ -17,11 +17,12 @@ import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
+import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
-import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
+import { elevationConfig, isLand, landHeight, proceduralElevation, roomsRoundCourtOf } from '../design/elevation';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
@@ -60,6 +61,7 @@ import {
 } from '../design/journey';
 import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
+import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
@@ -2830,6 +2832,12 @@ export class WorldLayout {
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
+        if (zone === 'courtyard')
+            return courtOdds(this.seed, coordinates, plausible, (id, edition) => {
+                const { courtOf, courtSince = 0 } = archetypes[id];
+                return edition >= courtSince ? courtOf : undefined;
+            });
+
         const lanes = this.laned && isSkyway(zone) && !deadEnd ? this.laneSidesOf(coordinates) : undefined;
         const inTheSky = this.settledSkyRoom(coordinates, zone, { elevation, below, lanes });
         if (inTheSky) return { [inTheSky]: 1 };
@@ -2956,13 +2964,19 @@ export class WorldLayout {
         return Math.min(reached, sunk);
     }
 
-    /** The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. */
+    /**
+     * The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. A court
+     * open to the sky in the middle of one goes down with the highest of the rooms round it.
+     */
     private sunkUnderLand(coordinates: ChunkCoordinates, zone: ZoneId, level: number): number {
-        if (!deepPlaces.includes(zone) || !this.isUnderSky(coordinates)) return level;
+        if (!this.comesToGround || (zone !== 'courtyard' && !deepPlaces.includes(zone))) return level;
 
+        const rooms = zone === 'courtyard' ? roomsRoundCourtOf(this.seed, coordinates) : [coordinates];
         const { storey } = elevationConfig;
-        const deepest = landHeight(this.seed, middleOf(coordinates)) - skyLineConfig.crater;
-        return Math.min(level, Math.floor(deepest / storey) * storey);
+        const deepest = rooms
+            .filter((room) => deepPlaces.includes(this.zoneOf(room)) && this.isUnderSky(room))
+            .map((room) => landHeight(this.seed, middleOf(room)) - skyLineConfig.crater);
+        return deepest.length ? Math.min(level, Math.floor(Math.max(...deepest) / storey) * storey) : level;
     }
 
     /**
@@ -3585,8 +3599,8 @@ export class WorldLayout {
                 quarterEdgeOdds(a, zones[a].edges, sameWing(this.seed, ...chunks))
             );
 
-        const override = edgeOverrides[zonePairKey(a, b)];
-        if (override) return override;
+        const designed = waysBetween(a, b, this.journeyEdition) ?? edgeOverrides[zonePairKey(a, b)];
+        if (designed) return designed;
 
         const enclosures = enclosuresOf(a, b);
         if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];

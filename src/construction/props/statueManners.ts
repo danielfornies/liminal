@@ -2,6 +2,7 @@ import { statueLookOf, statueMannerOf, statueStream } from '../../design/statueL
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
 import { SeededRandom } from '../../shared/random';
+import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -23,7 +24,6 @@ import { drawBrokenMachine, heldAs } from './brokenMachine';
 import { type CubistPose, cubistPoses, drawCubistFigure } from './cubistFigures';
 import {
     addFigure,
-    cross,
     drawFigure,
     drawOutfit,
     type FigureOutfit,
@@ -33,13 +33,8 @@ import {
     figureHeight,
     figureHeightOf,
     figureSolid,
-    lerp3,
-    minus,
     outfitFor,
-    plus,
     skeletonOf,
-    times,
-    unit,
 } from './figures';
 
 /**

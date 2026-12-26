@@ -1,9 +1,9 @@
+import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { cross, minus, plus, times, unit } from '../figures';
 import { shoulder, stud } from './clothes';
 import { bar, slab, trunkFrame } from './frames';
 import type { DreamerBody } from './poses';
-import { dot, movedStone, type Stone, stoneOf } from './stone';
+import { movedStone, type Stone, stoneOf } from './stone';
 
 /**
  * The statue's coat: long, plain and a size too big, open in front, cut in great planes. Over a body that stands it

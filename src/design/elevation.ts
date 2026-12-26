@@ -118,6 +118,7 @@ export const elevationConfig = {
         gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
+        flats: { perChunk: 0, limit: 0, jitter: 0 },
         /** Megablocks stand at the street's level: a plaza is one floor, and what climbs is inside each block. */
         megablock: { perChunk: 0, limit: 0, jitter: 0, wing: 14 },
         /** The sewers run under the city, deeper the further in. */
@@ -127,7 +128,10 @@ export const elevationConfig = {
         downs: { perChunk: 0, limit: 0, jitter: 0 },
         /** The corn and the back gardens lie on wide level shelves of the hills, a few steps from one to the next. */
         cornfield: { perChunk: 0, limit: 0, jitter: 0, wing: 7, follow: 1 },
+        courtyard: { perChunk: 0, limit: 0, jitter: 0, wing: 6 },
         backyards: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1 },
+        /** Houses stand on the shelves their gardens lie on, so a back step is the most there is between them. */
+        houses: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1, shelvesOf: 'backyards' },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */
@@ -290,6 +294,26 @@ const standsInBlock = (
 };
 
 /**
+ * The rooms round the court beginning at `block`, two to a side. A court lies at the level of the highest of them, so that
+ * every stair to it is climbed indoors.
+ */
+const roomsRoundCourt = ({ x, z }: ChunkCoordinates): ChunkCoordinates[] =>
+    [0, 1].flatMap((along) => [
+        { x: x + along, z: z - 1 },
+        { x: x + along, z: z + 2 },
+        { x: x - 1, z: z + along },
+        { x: x + 2, z: z + along },
+    ]);
+
+/** The rooms round the court a chunk of a courtyard lies in, or none where it stands in no block. */
+export const roomsRoundCourtOf = (seed: number, coordinates: ChunkCoordinates): ChunkCoordinates[] => {
+    const blocks = precinctsHolding('courtyard', journeyEditionOf(seed)).flatMap(
+        (precincts) => standsInBlock(seed, coordinates, 'courtyard', precincts) ?? [],
+    );
+    return blocks.slice(0, 1).flatMap(roomsRoundCourt);
+};
+
+/**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
  */
@@ -299,10 +323,16 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
     const { wing, follow = 0, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
     // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
-    // glasshouse shares the shelves of the garden it stands in instead.
-    const precincts = shelvesOf ? undefined : precinctsHolding(zone, journeyEditionOf(seed));
-    const block = precincts && standsInBlock(seed, coordinates, zone, precincts);
-    if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
+    // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
+    for (const precincts of shelvesOf ? [] : precinctsHolding(zone, journeyEditionOf(seed))) {
+        const block = standsInBlock(seed, coordinates, zone, precincts);
+        if (block && precincts.onItsHost) {
+            const { zone: host } = districtOf(seed, block);
+            const level = (chunk: ChunkCoordinates) => proceduralElevation(seed, chunk, host);
+            return zone === 'courtyard' ? Math.max(...roomsRoundCourt(block).map(level)) : level(block);
+        }
+        if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
+    }
 
     if (wing) {
         const { point: middle } = voronoiCell(

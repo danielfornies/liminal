@@ -4,7 +4,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { middleOf } from '../coast';
 import { parseSteps } from '../dreamSteps';
-import { landHeight } from '../elevation';
+import { elevationConfig, landHeight } from '../elevation';
 import { journeyPlan } from '../journey';
 import { openSkies } from '../skyLanes';
 import { isSkyway, skyLineConfig, skyWaysFrom, standsOnLand } from '../skyLines';
@@ -130,5 +130,26 @@ describe.each(comingDown)('the ways out of the sky in $dream', ({ dream, seed, i
             .filter((chunk) => layout.zoneOf(chunk) === last && layout.plannedInfo(chunk).landOver);
         expect(sunk.length > 0).toBe(isDeep);
         for (const chunk of sunk) expect(layout.elevation(chunk), `${chunk.x},${chunk.z}`).toBeLessThan(ground(chunk));
+    });
+});
+
+describe('the storm channels in the sewers under the sky', () => {
+    const { steps } = parseSteps('forest,fallenSky,sewer');
+    const layout = new WorldLayout(17, { ...emptySave(), steps });
+    const channels = [...(layout.journey?.places.keys() ?? [])]
+        .map(chunkOfKey)
+        .filter((chunk) => layout.zoneOf(chunk) === 'courtyard')
+        .map((chunk) => ({ chunk, sewers: sides.map((side) => neighborOf(chunk, side)) }))
+        .map(({ chunk, sewers }) => ({ chunk, sewers: sewers.filter((beside) => layout.plannedInfo(beside).landOver) }))
+        .filter(({ sewers }) => sewers.length);
+
+    test('lie under the ground, within a climb of a sewer beside them', () => {
+        expect(channels.length).toBeGreaterThan(4);
+        for (const { chunk, sewers } of channels) {
+            const level = layout.elevation(chunk);
+            expect(level, `${chunk.x},${chunk.z}`).toBeLessThan(landHeight(17, middleOf(chunk)));
+            const off = sewers.map((sewer) => Math.abs(layout.elevation(sewer) - level));
+            expect(Math.min(...off), `${chunk.x},${chunk.z}`).toBeLessThanOrEqual(elevationConfig.maximumRise);
+        }
     });
 });

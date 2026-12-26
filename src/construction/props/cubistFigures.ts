@@ -1,7 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cross, lerp3, middleOf, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
-import { cross, type FigurePose, lerp3, minus, plus, skeletonOf, times, unit } from './figures';
+import { type FigurePose, skeletonOf } from './figures';
 
 /**
  * People cut from stone with a saw, after Subirachs' Passion front of the Sagrada Família and Picasso's heads:
@@ -37,12 +38,6 @@ const cutTriangle = (mesh: MeshBatcher, material: MaterialKey, corners: readonly
     const away = normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] >= 0;
     mesh.triangle(material, corners, away ? normal : times(normal, -1));
 };
-
-const middleOf = (points: readonly Vec3[]): Vec3 =>
-    times(
-        points.reduce((sum, point) => plus(sum, point), [0, 0, 0] as Vec3),
-        1 / points.length,
-    );
 
 /** A block with flat faces between `sections`, outlines of as many corners each, closed at both ends. */
 export const drawBlock = (mesh: MeshBatcher, material: MaterialKey, sections: readonly (readonly Vec3[])[]): void => {

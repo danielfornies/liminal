@@ -1,7 +1,7 @@
 import { pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
-import { rectSize } from '../../shared/rect';
+import { rectCorners, rectSize } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { signedArea } from '../MeshBatcher';
@@ -43,14 +43,6 @@ export type PoolShape = {
 /** Whether a shape is anything but a plain box. */
 export const isShaped = ({ plan, shallow }: PoolShape): boolean =>
     plan.kind === 'free' || plan.corner > 0 || !!plan.notch || !!shallow;
-
-/** The rect's corners, north-west first, going round by north-east. */
-const rectCorners = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
 
 /** The sides each corner of {@link rectCorners} touches. */
 const cornerSides: readonly [Side, Side][] = [

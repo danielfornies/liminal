@@ -1,4 +1,5 @@
 import { clamp, lerp, smoothstep } from '../../shared/math';
+import { anyWithin } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { WeatherTraits } from '../../types/weather';
 import type { StrikableCloud } from './Thunderheads';
@@ -42,21 +43,23 @@ export const lightningConfig = {
 type Flicker = { at: number; level: number };
 
 const either = () => (Math.random() < 0.5 ? -1 : 1);
-const within = ([least, most]: readonly [number, number]) => lerp(least, most, Math.random());
 
 /** The bolt of a strike `meters` off, out of the low cloud to the ground. */
 const boltToGround = (meters: number): Pick<Bolt, 'from' | 'to'> => {
     const top = Math.atan2(lightningConfig.cloudMeters, meters);
-    return { from: [either() * within([0.02, 0.35]) * top, top], to: [0, -0.01] };
+    return { from: [either() * anyWithin([0.02, 0.35]) * top, top], to: [0, -0.01] };
 };
 
 /** The bolt of a strike in a storm cloud: down through it to the ground, or about inside it. */
 const boltInCloud = ({ base, top, halfWidth }: StrikableCloud, grounded: boolean): Pick<Bolt, 'from' | 'to'> => {
-    const start = lerp(base, top, within([0.35, 0.85]));
-    const from: Vec2 = [either() * within([0, 0.5]) * halfWidth, start];
-    if (grounded) return { from, to: [within([-0.4, 0.4]) * halfWidth, -0.01] };
+    const start = lerp(base, top, anyWithin([0.35, 0.85]));
+    const from: Vec2 = [either() * anyWithin([0, 0.5]) * halfWidth, start];
+    if (grounded) return { from, to: [anyWithin([-0.4, 0.4]) * halfWidth, -0.01] };
 
-    return { from, to: [-from[0] + either() * within([0.6, 1.3]) * halfWidth, lerp(base, top, within([0.15, 1]))] };
+    return {
+        from,
+        to: [-from[0] + either() * anyWithin([0.6, 1.3]) * halfWidth, lerp(base, top, anyWithin([0.15, 1]))],
+    };
 };
 
 /**
@@ -95,7 +98,7 @@ export class Lightning {
         const { nearMeters, width, bolts, grounded, inside, fromCloud } = lightningConfig;
         // The greatest of the clouds comes first, and takes most of the strikes.
         const cloud = clouds.length ? clouds[Math.floor(Math.random() ** 2.2 * clouds.length)] : undefined;
-        const meters = cloud?.meters ?? within(traits.strikeMeters);
+        const meters = cloud?.meters ?? anyWithin(traits.strikeMeters);
         const reachesGround = Math.random() < (cloud ? grounded : 1);
         const isBolt = Math.random() < bolts;
         if (cloud) this.toward = cloud.toward;
@@ -122,8 +125,8 @@ export class Lightning {
         seconds: number,
         { flickers, seconds: spans }: { flickers: readonly [number, number]; seconds: readonly [number, number] },
     ): void {
-        const count = Math.round(within(flickers));
-        const span = within(spans);
+        const count = Math.round(anyWithin(flickers));
+        const span = anyWithin(spans);
         this.flickers = Array.from({ length: count }, (_, index) => ({
             at: seconds + (index === 0 ? 0 : Math.random() * span),
             level: index === 0 ? 1 : lerp(0.4, 1, Math.random()),

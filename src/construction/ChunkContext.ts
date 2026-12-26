@@ -10,7 +10,7 @@ import { slamBeat } from '../shared/drives';
 import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
+import { offsetRect, rectArea, rectCenter, rectContains, rectCorners, rectsOverlap } from '../shared/rect';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal, LockPlace, Refuge, StandingBeast } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -31,9 +31,11 @@ import {
     type Side,
     type Spawn,
 } from '../types/world';
+import type { FacadeStyle } from '../types/zones';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
 import { borderOf } from './borderOf';
+import { chunkWallsOf } from './chunkWalls';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import type { PaintedLeaf } from './elements/paintedDoors';
@@ -297,6 +299,8 @@ export class ChunkContext {
     private readonly drawingSeed: number;
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
+    /** The open sides a hollow in the floor runs on past into the next chunk, so nothing is founded under the floor there. */
+    readonly hollowThrough = new Set<Side>();
     /**
      * Where a stair climbs to a raised opening, laid before the room: its structure (columns, partitions)
      * keeps out, as its furniture keeps out of what placement holds.
@@ -441,6 +445,19 @@ export class ChunkContext {
         }
     }
 
+    /**
+     * Runs `build` over a way that passes under the room, as from the foot of a shaft: whatever it raises stands on the
+     * floor, and stops nobody below it.
+     */
+    overWayBelow<Built>(build: () => Built): Built {
+        this.isOverWayBelow = true;
+        try {
+            return build();
+        } finally {
+            this.isOverWayBelow = false;
+        }
+    }
+
     /** Runs `build` under the lining of the tunnel bored through the chunk, if one is (see {@link liningCrown}). */
     underLining(build: () => void): void {
         if (this.liningCrown === undefined) build();
@@ -453,6 +470,14 @@ export class ChunkContext {
      */
     raiseCeiling(height: number): void {
         if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
+    }
+
+    /** What the fronts round this open ground are, where they are not its zone's own (`elements/facades.ts`). */
+    frontStyle?: FacadeStyle;
+
+    /** Has the fronts round this open ground stand `height` metres high, whatever they do elsewhere in its zone. */
+    standFronts(height: number): void {
+        this.raisedCeiling = height;
     }
 
     /**
@@ -920,6 +945,7 @@ export class ChunkContext {
         return frayingOf(chunkStrangeness(this.info.worldSeed, this.info.coordinates));
     }
 
+    private isOverWayBelow = false;
     private dreamOddsMemo?: number;
 
     /**
@@ -942,12 +968,7 @@ export class ChunkContext {
         // A prop turned well off the grid stops bodies at its own outline, not at the square round it, which
         // would close a walk past a bench set on a diagonal.
         if ((bounds.x1 - bounds.x0) * (bounds.z1 - bounds.z0) > area * 1.2 + 1e-6) {
-            const corners: Vec2[] = [
-                [rect.x0, rect.z0],
-                [rect.x1, rect.z0],
-                [rect.x1, rect.z1],
-                [rect.x0, rect.z1],
-            ];
+            const corners: Vec2[] = rectCorners(rect);
             this.addPolygonCollider(corners, span);
             return;
         }
@@ -1629,7 +1650,8 @@ export class ChunkContext {
      */
     private liftSpan(span: ColliderSpan): ColliderSpan {
         const lift = this.lift;
-        const { bottom, top } = lift === 0 ? span : { bottom: span.bottom ?? -0.05, top: span.top ?? 2.6 };
+        const onFloor = this.isOverWayBelow ? { bottom: -0.05, ...span } : span;
+        const { bottom, top } = lift === 0 ? onFloor : { bottom: span.bottom ?? -0.05, top: span.top ?? 2.6 };
         return {
             ...(bottom === undefined ? {} : { bottom: bottom + lift }),
             ...(top === undefined ? {} : { top: top + lift }),
@@ -1649,6 +1671,7 @@ export class ChunkContext {
         const terrain = this.terrain;
         const standingWater = standingWaterOf(terrain);
         return {
+            walls: chunkWallsOf(this),
             colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
             floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
             fixtures: this.fixtures.map((fixture) => ({

@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { cross, dot, lerp3, middleOf, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import type { SculptedMesh } from '../../sculpt/surfaceNets';
-import { cross, lerp3, minus, plus, times, unit } from '../figures';
 
 /**
  * The hard stones the statue of the dreamer is put together from: each a convex block of a few great planes, with a
@@ -20,8 +20,6 @@ export type Part = 'head' | 'trunk' | 'skirts' | 'legs' | 'arms' | 'forearm';
 export type Plane = { facing: Vec3; reach: number };
 
 export type Stone = { part: Part; planes: readonly Plane[] };
-
-export const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Planes that lean apart by less than this, as the cosine between them, are cut as one. */
 const alike = 0.955;
@@ -107,12 +105,6 @@ const sidesOf = ({ planes }: Stone): { corners: Vec3[]; sides: { facing: Vec3; r
     });
     return { corners, sides };
 };
-
-const middleOf = (points: readonly Vec3[]): Vec3 =>
-    times(
-        points.reduce((sum, point) => plus(sum, point), [0, 0, 0]),
-        1 / points.length,
-    );
 
 /** What is left of a stone on the near side of a plane, or nothing worth keeping. */
 const within = (stone: Stone, plane: Plane): Stone | undefined => {

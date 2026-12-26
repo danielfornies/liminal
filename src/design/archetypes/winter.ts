@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBurntCabin, type CabinState, cabinSize } from '../../construction/elements/cabin';
 import { addFrozenLake, addIceWindow } from '../../construction/elements/ice';
-import { addLimb, addLump, wanderingPath } from '../../construction/elements/nature';
+import { addLimb, wanderingPath } from '../../construction/elements/nature';
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addSnowdrift } from '../../construction/elements/snowpack';
 import { addFallenLog, addStump, addWaymarker } from '../../construction/props/forestProps';
@@ -11,6 +11,7 @@ import { addSuitcases } from '../../construction/props/homeProps';
 import { addLotChair, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
 import {
     addFishingHut,
+    addFrostBoulder,
     addFrozenBlock,
     addIceHole,
     addLogDeck,
@@ -25,7 +26,6 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { besideTrail } from './forest';
 import { leaveLoneLight } from './loneLights';
 import { layRound, standCabin } from './openCabins';
 import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
@@ -33,6 +33,7 @@ import {
     anyWay,
     askew,
     axisFrame,
+    besideTrail,
     claimAcrossWays,
     footprintOf,
     layTrails,
@@ -47,25 +48,6 @@ import {
  * The barren winter in the open: snowfields and dead woods, frozen lakes, and what little people brought out here and
  * left. The rivers and the rock are in `winterWilds.ts`.
  */
-
-/** A rock standing out of the snow, `radius` across, of the stone the crags here are of. */
-const addFrostBoulder = (context: ChunkContext, position: Vec2, radius: number): void => {
-    const { random } = context;
-    const [x, z] = position;
-    const radii: Vec3 = [
-        radius * random.range(0.8, 1.15),
-        radius * random.range(0.55, 0.95),
-        radius * random.range(0.8, 1.1),
-    ];
-    addLump(context, context.info.zone.materials.wallLower, [x, context.groundHeight(position) + radii[1] * 0.35, z], {
-        radii,
-        facets: 7,
-        cut: 0.4,
-        roughness: 0.2,
-        spin: random.range(0, 6),
-    });
-    if (radius > 0.35) context.addCircleCollider(position, radius * 0.85);
-};
 
 type Windfall = { rocks: number; wood: number; grass: number };
 

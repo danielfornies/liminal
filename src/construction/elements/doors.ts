@@ -6,6 +6,7 @@ import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
 import { distanceToSegment } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
+import { toPlan } from '../../shared/vectors';
 import type { Door, DoorHandle, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -90,8 +91,6 @@ const isFirstOf = (context: ChunkContext, edgeKey: string): boolean => {
 };
 
 const along2 = (side: Side): Vec2 => (edgeAxis(side) === 'x' ? [1, 0] : [0, 1]);
-
-const toPlan = ([x, , z]: Vec3): Vec2 => [x, z];
 
 /** Where the leaves of doors already hung rest, shut and fully open, as segments a new leaf must miss. */
 const restingLeaves = (context: ChunkContext): [Vec2, Vec2][] =>

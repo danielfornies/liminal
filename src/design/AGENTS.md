@@ -19,7 +19,7 @@ the save, physics, doors and unease.
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
 | `elevation.ts` | How the world rises and falls |
-| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works and glasshouses in the gardens |
+| `precincts.ts` | Places standing in blocks within another: the halls in the fairs, factories in the burning yards, yards in the works, glasshouses in the gardens, flats in the night city and the waste ground, and houses between the back gardens |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
@@ -28,6 +28,9 @@ the save, physics, doors and unease.
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
+| `courts.ts` | Which kind of court stands in the middle of which building |
+| `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
+| `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
@@ -191,6 +194,37 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
   `elevation.ts`), so most ways between them are level.
+- **Places that stand in one another.** From the sixteenth edition, more districts are one place with a roofed part and an
+  open one (`precincts.ts`), so a walk goes in and out of both many times:
+  - **behind the night streets** stands a building to a block, a car park, an arcade, a shop, a club or a hotel, with a
+    street on all four sides (`cityGrid.ts`). It has the level of its street, a way in from one side and out on the other;
+  - **in the neon rain**, patches off the plazas hold halls of the megastructure, car parks, clubs and arcades, and
+    **in the megastructure**, courts lie open to the rain with streets at the bottom;
+  - clubs, arcades and car parks back on to the alleys, churches stand in graveyards and graveyards in the great church,
+    caves run through the walls of canyons, and here and there a bath house stands in the snow.
+  - **courts in the great buildings**, from the seventeenth edition: four rooms square, open to the sky, in the middle of
+    schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
+    building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
+    is climbed indoors. The concrete halls and the white-tiled dream have theirs
+    from the nineteenth edition (`lakes`).
+  - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
+    bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
+    the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
+  - **glasshouses in the forest**, from the nineteenth edition (`hothouses`): a botanical house by itself among the trees,
+    evening in all its windows, seen between the trunks from far off.
+  - **strays**, from the same edition: a furniture store alone in the corn with a chair alight on its roof, and a block of
+    offices all of glass on a green hill, the hill and the sky in its windows.
+  - **homes**, from the nineteenth edition. Old flats stand behind the night streets, among the alleys and in the neon rain
+    (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
+    waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
+    kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+  - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
+    behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
+  - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
+    corn, in at a door and out into the rows again. Schools and offices have a second kind of court from then on
+    (`courtSince` in `archetypes/archetype.ts`), so worlds planned before keep the courts they had.
+  - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
+  - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -229,14 +263,15 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two. Only a step of
     more than a room climbs is eased where it stands, the lanes past it moving with it (`step` on a `Rise`).
   - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
-- **Out of the sky, down to the ground.** From edition 16 on (`comesToGround`), whoever leaves heaven or hell on earth comes
+- **Out of the sky, down to the ground.** From edition 22 on (`comesToGround`), whoever leaves heaven or hell on earth comes
   down to the land itself, whatever lies past it:
   - **The room a lane leaves the sky by stands on the ground** (`footAt` in `world/WorldLayout.ts`), and the place past it
     begins at that level.
   - **Hell, caves, catacombs and sewers (`deepPlaces`) begin under the ground.** That room is then a crater,
     `skyLineConfig.crater` deep, its floor level with theirs and banks of land round it. Meadow lies over those places
     wherever the ways look down on them (`landOver`), since their bare roofs would show. Near the ways every
-    room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`).
+    room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel goes down with
+    the sewers round it, and stays open to the sky.
   - **One straight slide goes all the way down** (`skySlides.ts`): from beside the way, up to seven rooms back, through the
     open air to that room's floor. It is planned once, in world metres, clear of every way, terrace and hill, and each
     room it crosses builds its own stretch. The save keeps it (`slides`) before any of those rooms is decided. Where none
@@ -488,6 +523,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the glasshouses,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
+- panelled front doors in the flats and the empty houses;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves, the barren winter and the swamps;
@@ -861,7 +897,10 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never
+  climbs to the one behind its block, however the two lie (`backOntoBlock`).
+- From the eighteenth edition the blocks with no building (`lotAt`) are empty lots. A lot is one thing from end to end,
+  open to the cross street at each end and beside each street either the side of the next house or the pavement (`lotOdds`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
@@ -938,7 +977,8 @@ side by side belongs together, and another part of the place begins round a corn
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
-  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next.
+  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
+  except in the megastructure, which only goes on.
 - **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
 
 ## Moods
@@ -1136,6 +1176,9 @@ move. One that is whole wakes as a wolf does, behind someone who has seen it and
   rid of.
 - **Its motor catches** every so often (`catches`), and it is thrown forward for a second or so, roaring, faster than a walk. That
   reaches someone who lingers near it, not someone who walks on.
+- **It is no good on stairs**, up or down (`stumbles`). It goes there at less than half its pace, its motor never throws it
+  forward, and thrown at the foot of one it trips over it. Every few seconds it misses its footing and goes down on its
+  knees, so stairs are the way to get rid of it.
 - **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
   keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the

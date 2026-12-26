@@ -2,6 +2,7 @@ import type { DreamerPiece } from '../construction/props/dreamer/pieces';
 import type { DreamerState } from '../construction/props/dreamer/slips';
 import { pieceLost, rememberAnswer, stateFound, statueConfig, timesAnswered } from '../design/dreamerStatue';
 import { distanceBetween } from '../shared/geometry';
+import { anyWithin } from '../shared/random';
 import type { Vec3 } from '../types/geometry';
 import type { Standing, StatueMemory } from '../types/statue';
 
@@ -33,14 +34,12 @@ export type LostPieceState = {
 /** A piece on the floor, and what the player has made of it. */
 type Find = { standing: Standing; seen: boolean; stayedFor: number; gathered: boolean; hiddenFor: number };
 
-const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
-
 /**
  * A piece the statue lost as it broke, come upon on the way on (`statueConfig.pieces`). Stay by it a while, and once
  * nobody looks it is gone, and the statue is found with a step of its breaking mended. Nothing says so.
  */
 export class LostPiece {
-    private untilNext = between(statueConfig.pieces.after);
+    private untilNext = anyWithin(statueConfig.pieces.after);
     private untilSearch = 0;
     private find?: Find;
     /** How many times the statue had been answered when the last piece was seen: there is one for each time. */
@@ -109,6 +108,6 @@ export class LostPiece {
         this.hooks.leave();
         this.find = undefined;
         if (find.seen) this.seenAfter = timesAnswered(this.memory);
-        this.untilNext = this.trial ? statueConfig.trial.settle : find.seen ? between(after) : 0;
+        this.untilNext = this.trial ? statueConfig.trial.settle : find.seen ? anyWithin(after) : 0;
     }
 }

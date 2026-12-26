@@ -1,8 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { times } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { meshStones, stoneOf } from '../props/dreamer/stone';
-import { times } from '../props/figures';
 
 /** How many times larger than the statue a carving is cut, so that the light on its edges is as much wider. */
 const scale = 6;
