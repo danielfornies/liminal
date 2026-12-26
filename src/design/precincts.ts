@@ -250,6 +250,20 @@ export const precincts = {
         ways: { door: 0.62, wide: 0.1, wall: 0.28 },
         laidBy: laysOutposts,
     },
+    /** A glasshouse by itself in the dark of the woods, still lit and warm. */
+    hothouses: {
+        blocks: { forest: { winterGarden: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.55,
+            shapes: { square: 1, wide: 1.5, deep: 1.5 },
+            streams: { row: 'hothouseRow', block: 'hothouseBlock', shape: 'hothouseShape' },
+        },
+        stream: 'hothouseKind',
+        ways: { door: 0.66, wide: 0.08, wall: 0.26 },
+        laidBy: laysHomes,
+    },
     /** A bath house out in the snow, its stoves lit; since there are hotels out there too, see `outposts`. */
     bathHouses: {
         blocks: { winter: { sauna: 1 } },

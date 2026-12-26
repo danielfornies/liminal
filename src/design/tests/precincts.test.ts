@@ -175,12 +175,14 @@ describe('places that stand within another', () => {
         }
     });
 
-    test('are a hotel seen from the snow and stone halls from the dunes, from the eighteenth edition on', () => {
+    test('are great buildings by themselves in the wild, each with a front to show it', () => {
         expect(precinctsOf('desert', 17)).toBeUndefined();
         expect(precinctsOf('winter', 17)).toBe(precincts.bathHouses);
         expect(precinctsOf('winter', 18)).toBe(precincts.outposts);
-        const { blocks }: Precincts = precincts.outposts;
-        for (const [ground, buildings = {}] of typedEntries(blocks))
+        expect(precinctsOf('forest', 18)).toBeUndefined();
+        expect(precinctsOf('forest', 19)).toBe(precincts.hothouses);
+        const wild: Precincts['blocks'] = { ...precincts.outposts.blocks, ...precincts.hothouses.blocks };
+        for (const [ground, buildings = {}] of typedEntries(wild))
             for (const [building] of typedEntries(buildings)) expect(frontOn(ground, building), building).toBeDefined();
     });
 });

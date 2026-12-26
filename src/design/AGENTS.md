@@ -208,6 +208,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
     bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
     the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
+  - **glasshouses in the forest**, from the nineteenth edition (`hothouses`): a botanical house by itself among the trees,
+    evening in all its windows, seen between the trunks from far off.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.

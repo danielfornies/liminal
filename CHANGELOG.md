@@ -7,6 +7,7 @@ What changed in the game with each update of the live site, newest first.
 This applies to dreams you have not started yet.
 
 - The concrete halls have a lake in the middle. It has been put on a shelf. You walk through it at the bottom, dry, and there is a boat next to your head.
+- There is a glasshouse in the forest, with the evening left on in it. The trees outside have come up to the glass to look at the trees inside.
 
 ## 26 December 2026, people live in the megastructure
 
