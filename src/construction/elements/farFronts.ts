@@ -8,6 +8,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
 import { drawFlank, flankFoot } from './flanks';
+import { drawMinster } from './minster';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
 
@@ -23,7 +24,7 @@ type FarFront = {
     /** How high its ground floor and each floor over it is. */
     storey: { ground: number; upper: number };
     /** How wide and high a window is, how high over its floor, and the metres to each. */
-    window?: { wide: number; high: number; sill: number; every: number };
+    window?: { wide: number; high: number; sill: number; every: number; pane?: MaterialKey };
     /** How high the front itself goes over the ground, where what is behind it stands higher. */
     tall?: number;
     /** The gables over it, by how high they stand, and what they are roofed with. */
@@ -84,6 +85,12 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         storey: { ground: 9, upper: 9 },
         tall: 2.3,
     },
+    office: {
+        facings: ['metalDark'],
+        house: [16, 16],
+        storey: { ground: 3.4, upper: 3 },
+        window: { wide: 5, high: 2.62, sill: 0.12, every: 5.33, pane: 'skylineGlass' },
+    },
     lodge: {
         house: [16, 16],
         storey: { ground: 3.2, upper: 3.05 },
@@ -135,7 +142,7 @@ const drawWindows = (
             const sill = floor + window.sill;
             if (sill < way.head && way.isOver(across)) continue;
 
-            face('darkWindow', across, [sill, sill + window.high], proud.window);
+            face(window.pane ?? 'darkWindow', across, [sill, sill + window.high], proud.window);
         }
 };
 
@@ -148,6 +155,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     drawFlank(owner, mesh, side, style, inset);
     drawRooftops(owner, mesh, side, style, inset);
     drawSeawall(owner, mesh, side, style, inset);
+    drawMinster(owner, mesh, side, style, inset);
     const front = style && farFronts[style];
     if (!front) return;
 

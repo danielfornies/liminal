@@ -28,6 +28,7 @@ import {
     edgeWallBottom,
     edgeWallHeight,
     isAloftEdge,
+    ownStoneOn,
     type WallOpening,
     wallSegments,
 } from './walls';
@@ -116,7 +117,7 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     const height = edgeWallHeight(owner, side);
     const depth = -standInConfig.wallInset;
     const normal = wallFaceNormal(side);
-    const facing = frontOn(owner.info.record.zone, edges[side].neighbor.zone)?.facing;
+    const facing = ownStoneOn(owner, side) ?? frontOn(owner.info.record.zone, edges[side].neighbor.zone)?.facing;
     const { wallLower, wallUpper } = facing ? { wallLower: facing, wallUpper: facing } : zone.materials;
     for (const segment of wallSegments([0, owner.size], openings, height, edgeWallBottom(owner, side))) {
         const top = segment.top ?? height;
