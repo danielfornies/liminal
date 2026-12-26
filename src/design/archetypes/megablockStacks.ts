@@ -26,6 +26,7 @@ import {
     services,
     shopsAlong,
     soffitLamp,
+    streetBoards,
     wall,
     wallElevations,
     wetStreet,
@@ -246,6 +247,7 @@ const stackedStreet: Archetype = {
         scatterSigns(context, [...low, ...ends], random.integer(5, 8), [2.8, 15]);
         bladeSigns(context, high, random.integer(3, 6));
         adverts(context, [...high, ...ends], random.integer(1, 3));
+        streetBoards(context, [...high, ...ends], random.integer(3, 5), 26);
         const atStreet = low.filter(({ base: foot }) => !foot);
         services(context, [...atStreet, ...ends]);
         highBridges(context, base, random.integer(2, 3));
@@ -418,6 +420,7 @@ const bridgeKnot: Archetype = {
         scatterSigns(context, elevations, random.integer(9, 13), [2.8, 20]);
         bladeSigns(context, high, random.integer(4, 7));
         adverts(context, high, random.integer(1, 3));
+        streetBoards(context, high, random.integer(3, 5), 26);
         highBridges(context, axisFrame(random.chance(0.5) ? 'x' : 'z'), random.integer(1, 3));
         wetStreet(context, 1, random.integer(4, 7));
     },

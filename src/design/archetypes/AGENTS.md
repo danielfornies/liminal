@@ -294,7 +294,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys): a walk
   between the tight and the enormous, laid out by `design/blockPlan.ts`. `megablockKit.ts` holds what its rooms
   share: blocks, windows, signs and walkways (`layDecks`). The signs spell nothing: motifs and characters in no
-  alphabet (`construction/AGENTS.md`), a third of them blinking, swapping or failing.
+  alphabet (`construction/AGENTS.md`), a third of them blinking, swapping or failing. Over its open streets stands
+  a city without end (`rendering/cityBeyond.ts`).
+  - Its streets are hung with adverts at three heights: boards square to the front on struts over the pavement, so they
+    face whoever walks along it (`streetBoards`), screens and banners several storeys tall above them (`adverts`), and
+    signs on scaffolds along the roofs (`addBlockRow`);
   - **stacked streets** (`megablockStacks.ts`): shops at the paving and along walkways 4.3 and 8.6 m up, bridges
     across, stairs between them, and ways out beneath the blocks; and a knot of bridges over a crossing, one cut
     slantwise over the rest at the second storey;

@@ -6,7 +6,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
 import { neonColors } from './cityProps';
-import { type Face, faceBox, facePoint } from './sprawlProps';
+import { type Face, faceBox, facePoint, faceQuad } from './sprawlProps';
 
 /**
  * The shop signs of the neon rain: bent tubes and boards that spell nothing. Each is a motif (rings, waves, a
@@ -378,6 +378,95 @@ export const addRoundel = (
     );
 };
 
+/**
+ * A board hung out over the street, square to the front, on two arms: a motif and a row of characters on both its faces,
+ * edged in tube. `reach` is how far off the front it starts and ends, `heights` its foot and head.
+ */
+export const addStreetBoard = (context: ChunkContext, face: Face, along: number, reach: Vec2, heights: Vec2): void => {
+    const { random, mesh } = context;
+    const [wide, tall] = [reach[1] - reach[0], heights[1] - heights[0]];
+    const [out, height] = [(reach[0] + reach[1]) / 2, (heights[0] + heights[1]) / 2];
+    const colors = colorPair(random);
+    faceBox(context, 'darkPaint', face, [along - 0.07, along + 0.07], heights, reach);
+    for (const y of [heights[0] + 0.12, heights[1] - 0.12])
+        mesh.tube('metalDark', facePoint(face, along, y), facePoint(face, along, y, reach[0]), 0.035, 5);
+    mesh.tube('metalDark', facePoint(face, along, heights[1] + 1.1), facePoint(face, along, heights[1], out), 0.018, 4);
+
+    const lampSide = along > context.size / 2 ? -1.2 : 1.2;
+    const faces = [-1, 1].map(
+        (sign): Surface =>
+            (x, y, off) =>
+                facePoint(face, along + sign * (0.07 + off), y, out + x),
+    );
+    const bothFaces = (draw: (surface: Surface) => void) => {
+        for (const surface of faces) draw(surface);
+    };
+    addGlow(context, colors[1], { behavior: random.chance(0.7) ? steady : burningOf(random) }, (slot) =>
+        bothFaces((surface) =>
+            drawStrokes(context, slot, surface, outlineOf([wide / 2 - 0.06, tall / 2 - 0.06]), {
+                center: [0, height],
+                size: 1,
+                radius: 0.028,
+            }),
+        ),
+    );
+    const size = Math.min(wide, tall) - 0.34;
+    const strokes = motifs[random.pick(motifNames)](random);
+    const isTall = tall > wide;
+    const center: Vec2 = isTall ? [0, heights[1] - 0.17 - size / 2] : [wide / 2 - 0.17 - size / 2, height];
+    addGlow(
+        context,
+        colors[0],
+        {
+            behavior: burningOf(random),
+            lightPosition: facePoint(face, along + lampSide, heights[0] + 0.3, out),
+            candela: signCandela(context, 8),
+        },
+        (slot) => bothFaces((surface) => drawStrokes(context, slot, surface, strokes, { center, size, radius: 0.03 })),
+    );
+    const room = (isTall ? tall : wide) - size - 0.6;
+    if (room < size * 0.5) return;
+
+    const middle: Vec2 = isTall ? [0, heights[0] + 0.2 + room / 2] : [-wide / 2 + 0.2 + room / 2, height];
+    const script: Vec2 = isTall ? [size * 0.8, room] : [room, size * 0.8];
+    const color = random.pick([colors[1], 'neonWhite'] as const);
+    for (const surface of faces) glowScript(context, surface, color, { center: middle, size: script });
+};
+
+/** A sign as big as a room standing on the edge of a roof, `size` wide and high over its `foot`, on a frame of steel. */
+export const addRoofSign = (context: ChunkContext, face: Face, [along, foot]: Vec2, [wide, tall]: Vec2): void => {
+    const { random, mesh } = context;
+    const [half, off] = [wide / 2, -0.5];
+    for (const x of [-half + 0.1, 0, half - 0.1]) {
+        mesh.tube(
+            'metalDark',
+            facePoint(face, along + x, foot, off),
+            facePoint(face, along + x, foot + tall, off),
+            0.05,
+            5,
+        );
+        const back = facePoint(face, along + x, foot, off - 1.4);
+        mesh.tube('metalDark', facePoint(face, along + x, foot + tall * 0.8, off), back, 0.035, 4);
+    }
+    for (const y of [foot + 0.5, foot + tall / 2, foot + tall])
+        mesh.tube('metalDark', facePoint(face, along - half, y, off), facePoint(face, along + half, y, off), 0.035, 4);
+    const surface = flatOn(face, along, off + 0.05);
+    const colors = colorPair(random);
+    const size = Math.min(tall - 0.7, wide * 0.4);
+    const middle = foot + 0.5 + (tall - 0.5) / 2;
+    glowMotif(context, surface, colors, {
+        center: [-half + size / 2 + 0.1, middle],
+        size,
+        light: facePoint(face, along, middle, 2),
+        candela: 0,
+    });
+    const room = wide - size - 0.4;
+    glowScript(context, surface, colors[1], {
+        center: [half - room / 2, middle],
+        size: [room, Math.min(room / 2.4, tall * 0.62)],
+    });
+};
+
 /** Chevrons in a row that light one after the other, running along the wall towards `sign`. */
 export const addChaser = (
     context: ChunkContext,
@@ -405,11 +494,42 @@ export const addChaser = (
     }
 };
 
+const groundTints = ['shopRose', 'shopTeal', 'shopViolet', 'shopAmber', 'shopIce'] as const;
+
+/** The dim picture behind an advert's tubes, in two or three flat tints: a horizon, a set sun in bars, or blocks of a skyline. */
+const drawAdvertGround = (context: ChunkContext, face: Face, along: Vec2, heights: Vec2, off: number): void => {
+    const { random } = context;
+    const [wide, tall] = [along[1] - along[0], heights[1] - heights[0]];
+    const [near, far] = random.shuffle([...groundTints]);
+    const kind = random.pick(['horizon', 'bars', 'skyline'] as const);
+    const strip = (material: MaterialKey, [x0, x1]: Vec2, [y0, y1]: Vec2, lift = 0) =>
+        faceQuad(
+            context,
+            material,
+            face,
+            [along[0] + x0 * wide, along[0] + x1 * wide],
+            [heights[0] + y0 * tall, heights[0] + y1 * tall],
+            off + lift,
+        );
+    if (kind === 'horizon') {
+        strip(far, [0.04, 0.96], [0.3, 0.97]);
+        strip(near, [0.04, 0.96], [0.03, 0.27]);
+    } else if (kind === 'bars')
+        for (let bar = 0; bar < 9; bar++)
+            strip(bar < 5 ? near : far, [0.04, 0.96], [0.03 + bar * 0.105, 0.05 + bar * 0.115]);
+    else {
+        strip(far, [0.04, 0.96], [0.03, 0.97]);
+        for (let block = 0; block < 6; block++)
+            strip('darkPaint', [0.05 + block * 0.15, 0.17 + block * 0.15], [0.03, random.range(0.2, 0.6)], 0.004);
+    }
+};
+
 /** What an advert shows: a motif metres across in tubes as thick as an arm, or two that swap, and characters under it. */
 export const drawAdvertArt = (context: ChunkContext, face: Face, along: Vec2, heights: Vec2, off: number): void => {
     const [width, tall] = [along[1] - along[0], heights[1] - heights[0]];
     const middle = (along[0] + along[1]) / 2;
-    const surface = flatOn(face, middle, off);
+    drawAdvertGround(context, face, along, heights, off);
+    const surface = flatOn(face, middle, off + 0.02);
     const size = Math.min(width * 0.8, tall * 0.62);
     const colors = colorPair(context.random);
     glowMotif(context, surface, colors, {

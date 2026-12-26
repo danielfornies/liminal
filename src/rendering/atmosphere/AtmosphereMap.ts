@@ -17,14 +17,14 @@ import { fogNoiseLayer, fogNoiseTexels } from './fogNoise';
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
  * the structure beyond, the sea of cloud, the land's height (see {@link landComponent}) and how far it
- * falls away, and the aurora.
+ * falls away, the aurora, the city beyond, and how open the place is to the sky.
  */
 const skyChannels = [
     [channels.fog, channels.fog + 1, channels.fog + 2, channels.fogDensity],
     [channels.zenith, channels.zenith + 1, channels.zenith + 2, channels.stars],
     [channels.sun, channels.sun + 1, channels.sun + 2, channels.clouds],
     [channels.beyond, channels.cloudSea, undefined, channels.landFall],
-    [channels.aurora, channels.polarAurora, undefined, undefined],
+    [channels.aurora, channels.polarAurora, channels.cityBeyond, channels.open],
 ] as const;
 const skyLayers = skyChannels.length;
 /** The layers of the map itself: those of the air, and one of how the fog lies in it (`fogNoise.ts`). */

@@ -1,4 +1,4 @@
-import { cameraPosition, clamp, exp, float, int, mix, vec4 } from 'three/tsl';
+import { cameraPosition, clamp, exp, float, int, max, min, mix, select, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { weatheredSky } from './weather/weatherAir';
@@ -6,7 +6,8 @@ import { weatheredSky } from './weather/weatherAir';
 /**
  * The sky's soft copy of the air (see `skyChannels` in AtmosphereMap.ts) at a world point: 0 haze colour and
  * density, 1 zenith and stars, 2 sun (or moon) and cloud cover, each under the weather (`weatherAir.ts`); 3
- * the structure beyond, the sea of cloud and the height of its base; 4 the aurora.
+ * the structure beyond, the sea of cloud and the height of its base; 4 the auroras, the city beyond and how open the
+ * place is to the sky.
  */
 export const skyAir = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> => {
     const coordinates = position.sub(shared.u_atmosphereWindow.xy).div(shared.u_atmosphereWindow.z);
@@ -44,3 +45,35 @@ export const horizonAir = (shared: SharedUniforms, way: Node<'vec2'>): Node<'vec
     const mist = clamp(far.a.mul(22), 0.25, 1).mul(0.6);
     return vec4(mix(beyond.mul(left).add(gathered), far.rgb, mist), far.a);
 };
+
+/**
+ * How much of what lies `distance` along a ray from the eye to `height` shows through the haze, `density`
+ * per metre. The haze thins above head height, as the sky's does, but never quite goes, so the storeys
+ * overhead recede into it too.
+ */
+export const clearThrough = (
+    shared: SharedUniforms,
+    distance: Node<'float'>,
+    height: Node<'float'>,
+    density: Node<'float'>,
+) => {
+    const rate = shared.u_atmosphereWindow.w;
+    const low = min(cameraPosition.y, height);
+    const high = max(cameraPosition.y, height);
+    const rise = high.sub(low);
+    const below = select(rise.lessThan(0.01), select(low.lessThan(4), 1, 0), clamp(float(4).sub(low).div(rise), 0, 1));
+    const [from, to] = [max(low, 4).sub(4), max(high, 4).sub(4)];
+    const above = select(
+        to.sub(from).lessThan(0.5),
+        exp(from.add(to).mul(0.5).mul(rate).negate()),
+        exp(from.mul(rate).negate())
+            .sub(exp(to.mul(rate).negate()))
+            .div(rate.mul(to.sub(from))),
+    );
+    const thinning = mix(below.add(below.oneMinus().mul(above)), 1, 0.35);
+    const depth = density.mul(distance).mul(thinning);
+    return exp(depth.mul(depth).negate());
+};
+
+/** The sky's air at a world point, by layer: see {@link skyAir}. */
+export type AirAt = (position: Node<'vec2'>, layer: number) => Node<'vec4'>;
