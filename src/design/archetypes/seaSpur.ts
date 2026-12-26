@@ -71,11 +71,12 @@ const seaSpur: Archetype = {
     landsEnd: 'beach',
     build: (context) => {
         const { half, side } = coastConfig.spur;
-        const line = lineThrough(context, 1, 2);
+        // Stopped at its foot, or a body would walk some way up the ground under the rocks.
+        const line = lineThrough(context, 1, 4);
         for (const [index, to] of line.entries()) {
             const from = line[index - 1];
             if (from && Math.hypot(to[0] - from[0], to[1] - from[1]) < 2)
-                context.addSegmentCollider(from, to, half + 0.5);
+                context.addSegmentCollider(from, to, half + side);
             context.placement.reserve(rectAround(to, half + side));
         }
         heapRocks(context);
