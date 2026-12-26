@@ -2,6 +2,65 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the signs are broken
+
+This applies to the first thing you see, the title card and the last card.
+
+- The name you see before the title is now a neon sign as well. It was felt that the two should match.
+- Both signs have since been broken. Every letter is snapped across the middle, and the halves do not quite agree on where they are. They still light. We have stopped the repairs.
+
+## 26 December 2026, no way through
+
+This applies to every dream with the works in it, including the one you are in.
+
+- A room between the machines with no way into it was only half put up. It is now finished, although there is still no way into it.
+
+## 26 December 2026, no line in the sky
+
+This applies to every dream, including the one you are in.
+
+- Where a clear place met a dull one, there was still an edge going straight up the sky, grey on one side and blue on the other. It had been missed. The grey now becomes the blue somewhere, and it is hard to say where.
+
+## 26 December 2026, somewhere to the left
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- You could stand one room away from the sea and not hear it. You now can. It is faint, and it comes from the side the sea is on, or through the wall if there is a wall. If you turn your head, it stays where it is.
+- Between one bay and the next there is nothing to hear. If you hear it there, it is something else.
+
+## 26 December 2026, a sign is lit
+
+This applies to the title card, the last card and everything you choose from them.
+
+- The title has been replaced with a neon sign in the palest colours we could find. It takes a moment to catch. One tube is not well, and we have been told to leave it.
+- What you can choose is unlit until you point at it. This saves electricity.
+- You now point with a small piece of the same tubing. It brightens over anything that can be pressed. Please return it when you wake.
+
+## 26 December 2026, more windows
+
+This applies to every dream, including the one you are in.
+
+- The town in the desert and some blocks of flats had no windows on the side that faces the fields either. They do now. In the desert they are small, and most were walled up long ago.
+
+## 26 December 2026, the fog in the mirror
+
+This applies to every dream, including the one you are in.
+
+- Mirrors and polished floors now share one fog too, as the rest of the room already does. It is the same fog. Everything runs a little faster again.
+
+## 26 December 2026, the far side of the houses
+
+This applies to every dream, including the one you are in.
+
+- From far off, a row of houses had a roof like the edge of a saw. It has roofs now, and chimneys.
+- The houses round the back gardens had no windows on the side that faces the fields. They have some now. A few are lit. They could not see you before.
+
+## 26 December 2026, the halls in the dunes
+
+This applies to every dream, including the one you are in.
+
+- The halls out in the dunes were large brown boxes until you were nearly at the door. They climb in steps now, near and far, and look a good deal older. There is no way up. There does not seem to be anything in there either.
+
 ## 26 December 2026, something with too many edges
 
 This applies to every dream with a sea in it, including the one you are in.

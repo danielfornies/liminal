@@ -116,6 +116,10 @@ export const amberMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.95 },
     },
+    /** The same three stones over the roof of a hall, where it stands in the dunes (`construction/elements/templeRoof.ts`). */
+    outerAmberStone: { kind: 'standard', textures: textures.amberStone, repeatMeters: [3.6, 2.4], outside: true },
+    outerAmberSand: { kind: 'standard', ...textures.amberSand, outside: true },
+    outerAmberDark: { kind: 'standard', ...textures.amberDarkStone, outside: true },
     amberCloth: { kind: 'standard', textures: textures.amberCloth, repeatMeters: [2, 3] },
     amberClothIndigo: { kind: 'standard', textures: textures.amberClothIndigo, repeatMeters: [2, 3] },
     amberPlaster: { kind: 'standard', textures: textures.amberPlaster, repeatMeters: [3, 3] },

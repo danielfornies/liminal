@@ -8,7 +8,7 @@ import type { Beast } from '../types/chunk';
 import type { Door, DoorDeed } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
-import { type SoundBed, soundBeds } from '../types/zones';
+import { type SoundBed, soundBeds, type ZoneBed } from '../types/zones';
 import { AbyssVoice } from './abyssVoice';
 import { BeastVoice, type HeardBeast } from './beastVoice';
 import { birdsong } from './birdsong';
@@ -28,6 +28,7 @@ import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { RecordedTakes } from './recordedTakes';
 import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
+    aroundTheHead,
     bearingOf,
     crackle,
     distantEvents,
@@ -40,14 +41,16 @@ import {
     Somewhere,
     type SoundPlace,
     soundPlaces,
+    turnAround,
     type Voice,
 } from './soundEvents';
+import { surfConfig, surfHeard } from './surfHeard';
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
 import { drip, FarWave, farWaveSound, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
-const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
+const bedAccents: readonly { bed: ZoneBed; voice: Voice; perSecond: number }[] = [
     { bed: 'water', voice: drip, perSecond: 0.3 },
     { bed: 'water', voice: lap, perSecond: 0.45 },
     { bed: 'rain', voice: rainTick, perSecond: 5 },
@@ -104,6 +107,9 @@ const weatherVoice = {
 
 /** The gusts rushing past, the band they rise through, and the leaves they shake. */
 type GustVoice = { level: GainNode; band: BiquadFilterNode; rustle: GainNode };
+
+/** The land and the walls between the surf and the ears, and how much of it comes from all round or `fromAfar`, at `panner`. */
+type SurfWay = { dulls: BiquadFilterNode; allRound: GainNode; fromAfar: GainNode; panner: PannerNode };
 
 /**
  * A sound of an uneasy moment (see `dread.ts`), placed by `pan`; `seconds` for those that last, `near` from
@@ -179,7 +185,7 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
 };
 
 /**
- * Procedural sound. Each zone mixes its own soundscape from fourteen looping beds (water, hum, buzz,
+ * Procedural sound. Each zone mixes its own soundscape from thirteen looping beds (water, hum, buzz,
  * rain, wind, steam, drone, city, fire, birds, clock, techno) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
@@ -215,6 +221,7 @@ export class AudioEngine {
     private readonly bedScales = new Map<SoundBed, GainNode>();
     /** The halls a draught passes through before it reaches the ears, and nothing at all outdoors. */
     private windWalls?: BiquadFilterNode;
+    private surfWay?: SurfWay;
     /** The walls the club's beat passes through before it reaches the ears. */
     private beatWalls?: BiquadFilterNode;
     /** The clubs' DJ, with a new track for every spell of the beat. */
@@ -431,6 +438,23 @@ export class AudioEngine {
         const cutoff = Math.min(cutoffHertz, far.cutoffHertz);
         scale.gain.setTargetAtTime(level * (far.share + (1 - far.share) * presence), now, 0.8);
         beatWalls.frequency.setTargetAtTime(cutoff * (cutoffHertz / cutoff) ** presence, now, 0.6);
+    }
+
+    /**
+     * The surf as it reaches the player `meters` from the waterline, in whatever place, the sea at `bearing` round the
+     * head; none where no sea is near. Called every frame.
+     */
+    hearSurf(meters: number | undefined, bearing: number): void {
+        const { context, surfWay, zone } = this;
+        if (!context || !surfWay) return;
+
+        const indoors = zone !== undefined && zones[zone].enclosure === 'indoor';
+        const { level, hertz, afar } = surfHeard(meters ?? Number.POSITIVE_INFINITY, indoors);
+        const now = context.currentTime;
+        surfWay.allRound.gain.setTargetAtTime(level * Math.sqrt(1 - afar), now, 0.8);
+        surfWay.fromAfar.gain.setTargetAtTime(level * Math.sqrt(afar), now, 0.8);
+        surfWay.dulls.frequency.setTargetAtTime(hertz, now, 0.8);
+        turnAround(surfWay.panner, bearing);
     }
 
     /** Plays the things sounding within earshot (see `RecordedSounds`), their machines `seconds` into their turning. */
@@ -677,7 +701,9 @@ export class AudioEngine {
         this.mixedZone = zone;
         const { beds, reverb } = zones[zone].soundscape;
         const now = this.context.currentTime;
-        for (const [bed, level] of this.beds) level.gain.setTargetAtTime(beds[bed] ?? 0, now, 1.2);
+        // How far off the water is says how loud the surf is, in whatever place (`hearSurf`).
+        for (const [bed, level] of this.beds)
+            level.gain.setTargetAtTime(bed === 'surf' ? 1 : (beds[bed] ?? 0), now, 1.2);
         this.reverbSend.gain.setTargetAtTime(reverb, now, 1.2);
     }
 
@@ -705,6 +731,14 @@ export class AudioEngine {
         if (bed === 'wind') {
             this.windWalls = filter(context, 'lowpass', openAir);
             made.connect(this.windWalls).connect(scale);
+        } else if (bed === 'surf') {
+            const dulls = filter(context, 'lowpass', surfConfig.hertz.least);
+            const [allRound, fromAfar] = [gain(context, 0), gain(context, 0)];
+            const panner = aroundTheHead(context, 0);
+            made.connect(dulls);
+            dulls.connect(allRound).connect(scale);
+            dulls.connect(fromAfar).connect(panner).connect(scale);
+            this.surfWay = { dulls, allRound, fromAfar, panner };
         } else made.connect(scale);
         scale.connect(hush).connect(level);
         if (heard === 'somewhere') {

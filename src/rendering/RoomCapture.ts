@@ -17,6 +17,8 @@ import type { BuiltChunk } from '../construction/buildChunk';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { colliderBounds } from '../shared/geometry';
+
+import type { Haze } from './HazeGrid';
 import type { ScenePass } from './ShaderWarmer';
 import { withoutSunShadows } from './sunShadows';
 
@@ -66,6 +68,7 @@ export class RoomCapture {
     constructor(
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
+        private readonly haze: Haze,
         private readonly texels: number,
         /** Layers the capture shows besides the default: floors, water, the sky and glowing air. */
         layers: readonly number[],
@@ -135,7 +138,8 @@ export class RoomCapture {
         shared.u_reflectionIntensity.value = 0;
         const previous = renderer.getRenderTarget();
         renderer.setRenderTarget(this.view);
-        withoutSunShadows(scene, () => renderer.render(scene, this.faceCamera(face)));
+        const camera = this.faceCamera(face);
+        withoutSunShadows(scene, () => this.haze.during(camera, () => renderer.render(scene, camera)));
         // Mipmaps once the last view is in.
         target.texture.mipmapsAutoUpdate = face === 5;
         renderer.setRenderTarget(target, face);
