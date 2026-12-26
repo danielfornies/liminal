@@ -224,6 +224,8 @@ export const seaMaterials = {
     },
     /** The flesh of what lives without light, as pale as a root. */
     paleFlesh: { ...plain('#a99a92', 0.45), sway: 0.25 },
+    /** What has grown up through the locks on the bed: as black as tar, and always wet. */
+    blackGrowth: plain('#050709', 0.14),
     /** The lure of something that lives without light. */
     abyssGlow: glow('#1f9dff', 0.85),
     /** The tips of what grows on the bed there, each kind in a colour of its own. */

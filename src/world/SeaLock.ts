@@ -134,6 +134,11 @@ export class SeaLock {
         return this.phase !== 'open';
     }
 
+    /** Whether both its doors are home, so nothing outside shines into it. */
+    get isSealed(): boolean {
+        return this.isWorking && this.phase !== 'shutting';
+    }
+
     /** Whether anyone stands in it. */
     get isOccupied(): boolean {
         return this.stood > 0;

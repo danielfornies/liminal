@@ -19,6 +19,18 @@ This applies to dreams you have not started yet. The old ones stay how you left 
 - Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.
 - Another has been left empty, except for a ring of light the size of a house. It is not advertising anything. It has been checked.
 
+## 26 December 2026, still coming
+
+- The wave on the horizon has been moved further away, and made larger, so that it looks the same size. This was not done to reassure you.
+- The water in it goes up. It has been going up the whole time. The wave is as high as it was.
+- There is a ship on it, about half way. They have their lights on.
+
+## 26 December 2026, please wait for the green light
+
+- The iron rooms on the sea bed now tell you what they are doing. There is a lamp that turns, a buzzer, and a column of lights that counts the water down. When only the green one is left, you may breathe out.
+- Somebody has set small lamps down the slope to the door. They are the colour of wherever it goes.
+- Something has come up through the drain. It is black and it is holding on to the wall. It has a few lights of its own, and they are not on the column.
+
 ## 26 December 2026, in rows
 
 - The flowers have been asked to stand in rows, one colour to a row. They run over the hills like that, and so does the path.

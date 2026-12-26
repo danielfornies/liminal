@@ -451,9 +451,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
-- **It looks caught in the moment it breaks, and never quite holds still.** Its crest heaves, tears and comes down in
-  tongues of foam (`crestAlong`, `fallenAlong`), its face is drawn up in long ropes of water (`waterOf`), and all of it moves too
-  slowly to be sure of. Keep every rope wandering, or the face hangs in pleats like a curtain.
+- **It is always coming and never nearer.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
+  `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
+  gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
+- **It must look far off.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind haze, the
+  thickest along its foot. Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
+  on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
@@ -464,6 +467,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   drawn. The surface is a real one: shallow water on a 7 cm grid, worked out on the CPU (`world/LockBasin.ts`, under 1 ms a
   frame), which finds the drain, turns, opens a whirl over it and slaps against the walls. Its ripples and foam are
   carried along by its flow. Keep the foam thin: more of it, and it reads as paint.
+- **What a lock does shows on it** (`LockSigns.ts`, `materials/lockSignsMaterial.ts`): an amber lamp sweeps the walls while it
+  works, a column of lights by the door goes out from the top as the water falls and leaves one green, the walls run
+  wet and the pipes blow steam. All of it is drawn only from within a lock's chunk.
+- **Sealed, a lock is lit by its own lamps alone** (`lampsShining` in `App.ts`), so none of its surfaces weighs those outside.
 - With no sea near, `u_sea.y` is 0, every branch of this is skipped, and nothing of it is drawn.
 - **Only surfaces the sea reaches know of it** (`ChunkInfo.bySea`: its own chunks and those round them). Their materials
   are made apart (`MaterialLibrary.get`), so every other place runs a shader with none of this in it. A branch never
