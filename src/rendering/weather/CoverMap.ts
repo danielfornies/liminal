@@ -148,7 +148,6 @@ export class CoverMap {
         scene.background = null;
         try {
             renderer.setRenderTarget(this.target);
-            renderer.clear();
             renderer.render(scene, this.camera);
         } finally {
             renderer.setRenderTarget(previous);

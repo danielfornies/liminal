@@ -35,6 +35,7 @@ directory holds the pieces it is made from.
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `elements/paintedDoors.ts` | Hangs a door that is only part of a front as a leaf that shakes when it is tried (`addPaintedDoor`), and a prop's own door as one that opens (`addPropDoor`) |
 | `hungLeaves.ts` | Draws all of a chunk's doors together, glass and handles too, each carried along as its leaf or its handle moves |
+| `BoxedMesh.ts` | A mesh of a room, left out of a view by its box rather than by the sphere round it |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer and the beasts that hunt, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
@@ -201,7 +202,11 @@ goes by what each chunk says of its walls (`chunkWalls.ts`):
   do. A room with a hole in its ceiling looks out over its walls, and its own roof always shows.
 - **Nothing reaches into the next chunk** from behind a wall, since it goes when its own chunk does.
 
-The sun's shadows, the mirrors and the sheens still draw everything. To check a new kind of wall, draw the same frozen
+Every mesh of a room is also tested by its box against whatever view is drawn, the mirrors, sheens and sun's shadows too
+(`BoxedMesh.ts`). three.js goes by the sphere round a mesh, which reaches far past a floor or a wall. What a shader moves
+keeps its sphere, since it leaves the box it is at rest in. Whatever rewrites a mesh's corners works its box out again.
+
+The sun's shadows, the mirrors and the sheens still draw rooms out of sight. To check a new kind of wall, draw the same frozen
 frame through `ChunkStreamer.drawInSight` and without it, from many places: not a pixel may differ.
 
 ## Architecture beyond the box
