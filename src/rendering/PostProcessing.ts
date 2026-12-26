@@ -39,6 +39,7 @@ import { lensBlur } from './LensBlur';
 import type { QualityPreset } from './quality';
 import type { ScenePass } from './ShaderWarmer';
 import { SunShafts } from './SunShafts';
+import { openWaterIn } from './sea/openWater';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
@@ -155,8 +156,9 @@ export class PostProcessing {
         const display = convertToTexture(
             renderOutput(vec4(adapted.rgb.add(glare.rgb), 1), this.renderer.toneMapping, SRGBColorSpace),
         );
-        const blurred = lensBlur(display, depth, this.camera, this.eye.nearness);
-        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, this.grade);
+        const waterIn = openWaterIn(this.shared, this.camera);
+        const blurred = lensBlur(display, depth, this.camera, this.eye.nearness, waterIn);
+        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, waterIn, this.grade);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
