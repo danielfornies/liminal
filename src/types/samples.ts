@@ -110,10 +110,18 @@ export type DistantCallKind = (typeof distantCallKinds)[number];
 /** What a lock at the bottom of the sea is heard by at its work (`audio/lockSound.ts`). */
 export const lockKinds = ['pumping', 'draining', 'filling', 'gurgle', 'bolt', 'buzzer', 'release'] as const;
 
+/** What the thing in the abyss is heard by, besides its roars (`audio/abyssVoice.ts`). */
+export const abyssKinds = ['whalesong', 'clicks', 'undertow'] as const;
+
 /** A kind of recorded sound, against the procedural ones. A telephone ringing is heard both near and far. */
-export type SampleKind = (typeof nearKinds)[number] | DistantBedKind | DistantCallKind | (typeof lockKinds)[number];
+export type SampleKind =
+    | (typeof nearKinds)[number]
+    | DistantBedKind
+    | DistantCallKind
+    | (typeof lockKinds)[number]
+    | (typeof abyssKinds)[number];
 export const sampleKinds: readonly SampleKind[] = [
-    ...new Set([...nearKinds, ...distantBedKinds, ...distantCallKinds, ...lockKinds]),
+    ...new Set([...nearKinds, ...distantBedKinds, ...distantCallKinds, ...lockKinds, ...abyssKinds]),
 ];
 
 export const emitterKinds = [

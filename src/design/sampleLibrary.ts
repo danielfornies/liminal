@@ -1109,6 +1109,46 @@ export const sampleLibrary = [
         licence: 'CC0',
         source: 'https://freesound.org/people/brunoboselli/sounds/457294/',
     },
+    {
+        id: 'whalesong-low',
+        kind: 'whalesong',
+        title: 'LowWhalesong.wav',
+        author: 'RebekahDay',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/RebekahDay/sounds/171945/',
+    },
+    {
+        id: 'roar-sea',
+        kind: 'roar',
+        title: 'Sea Creature Roar',
+        author: 'Bikkit99',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/Bikkit99/sounds/837799/',
+    },
+    {
+        id: 'clicks-throat',
+        kind: 'clicks',
+        title: 'Sea Creature Roar',
+        author: 'Bikkit99',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/Bikkit99/sounds/837799/',
+    },
+    {
+        id: 'roar-howling',
+        kind: 'roar',
+        title: 'Nemean Roar.wav',
+        author: 'rifthead',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/rifthead/sounds/240311/',
+    },
+    {
+        id: 'undertow-rush',
+        kind: 'undertow',
+        title: 'WATRUndwtr_Underwater Submerge Transition_KOLBYR_FREE SOUNDS',
+        author: 'KolbyRFX',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/KolbyRFX/sounds/852167/',
+    },
 ] as const satisfies readonly Sample[];
 
 export type SampleId = (typeof sampleLibrary)[number]['id'];

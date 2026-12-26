@@ -200,6 +200,12 @@ const cuts = {
     'clang-hatch': { uploader: '12458758', rate: clear, from: 1.07, to: 2.5, shape: 'once', fades: [0.004, 0.8] },
     'buzzer-factory': { uploader: '71257', rate: bright, from: 0, to: 2.8, shape: 'once', fades: [0.01, 0.4] },
     'steam-release': { uploader: '300738', rate: bright, from: 0, to: 4.3, shape: 'once', fades: [0.02, 0.8] },
+    // What lives in the abyss: the second is the run of clicks its first roar breaks up into.
+    'whalesong-low': { uploader: '3206712', rate: dull, from: 1.2, to: 9.4, shape: 'once', fades: [0.3, 0.8] },
+    'roar-sea': { uploader: '16586370', rate: bright, from: 2.3, to: 7.4, shape: 'once', fades: [0.15, 1] },
+    'clicks-throat': { uploader: '16586370', rate: clear, from: 7.6, to: 10.7, shape: 'once', fades: [0.2, 0.2] },
+    'roar-howling': { uploader: '864571', rate: bright, from: 6.6, to: 14.4, shape: 'once', fades: [0.3, 0.8] },
+    'undertow-rush': { uploader: '18763192', rate: clear, from: 17, to: 22.8, shape: 'once', fades: [0.05, 0.6] },
 } satisfies Partial<Record<SampleId, Cut>>;
 
 /** Variable-rate AAC at this quality spends bits only where a sound needs them, from 0 to 127. */

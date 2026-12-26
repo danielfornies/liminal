@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
+import { abyssUnwatched } from '../../design/abyss';
 import { bedDepth, seaProfiles } from '../../design/coastLand';
 import { waveEbb, waveOmen } from '../../design/greatWave';
 import { seenWithin, surge } from '../../materials/nodes/sea';
@@ -7,6 +8,7 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor, smoothstep } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { HeldWater } from '../../world/LockPassage';
+import { AbyssGlow } from './AbyssGlow';
 import { DeepShapes } from './DeepShapes';
 import { Lures } from './Lures';
 import { MarineSnow } from './MarineSnow';
@@ -99,6 +101,11 @@ export class Ocean {
     private felt = 0;
     private readonly snow: MarineSnow;
     private readonly lures: Lures;
+    private readonly glow: AbyssGlow;
+    /** What goes on at the lip of the abyss (`world/Abyss.ts`), to be drawn. */
+    abyss = abyssUnwatched();
+    /** How far out from the waterline the eye is, while it is under the sea. */
+    private under?: number;
     private readonly pattern = new SeaPattern();
     private patterned = false;
     /** The lock the player is in, if any, whose water parts from the sea once its door is shut. */
@@ -115,13 +122,14 @@ export class Ocean {
         layer: number,
     ) {
         this.chart = new SeaChart(shared, world);
-        this.shapes = new DeepShapes(scene, shared, layer);
         this.tsunami = new Tsunami(scene, shared, layer, world.outToSea, world.waveNear);
         this.tide = new Tide(shared);
-        shared.u_seaTide.value.z = seaProfiles[world.profile].lip;
+        shared.u_seaTide.value.z = this.lip;
         this.snow = new MarineSnow(shared, layer);
         this.lures = new Lures(shared, layer);
-        scene.add(this.snow.mesh, this.lures.mesh);
+        this.glow = new AbyssGlow(shared, layer);
+        this.shapes = new DeepShapes(scene, shared, layer, this.glow);
+        scene.add(this.snow.mesh, this.lures.mesh, this.glow.mesh);
         this.mesh = new Mesh(discGeometry(), createOceanMaterial(shared));
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
@@ -133,7 +141,14 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, this.lures.mesh, ...this.tsunami.meshes, ...this.shapes.meshes];
+        return [
+            this.mesh,
+            this.snow.mesh,
+            this.lures.mesh,
+            this.glow.mesh,
+            ...this.tsunami.meshes,
+            ...this.shapes.meshes,
+        ];
     }
 
     /** How near the great wave is heard to be from where the eye is, from 0 where there is none to 1. */
@@ -152,10 +167,26 @@ export class Ocean {
         return this.shared.u_sea.value.z > 0;
     }
 
+    /** How far out from the waterline the eye is, in metres; none out of the sea or shut in a lock. */
+    get out(): number | undefined {
+        return this.under;
+    }
+
+    /** The way out to sea from where the eye is, a unit vector along `x` and `z`. */
+    get outward(): Vec2 {
+        const { x, y } = this.shared.u_seaOutward.value;
+        const length = Math.hypot(x, y) || 1;
+        return [x / length, y / length];
+    }
+
+    /** How far out the lip of its abyss lies. */
+    get lip(): number {
+        return seaProfiles[this.world.profile].lip;
+    }
+
     /** How many metres under it at rest the brink of its abyss lies. */
     get brink(): number {
-        const { profile } = this.world;
-        return bedDepth(seaProfiles[profile].lip, profile);
+        return bedDepth(this.lip, this.world.profile);
     }
 
     /** How far off the eye can make anything out, in metres: without end, unless it is well under the sea. */
@@ -206,6 +237,7 @@ export class Ocean {
         if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
         this.shared.u_seaOutward.value.w = this.lock?.shut ?? 0;
         this.felt = 0;
+        this.under = undefined;
         this.tide.update(deltaSeconds, this.chart.level === undefined ? undefined : waveEbb(this.tsunami.near));
         const sea = this.shared.u_sea.value;
         if (this.chart.level === undefined) {
@@ -215,6 +247,7 @@ export class Ocean {
             this.shapes.hide();
             this.tsunami.hide();
             this.lures.hide();
+            this.glow.hide();
             this.snow.mesh.visible = false;
             return;
         }
@@ -243,9 +276,12 @@ export class Ocean {
             outward.y += (here.outward[1] - outward.y) * turn;
             outward.z = here.out + this.tide.out;
         }
-        if (here && sea.z > 0) this.lures.update(deltaSeconds, this.eye, here, seaProfiles[this.world.profile].lip);
-        else this.lures.hide();
-        this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
+        if (here && sea.z > 0) {
+            this.under = here.out;
+            this.lures.update(deltaSeconds, this.eye, here, this.lip);
+        } else this.lures.hide();
+        this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point), this.abyss.state !== 'away');
+        this.lookDown(deltaSeconds, camera, here?.outward);
         this.tsunami.update(deltaSeconds, camera, level, this.world.waveAt([x, z]));
         if (here && sea.z === 0) this.felt = smoothstep(-waveFelt.from, -waveFelt.all, here.out + this.tide.out);
     }
@@ -261,6 +297,22 @@ export class Ocean {
         this.shapes.hide();
         this.tsunami.hide();
         this.lures.hide();
+        this.glow.hide();
+    }
+
+    /** Shows whoever stands at the lip, or falls past it, what is down there; `outward` is the way out to sea. */
+    private lookDown(deltaSeconds: number, camera: Camera, outward?: Vec2): void {
+        const { abyss, glow, shapes, eye } = this;
+        if (!outward || this.under === undefined || abyss.state === 'away') {
+            glow.hide();
+            shapes.great.hide();
+            return;
+        }
+        const falling = abyss.state === 'falling' ? smoothstep(0, 5, abyss.seconds) : Number(abyss.fell);
+        const [x, y, z] = camera.matrixWorld.elements.slice(8, 11);
+        const look = { yaw: Math.atan2(x, z), pitch: Math.asin(-y) };
+        shapes.great.update(deltaSeconds, eye, { ...abyss, ...look, outward, glow: glow.now });
+        glow.update(deltaSeconds, eye, outward, falling, shapes.great.coming);
     }
 
     /** Lights the water by the day over it, as far as no door is shut on it. */
