@@ -2755,7 +2755,11 @@ export class WorldLayout {
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
-        if (zone === 'courtyard') return courtOdds(this.seed, coordinates, plausible, (id) => archetypes[id].courtOf);
+        if (zone === 'courtyard')
+            return courtOdds(this.seed, coordinates, plausible, (id, edition) => {
+                const { courtOf, courtSince = 0 } = archetypes[id];
+                return edition >= courtSince ? courtOf : undefined;
+            });
 
         const sky = zone === 'fallenSky' ? 'fallenSky' : 'skyway';
         if (this.landAtFoot(coordinates, zone).length) return { [skyFeet[sky]]: 1 };

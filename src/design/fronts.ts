@@ -20,7 +20,10 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
         hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' },
         sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
     },
-    cornfield: { furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' } },
+    cornfield: {
+        furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
+        houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
+    },
     downs: { office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
     forest: { winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16 } },

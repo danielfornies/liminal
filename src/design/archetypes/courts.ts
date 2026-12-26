@@ -11,6 +11,7 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { examField, paperDrift } from './courtDrifts';
 import { gardenDepartment, stormChannel } from './courtGrounds';
 import { type Court, courtOf, courtRunsOn } from './courtKit';
 import { lakeCourt, skyCourt } from './courtLake';
@@ -390,4 +391,6 @@ export const courtArchetypes = {
     clubYard,
     gardenDepartment,
     stormChannel,
+    examField,
+    paperDrift,
 } satisfies Record<string, Archetype>;

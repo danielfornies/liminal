@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import type { ZoneId } from '../../types/world';
 import type { BlockPlace } from '../blockPlan';
 import type { SeaProfile } from '../coastLand';
+import type { JourneyEdition } from '../journey';
 import type { ShoreStyle } from '../shores';
 
 /**
@@ -62,6 +63,8 @@ export type Archetype = {
     blockPlace?: BlockPlace;
     /** For a court open to the sky, the buildings it is found in the middle of (see `design/courts.ts`). */
     courtOf?: readonly ZoneId[];
+    /** The first journey edition such a court is laid in, where there were others of its building before it. */
+    courtSince?: JourneyEdition;
     /** True where something of the room's stands high along its edges, so no coaster's track is carried across it. */
     standsTall?: true;
     /**

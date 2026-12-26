@@ -7,6 +7,7 @@ import {
     laysCourts,
     laysFactories,
     laysFairHalls,
+    laysFarmhouses,
     laysHomes,
     laysMixedDistricts,
     laysOutposts,
@@ -87,6 +88,24 @@ const nightCity = {
         ways: { door: 0.3, wide: 0.55, wall: 0.15 },
         onItsHost: true,
         laidBy: laysMixedDistricts,
+    },
+} as const satisfies Record<string, Precincts>;
+
+/** Sets that a later one is made from. */
+const earlier = {
+    /** A furniture store with nothing round it but corn, and a block of offices on a green hill. */
+    strays: {
+        blocks: { cornfield: { furnitureStore: 1 }, downs: { office: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.5,
+            shapes: { square: 2, wide: 1, deep: 1 },
+            streams: { row: 'strayRow', block: 'strayBlock', shape: 'strayShape' },
+        },
+        stream: 'strayKind',
+        ways: { door: 0.66, wide: 0.08, wall: 0.26 },
+        laidBy: laysHomes,
     },
 } as const satisfies Record<string, Precincts>;
 
@@ -323,20 +342,14 @@ export const precincts = {
         ways: { door: 0.62, wide: 0.1, wall: 0.28 },
         laidBy: laysOutposts,
     },
-    /** A furniture store with nothing round it but corn, and a block of offices on a green hill. */
-    strays: {
-        blocks: { cornfield: { furnitureStore: 1 }, downs: { office: 1 } },
-        plan: {
-            kind: 'scattered',
-            precinct: 5,
-            share: 0.5,
-            shapes: { square: 2, wide: 1, deep: 1 },
-            streams: { row: 'strayRow', block: 'strayBlock', shape: 'strayShape' },
-        },
-        stream: 'strayKind',
-        ways: { door: 0.66, wide: 0.08, wall: 0.26 },
-        laidBy: laysHomes,
+    /** As `strays`, with farmhouses in the corn: in at a door, through the house, and out into the rows again. */
+    farmhouses: {
+        ...earlier.strays,
+        blocks: { ...earlier.strays.blocks, cornfield: { furnitureStore: 1, houses: 2.5 } },
+        plan: { ...earlier.strays.plan, precinct: 4, share: 0.6 },
+        laidBy: laysFarmhouses,
     },
+    strays: earlier.strays,
     /** A glasshouse by itself in the dark of the woods, still lit and warm. */
     hothouses: {
         blocks: { forest: { winterGarden: 1 } },

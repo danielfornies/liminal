@@ -18,8 +18,20 @@ const schoolFront: WindowedFront = {
     window: { width: 0.82, sill: 0.95, height: 2, head: 'flat', panes: [4, 3], frame: 'paintCream', lit: 0.3 },
 };
 
+const officeFront: WindowedFront = {
+    facing: 'metalDark',
+    trim: 'metalPaint',
+    ground: 3.1,
+    storey: 2.7,
+    groundWindows: true,
+    window: { width: 0.94, sill: 0.35, height: 2.1, head: 'flat', panes: [2, 1], frame: 'metalDark', lit: 0.5 },
+};
+
 const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
     schoolYard: schoolFront,
+    examField: schoolFront,
+    deskCourt: officeFront,
+    paperDrift: officeFront,
     cloisterGarth: {
         facing: 'gothicStone',
         trim: 'gothicStone',
@@ -88,14 +100,6 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
         ground: 4.4,
         storey: 4.4,
         window: { width: 0.42, sill: 0.4, height: 1.9, head: 'round', panes: [1, 1], frame: 'dreamWall', lit: 0 },
-    },
-    deskCourt: {
-        facing: 'metalDark',
-        trim: 'metalPaint',
-        ground: 3.1,
-        storey: 2.7,
-        groundWindows: true,
-        window: { width: 0.94, sill: 0.35, height: 2.1, head: 'flat', panes: [2, 1], frame: 'metalDark', lit: 0.5 },
     },
 };
 

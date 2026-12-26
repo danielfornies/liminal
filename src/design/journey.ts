@@ -86,6 +86,8 @@ type JourneyShape = {
     homes?: true;
     /** Whether the plainest indoor places, car parks, clubs, stores and sewers, come out under the sky here and there (`precincts.ts`). */
     yards?: true;
+    /** Whether houses stand in the corn (`precincts.ts`), and some great buildings have courts of more than one kind (`courts.ts`). */
+    farmhouses?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -458,6 +460,29 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twentieth, with empty farmhouses in the corn, and a second kind of court in some of the great buildings. */
+    21: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -531,6 +556,12 @@ export const laysYards = (edition: JourneyEdition): boolean => {
     return shape.yards === true;
 };
 
+/** Whether houses stand in the corn of worlds planned by `edition`, and some of their great buildings have courts of more than one kind. */
+export const laysFarmhouses = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.farmhouses === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -538,7 +569,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 20;
+export const latestJourney: JourneyEdition = 21;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

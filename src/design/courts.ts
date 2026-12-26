@@ -2,7 +2,7 @@ import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf } from '../world/zoneMap';
-import { journeyEditionOf } from './journey';
+import { type JourneyEdition, journeyEditionOf } from './journey';
 import { blockAt, heldIn, precinctsHolding } from './precincts';
 
 /** The court a chunk lies in: its first chunk, and the building round it. Undefined where no plan put one there. */
@@ -19,19 +19,19 @@ const courtAt = (seed: number, chunk: ChunkCoordinates): { first: ChunkCoordinat
 
 /**
  * `odds` for a new chunk of a court: one kind of court for all of its rooms, among those that belong in the building round
- * it, as `buildingsOf` names them.
+ * it, as `buildingsOf` names them for worlds planned by an edition.
  */
 export const courtOdds = <Id extends string>(
     seed: number,
     chunk: ChunkCoordinates,
     odds: Partial<Record<Id, number>>,
-    buildingsOf: (id: Id) => readonly ZoneId[] | undefined,
+    buildingsOf: (id: Id, edition: JourneyEdition) => readonly ZoneId[] | undefined,
 ): Partial<Record<Id, number>> => {
     const court = courtAt(seed, chunk);
     if (!court) return odds;
 
     const suited = Object.fromEntries(
-        typedEntries(odds).filter(([id]) => buildingsOf(id)?.includes(court.host)),
+        typedEntries(odds).filter(([id]) => buildingsOf(id, journeyEditionOf(seed))?.includes(court.host)),
     ) as Partial<Record<Id, number>>;
     if (!typedEntries(suited).length) return odds;
 
