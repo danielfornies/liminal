@@ -33,6 +33,7 @@ import { type Dream, defaultDream } from './design/presets';
 import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
+import { seaLockConfig } from './design/seaLock';
 import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
@@ -40,6 +41,7 @@ import { answerWays } from './design/wandering';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
+import { createLockSigns } from './materials/lockSignsMaterial';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
 import { Drowsiness } from './player/Drowsiness';
@@ -85,6 +87,7 @@ import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
+import { LockSigns } from './rendering/sea/LockSigns';
 import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
@@ -265,7 +268,7 @@ const bedroomClock = inChunk(bedroomConfig.chunk, alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
 const houseWindowsInWorld: Vec2[] = houseWindows.map((window) => inChunk(bedroomConfig.house, window));
 /** Seconds the lamps round a wreck sag and stutter at each of its cries. */
-const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, falls: 0.9 };
+const powerDrawn: Record<BeastCry, number> = { rouses: 4.2, stands: 1.2, catches: 1, stumbles: 0.4, falls: 0.9 };
 /** How near its open front door someone awake at home goes out through it, in metres. */
 const goesOutWithin = 0.8;
 /** How loud the goat's hooves and screams are `metres` of way off, and how far off they sound, from 0 to 1. */
@@ -325,6 +328,7 @@ export class App {
     /** The way through the locks between the bottom of the sea and the dry, and the water in the one the player is in. */
     private readonly locks: LockPassage;
     private readonly lockWater: LockWater;
+    private readonly lockSigns: LockSigns;
     /** The sea, seen and walked down into. */
     private readonly ocean: Ocean;
     private readonly fixtureLights: FixtureLights;
@@ -505,8 +509,15 @@ export class App {
             layout: this.layout,
             arrive: (position, turned) => this.comeThroughLock(position, turned),
         });
-        this.lockWater = new LockWater(this.scene, this.shared, this.locks.lock.basin, airLayer, (at, level) =>
-            this.spray.burst(at, level, this.seconds, 0.4),
+        const lockSigns = createLockSigns();
+        this.lockSigns = new LockSigns(this.scene, this.shared, lockSigns, airLayer);
+        this.lockWater = new LockWater(
+            this.scene,
+            this.shared,
+            this.locks.lock.basin,
+            airLayer,
+            lockSigns,
+            (at, level) => this.spray.burst(at, level, this.seconds, 0.4),
         );
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
@@ -1245,7 +1256,7 @@ export class App {
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
         // A walk that starts far from any sea has its shaders ready by the time it comes to one.
         if (this.layout.hasSea)
-            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes])
+            for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes, ...this.lockSigns.meshes])
                 if (!mesh.visible) void this.shaders.warm(mesh);
         // Nor does the first rain, or the first of anything else in the air, freeze the frame it comes in.
         for (const mesh of this.weather.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
@@ -1607,7 +1618,7 @@ export class App {
      * dimmed where an uneasy moment cuts the power.
      */
     private lightLamps(focus: Vec2, sky: WeatherNow): void {
-        const { fixtures, spots } = this.lampsAround(focus);
+        const { fixtures, spots } = this.lampsShining(focus);
         const weather = {
             seconds: this.seconds,
             veer: sky.veer,
@@ -1630,13 +1641,32 @@ export class App {
         this.lightSpots();
     }
 
+    /** The lamps the player may see by: shut in a lock its own alone, which spares every surface in it all the others. */
+    private lampsShining(focus: Vec2): { fixtures: SeededFixture[]; spots: SeededSpot[] } {
+        const around = this.lampsAround(focus);
+        const { lock, place } = this.locks;
+        if (!place || !lock.isSealed) return around;
+
+        const [x, floor, z] = place.middle;
+        const { half, height } = seaLockConfig;
+        const isWithin = ([lampX, lampY, lampZ]: Vec3) =>
+            Math.hypot(lampX - x, lampZ - z) < Math.hypot(...half) && lampY > floor && lampY < floor + height;
+        return {
+            fixtures: around.fixtures.filter(({ fixture }) => isWithin(fixture.position)),
+            spots: [...this.lockSigns.spots],
+        };
+    }
+
     private lampsAround(focus: Vec2): { fixtures: SeededFixture[]; spots: SeededSpot[] } {
         const around = this.streamer.around(focus);
         return {
             fixtures: around.flatMap((chunk) =>
                 chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
             ),
-            spots: around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
+            spots: [
+                ...this.lockSigns.spots,
+                ...around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
+            ],
         };
     }
 
@@ -1734,15 +1764,19 @@ export class App {
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
         const warmed = this.company.warmth;
         const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
-        this.post.render({
-            seconds: this.seconds,
-            tint: [r * dimmed, g * dimmed, b * dimmed],
-            shade: this.atmosphere.shade,
-            underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
-            heat: this.atmosphere.heat,
-            dread: this.uneaseEffects.dread,
-            blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
-        });
+        const drawView = () =>
+            this.post.render({
+                seconds: this.seconds,
+                tint: [r * dimmed, g * dimmed, b * dimmed],
+                shade: this.atmosphere.shade,
+                underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
+                heat: this.atmosphere.heat,
+                dread: this.uneaseEffects.dread,
+                blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+            });
+        // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
+        if (this.atmosphere.areShadowsDue) drawView();
+        else this.streamer.drawInSight(this.camera.position.toArray(), drawView);
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
@@ -2265,7 +2299,8 @@ export class App {
         if (place && depth !== undefined)
             this.lockWater.update(deltaSeconds, { place, basin: lock.basin, flow: lock.flow });
         else this.lockWater.hide();
-        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, isBolting: lock.phase === 'bolting' });
+        this.lockSigns.update(deltaSeconds, lock, place);
+        this.audio.lock(place && { flow: lock.flow, depth: depth ?? 0, phase: lock.phase });
     }
 
     /** From one end of a lock to the other, in the dark, still on the same step. */

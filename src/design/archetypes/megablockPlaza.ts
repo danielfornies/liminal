@@ -12,7 +12,7 @@ import {
 } from '../../construction/props/sprawlProps';
 import { rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import { type ChunkCoordinates, type Side, sides } from '../../types/world';
 import { plazaAt } from '../blockPlan';
 import type { Archetype } from './archetype';
 import {
@@ -56,11 +56,8 @@ export type Quarter = {
     first: boolean;
 };
 
-export const quarterOf = (context: ChunkContext): Quarter => {
-    const { size, info } = context;
-    const { x, z } = info.coordinates;
-    const plaza = plazaAt(info.worldSeed, info.coordinates);
-    const [qx, qz] = plaza?.quarter ?? [((x % 2) + 2) % 2, ((z % 2) + 2) % 2];
+/** The quarter of a square two chunks wide that lies `qx` along x and `qz` along z in it, each 0 or 1. */
+export const quarterAt = (size: number, [qx, qz]: Vec2): Quarter => {
     const point = (u: number, v: number): Vec2 => [qx ? size - u : u, qz ? size - v : v];
     return {
         point,
@@ -73,6 +70,12 @@ export const quarterOf = (context: ChunkContext): Quarter => {
         first: !qx && !qz,
     };
 };
+
+/** Which quarter of a square a chunk would be with every square laid out on one grid, where nothing else says so. */
+export const quarterOnGrid = ({ x, z }: ChunkCoordinates): Vec2 => [((x % 2) + 2) % 2, ((z % 2) + 2) % 2];
+
+export const quarterOf = ({ size, info }: ChunkContext): Quarter =>
+    quarterAt(size, plazaAt(info.worldSeed, info.coordinates)?.quarter ?? quarterOnGrid(info.coordinates));
 
 /** Whether the plaza runs on past `side`, so what is built up to the border there is met from beyond it. */
 export const runsOn = (context: ChunkContext, side: Side): boolean => {

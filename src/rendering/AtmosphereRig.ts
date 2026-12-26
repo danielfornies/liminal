@@ -223,6 +223,11 @@ export class AtmosphereRig {
         this.fillWithSun(open, weather);
     }
 
+    /** Whether the next view drawn draws the sun's shadows with it. */
+    get areShadowsDue(): boolean {
+        return this.sun.shadow.needsUpdate;
+    }
+
     /** How the places in view keep the hours, or undefined where none of them lets the sky in. */
     private hoursKept(): HoursKept | undefined {
         const [open, hours, gold] = [channels.open, channels.hours, channels.gold].map((at) => this.target[at]);

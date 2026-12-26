@@ -34,6 +34,7 @@ import {
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
 import { borderOf } from './borderOf';
+import { chunkWallsOf } from './chunkWalls';
 import { wallFacePoint } from './edgeFrame';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import type { PaintedLeaf } from './elements/paintedDoors';
@@ -468,6 +469,11 @@ export class ChunkContext {
      */
     raiseCeiling(height: number): void {
         if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
+    }
+
+    /** Has the fronts round this open ground stand `height` metres high, whatever they do elsewhere in its zone. */
+    standFronts(height: number): void {
+        this.raisedCeiling = height;
     }
 
     /**
@@ -1666,6 +1672,7 @@ export class ChunkContext {
         const terrain = this.terrain;
         const standingWater = standingWaterOf(terrain);
         return {
+            walls: chunkWallsOf(this),
             colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
             floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
             fixtures: this.fixtures.map((fixture) => ({

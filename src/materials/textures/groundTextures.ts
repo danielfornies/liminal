@@ -71,8 +71,9 @@ export const photoGroundTexture = ({
 };
 
 /**
- * Thick wet mud from a photograph of it, toned to `color`: churned into folds and lumps that glisten, with slurry
- * standing dark and smooth in the hollows between them. `slurry` is about the share of it that lies under that.
+ * Thick wet mud from a photograph of it, toned to `color`: churned into folds and lumps, with slurry standing
+ * dark and smooth in the hollows between them. `slurry` is about the share of it that lies under that. It looks wet by
+ * how dark it is and stays matt, since a gloss on bumps this fine breaks up into glitter.
  */
 export const wetMudTexture = ({
     seed,
@@ -94,10 +95,10 @@ export const wetMudTexture = ({
             const level = 0.36 + slurry * 0.32;
             const drowned = 1 - smoothstep(level - 0.015, level + 0.02, height);
             const damp = 1 - smoothstep(level, level + 0.16, height);
-            paintPhoto(texel, mud.photo, mud.at(u, v), { color, roughness: 0.33, contrast: 1 });
+            paintPhoto(texel, mud.photo, mud.at(u, v), { color, roughness: 0.86, contrast: 1 });
             const shade = (0.78 + height * 0.42) * (1 - damp * 0.24) * (1 - drowned * 0.32);
             texel.color = [texel.color[0] * shade, texel.color[1] * shade, texel.color[2] * shade];
-            texel.roughness = Math.max(0.05, (texel.roughness - damp * 0.16) * (1 - drowned) + drowned * 0.05);
+            texel.roughness = Math.max(0.7, texel.roughness - damp * 0.08);
             texel.tilt[0] *= 1 - drowned;
             texel.tilt[1] *= 1 - drowned;
             texel.relief = Math.max(height, level) * 9;

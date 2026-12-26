@@ -45,9 +45,12 @@ export const fingerprint = (value: unknown, step?: number): string => {
     return `${(high >>> 0).toString(16)}${(low >>> 0).toString(16)}`;
 };
 
-/** A fingerprint of everything a chunk gives the scene and the player, as laid out in `context`. */
+/**
+ * A fingerprint of everything a chunk gives the scene and the player, as laid out in `context`. Its `walls` are left out:
+ * they only say which rooms need drawing.
+ */
 export const chunkFingerprint = (context: ChunkContext, step?: number): string => {
-    const { ground, beasts, ...contents } = context.contents();
+    const { ground, beasts, walls: _, ...contents } = context.contents();
     const [ox, oz] = context.origin;
     const heights = [1, 5, 8, 11, 15].flatMap((x) => [1, 5, 8, 11, 15].map((z) => ground([ox + x, oz + z])));
     return fingerprint(

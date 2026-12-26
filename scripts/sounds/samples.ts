@@ -198,6 +198,8 @@ const cuts = {
     'gurgle-bath': { uploader: '854782', rate: bright, from: 11.3, to: 20.9, shape: 'once', fades: [0.7, 0.5] },
     'bolt-strong-door': { uploader: '13973196', rate: bright, from: 0.23, to: 1.3, shape: 'once', fades: [0.004, 0.2] },
     'clang-hatch': { uploader: '12458758', rate: clear, from: 1.07, to: 2.5, shape: 'once', fades: [0.004, 0.8] },
+    'buzzer-factory': { uploader: '71257', rate: bright, from: 0, to: 2.8, shape: 'once', fades: [0.01, 0.4] },
+    'steam-release': { uploader: '300738', rate: bright, from: 0, to: 4.3, shape: 'once', fades: [0.02, 0.8] },
 } satisfies Partial<Record<SampleId, Cut>>;
 
 /** Variable-rate AAC at this quality spends bits only where a sound needs them, from 0 to 127. */

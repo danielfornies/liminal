@@ -81,6 +81,7 @@ export const moodConfig = {
         field: { hopeful: 3, solitary: 2.5, serene: 2, melancholy: 1.5, lonely: 1, eerie: 0.5 },
         downs: { hopeful: 3, serene: 3, dreamy: 2, solitary: 2, curious: 1, eerie: 0.4 },
         cornfield: { eerie: 2.5, curious: 2, solitary: 2, creepy: 1.5, melancholy: 1, hopeful: 1 },
+        courtyard: { serene: 2.5, solitary: 2, dreamy: 1.5, melancholy: 1.5, eerie: 1, hopeful: 1 },
         backyards: { melancholy: 3, lonely: 2.5, serene: 1, hopeful: 1, eerie: 1.5, creepy: 0.6 },
         desert: { solitary: 3.5, lonely: 2, hopeful: 1.5, melancholy: 1.5, dreamy: 1, eerie: 0.6 },
         canyon: { solitary: 3, curious: 2.5, hopeful: 1.5, serene: 1.5, menacing: 0.8 },

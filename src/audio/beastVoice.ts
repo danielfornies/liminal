@@ -137,6 +137,10 @@ const voices: Record<Beast, Voice> = {
                 { id: 'roar-deep', rate: 0.75, level: 1.3 },
                 { id: 'screech-metal', rate: 0.95, level: 0.5 },
             ],
+            stumbles: [
+                { id: 'clang-deep', rate: 0.95, level: 0.8 },
+                { id: 'groan-metal', rate: 1.1, level: 0.6 },
+            ],
             falls: [
                 { id: 'groan-metal', rate: 0.7, level: 1 },
                 { id: 'clang-deep', rate: 0.7, level: 1 },

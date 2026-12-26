@@ -321,6 +321,17 @@ export const statueLooks = {
         scans: ['cupidShepherd', 'shepherdBoy'],
         outfits: [{ hat: 'brim', garment: 'coat' }],
     },
+    courtyard: {
+        stone: ['limestone', 'marbleWhite', 'limestone'],
+        metal: ['bronze', 'verdigris'],
+        plinth: ['limestone'],
+        cast: 'limestone',
+        manners: { plain: 3, worn: 1 },
+        poses: ['standing', 'bowing', 'praying'],
+        plinths: { plain: 1 },
+        scans: ['cupidShepherd'],
+        outfits: [{ garment: 'coat' }],
+    },
     // The same kings, after the sand has had them.
     desert: {
         stone: ['sandstone', 'sandstone', 'adobe', 'limestone'],

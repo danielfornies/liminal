@@ -851,6 +851,17 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
+- **Courtyards** (`courts.ts`, zone `courtyard`, of no family: they stand only in the middle of buildings, `design/precincts.ts`).
+  Four chunks make one court, each building a quarter turned to the middle (`courtOf` in `courtKit.ts`), and the
+  building's own windows look down on it from all sides (`elements/courtFacades.ts`). **One thing to a court, and nothing
+  else in it**. `courtOf` on an archetype names the buildings it may stand in:
+  - a school's playground under one hopscotch that winds in from the walls to a ball in the middle;
+  - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
+  - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
+    garth with one old tree;
+  - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to.
+  Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
+
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
   - a beach with what the tide left on it; the shallows, rocks standing out of the water;
@@ -863,7 +874,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).
   - Rarer still, an iron lock (`seaHatch` in `seaLocks.ts`), its door up the slope towards the shore, comes out in a pump room of
-    a place under a roof (`lockRoom`, laid only by the layout). See `design/AGENTS.md` § The sea.
+    a place under a roof (`lockRoom`, laid only by the layout). Small lamps on stakes lead down to it, in the colour of the
+    place it lets out into. See `design/AGENTS.md` § The sea.
+  - Something black has come up through the drain of every lock and taken hold of it (`addGrowth` in `props/lockProps.ts`).
+    **Inside, it grows alike at both ends**, since the one becomes the other in the dark; outside, each has its own.
   - the lip, bare but for now and then one last thing set facing the dark: an armchair, a lamp still lit, a door, a
     bed or an angel; and the abyss, which holds nothing and is never reached.
   - **What one shore alone has** (`seaRooms.ts`, built from `props/shoreProps.ts`) names it in `shores`. Each stands in water

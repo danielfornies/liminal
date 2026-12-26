@@ -27,6 +27,9 @@ the save, physics, doors and unease.
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
+| `courts.ts` | Which kind of court stands in the middle of which building |
+| `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
+| `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
@@ -190,6 +193,22 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
   `elevation.ts`), so most ways between them are level.
+- **Places that stand in one another.** From the sixteenth edition, more districts are one place with a roofed part and an
+  open one (`precincts.ts`), so a walk goes in and out of both many times:
+  - **behind the night streets** stands a building to a block, a car park, an arcade, a shop, a club or a hotel, with a
+    street on all four sides (`cityGrid.ts`). It has the level of its street, a way in from one side and out on the other;
+  - **in the neon rain**, patches off the plazas hold halls of the megastructure, car parks, clubs and arcades, and
+    **in the megastructure**, courts lie open to the rain with streets at the bottom;
+  - clubs, arcades and car parks back on to the alleys, churches stand in graveyards and graveyards in the great church,
+    caves run through the walls of canyons, and here and there a bath house stands in the snow.
+  - **courts in the great buildings**, from the seventeenth edition: four rooms square, open to the sky, in the middle of
+    schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
+    building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
+    is climbed indoors.
+  - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
+    bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
+    the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
+  - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -847,7 +866,7 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
@@ -1122,6 +1141,9 @@ move. One that is whole wakes as a wolf does, behind someone who has seen it and
   rid of.
 - **Its motor catches** every so often (`catches`), and it is thrown forward for a second or so, roaring, faster than a walk. That
   reaches someone who lingers near it, not someone who walks on.
+- **It is no good on stairs**, up or down (`stumbles`). It goes there at less than half its pace, its motor never throws it
+  forward, and thrown at the foot of one it trips over it. Every few seconds it misses its footing and goes down on its
+  knees, so stairs are the way to get rid of it.
 - **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
   keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the

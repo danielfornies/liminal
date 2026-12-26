@@ -1093,6 +1093,22 @@ export const sampleLibrary = [
         licence: 'CC0',
         source: 'https://freesound.org/people/ilmari_freesound/sounds/663499/',
     },
+    {
+        id: 'buzzer-factory',
+        kind: 'buzzer',
+        title: 'Factory Warning Buzzer',
+        author: 'qubodup',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/qubodup/sounds/832414/',
+    },
+    {
+        id: 'steam-release',
+        kind: 'release',
+        title: 'Air (or steam) pressure release',
+        author: 'brunoboselli',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/brunoboselli/sounds/457294/',
+    },
 ] as const satisfies readonly Sample[];
 
 export type SampleId = (typeof sampleLibrary)[number]['id'];

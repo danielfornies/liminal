@@ -2,10 +2,58 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, out in the open
+
+This applies to dreams you have not started yet.
+
+- There is a hotel in the snow. It is a long way from anything, and about half the lights are on. You have not booked, but it has been noted that you are coming.
+- The bath house out there has a roof now. It used to be a door in a rock.
+- Somebody has built a temple in the desert, and then left the door the normal size.
+- The baths have a bath outside. It is hot, it is as wide as the building allows, and there is a rock in it. The rock is not hot.
+
+## 26 December 2026, in the middle of the building
+
+This applies to dreams you have not started yet.
+
+- Some of the buildings turn out to go round something. It is outdoors, and has been in there the whole time. All the windows look at it.
+- The school has a playground with one game of hopscotch on it. It is about four hundred squares. The ball is at the end.
+- The hotel has four pools and four loungers. They all face the same way. There is nothing over there.
+- The offices have a lawn, with a desk on it. The palace has its hedges cut four times over. The gallery has put the big one outside.
+- The cathedral has a cloister, and a tree that was there first.
+
+## 26 December 2026, in one side and out the other
+
+This applies to dreams you have not started yet. The old ones stay how you left them.
+
+- The night streets now have buildings between them: car parks, arcades, shops, clubs, a hotel. You go in from one street and come out on another. The street does not mention it.
+- Each of them has put something up over its door, so you know. The club has gone with a red line. The hotel has a canopy, in case you arrive by car. There are no cars.
+- The megastructure has holes in it, and there is weather in them. There are also people's streets, without the people.
+- In the neon rain, some of the blocks have an inside. It is larger than the block.
+- Churches have been put back in their graveyards. A few graveyards have been put in the churches.
+- The canyons have caves through them now, and somebody has left a sauna on in the snow.
+- Rooms you cannot see have stopped being there until you can. This makes the walk smoother. Please do not try to catch them at it.
+
 ## 26 December 2026, three kinds of square
 
 - Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.
 - Another has been left empty, except for a ring of light the size of a house. It is not advertising anything. It has been checked.
+
+## 26 December 2026, mind the step
+
+- The machines in the works have never been shown how stairs are done. They take them slowly, miss one, go down on their knees and think about it. You have a railing. Use it.
+- The mud in the Swamps of Sadness no longer sparkles. It was not that sort of mud.
+
+## 26 December 2026, still coming
+
+- The wave on the horizon has been moved further away, and made larger, so that it looks the same size. This was not done to reassure you.
+- The water in it goes up. It has been going up the whole time. The wave is as high as it was.
+- There is a ship on it, about half way. They have their lights on.
+
+## 26 December 2026, please wait for the green light
+
+- The iron rooms on the sea bed now tell you what they are doing. There is a lamp that turns, a buzzer, and a column of lights that counts the water down. When only the green one is left, you may breathe out.
+- Somebody has set small lamps down the slope to the door. They are the colour of wherever it goes.
+- Something has come up through the drain. It is black and it is holding on to the wall. It has a few lights of its own, and they are not on the column.
 
 ## 26 December 2026, in rows
 

@@ -428,6 +428,7 @@ const leavings: Record<ZoneId, Leavings> = {
     downs: { tops: wildTop, seats: wildSeat },
     cornfield: { tops: wildTop, seats: wildSeat },
     backyards: { tops: wildTop, seats: wildSeat },
+    courtyard: { tops: wildTop, seats: wildSeat },
     desert: { tops: { ...wildTop, sunglasses: 1, hat: 1 }, seats: { ...wildSeat, sunglasses: 1, hat: 1.5 } },
     forest: { tops: wildTop, seats: wildSeat },
     sea: {

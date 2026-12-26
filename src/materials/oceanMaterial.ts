@@ -58,7 +58,7 @@ const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
 };
 
 /** The sky one way from the sea, plainly: its haze low down, its zenith overhead, its cloud over both, and its sun. */
-const skyIn = (
+export const skyIn = (
     shared: SharedUniforms,
     direction: Node<'vec3'>,
     gloss: Node<'float'>,

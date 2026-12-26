@@ -73,6 +73,7 @@ export const uneaseConfig = {
         downs: 0.15,
         cornfield: 0.6,
         backyards: 0.35,
+        courtyard: 0.6,
         desert: 0.2,
         poolrooms: 0.45,
         forest: 1.1,

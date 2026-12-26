@@ -1,3 +1,4 @@
+import { frontOn } from '../../design/fronts';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
@@ -6,16 +7,19 @@ import type { CornerPlan } from '../perimeter';
 import { edgeWallHeight, isSeafrontEdge } from '../walls';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
+import { courtFacade } from './courtFacades';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
 import { farmFacade } from './farmFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
+import { cabinFacade, lodgeFacade } from './lodgeFacades';
 import { plantFacade } from './plantFacades';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
+import { templeFacade } from './templeFacades';
 
 const facadeBuilders = {
     souk: soukFacade,
@@ -24,10 +28,14 @@ const facadeBuilders = {
     backs: backsFacade,
     slab: slabFacade,
     estate: estateFacade,
+    court: courtFacade,
     plant: plantFacade,
     suburb: suburbFacade,
     farm: farmFacade,
     garden: gardenFacade,
+    lodge: lodgeFacade,
+    cabin: cabinFacade,
+    temple: templeFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -95,6 +103,7 @@ export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBui
                 [bays[index], bays[index + 1]],
                 Math.max(faces[index], faces[index + 1]),
             );
+        builder.drawOver?.(site);
     });
 };
 
@@ -114,9 +123,7 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         addGlasshouseFront(context, side, edgeWallHeight(context, side));
         return;
     }
-    // Whatever a fair's own sides are, a hall standing in it shows the fair's front.
-    const own = context.info.zone.form?.facade;
-    const style = own === 'estate' && beyond === 'fairHall' ? 'fair' : own;
+    const style = frontOn(context.info.record.zone, beyond)?.style ?? context.info.zone.form?.facade;
     if (!style) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);

@@ -26,6 +26,7 @@ directory holds the pieces it is made from.
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
+| `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
@@ -158,6 +159,21 @@ would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-
 The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
 the floor's mirror reaches no farther than the next room or two.
+
+## Only what the eye can see
+
+The view draws only the chunks some sight from the eye reaches (`world/sightLines.ts`), which is less than half of those
+built around a room indoors. The sight runs through the openings between rooms and over everything in the open air. It
+goes by what each chunk says of its walls (`chunkWalls.ts`):
+
+- **A wall is taken for solid** but for its opening. An archetype that leaves one out, or stands something with holes in
+  its place, says so with `builtOver`, `cragged` or `hollowThrough`, or whatever lies past it vanishes.
+- **A roof is taken for hidden** by the outdoor walls before it, which rise past it, unless the eye stands higher than they
+  do. A room with a hole in its ceiling looks out over its walls, and its own roof always shows.
+- **Nothing reaches into the next chunk** from behind a wall, since it goes when its own chunk does.
+
+The sun's shadows, the mirrors and the sheens still draw everything. To check a new kind of wall, draw the same frozen
+frame through `ChunkStreamer.drawInSight` and without it, from many places: not a pixel may differ.
 
 ## Architecture beyond the box
 
@@ -327,6 +343,20 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
+
+- `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
+  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table.
+
+- `lodge`, `cabin` and `temple`: buildings that stand in a wild place (`design/fronts.ts`), as high as that table says. No
+  crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same
+  building, or ends in a hip or a gable where it stops (`FacadeSite.endOf`):
+  - a great hotel in the snow, stone under a steep roof with dormers, and a bath house of logs (`lodgeFacades.ts`);
+  - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from.
+
+A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
+never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs
+running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture
+store's. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on

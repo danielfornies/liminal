@@ -42,8 +42,8 @@ evenly in both ears (`heard` in `bedVoices`):
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and something groaning a long way down.
-In a lock at the bottom of the sea the bolts go home, a pump labours, and the water pours in or runs out, until the drain sucks
-at the last of it (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed
+In a lock at the bottom of the sea a buzzer sounds and the bolts go home, a pump labours, and the water pours in or runs out,
+until the drain sucks at the last of it and the pipes blow steam (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed
 until they are as big as an iron drum. The bath's gurgle starts `gurglesUnder` metres from the bottom and lasts as long as the
 water does, so change it if the draining changes (`LockBasin.ts`).
 In the deep, iron settles somewhere and something clicks, faster and faster, and stops (`deepVoices.ts`). At the lip down
@@ -103,7 +103,7 @@ dragging (`dragging.ts`).
   through a machine once it is close. Everything in it is a recording slowed until it is nobody's (`voices` in `beastVoice.ts`):
   - far off it screeches, iron on iron, every so often, with the halls round it (`screams.every`);
   - it cries out at each turn of its hunt (`cries`): its motor turning over and failing as it gets up, a roar once it stands,
-    another as it is thrown forward, iron falling as it breaks down;
+    another as it is thrown forward, a clang as it misses a stair, iron falling as it breaks down;
   - one foot stamps on plate and the other drags iron after it (`feetFallen` in `rendering/machineGait.ts`). Of several, only
     the first is heard to run, and all of them to walk.
 
@@ -226,7 +226,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 132 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 134 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

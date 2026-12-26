@@ -20,10 +20,11 @@ import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { spareCores, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone } from '../types/chunk';
-import type { Vec2 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
+import { chunksInSight } from './sightLines';
 import type { WorldLayout } from './WorldLayout';
 
 export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
@@ -119,6 +120,18 @@ export class ChunkStreamer {
             if (seen && !group.visible) this.builds++;
             group.visible = seen;
         }
+    }
+
+    /**
+     * Calls `draw` with the chunks no sight from `eye` reaches left out of the scene, for as long as it takes. Nothing
+     * drawn from anywhere else, such as the sun's shadows or a looking-glass, may be drawn meanwhile.
+     */
+    drawInSight(eye: Vec3, draw: () => void): void {
+        const seen = chunksInSight({ eye, wallsOf: (key) => this.loaded.get(key)?.walls });
+        const left = [...this.loaded].flatMap(([key, { group }]) => (group.visible && !seen.has(key) ? [group] : []));
+        for (const group of left) group.visible = false;
+        draw();
+        for (const group of left) group.visible = true;
     }
 
     get chunks(): IterableIterator<LoadedChunk> {

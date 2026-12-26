@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addTubeLight } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addCeilingPipe } from '../../construction/props/basementProps';
-import { addSeaLock, lockSize } from '../../construction/props/lockProps';
+import { addGuideLights, addSeaLock, lockSize } from '../../construction/props/lockProps';
 import {
     addFuseCabinet,
     addPumpUnit,
@@ -63,6 +63,17 @@ const seaHatch: Archetype = {
             context,
             { position, turns, elevation: context.groundHeight(position) + 0.03 },
             'sea',
+            context.info.letsInto,
+        );
+        // Up the slope from its door, as far as the room goes.
+        const ahead = (metres: number, across: number): Vec2 => [
+            position[0] + x * metres + z * across,
+            position[1] + z * metres - x * across,
+        ];
+        const side = random.pick([-1, 1]);
+        addGuideLights(
+            context,
+            [3.4, 5.7, 8, 10.2].map((metres) => ahead(metres, side * (1.05 + random.range(-0.12, 0.12)))),
             context.info.letsInto,
         );
         context.addSight(position, 2.4, 'wondrous');

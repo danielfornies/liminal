@@ -29,7 +29,8 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { seaLockConfig } from '../design/seaLock';
+import { seaLockConfig, seaLockWarning } from '../design/seaLock';
+import type { LockSignSettings } from './lockSignsMaterial';
 import { lampsInSea, sampleLightField } from './nodes/air';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
 import type { SharedUniforms } from './sharedUniforms';
@@ -54,6 +55,28 @@ const lamps = [
     [0, 2.38, -1.25],
 ] as const;
 
+/** A world direction in the chamber's frame, which is only ever turned by quarters, so its own matrix turns it back. */
+export const intoChamber = (direction: Node<'vec3'>): Node<'vec3'> =>
+    vec3(
+        dot(direction, transformDirection(vec3(1, 0, 0), modelWorldMatrix)),
+        direction.y,
+        dot(direction, transformDirection(vec3(0, 0, 1), modelWorldMatrix)),
+    );
+
+/** The light of the lamps, and of the one that turns while the lock works. */
+const [lampLight, warningLight] = [vec3(0.8, 0.93, 1), vec3(1, 0.36, 0.05)];
+
+/** How much of the warning lamp is seen from `at` in the chamber's frame, as its beams go round. */
+const warnedAt = ({ alarm, beam }: Pick<LockSignSettings, 'alarm' | 'beam'>, at: Node<'vec3'>): Node<'float'> => {
+    const [x, , z] = seaLockWarning.at;
+    const away = at.xz.sub(vec2(x, z));
+    return alarm.mul(
+        pow(abs(dot(away.div(max(length(away), 0.05)), beam)), 8)
+            .mul(0.9)
+            .add(0.1),
+    );
+};
+
 /** The size of the chamber's floor, and of a texel of the water on it. */
 const [across, along] = [seaLockConfig.half[0] * 2, seaLockConfig.half[1] * 2];
 
@@ -70,21 +93,32 @@ const carriedPattern = (shared: SharedUniforms, at: Node<'vec2'>, flow: Node<'ve
     return mix(one.read, other.read, abs(one.gone.mul(2).sub(1)));
 };
 
-/** The chamber a look from the water one way (`direction`) meets at `at`, both in its frame: dim plates, and the lamps. */
-const chamberIn = (at: Node<'vec3'>, direction: Node<'vec3'>, lit: Node<'vec3'>): Node<'vec3'> => {
+/** The chamber a look one way (`direction`) from `at` meets, both in its frame: dim plates, and the lamps. */
+export const chamberIn = (
+    signs: Pick<LockSignSettings, 'alarm' | 'beam'>,
+    at: Node<'vec3'>,
+    direction: Node<'vec3'>,
+    lit: Node<'vec3'>,
+): Node<'vec3'> => {
     const seen = lit
         .mul(vec3(0.16, 0.2, 0.17))
         .mul(max(direction.y, 0).mul(0.7).add(0.5))
         .toVar();
     for (const lamp of lamps) {
         const towards = max(dot(direction, normalize(vec3(...lamp).sub(at))), 0).toVar();
-        seen.addAssign(vec3(1, 0.68, 0.34).mul(pow(towards, 900).mul(9).add(pow(towards, 60).mul(0.35))));
+        seen.addAssign(lampLight.mul(pow(towards, 900).mul(7).add(pow(towards, 60).mul(0.22))));
     }
+    const warning = max(dot(direction, normalize(vec3(...seaLockWarning.at).sub(at))), 0).toVar();
+    seen.addAssign(warningLight.mul(warnedAt(signs, at)).mul(pow(warning, 500).mul(14).add(pow(warning, 30).mul(0.7))));
     return seen;
 };
 
 /** What falls from the lamps on foam at `at`, facing `normal`, both in the chamber's frame. */
-const lampsOn = (at: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> => {
+const lampsOn = (
+    signs: Pick<LockSignSettings, 'alarm' | 'beam'>,
+    at: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'vec3'> => {
     const light = vec3(0).toVar();
     for (const lamp of lamps) {
         const ray = vec3(...lamp)
@@ -94,8 +128,9 @@ const lampsOn = (at: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> => {
         const falls = max(dot(normal, ray.div(away)), 0)
             .mul(0.8)
             .add(0.2);
-        light.addAssign(vec3(1, 0.72, 0.4).mul(falls.div(away.mul(away).add(0.6)).mul(0.62)));
+        light.addAssign(lampLight.mul(falls.div(away.mul(away).add(0.6)).mul(0.4)));
     }
+    light.addAssign(warningLight.mul(warnedAt(signs, at)).mul(0.5));
     return light;
 };
 
@@ -103,7 +138,11 @@ const lampsOn = (at: Node<'vec3'>, normal: Node<'vec3'>): Node<'vec3'> => {
  * The water in a lock: its surface as the chamber's own simulation has it (`world/LockBasin.ts`), whose depth, flow and
  * foam `water` holds, texel by texel. The lamps lie broken in it, foam turns on it, and it goes under to a dull mirror.
  */
-export const createLockWaterMaterial = (shared: SharedUniforms, water: DataTexture): MeshBasicNodeMaterial => {
+export const createLockWaterMaterial = (
+    shared: SharedUniforms,
+    water: DataTexture,
+    signs: Pick<LockSignSettings, 'alarm' | 'beam'>,
+): MeshBasicNodeMaterial => {
     const material = new MeshBasicNodeMaterial({
         name: 'lockWater',
         transparent: true,
@@ -152,13 +191,6 @@ export const createLockWaterMaterial = (shared: SharedUniforms, water: DataTextu
         )
             .mul(smoothstep(0.02, 0.2, thick))
             .toVar();
-        // The chamber's frame is only ever turned by quarters, so a look is turned back into it by its own matrix.
-        const inFrame = (direction: Node<'vec3'>) =>
-            vec3(
-                dot(direction, transformDirection(vec3(1, 0, 0), modelWorldMatrix)),
-                direction.y,
-                dot(direction, transformDirection(vec3(0, 0, 1), modelWorldMatrix)),
-            );
         const from = vec3(at.x, read.x, at.y);
         const seen = vec4(0).toVar();
         If(isEyeUnderSea(shared), () => {
@@ -170,7 +202,7 @@ export const createLockWaterMaterial = (shared: SharedUniforms, water: DataTextu
             const lampsAt = lampsInSea(shared);
             const deep = seaWithoutEnd(shared, vec3(look.x, look.y.negate(), look.z), lampsAt).add(field.mul(0.02));
             const bent = normalize(vec3(look.x.mul(1.33), look.y, look.z.mul(1.33)).add(normal.mul(vec3(0.6, 0, 0.6))));
-            const over = chamberIn(from, inFrame(bent), field);
+            const over = chamberIn(signs, from, intoChamber(bent), field);
             const under = mix(deep, over, window).mul(foam.mul(0.55).oneMinus()).add(field.mul(foam).mul(0.05));
             seen.assign(vec4(throughSea(shared, under, positionWorld, lampsAt), 0.96));
         }).Else(() => {
@@ -181,12 +213,12 @@ export const createLockWaterMaterial = (shared: SharedUniforms, water: DataTextu
                 .add(0.025)
                 .toVar();
             const bounce = reflect(look, normal).toVar();
-            const room = chamberIn(from, inFrame(normalize(vec3(bounce.x, abs(bounce.y), bounce.z))), field);
+            const room = chamberIn(signs, from, intoChamber(normalize(vec3(bounce.x, abs(bounce.y), bounce.z))), field);
             const path = read.x.div(max(look.y.negate().mul(0.7).add(0.35), 0.35));
             const shown = exp(path.mul(-lockWaterLook.clears)).toVar();
             const body = field.mul(vec3(...lockWaterLook.tint)).mul(shown.oneMinus());
             const covered = mix(mirrored.add(shown.oneMinus().mul(mirrored.oneMinus())), 1, foam.mul(0.86)).toVar();
-            const froth = lampsOn(from, own)
+            const froth = lampsOn(signs, from, own)
                 .add(field.mul(0.09))
                 .mul(vec3(0.62, 0.72, 0.67))
                 .mul(fine.x.mul(0.55).add(0.5));

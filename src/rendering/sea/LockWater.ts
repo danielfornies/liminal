@@ -13,6 +13,7 @@ import {
     Vector3,
 } from 'three';
 import { seaLockConfig } from '../../design/seaLock';
+import type { LockSignSettings } from '../../materials/lockSignsMaterial';
 import { createLockJetMaterial, createLockWaterMaterial, type JetSettings } from '../../materials/lockWaterMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { LockPlace } from '../../types/chunk';
@@ -56,6 +57,7 @@ export class LockWater {
         shared: SharedUniforms,
         basin: Pick<LockBasin, 'columns' | 'rows'>,
         layer: number,
+        signs: LockSignSettings,
         private readonly splash: (at: Vec2, level: number) => void,
     ) {
         const { columns, rows } = basin;
@@ -66,7 +68,7 @@ export class LockWater {
         this.texture.magFilter = LinearFilter;
         this.texture.needsUpdate = true;
         const plane = new PlaneGeometry(wide * 2, deep * 2, columns, rows).rotateX(-Math.PI / 2);
-        this.surface = new Mesh(plane, createLockWaterMaterial(shared, this.texture));
+        this.surface = new Mesh(plane, createLockWaterMaterial(shared, this.texture, signs));
         const { material, settings } = createLockJetMaterial(shared);
         this.jet = settings;
         this.falls = seaLockConfig.inlets.map((inlet) => new Mesh(jetGeometry(inlet), material));

@@ -1,22 +1,52 @@
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
-import { type JourneyEdition, laysFactories, laysFairHalls } from './journey';
+import { patchBesidePlazas } from './blockPlan';
+import { buildingAt } from './cityGrid';
+import {
+    type JourneyEdition,
+    laysCourts,
+    laysFactories,
+    laysFairHalls,
+    laysMixedDistricts,
+    laysOutposts,
+} from './journey';
+import type { EdgeOdds } from './worldConfig';
+
+/** How the blocks of one place are laid out within another. */
+type BlockPlan =
+    | {
+          /**
+           * Scattered: the district is cut into precincts, and most hold one block of two rooms or four, with a row and a
+           * column of the place round it always left between that block and the next.
+           */
+          kind: 'scattered';
+          /** Chunks along a precinct, and the share of precincts that hold a block. */
+          precinct: number;
+          share: number;
+          /** The odds of each shape of block. */
+          shapes: { square: number; wide: number; deep: number };
+          /** The names its random streams go by. */
+          streams: { row: string; block: string; shape: string };
+      }
+    /** The blocks of the street grid, a street on all four sides of each, `share` of them built (`cityGrid.ts`). */
+    | { kind: 'behindStreets'; share: number }
+    /** Patches of the neon rain two chunks square, never on a plaza (`blockPlan.ts`). */
+    | { kind: 'besidePlazas'; share: number };
 
 /**
- * Places that stand in blocks within another place, so that a walk goes in under a roof and out again several times.
- * A district is cut into precincts, and most hold one block of two rooms or four, with a row and a column of the
- * place round it always left between that block and the next.
+ * Places that stand in blocks within another place, so that a walk goes in under a roof and out again several times,
+ * and the two are one place to whoever walks them.
  */
 export type Precincts = {
     /** What a block may hold in each place, and the odds of each. */
     blocks: Partial<Record<ZoneId, Partial<Record<ZoneId, number>>>>;
-    /** Chunks along a precinct, and the share of precincts that hold a block. */
-    precinct: number;
-    share: number;
-    /** The odds of each shape of block. */
-    shapes: { square: number; wide: number; deep: number };
-    /** The names its random streams go by. */
-    streams: { row: string; block: string; shape: string; kind: string };
+    plan: BlockPlan;
+    /** The name of the random stream that says what a block holds. */
+    stream: string;
+    /** The ways between a block and what stands round it, where they are not those the two places have anywhere. */
+    ways?: EdgeOdds;
+    /** Whether a block stands at the level of whatever is round it, rather than on the land. */
+    onItsHost?: true;
     /** Whether worlds planned by an edition have them. */
     laidBy: (edition: JourneyEdition) => boolean;
 };
@@ -29,47 +59,215 @@ export const precincts = {
             fair: { fairHall: 1 },
             nightFair: { fairHall: 1 },
         },
-        precinct: 3,
-        share: 0.65,
-        shapes: { square: 1, wide: 2, deep: 2 },
-        streams: { row: 'fairRow', block: 'fairHall', shape: 'fairShape', kind: 'fairKind' },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.65,
+            shapes: { square: 1, wide: 2, deep: 2 },
+            streams: { row: 'fairRow', block: 'fairHall', shape: 'fairShape' },
+        },
+        stream: 'fairKind',
         laidBy: laysFairHalls,
     },
     /** Glasshouses standing in the Japanese gardens, a way in on every side. */
     gardens: {
         blocks: { japaneseGarden: { winterGarden: 1 } },
-        precinct: 3,
-        share: 0.5,
-        shapes: { square: 1, wide: 1, deep: 1 },
-        streams: { row: 'gardenRow', block: 'gardenHouse', shape: 'gardenShape', kind: 'gardenKind' },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.5,
+            shapes: { square: 1, wide: 1, deep: 1 },
+            streams: { row: 'gardenRow', block: 'gardenHouse', shape: 'gardenShape' },
+        },
+        stream: 'gardenKind',
         laidBy: () => true,
     },
     /** Factories standing in the burning yards, and yards open to the smoke in the middle of the works. */
     factories: {
         blocks: { gasworks: { works: 1 }, works: { gasworks: 1 } },
-        precinct: 3,
-        share: 0.92,
-        shapes: { square: 3, wide: 1, deep: 1 },
-        streams: { row: 'plantRow', block: 'plantBlock', shape: 'plantShape', kind: 'plantKind' },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.92,
+            shapes: { square: 3, wide: 1, deep: 1 },
+            streams: { row: 'plantRow', block: 'plantBlock', shape: 'plantShape' },
+        },
+        stream: 'plantKind',
         laidBy: laysFactories,
+    },
+    /** What stands behind the night streets: a building to a block, gone into from one street and out of on the next. */
+    city: {
+        blocks: { street: { parking: 1.4, arcade: 1, furnitureStore: 0.9, club: 0.8, hotel: 0.6 } },
+        plan: { kind: 'behindStreets', share: 0.8 },
+        stream: 'buildingKind',
+        ways: { door: 0.55, wide: 0.27, wall: 0.18 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** The backs of clubs, arcades and car parks, among the alleys. */
+    alleys: {
+        blocks: { alley: { parking: 1, arcade: 1, club: 1.2 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.6,
+            shapes: { square: 1, wide: 2, deep: 2 },
+            streams: { row: 'alleyRow', block: 'alleyBlock', shape: 'alleyShape' },
+        },
+        stream: 'alleyKind',
+        ways: { door: 0.65, wide: 0.15, wall: 0.2 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** The inside of the blocks in the neon rain: car parks, arcades, clubs, and halls as big as the block. */
+    rain: {
+        blocks: { megablock: { megastructure: 2, parking: 0.8, club: 0.8, arcade: 0.8 } },
+        plan: { kind: 'besidePlazas', share: 0.4 },
+        stream: 'rainKind',
+        ways: { door: 0.3, wide: 0.55, wall: 0.15 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** Courts of the megastructure open to the rain, with streets of their own at the bottom. */
+    courts: {
+        blocks: { megastructure: { megablock: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.5,
+            shapes: { square: 2, wide: 1, deep: 1 },
+            streams: { row: 'courtRow', block: 'courtBlock', shape: 'courtShape' },
+        },
+        stream: 'courtKind',
+        ways: { door: 0.2, wide: 0.65, wall: 0.15 },
+        onItsHost: true,
+        laidBy: laysMixedDistricts,
+    },
+    /** A cloister, or a graveyard, in the middle of the great church; before there were cloisters, see `churchyards`. */
+    cloisters: {
+        blocks: { cathedral: { courtyard: 1.4, cemetery: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.7,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'cloisterRow', block: 'cloisterBlock', shape: 'cloisterShape' },
+        },
+        stream: 'cloisterKind',
+        ways: { door: 0.5, wide: 0.36, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysCourts,
+    },
+    /** Courts open to the sky in the middle of the great buildings, their own windows on all four sides. */
+    innerCourts: {
+        blocks: {
+            school: { courtyard: 1 },
+            hotel: { courtyard: 1 },
+            palace: { courtyard: 1 },
+            gallery: { courtyard: 1 },
+            office: { courtyard: 1 },
+        },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.62,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'innerRow', block: 'innerBlock', shape: 'innerShape' },
+        },
+        stream: 'innerKind',
+        ways: { door: 0.5, wide: 0.36, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysCourts,
+    },
+    /** A spring open to the sky in the middle of the baths. */
+    springs: {
+        blocks: { spa: { courtyard: 1 }, nightPools: { courtyard: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.6,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'springRow', block: 'springBlock', shape: 'springShape' },
+        },
+        stream: 'springKind',
+        ways: { door: 0.4, wide: 0.46, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysOutposts,
+    },
+    /** Churches standing in their graveyards, and graveyards in the middle of the great church. */
+    churchyards: {
+        blocks: { cemetery: { cathedral: 1 }, cathedral: { cemetery: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.55,
+            shapes: { square: 1, wide: 1, deep: 1 },
+            streams: { row: 'churchRow', block: 'churchBlock', shape: 'churchShape' },
+        },
+        stream: 'churchKind',
+        laidBy: laysMixedDistricts,
+    },
+    /** Caves through the walls of the canyons, in at one and out at the next. */
+    hollows: {
+        blocks: { canyon: { cave: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.6,
+            shapes: { square: 1, wide: 2, deep: 2 },
+            streams: { row: 'hollowRow', block: 'hollowBlock', shape: 'hollowShape' },
+        },
+        stream: 'hollowKind',
+        laidBy: laysMixedDistricts,
+    },
+    /** Great buildings by themselves in the wild: a hotel snowed in, a bath house, and halls of stone among the dunes. */
+    outposts: {
+        blocks: { winter: { hotel: 1, sauna: 0.7 }, desert: { amberHalls: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.6,
+            shapes: { square: 2, wide: 1, deep: 1 },
+            streams: { row: 'outpostRow', block: 'outpostBlock', shape: 'outpostShape' },
+        },
+        stream: 'outpostKind',
+        ways: { door: 0.62, wide: 0.1, wall: 0.28 },
+        laidBy: laysOutposts,
+    },
+    /** A bath house out in the snow, its stoves lit; since there are hotels out there too, see `outposts`. */
+    bathHouses: {
+        blocks: { winter: { sauna: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.35,
+            shapes: { square: 0, wide: 1, deep: 1 },
+            streams: { row: 'bathRow', block: 'bathBlock', shape: 'bathShape' },
+        },
+        stream: 'bathKind',
+        laidBy: laysMixedDistricts,
     },
 } as const satisfies Record<string, Precincts>;
 
+const everyPrecinct = Object.values<Precincts>(precincts);
+
 /** The precincts places of `zone` are cut into, in worlds planned by `edition`, if any. */
 export const precinctsOf = (zone: ZoneId, edition: JourneyEdition): Precincts | undefined =>
-    Object.values<Precincts>(precincts).find(({ blocks, laidBy }) => blocks[zone] && laidBy(edition));
+    everyPrecinct.find(({ blocks, laidBy }) => blocks[zone] && laidBy(edition));
 
-/** The precincts a block of `zone` may stand in, in worlds planned by `edition`, if any. */
-export const precinctsHolding = (zone: ZoneId, edition: JourneyEdition): Precincts | undefined =>
-    Object.values<Precincts>(precincts).find(
-        ({ blocks, laidBy }) => laidBy(edition) && Object.values(blocks).some((odds) => odds[zone]),
-    );
+/** The precincts a block of `zone` may stand in, in worlds planned by `edition`. */
+export const precinctsHolding = (zone: ZoneId, edition: JourneyEdition): Precincts[] =>
+    everyPrecinct.filter(({ blocks, laidBy }) => laidBy(edition) && Object.values(blocks).some((odds) => odds[zone]));
 
-/** The block a chunk lies in: the first chunk of it, or undefined where its precinct leaves the chunk open. */
-export const blockAt = (
+/** The ways between a place and the blocks standing in it, where the two of them have ways of their own. */
+export const waysBetween = (a: ZoneId, b: ZoneId, edition: JourneyEdition): EdgeOdds | undefined =>
+    everyPrecinct.find(({ blocks, laidBy }) => laidBy(edition) && (blocks[a]?.[b] || blocks[b]?.[a]))?.ways;
+
+/** The scattered block a chunk lies in: the first chunk of it, or undefined where its precinct leaves the chunk open. */
+const scatteredAt = (
     seed: number,
     { x, z }: ChunkCoordinates,
-    { precinct, share, shapes, streams }: Precincts,
+    { precinct, share, shapes, streams }: Extract<BlockPlan, { kind: 'scattered' }>,
 ): ChunkCoordinates | undefined => {
     const row = Math.floor(z / precinct);
     // Each row of precincts is slid along by its own amount, so the blocks never line up in a grid.
@@ -86,13 +284,25 @@ export const blockAt = (
     return across && along ? { x: column * precinct - shift, z: row * precinct } : undefined;
 };
 
+/** The block a chunk lies in, by a chunk of it that all its rooms agree on, or undefined where none stands there. */
+export const blockAt = (
+    seed: number,
+    chunk: ChunkCoordinates,
+    { plan }: Pick<Precincts, 'plan'>,
+): ChunkCoordinates | undefined => {
+    if (plan.kind === 'scattered') return scatteredAt(seed, chunk, plan);
+    if (plan.kind === 'behindStreets') return buildingAt(seed, chunk, plan.share);
+
+    return patchBesidePlazas(seed, chunk, plan.share);
+};
+
 /** What the block beginning at `block` holds, in a district of `zone`, or undefined in any other. */
 export const heldIn = (
     seed: number,
     block: ChunkCoordinates,
     zone: ZoneId,
-    { blocks, streams }: Precincts,
+    { blocks, stream }: Precincts,
 ): ZoneId | undefined => {
     const odds = blocks[zone];
-    return odds && new SeededRandom(hash(seed, streams.kind, block.x, block.z)).weighted(odds);
+    return odds && new SeededRandom(hash(seed, stream, block.x, block.z)).weighted(odds);
 };

@@ -1,3 +1,4 @@
+import { frontOn } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
 import { rectOf } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
@@ -65,7 +66,11 @@ const radiusChoices = (info: ChunkInfo, corner: Corner): number[] | 'none' => {
 
     const { form, enclosure } = info.zone;
     const wanted = form?.cornerRadius ?? 0;
-    if (wanted <= 0) return [];
+    // A building with a front of its own is square to the ground it stands on.
+    const isBuilt = cornerLayout[corner].sides.some((side) =>
+        frontOn(info.record.zone, info.edges[side].neighbor.zone),
+    );
+    if (wanted <= 0 || isBuilt) return [];
 
     const smallest = Math.max(0.3, (enclosure === 'outdoor' ? 0 : (form?.ceilingCove ?? 0)) + 0.15);
     const radii = [1, 0.7, 0.5, 0.35].map((scale) => Math.max(smallest, wanted * scale));

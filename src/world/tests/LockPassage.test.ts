@@ -95,6 +95,8 @@ describe('the way through a lock', () => {
     it('shuts and drains round whoever walks in from the sea, and lets them out on the same step at the dry end', () => {
         const { sea, land, doors, body, passage, phases, run } = lockedIn('sea');
         body.position = [8 + 0.6, 8 - 1.1];
+        run(() => passage.lock.isSealed);
+        expect(doors.openness(nearDoor(sea))).toBe(0);
         run(() => passage.lock.phase === 'open' && passage.place?.end === 'land');
         expect(phases).toEqual([
             'open',

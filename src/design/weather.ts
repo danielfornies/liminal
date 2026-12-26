@@ -386,6 +386,14 @@ export const weatherConfig = {
             storm: 0.4,
             thunderhead: 0.3,
         },
+        courtyard: {
+            clear: 5,
+            overcast: 3,
+            fog: 1,
+            drizzle: 1.5,
+            rain: 1.5,
+            storm: 0.4,
+        },
         // Now and then a cold fog lies over the dunes, as it does where a desert meets the sea.
         desert: {
             clear: 5,
