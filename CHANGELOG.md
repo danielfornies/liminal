@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the fire in hell
+
+This applies to every dream, including the one you are in.
+
+- Hell no longer crackles like a fireplace. It was starting to sound cosy.
+
 ## 26 December 2026, long slopes over the clouds
 
 This applies to every dream, including the one you are in.
