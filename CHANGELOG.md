@@ -11,6 +11,12 @@ This applies to dreams begun from now on. A dream you are already in keeps the c
 - After that there are beaches again, about as far into the dream as the first one used to be. By then you may have been thinking about it for some time.
 - The headlands between the bays are shorter, so from up there you can see where they end.
 
+## 26 December 2026, where the mud begins
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness meet snow, woods or graves, there was a thin line along the foot of the bank, as if it had been set down there afterwards. The line has gone. It is no longer possible to say where the ground stops.
+
 ## 26 December 2026, a cathedral, from outside
 
 This applies to every dream, including the one you are in.
