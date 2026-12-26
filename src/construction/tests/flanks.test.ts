@@ -3,11 +3,12 @@ import { zones } from '../../design/zones';
 import { type Side, sides } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { standsOverLand } from '../borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { drawBack } from '../elements/flanks';
 import { MeshBatcher } from '../MeshBatcher';
 import { drawStandIn } from '../standIn';
-import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
+import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallBottom, edgeWallHeight } from '../walls';
 
 const size = worldConfig.chunkSize;
 
@@ -43,6 +44,15 @@ test('houses beside other land stay light from afar', () => {
         const triangles = mesh.entries().reduce((sum, { positions }) => sum + positions.length / 9, 0);
         expect(triangles).toBeLessThanOrEqual(mostTriangles);
     }
+});
+
+test('a wall over lower land stands on it, and never hangs in the air', () => {
+    const below = wallsBesideLand().filter(
+        ({ owner, side }) => owner.info.edges[side].rise < -1 && standsOverLand(owner, side),
+    );
+    expect(below.length).toBeGreaterThan(0);
+    for (const { owner, side } of below)
+        expect(edgeWallBottom(owner, side)).toBeLessThan(owner.info.edges[side].rise - 1);
 });
 
 test('the windows on the other side of houses face the land beyond, under the top of the wall and clear of any way through', () => {

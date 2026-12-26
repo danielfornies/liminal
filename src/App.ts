@@ -10,7 +10,6 @@ import {
     inGlassLayer,
     mirrorLayer,
     reflectiveLayer,
-    shelterLayer,
     standInLayer,
     weatherLayer,
 } from './construction/buildChunk';
@@ -585,7 +584,7 @@ export class App {
             this.shared,
             weatherLayer,
             preset.particles,
-            shelterLayer,
+            [0, reflectiveLayer],
             this.renderer,
             this.cloudNoise,
         );
