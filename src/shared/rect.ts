@@ -30,14 +30,6 @@ export const rectsOverlap = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && 
 
 export const rectContains = (rect: Rect, [x, z]: Vec2) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1;
 
-/** The corners of a rect, from its north-west one round clockwise from above. */
-export const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
-
 export const rectCenter = (rect: Rect): Vec2 => [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
 
 export const rectSize = (rect: Rect): Vec2 => [rect.x1 - rect.x0, rect.z1 - rect.z0];
@@ -117,3 +109,11 @@ export const mergeRuns = (solidAt: (i: number, j: number) => boolean, count: num
     }
     return rects;
 };
+
+/** The corners of a rect, in order round it. */
+export const rectCorners = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+];

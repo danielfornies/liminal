@@ -1,9 +1,9 @@
 import { Euler, Vector3 } from 'three';
 import { clamp } from '../../../shared/math';
+import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { cross, minus, plus, times, unit } from '../figures';
 import type { DreamerBody } from './poses';
-import { dot, type Part, type Stone, stoneOf } from './stone';
+import { type Part, type Stone, stoneOf } from './stone';
 
 /** Where the statue's stones are set: the points of its trunk, its head and its limbs, however it bends. */
 

@@ -17,7 +17,7 @@ import type { CellRect } from '../../construction/floorPlan/grid';
 import { contactRuns } from '../../construction/floorPlan/rooms';
 import { addFlushLight } from '../../construction/props/grandProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { cornersOf, expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -81,7 +81,7 @@ export const sinkHouseStair = (
         stair,
     });
     addWellStair(context, hole, { ...stair, guard, from: 0, to: -depth, firstWall });
-    addPathGuard(context, cornersOf(hole), 0, {
+    addPathGuard(context, rectCorners(hole), 0, {
         ...guard,
         closed: true,
         gaps: [wellStairEntry(hole, firstWall, width)],

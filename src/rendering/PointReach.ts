@@ -1,57 +1,55 @@
-import { LinearFilter, type PointLight, RedFormat, RenderTarget, UnsignedByteType, Vector4 } from 'three';
+import { LinearFilter, RedFormat, RenderTarget, UnsignedByteType, type Vector4 } from 'three';
 import { Fn, float, If, ivec2, screenCoordinate, vec2, vec4 } from 'three/tsl';
 import { MeshBasicNodeMaterial, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { wallsBetween } from '../materials/nodes/walls';
-import { pointReachCount, type SharedUniforms } from '../materials/sharedUniforms';
+import { lampCount, type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
+import type { Lamp } from './FixtureLights';
 
-/** Texels a side of each light's tile. */
+/** Texels a side of each lamp's tile. */
 export const pointReachTile = 256;
-/** Tiles across the atlas; the rest go down. The surfaces' lookup (`pointReach`) assumes 4 by 2. */
-const tilesAcross = 4;
-
-/** Each point light's tile in the atlas, by the light: see {@link reachIndexOf}. */
-const tileIndices = new WeakMap<PointLight, number>();
-
-/** Which tile of the atlas holds how far `light` reaches past the walls, if it has one. */
-export const reachIndexOf = (light: PointLight): number | undefined => tileIndices.get(light);
+/** Tiles across the atlas; the rest go down. */
+export const pointReachAcross = 4;
 
 /**
- * How much of each point light the walls around it let through, drawn once a frame into a tile per light
- * centred on it and as wide as it reaches, so surfaces read it at a texel instead of marching through the map
- * of walls for every light at every pixel (see `pointReach` in the spots). Lamps never move, and the map of
- * walls only changes as the chunks around are baked, so a texel is as good as a pixel.
+ * Hands the lamps to every surface (`u_lamps`), and how much of each the walls around it let through, drawn once a
+ * frame into a tile per lamp centred on it and as wide as it reaches, so surfaces read it at a texel instead of
+ * marching through the map of walls for every lamp at every pixel (see `pointReach` in the spots). Lamps never move,
+ * and the map of walls only changes as the chunks around are baked, so a texel is as good as a pixel.
  */
 export class PointReach {
-    private readonly target = new RenderTarget(pointReachTile * tilesAcross, pointReachTile * 2, {
-        format: RedFormat,
-        type: UnsignedByteType,
-        minFilter: LinearFilter,
-        magFilter: LinearFilter,
-        depthBuffer: false,
-        generateMipmaps: false,
-    });
+    private readonly target = new RenderTarget(
+        pointReachTile * pointReachAcross,
+        pointReachTile * (lampCount / pointReachAcross),
+        {
+            format: RedFormat,
+            type: UnsignedByteType,
+            minFilter: LinearFilter,
+            magFilter: LinearFilter,
+            depthBuffer: false,
+            generateMipmaps: false,
+        },
+    );
     private readonly material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
     private readonly quad: QuadMesh;
+    private readonly packed: Vector4[];
 
     constructor(
         private readonly renderer: WebGPURenderer,
-        private readonly shared: SharedUniforms,
-        private readonly lights: readonly PointLight[],
+        shared: SharedUniforms,
+        private readonly lamps: readonly Lamp[],
     ) {
-        if (lights.length > pointReachCount) throw new Error(`Only ${pointReachCount} point lights have tiles`);
-        lights.forEach((light, index) => {
-            tileIndices.set(light, index);
-        });
+        if (lamps.length > lampCount) throw new Error(`Surfaces read only ${lampCount} lamps`);
+        this.packed = vectorsOf(shared.u_lamps);
         const shut = Fn(() => {
             // Texels count from the top left, as the surfaces read them back.
             const texel = ivec2(screenCoordinate.xy).toVar();
-            const index = texel.x.div(pointReachTile).add(texel.y.div(pointReachTile).mul(tilesAcross));
-            const tile = shared.u_pointReachTiles.element(index).toVar();
+            const index = texel.x.div(pointReachTile).add(texel.y.div(pointReachTile).mul(pointReachAcross));
+            const lamp = shared.u_lamps.element(index.mul(2)).toVar();
             const local = vec2(texel.mod(pointReachTile)).add(0.5).div(pointReachTile);
-            const to = tile.xy.add(local.sub(0.5).mul(tile.z.mul(2)));
+            const to = lamp.xz.add(local.sub(0.5).mul(lamp.w.mul(2)));
             const shutOut = float(0).toVar();
-            If(tile.w.greaterThan(0), () => {
-                shutOut.assign(wallsBetween(shared, tile.xy, to, 0.4, 24));
+            If(lamp.w.greaterThan(0), () => {
+                shutOut.assign(wallsBetween(shared, lamp.xz, to, 0.4, 24));
             });
             return vec4(shutOut, 0, 0, 1);
         })();
@@ -61,16 +59,12 @@ export class PointReach {
     }
 
     update(): void {
-        const tiles = this.shared.u_pointReachTiles.array;
         let lit = false;
-        this.lights.forEach((light, index) => {
-            const tile = tiles[index];
-            if (!(tile instanceof Vector4)) return;
-
-            if (light.intensity > 0 && light.distance > 0) {
-                tile.set(light.position.x, light.position.z, light.distance, 1);
-                lit = true;
-            } else tile.set(0, 0, 1, 0);
+        this.lamps.forEach(({ position, color, intensity, distance }, index) => {
+            const burns = intensity > 0 && distance > 0;
+            this.packed[index * 2].set(position.x, position.y, position.z, burns ? distance : 0);
+            this.packed[index * 2 + 1].set(color.r * intensity, color.g * intensity, color.b * intensity, 0);
+            lit ||= burns;
         });
         if (!lit) return;
 

@@ -1,10 +1,10 @@
 import type { SampleId } from '../design/sampleLibrary';
 import { clamp } from '../shared/math';
+import { anyBetween } from '../shared/random';
 import type { BasinFlow } from '../world/LockBasin';
 import type { LockPhase } from '../world/SeaLock';
 import { filter, gain, recordedLoop } from './soundBeds';
 import type { Output } from './soundEvents';
-import { between } from './water';
 
 /**
  * A lock at the bottom of the sea at work, heard from inside it: its bolts going home, its pump, the water going down the
@@ -100,7 +100,7 @@ export class LockSound {
         if (flow !== 'draining') this.hasGurgled = false;
         else if (!this.hasGurgled && depth < lockSounds.gurglesUnder) {
             this.hasGurgled = true;
-            this.gurgle = this.play('gurgle', 0, between(-0.15, 0.15));
+            this.gurgle = this.play('gurgle', 0, anyBetween(-0.15, 0.15));
         }
     }
 
@@ -149,7 +149,7 @@ export class LockSound {
 
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = lockSounds.rates[id] * between(0.97, 1.03);
+        source.playbackRate.value = lockSounds.rates[id] * anyBetween(0.97, 1.03);
         const level = gain(context, lockSounds.levels[id]);
         source.connect(level);
         this.output(level, 0.9, pan);

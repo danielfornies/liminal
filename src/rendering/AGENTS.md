@@ -15,8 +15,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
-| `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
-| `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
+| `FixtureLights.ts`, `SpotLights.ts` | Point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
+| `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn once a frame into a tile around the lamp |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
 | `MirrorProbe.ts` | The room the looking-glasses show |
@@ -178,7 +178,7 @@ Two more rules keep bright surfaces from blinding:
 - the light a pool throws up onto its ceiling and walls is its lamps' light spread over the water, seen
   through the water's view factor, so a big pool is no brighter overhead than a small one.
 
-Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights. A lamp keeps
+Floors share one planar reflection, and only the nearest ceiling fixtures get point lights. A lamp keeps
 its point light until another clearly outranks it, and fades as it gains or loses one (`lampHandover` in
 `FixtureLights.ts`, `shared/heldSlots.ts`), so a room never turns lit or dark at a stroke as you walk. The mirror
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
@@ -341,8 +341,9 @@ bed or a desk never casts a room-sized shadow.
 
 Point lights read that map once a texel, not once a pixel. Each frame `PointReach.ts` marches it outward from
 each lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every
-surface looks its light up there. The tiles follow the order the point lights were added to the scene, which
-is the order three.js lights them in, so a new point light must not cast shadows or come before them.
+surface looks its light up there. It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
+shade in one loop. The sun is the scene's only three.js light, and **another added to the scene would be shaded as
+a second sun**.
 
 Furniture casts small shadows of its own under the lamps that light the view (`ContactShadows.ts`): on the
 floor along the foot of a partition, under a chair, beside a bed. Each frame a ray from every pixel walks
@@ -356,9 +357,10 @@ about a metre towards each of the three lamps that light the view most, through 
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
 
 A pixel a lamp does not reach, because it is out, out of its range or behind a wall, skips that lamp's shading altogether
-(`SurfaceLightingModel.direct` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
-**The sun is the first light shaded, and is never skipped this way**: three.js works out there what every later light
-shares, so within an `If` it would leave the lamps unlit wherever the sun does not shine.
+(`SurfaceLightingModel.shineLamps` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
+Where no sun comes in, its shadows are not looked up either. **The sun is still the first light shaded, and never within
+an `If`**: three.js works out there what every later light shares, so the lamps would go unlit wherever the sun does
+not shine.
 
 The dark that follows the player (`design/AGENTS.md` § The dark that follows) is a line across the world,
 `u_followingDark`, with nothing lit behind it. The dead lamps give no point light or spot (`App.suppliedAt`), and

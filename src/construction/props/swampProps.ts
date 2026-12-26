@@ -2,6 +2,7 @@ import type { ScanId } from '../../design/scans';
 import { turnedFigures } from '../../design/turnedAway';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
+import { plus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addLimb, trunkFoot } from '../elements/nature';
@@ -30,17 +31,15 @@ export type TwistedTree = {
 
 const turnedOut = (angle: number, out: number, y: number): Vec3 => [Math.cos(angle) * out, y, Math.sin(angle) * out];
 
-const sum = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-
 /** Twigs like fingers at the end of a bough, bent at every joint and hooked back down. */
 const addClaw = (context: ChunkContext, from: Vec3, heading: number, reach: number, radius: number): void => {
     const { random } = context;
     for (let finger = random.integer(2, 3); finger > 0; finger--) {
         const angle = heading + random.range(-0.9, 0.9);
         const [first, second] = [reach * random.range(0.35, 0.55), reach * random.range(0.7, 1)];
-        const knuckle = sum(from, turnedOut(angle, first, reach * random.range(0.05, 0.4)));
+        const knuckle = plus(from, turnedOut(angle, first, reach * random.range(0.05, 0.4)));
         const hook = angle + random.range(-0.6, 0.6);
-        const tip = sum(from, turnedOut(hook, second, reach * random.range(-0.5, 0.15)));
+        const tip = plus(from, turnedOut(hook, second, reach * random.range(-0.5, 0.15)));
         addLimb(context, 'mireBark', [from, knuckle, tip], { radii: [radius, 0.006], sides: 4, rings: 4, gnarl: 0.05 });
     }
 };
@@ -96,13 +95,13 @@ export const addTwistedTree = (context: ChunkContext, placement: PropPlacement, 
             const steps = 10;
             for (let step = 0; step <= steps; step++) {
                 const t = (step / steps) * parts;
-                points.push(sum(middle(t), turnedOut(start + spin * t, girth * (0.72 - 0.34 * t), 0)));
+                points.push(plus(middle(t), turnedOut(start + spin * t, girth * (0.72 - 0.34 * t), 0)));
             }
             const heading = start + spin * parts + random.range(-0.4, 0.4);
             const reach = height * random.range(0.2, 0.36);
             const from = points[points.length - 1];
-            const elbow = sum(from, turnedOut(heading, reach * 0.5, reach * random.range(0.15, 0.55)));
-            const wrist = sum(
+            const elbow = plus(from, turnedOut(heading, reach * 0.5, reach * random.range(0.15, 0.55)));
+            const wrist = plus(
                 elbow,
                 turnedOut(heading + random.range(-0.9, 0.9), reach * 0.55, reach * random.range(-0.15, 0.6)),
             );

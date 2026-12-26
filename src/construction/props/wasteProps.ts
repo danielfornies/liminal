@@ -1,11 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { turnRound } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addPuddle } from '../elements/puddles';
 import { drawBlock } from './cubistFigures';
 import { drawJunk } from './junkProps';
-
-const turnRound = Math.PI * 2;
 
 /** The kinds of waste a yard is given over to, one to a yard: what one works threw out, and went on throwing out. */
 export const yardWastes = ['slag', 'drums', 'plates'] as const;

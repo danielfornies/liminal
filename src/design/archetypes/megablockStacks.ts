@@ -3,6 +3,7 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { addSlab } from '../../construction/elements/organic';
 import { addFlight, flightLength } from '../../construction/elements/stairs';
 import { addWindowRows } from '../../construction/props/sprawlProps';
+import { headingTo, outsideOf } from '../../shared/geometry';
 import { rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
@@ -29,7 +30,7 @@ import {
     wallElevations,
     wetStreet,
 } from './megablockKit';
-import { outsideOf, railing } from './megastructureParts';
+import { railing } from './megastructureParts';
 import { type AxisFrame, axisFrame, axisFrameTowards, mouthAcross, preferredAxis, quarterTurns } from './recipes';
 
 /** From one walkway to the next, and the length of a flight between them. */
@@ -40,9 +41,6 @@ const flightWidth = 1.4;
 /** How far a bank stands back from an end wall whose doorway opens beside it, and how high its passages are. */
 const setback = 2.8;
 const passageHeight = 3.7;
-
-/** The way a flight takes on the floor, from `from` towards `to`, in radians. */
-const headingFrom = (from: Vec2, to: Vec2): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
 
 /** The gap a bank of blocks leaves for the way through the edge behind it, if there is one. */
 const passageOf = (context: ChunkContext, side: Side): Vec2[] => {
@@ -200,7 +198,7 @@ const stackWalkways = (context: ChunkContext, frame: AxisFrame, banks: [Bank, Ba
         const [start, end] = [frame.point(from, middle), frame.point(to, middle)];
         addFlight(context, {
             start,
-            heading: headingFrom(start, end),
+            heading: headingTo(start, end),
             width: flightWidth,
             from: floor,
             to: floor + storey,
@@ -323,7 +321,7 @@ const knotOf = (context: ChunkContext, fronts: readonly Rect[]): Knot => {
         climb: (start, end, [from, to], width) =>
             addFlight(context, {
                 start: turn(start),
-                heading: headingFrom(turn(start), turn(end)),
+                heading: headingTo(turn(start), turn(end)),
                 width,
                 from,
                 to,

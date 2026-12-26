@@ -31,7 +31,7 @@ import {
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
-import { cornersOf, expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectCorners } from '../../shared/rect';
 import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -349,7 +349,7 @@ const riseHouse = (context: ChunkContext, hole: Rect): void => {
     const brick = context.info.zone.materials.wallUpper === 'brickRed' ? 'brickRed' : 'yellowBrick';
     const top = ceilingHeight + court.storeys * court.storey;
     const lit = new Set(Array.from({ length: 6 }, () => random.integer(0, court.storeys * 8 - 1)));
-    const rim = cornersOf(hole);
+    const rim = rectCorners(hole);
     context.ceilingHoles.push(hole);
     context.outOfReach(() => {
         for (let wall = 0; wall < 4; wall++)
@@ -396,7 +396,7 @@ const lightCourt: Archetype = {
         }
         mesh.level('cobbleAlley', hole, 0.012);
         context.placement.reserve(expandRect(hole, 0.2));
-        const rim = cornersOf(hole);
+        const rim = rectCorners(hole);
         const opening = (at: number): WallOpening => ({ start: at - 1.25, end: at + 1.25, height: 2.6 });
         const brick = { lower: 'whitewash', upper: 'whitewash', wainscotHeight: 0 } as const;
         for (let wall = 0; wall < 4; wall++)

@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
+import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -64,13 +65,6 @@ const chase = (
     });
     if (candela) context.addLight(light, { color: glowColorOf(colours[1]), candela, behavior: { kind: 'steady' } });
 };
-
-/** A point on a circle of `radius` round the origin at `angle`, at `y`. */
-const onCircle = (angle: number, radius: number, y: number): Vec3 => [
-    Math.cos(angle) * radius,
-    y,
-    Math.sin(angle) * radius,
-];
 
 /** A closed loop of straight tubes through `points`. */
 const tubeLoop = (mesh: MeshBatcher, material: MaterialKey, points: readonly Vec3[], radius: number): void => {

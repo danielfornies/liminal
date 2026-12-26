@@ -10,7 +10,7 @@ import {
 } from '../../construction/props/graveProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { askew, footprintOf, forwardOf, randomTurns, type Trail, turnsToward } from './recipes';
+import { askew, besideTrail, footprintOf, forwardOf, randomTurns, type Trail, turnsToward } from './recipes';
 
 /** The shapes headstones were cut in over the years, each age's own odds: weathered round tops, then Gothic and crosses. */
 export const stoneEras = {
@@ -20,15 +20,6 @@ export const stoneEras = {
 } as const satisfies Record<string, Partial<Record<StoneShape, number>>>;
 
 export type StoneEra = keyof typeof stoneEras;
-
-/** A point `offset` metres to one side of a trail at `index`, off its line. */
-export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
-    const [a, b] = [trail.points[index], trail.points[Math.min(index + 1, trail.points.length - 1)]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (length < 1e-6) return undefined;
-
-    return [a[0] - ((b[1] - a[1]) / length) * offset, a[1] + ((b[0] - a[0]) / length) * offset];
-};
 
 /** Yews standing about the room, clipped into cones and rounds along its edge or grown old and shaggy. */
 export const plantYews = (

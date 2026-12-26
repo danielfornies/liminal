@@ -12,7 +12,7 @@ import {
     addPew,
     addRuinedAltar,
 } from '../../construction/props/graveProps';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
@@ -407,23 +407,11 @@ const familyVault: Archetype = {
         addShaft(context, pit, { depth, wall: 'abbeyStone', floor: 'catacombFloor' });
         const firstWall = 0;
         addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        addPathGuard(
-            context,
-            [
-                [pit.x0, pit.z0],
-                [pit.x1, pit.z0],
-                [pit.x1, pit.z1],
-                [pit.x0, pit.z1],
-            ],
-            0,
-            {
-                closed: true,
-                style: 'railing',
-                material: 'metalDark',
-                height: 0.95,
-                gaps: [wellStairEntry(pit, firstWall, stairWidth)],
-            },
-        );
+        addPathGuard(context, rectCorners(pit), 0, {
+            ...stair.guard,
+            closed: true,
+            gaps: [wellStairEntry(pit, firstWall, stairWidth)],
+        });
         const lantern: Vec2 = [pit.x0 - 0.7, pit.z1 + 0.7];
         if (placement.claim(rectAround(lantern, 0.3), { borderMargin: 0.2 }))
             addGraveLantern(context, { position: lantern, turns: 0 }, random.chance(0.75));

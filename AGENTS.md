@@ -56,7 +56,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | Path | What it holds | Read |
 | --- | --- | --- |
 | `src/types/` | Shared types: geometry, world, chunk, zones, lights | |
-| `src/shared/` | Pure helpers: seeded random, maths, rects, door motion, IndexedDB requests | |
+| `src/shared/` | Pure helpers: seeded random, maths, vectors, rects, door motion, IndexedDB requests | |
 | `src/design/` | World rules: layout, journey, zones, oddities, unease, doors, dressing, music tuning | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
 | `src/world/` | `WorldLayout` (the plan), saves, the shelf of worlds kept, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |

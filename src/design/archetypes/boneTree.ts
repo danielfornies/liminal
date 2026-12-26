@@ -1,15 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBoneHeap, drawLongBone, drawSkull } from '../../construction/props/catacombProps';
 import { rectAround } from '../../shared/rect';
+import { plus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { edgeWallPoints, hangLedges } from './catacombKit';
 import { layTrails, randomTurns } from './recipes';
 
 const height = 7.4;
-
-const plus = (a: Vec3, b: Vec3, by: number): Vec3 => [a[0] + b[0] * by, a[1] + b[1] * by, a[2] + b[2] * by];
-const unit = (v: Vec3): Vec3 => v.map((part) => part / Math.hypot(...v)) as Vec3;
 
 /** Something growing: where it has got to, which way it is going, how long it still is and how thick. */
 type Growth = { at: Vec3; way: Vec3; length: number; girth: number };

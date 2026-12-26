@@ -1,8 +1,7 @@
+import { cross, dot, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import { type Bounds, ellipsoid, roundCone, type Solid, smoothUnion } from '../../sculpt/sdf';
-import { cross, minus, plus, times, unit } from '../figures';
 import type { DreamerBody } from './poses';
-import { dot } from './stone';
 
 /** How high its ankle stands over its sole. */
 const ankleHeight = 0.085;

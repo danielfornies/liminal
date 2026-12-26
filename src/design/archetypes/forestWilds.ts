@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type CrownPlanting, plantCrags, raiseCrags, type Stack } from '../../construction/elements/crags';
 import { addLimb } from '../../construction/elements/nature';
+import { polar } from '../../construction/elements/organic';
 import {
     banksAlong,
     type Landform,
@@ -20,10 +21,19 @@ import { type ChunkRecord, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { clearestAngle } from './canyon';
 import { beastAmong, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
-import { besideTrail, lanternPost, markTrails, sunThrough, undergrowth } from './forest';
+import { lanternPost, markTrails, sunThrough, undergrowth } from './forest';
 import { leaveLoneLight } from './loneLights';
 import { scatterTrees } from './openLand';
-import { askew, crossingOf, layTrails, nearMiddle, randomTurns, type Trail } from './recipes';
+import {
+    type AxisFrame,
+    askew,
+    besideTrail,
+    crossingOf,
+    layTrails,
+    nearMiddle,
+    randomTurns,
+    type Trail,
+} from './recipes';
 
 /**
  * The wild country of the woods, where the land itself is the room: gorges, sunken lanes, ravines, holes in the
@@ -32,11 +42,6 @@ import { askew, crossingOf, layTrails, nearMiddle, randomTurns, type Trail } fro
 
 /** Trees shoulder to shoulder on the rims, tall and thin as they reach for the light. */
 const rimWood = { trees: 16, height: [5, 9.5] } satisfies CrownPlanting;
-
-const polar = ([x, z]: Vec2, angle: number, reach: number): Vec2 => [
-    x + Math.cos(angle) * reach,
-    z + Math.sin(angle) * reach,
-];
 
 const pathsOf = (trails: readonly Trail[]) => trails.map(({ points }) => points);
 
@@ -161,19 +166,7 @@ const ravine: Archetype = {
         waysToBridge(context, frame, { across, width, bridgeAt }, trails);
         const crags = raiseCrags(context);
         // Trunks that came down across it, out over the drop.
-        if (random.chance(0.6)) {
-            const along = bridgeAt + (bridgeAt < size / 2 ? 1 : -1) * random.range(3, 4.2);
-            addFallenLog(
-                context,
-                {
-                    position: frame.point(along, across + width / 2),
-                    turns: frame.facingAcross(1),
-                    pose: askew(random, 0.3),
-                },
-                width + 1.6,
-                0.24,
-            );
-        }
+        if (random.chance(0.6)) fellAcross(context, frame, { across, width, bridgeAt });
         sunThrough(context, frame.point(bridgeAt, across + width / 2), 1.6, 0.5);
         scatterTrees(context, {
             attempts: 110,
@@ -218,6 +211,22 @@ const caveEnd = (context: ChunkContext, end: Vec2, back: Vec2): void => {
 /** Half the breadth of a cave at the bottom of a swallow hole, and how much rock it leaves between it and the open. */
 const caveHalf = 1.15;
 const caveCover: Record<'open' | 'closed', number> = { open: 3.4, closed: 2.4 };
+
+/** A trunk that came down across a chasm, a few metres along it from the bridge at `bridgeAt`. */
+export const fellAcross = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { across, width, bridgeAt }: { across: number; width: number; bridgeAt: number },
+): void => {
+    const { random, size } = context;
+    const along = bridgeAt + (bridgeAt < size / 2 ? 1 : -1) * random.range(3, 4.2);
+    const placement = {
+        position: frame.point(along, across + width / 2),
+        turns: frame.facingAcross(1),
+        pose: askew(random, 0.3),
+    };
+    addFallenLog(context, placement, width + 1.6, 0.24);
+};
 
 /** A cave leading out from the rim of a hole at `hub` as far as the rock is thick enough to hold it, if that is far enough. */
 export const caveInto = ({ info, size }: ChunkContext, hub: Vec2, angle: number, radius: number): Vec2[] => {

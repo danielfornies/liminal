@@ -58,18 +58,39 @@ const textureVersion = (): Plugin => ({
     },
 });
 
+const chunkWorkerUrl = /new URL\(\s*'([^']*\/chunkWorker\.ts)',\s*import\.meta\.url\s*\)/;
+
+/**
+ * Builds the worker that draws chunks as one more entry of the page, so both load the same files: the rooms and
+ * props the page draws in place near the player are most of its own code. Left to Vite, it would come as a second
+ * copy of them all. The other workers share little with the page, start sooner on their own, and stay whole.
+ */
+const sharedChunkWorker = (): Plugin => ({
+    name: 'shared-chunk-worker',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+        const [url, specifier] = chunkWorkerUrl.exec(code) ?? [];
+        if (!url) return undefined;
+
+        const worker = decodeURIComponent(new URL(specifier, `file://${id}`).pathname);
+        const reference = this.emitFile({ type: 'chunk', id: worker, name: 'chunkWorker' });
+        return { code: code.replace(url, `import.meta.ROLLUP_FILE_URL_${reference}`), map: null };
+    },
+});
+
 const three = { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 1 };
 
-/** In a worker, three.js ships in a chunk of its own, so a release that changes only the game leaves it in place. */
+/** In a worker of its own, three.js ships in a chunk apart, so a release that changes only the game leaves it in place. */
 const workerOutput = { codeSplitting: { groups: [three] } };
 
 /**
- * On the page the game ships in a chunk for each part that changes on its own, and they download side by side.
- * The import map (`chunkImportMap`) lets chunks name each other without their hashes, so a change to one room
- * renames only the chunk that holds it. Workers cannot read an import map, so theirs stay whole.
+ * The page and the worker that draws chunks ship in a chunk for each part, and they download side by side. The
+ * parts import each other in circles, so a change to one renames them all, except for three.js, which imports none
+ * of them, and the page's own chunk, `main`, which none of them imports. Keep it so: a change to the interface or
+ * the sound then renames that chunk alone, and the worker never loads it.
  *
- * The parts import each other in circles, so `strictExecutionOrder` keeps their modules running in the order
- * the sources ask for, and not chunk by chunk.
+ * `strictExecutionOrder` keeps their modules running in the order the sources ask for, and not chunk by chunk.
  */
 const pageOutput = {
     strictExecutionOrder: true,
@@ -80,7 +101,8 @@ const pageOutput = {
             { name: 'rooms', test: /[\\/]src[\\/]design[\\/]archetypes[\\/]/ },
             { name: 'props', test: /[\\/]src[\\/]construction[\\/]props[\\/]/ },
             { name: 'construction', test: /[\\/]src[\\/]construction[\\/]/ },
-            { name: 'materials', test: /[\\/]src[\\/]materials[\\/]/ },
+            { name: 'rendering', test: /[\\/]src[\\/](?:materials|rendering)[\\/]/ },
+            { name: 'world', test: /[\\/]src[\\/]world[\\/]/ },
             { name: 'design', test: /[\\/]src[\\/](?:design|shared|types)[\\/]/ },
         ],
     },
@@ -89,7 +111,7 @@ const pageOutput = {
 export default defineConfig({
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
     // serves them with the page's.
-    plugins: [textureVersion()],
+    plugins: [textureVersion(), sharedChunkWorker()],
     worker: {
         format: 'es',
         plugins: () => [textureVersion()],
@@ -98,7 +120,6 @@ export default defineConfig({
     build: {
         target: 'es2022',
         chunkSizeWarningLimit: 1500,
-        chunkImportMap: true,
         rolldownOptions: { output: pageOutput },
     },
     test: {

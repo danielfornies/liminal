@@ -20,20 +20,20 @@ import {
     faceBox,
     facePoint,
     faceQuad,
-    type HoloColor,
+    holoColors,
 } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { outsideOf } from '../../shared/geometry';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
-import { cornersOf, guardRim, outsideOf, railing } from './megastructureParts';
+import { guardRim, railing } from './megastructureParts';
 import { type AxisFrame, fixtureState, isSolidAt, mouthAcross, turnsToward, twinsIn } from './recipes';
 
 /** The shared pieces of the neon rain's rooms: its blocks, their windows and signs, and the walkways between them. */
 
 export const wall = worldConfig.wallHalfThickness;
-export const holoColors = ['holoCyan', 'holoMagenta', 'holoAmber'] as const satisfies readonly HoloColor[];
 
 /** A stretch of vertical surface to dress: where it is, how much of it there is, and how high it goes. */
 export type Elevation = { face: Face; along: Vec2; height: number; base?: number };
@@ -506,7 +506,7 @@ export const layDecks = (
 ): void => {
     const color = context.random.pick(neonColors);
     for (const deck of decks) {
-        addSlab(context, cornersOf(deck), height, {
+        addSlab(context, rectCorners(deck), height, {
             thickness: 0.32,
             material: 'blockPaving',
             sideMaterial: 'metalDark',

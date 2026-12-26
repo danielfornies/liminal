@@ -1,7 +1,7 @@
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { patchBesidePlazas } from './blockPlan';
-import { buildingAt } from './cityGrid';
+import { buildingAt, cityGridConfig } from './cityGrid';
 import {
     type JourneyEdition,
     laysCourts,
@@ -57,7 +57,7 @@ const nightCity = {
     /** What stands behind the night streets: a building to a block, gone into from one street and out of on the next. */
     city: {
         blocks: { street: { parking: 1.4, arcade: 1, furnitureStore: 0.9, club: 0.8, hotel: 0.6 } },
-        plan: { kind: 'behindStreets', share: 0.8 },
+        plan: { kind: 'behindStreets', share: cityGridConfig.buildingShare },
         stream: 'buildingKind',
         ways: { door: 0.55, wide: 0.27, wall: 0.18 },
         onItsHost: true,

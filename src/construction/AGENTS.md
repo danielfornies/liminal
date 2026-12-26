@@ -46,9 +46,9 @@ triangles lie, and lays a strip of it over itself, so a saddle cloth or a strap 
 leaping horse (`props/leapingHorse.ts`) is the scanned rearing horse cut from its plinth and tipped forward. The
 carousels draw its coarse surface on a ride and its fine one alone on a pole, and the rocking horse sets it on bows.
 
-**A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the classroom
-skeleton (`props/modelSkeleton.ts`), the scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are
-solids meshed once and drawn wherever they are wanted. One drawn by the dozen is meshed fine and then thinned where it
+**A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the
+scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are solids meshed once and drawn wherever
+they are wanted. One drawn by the dozen is meshed fine and then thinned where it
 is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles than a coarser mesh.
 
 ## Rules for building
@@ -341,6 +341,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
+  slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.

@@ -871,7 +871,10 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never
+  climbs to the one behind its block, however the two lie (`backOntoBlock`).
+- From the eighteenth edition the blocks with no building (`lotAt`) are empty lots. A lot is one thing from end to end,
+  open to the cross street at each end and beside each street either the side of the next house or the pavement (`lotOdds`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
@@ -948,7 +951,8 @@ side by side belongs together, and another part of the place begins round a corn
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
-  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next.
+  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
+  except in the megastructure, which only goes on.
 - **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
 
 ## Moods

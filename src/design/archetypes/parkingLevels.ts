@@ -7,7 +7,7 @@ import { addParkedCar } from '../../construction/props/car';
 import { addBollard, addTrafficCones } from '../../construction/props/cityProps';
 import { addSpeedHump } from '../../construction/props/parkingProps';
 import { buildInteriorWall } from '../../construction/walls';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -171,12 +171,7 @@ const layRamp = (context: ChunkContext, centre: Vec2, start: number, direction: 
 
 /** A parapet round the well's rim, open over the landing at its top corner. */
 const guardRim = (context: ChunkContext, pit: Rect, corner: number): void => {
-    const rim: Vec2[] = [
-        [pit.x0, pit.z0],
-        [pit.x1, pit.z0],
-        [pit.x1, pit.z1],
-        [pit.x0, pit.z1],
-    ];
+    const rim: Vec2[] = rectCorners(pit);
     const [side, perimeter] = [wellReach * 2, wellReach * 8];
     const at = corner * side;
     const gaps: Vec2[] =

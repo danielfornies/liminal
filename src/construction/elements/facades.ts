@@ -12,6 +12,7 @@ import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
 import { farmFacade } from './farmFacades';
+import { gableFacade } from './gableFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
@@ -33,6 +34,7 @@ const facadeBuilders = {
     suburb: suburbFacade,
     farm: farmFacade,
     garden: gardenFacade,
+    gable: gableFacade,
     lodge: lodgeFacade,
     cabin: cabinFacade,
     temple: templeFacade,
@@ -123,7 +125,8 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         addGlasshouseFront(context, side, edgeWallHeight(context, side));
         return;
     }
-    const style = frontOn(context.info.record.zone, beyond)?.style ?? context.info.zone.form?.facade;
+    const style =
+        frontOn(context.info.record.zone, beyond)?.style ?? context.frontStyle ?? context.info.zone.form?.facade;
     if (!style) return;
 
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);

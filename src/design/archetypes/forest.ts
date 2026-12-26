@@ -39,7 +39,17 @@ import { rankOf } from './grandKit';
 import { leaveLoneLight } from './loneLights';
 import { layRound } from './openCabins';
 import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
-import { askew, axisFrame, forwardOf, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
+import {
+    askew,
+    axisFrame,
+    besideTrail,
+    forwardOf,
+    layTrails,
+    preferredAxis,
+    randomTurns,
+    type Trail,
+    turnsToward,
+} from './recipes';
 
 type FloorGrowth = { ferns: number; deadwood: number };
 
@@ -86,15 +96,6 @@ export const undergrowth = (context: ChunkContext, growth: FloorGrowth): void =>
         bare: 2,
     });
     woodFloors[floor](context, growth);
-};
-
-/** A post beside the trail, `side` metres off its line, a short way in from where it enters. */
-export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
-    const [a, b] = [trail.points[index], trail.points[Math.min(index + 1, trail.points.length - 1)]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (length < 1e-6) return undefined;
-
-    return [a[0] - ((b[1] - a[1]) / length) * offset, a[1] + ((b[0] - a[0]) / length) * offset];
 };
 
 /** Waymarkers along a trail, in the one colour a whole stretch of the wood is marked with. */

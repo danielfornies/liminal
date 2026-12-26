@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /** The cast and sawn stuff a concrete hall's furniture is made of. */
@@ -321,43 +321,3 @@ export const addAshStand = (context: ChunkContext, placement: PropPlacement, hei
         context.withDetail('ash-stand', () => drawAshStandDetails(context, height, metal), true);
         context.addCircleCollider([0, 0], 0.2);
     });
-
-/** A railing of steel tube on posts, `length` along x: a handrail at hip height and another low, for the edges of a ramp. */
-export const addHandrail = (context: ChunkContext, from: Vec2, to: Vec2, height = 0.95): void => {
-    const { mesh } = context;
-    mesh.tube('metalDark', [from[0], height, from[1]], [to[0], height, to[1]], 0.025, 6);
-    mesh.tube('metalDark', [from[0], height * 0.5, from[1]], [to[0], height * 0.5, to[1]], 0.018, 6);
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    context.withDetail('handrail-ends', () => {
-        for (const [x, z] of [from, to]) {
-            mesh.sphere('metalDark', [x, height, z], 0.028, 6);
-            mesh.sphere('metalDark', [x, height * 0.5, z], 0.021, 5);
-        }
-    });
-    const posts = Math.max(2, Math.ceil(length / 1.5) + 1);
-    for (let post = 0; post < posts; post++) {
-        const t = post / (posts - 1);
-        mesh.tube(
-            'metalDark',
-            [from[0] + (to[0] - from[0]) * t, 0, from[1] + (to[1] - from[1]) * t],
-            [from[0] + (to[0] - from[0]) * t, height, from[1] + (to[1] - from[1]) * t],
-            0.02,
-            5,
-        );
-        context.withDetail(
-            'handrail-post',
-            () => {
-                const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-                mesh.cylinder('metalDark', [x, z], 0.06, [0, 0.01], { segments: 8 });
-                mesh.cylinder('chrome', [x, z], 0.03, [height - 0.025, height + 0.025], { segments: 6 });
-                mesh.cylinder('chrome', [x, z], 0.024, [height * 0.5 - 0.02, height * 0.5 + 0.02], { segments: 6 });
-                for (const [dx, dz] of [
-                    [0.04, 0],
-                    [-0.04, 0],
-                ] as const)
-                    mesh.sphere('chrome', [x + dx, 0.015, z + dz], 0.008, 4);
-            },
-            true,
-        );
-    }
-};

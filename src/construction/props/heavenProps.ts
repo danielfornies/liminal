@@ -249,26 +249,3 @@ export const addOrbLamp = (
         context.addCircleCollider([0, 0], 0.1);
         context.addLight([0, height, 0], { color: glow.color, candela: 6, behavior: steadyLight });
     });
-
-/**
- * A gate of light at the end of a way into the sky: a white arch, gilt along its edges, its opening filled
- * with `glow` there is no seeing through. It stands across its frame's z axis, as {@link addArchway} does.
- */
-export const addGateOfLight = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    glow: SkyGlow = skyGlows.fair,
-): void => {
-    const [opening, spring] = [1.5, 2.1];
-    addArchway(context, placement, { width: 2.6, height: spring + 1.3, opening, spring, thickness: 0.32 });
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const half = opening / 2;
-        const arc = Array.from({ length: 11 }, (_, index): Vec2 => {
-            const angle = (index / 10) * Math.PI;
-            return [Math.cos(angle) * half, spring + Math.sin(angle) * half];
-        });
-        context.mesh.extrudeSide(glow.material, [[half, 0], ...arc, [-half, 0]], [-0.03, 0.03]);
-        context.mesh.box('spireGold', [-0.18, spring + 1.3, -1.3], [0.18, spring + 1.36, 1.3]);
-        context.addLight([0.6, spring, 0], { color: glow.color, candela: 14, behavior: steadyLight });
-    });
-};

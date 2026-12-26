@@ -1,4 +1,3 @@
-import chunkWorkerUrl from '../construction/chunkWorker?worker&url';
 import { scanFile } from '../construction/sculpt/scans';
 import { scanIds } from '../design/scans';
 import textureWorkerUrl from '../materials/textures/textureWorker?worker&url';
@@ -10,7 +9,7 @@ import textureWorkerUrl from '../materials/textures/textureWorker?worker&url';
  */
 export const fetchWorldFiles = async (): Promise<void> => {
     const scans = scanIds.map((id) => `${import.meta.env.BASE_URL}scans/${scanFile(id)}`);
-    for (const url of [chunkWorkerUrl, textureWorkerUrl, ...scans]) {
+    for (const url of [textureWorkerUrl, ...scans]) {
         const response = await fetch(url, { priority: 'low' }).catch(() => undefined);
         await response?.arrayBuffer().catch(() => undefined);
     }

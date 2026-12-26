@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectCenter } from '../../shared/rect';
+import { cross, plus, unit } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -17,23 +18,6 @@ const tones = {
     cold: { lens: 'tube', haze: 'worksHazeCold', color: 0xc8e4ff },
 } as const satisfies Record<LampTone, { lens: MaterialKey; haze: MaterialKey; color: number }>;
 
-const plus = (from: Vec3, along: Vec3, metres: number): Vec3 => [
-    from[0] + along[0] * metres,
-    from[1] + along[1] * metres,
-    from[2] + along[2] * metres,
-];
-
-const crossed = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-];
-
-const unit = (a: Vec3): Vec3 => {
-    const length = Math.hypot(...a) || 1;
-    return [a[0] / length, a[1] / length, a[2] / length];
-};
-
 /** Lit air from `from`, `radii[0]` across, to `to`, where it is `radii[1]` across and has faded away. It stops at walls. */
 const addLitAir = (
     context: ChunkContext,
@@ -44,8 +28,8 @@ const addLitAir = (
     behavior: LightBehavior = steadyLight,
 ): void => {
     const axis = unit([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
-    const tangent = unit(crossed(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
-    const bitangent = crossed(axis, tangent);
+    const tangent = unit(cross(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const bitangent = cross(axis, tangent);
     const outward = (angle: number): Vec3 =>
         plus(
             [tangent[0] * Math.cos(angle), tangent[1] * Math.cos(angle), tangent[2] * Math.cos(angle)],
@@ -120,7 +104,7 @@ export const addFloorLamp = (
     for (const side of [-1, 1]) mesh.box('sootyIron', [x + side * 0.24, 0, z - 0.04], [x + side * 0.2, 0.36, z + 0.04]);
     mesh.taperedTube('hazardYellow', plus(heart, axis, -0.16), plus(heart, axis, 0.12), [0.12, 0.2], 10);
     mesh.ellipsoid({ material: lens, animation: behavior }, plus(heart, axis, 0.125), [0.17, 0.015, 0.17], axis, 0, 10);
-    const across = unit(crossed(axis, [0, 0, 1]));
+    const across = unit(cross(axis, [0, 0, 1]));
     for (const bar of [-0.08, 0, 0.08]) {
         const middle = plus(plus(heart, axis, 0.17), across, bar);
         mesh.tube('greasyIron', plus(middle, [0, 0, 1], -0.17), plus(middle, [0, 0, 1], 0.17), 0.012, 4);

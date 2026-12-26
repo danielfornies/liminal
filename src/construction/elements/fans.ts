@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { cross, plus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
@@ -16,19 +17,6 @@ export type FanOptions = {
     phase: number;
 };
 
-const add = (a: Vec3, b: Vec3, scale = 1): Vec3 => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
-
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-];
-
-const normalize = (a: Vec3): Vec3 => {
-    const length = Math.hypot(...a);
-    return [a[0] / length, a[1] / length, a[2] / length];
-};
-
 /**
  * A fan's frame: its `axis`, and the `tangent` and `bitangent` across its face, as the spots shader works
  * them out from the axis. `at` is the point `u` along the tangent, `v` along the bitangent and `out` metres
@@ -37,13 +25,13 @@ const normalize = (a: Vec3): Vec3 => {
 type FanFrame = { axis: Vec3; tangent: Vec3; bitangent: Vec3; at: (u: number, v: number, out: number) => Vec3 };
 
 const fanFrame = (center: Vec3, axis: Vec3): FanFrame => {
-    const tangent = normalize(Math.abs(axis[1]) > 0.9 ? cross(axis, [1, 0, 0]) : cross(axis, [0, 1, 0]));
+    const tangent = unit(Math.abs(axis[1]) > 0.9 ? cross(axis, [1, 0, 0]) : cross(axis, [0, 1, 0]));
     const bitangent = cross(axis, tangent);
     return {
         axis,
         tangent,
         bitangent,
-        at: (u, v, out) => add(add(add(center, tangent, u), bitangent, v), axis, out),
+        at: (u, v, out) => plus(plus(plus(center, tangent, u), bitangent, v), axis, out),
     };
 };
 
@@ -62,9 +50,9 @@ const addHousing = (context: ChunkContext, { axis, tangent, bitangent, at }: Fan
         context.mesh.quad('metalDark', front, axis);
     }
     const rims: [number, number, number, number, Vec3][] = [
-        [-outer, -outer, outer, -outer, add([0, 0, 0], bitangent, -1)],
+        [-outer, -outer, outer, -outer, plus([0, 0, 0], bitangent, -1)],
         [outer, outer, -outer, outer, bitangent],
-        [-outer, outer, -outer, -outer, add([0, 0, 0], tangent, -1)],
+        [-outer, outer, -outer, -outer, plus([0, 0, 0], tangent, -1)],
         [outer, -outer, outer, outer, tangent],
     ];
     for (const [u0, v0, u1, v1, normal] of rims) {
@@ -160,7 +148,8 @@ const addHaze = (
     // The haze spreads no further than the chunk's walls, flattening against them where it would pass through.
     const ring = (r: number, out: number, angle: number) =>
         insideEdgeWalls(context, at(Math.cos(angle) * r, Math.sin(angle) * r, out));
-    const outward = (angle: number): Vec3 => add(add([0, 0, 0], tangent, Math.cos(angle)), bitangent, Math.sin(angle));
+    const outward = (angle: number): Vec3 =>
+        plus(plus([0, 0, 0], tangent, Math.cos(angle)), bitangent, Math.sin(angle));
     for (let step = 0; step < segments; step++) {
         const [a0, a1] = [step, step + 1].map((index) => (index / segments) * Math.PI * 2);
         context.mesh.smoothQuad(
@@ -199,7 +188,7 @@ export const addFan = (context: ChunkContext, center: Vec3, axis: Vec3, options:
     // The light itself: thrown through the blades, and a soft glow over the room in front.
     const color = glowColorOf(face);
     context.addFanLight(center, axis, { radius, depth, reach, phase, color, candela });
-    context.addLight(add(center, axis, 1.2), {
+    context.addLight(plus(center, axis, 1.2), {
         color,
         candela: candela * 0.18,
         behavior: { kind: 'steady' },

@@ -265,6 +265,8 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'flatOverTheDrop',
+            'pillarHomes',
             'sameHouse',
             'throughFlat',
             'cornerShop',
@@ -323,6 +325,8 @@ export const moodConfig = {
             'nightMidway',
         ],
         solitary: [
+            'flatOverTheDrop',
+            'slabSquare',
             'columbarium',
             'labyrinthFloor',
             'kiteMeadow',
@@ -353,6 +357,11 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'roofedStreet',
+            'steppedStreet',
+            'slabSquare',
+            'blockCourt',
+            'frontDoorWell',
             'longKitchen',
             'launderette',
             'landing',
@@ -388,6 +397,7 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'blockCourt',
             'openToSky',
             'sameHouse',
             'throughFlat',
@@ -429,6 +439,9 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'deckOverTheDrop',
+            'frontDoorWell',
+            'pillarHomes',
             'frontRooms',
             'cellarSteps',
             'letterHall',

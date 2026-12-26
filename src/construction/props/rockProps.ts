@@ -1238,30 +1238,6 @@ export const addAnimalSkull = (context: ChunkContext, placement: PropPlacement):
         mesh.weighing(ram ? 441.39 : 226.87, () => drawBeastSkull(mesh, 'bleachedWood', ram ? 'ram' : 'steer'));
     });
 
-/** A tumbleweed: a loose ball of bleached twigs, a hand's breadth through each. */
-export const addTumbleweed = (context: ChunkContext, placement: PropPlacement, radius = 0.35): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        for (let ring = 0; ring < 6; ring++)
-            mesh.torus('bleachedWood', [0, radius, 0], radius * random.range(0.8, 1), 0.012, {
-                axis: random.pick(['x', 'y', 'z'] as const),
-                turn: random.range(0, 3),
-                arc: Math.PI * random.range(1.4, 2),
-            });
-        context.withDetail(
-            'tumbleStems',
-            () => {
-                for (let stem = 0; stem < 5; stem++)
-                    mesh.torus('bleachedWood', [0, radius, 0], radius * context.random.range(0.55, 0.8), 0.007, {
-                        axis: context.random.pick(['x', 'y', 'z'] as const),
-                        turn: context.random.range(0, 3),
-                        arc: Math.PI * context.random.range(1, 1.8),
-                    });
-            },
-            true,
-        );
-    });
-
 /** Logs and branches the flood left jammed one against another, bleached, forked and lashed together by silt. */
 export const addDriftwoodJam = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

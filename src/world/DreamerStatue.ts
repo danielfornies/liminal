@@ -26,6 +26,7 @@ import {
 import { lookedAtConfig, lookingPose, mayLook } from '../design/lookedAt';
 import { worldConfig } from '../design/worldConfig';
 import { distanceBetween } from '../shared/geometry';
+import { anyWithin } from '../shared/random';
 import type { DarkAdvance } from '../types/followingDark';
 import type { Vec2 } from '../types/geometry';
 import type { Standing, StatueAnswer, StatueMemory } from '../types/statue';
@@ -193,8 +194,6 @@ const isIn = (coordinates: ChunkCoordinates, [x, z]: Vec2): boolean =>
 /** The answers that stand, whatever they do after: they did what it asked of them. */
 const settled: ReadonlySet<StatueAnswer | undefined> = new Set(['heeded', 'joined', 'held']);
 
-const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
-
 /**
  * The comings and goings of the statue (see `design/dreamerStatue.ts`). While it is away, it waits, then looks for
  * somewhere out of sight to stand. While it stands, it never changes, watches how the player takes it, and goes
@@ -227,7 +226,7 @@ export class DreamerStatue {
         const { settleSeconds, arrivingSeconds } = statueConfig;
         this.untilNext = trial
             ? statueConfig.trial.settle
-            : Math.max(arrivingSeconds, settleSeconds - playedSeconds) + between([0, 60]);
+            : Math.max(arrivingSeconds, settleSeconds - playedSeconds) + anyWithin([0, 60]);
     }
 
     /** Where it stands, while it does. */
@@ -281,7 +280,7 @@ export class DreamerStatue {
     /** Stays away a while, and thinks again how it comes next, once it was met another way (`world/TakenByDark.ts`). */
     rest(): void {
         this.next = undefined;
-        this.untilNext = between(statueConfig.rest.seen);
+        this.untilNext = anyWithin(statueConfig.rest.seen);
     }
 
     /** Settles how the player took it where it still stands, as the dream ends: walking up to it counts even then. */
@@ -384,7 +383,7 @@ export class DreamerStatue {
             staredFor: 0,
             restedFor: 0,
             sighs: 0,
-            untilSigh: between(statueConfig.sigh.after),
+            untilSigh: anyWithin(statueConfig.sigh.after),
             distance: Number.POSITIVE_INFINITY,
         };
         this.searches = 0;
@@ -515,7 +514,7 @@ export class DreamerStatue {
 
         this.hooks.sigh(visit.standing);
         visit.sighs++;
-        visit.untilSigh = between(again);
+        visit.untilSigh = anyWithin(again);
     }
 
     /** Whether it may yet turn to the way on: once a visit, on its feet, its hands asking nothing of them. */
@@ -609,6 +608,6 @@ export class DreamerStatue {
         // A last meeting missed is looked for again further on, while there is a way left to the exit.
         const missed = visit.where === 'parting' && !found;
         const { rest, trial } = statueConfig;
-        this.untilNext = missed ? 0 : between(this.trial ? trial.rest : rest[found ? 'seen' : 'unseen']);
+        this.untilNext = missed ? 0 : anyWithin(this.trial ? trial.rest : rest[found ? 'seen' : 'unseen']);
     }
 }

@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
-import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import { addColumn, type ColumnOptions } from '../../construction/elements/structure';
 import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
@@ -184,16 +184,6 @@ export const columnGrid = (
         for (const z of centers) {
             const footprint = rectAround([x, z], 0.5);
             if (!avoid.some((rect) => rectsOverlap(rect, footprint))) addColumn(context, [x, z], options);
-        }
-    }
-};
-
-/** Square skylights on a grid, skipping cells that would cut through anything in `avoid`. */
-export const skylightGrid = (context: ChunkContext, spacing: number, halfSize: number, avoid: Rect[] = []): void => {
-    for (const x of gridCenters(context.size, spacing)) {
-        for (const z of gridCenters(context.size, spacing)) {
-            const rect = rectAround([x, z], halfSize);
-            if (!avoid.some((other) => rectsOverlap(other, rect))) addSkylight(context, rect);
         }
     }
 };
@@ -783,4 +773,25 @@ export const palmInTub = (context: ChunkContext, at: Vec2): void => {
     mesh.cylinder('terracotta', at, 0.55, [0, 0.7], { topRadius: 0.72, segments: 10 });
     context.addCircleCollider(at, 0.7);
     addPalm(context, { position: at, turns: randomTurns(random), elevation: 0.65 }, random.range(3.5, 5.5));
+};
+
+/** The whole chunk as a room, for props that stand against its walls. */
+export const wholeRoom = ({ size }: ChunkContext): Rect => rectOf(0, 0, size, size);
+
+/** A prop `size` (width, depth) standing against the chunk's wall at `side`, its origin `depth` off the wall. */
+export const hugWall = (
+    context: ChunkContext,
+    side: Side,
+    size: Vec2,
+    depth: number,
+    offset = 0,
+): PropPlacement | null => claimAgainstRoomWall(context, wholeRoom(context), side, size, depth, offset);
+
+/** A point `offset` metres to one side of a trail at `index`, off its line. */
+export const besideTrail = (trail: Trail, index: number, offset: number): Vec2 | undefined => {
+    const [a, b] = [trail.points[index], trail.points[Math.min(index + 1, trail.points.length - 1)]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 1e-6) return undefined;
+
+    return [a[0] - ((b[1] - a[1]) / length) * offset, a[1] + ((b[0] - a[0]) / length) * offset];
 };

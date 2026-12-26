@@ -1,5 +1,5 @@
+import { cross, lerp3, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { cross, lerp3, minus, plus, times, unit } from '../figures';
 import type { Hand } from './hand';
 
 /**

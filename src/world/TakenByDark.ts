@@ -13,6 +13,7 @@ import {
 } from '../design/takenByDark';
 import { distanceBetween } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
+import { anyWithin } from '../shared/random';
 import type { DarkAdvance } from '../types/followingDark';
 import type { Vec2 } from '../types/geometry';
 import type { Standing, StatueMemory } from '../types/statue';
@@ -79,7 +80,7 @@ type Phase =
 const { stands, front, blink, follows, hall: search } = takenConfig;
 
 const flat = ({ feet: [x, , z] }: Standing): Vec2 => [x, z];
-const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
+
 /** At `feet`, turned to someone at `towards`. */
 const facing = (feet: Standing['feet'], [x, z]: Vec2): Standing => ({
     feet,
@@ -113,7 +114,7 @@ export class TakenByDark {
     ) {
         this.untilDue = trial
             ? statueConfig.trial.settle
-            : Math.max(takenConfig.soonest, between(takenConfig.due) - playedSeconds);
+            : Math.max(takenConfig.soonest, anyWithin(takenConfig.due) - playedSeconds);
     }
 
     /** Where it stands, while it does. */

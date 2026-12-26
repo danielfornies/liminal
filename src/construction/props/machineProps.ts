@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rodLength } from '../../shared/drives';
+import { turnRound } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -8,8 +9,6 @@ import type { MeshBatcher } from '../MeshBatcher';
 
 /** When a machine is in its turn, and how fast it goes round, in turns a second. */
 export type Tempo = { rate: number; phase: number };
-
-const turnRound = Math.PI * 2;
 
 /** A bolt's head every `step` radians round a flange lying flat at `height`. */
 const boltCircle = (mesh: MeshBatcher, [x, z]: Vec2, radius: number, height: number, count: number): void => {

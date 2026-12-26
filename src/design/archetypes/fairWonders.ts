@@ -3,9 +3,11 @@
  * scenic railway whose track runs on from room to room, a big top to walk into, a maze of mirrors with a
  * carousel at its heart and the dark of a ghost ride on foot.
  */
+
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCanvasRoof, addCanvasWall, addCoasterTrack, canvases } from '../../construction/elements/fairStructures';
 import { addLightCone } from '../../construction/elements/lightVolumes';
+import { polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import {
     addCarousel,
@@ -35,12 +37,6 @@ import {
 } from './fair';
 import { layPark, plantPark } from './fairPark';
 import { axisFrame, preferredAxis } from './recipes';
-
-/** A point `radius` out from `centre` at `angle`. */
-const out = ([x, z]: Vec2, angle: number, radius: number): Vec2 => [
-    x + Math.cos(angle) * radius,
-    z + Math.sin(angle) * radius,
-];
 
 const lifted = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
 
@@ -88,7 +84,12 @@ const skelterDeck = (context: ChunkContext, centre: Vec2, from: number, [paint, 
     const pieces = 7;
     for (let piece = 0; piece < pieces; piece++) {
         const [a, b] = [from + (deckArc * piece) / pieces, from + (deckArc * (piece + 1)) / pieces];
-        const outline = [out(centre, a, inner), out(centre, a, outer), out(centre, b, outer), out(centre, b, inner)];
+        const outline = [
+            polar(centre, a, inner),
+            polar(centre, a, outer),
+            polar(centre, b, outer),
+            polar(centre, b, inner),
+        ];
         mesh.prism(piece % 2 ? trim : 'woodPanel', outline, [deck - 0.24, deck], { sides: paint });
         context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, deck, z]));
         context.addPolygonCollider(outline, { bottom: deck - 0.24, top: deck - 0.02 });
@@ -102,10 +103,10 @@ const skelterDeck = (context: ChunkContext, centre: Vec2, from: number, [paint, 
     };
     for (let piece = 0; piece < pieces; piece++) {
         const [a, b] = [from + (deckArc * piece) / pieces, from + (deckArc * (piece + 1)) / pieces];
-        rail(out(centre, a, outer - 0.06), out(centre, b, outer - 0.06));
+        rail(polar(centre, a, outer - 0.06), polar(centre, b, outer - 0.06));
     }
-    rail(out(centre, from + deckArc, inner), out(centre, from + deckArc, outer - 0.06));
-    context.addRail(out(centre, from + 0.4, outer - 0.06), out(centre, from + 1.2, outer - 0.06), deck, 1.05);
+    rail(polar(centre, from + deckArc, inner), polar(centre, from + deckArc, outer - 0.06));
+    context.addRail(polar(centre, from + 0.4, outer - 0.06), polar(centre, from + 1.2, outer - 0.06), deck, 1.05);
 };
 
 /** The slide of the helter-skelter winding round outside its stair, from the deck to a mat on the ground. */
@@ -115,7 +116,7 @@ const skelterSlide = (context: ChunkContext, centre: Vec2, from: number, paint: 
     const [sweep, steps] = [4.5, 36];
     const at = (step: number, reach: number, rise: number): Vec3 =>
         lifted(
-            out(centre, from + (sweep * step) / steps, reach),
+            polar(centre, from + (sweep * step) / steps, reach),
             climb.deck - ((climb.deck - 0.25) * step) / steps + rise,
         );
     for (let step = 0; step < steps; step++) {
@@ -131,7 +132,7 @@ const skelterSlide = (context: ChunkContext, centre: Vec2, from: number, paint: 
             mesh.tube(
                 'metalDark',
                 [x, y, z],
-                lifted(out(centre, from + (sweep * step) / steps, climb.inner), y - 0.6),
+                lifted(polar(centre, from + (sweep * step) / steps, climb.inner), y - 0.6),
                 0.035,
                 4,
             );
@@ -187,12 +188,17 @@ export const helterClimb = (style: FairStyle): Archetype => ({
         mesh.cylinder(paint, centre, 0.95, [crown + 0.55, crown + 1.5], { topRadius: 0.05, segments: 12 });
         mesh.tube('gold', lifted(centre, crown + 1.5), lifted(centre, crown + 2.4), 0.03, 4);
         const lights = lightsOf(context, style, 0.5);
-        const park = layPark(context, out(centre, start, outer + 1.3));
+        const park = layPark(context, polar(centre, start, outer + 1.3));
         for (let pole = 0; pole < 4; pole++) {
-            const tie = festoonPole(context, out(centre, start + 0.8 + pole * 1.6, random.range(5.2, 6.4)), 3.4, trim);
+            const tie = festoonPole(
+                context,
+                polar(centre, start + 0.8 + pole * 1.6, random.range(5.2, 6.4)),
+                3.4,
+                trim,
+            );
             if (tie) addFestoon(context, lifted(centre, crown + 0.5), tie, random.range(0.9, 1.6), lights);
         }
-        boothFacing(context, style, out(centre, start - 0.7, outer + 2.2), centre);
+        boothFacing(context, style, polar(centre, start - 0.7, outer + 2.2), centre);
         plantPark(context, park);
     },
 });
@@ -258,7 +264,7 @@ export const coasterYard = (style: FairStyle): Archetype => ({
         const coil = Array.from({ length: steps + 1 }, (_, index): Vec3 => {
             const t = index / steps;
             const angle = -Math.PI / 2 - 0.6 - t * (Math.PI * 2 * turns - 1.2);
-            const [x, z] = out(centre, angle, radius);
+            const [x, z] = polar(centre, angle, radius);
             const swoop = 7.2 + 3.4 * Math.sin(t * Math.PI * 3 + 0.4) - 1.2 * t;
             return [x, context.groundHeight([x, z]) + Math.max(3, swoop), z];
         });
@@ -286,7 +292,7 @@ export const coasterYard = (style: FairStyle): Archetype => ({
 
 /** The corners of a regular outline of `count` sides `radius` round `centre`, the first at `turn`. */
 const ringOf = (centre: Vec2, radius: number, count: number, turn = 0): Vec2[] =>
-    Array.from({ length: count }, (_, index) => out(centre, turn + (index / count) * Math.PI * 2, radius));
+    Array.from({ length: count }, (_, index) => polar(centre, turn + (index / count) * Math.PI * 2, radius));
 
 /** A big top's benches: two tiers in arcs between the flaps, their backs to the canvas. */
 const bleachers = (context: ChunkContext, centre: Vec2, flaps: readonly number[], paint: MaterialKey): void => {
@@ -304,7 +310,7 @@ const bleachers = (context: ChunkContext, centre: Vec2, flaps: readonly number[]
             [5.15, 0.78],
         ]) {
             const half = (Math.PI / count) * radius;
-            const [x, z] = out(centre, angle, radius);
+            const [x, z] = polar(centre, angle, radius);
             const yaw = Math.PI / 2 - angle;
             mesh.orientedBox('plankOld', [x, height, z], [half * 2, 0.07, 0.42], [0, yaw, 0]);
             mesh.orientedBox(paint, [x, height / 2, z], [half * 1.7, height, 0.06], [0, yaw, 0]);
@@ -322,7 +328,7 @@ const trapezePoles = (context: ChunkContext, centre: Vec2, radius: number, peak:
         mesh.tube('oakBeam', lifted(pole, 0), lifted(pole, peak - 1.4), 0.12, 6);
         context.addCircleCollider(pole, 0.14);
         for (const angle of [sign > 0 ? 0.8 : 2.3, sign > 0 ? -0.8 : -2.3])
-            addFestoon(context, lifted(pole, 5.4), lifted(out(centre, angle, radius - 0.3), 3.1), 0.5, lights);
+            addFestoon(context, lifted(pole, 5.4), lifted(polar(centre, angle, radius - 0.3), 3.1), 0.5, lights);
         // The trapeze's ropes and bar.
         const hang: Vec2 = [centre[0] + sign * 0.55, centre[1]];
         mesh.tube('rubber', lifted(hang, peak - 0.9), lifted(hang, 4.6), 0.012, 3);
@@ -338,7 +344,7 @@ const sawdustRing = (context: ChunkContext, centre: Vec2, [paint, trim]: FairStr
         const angle = (index / 20) * Math.PI * 2;
         mesh.orientedBox(index % 2 ? paint : trim, [x, 0.12, z], [0.24, 0.24, 0.86], [0, -angle, 0]);
     }
-    const drum = out(centre, random.range(0, Math.PI * 2), random.range(0, 1.2));
+    const drum = polar(centre, random.range(0, Math.PI * 2), random.range(0, 1.2));
     mesh.cylinder(paint, drum, 0.55, [0, 0.8], { topRadius: 0.42, segments: 12 });
     mesh.cylinder('gold', drum, 0.46, [0.8, 0.86], { segments: 12 });
     context.addCircleCollider(drum, 0.55);

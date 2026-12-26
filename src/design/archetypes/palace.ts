@@ -69,8 +69,6 @@ import {
     twinsIn,
 } from './recipes';
 
-const _fullChunk = (size: number) => ({ x0: 0, z0: 0, x1: size, z1: size });
-
 const mirrorHall: InsetHall = { inset: 2.5, springing: 5.2 };
 /** The bays of the arcades: the same number of mirrored arches as of windows, each facing each. */
 const mirrorBays = 7;

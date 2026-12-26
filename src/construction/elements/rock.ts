@@ -2,7 +2,8 @@ import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { valueNoise } from '../../shared/random';
-import { cornersOf, expandRect } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
+import { cross } from '../../shared/vectors';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -180,12 +181,6 @@ export type RockFoot = { center: Vec2; outline: Vec2[]; top: number; rings: Rock
 
 type Ring = { y: number; give: number; scale: number; shift: Vec2; back: number; tier: number };
 
-const cross3 = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-];
-
 const unit3 = (v: Vec3, fallback: Vec3): Vec3 => {
     const length = Math.hypot(...v);
     return length < 1e-9 ? fallback : [v[0] / length, v[1] / length, v[2] / length];
@@ -282,8 +277,8 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
                 Math.hypot(d[0] - center[0], d[2] - center[1]),
             ];
             const reference: Vec3 = [out[0] * rise, reachLow - reachHigh, out[2] * rise];
-            let normal = cross3([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
-            const second = cross3([c[0] - b[0], c[1] - b[1], c[2] - b[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]]);
+            let normal = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]);
+            const second = cross([c[0] - b[0], c[1] - b[1], c[2] - b[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]]);
             normal = [normal[0] + second[0], normal[1] + second[1], normal[2] + second[2]];
             if (normal[0] * reference[0] + normal[1] * reference[1] + normal[2] * reference[2] < 0)
                 normal = [-normal[0], -normal[1], -normal[2]];
@@ -322,7 +317,7 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
             const [a, b, c, d] = [grid[strip][i], grid[strip][next], grid[strip + 1][next], grid[strip + 1][i]];
             const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
             const area = Math.hypot(
-                ...cross3([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]),
+                ...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]),
             );
             // Rounded to whole repeats, so the pattern meets itself where it comes full circle.
             const repeats = Math.max(1, Math.round(spans[count] / repeatU)) / spans[count];
@@ -428,7 +423,7 @@ export const ragged = (
 
 /** The floor round a hole in it: the rect it is cut from, minus the outline. */
 const mendFloor = (context: ChunkContext, hole: Rect, outline: readonly Vec2[]): void =>
-    context.mesh.polygon(context.info.zone.materials.floor, cornersOf(hole), 0, 'up', [outline]);
+    context.mesh.polygon(context.info.zone.materials.floor, rectCorners(hole), 0, 'up', [outline]);
 
 export type RockPoolOptions = {
     depth: number;

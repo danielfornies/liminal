@@ -1,6 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectOf, rectsOverlap } from '../../shared/rect';
+import { rectAround, rectCorners, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -78,18 +78,11 @@ const stripsOf = (context: ChunkContext, options: GalleryOptions, well: Rect): {
     return options.sides.map((side) => ({ side, rect: rects[side] }));
 };
 
-const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
-
 /** The slab of one strip: floor, fascia and soffit, walkable on top, solid at its own height. */
 const addStrip = (context: ChunkContext, rect: Rect, options: GalleryOptions): void => {
     const thickness = options.thickness ?? 0.4;
     const { height } = options;
-    context.mesh.prism(options.fascia, outlineOf(rect), [height - thickness, height], { hidden: ['top', 'bottom'] });
+    context.mesh.prism(options.fascia, rectCorners(rect), [height - thickness, height], { hidden: ['top', 'bottom'] });
     context.mesh.level(options.floor, rect, height);
     context.mesh.level(options.underside, rect, height - thickness, 'down');
     context.addFloorRegion(rect, height);
@@ -269,7 +262,7 @@ const guardStripEnds = (context: ChunkContext, options: GalleryOptions, strip: {
     const ends: Side[] = strip.side === 'n' || strip.side === 's' ? ['w', 'e'] : ['n', 's'];
     for (const end of ends) {
         if (options.sides.includes(end) || context.info.edges[end].shape.kind !== 'open') continue;
-        const outline = outlineOf(strip.rect);
+        const outline = rectCorners(strip.rect);
         const index = { n: 0, e: 1, s: 2, w: 3 }[end];
         addEdgeGuard(context, outline[index], outline[(index + 1) % 4], options.height, options.guard);
     }

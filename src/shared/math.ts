@@ -16,3 +16,9 @@ export const dampFactor = (ratePerSecond: number, deltaSeconds: number) => 1 - M
 
 /** Rounds to centimetres, which keeps saved layouts compact. */
 export const toCentimetres = (metres: number) => Math.round(metres * 100) / 100;
+
+/** A whole turn, in radians. */
+export const turnRound = Math.PI * 2;
+
+/** The shorter way round from one angle to another, from −π to π. */
+export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));

@@ -9,18 +9,12 @@ import { drawCushion } from '../elements/soft';
 import { addPlainChair } from '../elements/surreal';
 import { drawHangingCoat, dreamerCloth } from './dreamer/hangingCoat';
 import { drawFigure } from './figures';
+import { corners } from './homeFurniture';
 
 /**
  * The furniture of houses: sofas, clocks, pianos, wardrobes and the rest of what fills a home, and what
  * is left of one when its people have gone. Each faces +z in its frame.
  */
-
-const corners = (x: number, z: number): Vec2[] => [
-    [-x, -z],
-    [x, -z],
-    [-x, z],
-    [x, z],
-];
 
 /** Raised panels set into a door's face: `x` wide, from `y0` to `y1`, the face at `z`, split by a rail at knob height. */
 const drawDoorPanels = (

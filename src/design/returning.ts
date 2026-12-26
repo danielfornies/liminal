@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { animalSpecies } from '../construction/props/animals';
 import { addSmallThing, smallThingReach, smallThings } from '../construction/props/smallThings';
-import { typedKeys } from '../shared/objects';
+import { isRecord, typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Dreamer, Motif, Tone } from '../types/dreamer';
 import type { ChunkCoordinates } from '../types/world';
@@ -26,8 +26,6 @@ export const returningConfig = {
     /** The least share of its full size a small thing comes back at, where the free floor is tight. */
     leastGrown: 0.6,
 } as const;
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 /** Whether `value`, read from a save, is a motif this build knows. */
 export const isMotif = (value: unknown): value is Motif => {

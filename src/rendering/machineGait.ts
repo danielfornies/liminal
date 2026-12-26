@@ -6,9 +6,9 @@ import {
     machineStance,
     machineWrecks,
 } from '../construction/props/brokenMachine';
-import { lerp3 } from '../construction/props/figures';
 import type { PieceStance } from '../construction/props/jointed';
 import { clamp, smoothFraction, smoothstep } from '../shared/math';
+import { lerp3 } from '../shared/vectors';
 import { type BeastPose, footAt, type Gait, shareOf } from './beastPose';
 
 /**
