@@ -4,6 +4,7 @@ import { type ArchetypeId, archetypes } from './archetypes';
 import { homeFamily } from './journey';
 import type { DreamStep } from './presets';
 import { laneChutes, openSkies } from './skyLanes';
+import { skyThresholds } from './skyLines';
 import { regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
 
@@ -30,7 +31,9 @@ export const stepZones: readonly ZoneId[] = zoneIds
 /** The places the dreamer chooses from: every zone a step may name, but those that are part of another's place. */
 export const stepPlaces: readonly ZoneId[] = stepZones.filter((zone) => !zones[zone].partOf);
 
-const besideLanes: readonly ArchetypeId[] = [...Object.values(openSkies), ...Object.values(laneChutes)];
+const besideLanes: readonly ArchetypeId[] = [openSkies, laneChutes, skyThresholds].flatMap((rooms) =>
+    Object.values(rooms),
+);
 
 /**
  * The rooms a step in a place may ask for, the commonest first: every archetype of the zone but the exit and the rooms

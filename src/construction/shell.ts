@@ -440,13 +440,7 @@ const buildCreep = (context: ChunkContext): void => {
     }
 };
 
-/**
- * Floor (or ground) and ceiling, minus the holes elements cut into them, a roof over it all indoors, and the
- * chunk's four edge walls, their corners rounded and their joints coved as the zone's form asks. In a
- * hall they lean in; indoors they take the mouldings of the zone's order; outdoors they are dressed as the
- * fronts of buildings.
- */
-export const buildShell = (context: ChunkContext): void => {
+const shapeShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
     const { floor, ceiling } = context.info.zone.materials;
     const area = { x0: 0, z0: 0, x1: size, z1: size };
@@ -492,3 +486,11 @@ export const buildShell = (context: ChunkContext): void => {
     }
     if (hangsInTheSky(context.info)) raiseSkyGallery(mesh, context.info);
 };
+
+/**
+ * Floor (or ground) and ceiling, minus the holes elements cut into them, a roof over it all indoors, and the
+ * chunk's four edge walls, their corners rounded and their joints coved as the zone's form asks. In a
+ * hall they lean in; indoors they take the mouldings of the zone's order; outdoors they are dressed as the
+ * fronts of buildings.
+ */
+export const buildShell = (context: ChunkContext): void => context.steadily(() => shapeShell(context));

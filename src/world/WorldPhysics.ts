@@ -2,6 +2,7 @@ import { worldConfig } from '../design/worldConfig';
 import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import { expandRect, rectContains, rectsOverlap } from '../shared/rect';
+import { swellAt } from '../shared/swell';
 import type { ChunkContents } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
@@ -136,8 +137,8 @@ export const blocksBodyAt = (collider: Collider, feet?: number, height: number =
 export const regionContains = (region: FloorRegion, point: Vec2): boolean =>
     rectContains(region, point) && (!region.polygon || pointInPolygon(point, region.polygon));
 
-export const regionHeight = (region: FloorRegion, [x, z]: Vec2): number =>
-    region.plane ? region.plane[0] + region.plane[1] * x + region.plane[2] * z : region.height;
+export const regionHeight = ({ plane, height, swell }: FloorRegion, [x, z]: Vec2): number =>
+    (plane ? plane[0] + plane[1] * x + plane[2] * z : height) + swellAt(swell, [x, z]);
 
 /**
  * Which of the regions over a point a body with feet at `feet` stands on: the highest it can step onto,

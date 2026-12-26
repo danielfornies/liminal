@@ -296,20 +296,25 @@ describe('the coast', () => {
         expect(layout.seaAt([first.x * size, first.z * size], 0).depth).toBeLessThan(0);
     });
 
-    test('a door in the deep comes out on dry sand well along the coast, facing the sea', () => {
+    test('a door in the deep comes out as deep as it stands, off a shore well along the coast', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
-            const [from] = seaAlong(layout);
+            const from = seaAlong(layout).find((chunk) => {
+                const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
+                return layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0).depth > 15;
+            });
+            if (!from) throw new Error(`no deep in ${seed}`);
+
             const shore = layout.otherShore(from);
             if (!shore) throw new Error(`no other shore in ${seed}`);
 
             const [x, z] = shore.position;
-            const { depth, out } = layout.seaAt(
+            const stands = layout.seaAt([(from.x + 0.5) * size, (from.z + 0.5) * size], layout.seaLevelNear(from) ?? 0);
+            const { depth } = layout.seaAt(
                 [x, z],
                 layout.seaLevelNear({ x: Math.floor(x / size), z: Math.floor(z / size) }) ?? 0,
             );
-            expect(depth).toBeLessThan(-0.3);
-            expect(out).toBeLessThan(-2);
+            expect(Math.abs(depth - stands.depth)).toBeLessThan(6);
             expect(Math.hypot(x / size - from.x, z / size - from.z)).toBeGreaterThan(7);
             expect(Math.hypot(...shore.outward)).toBeGreaterThan(0.5);
         }

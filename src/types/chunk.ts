@@ -19,6 +19,7 @@ import type {
     Seat,
     Side,
     Spawn,
+    Swell,
     ZoneId,
 } from './world';
 import type { ZoneDefinition } from './zones';
@@ -71,6 +72,8 @@ export type GroundInfo = {
     anchors: GroundAnchor[];
     /** The edges that end at the chunk's corners from outside it, for what is raised along them to run on past. */
     corners: readonly CornerEdge[];
+    /** The banks of slag along the chunk's edges and past its corners (`design/slagBanks.ts`). */
+    slag: readonly SlagCrest[];
     /** How the ground goes down into the sea, near one. */
     coast?: CoastGround;
 };
@@ -89,7 +92,10 @@ export type CoastGround = {
     shores: readonly ShoreStyle[];
 };
 
-/** An edge beyond a chunk that ends at one of its corners: its length in world metres and the chunks either side. */
+/** The crest of a bank of slag, from one end to the other in world metres. */
+export type SlagCrest = { from: Vec2; to: Vec2 };
+
+/** An edge of a chunk, or one beyond it that ends at a corner: its length in world metres and the chunks either side. */
 export type CornerEdge = {
     key: string;
     from: Vec2;
@@ -152,6 +158,8 @@ export type ChunkInfo = {
     skySlides?: readonly SkySlide[];
     /** How far under the ground the floor lies, at the foot of the sky before a deep place: at the bottom of a crater. */
     crater?: number;
+    /** The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), in the chunk's own coordinates. */
+    swell?: Swell;
     /** Land lies over the room in place of a roof: a deep place, seen from the ways over the clouds. */
     landOver?: true;
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
@@ -195,7 +203,7 @@ export type ChunkContents = {
      * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.
      */
     exit?: ExitPortal & { from: 'dark' | 'light' };
-    /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
+    /** A doorway of the deep that comes out on the bed off another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
     toShore?: ExitPortal;
     /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */
     lock?: LockPlace;

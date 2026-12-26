@@ -2,7 +2,9 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { turnRound } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addLump } from '../elements/nature';
 import { addPuddle } from '../elements/puddles';
+import { soilAt } from '../terrain';
 import { drawBlock } from './cubistFigures';
 import { drawJunk } from './junkProps';
 
@@ -24,7 +26,7 @@ const addSlagHeap = (context: ChunkContext, placement: PropPlacement, radius: nu
                 const y = up * height * (up > 0 ? random.range(0.8, 1.15) : 1) - (up > 0 ? 0 : 0.15);
                 return [peak[0] * up + Math.cos(angle) * out, y, peak[1] * up + Math.sin(angle) * out];
             });
-        drawBlock(mesh, 'slagGround', [ring(1, 0), ring(0.72, 0.42), ring(0.38, 0.8), ring(0.1, 1)]);
+        drawBlock(mesh, 'clinker', [ring(1, 0), ring(0.72, 0.42), ring(0.38, 0.8), ring(0.1, 1)]);
         for (let clinker = Math.round(radius * 9); clinker > 0; clinker--) {
             const angle = random.range(0, turnRound);
             const out = random.range(0.35, 1.1);
@@ -52,6 +54,32 @@ const addSlagHeap = (context: ChunkContext, placement: PropPlacement, radius: nu
             }
         context.addCircleCollider([0, 0], radius * 0.72);
     });
+
+/** How loose clinker lies about a yard: how many places are looked at for a lump, how big they come, and from how near they show. */
+const strewn = { tries: 300, size: [0.03, 0.12], seenWithin: 16 } as const;
+
+/** Lumps of clinker lying loose wherever the ground is made of it, and a few that have rolled out over the ash. */
+export const strewClinker = (context: ChunkContext): void =>
+    context.withDetail('loose clinker', () =>
+        context.mesh.within(strewn.seenWithin, () => {
+            const { random, size, terrain } = context;
+            for (let each = 0; each < strewn.tries; each++) {
+                const point: Vec2 = [random.range(0.1, size - 0.1), random.range(0.1, size - 0.1)];
+                // Small ones by far the most.
+                const across = strewn.size[0] + (strewn.size[1] - strewn.size[0]) * random.next() ** 3;
+                if (!random.chance(soilAt(terrain, point) === 'clinker' ? 0.7 : 0.04)) continue;
+
+                const sunk = across * random.range(0, 0.35);
+                addLump(context, 'looseClinker', [point[0], context.groundHeight(point) + sunk, point[1]], {
+                    radii: [across * random.range(0.9, 1.5), across * random.range(0.6, 0.9), across],
+                    roughness: 0.4,
+                    facets: 2,
+                    detail: across > 0.075 ? 1 : 0,
+                    spin: random.range(0, turnRound),
+                });
+            }
+        }),
+    );
 
 /** Drums of something, stacked in ranks by whoever still cared, burst since, and what was in them run out over the ground. */
 const addDrumDump = (context: ChunkContext, placement: PropPlacement): void => {

@@ -5,13 +5,16 @@ import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/d
 import { landHeight } from '../design/elevation';
 import { mireGround, mireWater } from '../design/mire';
 import { bedSoil } from '../design/seaFloors';
+import { isBlownBare, slagLift } from '../design/slagBanks';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
+import { swellAt } from '../shared/swell';
 import type { CoastGround, CornerAmplitudes, GroundInfo, Soils, StandingWater } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
+import type { Swell } from '../types/world';
 
 /** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
 export type FlatArea = {
@@ -35,6 +38,8 @@ export type TerrainShape = {
     origin: Vec2;
     /** World height of the chunk's floor plane: local heights are measured from it. */
     elevation: number;
+    /** What lifts a level floor from place to place (`ChunkInfo.swell`), for whoever walks on it. */
+    swell?: Swell;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
     flatAreas: readonly FlatArea[];
     /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
@@ -220,7 +225,8 @@ export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefine
     if (laid) return laid;
 
     const to = nudged(shape, point);
-    return soilUnderSea(shape, point, to) ?? soilOfNudged(soils, point, to);
+    const soil = soilUnderSea(shape, point, to) ?? soilOfNudged(soils, point, to);
+    return soil === 'slagGround' && isBlownBare(shape.seed, ground?.slag ?? [], world) ? 'clinker' : soil;
 };
 
 /** The land under a world point: as it lies, or going down into the sea near a coast. */
@@ -269,7 +275,7 @@ const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets
  * (the further the floor is from the land, the longer the slope to it), with dunes, the great dunes of the desert, or
- * the waves and brooks of the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ * the waves and brooks of the downs, on top where nothing holds them down, and the banks of slag of the works. Every chunk works it out alike, from the anchors around it.
  */
 export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
     const { height, free } = settledLand(seed, origin, ground, point);
@@ -281,7 +287,8 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
         height +
         (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
         (wold > 0 ? wold * free * downlandLift(seed, point) : 0) +
-        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0);
+        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0) +
+        slagLift(seed, ground.slag, point);
     return mire > 0 ? mireGround(seed, point, rolling, mire) : rolling;
 };
 
@@ -353,8 +360,10 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
 };
 
 /** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
-export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number =>
-    groundHeight(shape, [x - shape.origin[0], z - shape.origin[1]]) + shape.elevation;
+export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number => {
+    const point: Vec2 = [x - shape.origin[0], z - shape.origin[1]];
+    return groundHeight(shape, point) + shape.elevation + swellAt(shape.swell, point);
+};
 
 /** Cells of a chunk's {@link StandingWater} along each side: as many as its ground is drawn in. */
 const standingCells = 32;

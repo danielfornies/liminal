@@ -195,7 +195,21 @@ export type Collider = (
  * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point. A
  * `slide` is a ramp too slick to stand on: whoever steps onto it slides down it, and cannot walk back up.
  */
-export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3; slide?: true };
+export type FloorRegion = Rect & {
+    height: number;
+    water: boolean;
+    polygon?: Vec2[];
+    plane?: Vec3;
+    slide?: true;
+    /** What lifts it from place to place, besides. */
+    swell?: Swell;
+};
+
+/**
+ * A long gentle slope laid over everything a room holds: how far each corner of a square grid is lifted, in metres, `cells`
+ * squares of `cell` metres each way from its `corner`, row by row. Neighbouring rooms agree wherever they meet.
+ */
+export type Swell = { corner: Vec2; cell: number; cells: number; heights: readonly number[] };
 
 /**
  * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only
