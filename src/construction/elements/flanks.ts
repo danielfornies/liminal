@@ -1,10 +1,10 @@
 import { worldConfig } from '../../design/worldConfig';
-import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
+import { standsOverLand } from '../borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
@@ -155,10 +155,9 @@ export const drawBack = (
     behind = 0,
 ): void => {
     const { info, size } = owner;
-    const { neighbor, rise, shape } = info.edges[side];
-    const border = zones[neighbor.zone].form?.border;
+    const { rise, shape } = info.edges[side];
     const back = style && backs[style];
-    if (!back || !border || border === 'cliff') return;
+    if (!back || !standsOverLand(owner, side)) return;
 
     const { sill, window } = back;
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'back', side));

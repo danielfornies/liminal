@@ -55,11 +55,11 @@ const near = ([, y]: Vec3): boolean => y < nearHeight;
 /** How many sides something round gets at height `y`: enough to look round from the ground, and no more. */
 const sidesAt = (y: number, close: number): number => (y < nearHeight ? close : Math.ceil(close * 0.6));
 
-/** What the yard's sides are clad in: one stuff to a chunk, as each further one is another draw. */
-export const claddingOf = ({ context }: PlantSite): MaterialKey => {
-    const { worldSeed, coordinates } = context.info;
-    return claddings[hash(worldSeed, coordinates.x, coordinates.z, 'plant cladding') % claddings.length];
-};
+/** What the plant of a chunk is clad in, near and from afar: one stuff to a chunk, as each further one is another draw. */
+export const plantCladding = ({ worldSeed, coordinates }: Pick<ChunkInfo, 'worldSeed' | 'coordinates'>): MaterialKey =>
+    claddings[hash(worldSeed, coordinates.x, coordinates.z, 'plant cladding') % claddings.length];
+
+export const claddingOf = ({ context }: PlantSite): MaterialKey => plantCladding(context.info);
 
 /** A flanged pipe along `points`, in the façade's frame. */
 const drawPipe = (site: PlantSite, material: MaterialKey, points: readonly Vec3[], radius: number): void => {
@@ -522,18 +522,24 @@ export const plantFacade: FacadeBuilder = {
 };
 
 /**
- * How a heap of plant is drawn from afar: how many steps its outline takes along an edge, how tall the tiers of each are
- * and what they are clad in, how far over its limit a heap comes to stand, how high whatever lies on top of a wall is, and
- * its tallest chimneys.
+ * How a heap of plant is drawn from afar, in metres: how many steps its outline takes along an edge, how tall the tiers of
+ * each are, how far they stand out and draw in at their sides, how wide a flue up them is, how far over its limit a heap comes
+ * to stand, how high whatever lies on top of a wall is, and its chimneys.
  */
 export const plantOutline = {
     steps: 5,
-    tiers: [3.4, 6.4],
-    claddings: ['rustDeep', 'sootyIron', 'worksPlate', 'rustDeep', 'machineGreen'],
+    tiers: [6, 10.5],
+    foot: { high: 3.4, uneven: [0, 1.1], front: 0.35 },
+    front: [0.7, 2.4],
+    inset: [0, 0.35],
+    /** How many of the tiers are rust and not the cladding, and the decks that run along all of them, by their share of the wall. */
+    rusted: 0.2,
+    decks: { shares: [0.34, 0.68], thick: 0.35, front: 2.7 },
+    flue: { odds: 0.5, wide: [0.35, 0.8] },
     overshoots: 4,
     clutter: [0, 2.6],
-    chimney: { width: 1.1, height: 21 },
-    spire: { width: 1.5, beside: 0.75 },
+    chimney: { radius: [0.42, 0.95], height: [13, 25], out: [0.2, 0.9], taper: 0.7, sides: 5 },
+    spire: { radius: [0.85, 1.05], beside: [0.55, 0.41], apart: 1.05, sidesBeside: 4 },
 } as const;
 
 /** The height of each step of the heap along an edge from `from` to `to` in the world, as it shows from afar. */

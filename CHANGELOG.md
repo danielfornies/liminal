@@ -10,6 +10,33 @@ This applies to every dream with a cove you have not come to yet.
 - They are all lit. We have not been able to find out who pays for them.
 - Where they end there is a door. It lets you out further on than you were, which is more than can be said for most of the doors down there.
 
+## 26 December 2026, the works have been finished from a distance
+
+This applies to every dream with the works in it, including the one you are in. The last part applies to every dream.
+
+- The works far off used to be put together from whatever cladding was left over. Each building now has one kind, with floors, flues and chimneys that get thinner towards the top. They are no better inside.
+- The great chimneys no longer stand in the sky over the sea. Nobody had asked them to.
+- The dream used to stop for a moment every few steps while it worked out what the next room was made of. It now works out the nearest rooms first, and does more of it before you are let in. You may wait a little longer at the title. It should stop less after that.
+
+## 26 December 2026, heavier cables
+
+This applies to every dream with the works in it, including the one you are in.
+
+- The thick cables in the works swung about like string. They move half as far now, in the wind and when something heavy lands. They still move.
+
+## 26 December 2026, under everything else
+
+This applies to every dream, including the one you are in.
+
+- It was not only the roots. The snow had also been taking branches, beams, posts and ropes for roofs, and left bare patches under them, most of all at the burnt house. A roof now has to be about as wide as a door before the snow believes in it. The house is still burnt.
+
+## 26 December 2026, down to the ground
+
+This applies to every dream, including the one you are in.
+
+- Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
+- Up in the snow, water that had frozen as it fell came out through the back of the rock in a flat blue sheet, like a door left standing. It now stays on the side it fell down.
+
 ## 26 December 2026, the signs are broken
 
 This applies to the first thing you see, the title card and the last card.

@@ -194,7 +194,7 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
             .ElseIf(is('labour'), () => {
                 moved.addAssign(along.mul(labourAt(turn)));
             })
-            .ElseIf(is('strung'), () => {
+            .ElseIf(is('strung').or(is('hawser')), () => {
                 const sag = max(along.length(), 1e-4).toVar();
                 const axis = along.div(sag).toVar();
                 // Tied to nothing that strikes, its last blow was long ago.
@@ -205,7 +205,9 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
                     sag,
                     along: dot(offset, axis),
                     since,
-                }).toVar();
+                })
+                    .mul(is('hawser').select(strungConfig.hawserGive, 1))
+                    .toVar();
                 moved.assign(first.xyz.add(turnedRound(offset, axis, angle)));
                 facing.assign(turnedRound(facing, axis, angle));
             })
