@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, two things about the wave
+
+This applies to the last shores of every dream, including the one you are in.
+
+- Off one of them, the great wave minds being stared at. It will wait until you have finished.
+- Off another, there is something in it. It is not lost. It was there before the wave was.
+
 ## 26 December 2026, the moods of the wave
 
 This applies to shores you have not been to yet, in every dream.
