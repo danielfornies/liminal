@@ -277,6 +277,14 @@ casting their shadows. It then lets the light bounce once off whatever it falls 
 - a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
 - pale walls throw the light round a room, and bare concrete swallows most of it.
 
+Its cells run on from chunk to chunk however far apart their floors lie, or a lamp's glow ends along a line, on the ground
+and in the open water alike:
+
+- layers lie by the height of the world and wrap round the texture (`lowestLayer` in `bake.ts`), so cells blend across a
+  border with those as high as they are;
+- what stops light is told by the floor it stands on (`lightStoppersOf` in `LightField.ts`), so both chunks tell it alike. In
+  the sea only walls do, since the field knows no heights and a low rock's shadow would stand up to the surface.
+
 The worker that draws a chunk sorts its triangles once into patches 2 m across, one for each way a face
 looks, each with its area and each material's share (`surfaceSums` in `surfaces.ts`). The page lays the
 materials' mean colours over them once their textures are baked (`patchesOf`, `MaterialLibrary.albedo`). A patch takes in the
@@ -500,7 +508,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   haze, the thickest along its foot. The haze thins as it comes, and small ripples and threads show from `fineFrom` metres.
   Close by, bend each pattern by its own share of noise: straight threads show as a comb, and the lace of foam as a leopard's coat.
   Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
-  on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
+  on end: the same ripples, and the same sky mirrored in it (`skyIn`). A ship (`FarShip.ts`)
+  lies on the sea before it, its bow to it, for the wave to be measured by. It floats in the water and never on the wave: the
+  sea cuts its hull off and mirrors it, and the haze has it as it has the sea there (`seaVeil`). It lies past the far plane,
+  so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`).
 - **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
   stands on the beach.
 - **It keeps its own time** (`time` in `createTsunamiState`), which stands still while it is stared at off the bay where it does

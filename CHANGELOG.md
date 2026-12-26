@@ -9,6 +9,14 @@ This applies to the last shores of every dream, including the one you are in.
 - Off one of them, the great wave minds being stared at. It will wait until you have finished.
 - Off another, there is something in it. It is not lost. It was there before the wave was.
 
+## 26 December 2026, where one thing ends
+
+This applies to every dream, including the one you are in.
+
+- The ground used to change along a line. Sand now thins out into the leaves, snow comes a little way into the street, and the tar has worn through to the bricks. Nobody can say any longer where one place stops and the next begins. This was requested.
+- Lamps at the bottom of the sea have been given round lights. The tall shapes that stood over the lit door have gone. The door has not.
+- The ship has come down off the wave and is on the water, where ships are kept. Its lights are on. It is facing the wrong way.
+
 ## 26 December 2026, the moods of the wave
 
 This applies to shores you have not been to yet, in every dream.

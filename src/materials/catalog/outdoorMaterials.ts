@@ -22,7 +22,7 @@ import {
     strawTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
-import { fringe, grout, hex, laidAt, leafCard, plain, swatches, tiles } from './helpers';
+import { grout, hex, laidAt, leafCard, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandMeters: Vec2 = [3, 3];
@@ -189,7 +189,6 @@ const housePaints = {
 
 export const outdoorMaterials = {
     sand,
-    sandFringe: fringe(sand, sandSurface, 8230),
     downsTurf: {
         kind: 'standard',
         textures: textures.downsTurf,
@@ -197,11 +196,6 @@ export const outdoorMaterials = {
         patches: { cover: 0.3, meters: 2.2, amount: 0.3, color: '#6fa516', roughness: 0 },
         footstep: 'grass',
     },
-    downsTurfFringe: fringe(
-        { kind: 'standard', textures: textures.downsTurf, repeatMeters: downsMeters },
-        downsSurface,
-        8243,
-    ),
     /** The chalk of the paths over the downs, trodden bare, and the gravel their brooks run over. */
     downsPath: { kind: 'standard', ...textures.downsPath },
     brookBed: { kind: 'standard', ...textures.brookBed },
@@ -250,7 +244,6 @@ export const outdoorMaterials = {
     combineRed: plain('#a63a22', 0.55),
     sunYellow: plain('#d8a824', 0.55),
     grass,
-    grassFringe: fringe(grass, grassSurface, 8231),
     gravel: { kind: 'standard', ...textures.gravel },
     sandstone: {
         kind: 'standard',
@@ -264,7 +257,6 @@ export const outdoorMaterials = {
         patches: { cover: 0.09, meters: 1.2, amount: 0.35 },
     },
     forestFloor,
-    forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
     bark: { kind: 'standard', ...textures.bark },
     ...housePaints,
     /** An old dry-stone wall gone green, where the woods are walled in. */

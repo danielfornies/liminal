@@ -12,6 +12,8 @@ import {
     fillNeutral,
     gatherBounce,
     lightFieldConfig,
+    lowestCell,
+    lowestLayer,
     patchesNear,
     sendingKey,
     skyShare,
@@ -73,7 +75,11 @@ const bake = (
             [0, 0],
             0,
         ),
-        occupancy: buildOccupancy(colliders, [-16, -16], [48, 48]),
+        occupancy: buildOccupancy(
+            colliders.filter((collider) => castsLightShadow(collider)),
+            [-16, -16],
+            [48, 48],
+        ),
         outdoor: false,
         darkness: new Float32Array(lightFieldConfig.cellsPerChunk ** 2).fill(0.6),
         seed: 1,
@@ -81,6 +87,16 @@ const bake = (
 
 /** The layer holding head height. */
 const headLayer = Math.floor(1.5 - lightFieldConfig.bottom);
+
+describe('the heights of the field', () => {
+    test('chunks whose floors lie at different heights hold the same height of the world in the same layer', () => {
+        const { layers } = lightFieldConfig;
+        const layerAt = (floor: number, height: number) =>
+            (lowestLayer(floor) + Math.floor(height) - Math.floor(lowestCell(floor))) % layers;
+        for (const height of [-41, -30, 0, 3]) expect(layerAt(-34.7, height - 0.3)).toBe(layerAt(-44.2, height - 0.3));
+        expect(layerAt(0, 2)).toBe(layerAt(4.5, 2));
+    });
+});
 
 describe('occupancy', () => {
     test('walls and grounded solids known to be head-high cast light shadows, furniture does not', () => {

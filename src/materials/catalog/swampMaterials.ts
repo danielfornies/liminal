@@ -4,7 +4,7 @@ import { recipe } from '../materialSpec';
 import { photoGroundTexture, wetMudTexture } from '../textures/groundTextures';
 import { cragRockTexture } from '../textures/rockTextures';
 import { grassTuftTexture } from '../textures/wildTextures';
-import { fringe, hex, laidAt } from './helpers';
+import { hex, laidAt } from './helpers';
 
 /** The mud of the swamps, painted again for the ragged fringe it lays over the ground beside it. */
 const swampMudMeters: Vec2 = [3.9, 3.9];
@@ -45,7 +45,6 @@ const swampMud = {
 /** The swamps: mud, the water standing in it, and what has been in both too long. */
 export const swampMaterials = {
     swampMud,
-    swampMudFringe: fringe(swampMud, swampMudSurface, 9920),
     /** Mud that climbed something and dried on it. */
     driedMud: { kind: 'standard', ...textures.driedMud, normalScale: 1.2, footstep: 'mud' },
     /** Mud with so much water in it that it lies level: nothing under its surface shows. */

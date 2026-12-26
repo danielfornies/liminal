@@ -43,8 +43,9 @@ import type { SharedUniforms } from './sharedUniforms';
  * - `aside` is how far round to either side it is drawn, in radians.
  * - `crestAt` and `lipAt` are where on the way up its sheet the face ends, and the crest's lip; past that is the spray
  *   blown back off it.
+ * - `runsOut` is how far its foot lies before its crest, to its height, where its `apron` is whole.
  */
-export const waveShape = { aside: 1.5, crestAt: 0.76, lipAt: 0.84 } as const;
+export const waveShape = { aside: 1.5, crestAt: 0.76, lipAt: 0.84, runsOut: 1.5 } as const;
 
 /**
  * How it moves and is seen.
@@ -60,9 +61,6 @@ const waveLook = { rush: 24, swell: 19, fineFrom: 2600 } as const;
  * day, though it is far past where that ends, but whatever hides the beach hides it too.
  */
 export const lostIn = { from: 0.02, to: 0.05 } as const;
-
-/** How much of the way up the face the ship is. */
-const shipRides = 0.52;
 
 /** What the wave's shader is told of it. */
 export const createTsunamiState = () => ({
@@ -91,8 +89,6 @@ export const createTsunamiState = () => ({
     way: uniform(new Vector2(0, 1)),
     /** How far along it the eye has walked, in metres. */
     walked: uniform(0),
-    /** Where along it the ship is. */
-    ship: uniform(0),
     /** What swims in it: where along it and how far up, the way it swims, 1 or -1, and how plainly it shows. */
     swimmer: uniform(new Vector4(0, 0, 1, 0)),
 });
@@ -151,26 +147,6 @@ const fallenAlong = (along: Node<'float'>, time: Node<'float'>): Node<'float'> =
             .mul(0.62),
     );
 
-/** A ship on its way up the face, side on: how much of it there is at a point `at` metres from its middle, and its lamps. */
-const shipAt = (at: Node<'vec2'>): Node<'vec2'> => {
-    const box = (x: number, y: number, wide: number, high: number) =>
-        smoothstep(wide + 1.5, wide - 1.5, abs(at.x.sub(x))).mul(smoothstep(high + 1.2, high - 1.2, abs(at.y.sub(y))));
-    // Flat along the water, and its deck sweeping up to both ends.
-    const deck = at.x.mul(at.x).mul(0.0011).add(4);
-    const bow = smoothstep(2, -2, abs(at.x).sub(at.y.mul(0.5).add(66)));
-    const hull = smoothstep(-8, -6, at.y)
-        .mul(smoothstep(1, -1, at.y.sub(deck)))
-        .mul(bow);
-    const body = max(
-        max(hull, box(-46, 15, 8, 11)),
-        max(box(-46, 29, 2, 6), max(box(4, 14, 1.2, 11), box(38, 14, 1.2, 11))),
-    );
-    const lamps = box(-46, 21, 7, 0.9)
-        .add(box(4, 25, 0.9, 1))
-        .add(box(60, 12, 0.8, 1));
-    return vec2(body, lamps);
-};
-
 /**
  * Something over half a kilometre long, side on, at a point `at` metres from its middle with its head along +x: how much of it
  * there is. It drives itself with a slow wave down its back, and holds one long fin under it.
@@ -227,7 +203,7 @@ type Shaded = {
  */
 const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Shaded) => {
     const { u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
-    const { time, way, height, away, ship, swimmer, look: manner } = state;
+    const { time, way, height, away, swimmer, look: manner } = state;
     const { crestAt, lipAt } = waveShape;
     const { rush, fineFrom } = waveLook;
     const face = clamp(up.div(crestAt), 0, 1).toVar();
@@ -360,26 +336,6 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     const color = mix(water, froth.mul(manner.shade.mul(0.7).add(0.3).min(1)), white.mul(0.85)).toVar();
     const drained = color.dot(vec3(0.3, 0.45, 0.25));
     color.assign(mix(color, vec3(drained).mul(1.12), manner.grey));
-    // It rides part of the way up, bow to the crest and never nearer to it.
-    const rides = vec2(
-        along.sub(ship),
-        up
-            .sub(shipRides * crestAt)
-            .mul(height)
-            .mul(0.62),
-    );
-    const heel = sin(time.mul(0.23)).mul(0.05).add(0.2).toVar();
-    const seen = shipAt(
-        vec2(
-            rides.x.mul(cos(heel)).add(rides.y.mul(sin(heel))),
-            rides.y
-                .mul(cos(heel))
-                .sub(rides.x.mul(sin(heel)))
-                .sub(sin(time.mul(0.31)).mul(3)),
-        ),
-    ).toVar();
-    color.assign(mix(color, body.mul(0.16), seen.x));
-    color.addAssign(vec3(1, 0.62, 0.3).mul(seen.y).mul(0.75));
     return { color, shows: mix(1, smoke, spray), face };
 };
 

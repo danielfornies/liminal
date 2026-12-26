@@ -13,7 +13,7 @@ import { facingOf, surfaceConfig } from './surfaces';
  */
 export const lightFieldConfig = {
     cellsPerChunk: 16,
-    /** World height of the lowest layer's bottom, in metres; one layer per metre above it. */
+    /** Height of the lowest layer's bottom over a chunk's floor, in metres; one layer per metre above it. */
     bottom: -12,
     layers: 36,
     /** Chunks along each side of the wrapping texture: more than the loaded area is wide. */
@@ -208,8 +208,17 @@ export const skyShare = (rim: number | undefined, height: number): number => {
     return lerp(floor, atRim, clamp(height / rim, 0, 1));
 };
 
-/** The height of the centres of a chunk's lowest layer of cells, over a floor plane at `floor`. */
-export const lowestCell = (floor: number): number => floor + lightFieldConfig.bottom + 0.5;
+/**
+ * The height of the centres of a chunk's lowest layer of cells, over a floor plane at `floor`. The layers of every chunk
+ * lie at the same heights of the world, whatever its floor, so the light runs on from one to the next.
+ */
+export const lowestCell = (floor: number): number => Math.floor(floor) + lightFieldConfig.bottom + 0.5;
+
+/** The layer of the texture that holds the lowest cells of a chunk whose floor is at `floor`: the layers wrap round it by height. */
+export const lowestLayer = (floor: number): number => {
+    const { layers } = lightFieldConfig;
+    return (((lowestCell(floor) - 0.5) % layers) + layers) % layers;
+};
 
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
 export const blockIndex = (x: number, layer: number, z: number): number =>

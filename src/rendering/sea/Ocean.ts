@@ -130,7 +130,7 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, this.lures.mesh, this.tsunami.mesh, ...this.shapes.meshes];
+        return [this.mesh, this.snow.mesh, this.lures.mesh, ...this.tsunami.meshes, ...this.shapes.meshes];
     }
 
     /** How near the great wave is heard to be from where the eye is, from 0 where there is none to 1. */

@@ -5,7 +5,7 @@ import { iceTexture } from '../textures/iceTextures';
 import { cragRockTexture } from '../textures/rockTextures';
 import { grassTuftTexture } from '../textures/wildTextures';
 import { plankTexture } from '../textures/woodTextures';
-import { fringe, glow, hex, laidAt, plain } from './helpers';
+import { glow, hex, laidAt, plain } from './helpers';
 
 /** Powder snow, painted again for the ragged fringe it lays over the ground beside it. */
 const winterSnowMeters: Vec2 = [4, 4];
@@ -79,7 +79,6 @@ const winterSnow = {
 /** The far north: snow, ice and frozen rock, and what little was built there. */
 export const winterMaterials = {
     winterSnow,
-    winterSnowFringe: fringe(winterSnow, winterSnowSurface, 9120),
     /** Snow trodden into a way by boots that went before. */
     troddenSnow: { kind: 'standard', ...textures.troddenSnow, normalScale: 1.2, footstep: 'snow', snow: 'never' },
     frostRock: {

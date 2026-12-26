@@ -69,11 +69,6 @@ export type GroundInfo = {
     mire: CornerAmplitudes;
     /** Floors nearby that the ground settles to, around their openings. */
     anchors: GroundAnchor[];
-    /**
-     * The ground of the chunk and its eight neighbours, row by row from the north-west: each one's floor
-     * where its ground runs on into this chunk's, or none where it is not land or a wall stands between.
-     */
-    soils: Soils;
     /** The edges that end at the chunk's corners from outside it, for what is raised along them to run on past. */
     corners: readonly CornerEdge[];
     /** How the ground goes down into the sea, near one. */
@@ -103,7 +98,7 @@ export type CornerEdge = {
     between: readonly [ChunkRecord, ChunkRecord];
 };
 
-/** Nine grounds round a chunk, its own in the middle: see {@link GroundInfo}. */
+/** Nine grounds round a chunk, its own in the middle: see {@link ChunkInfo.soils}. */
 export type Soils = readonly (MaterialKey | undefined)[];
 
 /** Height of rolling ground at the chunk's corners, in metres: `[x0z0, x1z0, x0z1, x1z1]`. */
@@ -125,6 +120,11 @@ export type ChunkInfo = {
     elevation: number;
     /** Open ground, for zones whose floor is the land itself; built floors have none. */
     ground?: GroundInfo;
+    /**
+     * For chunks in the open air, the ground of the chunk and its eight neighbours, row by row from the north-west: each
+     * one's floor where it runs over the chunk's own, in the open too (`design/soils.ts`), or none.
+     */
+    soils?: Soils;
     /** The world height of the sea, for the sea's own chunks. */
     seaLevel?: number;
     /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */

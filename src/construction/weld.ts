@@ -47,12 +47,13 @@ const keeping = ({ values, stride }: Channel, kept: Uint32Array): Float32Array =
  * The same triangles with corners alike in every number told once, so the GPU places each once rather than once
  * for every triangle that meets there: about a third as many in most rooms. The triangles and their order stay.
  */
-export const welded = ({ slot, positions, normals, uvs, hangs, drives }: BatchedGeometry): WeldedGeometry => {
+export const welded = ({ slot, positions, normals, uvs, hangs, drives, covers }: BatchedGeometry): WeldedGeometry => {
     const count = positions.length / 3;
     const [position, normal, uv] = [channelOf(positions, 3), channelOf(normals, 3), channelOf(uvs, 2)];
     const hang = hangs && channelOf(hangs, 4);
     const drive = drives && channelOf(drives, driveStride);
-    const channels = [position, normal, uv, ...(hang ? [hang] : []), ...(drive ? [drive] : [])];
+    const cover = covers && channelOf(covers, 1);
+    const channels = [position, normal, uv, ...[hang, drive, cover].filter((channel) => channel !== undefined)];
     const indices = new Uint32Array(count);
     const kept = new Uint32Array(count);
     let keptCount = 0;
@@ -78,6 +79,7 @@ export const welded = ({ slot, positions, normals, uvs, hangs, drives }: Batched
             uvs: keeping(uv, first),
             ...(hang ? { hangs: keeping(hang, first) } : {}),
             ...(drive ? { drives: keeping(drive, first) } : {}),
+            ...(cover ? { covers: keeping(cover, first) } : {}),
         },
     };
 };

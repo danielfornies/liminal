@@ -85,6 +85,8 @@ const createUniforms = () => ({
     wallSize: uniform(new Vector2(), 'ivec2'),
     /** The texel of the field where the chunk's slot starts, along x and z. */
     slot: uniform(new Vector2(), 'ivec2'),
+    /** The layer of the field its lowest cells are held in (see `lowestLayer`). */
+    first: uniform(0, 'uint'),
     /** How far the slot has eased to its latest bake, from 0 to 1. */
     eased: uniform(1),
 });
@@ -303,7 +305,7 @@ const bouncedLight = (inputs: Inputs, position: Node<'vec3'>, sight: Node<'uint'
 
 /** The cell of the slot this invocation is for: its place in `easing`, and its texel of the field. */
 const cellOf = ({ uniforms }: Inputs, column: Node<'uint'>, layer: Node<'uint'>) => {
-    const { slots, cellsPerChunk } = lightFieldConfig;
+    const { slots, cellsPerChunk, layers } = lightFieldConfig;
     const side = uint(cellsPerChunk);
     const slot = uniforms.slot.div(cellsPerChunk);
     return {
@@ -312,7 +314,7 @@ const cellOf = ({ uniforms }: Inputs, column: Node<'uint'>, layer: Node<'uint'>)
             .add(instanceIndex),
         texel: ivec3(
             uniforms.slot.x.add(int(column.mod(side))),
-            int(layer),
+            int(layer.add(uniforms.first).mod(uint(layers))),
             uniforms.slot.y.add(int(column.div(side))),
         ),
     };
@@ -443,9 +445,10 @@ export class ComputeBake {
         return true;
     }
 
-    /** Shows the slot at `slot` as far as `eased` of the way to its latest bake. */
-    ease(slot: Vec2, eased: number): void {
+    /** Shows the slot at `slot`, its lowest cells in layer `first`, as far as `eased` of the way to its latest bake. */
+    ease(slot: Vec2, first: number, eased: number): void {
         this.inputs.uniforms.slot.value.set(...slot);
+        this.inputs.uniforms.first.value = first;
         this.inputs.uniforms.eased.value = eased;
         this.renderer.compute(this.kernels.ease);
     }

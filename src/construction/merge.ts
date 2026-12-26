@@ -36,6 +36,9 @@ export const joinedMesh = (batches: readonly WeldedGeometry[], paint?: PaintKind
         ...(batches[0].corners.drives
             ? { drives: joined(batches.flatMap(({ corners }) => corners.drives ?? [])) }
             : {}),
+        ...(batches[0].corners.covers
+            ? { covers: joined(batches.flatMap(({ corners }) => corners.covers ?? [])) }
+            : {}),
     };
     const indices = new Uint32Array(batches.reduce((sum, batch) => sum + batch.indices.length, 0));
     let [index, corner] = [0, 0];

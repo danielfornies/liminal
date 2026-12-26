@@ -13,12 +13,14 @@ import { archetypes } from '../design/archetypes';
 import { mingle } from '../design/minglings';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
+import { layingOrder } from '../design/soils';
 import { workWalls } from '../design/wallWorks';
 import { lightTheDark } from '../design/wayLights';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedGlow, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { driveAttributes } from '../materials/nodes/drives';
+import { coverAttribute } from '../materials/nodes/laidCover';
 import { paintAttribute } from '../materials/PaintTable';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hangAttribute } from '../rendering/weather/swing';
@@ -248,7 +250,7 @@ const addDrives = (geometry: BufferGeometry, positions: Float32Array, drives: Fl
 
 /** Turns drawn triangles into a mesh, with the material and the layer its role asks for. */
 export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; animated: AnimatedGlow[] } => {
-    const { positions, normals, uvs, hangs, drives } = drawn.corners;
+    const { positions, normals, uvs, hangs, drives, covers } = drawn.corners;
     const geometry = new BufferGeometry();
     geometry.setIndex(new BufferAttribute(drawn.indices, 1));
     geometry.setAttribute('position', new BufferAttribute(positions, 3));
@@ -259,11 +261,13 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     // A swinging lamp reaches past where it hangs at rest.
     if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
     if (drives) addDrives(geometry, positions, drives);
+    if (covers) geometry.setAttribute(coverAttribute, new BufferAttribute(covers, 1));
     const { material, animated, rows } = materialFor(drawn, making);
     if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
-    const role = making.library.roleOf(drawn.parts[0].slot.material);
+    const { slot } = drawn.parts[0];
+    const role = making.library.roleOf(slot.material);
     const mesh = new Mesh(geometry, material);
-    mesh.castShadow = role.castShadow;
+    mesh.castShadow = role.castShadow && !slot.laid;
     mesh.receiveShadow = true;
     if (role.reflective) mesh.layers.set(reflectiveLayer);
     if (role.air) mesh.layers.set(airLayer);
@@ -273,13 +277,18 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     return { mesh, animated };
 };
 
+/** How many grounds may lie under what a mesh draws. Those of a chunk are drawn the uppermost first, so no light is worked out for what they hide. */
+const laidOver = ({ parts: [{ slot }] }: DrawnMesh): number => (slot.laid ? layingOrder(slot.material) + 2 : 0);
+
 /** Turns drawn triangles into meshes on `group`, and says which of them stand indoors and which show only from near by. */
 const addMeshes = (
     group: Group,
     meshes: DrawnMesh[],
     making: MeshMaking,
 ): { animated: AnimatedGlow[] } & Pick<BuiltChunk, 'indoors' | 'nearby'> => {
-    const built = meshes.map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
+    const built = [...meshes]
+        .sort((a, b) => laidOver(b) - laidOver(a))
+        .map((drawn) => ({ drawn, ...meshFrom(drawn, making) }));
     for (const { mesh } of built) group.add(mesh);
     return {
         animated: built.flatMap(({ animated }) => animated),
@@ -451,13 +460,14 @@ export const drawStatue = (pose: DreamerPose, detail: number, state?: DreamerSta
 export const buffersOf = (meshes: readonly DrawnMesh[], ...others: ArrayBufferView[]): ArrayBuffer[] => [
     ...new Set(
         meshes
-            .flatMap(({ indices, corners: { positions, normals, uvs, hangs, drives } }) => [
+            .flatMap(({ indices, corners: { positions, normals, uvs, hangs, drives, covers } }) => [
                 indices.buffer,
                 positions.buffer,
                 normals.buffer,
                 uvs.buffer,
                 ...(hangs ? [hangs.buffer] : []),
                 ...(drives ? [drives.buffer] : []),
+                ...(covers ? [covers.buffer] : []),
             ])
             .concat(others.map(({ buffer }) => buffer))
             .flatMap((buffer) => (buffer instanceof ArrayBuffer ? [buffer] : [])),

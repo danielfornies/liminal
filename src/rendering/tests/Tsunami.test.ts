@@ -1,9 +1,11 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, test } from 'vitest';
-import { greatWaveConfig, type WaveWonder, waveManners } from '../../design/greatWave';
+import { greatWaveConfig, type WaveWonder, waveManners, waveStance } from '../../design/greatWave';
 import { createSharedUniforms } from '../../materials/sharedUniforms';
+import { waveShape } from '../../materials/tsunamiMaterial';
 import type { Vec2 } from '../../types/geometry';
 import type { Mood } from '../../types/moods';
+import { shipConfig } from '../sea/FarShip';
 import { Tsunami, tsunamiConfig } from '../sea/Tsunami';
 
 const frame = 0.1;
@@ -33,7 +35,7 @@ const shore = (near = 0) => {
             look(1, 'out', span);
         }
     };
-    return { wave, look, turn, shared };
+    return { wave, look, turn, shared, camera };
 };
 
 describe('the wave that never arrives', () => {
@@ -153,6 +155,23 @@ describe('the wave that never arrives', () => {
             return (rise - climbs[index].rise) / (travelled - climbs[index].travelled);
         });
         expect(paces).toEqual([...paces].sort((a, b) => a - b));
+    });
+
+    test('has a ship lie before it, in the water, that nobody can come up to', () => {
+        const { wave, look, camera } = shore(0.5);
+        const [, ship] = wave.meshes;
+        look(1, 'out');
+        expect(ship.visible).toBe(true);
+        expect(ship.position.z).toBeCloseTo(shipConfig.out);
+        expect(Math.abs(ship.position.y)).toBeLessThanOrEqual(shipConfig.heaves);
+        camera.position.z = shipConfig.out;
+        look(1, 'out');
+        expect(ship.position.z - camera.position.z).toBeCloseTo(shipConfig.nearest);
+    });
+
+    test('has its foot beyond the ship, however near it comes', () => {
+        const { height, away, apron } = waveStance(1) ?? expect.fail('no wave');
+        expect(away - height * apron * waveShape.runsOut).toBeGreaterThan(shipConfig.out);
     });
 
     test('is not seen from under the sea', () => {

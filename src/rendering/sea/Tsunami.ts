@@ -13,6 +13,7 @@ import { createTsunamiMaterial, createTsunamiState, lostIn, waveShape } from '..
 import { clamp, smoothstep } from '../../shared/math';
 import { typedEntries } from '../../shared/objects';
 import type { Vec2 } from '../../types/geometry';
+import { FarShip } from './FarShip';
 import { WaveSwimmer } from './WaveSwimmer';
 
 /**
@@ -27,14 +28,13 @@ import { WaveSwimmer } from './WaveSwimmer';
  *   back from looking elsewhere.
  * - Where it `stops` (`WaveWonder`), it is stared at once it lies within `middle` of the way someone looks, in radians. After
  *   `after` seconds of that its water slows over `slows` seconds and stands, until they look elsewhere and it `resumes`.
- * - A ship is on its way up it, `shipAside` metres along from whoever first sees it.
+ * - A ship lies on the sea before it (`FarShip.ts`), anew off each shore.
  */
 export const tsunamiConfig = {
     unseen: 3.5,
     after: 26,
     /** How far round from straight out to sea a look must be turned for none of it to be seen, in radians. */
     turnedAway: 2.3,
-    shipAside: 640,
     stops: { middle: 0.6, after: 4.5, slows: 5, resumes: 1.6 },
 } as const;
 
@@ -42,7 +42,7 @@ export const tsunamiConfig = {
 const mesh = { across: 420, up: 38 } as const;
 
 /** How far its face runs out ahead of the crest `climb` of the way up it, and how high it stands there, to its height. */
-const faceAt = (climb: number): Vec2 => [1.5 * (1 - climb) ** 2.4, climb ** 1.75];
+const faceAt = (climb: number): Vec2 => [waveShape.runsOut * (1 - climb) ** 2.4, climb ** 1.75];
 
 /** How many times as fast the water climbs at the crest as at the foot. */
 const drawnUp = 2.2;
@@ -93,6 +93,8 @@ const sheetGeometry = (): BufferGeometry => {
  */
 export class Tsunami {
     readonly mesh: Mesh;
+    /** On the sea before it. */
+    private readonly ship: FarShip;
     /** What it is like off this bay. It changes only while nobody sees it. */
     manner: WaveManner = waveManners.glassy;
     /** How fast its water climbs, from 0 where it stands still to 1. */
@@ -126,6 +128,12 @@ export class Tsunami {
         // Straight after the sea it stands in, before rain and spray.
         this.mesh.renderOrder = -9;
         scene.add(this.mesh);
+        this.ship = new FarShip(scene, shared, layer, way);
+    }
+
+    /** Everything of it there is to compile a shader for. */
+    get meshes(): Mesh[] {
+        return [this.mesh, ...this.ship.meshes];
     }
 
     /** Whether there is a wave yet, in sight or not. */
@@ -136,6 +144,7 @@ export class Tsunami {
     /** Puts it away where there is no sea in view. On the next shore it may have come on. */
     hide(): void {
         this.mesh.visible = false;
+        this.ship.hide();
         this.isWatched = false;
         this.stared = 0;
         this.moves = 1;
@@ -148,10 +157,10 @@ export class Tsunami {
      */
     update(deltaSeconds: number, camera: Camera, level: number, { span, mood, wonder }: WaveAshore): void {
         const [least, most] = span;
-        const { unseen, after, turnedAway, shipAside } = tsunamiConfig;
+        const { unseen, after, turnedAway } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
-        const { u_sea } = this.shared;
-        const { shown, walked, ship } = this.state;
+        const { u_sea, u_time } = this.shared;
+        const { shown, walked } = this.state;
         const isOut = u_sea.value.z === 0 && u_sea.value.y > 0.5;
         if (isOut) this.ashore += deltaSeconds;
         camera.getWorldDirection(this.ahead);
@@ -161,6 +170,8 @@ export class Tsunami {
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
         walked.value = camera.position.z * x - camera.position.x * z;
         const { hasRisen } = this;
+        // Nobody has seen yet where the ship lies.
+        if (!hasRisen || !this.isWatched) this.ship.layOff(camera);
         if (isUnseen || !this.isWatched) {
             this.near = Math.max(this.near, least);
             this.manner = waveManners[waveMannerOf[mood]];
@@ -177,10 +188,10 @@ export class Tsunami {
         }
         this.stop(deltaSeconds, isUnseen ? -1 : facing);
         this.swim(deltaSeconds, isUnseen);
-        if (!hasRisen) ship.value = walked.value + shipAside;
         this.stand();
         shown.value = u_sea.value.y;
         this.mesh.visible = isOut && !isHidden && this.hasRisen;
+        this.ship.update(camera, level, u_time.value, this.mesh.visible);
         this.mesh.position.set(camera.position.x, level, camera.position.z);
         this.mesh.updateMatrixWorld();
     }
