@@ -76,7 +76,7 @@ export const addPress = (
             [-1, 1],
         ]) {
             const at: Vec2 = [cx * (x - 0.32), cz * (z - 0.32)];
-            mesh.cylinder('wornSteel', at, 0.2, [0.7, crown], { segments: 12, capped: false });
+            mesh.cylinder('scoredSteel', at, 0.2, [0.7, crown], { segments: 12, capped: false });
             mesh.cylinder('sootyIron', at, 0.31, [0.7, 1.05], { segments: 10 });
             mesh.cylinder('sootyIron', at, 0.31, [crown - 0.4, crown], { segments: 10 });
         }
@@ -88,7 +88,7 @@ export const addPress = (
             drawPatch(mesh, 'rustDeep', [x * 0.35, foot - 0.3, z - 0.11], [0.7, 0.44], [0, 0, 0.16], 'greasyIron');
             mesh.box('greasyIron', [-x * 0.6, foot - 1.0, -z * 0.68], [x * 0.6, foot - 0.62, z * 0.68]);
             for (const at of [-0.5, 0.5])
-                mesh.cylinder('wornSteel', [x * at, 0], 0.27, [foot, foot + travel + 0.6], { segments: 12 });
+                mesh.cylinder('scoredSteel', [x * at, 0], 0.27, [foot, foot + travel + 0.6], { segments: 12 });
         });
         for (const at of [-0.5, 0.5]) {
             mesh.cylinder('sootyIron', [x * at, 0], 0.42, [height - 0.35, height + travel * 0.55], { segments: 14 });
@@ -101,7 +101,7 @@ export const addPress = (
         // Pressure lines looping up the side to the crown.
         for (const side of [-0.55, 0, 0.55]) {
             mesh.tube('rustBright', [-x - 0.1, 0.5, side * z], [-x - 0.1, crown + 0.7, side * z], 0.045, 6);
-            mesh.cylinder('wornSteel', [-x - 0.1, side * z], 0.08, [1.4, 1.55], { segments: 8 });
+            mesh.cylinder('scoredSteel', [-x - 0.1, side * z], 0.08, [1.4, 1.55], { segments: 8 });
         }
         growOnPress(context, [x, z], crown);
         context.addStriker('press', [0, bed + 0.4, 0], tempo);
