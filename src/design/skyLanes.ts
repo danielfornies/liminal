@@ -5,7 +5,7 @@ import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { chunkKey } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { elevationConfig, landHeight } from './elevation';
-import { bandPointAt, headingAt, journeyPlan, middleAt } from './journey';
+import { bandPointAt, headingAt, journeyPlan, laysSkySwells, middleAt } from './journey';
 import { plainWays, skyLineConfig } from './skyLines';
 import { worldConfig } from './worldConfig';
 
@@ -18,8 +18,14 @@ export const skyLaneConfig = {
     /** How far apart the two lanes run, and how far either swings from side to side, over what length. */
     apart: 2.8,
     swing: { amplitude: 0.3, wavelength: 9 },
-    /** A bridge joins the two lanes once every this many rooms along the walk. */
+    /** A bridge joins the two lanes once every this many rooms along the walk, in the worlds whose lanes step from level to level. */
     bridgeEvery: 9,
+    /**
+     * In the worlds whose lanes run in long slopes: the first bridge and the last stand this far from either end of the
+     * walk, and the others evenly between, about so many rooms apart. So there is always another way round, and still
+     * hardly ever more than one to choose.
+     */
+    bridges: { fromEnds: 0.7, apart: 5 },
     /** Both lanes keep to one level for this long, then step up or down together. */
     levelFor: 9,
     /** Where a walk begins over the clouds, level with the home, they climb this far, in metres, once every so many rooms. */
@@ -66,10 +72,21 @@ const lanesAt = (seed: number, corner: ChunkCoordinates): LanePlace => {
 };
 
 const placeLanes = (seed: number, corner: ChunkCoordinates): LanePlace => {
-    const { apart, swing, bridgeEvery } = skyLaneConfig;
+    const { apart, swing } = skyLaneConfig;
     const { along, across } = bandPointAt(seed, corner);
     const swung = swing.amplitude * valueNoise(along / swing.wavelength, 0.5, hash(seed, 'sky lanes'));
-    return { lane: (across + swung) / apart + 0.5, bridge: along / bridgeEvery + 0.5 };
+    return { lane: (across + swung) / apart + 0.5, bridge: bridgesBy(seed, along) };
+};
+
+/** How many bridges between the lanes the walk has passed `along` it, a whole number at each. */
+const bridgesBy = (seed: number, along: number): number => {
+    const { bridgeEvery, bridges } = skyLaneConfig;
+    const { edition, length } = journeyPlan(seed);
+    if (!laysSkySwells(edition)) return along / bridgeEvery + 0.5;
+
+    const span = length - 2 * bridges.fromEnds;
+    const between = span / Math.max(1, Math.round(span / bridges.apart));
+    return (along - bridges.fromEnds) / between + 1;
 };
 
 /** Where a line between two corners passes a whole number, as a share of the way, and that number. */

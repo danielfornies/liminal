@@ -2,7 +2,7 @@ import { archetypes } from '../../design/archetypes';
 import { parseSteps } from '../../design/dreamSteps';
 import { firstRooms } from '../../design/firstRooms';
 import { hallwayConfig } from '../../design/hallways';
-import { journeyPlan, placeOf } from '../../design/journey';
+import { journeyPlan, latestJourney, placeOf } from '../../design/journey';
 import { defaultPreset, type PresetId, presetIds } from '../../design/presets';
 import { bedroomConfig, regionConfig } from '../../design/worldConfig';
 import { typedEntries } from '../../shared/objects';
@@ -152,9 +152,12 @@ describe('custom dreams that begin over the clouds', () => {
 });
 
 describe('custom dreams that cross the clouds', () => {
-    test('reach their far end and its hallway home where the lanes step by more than a room climbs', () => {
+    test.each([
+        { lanes: 'step by more than a room climbs', journey: 25, steps: true },
+        { lanes: 'keep one level', journey: latestJourney, steps: false },
+    ] as const)('reach their far end and its hallway home where the lanes $lanes', ({ journey, steps }) => {
         for (const seed of [17, 123]) {
-            const save = { ...emptySave(), steps: parseSteps('meadow,skyway,fallenSky,forest').steps };
+            const save = { ...emptySave(), journey, steps: parseSteps('meadow,skyway,fallenSky,forest').steps };
             const layout = new WorldLayout(seed, save);
             const { exit } = layout;
             if (!exit) throw new Error(`no exit in ${seed}`);
@@ -162,10 +165,7 @@ describe('custom dreams that cross the clouds', () => {
             const { rooms, beyond } = homeOf(layout, exit);
             expect(rooms, `${seed}`).toHaveLength(hallwayConfig.rooms);
             expect(placeOf(plan, beyond)?.along, `${seed}`).toBeGreaterThan(plan.length * 0.5);
-            expect(
-                layout.save.rises?.some(({ step }) => step),
-                `${seed}`,
-            ).toBe(true);
+            expect(layout.save.rises?.some(({ step }) => step) ?? false, `${seed}`).toBe(steps);
 
             const reopened = new WorldLayout(seed, parseSave(JSON.parse(JSON.stringify(layout.save))));
             for (const { x, z } of plan.spine.map((point) => ({ x: Math.floor(point.x), z: Math.floor(point.z) })))

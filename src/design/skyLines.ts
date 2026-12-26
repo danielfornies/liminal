@@ -26,6 +26,8 @@ export const skyLineConfig = {
     lift: { least: 36, most: 45, lower: 9, higher: 13.5 },
     /** The most the room at the foot of the sky climbs, from the land up to the ways. */
     ascent: 58.5,
+    /** The most it climbs in the worlds whose lanes keep one level the whole way, over land that falls away under them. */
+    ascentToSwells: 76.5,
     /** How far under the ground the floor of the crater lies where the ways come down to a deep place (`deepPlaces`): deeper than hell is high, so the land lies over it. */
     crater: 13.5,
     /** How broad the bank down from the ground to that floor is. */
@@ -39,6 +41,9 @@ export const isSkyway = (zone: ZoneId): boolean => zones[zone].aloft !== undefin
 
 /** The room at the foot of the sky in each zone over the clouds, where the ways are climbed to from the land. */
 export const skyFeet = { skyway: 'skyFoot', fallenSky: 'fallenFoot' } as const;
+
+/** The room outside the door of a home that hangs among the clouds, where the ways are climbed to from its own floor. */
+export const skyThresholds = { skyway: 'cloudTower', fallenSky: 'stormTower' } as const;
 
 /** Whether a room stands on the land: any but one over the clouds, and of those the ones at the foot of the sky. */
 export const standsOnLand = ({ zone, archetype }: Pick<ChunkRecord, 'zone' | 'archetype'>): boolean =>

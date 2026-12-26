@@ -110,6 +110,7 @@ import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
+import { swellAt } from './shared/swell';
 import type { Beast } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
@@ -1210,7 +1211,8 @@ export class App {
             overrides?.archetype ||
             overrides?.mood ||
             overrides?.turned ||
-            overrides?.overgrowth !== undefined
+            overrides?.overgrowth !== undefined ||
+            overrides?.highWater
         );
     }
 
@@ -2448,7 +2450,7 @@ export class App {
         this.comeIn();
     }
 
-    /** Through a doorway that stands in the deep: out of the light on another shore, dripping, with the sea before them. */
+    /** Through a doorway that stands in the deep: out of the light on the bed off another shore, with the slope up to it before them. */
     private checkWayToShore(focus: Vec2): void {
         const way = this.streamer.chunkAt(focus)?.toShore;
         const isIn = !!way && Math.hypot(focus[0] - way.position[0], focus[1] - way.position[1]) < way.radius;
@@ -2462,9 +2464,8 @@ export class App {
         this.streamer.ensure(chunkAt(x, z, chunkSize));
         const { height } = this.physics.floorAt(shore.position);
         this.lastFooting = undefined;
-        this.player.teleport([x, height, z], yawToward(shore.outward), 0);
+        this.player.teleport([x, height, z], yawToward([-shore.outward[0], -shore.outward[1]]), 0);
         this.eyes.dazzle();
-        this.audio.waterCrossing(false, 1, 1.4);
         this.atmosphere.invalidate();
         this.ocean.invalidate();
         this.save();
@@ -3076,8 +3077,12 @@ export class App {
     private wayOnFrom(coordinates: ChunkCoordinates): WayOn | undefined {
         if (!this.streamer.chunk(coordinates)) return undefined;
 
-        const { onward, edges, elevation } = this.layout.commitInfo(coordinates);
-        return onward && { side: onward, shape: edges[onward].shape, height: elevation + edges[onward].level };
+        const { onward, edges, elevation, swell } = this.layout.commitInfo(coordinates);
+        if (!onward) return undefined;
+
+        const { shape, level } = edges[onward];
+        const opening = middleOfOpening({ x: 0, z: 0 }, onward, shape);
+        return { side: onward, shape, height: elevation + level + (opening ? swellAt(swell, opening) : 0) };
     }
 
     /**

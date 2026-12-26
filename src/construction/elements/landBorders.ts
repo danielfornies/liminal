@@ -191,10 +191,7 @@ const drawRailings = (context: ChunkContext, side: Side, [from, to]: Vec2): void
     }
 };
 
-/** How far the ends of a bank of slag run out past it, in metres. */
-const slagSpill = 0.9;
-
-/** How high a bank of mud or slag stands at a point of the world, from its foot at 0 to its crest at 1 of the way in. */
+/** How high a bank of mud stands at a point of the world, from its foot at 0 to its crest at 1 of the way in. */
 const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
     const { coordinates } = context.info;
     const [worldX, worldZ] = [coordinates.x * context.size + x, coordinates.z * context.size + z];
@@ -203,15 +200,13 @@ const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2):
 
 /**
  * A bank of loose `soil` from `from` to `to` along `side`, slumped at its foot. Says where a point of its face lies: so
- * many of its steps along, and so far in from the edge at a share of its height. Where it `spills`, each end sinks and runs
- * out that many metres past the stretch, as whatever is tipped in a heap does.
+ * many of its steps along, and so far in from the edge at a share of its height.
  */
 const drawBank = (
     context: ChunkContext,
     side: Side,
-    [start, end]: Vec2,
+    [from, to]: Vec2,
     soil: MaterialKey,
-    spills = 0,
 ): { steps: number; point: (step: number, at: Vec2) => Vec3 } => {
     const { mesh } = context;
     const [ox, , oz] = wallFacePoint(side, 0, 0, 0);
@@ -224,14 +219,11 @@ const drawBank = (
         [0.4, 0.86],
         [0, 1],
     ];
-    const [from, to] = [start - spills, end + spills];
     const steps = Math.max(1, Math.round((to - from) / 0.8));
     const point = (step: number, [inset, share]: Vec2): Vec3 => {
         const along = from + ((to - from) * step) / steps;
         const [x, , z] = wallFacePoint(side, along, 0, inset);
-        const risen = spills ? smoothstep(0, spills * 3, Math.min(along - from, to - along)) : 1;
-        const height = bankHeight(context, [x, z]) * share * risen;
-        return [x, context.groundHeight([x, z]) + height - (1 - risen) * 0.06, z];
+        return [x, context.groundHeight([x, z]) + bankHeight(context, [x, z]) * share, z];
     };
     for (let step = 0; step < steps; step++)
         for (let part = 0; part + 1 < profile.length; part++)
@@ -288,15 +280,14 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
         const [bx, , bz] = wallFacePoint(side, to, 0, depth - wallHalfThickness);
         const rect = { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
         context.addWallCollider(rect, true);
-        if (border === 'cliff') continue;
+        // The rock of a canyon and the slag of the works are part of the ground itself.
+        if (border === 'cliff' || border === 'slagbank') continue;
 
         context.mesh.withoutHolding(() => {
             if (border === 'hedgebank') drawHedgeBank(context, side, [from, to]);
             else if (border === 'flowerbank') drawFlowerBank(context, side, [from, to]);
             else if (border === 'railings') drawRailings(context, side, [from, to]);
             else if (border === 'mire') drawMireBank(context, side, [from, to]);
-            else if (border === 'slagbank')
-                drawBank(context, side, [from, to], context.info.zone.materials.floor, slagSpill);
             else {
                 const isLengthwise = side === 'n' || side === 's';
                 addCornBack(context, [ax, az], isLengthwise ? [bx, az] : [ax, bz]);
@@ -359,7 +350,7 @@ const drawFarBank = (
 /** A border seen from afar: low along the closed stretches, in the colour of what grows there. */
 export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const border = borderOf(owner, side);
-    if (border === 'cliff') return;
+    if (border === 'cliff' || border === 'slagbank') return;
 
     const corn = border === 'corn';
     // The rest of a corn field, seen over its edge: a level top of tassels.
@@ -399,7 +390,6 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
         } else if (border === 'flowerbank') bank('heavenLawn', 1);
         else if (border === 'railings') band('graveStone', -0.3, railing.wall);
         else if (border === 'mire') bank('swampMud', 1.5);
-        else if (border === 'slagbank') bank(owner.info.zone.materials.floor, 1.5);
         else bank('clippedHedge', 1.2);
     }
 };

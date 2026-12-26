@@ -19,17 +19,19 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { ScanId } from '../design/scans';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
-import { driveStride, encodedDrive } from '../shared/drives';
+import { driveStride, encodedDrive, liftDrive } from '../shared/drives';
 import { flameCard } from '../shared/flameCard';
+import { swellAt, swellSlope } from '../shared/swell';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Drive } from '../types/machinery';
-import type { Side } from '../types/world';
+import type { Side, Swell } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
 import { scanMesh, scanTriangles } from './sculpt/scans';
 import type { Solid } from './sculpt/sdf';
 import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
+import { cutAlongCreases } from './swellFaces';
 
 /**
  * A material plus how its light animates. Animated slots get their own material instance per chunk. What stands
@@ -348,6 +350,8 @@ const soundTriangles = ({ positions, normals, uvs, hangs, drives, covers }: Buck
 
 export class MeshBatcher {
     private readonly buckets = new Map<string, Bucket>();
+    /** The corners drawn {@link steadily}, from the first of each run to the one after its last. */
+    private readonly steady = new Map<Bucket, Vec2[]>();
     private frame: Matrix4 | null = null;
     /** See {@link layoutTriangles}. */
     private held = 0;
@@ -367,11 +371,13 @@ export class MeshBatcher {
      * @param origin The chunk's corner in world metres.
      * @param detail Scales the segments of every curved surface: 1 at full quality, less to save triangles.
      * @param propEdgeRadius Eases the edges of boxes drawn inside a prop's frame (see {@link box}).
+     * @param swell Lifts all that is drawn once it is done, but what is drawn {@link steadily}.
      */
     constructor(
         private readonly origin: Vec2,
         private readonly fullDetail = 1,
         private readonly propEdgeRadius = 0,
+        private readonly swell?: Swell,
     ) {}
 
     /** The most {@link detail} can be inside {@link withoutRefinement}. */
@@ -529,6 +535,16 @@ export class MeshBatcher {
             draw();
         } finally {
             this.seenWithin = previous;
+        }
+    }
+
+    /** Draws `draw` where it says, whatever swell lifts the rest. */
+    steadily(draw: () => void): void {
+        const starts = new Map([...this.buckets.values()].map((bucket) => [bucket, bucket.positions.length / 3]));
+        draw();
+        for (const bucket of this.buckets.values()) {
+            const [from, to] = [starts.get(bucket) ?? 0, bucket.positions.length / 3];
+            if (to > from) this.steady.set(bucket, [...(this.steady.get(bucket) ?? []), [from, to]]);
         }
     }
 
@@ -797,14 +813,20 @@ export class MeshBatcher {
      * A piece of ground laid over another, hiding as much of it at each corner as `covers` says, from 0 to 1. Its material
      * breaks the line between the two up into its own grain. Otherwise as {@link smoothQuad}.
      */
-    laidQuad(material: MaterialKey, corners: Quad, normals: Quad, covers: readonly number[]): void {
+    laidQuad(
+        material: MaterialKey,
+        corners: Quad,
+        normals: Quad,
+        covers: readonly number[],
+        cornerUvs?: [Vec2, Vec2, Vec2, Vec2],
+    ): void {
         const slot: BatchSlot = { material, laid: true };
         const bucket = this.bucketOf(slot);
         bucket.covers ??= [];
         const [a, b, c] = corners;
         const isTurned = isClockwiseAgainst(a, b, c, normals[0]);
         const [ca, cb, cc, cd] = isTurned ? [covers[0], covers[3], covers[2], covers[1]] : covers;
-        this.smoothQuad(slot, corners, normals);
+        this.smoothQuad(slot, corners, normals, cornerUvs);
         bucket.covers.push(ca, cb, cc, ca, cc, cd);
     }
 
@@ -1424,8 +1446,65 @@ export class MeshBatcher {
 
     entries(): BatchedGeometry[] {
         return [...this.buckets.values()]
-            .map((bucket) => ({ slot: bucket.slot, ...soundTriangles(bucket) }))
+            .map((bucket) => ({ slot: bucket.slot, ...soundTriangles(this.lifted(bucket)) }))
             .filter((entry) => entry.positions.length);
+    }
+
+    /** A bucket's corners lifted by the swell, their normals leaning as its slopes do, and what carries them with them. */
+    private lifted(bucket: Bucket): Bucket {
+        const { swell } = this;
+        if (!swell) return bucket;
+
+        const { still, moved } = this.partedBySwell(bucket);
+        const { hangs, drives } = moved;
+        // What hangs or is driven keeps its corners as they are, each with the pivot that carries it.
+        const { positions, normals, uvs } = hangs || drives ? moved : cutAlongCreases(moved, swell);
+        for (let corner = 0; corner < positions.length / 3; corner++) {
+            const at = corner * 3;
+            const point: Vec2 = [positions[at], positions[at + 2]];
+            positions[at + 1] += swellAt(swell, point);
+            const [slopeX, slopeZ] = swellSlope(swell, point);
+            const [x, y, z] = [
+                normals[at] - slopeX * normals[at + 1],
+                normals[at + 1],
+                normals[at + 2] - slopeZ * normals[at + 1],
+            ];
+            const length = Math.hypot(x, y, z) || 1;
+            [normals[at], normals[at + 1], normals[at + 2]] = [x / length, y / length, z / length];
+            if (hangs) hangs[corner * 4 + 1] += swellAt(swell, [hangs[corner * 4], hangs[corner * 4 + 2]]);
+            if (drives) liftDrive(drives, corner, (pivot) => swellAt(swell, pivot));
+        }
+        return {
+            slot: bucket.slot,
+            positions: still.positions.concat(positions),
+            normals: still.normals.concat(normals),
+            uvs: still.uvs.concat(uvs),
+            ...(hangs ? { hangs: (still.hangs ?? []).concat(hangs) } : {}),
+            ...(drives ? { drives: (still.drives ?? []).concat(drives) } : {}),
+        };
+    }
+
+    /** Copies of the corners of a bucket drawn {@link steadily}, and of all the others, which the swell moves. */
+    private partedBySwell(bucket: Bucket): { still: Bucket; moved: Bucket } {
+        const { slot, positions, normals, uvs, hangs, drives } = bucket;
+        const steady = this.steady.get(bucket) ?? [];
+        const count = positions.length / 3;
+        const edges = [0, ...steady.flat(), count];
+        const between: Vec2[] = [];
+        for (let index = 0; index < edges.length; index += 2) between.push([edges[index], edges[index + 1]]);
+        const taken = (ranges: readonly Vec2[]): Bucket => {
+            const from = (values: readonly number[], stride: number) =>
+                ranges.flatMap(([first, last]) => values.slice(first * stride, last * stride));
+            return {
+                slot,
+                positions: from(positions, 3),
+                normals: from(normals, 3),
+                uvs: from(uvs, 2),
+                ...(hangs ? { hangs: from(hangs, 4) } : {}),
+                ...(drives ? { drives: from(drives, driveStride) } : {}),
+            };
+        };
+        return { still: taken(steady), moved: taken(between) };
     }
 
     /**

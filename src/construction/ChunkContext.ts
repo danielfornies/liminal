@@ -10,7 +10,16 @@ import { slamBeat } from '../shared/drives';
 import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect, rectArea, rectCenter, rectContains, rectCorners, rectsOverlap } from '../shared/rect';
+import {
+    distanceToRect,
+    offsetRect,
+    rectArea,
+    rectCenter,
+    rectContains,
+    rectCorners,
+    rectsOverlap,
+} from '../shared/rect';
+import { offsetSwell, swellAt } from '../shared/swell';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal, LockPlace, Refuge, StandingBeast } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -45,6 +54,7 @@ import { Placement } from './Placement';
 import type { WallBand } from './perimeter';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
+import { liftedPieces } from './swellColliders';
 import {
     type BaredGround,
     type FlatArea,
@@ -141,6 +151,21 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
             };
         case 'window':
             return { ...spot, window: { ...spot.window, base: liftPoint(spot.window.base, origin, elevation) } };
+    }
+};
+
+/** The middle of a spot on the floor plane, in the coordinates it is given in. */
+const middleOfSpot = (spot: Spot): Vec2 => {
+    switch (spot.kind) {
+        case 'shaft':
+        case 'pool':
+            return rectCenter(spot.rect);
+        case 'fan':
+            return [spot.center[0], spot.center[2]];
+        case 'window':
+            return [spot.window.base[0], spot.window.base[2]];
+        default:
+            return [spot.apex[0], spot.apex[2]];
     }
 };
 
@@ -334,6 +359,8 @@ export class ChunkContext {
     /** Sides whose outdoor wall stands behind blocks the room has built against it, so no fronts are drawn on it. */
     readonly builtOver = new Set<Side>();
     private readonly colliders: Collider[] = [];
+    /** What is built {@link steadily}. */
+    private readonly steady = new Set<object>();
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
     /** The hook of the lamp being drawn, in chunk coordinates, while {@link hanging} draws one. */
@@ -401,7 +428,8 @@ export class ChunkContext {
     ) {
         this.room = info;
         const { coordinates, record, worldSeed } = info;
-        this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius);
+        const propEdgeRadius = info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius;
+        this.mesh = new MeshBatcher(this.origin, detail, propEdgeRadius, info.swell);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
         this.drawingSeed = hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant);
         this.drawingRandom = new SeededRandom(this.drawingSeed);
@@ -413,6 +441,7 @@ export class ChunkContext {
             seed: worldSeed,
             origin: this.origin,
             elevation: info.elevation,
+            ...(info.swell ? { swell: info.swell } : {}),
             flatAreas: this.flatAreas,
         };
     }
@@ -646,10 +675,8 @@ export class ChunkContext {
     }
 
     /** Whether a circle of `radius` at `point` reaches into floor kept clear (see {@link keptClear}). */
-    isKeptClear([x, z]: Vec2, radius: number): boolean {
-        return this.keptClear.some(
-            (rect) => Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1)) < radius,
-        );
+    isKeptClear(point: Vec2, radius: number): boolean {
+        return this.keptClear.some((rect) => distanceToRect(point, rect) < radius);
     }
 
     /** The room's own random stream, which everything its recipe builds draws from. */
@@ -697,6 +724,38 @@ export class ChunkContext {
         );
         draw();
         for (const { list, length } of kept) list.length = length;
+    }
+
+    /**
+     * Builds what `draw` draws where it says, whatever long slope lifts the rest of the room (`ChunkInfo.swell`): the land
+     * far below, a slide that runs straight through several rooms, the walls it shares with others.
+     */
+    steadily(draw: () => void): void {
+        const lists = [
+            this.colliders,
+            this.floorRegions,
+            this.fixtures,
+            this.spots,
+            this.seats,
+            this.rails,
+            this.emitters,
+        ];
+        const lengths = lists.map((list) => list.length);
+        this.mesh.steadily(draw);
+        lists.forEach((list, index) => {
+            for (const built of list.slice(lengths[index])) this.steady.add(built);
+        });
+    }
+
+    /** How far the room's long slope lifts something built at a point of it. */
+    private liftOf(built: object, point: Vec2): number {
+        return this.steady.has(built) ? 0 : swellAt(this.info.swell, point);
+    }
+
+    /** A collider as the room's long slope leaves it: whole where it lies level, and in pieces up and down the slope. */
+    private piecesOf(collider: Collider): { piece: Collider; lift: number }[] {
+        const { swell } = this.info;
+        return swell && !this.steady.has(collider) ? liftedPieces(collider, swell) : [{ piece: collider, lift: 0 }];
     }
 
     /** Has crows wheel high over `point`, in the current frame: over the dead, or over what kills. */
@@ -1647,7 +1706,7 @@ export class ChunkContext {
         this.exit = exit;
     }
 
-    /** Marks a doorway at `position` in the current frame, facing its z, that comes out on another shore. */
+    /** Marks a doorway at `position` in the current frame, facing its z, that comes out on the bed off another shore. */
     setWayToShore(position: Vec2, radius: number): void {
         const [at, ahead] = [this.toChunkPoint(position), this.toChunkPoint([position[0], position[1] + 1])];
         this.toShore = { position: at, radius, through: [ahead[0] - at[0], ahead[1] - at[1]] };
@@ -1706,16 +1765,28 @@ export class ChunkContext {
         const { elevation } = this.info;
         const terrain = this.terrain;
         const standingWater = standingWaterOf(terrain);
+        const swell = this.info.swell && offsetSwell(this.info.swell, origin);
         return {
             walls: chunkWallsOf(this),
-            colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
-            floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
-            fixtures: this.fixtures.map((fixture) => ({
-                ...fixture,
-                position: liftPoint(fixture.position, origin, elevation),
-                ...liftHang(fixture.hang, origin, elevation),
+            colliders: this.colliders.flatMap((collider) =>
+                this.piecesOf(collider).map(({ piece, lift }) =>
+                    liftCollider(offsetCollider(piece, origin), elevation + lift),
+                ),
+            ),
+            floorRegions: this.floorRegions.map((region) => ({
+                ...liftRegion(offsetRegion(region, origin), elevation),
+                ...(swell && !this.steady.has(region) ? { swell } : {}),
             })),
-            spots: this.spots.map((spot) => liftSpot(spot, origin, elevation)),
+            fixtures: this.fixtures.map((fixture) => {
+                const { position } = fixture;
+                const height = elevation + this.liftOf(fixture, [position[0], position[2]]);
+                return {
+                    ...fixture,
+                    position: liftPoint(position, origin, height),
+                    ...liftHang(fixture.hang, origin, height),
+                };
+            }),
+            spots: this.spots.map((spot) => liftSpot(spot, origin, elevation + this.liftOf(spot, middleOfSpot(spot)))),
             elevation,
             ...(this.info.seaLevel === undefined ? {} : { seaLevel: this.info.seaLevel }),
             ground: (position) => worldGroundHeight(terrain, position),
@@ -1740,21 +1811,31 @@ export class ChunkContext {
             doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
             seats: this.seats
                 .filter((seat) => !this.taken.some((point) => takes(point, seat)))
-                .map((seat) => liftSeat(seat, this.strewn, origin, elevation)),
-            rails: this.rails.map((rail) => ({
-                ...rail,
-                from: offsetPoint(rail.from, origin),
-                to: offsetPoint(rail.to, origin),
-                floor: rail.floor + elevation,
-                top: rail.top + elevation,
-            })),
+                .map((seat) => {
+                    const height = elevation + this.liftOf(seat, [seat.hips[0], seat.hips[2]]);
+                    return liftSeat(seat, this.strewn, origin, height);
+                }),
+            rails: this.rails.map((rail) => {
+                const height = elevation + this.liftOf(rail, rectCenter(boundsOf([rail.from, rail.to])));
+                return {
+                    ...rail,
+                    from: offsetPoint(rail.from, origin),
+                    to: offsetPoint(rail.to, origin),
+                    floor: rail.floor + height,
+                    top: rail.top + height,
+                };
+            }),
             sights: [...this.sights, ...this.lesserSights].map((sight) => ({
                 ...sight,
                 position: offsetPoint(sight.position, origin),
             })),
             emitters: groupStatues(this.emitters).map((emitter) => ({
                 ...emitter,
-                position: [emitter.position[0] + ox, emitter.position[1] + elevation, emitter.position[2] + oz],
+                position: liftPoint(
+                    emitter.position,
+                    origin,
+                    elevation + this.liftOf(emitter, [emitter.position[0], emitter.position[2]]),
+                ),
             })),
             jolts: this.jolts.map((jolt) => ({ ...jolt, position: liftPoint(jolt.position, origin, elevation) })),
             crowSigns: this.crowSigns.map(([x, y, z]) => [x + ox, y + elevation, z + oz]),
@@ -1765,7 +1846,11 @@ export class ChunkContext {
             })),
             beasts: this.beasts.map(({ standing }) => ({
                 ...standing,
-                feet: liftPoint(standing.feet, origin, elevation),
+                feet: liftPoint(
+                    standing.feet,
+                    origin,
+                    elevation + this.liftOf(standing, [standing.feet[0], standing.feet[2]]),
+                ),
             })),
             skyRim: this.skyRim,
         };

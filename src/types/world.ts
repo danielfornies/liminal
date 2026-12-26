@@ -1,6 +1,7 @@
 import type { ArchetypeId } from '../design/archetypes';
 import type { Motif, Tone } from './dreamer';
 import type { Rect, Vec2, Vec3 } from './geometry';
+import type { HighWater } from './highWater';
 import type { Hang, LightBehavior } from './lights';
 import type { Mood, MoodTint } from './moods';
 
@@ -102,7 +103,8 @@ export type Turning = (typeof turnings)[number];
  *
  * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
  * `mingles` marks a room its neighbours leak into through its doorways (`design/minglings.ts`); a room built
- * before they did, or pinned by a plan, has none and stays as it was.
+ * before they did, or pinned by a plan, has none and stays as it was. `highWater` is the line the sea has left on its walls
+ * (`design/highWater.ts`).
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -121,6 +123,7 @@ export type ChunkRecord = {
     turned?: Turning;
     wayIn?: Side;
     mingles?: true;
+    highWater?: HighWater;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */
@@ -192,7 +195,21 @@ export type Collider = (
  * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point. A
  * `slide` is a ramp too slick to stand on: whoever steps onto it slides down it, and cannot walk back up.
  */
-export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3; slide?: true };
+export type FloorRegion = Rect & {
+    height: number;
+    water: boolean;
+    polygon?: Vec2[];
+    plane?: Vec3;
+    slide?: true;
+    /** What lifts it from place to place, besides. */
+    swell?: Swell;
+};
+
+/**
+ * A long gentle slope laid over everything a room holds: how far each corner of a square grid is lifted, in metres, `cells`
+ * squares of `cell` metres each way from its `corner`, row by row. Neighbouring rooms agree wherever they meet.
+ */
+export type Swell = { corner: Vec2; cell: number; cells: number; heights: readonly number[] };
 
 /**
  * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only

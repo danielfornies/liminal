@@ -2,6 +2,49 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, high water
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- In the first rooms after the last beach there is now a line round the walls, at the same height in every room. We do not know how long it has been there. The wave is still out at sea.
+- There may be sand in the corners, and a chair on its back. How high the line is depends on you.
+- The ship has fewer lights on each time you see it. We counted. What becomes of it at the last beach also depends on you.
+- You may find that you have brought something home. Check the bedside table, or the mat.
+- The breakers sometimes jumped backwards on their way in, and then carried on as if nobody had seen. They now come in once each.
+- The seashells left about in rooms look like seashells.
+
+## 26 December 2026, ash
+
+This applies to every dream, including the one you are in.
+
+- The banks of slag round the open yards of the works were two thin halves that never quite met, and you could see through the top. They are now part of the ground, and always were.
+- The ground there was flat and might have been sand. It is ash. The wind has been over it, and left ripples, and uncovered some of what is underneath.
+
+## 26 December 2026, long slopes over the clouds
+
+This applies to every dream, including the one you are in.
+
+- There is no longer a fire crackling in the clouds of hell on earth. Nobody ever found the fire.
+
+This applies to new dreams only.
+
+- Some ways over the clouds, in heaven and in hell on earth, stopped in the air after a few hundred metres. They have been finished, or were never there.
+- The two ways run side by side and are joined by a bridge every few rooms. If you do not care for one, there is the other.
+- They now rise and sink a little as you go, very slowly. You may not notice until you look back.
+- A dream that begins in the clouds has one tower outside the front door. Its foot is somewhere below. We have not looked.
+
+## 26 December 2026, how deep you are
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- The chambers under the sea used to drain and let you out somewhere else entirely, now and then into a garden in full sun. They now let you out about as deep as you went in, nearly always under a roof. Some hatches had nowhere suitable to go, and are no longer there.
+- The lit door on the sea bed now comes out on the sea bed. You will have to walk up out of the water yourself.
+
+This applies to new dreams only.
+
+- Caves, sewers, catacombs and hell are now under the ground. You go down to them, and if you leave, you leave by going up.
+- Streets, gardens and anything else with a sky over it have been put back on the ground. Some of them had been forty metres below it, and still had weather.
+
 ## 26 December 2026, over the wall
 
 This applies to every dream, including the one you are in.

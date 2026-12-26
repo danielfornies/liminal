@@ -24,7 +24,8 @@ directory holds the pieces it is made from.
 | `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
-| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), the great dunes of the desert (`design/desertland.ts`), and the mud and water of the swamps (`design/mire.ts`). A room may stand water in a hollow it shaped (`context.fillHollow`) or strip the ground to a soil of its own within an outline (`context.bareGround`) |
+| `swellFaces.ts`, `swellColliders.ts` | Cut what is drawn and what is solid so it follows a long slope (§ Rooms on a long slope) |
+| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), the great dunes of the desert (`design/desertland.ts`), the mud and water of the swamps (`design/mire.ts`), and the banks of slag of the works (`design/slagBanks.ts`). A room may stand water in a hollow it shaped (`context.fillHollow`) or strip the ground to a soil of its own within an outline (`context.bareGround`) |
 | `soilLayers.ts` | How much of the ground under it each ground of a chunk hides at every point of its grid, where two run into one another or one creeps in over a floor. The shell lays them with `mesh.laidQuad`, and `materials/nodes/laidCover.ts` breaks the border up |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
@@ -200,6 +201,19 @@ point and what lies beside it:
   in `aloftLawn`, which takes the light of the open air rather than the room's.
 
 A stand-in draws all three as its chunk does, so nothing changes as the real one comes in.
+
+## Rooms on a long slope
+
+The ways over the clouds climb and fall by a few metres over a hundred (`ChunkInfo.swell`, `design/skySwells.ts`). A recipe
+still builds on a level floor at 0, and the slope is laid over the whole room at the end:
+
+- **What is drawn** is lifted corner by corner, long faces first cut along the creases of the slope (`swellFaces.ts`), so a
+  joint a few millimetres proud of the glass lies as flush as on a level floor.
+- **What is solid** is cut into pieces of two metres, each lifted by its own amount (`swellColliders.ts`).
+- **The floor** is lifted where it is asked for: `regionHeight` for a patch of floor, `worldGroundHeight` for the ground.
+- Lamps, spots, seats, rails and whatever sounds are lifted whole, by the slope beneath them.
+- **`context.steadily` keeps what it builds where it says**: the shell, the land far below, a slide through several rooms.
+- An opening's height is its `level` and the slope at that point (`openingCells`). Neighbouring rooms agree on it.
 
 ## Only what the eye can see
 
@@ -452,6 +466,8 @@ bands, stripes, papers, sprayed names, murals, windows and arrows, all but flat.
   stop short of it.
 - **Bands on the edge walls wait for the shell** (`ChunkContext.wallBands`), which sweeps them round the
   room's corners once it has planned them.
+- **A stain takes nothing** (`layStain`): it lies on the wall under whatever goes up later, runs into the corners, and thins
+  out by `covers` along its height and at its ends. It asks `isBare`, not `isFree`, so it goes on behind a lamp.
 - **Cut pieces from a sheet** (`sheetPiece` in `hangingParts.ts`), so that a dozen posters cost one draw.
 - **What reads the drawing must come out alike at every quality**: it is read in steps of 5 cm, so the flats a
   curve is cut into do not matter.
@@ -650,7 +666,8 @@ drystone wall and a hedge, low enough to look over. A `flowerbank` is a long rou
 `railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
 their own edges with rock, so between two of them only the collider stands, and the rock runs on.
 `mire` is a bank of mud with roots out of it.
-`slagbank` is a low bank of slag round the open yards of the works, its ends sinking away (`design/openYards.ts`).
+`slagbank` is a low bank of slag round the open yards of the works. It draws nothing either, for the bank is the ground itself
+(`slagLift` in `design/slagBanks.ts`): one slope for both chunks beside it, for their stand-ins and for the feet on it, slumping where a way goes through.
 `corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set

@@ -3,6 +3,8 @@ import { bladeTones, tuftClumps } from '../../materials/textures/wildTextures';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { placementOn } from '../elements/wallFace';
+import type { StainRun } from '../elements/wallWorks';
 
 /** How far the foot of ground cover sinks into the ground, so it never floats where the ground slopes. */
 const rootDepth = 0.04;
@@ -160,3 +162,57 @@ const drawMossBuds = (context: ChunkContext, position: Vec2, size: number): void
         },
         true,
     );
+
+/** One seedling in the frame of a wall, rooted at `x` and `y`: a thin stem bent up to the light, a few leaves, a flower on some. */
+const drawSeedling = (context: ChunkContext, random: SeededRandom, [x, y]: Vec2): void => {
+    const { mesh } = context;
+    const tall = random.range(0.06, 0.16);
+    const [aside, out] = [random.range(-0.35, 0.35) * tall, random.range(0.35, 0.6) * tall];
+    const foot: Vec3 = [x, y, 0];
+    const elbow: Vec3 = [x + aside * 0.4, y + tall * 0.3, out * 0.8];
+    const tip: Vec3 = [x + aside, y + tall, out];
+    mesh.tube('leaf', foot, elbow, 0.0022, 3);
+    mesh.tube('leaf', elbow, tip, 0.0018, 3);
+    const long = tall * random.range(0.3, 0.42);
+    for (const [sense, share] of [
+        [-1, 0.55],
+        [1, 0.75],
+        [-1, 1],
+        [1, 1],
+    ]) {
+        const [bx, by, bz]: Vec3 = [x + aside * share, y + tall * share, out * share + (1 - share) * out * 0.4];
+        mesh.quad(
+            'leaf',
+            [
+                [bx, by, bz],
+                [bx + sense * long * 0.5, by + long * 0.2, bz + long * 0.32],
+                [bx + sense * long, by + long * 0.3, bz + long * 0.1],
+                [bx + sense * long * 0.5, by + long * 0.2, bz - long * 0.2],
+            ],
+            [0, 1, 0.3],
+        );
+    }
+    if (random.chance(0.3)) mesh.sphere('petalPale', [tip[0], tip[1] + 0.004, tip[2]], random.range(0.007, 0.012), 4);
+};
+
+/** How many clumps of seedlings come up along a line in one room, near enough: along a longer one they stand further apart. */
+const mostClumps = 26;
+
+/** Seedlings come up in small clumps along a line `level` metres up the walls, wherever `runs` says the line lies. */
+export const addWallSeedlings = (
+    context: ChunkContext,
+    random: SeededRandom,
+    runs: readonly StainRun[],
+    level: number,
+): void => {
+    const length = runs.reduce((sum, { along: [from, to] }) => sum + to - from, 0);
+    const apart = Math.max(2.85, length / mostClumps);
+    for (const { face, along } of runs) {
+        const [from, to] = [Math.max(along[0], face.straight[0]) + 0.1, Math.min(along[1], face.straight[1]) - 0.1];
+        for (let at = from + random.range(0, apart / 2); at < to; at += apart * random.range(0.42, 1.58))
+            context.mesh.withFrame(placementOn(face, at), () => {
+                for (let left = random.integer(2, 5); left > 0; left--)
+                    drawSeedling(context, random, [random.range(-0.09, 0.09), level + random.range(-0.012, 0.008)]);
+            });
+    }
+};

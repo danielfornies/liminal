@@ -81,6 +81,20 @@ const keepFromTheDream = (context: ChunkContext): void => {
     addAnimal(context, { ...placement, turns: 1 }, { species: kept.species, pose, material: 'porcelain', scale });
 };
 
+/** A shell on the sleeper's own bedside table, before the clock, for someone the great wave let go (`design/highWater.ts`). */
+const keepFromTheSea = (context: ChunkContext): void => {
+    if (context.info.echo?.sea !== 'shell') return;
+
+    const [x, z] = alarmClock;
+    const random = new SeededRandom(hash(context.info.worldSeed, 'kept from the sea'));
+    addSmallThing(
+        context,
+        { position: [x + 0.02, z - 0.13], turns: 0, elevation: bedsideTop, pose: { yaw: 0.6 } },
+        'seashell',
+        random,
+    );
+};
+
 /**
  * The player's bedroom, where every game starts: the same room in every world, as it was when they fell
  * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
@@ -125,7 +139,10 @@ const bedroom: Archetype = {
 
         addBed(context, { position: bed.center, turns: 2 }, 'quilt');
         addLampTable(context, { position: otherBedside, turns: 0 }, false);
-        if (real) keepFromTheDream(context);
+        if (real) {
+            keepFromTheDream(context);
+            keepFromTheSea(context);
+        }
         addLampTable(context, { position: nightstand, turns: 0 }, true, !real);
         // The alarm clock, its red figures turned towards the pillow.
         const [clockX, clockZ] = alarmClock;
