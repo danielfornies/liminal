@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, as far as you can see
+
+This applies to every dream, including the one you are in.
+
+- The forest stopped a short walk away and was a bare black hill after that. It now goes on. So do the drowned woods of the swamps, the dead trees of the north and the birches in the abandoned park.
+- The world ended in an edge, about a hundred metres off, and from anywhere high up you could count its corners. It now ends in mist, like most things.
+
 ## 26 December 2026, more ways out
 
 This applies to every dream, including the one you are in, wherever you have not been yet.
