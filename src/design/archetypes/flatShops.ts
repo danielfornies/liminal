@@ -339,7 +339,7 @@ const lightCourt: Archetype = {
         riseHouse(context, hole);
         addPuddle(context, [middle + 0.6, middle - 0.4], [1.3, 0.9], { material: 'puddle', height: 0.016 });
         mesh.box('grating', [middle - 0.3, 0.012, middle - 0.3], [middle + 0.3, 0.03, middle + 0.3], ['bottom']);
-        context.addLight([middle, 6.2, middle], { color: 0x8fa8d8, candela: 26, behavior: steadyLight });
+        context.addLight([middle, 5, middle], { color: 0x8fa8d8, candela: 12, behavior: steadyLight });
         for (const [x, z] of [
             [2.2, 2.2],
             [size - 2.2, size - 2.2],
