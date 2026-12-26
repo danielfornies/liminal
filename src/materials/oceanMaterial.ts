@@ -200,6 +200,23 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
 };
 
 /**
+ * The land that goes on behind a shore past the last stand-in, which would else end there with the sky under it: from how
+ * far off it is drawn, in metres, how dark it lies before the haze, and how wide its heaths and fields are.
+ */
+const farLand = { from: 84, shade: [0.5, 0.47, 0.4], patches: 190 } as const;
+
+const landFarOff = (
+    shared: SharedUniforms,
+    at: Node<'vec2'>,
+    distance: Node<'float'>,
+    haze: Node<'vec4'>,
+): Node<'vec4'> => {
+    const patch = shared.u_seaPattern.sample(at.div(farLand.patches)).x;
+    const land = haze.rgb.mul(vec3(...farLand.shade)).mul(patch.mul(0.5).add(0.75));
+    return vec4(mix(land, haze.rgb, seaVeil(distance, haze.a)), 1);
+};
+
+/**
  * The sea's surface: the sky in its swell and its breakers, the bed showing through where it is shallow, foam where it
  * breaks, and out to a horizon in the haze. From under it, the day comes in through a window overhead, and past that
  * it mirrors the deep.
@@ -228,20 +245,27 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         return vec4(clip.xy, min(clip.z, clip.w.mul(0.99995)), clip.w);
     })();
     material.outputNode = Fn(() => {
+        const ray = positionWorld.sub(cameraPosition).toVar();
         const chart = chartAt(shared, rest);
         const point: SeaPoint = { depth: chart.depth.toVar(), out: chart.out.toVar(), outward: chart.outward.toVar() };
-        point.depth.lessThan(-0.45).discard();
+        const isLand = point.depth.lessThan(-0.45).toVar();
+        // Close by the land itself is there, and to an eye lower than the sea it would hang in the sky.
+        const isNear = length(ray.xz).lessThan(farLand.from).or(ray.y.greaterThan(0));
+        isLand.and(isNear).discard();
         const wave = surgeAt(rest, point, u_time, u_sea.w);
-        const ray = positionWorld.sub(cameraPosition).toVar();
         const distance = length(ray).toVar();
         const look = ray.div(distance).toVar();
         const slope = wave.slope.add(ripplesAt(shared, rest, distance).mul(u_sea.w)).toVar();
         const seen = vec4(0).toVar();
         If(isEyeUnderSea(shared), () => {
             seen.assign(fromUnder(shared, look, normalOf(slope, 0.7)));
-        }).Else(() => {
-            seen.assign(fromOver(shared, { point, wave, distance, look, slope, at: rest, haze: horizon }));
-        });
+        })
+            .ElseIf(isLand, () => {
+                seen.assign(landFarOff(shared, rest, distance, horizon));
+            })
+            .Else(() => {
+                seen.assign(fromOver(shared, { point, wave, distance, look, slope, at: rest, haze: horizon }));
+            });
         return vec4(seen.rgb.mul(leftByDark(shared, rest)), seen.a.mul(u_sea.y));
     })();
 

@@ -163,7 +163,8 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
 - it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;
 - where the land has fallen away (`ZoneDefinition.aloft`), rays looking down past all that is drawn march a
   relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze
-  (`landBelow.ts`).
+  (`landBelow.ts`). Land that has not fallen is left to the sky's haze, or the country would lie bright along the
+  horizon of a town that has the ways in the air near it.
 
 Their noise (`CloudNoise.ts`) is baked a few rows a frame from the start of the walk, faster once a sea of cloud comes
 near (`u_cloudSeaNear`), and all at once only behind the title. With no sea of cloud near the pass is not drawn, and costs
@@ -515,6 +516,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
   stands on the beach.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
+- **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
+  `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
 - **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks by up to about 5 m, slowly, and bares the

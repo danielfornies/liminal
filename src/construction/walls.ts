@@ -11,6 +11,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addDoorCasing, type CasedDoorway } from './elements/casings';
 import { addThreshold } from './elements/doors';
 import { mouldWallRun } from './elements/mouldings';
+import { type LandWall, landCrest, landWallOn } from './landCrest';
 import type { BoxFace } from './MeshBatcher';
 import type { Quad } from './quads';
 
@@ -548,16 +549,19 @@ export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
     }
 };
 
+/** How far a façade rises over the ceiling of the building behind it, in metres. */
+export const facadeOver = 0.8;
+
 /** How tall the wall between two walled gardens stands. */
 const gardenWallHeight = 2.4;
 
 /**
- * How tall this chunk's half of the wall on `side` stands, from its floor plane. Outdoors it rises as a
+ * How tall the wall on `side` stands at least, from this chunk's floor plane. Outdoors it rises as a
  * façade at least a little above the neighbour's ceiling, or above the top of a neighbouring façade that
  * stands higher, so no roof or hidden wall back ever shows over it. It always clears its opening. An edge
  * open from end to end has no façade to match, however far the ground drops across it.
  */
-export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
+const leastWallHeight = (context: EdgeOwner, side: Side): number => {
     const { neighbor, rise, level, shape } = context.info.edges[side];
     const openingTop =
         shape.kind === 'wall' || shape.kind === 'open' ? 0 : level + edgeOpeningHeight(context, side) + 0.3;
@@ -576,9 +580,32 @@ export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
             ? rise > 0.05 && shape.kind !== 'open'
                 ? rise + beyond.ceilingHeight
                 : 0
-            : rise + (isSeafrontEdge(context, side) ? frontCeilingOf(neighbor.zone) : beyond.ceilingHeight) + 0.8;
+            : rise +
+              (isSeafrontEdge(context, side) ? frontCeilingOf(neighbor.zone) : beyond.ceilingHeight) +
+              facadeOver;
     return Math.max(context.ceilingHeight, neighborTop, openingTop);
 };
+
+/** The land the wall on `side` is of, its crest along it, and how high it stands all along; undefined for a wall that was built. */
+export const edgeCrest = (
+    context: EdgeOwner,
+    side: Side,
+): { land: LandWall; crest: (along: number) => number; lowest: number } | undefined => {
+    const land = landWallOn(context, side);
+    if (!land) return undefined;
+
+    const crest = landCrest(context, side, land, [context.info.edges[side].rise + 1.7, leastWallHeight(context, side)]);
+    let lowest = Number.POSITIVE_INFINITY;
+    for (let along = 0; along <= context.size; along++) lowest = Math.min(lowest, crest(along));
+    return { land, crest, lowest };
+};
+
+/**
+ * How tall this chunk's half of the wall on `side` stands from end to end, from its floor plane. A wall of the land itself
+ * stands higher than that in places (`edgeCrest`).
+ */
+export const edgeWallHeight = (context: EdgeOwner, side: Side): number =>
+    edgeCrest(context, side)?.lowest ?? leastWallHeight(context, side);
 
 /**
  * Where this chunk's half of the wall on `side` stands from: below the lowest open ground along it, so

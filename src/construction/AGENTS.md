@@ -30,6 +30,7 @@ directory holds the pieces it is made from.
 | `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
+| `landCrest.ts` | How high the top of a wall runs that is the land itself, near and far |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `elements/paintedDoors.ts` | Hangs a door that is only part of a front as a leaf that shakes when it is tried (`addPaintedDoor`), and a prop's own door as one that opens (`addPropDoor`) |
@@ -153,7 +154,20 @@ Past the built chunks, the world goes on in rough stand-ins out to the quality p
 - its ceiling and roof indoors;
 - its edge walls round their openings.
 
-Where edges close on rock (`form.crags`) it draws their ridges, so the horizon is jagged rather than boxed.
+**Nothing on the horizon ends in a straight line.** What stands up against the sky is drawn from one rule by the chunk
+and by its stand-in, so a place keeps its outline as it comes nearer:
+
+- **a wall that is the land itself**, of rock, of mud or a hedge, has a crest that rises and falls (`landCrest.ts`) and a
+  face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
+  through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
+- **where edges close on rock** (`form.crags`) their ridges stand before it;
+- **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
+- **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
+  (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
+- **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
+  (`elements/flanks.ts`).
+
+Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`).
 
 It has no room, no props and no lamps: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
@@ -380,7 +394,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   - a great hotel in the snow, stone under a steep roof with dormers, and a bath house of logs (`lodgeFacades.ts`);
   - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from;
   - a furniture store and a block of offices in the farmland (`boxFacades.ts`).
-  - From too far off to be built, such a building is one plain box in its `facing` (`standIn.ts`).
+  - From too far off to be built, such a building is a box in its `facing` (`standIn.ts`), with the windows `farFronts.ts` gives it.
 
 A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
 never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs

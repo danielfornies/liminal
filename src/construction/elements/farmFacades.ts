@@ -110,7 +110,8 @@ const drawFarmBay = (site: FacadeSite, bay: Bay): number => {
     }
     // A small window up under the eaves of the tallest, so their faces are not bare above.
     if (eaves - bay.street > 6 && random.chance(0.6))
-        drawWindow(site, [middle - 0.35, middle + 0.35], [bay.street + 5.3, 0.7]);
+        for (let sill = bay.street + 5.3; sill + 1 < eaves; sill += 2.9)
+            drawWindow(site, [middle - 0.35, middle + 0.35], [sill, 0.7]);
     if (random.chance(0.3)) drawLeanTo(site, [x0 + 0.15, Math.min(x1 - 0.15, x0 + 2.4)], bay.street);
     if (random.chance(0.45)) drawIvy(site, bay, 0.05);
     return 0.05;

@@ -143,7 +143,7 @@ export class LandBelow {
 
     /** Where the ray from `eye`, as far `aloft` as given, meets the land along `direction` before `reach`. */
     seen(eye: Node<'vec3'>, direction: Node<'vec3'>, reach: number, aloft: Node<'float'>): LandSeen {
-        const { steps } = landBelowConfig;
+        const { steps, rises } = landBelowConfig;
         const distance = float(1).toVar();
         const previous = vec3(1, 0, 0).toVar();
         const found = float(0).toVar();
@@ -162,7 +162,9 @@ export class LandBelow {
             previous.assign(vec3(distance, gap, 0));
             distance.addAssign(max(gap.mul(0.55), distance.mul(0.012).add(0.5)));
         });
-        return { distance, seen: found.mul(smoothstep(reach, reach * 0.8, distance)) };
+        // Land that has not fallen away is no land below: it goes on under the haze of the sky there.
+        const fallen = smoothstep(0, rises[0], this.fallAt(eye.add(direction.mul(distance)).xz, aloft).fall);
+        return { distance, seen: found.mul(smoothstep(reach, reach * 0.8, distance)).mul(fallen) };
     }
 
     /** The relief map at a world point: height, lushness and flowers, each from 0 to 1. */
@@ -170,12 +172,15 @@ export class LandBelow {
         return this.relief.sample(xz.div(landBelowConfig.repeatMeters)).level(float(0));
     }
 
-    /** The height the land at `xz` has fallen to, and how much of the relief rises from it, from 0 to 1. */
-    private fallAt(xz: Node<'vec2'>, aloft: Node<'float'>): { floor: Node<'float'>; rising: Node<'float'> } {
+    /**
+     * How far the land at `xz` has fallen, the height it has fallen to, and how much of the relief rises from it, from
+     * 0 to 1.
+     */
+    private fallAt(xz: Node<'vec2'>, aloft: Node<'float'>): Record<'fall' | 'floor' | 'rising', Node<'float'>> {
         const air = skyAir(this.shared, xz, 3).toVar();
         const { rises, under } = landBelowConfig;
         const fall = max(air.a, aloft.mul(under)).toVar();
-        return { floor: air.b.sub(fall), rising: smoothstep(rises[0], rises[1], fall) };
+        return { fall, floor: air.b.sub(fall), rising: smoothstep(rises[0], rises[1], fall) };
     }
 
     /** The world height of the land below at `xz`. */

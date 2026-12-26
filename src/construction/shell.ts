@@ -15,6 +15,8 @@ import { addEdgeDoors } from './elements/doors';
 import { hangEntranceSign } from './elements/entranceSigns';
 import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
+import { drawLandFace } from './elements/landFace';
+import { drawOuterWalls } from './elements/outerWalls';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
@@ -460,13 +462,17 @@ export const buildShell = (context: ChunkContext): void => {
         // outdoors. Facing up, it never shows from inside, even up a shaft through the ceiling.
         if (context.info.landOver) buildLandOver(mesh, context.info, ceilingHeight);
         else mesh.level(context.info.zone.materials.wallUpper, area, ceilingHeight);
+        mesh.withoutHolding(() => drawOuterWalls(context, mesh));
     }
     const corners = planCorners(context);
     const head = wallHeadOf(context);
     for (const side of sides) {
         if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
-        else buildEdgeWall(context, side);
+        else {
+            buildEdgeWall(context, side);
+            mesh.withoutHolding(() => drawLandFace(context, side));
+        }
     }
     softenRoom(context, corners, head);
     for (const { material, profile, blocked } of context.wallBands)
