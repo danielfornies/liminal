@@ -27,8 +27,8 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { normalOf, type SeaPoint, type Surge, surgeAt } from '../rendering/sea/swell';
-import { horizonAir, skyAir } from '../rendering/skyAir';
-import { afterglow } from '../rendering/weather/weatherAir';
+import { horizonAir, horizonReach, skyAir } from '../rendering/skyAir';
+import { afterglow, throughHaze } from '../rendering/weather/weatherAir';
 import { atmosphereLayer, lampsInSea, sampleLightField } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
 import { isEyeUnderSea, seaWithoutEnd, throughSea } from './nodes/sea';
@@ -53,6 +53,17 @@ const oceanLook = {
 /** How much of the sea, and of what floats on it, the haze has `distance` metres off, where it lies `thick` to the metre. */
 export const seaVeil = (distance: Node<'float'>, thick: Node<'float'>): Node<'float'> =>
     exp(pow(distance.mul(thick).div(oceanLook.fades), 0.9).negate()).oneMinus();
+
+/**
+ * How much of the water close by the haze has: as much as of the rocks and the sand beside it, up to `within` metres, or in
+ * fog its foam lies dark on a white shore. The mist low over the ground adds `mist` to the haze a metre.
+ */
+const nearHaze = { within: 40, mist: 0.05 } as const;
+
+const nearVeil = (shared: SharedUniforms, distance: Node<'float'>, thick: Node<'float'>): Node<'float'> => {
+    const density = thick.add(shared.u_groundMist.mul(nearHaze.mist));
+    return throughHaze(shared, min(distance, nearHaze.within).mul(density)).oneMinus();
+};
 
 /** What the chart says of the sea at a world point, as the tide has it. */
 const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
@@ -197,7 +208,7 @@ const fromOver = (shared: SharedUniforms, { point, wave, distance, look, slope, 
         froth,
         white.mul(0.92),
     );
-    const veil = seaVeil(distance, haze.a).toVar();
+    const veil = max(seaVeil(distance, haze.a), nearVeil(shared, distance, haze.a)).toVar();
     const alpha = mix(covered, 1, veil).toVar();
     const colour = mix(added.div(max(covered, 0.02)), haze.rgb, veil);
     // Where the last of a wave runs out, it thins to nothing.
@@ -222,6 +233,16 @@ const landFarOff = (
 };
 
 /**
+ * The air the horizon is lost in one way from the eye, and how thick the haze is on the way `off` to a point of the sea: a
+ * bank of fog before the eye has the water behind it as it has the rocks, or foam lies dark on a white sea.
+ */
+const hazeOverSea = (shared: SharedUniforms, off: Node<'vec2'>): Node<'vec4'> => {
+    const air = horizonAir(shared, normalize(off.add(1e-4))).toVar();
+    const halfWay = skyAir(shared, cameraPosition.xz.add(off.mul(0.5)), 0).a;
+    return vec4(air.rgb, mix(halfWay, air.a, smoothstep(horizonReach * 0.4, horizonReach, length(off))));
+};
+
+/**
  * The sea's surface: the sky in its swell and its breakers, the bed showing through where it is shallow, foam where it
  * breaks, and out to a horizon in the haze. From under it, the day comes in through a window overhead, and past that
  * it mirrors the deep.
@@ -236,7 +257,7 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
         fog: false,
     });
     const rest = varying(positionLocal.xz.add(cameraPosition.xz), 'v_seaAt');
-    const horizon = varying(horizonAir(shared, normalize(positionLocal.xz.add(1e-4))), 'v_seaHorizon');
+    const horizon = varying(hazeOverSea(shared, positionLocal.xz), 'v_seaHorizon');
     material.positionNode = Fn(() => {
         const at = positionLocal.xz.add(cameraPosition.xz).toVar();
         const { height } = surgeAt(at, chartAt(shared, at), u_time, u_sea.w);

@@ -38,7 +38,7 @@ const mirrored = { share: 0.42, lost: 20, breaks: 1.6 } as const;
  * and broken by the swell.
  */
 export const createShipMaterial = (shared: SharedUniforms, isMirrored: boolean): MeshBasicNodeMaterial => {
-    const { u_time, u_sea, u_seaPattern, u_seaLight, u_sunDirection } = shared;
+    const { u_time, u_sea, u_greatWave, u_seaPattern, u_seaLight, u_sunDirection } = shared;
     const material = new MeshBasicNodeMaterial({
         name: isMirrored ? 'shipMirrored' : 'ship',
         transparent: true,
@@ -84,7 +84,8 @@ export const createShipMaterial = (shared: SharedUniforms, isMirrored: boolean):
         own.assign(mix(own, lit.mul(0.6), froth));
         own.addAssign(paint.rgb.mul(paint.a));
         const veil = seaVeil(distance, haze.a).toVar();
-        if (!isMirrored) return vec4(mix(own, haze.rgb, veil), u_sea.y);
+        const shown = u_greatWave.z;
+        if (!isMirrored) return vec4(mix(own, haze.rgb, veil), shown);
 
         const broken = u_seaPattern.sample(
             vec2(
@@ -96,7 +97,7 @@ export const createShipMaterial = (shared: SharedUniforms, isMirrored: boolean):
             .mul(smoothstep(mirrored.lost, 0, over))
             .mul(mirrored.share)
             .mul(veil.oneMinus());
-        return vec4(mix(own, u_seaLight.mul(0.3), 0.35), shows.mul(u_sea.y));
+        return vec4(mix(own, u_seaLight.mul(0.3), 0.35), shows.mul(shown));
     })();
     return material;
 };

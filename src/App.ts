@@ -1857,7 +1857,7 @@ export class App {
         this.shared.u_followingDark.value.w = 0;
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
-            this.pointReach.update();
+            this.pointReach.update(this.lightField.wallChanges);
             // A room's sheen is kept, and the statue, its pieces and the beasts are not.
             const others = this.beastFigures.reduce(
                 (rest, figure) => () => figure.without(rest),
@@ -1929,7 +1929,7 @@ export class App {
         this.renderer.setRenderTarget(null);
         // Under the sea no floor shines, so no room is captured for its sheen.
         if (!this.ocean.isOverhead) this.sheens?.update(this.scene, this.player.position, this.seconds);
-        this.pointReach.update();
+        this.pointReach.update(this.lightField.wallChanges);
         this.mirrors?.update(
             this.scene,
             this.camera,

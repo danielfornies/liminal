@@ -49,6 +49,10 @@ const carriedMesh = (carried: readonly Carried[], meshOf: MeshMaker): ReturnType
     const { geometry } = made.mesh;
     const positions = geometry.getAttribute('position') as BufferAttribute;
     const normals = geometry.getAttribute('normal') as BufferAttribute;
+    const bound = () => {
+        geometry.computeBoundingSphere();
+        if (geometry.boundingBox) geometry.computeBoundingBox();
+    };
     for (const [index, each] of carried.entries()) {
         const { from, to } = stretches[index];
         const { positions: ownPositions, normals: ownNormals } = each.drawn.corners;
@@ -72,10 +76,10 @@ const carriedMesh = (carried: readonly Carried[], meshOf: MeshMaker): ReturnType
                 attribute.addUpdateRange(from * 3, (to - from) * 3);
                 attribute.needsUpdate = true;
             }
-            geometry.computeBoundingSphere();
+            bound();
         };
     }
-    geometry.computeBoundingSphere();
+    bound();
     return made;
 };
 

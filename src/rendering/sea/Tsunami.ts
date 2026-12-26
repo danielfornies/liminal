@@ -8,7 +8,7 @@ import {
     waveStance,
 } from '../../design/greatWave';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
-import { createTsunamiMaterial, createTsunamiState, lostIn, waveShape } from '../../materials/tsunamiMaterial';
+import { createTsunamiMaterial, createTsunamiState, waveAir, waveShape } from '../../materials/tsunamiMaterial';
 import { clamp, smoothstep } from '../../shared/math';
 import { typedEntries } from '../../shared/objects';
 import type { Vec2 } from '../../types/geometry';
@@ -120,6 +120,7 @@ export class Tsunami {
         public near: number,
     ) {
         this.state.way.value.set(...way);
+        shared.u_greatWave.value.set(...way, 0);
         this.mesh = new Mesh(sheetGeometry(), createTsunamiMaterial(shared, this.state));
         this.mesh.frustumCulled = false;
         this.mesh.visible = false;
@@ -143,6 +144,7 @@ export class Tsunami {
     /** Puts it away where there is no sea in view. On the next shore it may have come on. */
     hide(): void {
         this.mesh.visible = false;
+        this.shared.u_greatWave.value.z = 0;
         this.ship.hide();
         this.isWatched = false;
         this.stared = 0;
@@ -158,14 +160,14 @@ export class Tsunami {
         const [least, most] = span;
         const { unseen, after, turnedAway } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
-        const { u_sea, u_time } = this.shared;
-        const { shown, walked } = this.state;
+        const { u_sea, u_greatWave, u_time } = this.shared;
+        const { walked } = this.state;
         const isOut = u_sea.value.z === 0 && u_sea.value.y > 0.5;
         if (isOut) this.ashore += deltaSeconds;
         camera.getWorldDirection(this.ahead);
         const [x, z] = this.way;
         const facing = (this.ahead.x * x + this.ahead.z * z) / (Math.hypot(this.ahead.x, this.ahead.z) || 1);
-        const isHidden = this.shared.u_weatherAir.value.w >= lostIn.to;
+        const isHidden = this.shared.u_weatherAir.value.w >= waveAir.hiddenIn;
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
         walked.value = camera.position.z * x - camera.position.x * z;
         const { hasRisen } = this;
@@ -188,8 +190,8 @@ export class Tsunami {
         this.stop(deltaSeconds, isUnseen ? -1 : facing);
         this.swim(deltaSeconds, isUnseen);
         this.stand();
-        shown.value = u_sea.value.y;
         this.mesh.visible = isOut && !isHidden && this.hasRisen;
+        u_greatWave.value.z = this.mesh.visible ? smoothstep(0.5, 1, u_sea.value.y) : 0;
         this.ship.update(camera, level, u_time.value, this.mesh.visible);
         this.mesh.position.set(camera.position.x, level, camera.position.z);
         this.mesh.updateMatrixWorld();

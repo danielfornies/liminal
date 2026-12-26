@@ -117,6 +117,8 @@ const seaUniforms = () => ({
      * how far the day is shut out from it, from 0 to 1, by the door of a lock.
      */
     u_seaOutward: sharedVector4(new Vector4()),
+    /** The way out to the great wave, along `x` and `z`, and how far it has come into view, from 0 where there is none to 1. */
+    u_greatWave: sharedVector3(new Vector3()),
     /** The light its water scatters just under the surface, in the water's own colour. */
     u_seaLight: sharedVector3(new Vector3()),
     /**

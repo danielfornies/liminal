@@ -34,6 +34,7 @@ import type { Vec2 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
+import { BoxedMesh } from './BoxedMesh';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
 import { putPaintedLeaf } from './elements/paintedDoors';
@@ -267,7 +268,9 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
     const { slot } = drawn.parts[0];
     const role = making.library.roleOf(slot.material);
-    const mesh = new Mesh(geometry, material);
+    // What its shader moves may leave the box it is at rest in.
+    if (!('positionNode' in material && material.positionNode)) geometry.computeBoundingBox();
+    const mesh = new BoxedMesh(geometry, material);
     mesh.castShadow = role.castShadow && !slot.laid;
     mesh.receiveShadow = true;
     if (role.reflective) mesh.layers.set(reflectiveLayer);
