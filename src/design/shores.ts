@@ -52,6 +52,7 @@ export const shoreOf = {
     street: 'city',
     alley: 'city',
     backyards: 'city',
+    courtyard: 'city',
     megablock: 'city',
     arcade: 'city',
     club: 'city',

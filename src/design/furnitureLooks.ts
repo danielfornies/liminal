@@ -129,6 +129,7 @@ const furniture = {
     field: { ...rustic, bench: { log: 2, park: 1 } },
     downs: { ...rustic, bench: { log: 2, park: 1 } },
     cornfield: { ...rustic, bench: { log: 2, park: 1 } },
+    courtyard: { ...rustic, bench: { slab: 2, slats: 1 }, woods: ['teak'] },
     backyards: { ...rustic, bench: { log: 2, park: 1 } },
     desert: { ...rustic, bench: { slab: 2, log: 1 }, woods: ['bleachedWood'] },
     furnitureStore: {

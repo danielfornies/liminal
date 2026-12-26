@@ -3,6 +3,7 @@ import { typedKeys } from '../../shared/objects';
 import type { ChunkCoordinates } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { type ArchetypeId, archetypes } from '../archetypes';
 import { plazaAt } from '../blockPlan';
 import { parseSteps } from '../dreamSteps';
 import { latestJourney } from '../journey';
@@ -114,5 +115,34 @@ describe('places that stand within another', () => {
         });
         expect(kinds.length).toBeGreaterThan(20);
         expect(kinds.filter((ways) => ways >= 2).length / kinds.length).toBeGreaterThan(0.8);
+    });
+
+    test('are courts on the level in the middle of the great buildings, each of one kind that suits its building', () => {
+        expect(precinctsOf('school', 16)).toBeUndefined();
+        expect(precinctsOf('school', 17)).toBe(precincts.innerCourts);
+        for (const host of ['school', 'hotel', 'cathedral'] as const) {
+            const layout = new WorldLayout(3, { ...emptySave(), steps: parseSteps(`${host},${host}`).steps });
+            const courts = new Map<string, { archetype: ArchetypeId; elevation: number }[]>();
+            for (const chunk of around) {
+                const set = host === 'cathedral' ? precincts.cloisters : precincts.innerCourts;
+                const block = blockAt(3, chunk, set);
+                if (
+                    !block ||
+                    Math.max(Math.abs(chunk.x), Math.abs(chunk.z)) > 9 ||
+                    layout.zoneOf(chunk) !== 'courtyard'
+                )
+                    continue;
+
+                const { archetype } = layout.chunk(chunk);
+                const name = `${block.x},${block.z}`;
+                courts.set(name, [...(courts.get(name) ?? []), { archetype, elevation: layout.elevation(chunk) }]);
+            }
+            const whole = [...courts.values()].filter((rooms) => rooms.length === 4);
+            expect(whole.length, host).toBeGreaterThan(1);
+            for (const [first, ...others] of whole) {
+                expect(archetypes[first.archetype].courtOf).toContain(host);
+                for (const other of others) expect(other).toEqual(first);
+            }
+        }
     });
 });

@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, in the middle of the building
+
+This applies to dreams you have not started yet.
+
+- Some of the buildings turn out to go round something. It is outdoors, and has been in there the whole time. All the windows look at it.
+- The school has a playground with one game of hopscotch on it. It is about four hundred squares. The ball is at the end.
+- The hotel has four pools and four loungers. They all face the same way. There is nothing over there.
+- The offices have a lawn, with a desk on it. The palace has its hedges cut four times over. The gallery has put the big one outside.
+- The cathedral has a cloister, and a tree that was there first.
+
 ## 26 December 2026, in one side and out the other
 
 This applies to dreams you have not started yet. The old ones stay how you left them.

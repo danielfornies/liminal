@@ -30,6 +30,7 @@ export const zoneIds = [
     'downs',
     'cornfield',
     'backyards',
+    'courtyard',
     'desert',
     'poolrooms',
     'forest',

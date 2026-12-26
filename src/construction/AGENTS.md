@@ -342,6 +342,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
+- `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
+  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table.
+
 A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
 never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs
 running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture

@@ -27,6 +27,7 @@ the save, physics, doors and unease.
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
+| `courts.ts` | Which kind of court stands in the middle of which building |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
@@ -199,6 +200,10 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     **in the megastructure**, courts lie open to the rain with streets at the bottom;
   - clubs, arcades and car parks back on to the alleys, churches stand in graveyards and graveyards in the great church,
     caves run through the walls of canyons, and here and there a bath house stands in the snow.
+  - **courts in the great buildings**, from the seventeenth edition: four rooms square, open to the sky, in the middle of
+    schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
+    building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
+    is climbed indoors.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.

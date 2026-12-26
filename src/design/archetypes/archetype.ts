@@ -60,6 +60,8 @@ export type Archetype = {
     streetPlace?: 'way' | 'crossing' | 'square';
     /** Where among the blocks of the neon rain it belongs (see `design/blockPlan.ts`); it comes up nowhere else there. */
     blockPlace?: BlockPlace;
+    /** For a court open to the sky, the buildings it is found in the middle of (see `design/courts.ts`). */
+    courtOf?: readonly ZoneId[];
     /** True where something of the room's stands high along its edges, so no coaster's track is carried across it. */
     standsTall?: true;
     /**

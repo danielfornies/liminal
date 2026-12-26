@@ -127,6 +127,7 @@ export const elevationConfig = {
         downs: { perChunk: 0, limit: 0, jitter: 0 },
         /** The corn and the back gardens lie on wide level shelves of the hills, a few steps from one to the next. */
         cornfield: { perChunk: 0, limit: 0, jitter: 0, wing: 7, follow: 1 },
+        courtyard: { perChunk: 0, limit: 0, jitter: 0, wing: 6 },
         backyards: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1 },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
@@ -290,6 +291,18 @@ const standsInBlock = (
 };
 
 /**
+ * The rooms round the court beginning at `block`, two to a side. A court lies at the level of the highest of them, so that
+ * every stair to it is climbed indoors.
+ */
+const roomsRoundCourt = ({ x, z }: ChunkCoordinates): ChunkCoordinates[] =>
+    [0, 1].flatMap((along) => [
+        { x: x + along, z: z - 1 },
+        { x: x + along, z: z + 2 },
+        { x: x - 1, z: z + along },
+        { x: x + 2, z: z + along },
+    ]);
+
+/**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
  */
@@ -302,7 +315,11 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
     for (const precincts of shelvesOf ? [] : precinctsHolding(zone, journeyEditionOf(seed))) {
         const block = standsInBlock(seed, coordinates, zone, precincts);
-        if (block && precincts.onItsHost) return proceduralElevation(seed, block, districtOf(seed, block).zone);
+        if (block && precincts.onItsHost) {
+            const { zone: host } = districtOf(seed, block);
+            const level = (chunk: ChunkCoordinates) => proceduralElevation(seed, chunk, host);
+            return zone === 'courtyard' ? Math.max(...roomsRoundCourt(block).map(level)) : level(block);
+        }
         if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
     }
 

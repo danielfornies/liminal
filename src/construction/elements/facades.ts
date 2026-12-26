@@ -6,6 +6,7 @@ import type { CornerPlan } from '../perimeter';
 import { edgeWallHeight, isSeafrontEdge } from '../walls';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
+import { courtFacade } from './courtFacades';
 import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
@@ -24,6 +25,7 @@ const facadeBuilders = {
     backs: backsFacade,
     slab: slabFacade,
     estate: estateFacade,
+    court: courtFacade,
     plant: plantFacade,
     suburb: suburbFacade,
     farm: farmFacade,

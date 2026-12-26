@@ -55,6 +55,7 @@ import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
+import { courtArchetypes } from './courts';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
@@ -411,6 +412,7 @@ export const archetypes = dressed({
     ...parkingRampArchetypes,
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
+    ...courtArchetypes,
     ...megablockSquares,
 } satisfies Record<string, Archetype>);
 

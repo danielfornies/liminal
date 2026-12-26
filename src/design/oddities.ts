@@ -165,6 +165,7 @@ const homes: Record<ZoneId, Home> = {
     downs: 'land',
     cornfield: 'land',
     backyards: 'land',
+    courtyard: 'land',
     desert: 'land',
     forest: 'land',
     sea: 'land',

@@ -16,6 +16,7 @@ import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
+import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -2754,6 +2755,8 @@ export class WorldLayout {
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
+        if (zone === 'courtyard') return courtOdds(this.seed, coordinates, plausible, (id) => archetypes[id].courtOf);
+
         const sky = zone === 'fallenSky' ? 'fallenSky' : 'skyway';
         if (this.landAtFoot(coordinates, zone).length) return { [skyFeet[sky]]: 1 };
         const lanes = this.laned && isSkyway(zone) && !deadEnd ? this.laneSidesOf(coordinates) : undefined;

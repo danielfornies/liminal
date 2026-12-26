@@ -2,7 +2,7 @@ import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { patchBesidePlazas } from './blockPlan';
 import { buildingAt } from './cityGrid';
-import { type JourneyEdition, laysFactories, laysFairHalls, laysMixedDistricts } from './journey';
+import { type JourneyEdition, laysCourts, laysFactories, laysFairHalls, laysMixedDistricts } from './journey';
 import type { EdgeOdds } from './worldConfig';
 
 /** How the blocks of one place are laid out within another. */
@@ -135,6 +135,42 @@ export const precincts = {
         ways: { door: 0.2, wide: 0.65, wall: 0.15 },
         onItsHost: true,
         laidBy: laysMixedDistricts,
+    },
+    /** A cloister, or a graveyard, in the middle of the great church; before there were cloisters, see `churchyards`. */
+    cloisters: {
+        blocks: { cathedral: { courtyard: 1.4, cemetery: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.7,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'cloisterRow', block: 'cloisterBlock', shape: 'cloisterShape' },
+        },
+        stream: 'cloisterKind',
+        ways: { door: 0.5, wide: 0.36, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysCourts,
+    },
+    /** Courts open to the sky in the middle of the great buildings, their own windows on all four sides. */
+    innerCourts: {
+        blocks: {
+            school: { courtyard: 1 },
+            hotel: { courtyard: 1 },
+            palace: { courtyard: 1 },
+            gallery: { courtyard: 1 },
+            office: { courtyard: 1 },
+        },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.62,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'innerRow', block: 'innerBlock', shape: 'innerShape' },
+        },
+        stream: 'innerKind',
+        ways: { door: 0.5, wide: 0.36, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysCourts,
     },
     /** Churches standing in their graveyards, and graveyards in the middle of the great church. */
     churchyards: {
