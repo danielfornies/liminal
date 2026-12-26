@@ -1,6 +1,7 @@
 import type { ArchetypeId } from '../../design/archetypes';
-import type { FacadeBuilder } from './facadeSite';
+import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
 import { drawWindowedBay, type WindowedFront } from './windowedFront';
+import { drawBackBay, drawDeckBay } from './yardFronts';
 
 /**
  * The fronts a building turns to its own court: every bay the same from one end to the other, in the brick, the stone or
@@ -97,8 +98,17 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
     },
 };
 
+/** The courts whose fronts are no windowed wall. */
+const builtFronts: Partial<Record<ArchetypeId, (site: FacadeSite, bay: Bay) => number>> = {
+    openDeck: drawDeckBay,
+    clubYard: drawBackBay,
+};
+
 export const courtFacade: FacadeBuilder = {
     bayWidths: [2.9, 3.6],
     even: true,
-    drawBay: (site, bay) => drawWindowedBay(site, bay, fronts[site.context.info.record.archetype] ?? schoolFront),
+    drawBay: (site, bay) => {
+        const { archetype } = site.context.info.record;
+        return builtFronts[archetype]?.(site, bay) ?? drawWindowedBay(site, bay, fronts[archetype] ?? schoolFront);
+    },
 };

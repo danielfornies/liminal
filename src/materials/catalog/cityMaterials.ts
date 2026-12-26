@@ -250,6 +250,13 @@ export const cityMaterials = {
     roadPaint: { ...plain('#d9d6cc', 0.55), puddles: true },
     darkWindow: plain('#14171c', 0.08, 0.3),
     litWindow: glow('#ffc98a', 1.6),
+    /** The inside of a car park seen from outside it: what its lamps make of the back wall and of the slab overhead. */
+    deckDepth: glow('#8a5a2a', 0.2),
+    deckSoffit: glow('#b47a3a', 0.34),
+    /** A bulb of the strings over a back yard: low, since hundreds hang together. */
+    yardBulb: glow('#ffb45c', 2.6),
+    /** A window high in the back of a club, the dance floor's violet behind it. */
+    clubPane: glow('#7b3fe0', 1.4),
     /** The glass of an office block by day, more sky than window. */
     skylineGlass: plain('#8fbdea', 0.06, 0.75),
     paintYellow: plain('#d1a326', 0.6),
