@@ -76,6 +76,7 @@ import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
 import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/DoorwayLight';
+import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
@@ -1422,6 +1423,7 @@ export class App {
         renderer.outputColorSpace = SRGBColorSpace;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;
+        renderer.setOpaqueSort(drawOrder);
         this.root.append(renderer.domElement);
         const environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04);
         this.scene.environment = environment.texture;
