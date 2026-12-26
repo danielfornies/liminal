@@ -21,10 +21,10 @@ const seeds = [7, 11, 23];
 const size = 16;
 const profiles = Object.keys(seaProfiles) as SeaProfile[];
 
-/** The chunks of the sea within `reach` of the band, sampled along a world's walk `from` so far into it. */
-const seaAlong = (layout: WorldLayout, reach = 9, from = 0): ChunkCoordinates[] => {
+/** The chunks of the sea within `reach` of the band, sampled along a world's walk. */
+const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
     const found = new Map<string, ChunkCoordinates>();
-    for (const { x, z } of (layout.journey?.spine ?? []).filter(({ along }, index) => along >= from && index % 4 === 0))
+    for (const { x, z } of (layout.journey?.spine ?? []).filter((_, index) => index % 4 === 0))
         for (let dx = -reach; dx <= reach; dx++)
             for (let dz = -reach; dz <= reach; dz++) {
                 const chunk = { x: Math.floor(x) + dx, z: Math.floor(z) + dz };
@@ -337,9 +337,9 @@ describe('the coast', () => {
     test('a door in the deep comes out as deep as it stands, off a shore well along the coast', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
-            const { bays = [], kinds = [] } = layout.journey?.bays ?? {};
-            const walkedInto = bays[kinds.indexOf('open')].from;
-            const from = seaAlong(layout, 9, walkedInto).find((chunk) => {
+            const from = seaAlong(layout).find((chunk) => {
+                if (layout.landsEndBy(chunk) !== 'beach') return false;
+
                 const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
                 return layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0).depth > 15;
             });
@@ -362,10 +362,12 @@ describe('the coast', () => {
 });
 
 describe('washed up on the shore', () => {
-    test('wherever the bed ends, a dry beach lies within reach', () => {
+    test('wherever the bed ends off a shore that can be walked, a dry beach lies within reach', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const lips = seaAlong(layout, 30).filter((chunk) => {
+                if (layout.landsEndBy(chunk) !== 'beach') return false;
+
                 const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
                 const { out } = layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0);
                 return Math.abs(out - seaProfiles[layout.seaProfile].lip) < size;

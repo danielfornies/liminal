@@ -2173,7 +2173,7 @@ export class WorldLayout {
         return landsEndOf[this.journey?.bays?.kinds[bay] ?? 'open'];
     }
 
-    private landsEndBy(chunk: ChunkCoordinates): LandsEnd {
+    landsEndBy(chunk: ChunkCoordinates): LandsEnd {
         const { coast, journey } = this;
         return coast && journey?.bays ? this.landsEndAt(coast.bayOf(chunk)) : this.previewedEnd;
     }
