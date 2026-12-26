@@ -90,7 +90,8 @@ Several sessions change this repository at once, and `main` moves many times a d
   shut in behind its own front door begins again (`isShutIn` in `world/worldSave.ts`).
 - **Every room stays walkable.** Every opening must reach every other on foot, and the deepest and highest
   floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
-  oddity.
+  oddity. **Nobody may ever be held anywhere**: should a place shut someone in all the same, `world/HeldFast.ts` brings
+  them away (`src/design/AGENTS.md` § Nobody is held).
 - **Every chunk stays in budget.** `src/construction/tests/budgetChecks.ts` caps triangles and lights per
   chunk.
 - **Chunks build at floor 0, in chunk coordinates from 0 to 16 m.** Elevation is applied afterwards.

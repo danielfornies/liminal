@@ -1,7 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import { SeededRandom } from '../../shared/random';
 import type { ChunkContents } from '../../types/chunk';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Collider, FloorRegion } from '../../types/world';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionHeight, WorldPhysics } from '../WorldPhysics';
 
@@ -91,5 +91,80 @@ describe('looking along a line', () => {
             return isBlocked;
         });
         expect(new Set(found).size).toBe(2);
+    });
+});
+
+describe('walking on', () => {
+    const [radius, step] = [0.3, 0.06];
+    /** Where a body comes to that sets out from the middle of a floor at 0 and takes `steps` along `[dx, dz]`. */
+    const walk = (
+        colliders: Collider[],
+        from: Vec3,
+        [dx, dz]: Vec2,
+        steps: number,
+        regions: FloorRegion[] = [],
+    ): Vec3 => {
+        const chunk = { colliders, floorRegions: regions, elevation: 0, ground: () => 0 } as unknown as ChunkContents;
+        const physics = new WorldPhysics({ around: () => [chunk], chunkAt: () => chunk });
+        let at = from;
+        for (let index = 0; index < steps; index++) {
+            const [x, z] = physics.walkCircle(at, [at[0] + dx * step, at[2] + dz * step], radius);
+            at = [x, physics.floorAt([x, z], at[1]).height, z];
+        }
+        return at;
+    };
+    /** Two walls that leave `gap` metres between them, from x = 1 on. */
+    const walls = (gap: number): Collider[] => [
+        { shape: 'box', x0: 1, x1: 4, z0: -2, z1: -gap / 2 },
+        { shape: 'box', x0: 1, x1: 4, z0: gap / 2, z1: 2 },
+    ];
+
+    test('goes through a gap it fits, and never into one it does not', () => {
+        expect(walk(walls(0.7), [0, 0, 0], [1, 0], 100)[0]).toBeGreaterThan(4);
+        for (const gap of [0.2, 0.35, 0.5]) {
+            const pushed = walk(walls(gap), [0, 0, 0.02], [1, 0], 100);
+            expect(pushed[0], `a gap of ${gap} m`).toBeLessThan(1);
+            expect(walk(walls(gap), pushed, [-1, 0], 20)[0], `out of a gap of ${gap} m`).toBeLessThan(0);
+        }
+    });
+
+    test('drops off an edge onto open floor, and never into a slot too narrow to stand in', () => {
+        const ledge: FloorRegion = { x0: -4, z0: -4, x1: 1, z1: 4, height: 1.2, water: false };
+        const underLedge: Collider = { shape: 'box', x0: -4, z0: -4, x1: 1, z1: 4, top: 1.18 };
+        const wallBeyond = (x: number): Collider => ({ shape: 'box', x0: x, z0: -4, x1: x + 1, z1: 4, top: 1.18 });
+        expect(walk([underLedge], [0, 1.2, 0], [1, 0], 40, [ledge])[1]).toBe(0);
+        expect(walk([underLedge, wallBeyond(1.4)], [0, 1.2, 0], [1, 0], 40, [ledge])[1]).toBe(1.2);
+    });
+
+    test('never drops into the wall round a pit, which would put it out where the pit has no floor', () => {
+        const pit: FloorRegion = { x0: -4, z0: -4, x1: 1, z1: 4, height: -5, water: false };
+        const lining: Collider = { shape: 'box', x0: 0.9, z0: -4, x1: 1, z1: 4, bottom: -5, top: -0.1 };
+        const atRim = walk([lining], [2, 0, 0], [-1, 0], 60, [pit]);
+        expect(atRim[1]).toBe(0);
+        expect(walk([lining], atRim, [1, 0], 20, [pit])[0]).toBeGreaterThan(2);
+        expect(walk([], [2, 0, 0], [-1, 0], 60, [pit])[1]).toBe(-5);
+    });
+
+    test('steps up under a ceiling it fits under, and never under one too low for it there', () => {
+        const step: FloorRegion = { x0: 1, z0: -4, x1: 4, z1: 4, height: 0.3, water: false };
+        const ceiling = (bottom: number): Collider => ({ shape: 'box', x0: -4, z0: -4, x1: 4, z1: 4, bottom, top: 4 });
+        const under = (bottom: number) => walk([ceiling(bottom)], [0, 0, 0], [1, 0], 40, [step]);
+        expect(under(worldConfig.bodyHeight + 0.4)[1]).toBe(0.3);
+
+        const stopped = under(worldConfig.bodyHeight + 0.2);
+        expect(stopped[1]).toBe(0);
+        expect(stopped[0]).toBeGreaterThan(0.9);
+        expect(walk([ceiling(worldConfig.bodyHeight + 0.2)], stopped, [-1, 0], 10, [step])[0]).toBeLessThan(0.5);
+    });
+
+    test('slides along a wall, and into a corner and out again', () => {
+        const corner: Collider[] = [
+            { shape: 'box', x0: 1, x1: 2, z0: -4, z1: 2 },
+            { shape: 'box', x0: -4, x1: 2, z0: 1, z1: 2 },
+        ];
+        const inCorner = walk(corner, [0, 0, -2], [0.7, 0.7], 120);
+        expect(inCorner[0]).toBeCloseTo(0.7, 1);
+        expect(inCorner[2]).toBeCloseTo(0.7, 1);
+        expect(walk(corner, inCorner, [0, -1], 20)[2]).toBeLessThan(-0.4);
     });
 });

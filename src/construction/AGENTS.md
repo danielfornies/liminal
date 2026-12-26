@@ -26,6 +26,7 @@ directory holds the pieces it is made from.
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
+| `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
 | `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
@@ -471,10 +472,15 @@ levels:
 - `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over
   tier, and outdoor terraces with their retaining walls. A terrace's railed flight or stair tower goes where
   it keeps clear of the other terraces and their stairs, with room to step off its foot (`addTerraces`);
-  a terrace before a door runs further along its wall where that makes room. A tower's landings between
+  a terrace before a door runs further along its wall where that makes room. A raised opening is
+  guarded past the end of its terrace, since nothing leads out of a corner between two of them (`guardPastFloor`).
+  A tower's landings between
   floors stand in a recess under the terrace's top. In a style that is `hewn`, the towers and balconies are
   left in the rock: rock under every flight and landing, down to the floor, with aisles kept open to the foot
   of a tower that stands out in the room.
+- `wallGallery.ts`: one gallery round the walls to every raised opening, with short flights between them and a single
+  stair down, or two where one does not fit. It takes the place of a stair to each where those cut one another off (`design/archetypes/AGENTS.md`
+  § Rooms on more than one level).
 - `carvedStairs.ts`: stairs cut into the room's mass rather than set before a wall. A flight climbs in a lane
   between the wall and a solid cheek, under a coping, to a landing that is mass all the way down. The cheek
   rakes a parapet's height over the steps, or closes over them as a tunnel that looks into the room between

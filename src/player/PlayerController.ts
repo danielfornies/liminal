@@ -3,7 +3,7 @@ import { worldConfig } from '../design/worldConfig';
 import { clamp, dampFactor, lerp } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
-import type { WorldPhysics } from '../world/WorldPhysics';
+import { longestStep, type WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { type Effort, Stamina } from './Stamina';
@@ -323,10 +323,11 @@ export class PlayerController {
     private advance(deltaSeconds: number): void {
         const from: Vec2 = [this.position.x, this.position.z];
         const step = this.velocity.clone().multiplyScalar(deltaSeconds);
-        const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
+        const substeps = Math.max(1, Math.ceil(step.length() / longestStep));
         for (let i = 0; i < substeps; i++) {
             const next = this.keepOffLedges([step.x / substeps, step.y / substeps]);
-            const [x, z] = this.physics.resolveCircle(next, movement.radius, this.position.y, this.bodyHeight);
+            const at: Vec3 = [this.position.x, this.position.y, this.position.z];
+            const [x, z] = this.physics.walkCircle(at, next, movement.radius, this.bodyHeight);
             this.position.x = x;
             this.position.z = z;
         }

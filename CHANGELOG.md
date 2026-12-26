@@ -10,6 +10,16 @@ This applies to dreams you have not started yet.
 - There is one slide. It is straight, and it is long. The stairs are still there if you would like to go back up and think about it.
 - The ground is also where you come out of hell on earth. If what you want is hell itself, or the caves, the catacombs or the sewers, those are below it. There is a hole.
 
+## 26 December 2026, no longer held
+
+This applies to every dream, including the one you are in.
+
+- Some stairs in the caves led down to a place with no way out of it. They have been spoken to. So have the stairs everywhere else.
+- Where several doorways sat at nearly the same height, their stairs ran into one another. They now share a ledge round the walls, and take turns.
+- You can no longer squeeze into a gap that would not have let you out again.
+- If you are held somewhere all the same, keep walking. Your eyes will close, and open again a little way back.
+- A few rooms you have already been in may have moved their stairs. This was for your own good.
+
 ## 26 December 2026, a little lighter
 
 - The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.
