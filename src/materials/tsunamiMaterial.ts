@@ -12,6 +12,7 @@ import {
     float,
     fract,
     length,
+    log,
     max,
     min,
     mix,
@@ -33,7 +34,8 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { WaveManner } from '../design/greatWave';
-import { horizonAir, skyAir } from '../rendering/skyAir';
+import { clearThrough, horizonAir, horizonReach, skyAir } from '../rendering/skyAir';
+import { clearOfSmog } from './nodes/smog';
 import { skyIn } from './oceanMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -57,10 +59,24 @@ export const waveShape = { aside: 1.5, crestAt: 0.76, lipAt: 0.84, runsOut: 1.5 
 const waveLook = { rush: 24, swell: 19, fineFrom: 2600 } as const;
 
 /**
- * Over which thickness of haze, a metre, the wave goes out of sight altogether. It stands clear of the haze of a fair
- * day, though it is far past where that ends, but whatever hides the beach hides it too.
+ * How the weather takes it, by the depth of the haze and the smog as far as `horizonReach`, over 1 of which a roof on land is
+ * lost in them. First it pales into them and still hides the clouds behind it, by `pales` for each of that depth. Then it goes,
+ * `gone` deep and more, and shows the sky itself, so that no roof lost in that air stands before it as a hole.
+ *
+ * - `sheets` is how much more of it the air has in some places than in others, on a dry day and in a downpour.
+ * - Under heavy cloud its crest goes up into the cloud from `crest` of the way up its sheet.
+ * - However plainly a wave stands (`clear` in `WaveManner`), the air keeps `least` of its usual share: nothing so far off is black.
+ * - A `trace` of it is left in any rain or snow. From `hiddenIn` haze a metre, as in fog, nothing is: then it may come nearer.
  */
-export const lostIn = { from: 0.02, to: 0.05 } as const;
+export const waveAir = {
+    pales: 0.065,
+    gone: 11,
+    sheets: [0.24, 0.3],
+    crest: [0.72, 1.04],
+    least: 0.6,
+    trace: 0.36,
+    hiddenIn: 0.05,
+} as const;
 
 /** What the wave's shader is told of it. */
 export const createTsunamiState = () => ({
@@ -85,7 +101,6 @@ export const createTsunamiState = () => ({
         leans: uniform(1),
     } satisfies Record<keyof WaveManner['look'], unknown>,
     veiled: uniform(new Vector2(0.66, 0.86)),
-    shown: uniform(0),
     /** The way out to it, a unit vector along `x` and `z`. */
     way: uniform(new Vector2(0, 1)),
     /** How far along it the eye has walked, in metres. */
@@ -349,11 +364,11 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
 
 /** The wave's material: laid by its `profile` (how far forward, how high, how long up, each to its height) and `turned`. */
 export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiState): MeshBasicNodeMaterial => {
-    const { height, away, apron, leans, veiled, shown, way, walked, time, look: manner } = state;
+    const { height, away, apron, leans, veiled, way, walked, time, look: manner } = state;
     const climbs = manner.pace.mul(waveLook.rush);
     const hangs = leans.mul(manner.leans);
     const { aside, crestAt, lipAt } = waveShape;
-    const { u_time, u_seaPattern } = shared;
+    const { u_time, u_seaPattern, u_greatWave, u_weather, u_weatherAir, u_weatherHaze } = shared;
     const material = new MeshBasicNodeMaterial({
         name: 'tsunami',
         transparent: true,
@@ -399,6 +414,21 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const clip = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionLocal, 1)).toVar();
         return vec4(clip.xy, min(clip.z, clip.w.mul(0.99994)), clip.w);
     })();
+    /** How deep the haze and the smog are one way, as far as anything on land is drawn. */
+    const airBefore = (look: Node<'vec3'>, sheet: Node<'float'>): Node<'float'> => {
+        const height = cameraPosition.y.add(look.y.mul(horizonReach));
+        return log(
+            clearThrough(shared, float(horizonReach), height, haze.a)
+                .mul(clearOfSmog(shared, look, horizonReach, sheet))
+                .max(1e-12),
+        ).negate();
+    };
+    const isInSight = smoothstep(waveAir.hiddenIn, waveAir.hiddenIn * 0.85, u_weatherAir.w);
+    const belowCloud = (climbed: Node<'float'>, sheet: Node<'float'>): Node<'float'> =>
+        smoothstep(...waveAir.crest, climbed.add(sheet.sub(0.5).mul(0.6)))
+            .mul(smoothstep(0.1, 0.7, u_weatherHaze.w))
+            .mul(0.5)
+            .oneMinus();
     material.outputNode = Fn(() => {
         const ray = positionWorld.sub(cameraPosition).toVar();
         const distance = length(ray).toVar();
@@ -406,7 +436,6 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const { color, shows, face } = waterOf({ shared, state, along, up, turned, travelled, look, haze });
         // It is lost off to either side, and not for standing high.
         const straight = clamp(length(ray.xz).sub(away).div(away.mul(1.7)), 0, 1).toVar();
-        const lost = smoothstep(lostIn.from, lostIn.to, haze.a).toVar();
         // A mist of its own lies along its foot, in banks that drift by.
         const bank = u_seaPattern.sample(vec2(along.add(u_time.mul(7)).div(2300), u_time.mul(0.002))).y;
         const wisp = u_seaPattern.sample(
@@ -415,14 +444,33 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const low = smoothstep(0.62, 0, face.add(bank.sub(0.5).mul(0.45)).add(wisp.sub(0.5).mul(0.22)));
         const usual = mix(veiled.x, veiled.y, low).toVar();
         // However clear it stands, its foot comes up out of mist, or a dark one meets the bright sea along a cut.
-        const veil = mix(usual.max(veiled.y), pow(usual, manner.clear), smoothstep(0, 0.24, face));
+        const plain = mix(
+            usual.max(veiled.y),
+            pow(usual, manner.clear).max(usual.mul(waveAir.least)),
+            smoothstep(0, 0.24, face),
+        );
+        // Sheets of thicker air hang before all of it, and drift by.
+        const sheet = u_seaPattern
+            .sample(vec2(along.add(u_time.mul(13)).div(9700), face.mul(height).div(5200).add(u_time.mul(0.0012))))
+            .y.toVar();
+        const uneven = mix(...waveAir.sheets, clamp(u_weather.z, 0, 1));
+        const deep = airBefore(look, sheet).toVar();
+        const veil = plain
+            .oneMinus()
+            .mul(smoothstep(0.35, 0.75, sheet).mul(uneven).oneMinus())
+            .mul(exp(deep.mul(-waveAir.pales)))
+            .oneMinus();
         const thick = exp(pow(distance.mul(haze.a).div(5.2), 0.9).negate())
             .oneMinus()
-            .min(mix(mix(veil, 1, lost), 0.97, straight));
+            .min(mix(veil, 0.97, straight));
         const solid = smoothstep(0, 0.02, face)
             .mul(smoothstep(1, 0.92, side))
-            .mul(lost.oneMinus());
-        return vec4(mix(color, haze.rgb, clamp(thick, 0, 1)), solid.mul(shows).mul(shown).mul(step(0.001, height)));
+            .mul(max(exp(pow(deep.div(waveAir.gone), 1.3).negate()), waveAir.trace).mul(isInSight))
+            .mul(belowCloud(face.mul(crestAt).max(up), sheet));
+        return vec4(
+            mix(color, haze.rgb, clamp(thick, 0, 1)),
+            solid.mul(shows).mul(u_greatWave.z).mul(step(0.001, height)),
+        );
     })();
     return material;
 };

@@ -48,6 +48,20 @@ describe('the wave that never arrives', () => {
         expect(wave.mesh.visible).toBe(true);
     });
 
+    test('comes into view with the sea from nothing, and leaves the sky to others once put away', () => {
+        const { wave, look, shared } = shore(0.6);
+        const shown = (sea: number): number => {
+            shared.u_sea.value.y = sea;
+            look(frame, 'out');
+            return shared.u_greatWave.value.z;
+        };
+        expect(shown(0.4)).toBe(0);
+        expect(shown(0.51)).toBeLessThan(0.01);
+        expect(shown(1)).toBe(1);
+        wave.hide();
+        expect(shared.u_greatWave.value.z).toBe(0);
+    });
+
     test('comes nearer each time after, and hardly at all while it is watched', () => {
         const { wave, look, turn } = shore(0.4);
         look(tsunamiConfig.after + 1, 'out');

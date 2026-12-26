@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the wave in the weather
+
+This applies to every dream, including the one you are in.
+
+- The great wave stood perfectly clear in air that had already taken the buildings in front of it, so there were buildings missing from it. It now fades with the haze like anything else that far away.
+- Under heavy cloud its crest goes up into the cloud. In rain there is only an outline. In fog there is nothing there, as far as you can tell.
+- The chimneys of the works no longer stand out at sea in front of it.
+- When you came within sight of the sea, the wave used to arrive all at once. It now takes a moment to be noticed.
+- A bank of fog now hides the water as well as the rocks. The foam was showing through.
+
 ## 26 December 2026, the corner of your eye
 
 This applies to every dream, including the one you are in.

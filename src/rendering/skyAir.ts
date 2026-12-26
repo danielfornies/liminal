@@ -23,9 +23,13 @@ const horizonReads = [
     { at: 100, over: 40 },
 ] as const;
 
+/** How far off the haze towards the horizon is looked through, in metres: about as far as anything on land is drawn. */
+export const horizonReach = horizonReads.reduce((sum, { over }) => sum + over, 0);
+
 /**
  * The air the horizon is lost in one way from the eye, `way` a unit vector along `x` and `z`: its colour, as the sky
- * dome has it there with its mist, and how thick the haze is. What runs out to the horizon fades to this, or it stands
+ * dome has it there with its mist, and how thick the haze is on the whole as far as `horizonReach`: at one point of it a
+ * bank of fog before the eye would go unseen. What runs out to the horizon fades to this, or it stands
  * against the sky as a band. It is smooth all the way round, so a vertex can work it out.
  */
 export const horizonAir = (shared: SharedUniforms, way: Node<'vec2'>): Node<'vec4'> => {
@@ -43,7 +47,7 @@ export const horizonAir = (shared: SharedUniforms, way: Node<'vec2'>): Node<'vec
     }
     const beyond = far.rgb.add(skyAir(shared, eye, 1).rgb.mul(0.175));
     const mist = clamp(far.a.mul(22), 0.25, 1).mul(0.6);
-    return vec4(mix(beyond.mul(left).add(gathered), far.rgb, mist), far.a);
+    return vec4(mix(beyond.mul(left).add(gathered), far.rgb, mist), depth.div(horizonReach));
 };
 
 /**

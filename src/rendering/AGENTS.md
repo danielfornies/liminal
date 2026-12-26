@@ -530,7 +530,14 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **Two of its manners are kept for the last shore** (`radiant` and `looming`, `design/waveAnswer.ts`). `sun` lets sunlight through
   its upper half, gold at the crest and green below, as strong as the day is. `tall` makes it higher and steeper, and never
   moves its foot.
-- **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
+- **The air has the wave as it has the land** (`waveAir`), by the haze and the smog on the way out as far as anything is drawn.
+  In thin air it pales and still hides the clouds behind it. In thick weather it goes, and shows the sky itself, so that a roof
+  lost in the same air never stands before it as a hole. Rain leaves a trace of it. Fog leaves nothing, since it comes nearer then.
+- **Haze over the sea is summed along the way** (`a` of `horizonAir`), never read at one point: fog lies in banks, and one
+  before the eye has the rocks white while a black wave shows through it. Water close by takes as much haze as the sand beside
+  it (`nearVeil`), or foam lies dark on a white shore.
+- **Nothing that belongs to the sky stands before the wave**: `u_greatWave` says which way it lies and how far it has come into
+  view, and the cathedrals of chimneys give way to it.
 - **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
   `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
