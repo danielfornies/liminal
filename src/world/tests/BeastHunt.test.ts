@@ -509,7 +509,7 @@ describe.each(['basalt', 'hellStatue'] as const)('caught by a beast cut from %s'
 });
 
 describe('the wreck in the works', () => {
-    const wreck = { stone: 'robotOrange' as const };
+    const wreck = { stone: 'robotEnamel' as const };
     const { rises = 0, lasts = 0, falls = 0 } = beasts.wreck.wrecked ?? {};
 
     test('gets up from where it lay, and lurches after them with a stamp and a scrape', () => {

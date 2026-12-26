@@ -64,12 +64,17 @@ const paintOf = (spec: MaterialSpec): Paint => {
     const color = new Color(spec.color ?? 0xffffff);
     switch (spec.kind) {
         case 'standard':
-            return { color, extra: spec.metalness ?? 0, roughness: spec.roughness ?? 1 };
+            return { color, extra: spec.metalness ?? 0, roughness: spec.roughness ?? 1, grime: spec.grime ?? 0 };
         case 'emissive':
         case 'flame':
-            return { color: color.multiplyScalar(spec.luminance), extra: 0, roughness: 1 };
+            return { color: color.multiplyScalar(spec.luminance), extra: 0, roughness: 1, grime: 0 };
         case 'volume':
-            return { color: color.multiplyScalar(spec.intensity), extra: spec.daylight ? 1 : 0, roughness: 1 };
+            return {
+                color: color.multiplyScalar(spec.intensity),
+                extra: spec.daylight ? 1 : 0,
+                roughness: 1,
+                grime: 0,
+            };
         default:
             throw new Error(`A ${spec.kind} is no paint`);
     }

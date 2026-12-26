@@ -548,6 +548,7 @@ export class MeshBatcher {
         if ('axis' in placed) placed.axis = this.toChunkDirection(placed.axis);
         if ('up' in placed) placed.up = this.toChunkDirection(placed.up);
         if ('radius' in placed) placed.radius *= this.frameScale;
+        if ('sag' in placed) placed.sag *= this.frameScale;
         if ('scale' in placed) placed.scale *= this.frameScale;
         if ('travel' in placed) {
             const [from, to] = [this.toChunk([0, 0, 0]), this.toChunk(placed.travel)];

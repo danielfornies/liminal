@@ -33,7 +33,7 @@ export const smogConfig = {
     perMeter: 0.16,
     billow: 15,
     rolls: 0.55,
-    colour: { belly: [0.008, 0.006, 0.005], lit: [0.16, 0.098, 0.044], glow: [0.5, 0.12, 0.018] },
+    colour: { belly: [0.006, 0.0065, 0.007], lit: [0.105, 0.108, 0.106], glow: [0.36, 0.1, 0.022] },
     beats: 0.33,
 } as const;
 

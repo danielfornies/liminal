@@ -94,6 +94,7 @@ needs, since each one costs on every pixel it covers:
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
 | `wear` | The scuffs and scratches of years of use, from the photograph of a worn floor (see Grain) |
+| `grime` | Rust and old grease eating into a metal or its paint, from the mottling of the grain. A flat paint may have it and stays a paint |
 | `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |
 | `wave` | Waves of wind run over grass and corn: the top of a card (`v` = 1) bends, its foot stays put |
@@ -142,7 +143,7 @@ the shader turns the card to the eye and tears it with rising noise.
 Each draw costs the processor time, so a chunk draws alike materials together. A flat colour with no texture or
 option (`plain`), a flat glow (`glow`), glowing air and flames are **paints**: `paintKindOf` says which, and
 `merge.ts` in `construction/` lays all of one kind in a single mesh. Each corner names its row in the `PaintTable`, which holds
-its colour, metalness and roughness.
+its colour, metalness, roughness and grime.
 
 - A lamp that blinks, flickers or cycles has a row of its own in each chunk, and changes that row alone. So a wall
   of lights all out of step is one draw.

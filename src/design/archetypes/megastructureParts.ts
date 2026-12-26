@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
+import { dangling } from '../../construction/elements/cables';
 import { addBulb, type FixtureState } from '../../construction/elements/lighting';
 import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { signedArea } from '../../construction/MeshBatcher';
@@ -236,7 +237,10 @@ export const hangingCables = (
         const [x, z] = [random.range(area.x0, area.x1), random.range(area.z0, area.z1)];
         const bottom = lowest + random.range(0, 5);
         const drift: Vec2 = [random.range(-0.6, 0.6), random.range(-0.6, 0.6)];
-        mesh.tube('cable', [x, top, z], [x + drift[0], bottom, z + drift[1]], random.range(0.03, 0.11), 5);
+        const radius = random.range(0.03, 0.11);
+        dangling(mesh, [x, top, z], top - bottom, () =>
+            mesh.tube('cable', [x, top, z], [x + drift[0], bottom, z + drift[1]], radius, 5),
+        );
     }
 };
 

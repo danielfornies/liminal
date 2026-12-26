@@ -75,7 +75,7 @@ import { causticPattern } from './nodes/caustics';
 import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
 import { drivenPosition } from './nodes/drives';
 import { fanOpening } from './nodes/fan';
-import { grainOn } from './nodes/grain';
+import { grainOn, grimeOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { namedLoop } from './nodes/namedLoop';
@@ -354,6 +354,7 @@ type SurfaceSettings = {
     sway: number;
     wave: number;
     wear: number;
+    grime: number;
     patchColor: Color;
     patchAmount: number;
     patchEdge: number;
@@ -391,6 +392,7 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     sway: spec.sway ?? 0,
     wave: spec.wave ?? 0,
     wear: spec.wear ?? 0,
+    grime: spec.grime ?? 0,
     patchColor: new Color(spec.patches?.color ?? '#000000'),
     patchAmount: spec.patches?.amount ?? 0,
     patchEdge: patchEdgeOf(spec.patches?.cover ?? 0),
@@ -430,6 +432,7 @@ const programKeyOf = (spec: StandardSpec, motion: Motion, bySea: boolean): strin
         !!spec.afloat,
         !!spec.puddles,
         !!spec.wear,
+        !!spec.grime,
         !!spec.patches,
         spec.snow ?? '',
     ].join(':');
@@ -450,6 +453,8 @@ class Surface {
     private readonly mirror;
     private readonly caustics: Caustics | null;
     private readonly wear;
+    /** How much of it rust and grease have eaten. */
+    readonly grime: Node<'float'> | null;
     private readonly patches;
     /** Set while a shader is built, between its variants and its output. */
     private finish: Finish | null = null;
@@ -490,6 +495,7 @@ class Surface {
         this.reflection = reflection ? setting('reflection', 'float') : null;
         this.mirror = spec.mirror ? setting('mirrorBlur', 'float') : null;
         this.wear = spec.wear ? setting('wear', 'float') : null;
+        this.grime = spec.grime ? setting('grime', 'float') : null;
         this.patches = spec.patches
             ? {
                   edge: setting('patchEdge', 'float'),
@@ -552,11 +558,18 @@ class Surface {
     /**
      * Runs after three.js's own variants: patina dulls the metal it covers, then the grain and the water on the
      * surface tilt its normal, change its gloss and darken it. `baseNormal` is the normal-mapped normal, and
-     * `ownRoughness` the surface's before all that.
+     * `own` the surface's roughness before all that, and its grime.
      */
-    variants(builder: NodeBuilder, baseNormal: Node<'vec3'>, ownRoughness: Node<'float'> = materialRoughness): void {
+    variants(
+        builder: NodeBuilder,
+        baseNormal: Node<'vec3'>,
+        own: { roughness: Node<'float'>; grime: Node<'float'> | null } = {
+            roughness: materialRoughness,
+            grime: this.grime,
+        },
+    ): void {
         const { shared, spec, solid, solidMix } = this;
-        let surfaceRoughness = ownRoughness;
+        let surfaceRoughness = own.roughness;
         if (solid?.pattern === 'patina' && solidMix) {
             metalness.mulAssign(solidMix.oneMinus());
             surfaceRoughness = mix(surfaceRoughness, 0.9, solidMix);
@@ -566,7 +579,9 @@ class Surface {
             wear: this.wear,
             patches: this.patches,
         });
-        const grainedRoughness = grain.roughness.toVar();
+        const grime = own.grime ? grimeOn(diffuseColor.rgb, grain.roughness, own.grime, grain.filth) : null;
+        if (grime) metalness.mulAssign(grime.cover.mul(0.85).oneMinus());
+        const grainedRoughness = (grime?.roughness ?? grain.roughness).toVar();
         // A card lit from above keeps the normal it was given on both faces, undoing three's turning of the back.
         const facing = spec.litFromAbove ? normalWorldGeometry : normalWorldGeometry.mul(faceDirection);
         const surfaceNormal = facing.toVar();
@@ -593,13 +608,12 @@ class Surface {
         const soaked = this.bySea ? soakedBySea(shared).toVar() : null;
         const dryRoughness = snow ? mix(wet.roughness, snow.roughness, snow.amount) : wet.roughness;
         const finishedRoughness = (soaked ? mix(dryRoughness, min(dryRoughness, 0.46), soaked) : dryRoughness).toVar();
+        const bare = grime?.color ?? diffuseColor.rgb;
         const stained =
-            grain.patch && this.patches
-                ? mix(diffuseColor.rgb, this.patches.color, grain.patch.mul(this.patches.amount))
-                : diffuseColor.rgb;
+            grain.patch && this.patches ? mix(bare, this.patches.color, grain.patch.mul(this.patches.amount)) : bare;
         const dry = stained.mul(grain.tint).mul(wet.tint);
-        const own = soaked ? dry.mul(mix(1, 0.5, soaked)) : dry;
-        diffuseColor.assign(vec4(snow ? mix(own, snow.color, snow.amount) : own, diffuseColor.a));
+        const soakedColor = soaked ? dry.mul(mix(1, 0.5, soaked)) : dry;
+        diffuseColor.assign(vec4(snow ? mix(soakedColor, snow.color, snow.amount) : soakedColor, diffuseColor.a));
         if (snow) metalness.mulAssign(snow.amount.oneMinus());
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = (snow ? snow.normal : wet.normal).toVar();
@@ -882,6 +896,11 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
         return materialRoughness;
     }
 
+    /** How much of it rust and grease have eaten. */
+    protected get ownGrime(): Node<'float'> | null {
+        return this.surface.grime;
+    }
+
     customProgramCacheKey(): string {
         return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
     }
@@ -893,7 +912,10 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 
     setupVariants(builder: NodeBuilder): void {
         super.setupVariants(builder);
-        this.surface.variants(builder, baseNormalOf(builder), this.ownRoughness);
+        this.surface.variants(builder, baseNormalOf(builder), {
+            roughness: this.ownRoughness,
+            grime: this.ownGrime,
+        });
         this.setupSpecular();
         diffuseContribution.assign(diffuseColor.rgb.mul(metalness.oneMinus()));
     }
@@ -921,6 +943,10 @@ export class PaintedSurfaceMaterial extends SurfaceMaterial {
 
     protected get ownRoughness(): Node<'float'> {
         return this.paint.roughness;
+    }
+
+    protected get ownGrime(): Node<'float'> {
+        return this.paint.grime;
     }
 }
 

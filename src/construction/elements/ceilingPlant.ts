@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Axis, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { slung } from './cables';
 
 /**
  * What runs under a ceiling: ducts, jet fans, cable trays, sprinkler lines, pipes, conduits and loose wiring. Each is a run along `axis` at
@@ -296,13 +297,15 @@ export const addWiring = (context: ChunkContext, run: CeilingRun): void => {
                     y - sag * 4 * share * (1 - share),
                     run.across,
                 );
-            for (const [from, to] of [
-                [0, 0.25],
-                [0.25, 0.5],
-                [0.5, 0.75],
-                [0.75, 1],
-            ])
-                mesh.tube('rubber', at(from), at(to), radius, 5);
+            slung(mesh, at(0), at(1), sag, () => {
+                for (const [from, to] of [
+                    [0, 0.25],
+                    [0.25, 0.5],
+                    [0.5, 0.75],
+                    [0.75, 1],
+                ])
+                    mesh.tube('rubber', at(from), at(to), radius, 5);
+            });
         }
     }
 };

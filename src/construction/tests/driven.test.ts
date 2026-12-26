@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { drivenRadius, driveStride } from '../../shared/drives';
+import { driveKinds, drivenRadius, driveStride } from '../../shared/drives';
+import { slung } from '../elements/cables';
 import { MeshBatcher } from '../MeshBatcher';
 import { merged } from '../merge';
 import { welded } from '../weld';
@@ -46,5 +47,16 @@ describe('parts a machine drives', () => {
         const [{ positions, drives }] = mesh.entries();
         // The far corner of the box is 3.5 m from the pivot, which is 3 m from the centre.
         expect(drivenRadius(positions, drives ?? new Float32Array(), [0, 0.5, 0])).toBeGreaterThan(6.5);
+    });
+
+    test('say how deep a slung cable hangs in the scale it is drawn at, and which way it runs', () => {
+        const mesh = new MeshBatcher([0, 0]);
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale: 2 } }, () =>
+            slung(mesh, [0, 3, 0], [4, 3, 0], 0.5, () => box(mesh), { rate: 0.2, phase: 0.25 }),
+        );
+        const [{ drives }] = mesh.entries();
+        const drive = [...(drives ?? [])].slice(0, driveStride);
+        for (const [index, value] of [0, 6, 0, driveKinds.indexOf('strung') + 0.25, 1, 0, 0, 0.2].entries())
+            expect(drive[index]).toBeCloseTo(value, 5);
     });
 });

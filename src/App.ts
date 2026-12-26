@@ -63,6 +63,7 @@ import {
     noddingOff,
     wakingUp,
 } from './player/sleep';
+import { tremorAt } from './player/tremor';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
@@ -453,6 +454,7 @@ export class App {
     private quality: QualityLevel;
     private resolution: ResolutionLevel;
     private seconds = 0;
+    private readonly wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
     private lastFrameMilliseconds = performance.now();
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
@@ -1530,6 +1532,7 @@ export class App {
             if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
             else {
+                this.player.tremor.set(...this.groundShake());
                 this.player.update(deltaSeconds);
                 this.comeLoose(deltaSeconds);
             }
@@ -2358,6 +2361,15 @@ export class App {
     private hearDoor({ door, ...deed }: DoorEvent): void {
         this.audio.door(door, deed, this.placeSound(door.center));
         if (deed.kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
+    }
+
+    /** How the machines landing round the player shake the ground, unless they have asked their system for less motion. */
+    private groundShake(): Vec3 {
+        if (this.wantsStillness.matches) return [0, 0, 0];
+
+        const { x, y, z } = this.player.position;
+        const jolts = this.streamer.around([x, z]).flatMap((chunk) => chunk.jolts);
+        return tremorAt(jolts, [x, y, z], this.seconds);
     }
 
     /**

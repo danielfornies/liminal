@@ -1,13 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addRockPool, ragged } from '../../construction/elements/rock';
-import { drawBrokenMachine, heldAs } from '../../construction/props/brokenMachine';
 import { addCar } from '../../construction/props/car';
 import { addPylon } from '../../construction/props/farmProps';
+import { addGrowth, addMainsArch } from '../../construction/props/growthProps';
 import { addScrapHeap, wreckPaintOf } from '../../construction/props/junkProps';
 import { addGantryCrane } from '../../construction/props/machineProps';
 import { addTyres, addWires } from '../../construction/props/outdoorProps';
 import { drawPlantMountain, plantMountain } from '../../construction/props/plantMountain';
+import { addTitan } from '../../construction/props/titan';
 import {
     addChimney,
     addFlareStack,
@@ -16,14 +17,12 @@ import {
     addStackPier,
     addStorageTank,
     addTransformer,
-    addWarTotem,
 } from '../../construction/props/yardProps';
 import {
     addCoolingShell,
     addFactoryBlock,
     addPipeRack,
     addReactorRuin,
-    addScrapGate,
     reactorFootprint,
 } from '../../construction/props/yardStructures';
 import { expandRect, rectAround } from '../../shared/rect';
@@ -72,7 +71,7 @@ const stackField: Archetype = {
     },
 };
 
-/** The gate of whoever holds the wells: towers of welded wrecks, flares bursting over it, totems and burnt-out cars. */
+/** Where the works burn off what they cannot hold: flares bursting overhead, and mains that have grown over the way. */
 const flareYard: Archetype = {
     zone: 'gasworks',
     label: 'Flare yard',
@@ -95,7 +94,7 @@ const flareYard: Archetype = {
                 context.flatten(tower);
                 placement.reserve(tower);
             }
-            anchors.push(...addScrapGate(context, gate, 4));
+            anchors.push(...addMainsArch(context, gate, 4));
             placement.reserve(rectAround(gate.position, 1.7));
         }
         layWays(context, 0.6);
@@ -109,22 +108,10 @@ const flareYard: Archetype = {
                 }),
             ),
         );
-        standMachines(context, 2, [2.2, 4.9], (spot) =>
-            addCar(
-                context,
-                { ...spot, pose: askew(random, 0.12, 0.05) },
-                random.chance(0.75) ? wreckPaintOf(context) : 'sootyIron',
-                {
-                    model: random.pick(['saloon', 'estate'] as const),
-                    state: 'wrecked',
-                },
-            ),
+        anchors.push(
+            ...standMachines(context, 3, [1.7, 1.7], (spot) => addGrowth(context, spot, random.range(2.4, 4.2))),
         );
-        standMachines(context, 2, [1.3, 1.3], (spot) => addWarTotem(context, spot, random.range(3, 4.6)));
-        standMachines(context, 3, [1, 1], (spot) =>
-            context.mesh.withoutRefinement(() => addTyres(context, anyWay(random, spot.position))),
-        );
-        finishYard(context, anchors, { cables: 8, totems: 0 });
+        finishYard(context, anchors, { cables: 8, growths: 0 });
     },
 };
 
@@ -194,7 +181,7 @@ const substation: Archetype = {
         addPuddle(context, [random.range(3, size - 3), random.range(3, size - 3)], [1.2, 0.8], {
             material: 'oilSlick',
         });
-        finishYard(context, anchors, { cables: 14, heaps: 1, totems: 0.1 });
+        finishYard(context, anchors, { cables: 14, heaps: 1, growths: 0.1 });
     },
 };
 
@@ -224,7 +211,7 @@ const coolingShell: Archetype = {
                 [random.range(0.7, 1.5), random.range(0.5, 1.1)],
                 { material: 'oilSlick' },
             );
-        finishYard(context, anchors, { cables: 7, heaps: 1, totems: 0.4 });
+        finishYard(context, anchors, { cables: 7, heaps: 1, growths: 0.4 });
     },
 };
 
@@ -279,7 +266,7 @@ const scrapyard: Archetype = {
         standMachines(context, 5, [1, 1], (spot) =>
             context.mesh.withoutRefinement(() => addTyres(context, anyWay(random, spot.position))),
         );
-        finishYard(context, anchors, { cables: 7, totems: 0.6 });
+        finishYard(context, anchors, { cables: 7, growths: 0.6 });
     },
 };
 
@@ -307,7 +294,7 @@ const reactorRuin: Archetype = {
                 [random.range(0.5, 0.9), 0.5],
                 { material: 'oilSlick' },
             );
-        finishYard(context, anchors, { cables: 9, heaps: 0, totems: 0 });
+        finishYard(context, anchors, { cables: 9, heaps: 0, growths: 0 });
     },
 };
 
@@ -444,40 +431,28 @@ const plantPeak: Archetype = {
         finishYard(context, [...anchors, [1, 4.4, random.range(4, 12)], [size - 1, 4.4, random.range(4, 12)]], {
             cables: 6,
             heaps: 0,
-            totems: 0,
+            growths: 0,
         });
     },
 };
 
-/** A robot as tall as a house, on its knees in the scrap it was welded from, one eye still lit, cables run into its back. */
+/** A machine as tall as a house that has grown out of the yard and cannot get up, cables run into its back. */
 const weldedTitan: Archetype = {
     zone: 'gasworks',
     label: 'Welded titan',
     weight: 1.1,
     takesStairs: false,
     build: (context) => {
-        const { random, size, placement, mesh } = context;
+        const { random, size, placement } = context;
         const middle: Vec2 = [size / 2, size / 2];
         layRingWay(context, 2);
         const knees = rectAround(middle, 3.9);
         context.flatten(knees);
         placement.reserve(knees);
         const frame = axisFrame(preferredAxis(context));
-        const anchors: Vec3[] = [];
-        const pose = random.pick(['kneeling', 'praying', 'crouching'] as const);
         const facing: PropPlacement = { position: middle, turns: frame.facingAlong(random.pick([-1, 1] as const)) };
         const plate = random.pick([wreckPaintOf(context), 'rustDeep', 'machineGreen'] as const);
-        context.withFrame({ ...facing, decay: 'whole' }, () => {
-            mesh.withFrame({ position: [0, 0.6], turns: 0, pose: { scale: 6 } }, () =>
-                drawBrokenMachine(
-                    mesh,
-                    { plate, patch: 'worksPlate', iron: 'sootyIron', eye: 'sodiumLamp' },
-                    heldAs(pose),
-                ),
-            );
-            for (const x of [-1.5, 0, 1.4]) anchors.push(mesh.toChunk([x, 5.4, -1.2]));
-            context.addBoxCollider({ x0: -2.6, z0: -3.4, x1: 2.6, z1: 3.4 });
-        });
+        const anchors = addTitan(context, facing, plate);
         for (const [x, z] of [
             [2.9, 2.9],
             [size - 2.9, 2.9],
@@ -485,7 +460,7 @@ const weldedTitan: Archetype = {
             [size - 2.9, size - 2.9],
         ])
             anchors.push([x, random.range(4, 6), z]);
-        finishYard(context, anchors, { cables: 12, heaps: 3, totems: 0 });
+        finishYard(context, anchors, { cables: 12, heaps: 3, growths: 0 });
     },
 };
 

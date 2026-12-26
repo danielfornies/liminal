@@ -3,6 +3,7 @@ import {
     cos,
     cross,
     dot,
+    exp,
     Fn,
     float,
     floor,
@@ -10,6 +11,7 @@ import {
     If,
     max,
     mix,
+    modelWorldMatrix,
     normalGeometry,
     normalize,
     normalLocal,
@@ -18,11 +20,15 @@ import {
     smoothstep,
     sqrt,
     vec3,
+    vec4,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { armJoints, armReach, driveKinds, rodRatio, slamBeat } from '../../shared/drives';
+import { channels } from '../../rendering/atmosphere/atmosphereBlend';
+import { windSpeedAt } from '../../rendering/weather/swing';
+import { armJoints, armReach, driveKinds, labourBeat, rodRatio, slamBeat, strungConfig } from '../../shared/drives';
 import type { DriveKind } from '../../types/machinery';
 import type { SharedUniforms } from '../sharedUniforms';
+import { airChannel } from './air';
 
 /** The vertex attributes that hold what `encodedDrive` packs: the pivot, kind and phase, and the axis and rate. */
 export const driveAttributes = { pivot: 'drivePivot', along: 'driveAlong' } as const;
@@ -46,7 +52,7 @@ const poseHash = Fn(
     { pose: 'float', joint: 'float', seed: 'float', return: 'float' },
 );
 
-/** Where a joint is between its least and most at `clock` poses: it holds, then snatches to the next, and shudders. */
+/** Where a joint is between its least and most at `clock` poses: it holds, now and then in a fit, then snatches to the next, and shudders. */
 const jointAngle = (
     clock: Node<'float'>,
     seed: Node<'float'>,
@@ -61,7 +67,81 @@ const jointAngle = (
         smoothstep(0.5, 0.86, fract(own)),
     );
     const shudder = sin(own.mul(61)).mul(0.012);
-    return mix(float(least), float(most), share).add(shudder);
+    // In some poses a fit takes the joint while it holds.
+    const within = fract(own);
+    const fit = smoothstep(0.12, 0.18, within)
+        .mul(smoothstep(0.24, 0.42, within).oneMinus())
+        .mul(
+            poseHash(pose, float(joint + 7), seed)
+                .greaterThan(0.45)
+                .select(0.045, 0),
+        );
+    return mix(float(least), float(most), share)
+        .add(shudder)
+        .add(sin(own.mul(211)).mul(fit));
+};
+
+/** How far up a labouring ram is at `turn`, from 0 landed to 1 (see `labourBeat`). */
+const labourAt = (turn: Node<'float'>): Node<'float'> => {
+    const { starts, held, drops, hitches } = labourBeat;
+    const steps = hitches * Math.PI * 2;
+    const hauled = turn
+        .sub(starts)
+        .div(held - starts)
+        .clamp()
+        .toVar();
+    const climbed = hauled.sub(sin(hauled.mul(steps)).div(steps));
+    const strains = smoothstep(held - 0.04, held, turn).mul(sin(turn.mul(260)).mul(0.006));
+    const dropped = turn
+        .sub(drops)
+        .div(1 - drops)
+        .clamp()
+        .toVar();
+    return climbed.add(strains).mul(dropped.mul(dropped).oneMinus());
+};
+
+/**
+ * How far round the line between its ends a slung cable has swung, in radians, `along` metres from its first end: leant
+ * by the wind across it, and thrown by the last blow of the machine it is tied to, `since` seconds ago, a long one less.
+ */
+const strungAngle = (
+    shared: SharedUniforms,
+    {
+        pivot,
+        axis,
+        sag,
+        along,
+        since,
+    }: Record<'pivot' | 'axis', Node<'vec3'>> & Record<'sag' | 'along' | 'since', Node<'float'>>,
+): Node<'float'> => {
+    const { drag, steepest, buffet, draught, jolt, fades, trembles } = strungConfig;
+    const { u_time, u_weather } = shared;
+    const at = modelWorldMatrix.mul(vec4(pivot, 1)).xyz.toVar();
+    const phase = at.x.mul(1.37).add(at.z.mul(2.11)).add(at.y).toVar();
+    // Which way it swings out for an angle over 0, as long as the cable is level.
+    const across = vec3(axis.z, 0, axis.x.negate()).toVar();
+    const speed = windSpeedAt(shared, at.xz);
+    const push = speed
+        .mul(speed)
+        .mul(airChannel(shared, at.xz, channels.wind))
+        .mul(drag)
+        .toVar();
+    const lean = push.div(push.div(steepest).add(1)).toVar();
+    const leant = lean.mul(across.x.mul(u_weather.x).add(across.z.mul(u_weather.y)));
+    const swing = sqrt(float(8).div(sag.add(0.12)))
+        .mul(u_time)
+        .add(phase)
+        .toVar();
+    const stirred = lean
+        .mul(buffet)
+        .add(draught)
+        .mul(sin(swing).add(sin(swing.mul(1.83).add(along.mul(0.9))).mul(0.45)));
+    const thrown = exp(since.mul(-fades))
+        .mul(sin(since.mul(trembles).sub(along.mul(1.6))))
+        .mul(jolt)
+        .div(max(sag.mul(1.2), 1))
+        .mul(smoothstep(0, 0.05, since));
+    return leant.add(stirred).add(thrown);
 };
 
 /** How far through its fall a press is at `turn`, from 0 up to 1 down. */
@@ -110,6 +190,24 @@ export const drivenPosition = (shared: SharedUniforms): Node<'vec3'> =>
             })
             .ElseIf(is('slam'), () => {
                 moved.addAssign(along.mul(slamAt(turn)));
+            })
+            .ElseIf(is('labour'), () => {
+                moved.addAssign(along.mul(labourAt(turn)));
+            })
+            .ElseIf(is('strung'), () => {
+                const sag = max(along.length(), 1e-4).toVar();
+                const axis = along.div(sag).toVar();
+                // Tied to nothing that strikes, its last blow was long ago.
+                const since = mix(float(60), turn.div(max(second.w, 0.01)), second.w.greaterThan(0).select(1, 0));
+                const angle = strungAngle(shared, {
+                    pivot: first.xyz,
+                    axis,
+                    sag,
+                    along: dot(offset, axis),
+                    since,
+                }).toVar();
+                moved.assign(first.xyz.add(turnedRound(offset, axis, angle)));
+                facing.assign(turnedRound(facing, axis, angle));
             })
             .ElseIf(is('convey'), () => {
                 moved.addAssign(along.mul(turn));

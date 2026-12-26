@@ -5,32 +5,46 @@ import { lerp3, minus, plus } from '../../shared/vectors';
 import type { WreckPlate } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
-import { drawBar, drawBlock } from './cubistFigures';
+import { drawBar } from './cubistFigures';
 import { type FigurePose, skeletonOf } from './figures';
 import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis } from './jointed';
+import {
+    aimed,
+    drawBellows,
+    drawBurst,
+    drawFlange,
+    drawHose,
+    drawMotor,
+    drawPolyps,
+    drawStub,
+    drawTumour,
+    drawValve,
+} from './machineOrgans';
 
 /**
- * A machine that broke, and has mended itself ever since with whatever lay about, by nobody's drawing: a boiler for a
- * chest with a side of it torn out, a crane's arm too heavy for the shoulder it is bolted to, half a saw where the other
- * hand was, one leg a pillar and the other a rail lashed on for a splint. Its lenses are not of one make, and one is lit.
+ * A machine nobody drew. The works go on repairing themselves with whatever is nearest, and here the repairs have run on
+ * like a disease: a motor for a chest with a boiler swollen out of its side, pipes that leave its spine only to go back
+ * into it, bellows that never fill, and where a face would be a main burst open from the inside, fire far down in it. It holds no weapon.
+ * Its limbs are of four machines, end in hoses that hang, and are as much a burden to it as a help.
  *
  * Every piece of it is drawn about its own joint and hung from the joints of a {@link MachineHold}, so what stands welded
- * on a plinth, what lies wrecked in a yard and what gets up out of the wreck (`rendering/machineGait.ts`) are one.
+ * on a plinth, what lies wrecked in a yard and what gets up out of the wreck (`rendering/machineGait.ts`) are one. Its
+ * parts are in `machineOrgans.ts`.
  */
 
 const sides = [0, 1] as const;
 type Side = (typeof sides)[number];
 
 type LimbPiece = 'upper' | 'fore' | 'thigh' | 'shin' | 'foot';
-/** A piece that moves as one. Side 0 is towards −x: the saw's arm, and the pillar of a leg. */
+/** A piece that moves as one. Side 0 is towards −x: the thin arm, and the pillar of a leg. */
 export type MachinePiece = 'trunk' | 'head' | `${LimbPiece}:${Side}`;
 
-/** What it is made of: its own plates, the plates it was patched with, the iron between them and the one eye still lit. */
+/** What it is made of: its own plates, the plates it was patched with, the iron between them and what still burns in it. */
 export type MachineMetals = { plate: MaterialKey; patch: MaterialKey; iron: MaterialKey; eye: MaterialKey };
 
 /** What each make of it, by its plates, is patched with. */
 export const wreckPatches: Record<WreckPlate, MaterialKey> = {
-    robotOrange: 'machineGreen',
+    robotEnamel: 'machineGreen',
     machineGreen: 'wornSteel',
     rustDeep: 'hazardYellow',
 };
@@ -108,120 +122,129 @@ export const drawPatch = (
     mesh.tube(weld, corner(-1, 1), corner(0.7, 1), 0.011, 3);
 };
 
-/** A splinter of torn plate standing out of `at` to a point at `tip`. */
-const drawShard = (mesh: MeshBatcher, metal: MaterialKey, at: Vec3, tip: Vec3, wide: number): void =>
-    drawBlock(mesh, metal, [
-        [plus(at, [-wide, 0, 0.012]), plus(at, [wide, 0, 0.004]), plus(at, [wide * 0.4, 0, -0.016])],
-        [plus(tip, [-0.002, 0, 0.002]), plus(tip, [0.002, 0, 0]), plus(tip, [0, 0, -0.003])],
-    ]);
-
 const drawTrunk = (mesh: MeshBatcher, { plate, patch, iron, eye }: MachineMetals): void => {
-    const ring = (y: number, left: number, right: number, front: number, back: number, skew = 0): Vec3[] => [
-        [-left, y, front * 0.45],
-        [-left * 0.35, y + skew, front],
-        [right * 0.55, y + skew, front * 0.9],
-        [right, y, front * 0.3],
-        [right * 0.85, y, -back],
-        [-left * 0.8, y, -back],
+    // Hips: a gearbox on its side, between flanges that do not match.
+    mesh.tube(iron, [-0.2, -0.02, 0], [0.18, -0.05, 0], 0.095, 8, true);
+    drawFlange(mesh, plate, [-0.17, -0.02, 0], [1, 0, 0], 0.125);
+    drawFlange(mesh, iron, [0.15, -0.05, 0], [1, 0, 0], 0.11, 5);
+    // A spine of couplings off as many shafts, bowed out through its back.
+    const spine: Vec3[] = [
+        [0, 0.05, -0.06],
+        [0.03, 0.18, -0.13],
+        [-0.02, 0.32, -0.185],
+        [0.025, 0.46, -0.18],
+        [0.01, 0.58, -0.11],
+        [0.045, 0.66, 0],
     ];
-    // Hips: an axle's housing on its side, and a spine of three castings that do not line up.
-    mesh.tube(iron, [-0.21, -0.02, 0], [0.19, -0.05, 0], 0.095, 8, true);
-    mesh.tube(plate, [-0.05, -0.03, 0], [0.06, -0.04, 0], 0.13, 8, true);
-    for (const [index, x] of [0.02, -0.03, 0.015].entries()) {
-        const y = 0.07 + index * 0.065;
-        drawBlock(mesh, iron, [
-            ring(y, 0.07 - x, 0.07 + x, 0.05, 0.09),
-            ring(y + 0.05, 0.06 - x, 0.075 + x, 0.045, 0.1),
-        ]);
+    drawHose(mesh, spine, 0.044, iron, 7);
+    for (const [index, radius] of [0.075, 0.1, 0.068, 0.092].entries()) {
+        const at = spine[index + 1];
+        drawFlange(mesh, index % 2 ? 'rustDeep' : iron, at, minus(spine[index + 2] ?? at, spine[index]), radius);
+        mesh.tube('wornSteel', at, plus(at, [0.02 - 0.03 * (index % 2), 0.03, -0.12 - 0.03 * (index % 3)]), 0.013, 3);
     }
-    drawPiston(mesh, iron, [0.13, 0, 0.03], [0.17, 0.3, 0.06], 0.026);
-    // The boiler, whole on one side only, its top sheared off on the slant.
-    drawBlock(mesh, plate, [
-        ring(0.25, 0.02, 0.2, 0.13, 0.13),
-        ring(0.42, 0.03, 0.27, 0.23, 0.17, 0.02),
-        ring(0.62, 0.05, 0.25, 0.15, 0.17, 0.05),
-    ]);
-    drawBlock(mesh, iron, [ring(0.24, 0.19, 0.02, -0.02, 0.13), ring(0.64, 0.2, 0.02, -0.03, 0.15)]);
-    // Where the rest of it was, the bent ribs, and what still glows behind them.
+    drawValve(mesh, 'rustDeep', [-0.02, 0.33, -0.2], [-0.35, 0.3, -1], 0.13, 0.062);
+    // Bellows for a belly, slipped out of line between the two.
+    drawBellows(
+        mesh,
+        [
+            [0, 0.02, 0.01],
+            [-0.05, 0.12, 0.07],
+            [0, 0.23, 0.05],
+            [0.02, 0.32, 0.02],
+        ],
+        0.105,
+        4,
+    );
+    // Its chest is a motor slung from shoulder to shoulder, and the shoulders are not level.
+    drawMotor(mesh, plate, iron, [-0.25, 0.555, -0.02], [0.28, 0.49, -0.03], 0.118);
+    // The boiler has swollen out of one side of it, and out of that another.
+    drawTumour(mesh, plate, [0.12, 0.37, 0.1], [0.145, 0.175, 0.13], [0.25, 1, 0.1]);
+    mesh.ellipsoid(patch, [0.225, 0.25, 0.05], [0.078, 0.095, 0.08], [0.6, 1, 0.3], 0, 8);
+    drawPolyps(mesh, [iron, 'rustDeep', plate], [0.2, 0.47, 0.13], [0.6, 0.5, 0.7], {
+        count: 6,
+        girth: 0.028,
+        spread: 0.07,
+        seed: 11,
+    });
+    drawPolyps(mesh, ['rustDeep', iron], [-0.2, 0.6, -0.1], [-0.6, 1, -0.5], {
+        count: 3,
+        girth: 0.034,
+        spread: 0.06,
+        seed: 5,
+    });
+    // On the other side it is open, and pipes come out of its spine, round, and back into it like ribs.
     for (let rib = 0; rib < 4; rib++) {
-        const [y, out] = [0.29 + rib * 0.092, 0.225 + (rib % 2) * 0.03];
-        const bend: Vec3 = [-out, y - 0.012 * rib, 0.08];
-        drawBar(mesh, iron, [-0.17, y + 0.02, -0.12], bend, [
-            [0.016, 0.02],
-            [0.013, 0.02],
-        ]);
-        drawBar(
+        const y = 0.27 + rib * 0.066;
+        const out = 0.2 + (rib % 2) * 0.035;
+        drawHose(
             mesh,
-            iron,
-            bend,
-            [-0.05 - 0.035 * (rib % 3), y - 0.045, 0.2 - 0.03 * rib],
             [
-                [0.013, 0.02],
-                [0.004, 0.006],
+                [-0.03, y + 0.03, -0.15],
+                [-out * 0.85, y + 0.02, -0.12],
+                [-out, y - 0.02, 0.05],
+                [-0.1, y - 0.05, 0.19 - 0.012 * rib],
+                [0.04, y - 0.03 - 0.02 * (rib % 3), 0.17],
             ],
+            0.014 + 0.005 * (rib % 2),
+            rib === 1 ? 'rustBright' : iron,
+            6,
         );
     }
-    mesh.tube(eye, [-0.09, 0.33, 0.035], [-0.1, 0.5, 0.03], 0.034, 6, true);
-    mesh.tube(iron, [-0.09, 0.29, 0.035], [-0.09, 0.335, 0.035], 0.055, 6, true);
-    mesh.tube(iron, [-0.1, 0.495, 0.03], [-0.1, 0.56, 0.03], 0.05, 6, true);
-    drawPatch(mesh, patch, [0.13, 0.42, 0.222], [0.19, 0.15], [-0.12, 0.2, 0.32]);
-    drawPatch(mesh, 'rustDeep', [0.255, 0.52, 0.04], [0.2, 0.17], [0.05, 1.42, -0.2]);
-    drawPatch(mesh, iron, [0.05, 0.3, 0.19], [0.13, 0.12], [0.25, -0.1, -0.5]);
-    for (const [at, tip, wide] of [
-        [[-0.03, 0.6, 0.12], [-0.1, 0.78, 0.17], 0.035],
-        [[0.04, 0.64, 0.12], [0.03, 0.75, 0.15], 0.025],
-        [[-0.02, 0.4, 0.2], [-0.13, 0.43, 0.29], 0.03],
-        [[-0.02, 0.27, 0.13], [-0.11, 0.2, 0.2], 0.03],
-    ] as const satisfies readonly (readonly [Vec3, Vec3, number])[])
-        drawShard(mesh, plate, [...at], [...tip], wide);
-    // On its back an engine that was never its own, its exhausts bent, and leads from it to all the rest.
-    drawBlock(mesh, iron, [ring(0.34, 0.15, 0.16, -0.14, 0.29), ring(0.66, 0.17, 0.13, -0.12, 0.33, 0.03)]);
-    for (const [x, y] of [
-        [0.1, 0.94],
-        [0.015, 0.82],
-    ]) {
-        mesh.tube('rustDeep', [x, 0.6, -0.25], [x + 0.02, y - 0.1, -0.27], 0.036, 7);
-        mesh.tube('rustDeep', [x + 0.02, y - 0.1, -0.27], [x + 0.06, y, -0.36], 0.042, 7);
-    }
-    drawTornCable(
+    mesh.tube(eye, [-0.08, 0.31, 0.01], [-0.09, 0.45, 0], 0.032, 6, true);
+    mesh.tube(iron, [-0.08, 0.27, 0.01], [-0.08, 0.315, 0.01], 0.052, 6, true);
+    // A limb it began and left, folded up against it.
+    const [stump, bend, end]: Vec3[] = [
+        [0.02, 0.28, 0.2],
+        [0.1, 0.17, 0.3],
+        [-0.02, 0.24, 0.35],
+    ];
+    drawFlange(mesh, iron, stump, minus(bend, stump), 0.032);
+    drawPiston(mesh, iron, stump, bend, 0.018);
+    mesh.tube('wornSteel', plus(bend, [-0.022, 0, 0]), plus(bend, [0.022, 0, 0]), 0.02, 6, true);
+    drawPiston(mesh, 'rustDeep', bend, end, 0.013);
+    for (const x of [-0.02, 0, 0.022])
+        drawStub(mesh, iron, end, plus(end, [x - 0.02, 0.03 - Math.abs(x), 0.03]), 0.008);
+    // What it breathes through, bent over its back, and what feeds its arms.
+    drawHose(
         mesh,
         [
-            [-0.12, 0.6, -0.26],
-            [-0.25, 0.79, -0.24],
-            [-0.32, 0.72, -0.08],
-            [-0.28, 0.57, 0],
+            [0.13, 0.5, -0.13],
+            [0.15, 0.72, -0.24],
+            [0.11, 0.86, -0.2],
         ],
-        0.02,
-        false,
+        0.034,
+        'rustDeep',
+        5,
     );
-    drawTornCable(
+    drawStub(mesh, 'rustDeep', [0.12, 0.83, -0.22], [0.08, 0.91, -0.15], 0.036);
+    drawHose(
         mesh,
         [
-            [0.14, 0.56, -0.28],
-            [0.32, 0.71, -0.22],
-            [0.37, 0.61, -0.08],
+            [-0.1, 0.5, -0.14],
+            [-0.24, 0.74, -0.2],
+            [-0.35, 0.68, -0.04],
+            [-0.28, 0.56, 0],
+        ],
+        0.019,
+    );
+    drawHose(
+        mesh,
+        [
+            [0.08, 0.6, -0.12],
+            [0.26, 0.7, -0.2],
+            [0.4, 0.62, -0.08],
             [0.33, 0.5, 0],
         ],
-        0.024,
-        false,
+        0.023,
     );
-    drawTornCable(
-        mesh,
-        [
-            [0.1, 0.36, -0.28],
-            [0.24, 0.2, -0.3],
-            [0.22, 0.02, -0.16],
-            [0.14, -0.04, -0.04],
-        ],
-        0.018,
-        false,
-    );
+    drawPatch(mesh, patch, [0.1, 0.4, 0.232], [0.15, 0.12], [-0.08, -0.05, 0.32]);
     // Its insides, hanging out of it.
     for (const [x, z, long, sway] of [
-        [-0.13, 0.11, 0.5, -0.05],
-        [-0.07, 0.15, 0.72, 0.04],
-        [-0.02, 0.1, 0.36, 0.07],
-        [-0.17, 0.05, 0.28, -0.08],
+        [-0.13, 0.1, 0.5, -0.05],
+        [-0.07, 0.15, 0.74, 0.04],
+        [-0.01, 0.12, 0.38, 0.07],
+        [0.13, 0.12, 0.6, 0.05],
+        [-0.17, 0.05, 0.3, -0.08],
     ])
         drawTornCable(
             mesh,
@@ -231,262 +254,238 @@ const drawTrunk = (mesh: MeshBatcher, { plate, patch, iron, eye }: MachineMetals
                 [x + sway, 0.27 - long * 0.6, z + 0.01],
                 [x + sway * 0.6, 0.27 - long, z - 0.02],
             ],
-            0.012 + (long % 0.1) * 0.1,
+            0.011 + (long % 0.1) * 0.1,
         );
 };
 
-/** Three lenses of three makes in a housing sheared across, a second face bolted over a corner of it, and a jaw of saw's teeth. */
+/** No face: a main burst open on the end of a neck of bellows, pipes crowding round it, and what burns far down its throat. */
 const drawHead = (mesh: MeshBatcher, { plate, patch, iron, eye }: MachineMetals): void => {
-    drawPiston(mesh, iron, [0.02, -0.12, -0.02], [0.03, 0.07, 0.02], 0.036);
-    drawTornCable(
+    drawBellows(
         mesh,
         [
-            [-0.06, -0.12, -0.08],
-            [-0.13, 0, -0.13],
-            [-0.08, 0.13, -0.07],
+            [0, -0.13, -0.09],
+            [-0.02, -0.03, -0.08],
+            [0, 0.07, -0.02],
         ],
-        0.016,
-        false,
+        0.062,
+        3,
     );
-    drawTornCable(
-        mesh,
-        [
-            [0.09, -0.12, -0.08],
-            [0.16, 0.02, -0.12],
-            [0.1, 0.14, -0.08],
-        ],
-        0.014,
-        false,
+    mesh.ellipsoid(iron, [0, 0.12, 0], [0.088, 0.095, 0.1], [0, 1, 0], 0, 9);
+    drawFlange(mesh, plate, [0, 0.115, 0.075], [-0.12, -0.1, 1], 0.088, 6);
+    aimed(mesh, [0, 0.115, 0.08], [-0.12, -0.1, 1], () =>
+        drawBurst(mesh, plate, eye, { radius: 0.074, long: 0.27, strips: 9, seed: 8 }),
     );
-    const ring = (y: number, left: number, right: number, front: number, back: number): Vec3[] => [
-        [-left, y, front],
-        [right, y, front * 0.8],
-        [right * 0.9, y, -back],
-        [-left * 0.8, y, -back],
-    ];
-    drawBlock(mesh, iron, [ring(0.05, 0.075, 0.085, 0.13, 0.1), ring(0.15, 0.085, 0.1, 0.15, 0.12)]);
-    drawBlock(mesh, plate, [
-        ring(0.14, 0.125, 0.1, 0.16, 0.13),
-        [
-            [-0.13, 0.31, 0.12],
-            [0.095, 0.185, 0.13],
-            [0.085, 0.2, -0.12],
-            [-0.1, 0.29, -0.13],
-        ],
-    ]);
-    const lens = ([x, y, z]: Vec3, radius: number, proud: number, stuff: MaterialKey): void => {
-        mesh.tube(iron, [x, y, z], [x * 1.12, y, z + proud], radius, 8, true);
-        mesh.tube(stuff, [x * 1.1, y, z + proud * 0.7], [x * 1.13, y, z + proud * 1.1], radius * 0.66, 8, true);
-    };
-    lens([-0.062, 0.215, 0.13], 0.043, 0.085, eye);
-    lens([0.022, 0.172, 0.13], 0.027, 0.05, 'greasyIron');
-    lens([-0.004, 0.246, 0.1], 0.019, 0.09, 'wornSteel');
-    drawPatch(mesh, patch, [0.078, 0.13, 0.142], [0.12, 0.16], [0.1, 0.35, -0.28]);
-    mesh.orientedBox('greasyIron', [0.08, 0.145, 0.156], [0.07, 0.014, 0.014], [0.1, 0.35, -0.28]);
-    // The jaw hangs by one hinge.
-    drawBar(
+    // A second mouth, that never opened, and the stubs of others.
+    drawHose(
         mesh,
+        [
+            [0.05, 0.16, -0.02],
+            [0.13, 0.2, 0.02],
+            [0.15, 0.15, 0.13],
+        ],
+        0.027,
+        'rustDeep',
+        4,
+    );
+    drawStub(mesh, 'rustDeep', [0.15, 0.17, 0.1], [0.155, 0.12, 0.18], 0.029);
+    drawPolyps(mesh, [iron, patch, 'rustDeep'], [-0.02, 0.19, -0.03], [-0.25, 1, -0.45], {
+        count: 6,
+        girth: 0.03,
+        spread: 0.085,
+        seed: 23,
+    });
+    // Pipes that ought to go somewhere, bent back into its own neck.
+    drawHose(
+        mesh,
+        [
+            [-0.06, 0.18, 0],
+            [-0.17, 0.2, -0.03],
+            [-0.16, 0.02, -0.02],
+            [-0.05, -0.09, -0.07],
+        ],
+        0.017,
         iron,
-        [-0.085, 0.05, 0.02],
-        [-0.05, -0.035, 0.17],
-        [
-            [0.018, 0.022],
-            [0.012, 0.016],
-        ],
+        6,
     );
-    drawBar(
+    drawHose(
         mesh,
-        iron,
-        [-0.05, -0.035, 0.17],
-        [0.085, 0.005, 0.14],
         [
-            [0.014, 0.02],
-            [0.01, 0.014],
+            [0.03, 0.2, -0.05],
+            [0.09, 0.25, -0.17],
+            [0.09, 0.02, -0.21],
+            [0.02, -0.1, -0.12],
         ],
+        0.02,
+        'cable',
+        6,
     );
-    for (let tooth = 0; tooth < 5; tooth++) {
-        const at = lerp3([-0.055, -0.03, 0.172], [0.08, 0.008, 0.142], tooth / 4);
-        drawShard(mesh, 'wornSteel', at, plus(at, [0.006, 0.05 + 0.022 * (tooth % 2), 0.018]), 0.014);
-    }
-    // The lid of the housing, peeled back off it.
-    drawShard(mesh, plate, [0.02, 0.23, -0.09], [0.13, 0.27, -0.34], 0.075);
-    drawShard(mesh, plate, [-0.125, 0.17, -0.02], [-0.25, 0.1, -0.16], 0.04);
+    // What hangs from its lip.
+    for (const [x, long] of [
+        [-0.1, 0.3],
+        [-0.03, 0.42],
+        [0.05, 0.24],
+    ])
+        drawTornCable(
+            mesh,
+            [
+                [x, 0.03, 0.2],
+                [x * 1.1, -0.07, 0.24],
+                [x, -long, 0.21],
+            ],
+            0.009,
+        );
 };
 
 /** The bones of its limbs, each hanging down −y from its joint, its front to +z. */
 const limbs: Record<`${LimbPiece}:${Side}`, (mesh: MeshBatcher, metals: MachineMetals) => void> = {
-    'upper:0': (mesh, { plate, iron }) => {
+    // A cylinder run right out of its sleeve, too thin for the shoulder it hangs from.
+    'upper:0': (mesh, { iron }) => {
         const long = bones.upper[0];
-        drawJoint(mesh, iron, 0.07);
-        for (const x of [-0.03, 0.03]) mesh.tube(iron, [x, 0, 0], [x * 0.8, -long, 0], 0.017, 5);
-        drawBar(
-            mesh,
-            plate,
-            [0, -0.02, 0.012],
-            [0.01, -long * 0.62, 0.02],
-            [
-                [0.05, 0.03],
-                [0.03, 0.022],
-            ],
-        );
-        for (const y of [0.35, 0.42, 0.7])
-            mesh.tube('cable', [-0.045, -long * y, 0.01], [0.045, -long * y - 0.012, 0.01], 0.022, 5);
-    },
-    // A saw's arm, broken off short, with half the blade still on it.
-    'fore:0': (mesh, { plate, iron }) => {
-        const long = bones.fore[0];
-        drawJoint(mesh, iron, 0.05);
-        drawBar(
-            mesh,
-            iron,
-            [0, 0, 0],
-            [0, -long, 0],
-            [
-                [0.04, 0.045],
-                [0.032, 0.036],
-            ],
-        );
-        drawPatch(mesh, plate, [0.012, -long * 0.45, 0.045], [0.09, 0.15], [0.05, 0.1, 0.24]);
-        mesh.tube(iron, [-0.035, -long, 0], [0.035, -long, 0], 0.045, 7, true);
-        const teeth = 8;
-        const rim = (step: number, reach: number): Vec3 => {
-            const angle = -0.5 + (step / teeth) * Math.PI * 1.15;
-            return [0, -long - Math.sin(angle) * reach, Math.cos(angle) * reach];
-        };
-        for (let tooth = 0; tooth < teeth; tooth++) {
-            const inner = [rim(tooth, 0.17), rim(tooth + 1, 0.17), rim(tooth + 1, 0.03), rim(tooth, 0.03)];
-            drawBlock(mesh, 'rustBright', [
-                inner.map((at) => plus(at, [-0.005, 0, 0])),
-                inner.map((at) => plus(at, [0.005, 0, 0])),
-            ]);
-            const cut = [rim(tooth, 0.17), rim(tooth + 1, 0.17), rim(tooth + 0.95, 0.215)];
-            drawBlock(mesh, 'wornSteel', [
-                cut.map((at) => plus(at, [-0.004, 0, 0])),
-                cut.map((at) => plus(at, [0.004, 0, 0])),
-            ]);
-        }
-        drawTornCable(
+        drawJoint(mesh, iron, 0.066);
+        mesh.tube(iron, [0, -0.02, 0], [0.006, -long * 0.56, 0], 0.044, 8, true);
+        drawFlange(mesh, 'rustDeep', [0.006, -long * 0.56, 0], [0, 1, 0], 0.056);
+        mesh.tube('wornSteel', [0.006, -long * 0.5, 0], [0, -long, 0], 0.021, 6);
+        drawHose(
             mesh,
             [
-                [0.03, -0.06, -0.04],
-                [0.05, -0.2, -0.09],
-                [0.03, -0.4, -0.06],
+                [0.04, -0.03, -0.03],
+                [0.1, -long * 0.4, -0.07],
+                [0.03, -long * 0.95, -0.03],
             ],
             0.013,
         );
     },
-    // A crane's arm, on a shoulder braced to carry it.
-    'upper:1': (mesh, { plate, patch, iron }) => {
-        const long = bones.upper[1];
-        drawJoint(mesh, iron, 0.115, 0.1);
-        drawBar(
-            mesh,
-            plate,
-            [0, 0.06, 0],
-            [0, -long, 0],
-            [
-                [0.105, 0.115],
-                [0.075, 0.085],
-            ],
-            -1,
-        );
-        drawPiston(mesh, iron, [0.06, 0.03, 0.11], [0.04, -long, 0.1], 0.03);
-        drawPatch(mesh, patch, [0.085, -0.16, 0.05], [0.16, 0.2], [0, 1.15, 0.22]);
-        drawShard(mesh, plate, [0.06, 0.06, -0.03], [0.17, 0.24, -0.09], 0.045);
-        drawShard(mesh, plate, [0.03, 0.05, 0.04], [0.09, 0.17, 0.09], 0.03);
-    },
-    'fore:1': (mesh, { plate, patch, iron }) => {
-        const long = bones.fore[1];
-        drawJoint(mesh, iron, 0.085);
-        drawBar(
-            mesh,
-            plate,
-            [0, 0, 0],
-            [0, -long * 0.9, 0],
-            [
-                [0.075, 0.085],
-                [0.115, 0.12],
-            ],
-        );
-        drawPatch(mesh, patch, [-0.02, -long * 0.6, 0.115], [0.17, 0.2], [0.08, 0, -0.3]);
-        // Splinted with bars where it once snapped.
-        for (const x of [-0.1, 0.105])
-            mesh.tube('rustBright', [x, -0.08, 0.02], [x * 1.1, -long * 0.8, 0.03], 0.014, 4);
-        for (const y of [0.3, 0.42])
-            mesh.tube('cable', [-0.12, -long * y, 0.02], [0.12, -long * y - 0.02, 0.02], 0.03, 5);
-        mesh.tube(iron, [0, -long * 0.86, 0], [0, -long, 0], 0.09, 7, true);
-        drawTornCable(
-            mesh,
-            [
-                [0.06, 0.03, -0.09],
-                [0.13, -0.2, -0.16],
-                [0.07, -long * 0.8, -0.1],
-            ],
-            0.022,
-            false,
-        );
-        for (const [angle, reach] of [
-            [0.35, 1],
-            [2.5, 0.82],
-            [4.4, 1.12],
+    // It ends in the hoses of whatever it once fed, and they hang.
+    'fore:0': (mesh, { plate, iron }) => {
+        const long = bones.fore[0];
+        drawJoint(mesh, iron, 0.045);
+        mesh.tube(iron, [0, 0, 0], [0, -long, 0], 0.024, 6);
+        for (let hose = 0; hose < 3; hose++) {
+            const on = (share: number, off: number): Vec3 => {
+                const angle = hose * 2.1 + share * 3.4;
+                return [Math.cos(angle) * off, -long * share, Math.sin(angle) * off];
+            };
+            drawHose(mesh, [on(0.05, 0.03), on(0.35, 0.045), on(0.7, 0.04), on(1, 0.026)], 0.016, 'cable', 5);
+        }
+        drawFlange(mesh, plate, [0, -long, 0], [0, 1, 0], 0.05, 5);
+        for (const [x, z, reach] of [
+            [-0.05, 0.02, 0.3],
+            [-0.012, 0.055, 0.22],
+            [0.03, 0.035, 0.36],
+            [0.05, -0.02, 0.2],
         ]) {
-            const out = (apart: number, down: number): Vec3 => [
-                Math.sin(angle) * apart,
-                -long - down,
-                Math.cos(angle) * apart,
-            ];
-            const [root, knuckle, tip] = [out(0.05, 0), out(0.13, 0.12 * reach), out(0.035, 0.3 * reach)];
-            drawBar(mesh, iron, root, knuckle, [
-                [0.032, 0.03],
-                [0.036, 0.03],
-            ]);
-            drawBar(mesh, 'wornSteel', knuckle, tip, [
-                [0.032, 0.026],
-                [0.003, 0.004],
-            ]);
+            const tip: Vec3 = [x * 1.5, -long - reach, z * 1.2];
+            drawHose(
+                mesh,
+                [[x * 0.5, -long, z * 0.5], [x * 1.6, -long - reach * 0.4, z * 1.8], tip],
+                0.011,
+                'cable',
+                4,
+            );
+            drawStub(mesh, 'rustDeep', plus(tip, [0, 0.02, 0]), plus(tip, [x * 0.2, -0.035, 0]), 0.014);
         }
     },
+    // A motor bolted on for an arm, dragging its shoulder down.
+    'upper:1': (mesh, { plate, patch, iron }) => {
+        const long = bones.upper[1];
+        drawJoint(mesh, iron, 0.1, 0.09);
+        drawMotor(mesh, plate, iron, [0, -0.03, 0], [0, -long * 0.72, 0], 0.092);
+        drawFlange(mesh, iron, [0, -long * 0.74, 0], [0, 1, 0], 0.1, 6);
+        mesh.tube(patch, [0, -long * 0.74, 0], [0, -long, 0], 0.058, 7);
+        drawPiston(mesh, iron, [0.07, 0.03, 0.09], [0.04, -long, 0.075], 0.024);
+        drawPolyps(mesh, [iron, 'rustDeep'], [0.085, -0.13, -0.03], [1, 0.4, -0.2], {
+            count: 4,
+            girth: 0.034,
+            spread: 0.065,
+            seed: 41,
+        });
+    },
+    // A length of main, flanged, that opens on nothing: roots of hose have come down through it.
+    'fore:1': (mesh, { plate, patch, iron }) => {
+        const long = bones.fore[1];
+        drawJoint(mesh, iron, 0.082);
+        mesh.tube(plate, [0, 0, 0], [0.012, -long * 0.46, 0.01], 0.066, 9);
+        mesh.tube(patch, [0.012, -long * 0.46, 0.01], [0, -long * 0.9, 0], 0.076, 9);
+        drawFlange(mesh, iron, [0.012, -long * 0.46, 0.01], [0, 1, 0], 0.1, 7);
+        drawFlange(mesh, 'rustDeep', [0.004, -long * 0.14, 0], [0, 1, 0], 0.088);
+        drawValve(mesh, 'rustBright', [0.05, -long * 0.68, 0.03], [1, 0.25, 0.4], 0.12, 0.06);
+        drawHose(
+            mesh,
+            [
+                [-0.06, 0.02, -0.05],
+                [-0.14, -0.2, -0.09],
+                [-0.07, -long * 0.62, -0.05],
+            ],
+            0.019,
+        );
+        aimed(mesh, [0, -long * 0.86, 0], [0.05, -1, 0.1], () =>
+            drawBurst(mesh, iron, 'oilSlick', { radius: 0.08, long: 0.2, strips: 8, seed: 3 }),
+        );
+        for (const [x, z, reach] of [
+            [-0.05, 0.03, 0.3],
+            [0.02, 0.05, 0.42],
+            [0.045, -0.02, 0.24],
+            [-0.01, -0.045, 0.36],
+        ])
+            drawTornCable(
+                mesh,
+                [
+                    [x * 0.6, -long * 0.9, z * 0.6],
+                    [x * 1.7, -long - reach * 0.45, z * 1.5],
+                    [x * 1.2, -long - reach, z * 1.9],
+                ],
+                0.012,
+            );
+    },
+    // A pressure vessel for a thigh, strapped.
     'thigh:0': (mesh, { plate, patch, iron }) => {
         const long = bones.thigh[0];
-        drawJoint(mesh, iron, 0.1);
-        drawBar(
+        drawJoint(mesh, iron, 0.095);
+        mesh.tube(plate, [0, -0.05, 0], [0, -long * 0.8, 0], 0.1, 10);
+        mesh.ellipsoid(plate, [0, -0.06, 0], [0.1, 0.05, 0.1], [0, 1, 0], 0, 10);
+        mesh.ellipsoid(plate, [0, -long * 0.8, 0], [0.1, 0.05, 0.1], [0, 1, 0], 0, 10);
+        for (const y of [0.25, 0.64]) mesh.tube(iron, [0, -long * y, 0], [0, -long * y - 0.03, 0], 0.107, 10, true);
+        drawPatch(mesh, patch, [-0.01, -long * 0.45, 0.1], [0.12, 0.12], [0.02, 0, 0.35]);
+        mesh.tube(iron, [0, -long * 0.8, 0], [0, -long, 0], 0.05, 7);
+        drawHose(
             mesh,
-            plate,
-            [0, 0.02, 0],
-            [0, -long * 0.92, 0],
             [
-                [0.115, 0.13],
-                [0.09, 0.1],
+                [0.07, -0.03, -0.07],
+                [0.15, -long * 0.5, -0.08],
+                [0.05, -long, -0.05],
             ],
+            0.02,
         );
-        drawPatch(mesh, patch, [-0.01, -long * 0.5, 0.115], [0.15, 0.17], [0.06, 0, 0.35]);
     },
+    // A main stood on end, a joint of bellows giving under the weight of it.
     'shin:0': (mesh, { plate, iron }) => {
         const long = bones.shin[0];
-        drawJoint(mesh, iron, 0.095);
-        drawBar(
+        drawJoint(mesh, iron, 0.088);
+        mesh.tube(plate, [0, -0.02, 0], [0, -long * 0.42, 0], 0.07, 9);
+        drawFlange(mesh, iron, [0, -long * 0.42, 0], [0, 1, 0], 0.105, 7);
+        drawBellows(
             mesh,
-            plate,
-            [0, -0.02, 0],
-            [0, -long, 0],
             [
-                [0.095, 0.1],
-                [0.14, 0.15],
+                [0, -long * 0.44, 0],
+                [0.02, -long * 0.58, 0.025],
+                [0, -long * 0.74, 0],
             ],
-            -1,
+            0.092,
+            3,
         );
-        drawShard(mesh, plate, [0.03, -0.06, 0.09], [0.06, 0.1, 0.17], 0.04);
-        for (const y of [0.35, 0.75]) mesh.tube(iron, [0, -long * y, 0], [0, -long * y - 0.03, 0], 0.15, 8, true);
+        drawFlange(mesh, 'rustDeep', [0, -long * 0.76, 0], [0, 1, 0], 0.11);
+        mesh.taperedTube(iron, [0, -long * 0.76, 0], [0, -long, 0], [0.066, 0.09], 9);
     },
+    // It stands on the blank end of a pipe, and has grown others round it.
     'foot:0': (mesh, { plate, iron }) => {
-        const sole = (y: number, scale: number): Vec3[] => [
-            [-0.13 * scale, y, -0.13 * scale],
-            [0.13 * scale, y, -0.13 * scale],
-            [0.11 * scale, y, 0.24 * scale],
-            [-0.07 * scale, y, 0.29 * scale],
-        ];
-        drawBlock(mesh, iron, [sole(-ankleHeight, 1), sole(-ankleHeight + 0.045, 1.02)]);
-        drawBlock(mesh, plate, [sole(-ankleHeight + 0.045, 0.94), sole(0.05, 0.55)]);
+        mesh.tube(iron, [0, -ankleHeight, 0.03], [0, -ankleHeight + 0.045, 0.03], 0.17, 11, true);
+        mesh.taperedTube(plate, [0, -ankleHeight + 0.04, 0.02], [0, 0.05, 0], [0.125, 0.075], 9);
+        for (let bolt = 0; bolt < 7; bolt++) {
+            const [x, z] = [Math.sin(bolt * 0.9) * 0.145, Math.cos(bolt * 0.9) * 0.145 + 0.03];
+            mesh.tube('wornSteel', [x, -ankleHeight, z], [x, -ankleHeight + 0.062, z], 0.014, 5, true);
+        }
+        drawStub(mesh, iron, [0.03, -0.045, 0.1], [0.06, -0.04, 0.24], 0.034);
+        drawStub(mesh, 'rustDeep', [-0.05, -0.05, 0.1], [-0.09, -0.052, 0.2], 0.026);
     },
     'thigh:1': (mesh, { iron }) => {
         const long = bones.thigh[1];
@@ -503,10 +502,21 @@ const limbs: Record<`${LimbPiece}:${Side}`, (mesh: MeshBatcher, metals: MachineM
                 ],
             );
         drawPiston(mesh, iron, [0, -0.02, -0.06], [0, -long, -0.05], 0.026);
-        for (const y of [0.3, 0.38, 0.46])
-            mesh.tube('cable', [-0.07, -long * y, 0], [0.07, -long * y - 0.02, 0], 0.024, 5);
+        drawHose(
+            mesh,
+            [
+                [-0.05, -0.02, 0.04],
+                [0.06, -long * 0.3, 0.07],
+                [-0.06, -long * 0.6, 0.06],
+                [0.03, -long, 0.03],
+            ],
+            0.018,
+            'cable',
+            6,
+        );
+        for (const y of [0.34, 0.44]) mesh.tube('cable', [-0.07, -long * y, 0], [0.07, -long * y - 0.02, 0], 0.024, 5);
     },
-    // A length of rail, bent, for the shin that is gone.
+    // A length of rail, bent, lashed on for the shin that is gone.
     'shin:1': (mesh, { iron, patch }) => {
         const long = bones.shin[1];
         drawJoint(mesh, iron, 0.06);
@@ -526,21 +536,32 @@ const limbs: Record<`${LimbPiece}:${Side}`, (mesh: MeshBatcher, metals: MachineM
             ],
         );
         drawPatch(mesh, patch, plus(bend, [0, 0.03, 0.05]), [0.1, 0.14], [0.05, 0, -0.4]);
+        drawHose(
+            mesh,
+            [
+                [0.03, 0, -0.05],
+                [0.1, -long * 0.4, -0.06],
+                [0.03, -long, -0.03],
+            ],
+            0.014,
+        );
     },
-    // It ends in the blade of a spade, which it drags.
+    // Half a coupling, on its edge, which it drags by what is left of its shaft.
     'foot:1': (mesh, { iron }) => {
-        const blade = (z: number, wide: number, y: number): Vec3[] => [
-            [-wide, y, z],
-            [wide, y + 0.01, z],
-            [wide, y + 0.022, z],
-            [-wide, y + 0.012, z],
-        ];
-        drawBlock(mesh, 'wornSteel', [
-            blade(-0.09, 0.05, -ankleHeight + 0.02),
-            blade(0.08, 0.085, -ankleHeight),
-            blade(0.25, 0.02, -ankleHeight),
-        ]);
-        mesh.tube(iron, [0, -ankleHeight + 0.02, 0], [0, 0.03, 0], 0.04, 6, true);
+        mesh.tube(iron, [0, 0.03, 0], [0.01, -ankleHeight + 0.03, 0.04], 0.03, 6, true);
+        aimed(mesh, [0.01, -ankleHeight + 0.035, 0.05], [0.25, 1, -0.14], () => {
+            mesh.tube('rustDeep', [0, -0.018, 0], [0, 0.018, 0], 0.115, 10, true);
+            mesh.tube(iron, [0, 0.01, 0], [0, 0.05, 0], 0.06, 8, true);
+        });
+        drawTornCable(
+            mesh,
+            [
+                [0.02, -0.02, -0.02],
+                [0.06, -ankleHeight + 0.02, -0.12],
+                [0.02, -ankleHeight + 0.012, -0.26],
+            ],
+            0.012,
+        );
     },
 };
 

@@ -17,7 +17,8 @@ import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/lights';
-import type { EmitterKind, SoundEmitter } from '../types/samples';
+import type { Jolt } from '../types/machinery';
+import type { Blows, EmitterKind, SoundEmitter } from '../types/samples';
 import type { GlassPlace } from '../types/statue';
 import {
     type Bed,
@@ -1159,6 +1160,23 @@ export class ChunkContext {
     addStriker(kind: EmitterKind, position: Vec3, { rate, phase }: { rate: number; phase: number }): void {
         const blows = { rate, phase: phase - slamBeat.lands };
         this.emitters.push({ kind, position: this.mesh.toChunk(position), blows });
+        this.jolts.push({ position: this.mesh.toChunk(position), weight: 1, ...blows });
+    }
+
+    /** Every blow the machines of the room land, for whatever is tied to them to jolt with. */
+    private readonly jolts: Jolt[] = [];
+
+    /** Something at `position` that lands as each turn of `beat` begins, as heavily as `weight` says, and is not heard for it alone. */
+    addBeat(position: Vec3, beat: Blows, weight = 0.4): void {
+        this.jolts.push({ position: this.mesh.toChunk(position), weight, ...beat });
+    }
+
+    /** The blows felt at either end of what is tied from `from` to `to`, in chunk coordinates: those of the nearest machine within 6 m. */
+    beatFelt(from: Vec3, to: Vec3): Blows | undefined {
+        const away = ({ position: [x, , z] }: Jolt) =>
+            Math.min(Math.hypot(x - from[0], z - from[2]), Math.hypot(x - to[0], z - to[2]));
+        const [nearest] = this.jolts.filter((jolt) => away(jolt) < 6).sort((a, b) => away(a) - away(b));
+        return nearest && { rate: nearest.rate, phase: nearest.phase };
     }
 
     private isOneThing = false;
@@ -1738,6 +1756,7 @@ export class ChunkContext {
                 ...emitter,
                 position: [emitter.position[0] + ox, emitter.position[1] + elevation, emitter.position[2] + oz],
             })),
+            jolts: this.jolts.map((jolt) => ({ ...jolt, position: liftPoint(jolt.position, origin, elevation) })),
             crowSigns: this.crowSigns.map(([x, y, z]) => [x + ox, y + elevation, z + oz]),
             refuges: this.refuges.map(({ rect, heights, ...refuge }) => ({
                 ...refuge,

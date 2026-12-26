@@ -3,6 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
+import { slung } from '../elements/cables';
 import { raisedFrame, stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { addLeafClump } from '../elements/nature';
@@ -552,8 +553,11 @@ export const addWashingLine = (context: ChunkContext, from: Vec2, to: Vec2, heig
         height - sag * Math.sin(t * Math.PI),
         from[1] + (to[1] - from[1]) * t,
     ];
-    for (let step = 0; step < segments; step++)
-        mesh.tube('rope', pointAt(step / segments), pointAt((step + 1) / segments), 0.006, 3);
+    const along = (draw: () => void) => slung(mesh, pointAt(0), pointAt(1), sag, draw);
+    along(() => {
+        for (let step = 0; step < segments; step++)
+            mesh.tube('rope', pointAt(step / segments), pointAt((step + 1) / segments), 0.006, 3);
+    });
     const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
     let t = 0.1;
     while (t < 0.9) {
@@ -567,7 +571,8 @@ export const addWashingLine = (context: ChunkContext, from: Vec2, to: Vec2, heig
             'chintzBlue',
             'tickingRed',
         ] as const);
-        mesh.orientedBox(cloth, [x, y - drop / 2, z], [width, drop, 0.012], [0, -heading, random.range(-0.05, 0.05)]);
+        const lean = random.range(-0.05, 0.05);
+        along(() => mesh.orientedBox(cloth, [x, y - drop / 2, z], [width, drop, 0.012], [0, -heading, lean]));
         t += width / length + random.range(0.02, 0.08);
     }
 };

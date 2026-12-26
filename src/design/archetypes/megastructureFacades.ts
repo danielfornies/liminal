@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addSlackCable } from '../../construction/elements/cables';
+import { addSlackCable, slung } from '../../construction/elements/cables';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit, type SeededRandom } from '../../shared/random';
@@ -323,8 +323,11 @@ const cableRun = (context: ChunkContext, from: Vec3, to: Vec3): void => {
         const share = strung ? hang / (hangs + 1) : random.range(0.2, 0.8);
         const [x, y, z] = onCable(from, to, sag, share);
         const drop = strung ? 0.35 : random.range(1.5, 6);
-        mesh.tube('cable', [x, y, z], [x, y - drop, z], 0.015, 3);
-        if (strung) mesh.box(lamp, [x - 0.07, y - drop - 0.2, z - 0.07], [x + 0.07, y - drop, z + 0.07]);
+        // It goes with the cable it hangs from.
+        slung(mesh, from, to, sag, () => {
+            mesh.tube('cable', [x, y, z], [x, y - drop, z], 0.015, 3);
+            if (strung) mesh.box(lamp, [x - 0.07, y - drop - 0.2, z - 0.07], [x + 0.07, y - drop, z + 0.07]);
+        });
     }
 };
 

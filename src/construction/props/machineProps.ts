@@ -1,11 +1,16 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rodLength } from '../../shared/drives';
 import { turnRound } from '../../shared/math';
-import type { SeededRandom } from '../../shared/random';
+import { hashUnit, type SeededRandom } from '../../shared/random';
+import { minus } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { dangling } from '../elements/cables';
+import { stud } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawPatch, drawTornCable } from './brokenMachine';
+import { drawFlange, drawHose, drawMotor, drawPolyps, drawTumour } from './machineOrgans';
 
 /** When a machine is in its turn, and how fast it goes round, in turns a second. */
 export type Tempo = { rate: number; phase: number };
@@ -18,6 +23,32 @@ const boltCircle = (mesh: MeshBatcher, [x, z]: Vec2, radius: number, height: num
         mesh.cylinder('wornSteel', at, 0.045, [height, height + 0.06], { segments: 6 });
     }
 };
+
+/** Repairs to the repairs of a press: a pump lashed to a flank of it, and hoses down to its ram, long since perished. */
+const growOnPress = (context: ChunkContext, [x, z]: Vec2, crown: number): void =>
+    context.withDetail('press-growths', () => {
+        const { mesh } = context;
+        const [out, up] = [x + 0.02, crown - 0.5];
+        drawMotor(mesh, 'machineGreen', 'sootyIron', [out - 0.2, up, -z * 0.5], [out - 0.24, up + 0.1, z * 0.35], 0.24);
+        drawPolyps(mesh, ['rustDeep', 'sootyIron'], [-x * 0.4, crown + 1.14, z * 0.8], [-0.2, 1, 0.6], {
+            count: 5,
+            girth: 0.12,
+            spread: 0.32,
+            seed: context.random.integer(0, 999),
+        });
+        for (const side of [-0.7, 0.62])
+            drawHose(
+                mesh,
+                [
+                    [x * side, crown, z - 0.05],
+                    [x * side * 1.1, crown - 0.9, z + 0.02],
+                    [x * side * 0.8, crown - 1.2, z - 0.02],
+                    [x * side * 0.6, crown - 0.4, z - 0.06],
+                ],
+                0.045,
+                'rubber',
+            );
+    });
 
 /**
  * A press as tall as a house: four steel columns under a crown of hydraulic cylinders, and a ram the weight of a
@@ -38,7 +69,6 @@ export const addPress = (
         const travel = crown - bed - 2.05;
         mesh.box('sootyIron', [-x, 0, -z], [x, 0.7, z], ['bottom']);
         mesh.box('greasyIron', [-x * 0.62, 0.7, -z * 0.7], [x * 0.62, bed, z * 0.7], ['bottom']);
-        mesh.box('hazardYellow', [-x - 0.02, 0.5, -z - 0.02], [x + 0.02, 0.62, z + 0.02], ['top', 'bottom']);
         for (const [cx, cz] of [
             [-1, -1],
             [1, -1],
@@ -55,7 +85,7 @@ export const addPress = (
         mesh.driven({ kind: 'slam', travel: [0, -travel, 0], ...tempo }, () => {
             const foot = crown - 0.95;
             mesh.box('machineGreen', [-x + 0.02, foot - 0.62, -z + 0.12], [x - 0.02, foot, z - 0.12]);
-            mesh.box('hazardYellow', [-x + 0.01, foot - 0.62, -z + 0.11], [x - 0.01, foot - 0.45, z - 0.11]);
+            drawPatch(mesh, 'rustDeep', [x * 0.35, foot - 0.3, z - 0.11], [0.7, 0.44], [0, 0, 0.16], 'greasyIron');
             mesh.box('greasyIron', [-x * 0.6, foot - 1.0, -z * 0.68], [x * 0.6, foot - 0.62, z * 0.68]);
             for (const at of [-0.5, 0.5])
                 mesh.cylinder('wornSteel', [x * at, 0], 0.27, [foot, foot + travel + 0.6], { segments: 12 });
@@ -73,6 +103,7 @@ export const addPress = (
             mesh.tube('rustBright', [-x - 0.1, 0.5, side * z], [-x - 0.1, crown + 0.7, side * z], 0.045, 6);
             mesh.cylinder('wornSteel', [-x - 0.1, side * z], 0.08, [1.4, 1.55], { segments: 8 });
         }
+        growOnPress(context, [x, z], crown);
         context.addStriker('press', [0, bed + 0.4, 0], tempo);
         context.addBoxCollider({ x0: -x - 0.15, z0: -z - 0.05, x1: x + 0.05, z1: z + 0.05 });
     });
@@ -98,7 +129,7 @@ const drawFlywheel = (mesh: MeshBatcher, [x, y]: Vec2, radius: number, tempo: Te
             const angle = ((piece + 0.5) / rim) * turnRound;
             const long = 2 * (radius + 0.02) * Math.tan(Math.PI / rim);
             const at: Vec3 = [x, y + Math.cos(angle) * (radius - 0.14), Math.sin(angle) * (radius - 0.14)];
-            mesh.orientedBox(piece % 13 ? 'rustDeep' : 'hazardYellow', at, [0.34, 0.28, long], [angle, 0, 0]);
+            mesh.orientedBox(piece % 13 ? 'rustDeep' : 'rustBright', at, [0.34, 0.28, long], [angle, 0, 0]);
         }
         for (let spoke = 0; spoke < 6; spoke++) {
             const angle = (spoke / 6) * turnRound;
@@ -110,6 +141,34 @@ const drawFlywheel = (mesh: MeshBatcher, [x, y]: Vec2, radius: number, tempo: Te
 
 /** How much floor an engine of `cylinders` on cranks of `radius` takes: along its shaft (x), and across. */
 export const engineFootprint = (cylinders: number, radius: number): Vec2 => [cylinders * 1.5 + 1.7, radius * 2 + 1.1];
+
+/**
+ * What has become of the head of a cylinder `bore` thick, its middle at `x`, its `side` half way up and its `top`: it is fed
+ * from the next one where it `isFed`, since what fed it is gone, and now and then one has grown over.
+ */
+const tendHead = (context: ChunkContext, [x, side, top]: Vec3, bore: number, isFed: boolean): void =>
+    context.withDetail('engine-heads', () => {
+        const { mesh } = context;
+        boltCircle(mesh, [x, 0], bore, top + 0.16, 8);
+        if (isFed)
+            drawHose(
+                mesh,
+                [
+                    [x - 1.5, top + 0.1, bore * 0.7],
+                    [x - 0.8, top + 0.75 * context.random.range(0.5, 1), bore * 0.9],
+                    [x, top + 0.1, bore * 0.6],
+                ],
+                0.05,
+                'rubber',
+            );
+        if (context.random.chance(0.4))
+            drawPolyps(mesh, ['rustDeep', 'sootyIron'], [x, side, bore * 0.9], [0.2, 0.5, 1], {
+                count: 5,
+                girth: 0.1,
+                spread: 0.26,
+                seed: context.random.integer(0, 999),
+            });
+    });
 
 /**
  * An engine standing open: its crankshaft low down along x, a crank, rod and piston rod to each of its
@@ -151,7 +210,7 @@ export const addEngine = (
             mesh.cylinder('machineGreen', [x, 0], bore, [deck + 0.35, top], { segments: 16 });
             mesh.cylinder('sootyIron', [x, 0], bore + 0.1, [top, top + 0.16], { segments: 16 });
             mesh.cylinder('sootyIron', [x, 0], bore + 0.1, [deck + 0.35, deck + 0.5], { segments: 16, capped: false });
-            context.withDetail('engine-heads', () => boltCircle(mesh, [x, 0], bore, top + 0.16, 8));
+            tendHead(context, [x, deck + 0.35 + radius * 2, top], bore, index > 0);
             anchors.push(mesh.toChunk([x, top + 0.2, 0]));
             for (const side of [-1, 1]) {
                 const z = side * (half - 0.1);
@@ -344,9 +403,108 @@ export const drawLineShafts = (
     }
 };
 
+/** What has gone wrong with a ram: a gaiter torn round its foot, a shaft split and strapped, or one thing grown into it. */
+const ramFaults = ['gaiter', 'strapped', 'overgrown'] as const;
+
+/** The outline of a gaiter slumped in folds round a shaft `radius` thick: its tightest fold still clears the shaft. */
+const gaiterOf = (radius: number): Vec2[] => {
+    const [tight, wide] = [radius + 0.04, radius + 0.2];
+    return [
+        [wide, 0],
+        [tight, 0.09],
+        [wide - 0.02, 0.13],
+        [tight, 0.21],
+        [wide - 0.05, 0.26],
+        [tight, 0.36],
+        [tight - 0.02, 0.36],
+    ];
+};
+
+/** The gland a ram `radius` thick leaks from at `[x, z]`, what has run down from it, and the hose that feeds it. */
+const drawGland = (context: ChunkContext, [x, z]: Vec2, radius: number, collar: number): void => {
+    const { mesh, random } = context;
+    boltCircle(mesh, [x, z], radius + 0.15, collar, random.integer(5, 9));
+    mesh.cylinder('oilSlick', [x, z], radius + 0.09, [collar, collar + 0.05], { segments: 12 });
+    const side = random.range(0, turnRound);
+    const at = (out: number, y: number, turn = 0): Vec3 => [
+        x + Math.cos(side + turn) * (radius + out),
+        y,
+        z + Math.sin(side + turn) * (radius + out),
+    ];
+    drawFlange(mesh, 'rustDeep', at(0.3, 0.42), minus(at(1, 0), at(0, 0)), 0.13, 5);
+    drawHose(mesh, [at(0.3, 0.42), at(0.52, 0.4), at(0.5, 0.08, 0.5), at(0.42, 0.05, 1.2)], 0.055, 'rubber');
+    for (let run = 0; run < 3; run++) {
+        const [turn, long] = [random.range(1, 5.4), random.range(0.25, 0.7)];
+        mesh.tube('oilSlick', at(0.272, collar, turn), at(0.272, collar - long, turn), random.range(0.02, 0.045), 4);
+    }
+};
+
+/** The shaft of a ram along y, `radius` thick, over `[foot, top]`, with a head on it that no longer sits square. */
+const drawShaft = (
+    context: ChunkContext,
+    radius: number,
+    [foot, top]: Vec2,
+    fault: (typeof ramFaults)[number],
+): void => {
+    const { mesh, random } = context;
+    mesh.cylinder('scoredSteel', [0, 0], radius, [foot, top - 0.3], { segments: 14, capped: false });
+    mesh.withFrame(
+        { position: [0, 0], turns: 0, pose: { pitch: random.range(-0.09, 0.09), roll: random.range(-0.09, 0.09) } },
+        () => {
+            mesh.cylinder('greasyIron', [0, 0], radius + 0.1, [-0.36, -0.06], { segments: 9 });
+            mesh.cylinder('rustDeep', [0, 0], radius + 0.04, [-0.06, 0.04], { segments: 9 });
+            mesh.cylinder('sootyIron', [0.04, 0], radius * 0.45, [0.04, 0.17], { segments: 7 });
+            for (let bolt = 0; bolt < 4; bolt++) {
+                const angle = random.range(0, turnRound);
+                stud(
+                    mesh,
+                    'rustBright',
+                    [Math.cos(angle) * radius * 0.78, 0.05, Math.sin(angle) * radius * 0.78],
+                    0.08,
+                );
+            }
+        },
+        top,
+    );
+    if (fault === 'strapped')
+        for (const [share, tilt] of [
+            [0.86, 0.1],
+            [0.72, -0.14],
+            [0.55, 0.06],
+        ]) {
+            const y = foot + (top - foot) * share;
+            const angle = random.range(0, turnRound);
+            mesh.tube('rustDeep', [0, y - 0.07, 0], [tilt * 0.14, y + 0.07, 0], radius + 0.025, 12);
+            mesh.box(
+                'greasyIron',
+                [Math.cos(angle) * radius - 0.07, y - 0.1, Math.sin(angle) * radius - 0.07],
+                [Math.cos(angle) * radius + 0.07, y + 0.1, Math.sin(angle) * radius + 0.07],
+            );
+        }
+    else if (fault === 'overgrown') {
+        const angle = random.range(0, turnRound);
+        const out: Vec3 = [Math.cos(angle), 0.5, Math.sin(angle)];
+        const y = top - random.range(0.75, 1.05);
+        drawTumour(
+            mesh,
+            'machineGreen',
+            [out[0] * radius, y, out[2] * radius],
+            [radius * 0.62, radius * 0.85, radius * 0.5],
+            out,
+        );
+        drawPolyps(mesh, ['rustDeep', 'sootyIron'], [out[0] * radius, y + 0.3, out[2] * radius], out, {
+            count: 4,
+            girth: 0.085,
+            spread: radius * 0.6,
+            seed: random.integer(0, 999),
+        });
+    }
+};
+
 /**
- * A ram standing in a collar in the floor: a cylinder `radius` thick that rises and sinks without end, its head
- * from nearly level with the collar up to `reach` over it. The collar stops anyone standing on it.
+ * A ram standing in a collar in the floor, `radius` thick, with too much on it: it hauls itself up in fits and starts
+ * from nearly level with the collar to `reach` over it, strains there, and drops. None stands plumb any more, none is
+ * whole, and one in seven has seized where it stood. The collar stops anyone standing on it.
  */
 export const addRam = (
     context: ChunkContext,
@@ -355,20 +513,30 @@ export const addRam = (
 ): void => {
     const { mesh } = context;
     const collar = 0.8;
-    mesh.cylinder('sootyIron', [x, z], radius + 0.28, [0, collar], { segments: 16 });
-    mesh.cylinder('hazardYellow', [x, z], radius + 0.3, [collar - 0.24, collar - 0.08], {
-        segments: 16,
-        capped: false,
+    mesh.cylinder('sootyIron', [x, z], radius + 0.28, [0, collar], { topRadius: radius + 0.24, segments: 13 });
+    const seized = hashUnit(x, z, reach) < 1 / 7;
+    const head = collar + 0.42;
+    context.withDetail(`ram:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
+        const { random } = context;
+        const fault = random.pick(ramFaults);
+        drawGland(context, [x, z], radius, collar);
+        const lean = seized ? 0.11 : 0.05;
+        const pose = { pitch: random.range(-lean, lean), roll: random.range(-lean, lean) };
+        mesh.withFrame({ position: [x, z], turns: 0, pose }, () => {
+            const stands = seized ? reach * random.range(0.3, 0.8) : 0;
+            const shaft = () => drawShaft(context, radius, [0.2 - reach, head], fault);
+            if (seized) mesh.withFrame({ position: [0, 0], turns: 0 }, shaft, stands);
+            else mesh.driven({ kind: 'labour', travel: [0, reach, 0], ...tempo }, shaft);
+            // What kept the dirt out of it, fallen about its foot.
+            if (fault === 'gaiter') mesh.lathe('greasyIron', [0.02, collar, 0], gaiterOf(radius), 12, [1.03, 0.98]);
+        });
     });
-    context.withDetail('ram-collars', () => boltCircle(mesh, [x, z], radius + 0.15, collar, 10));
-    const middle = collar + 0.4 + reach / 2;
-    mesh.driven({ kind: 'slide', travel: [0, reach / 2, 0], ...tempo }, () => {
-        mesh.cylinder('wornSteel', [x, z], radius, [-reach / 2 + 0.2, middle - 0.35], { segments: 16, capped: false });
-        mesh.cylinder('greasyIron', [x, z], radius + 0.09, [middle - 0.35, middle], { segments: 16 });
-    });
+    context.addCircleCollider([x, z], radius + 0.3);
+    if (seized) return;
+
+    context.addBeat([x, collar, z], tempo);
     // Its shaft passes through the floor's plane while it is down: hidden in the collar, which is solid to look at.
     context.addEmitter('ram', [x, collar, z]);
-    context.addCircleCollider([x, z], radius + 0.3);
 };
 
 /** A hydraulic ram hanging from the ceiling at `top` and reaching down to `[lowest, highest]` over the floor. */
@@ -379,13 +547,40 @@ export const addHangingRam = (
 ): void => {
     const { mesh } = context;
     const stroke = highest - lowest;
-    mesh.cylinder('machineGreen', [x, z], radius * 1.45, [highest + 0.5, top], { segments: 14 });
-    mesh.cylinder('hazardYellow', [x, z], radius * 1.55, [highest + 0.5, highest + 0.75], { segments: 14 });
-    mesh.driven({ kind: 'slide', travel: [0, stroke / 2, 0], ...tempo }, () => {
-        const foot = lowest + stroke / 2;
-        mesh.cylinder('wornSteel', [x, z], radius, [foot, highest + stroke + 0.4], { segments: 14 });
-        mesh.cylinder('greasyIron', [x, z], radius * 1.3, [foot, foot + 0.3], { segments: 14 });
+    mesh.cylinder('machineGreen', [x, z], radius * 1.45, [highest + 0.5, top], { segments: 12 });
+    context.withDetail(`hanging-ram:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
+        const { random } = context;
+        const mouth = highest + 0.62;
+        drawFlange(mesh, 'rustDeep', [x, mouth, z], [random.range(-0.06, 0.06), 1, 0], radius * 1.62, 7);
+        const angle = random.range(0, turnRound);
+        const out: Vec3 = [Math.cos(angle), -0.3, Math.sin(angle)];
+        const flank: Vec3 = [x + out[0] * radius * 1.4, mouth + random.range(0.6, 1.4), z + out[2] * radius * 1.4];
+        if (random.chance(0.5))
+            drawTumour(mesh, 'sootyIron', flank, [radius * 0.6, radius, radius * 0.55], [out[0] * 0.3, 1, 0]);
+        const loose: Vec3 = [flank[0], mouth, flank[2]];
+        const long = random.range(0.7, 1.7);
+        dangling(mesh, loose, long, () =>
+            drawTornCable(
+                mesh,
+                [loose, [loose[0] + 0.1, mouth - long * 0.5, loose[2]], [loose[0], mouth - long, loose[2] + 0.08]],
+                0.035,
+            ),
+        );
+        const shaft = highest + stroke + 0.4;
+        mesh.driven({ kind: 'labour', travel: [0, stroke, 0], ...tempo }, () => {
+            mesh.cylinder('scoredSteel', [x, z], radius, [lowest + 0.2, shaft], { segments: 13, capped: false });
+            // Its foot has worn crooked and lost half its lip.
+            mesh.withFrame(
+                { position: [x, z], turns: 0, pose: { pitch: random.range(-0.1, 0.1), roll: random.range(-0.1, 0.1) } },
+                () => {
+                    mesh.cylinder('sootyIron', [0, 0], radius * 1.22, [0, 0.26], { segments: 9 });
+                    mesh.cylinder('oilSlick', [0.03, 0], radius * 0.7, [-0.07, 0], { segments: 8 });
+                },
+                lowest + 0.07,
+            );
+        });
     });
+    context.addBeat([x, highest + 0.5, z], tempo);
 };
 
 /**
@@ -444,7 +639,7 @@ export const addGantryCrane = (
         context.addEmitter('hoist', [load, height, 0]);
         mesh.driven({ kind: 'slide', travel: [0, 0, travel], ...tempo }, () => {
             for (const z of [-0.6, 0.6]) {
-                mesh.box('hazardYellow', [-half, height + 0.1, z - 0.13], [half, height + 0.8, z + 0.13]);
+                mesh.box('rustDeep', [-half, height + 0.1, z - 0.13], [half, height + 0.8, z + 0.13]);
                 mesh.box('sootyIron', [-half, height + 0.8, z - 0.2], [half, height + 0.86, z + 0.2]);
             }
             for (const end of [-1, 1])
@@ -453,7 +648,7 @@ export const addGantryCrane = (
             const low = height - 2.1;
             for (const x of [-0.16, 0.16])
                 mesh.tube('greasyIron', [load + x, height + 0.4, 0], [load + x, low + 0.5, 0], 0.025, 4);
-            mesh.box('hazardYellow', [load - 0.28, low, -0.14], [load + 0.28, low + 0.55, 0.14]);
+            mesh.box('rustDeep', [load - 0.28, low, -0.14], [load + 0.28, low + 0.55, 0.14]);
             mesh.torus('greasyIron', [load, low - 0.24, 0], 0.2, 0.055, { axis: 'z', arc: Math.PI * 1.5 });
         });
     });

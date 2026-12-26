@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { slung } from './cables';
 import {
     type ArchKind,
     archHead,
@@ -670,10 +671,13 @@ const drawCable = (site: FacadeSite, span: Vec2, y: number): void => {
 
     const sag = random.range(0.3, 0.9);
     const pieces = mesh.segments(6, 3);
-    const depth = random.range(0.15, 0.3);
-    const at = (t: number): [number, number, number] => [from + (to - from) * t, y - sag * 4 * t * (1 - t), depth];
-    for (let piece = 0; piece < pieces; piece++)
-        mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.008, 3);
+    // Clear of the wall by as much as the wind swings it back.
+    const depth = random.range(0.15, 0.3) + sag * 0.4;
+    const at = (t: number): Vec3 => [from + (to - from) * t, y - sag * 4 * t * (1 - t), depth];
+    slung(mesh, at(0), at(1), sag, () => {
+        for (let piece = 0; piece < pieces; piece++)
+            mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.008, 3);
+    });
 };
 
 type SoukBayKind = 'passage' | 'house' | 'shop' | 'iwan' | 'tower';

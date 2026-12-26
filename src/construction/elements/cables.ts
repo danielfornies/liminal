@@ -1,6 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, hashUnit } from '../../shared/random';
+import { minus, times } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Blows } from '../../types/samples';
 import { sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
@@ -8,7 +10,34 @@ import type { MeshBatcher } from '../MeshBatcher';
 import { edgeOpeningTop } from '../walls';
 
 /**
- * A cable hanging slack from `from` to `to`, `sag` metres low at its middle. Three-sided and in a few pieces, as
+ * Draws `draw`, a cable slung from `from` to `to` with its middle `sag` metres low and whatever hangs along it, so that
+ * it swings in the wind about the line between its ends, and jolts with the blows of `beat` if a machine holds it.
+ */
+export const slung = (mesh: MeshBatcher, from: Vec3, to: Vec3, sag: number, draw: () => void, beat?: Blows): void => {
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    if (long < 0.05) {
+        draw();
+        return;
+    }
+    const axis = times(minus(to, from), 1 / long);
+    mesh.driven(
+        { kind: 'strung', pivot: from, axis, sag: Math.max(sag, 0.02), ...(beat ?? { rate: 0, phase: 0 }) },
+        draw,
+    );
+};
+
+/**
+ * Draws `draw`, a line hanging loose `length` metres down from `from`, so that it swings from there in the wind, and jolts
+ * with the blows of `beat` if a machine holds it.
+ */
+export const dangling = (mesh: MeshBatcher, from: Vec3, length: number, draw: () => void, beat?: Blows): void => {
+    const heading = from[0] * 1.7 + from[2] * 2.3;
+    const axis: Vec3 = [Math.cos(heading), 0, Math.sin(heading)];
+    mesh.driven({ kind: 'strung', pivot: from, axis, sag: length, ...(beat ?? { rate: 0, phase: 0 }) }, draw);
+};
+
+/**
+ * A cable hanging slack from `from` to `to`, `sag` metres low at its middle, moving as {@link slung} says. Three-sided and in a few pieces, as
  * cables hung by the dozen overhead can be, unless it is `round`.
  */
 export const addSlackCable = (
@@ -20,7 +49,8 @@ export const addSlackCable = (
         radius = 0.022,
         material = 'cable',
         round = false,
-    }: { sag: number; radius?: number; material?: MaterialKey; round?: boolean },
+        beat,
+    }: { sag: number; radius?: number; material?: MaterialKey; round?: boolean; beat?: Blows },
 ): void => {
     const pieces = round ? mesh.segments(10, 5) : mesh.segments(8, 4);
     const at = (t: number): Vec3 => [
@@ -28,8 +58,17 @@ export const addSlackCable = (
         from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
         from[2] + (to[2] - from[2]) * t,
     ];
-    for (let piece = 0; piece < pieces; piece++)
-        mesh.tube(material, at(piece / pieces), at((piece + 1) / pieces), radius, round ? 5 : 3);
+    slung(
+        mesh,
+        from,
+        to,
+        sag,
+        () => {
+            for (let piece = 0; piece < pieces; piece++)
+                mesh.tube(material, at(piece / pieces), at((piece + 1) / pieces), radius, round ? 5 : 3);
+        },
+        beat,
+    );
 };
 
 /** How many cables are hung from the roof where two halls run into one another. */
@@ -76,7 +115,11 @@ const looseEnds = (context: ChunkContext): (() => Vec3) | null => {
 };
 
 /** A bundle of `strands` cables from `from` to `to`, strapped together every so often, as thick as a body where it leaves. */
-const drawTrunk = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void => {
+const drawTrunk = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void =>
+    slung(context.mesh, from, to, sag, () => drawStrands(context, from, to, strands, sag), context.beatFelt(from, to));
+
+/** The strands of a trunk, and the straps that hold them together. */
+const drawStrands = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void => {
     const { mesh, random } = context;
     const along = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
     const straps = Math.max(2, Math.round(along / 2.4));
@@ -221,6 +264,7 @@ export const addCableWeb = (
             sag: Math.min(sag, Math.min(from[1], to[1]) - lowest),
             radius: 0.014 + thick * thick * 0.05,
             material: metal,
+            beat: context.beatFelt(from, to),
         });
     };
     for (const crossing of borderAnchors(context)) string(crossing, end());

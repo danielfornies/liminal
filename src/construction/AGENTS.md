@@ -93,6 +93,13 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
   - Nothing driven has a moving collider or casts a moving shadow. Whatever it sweeps is shut off by the machine's own
     still collider, or hangs over 3 m up.
   - Place a machine with `decay: 'whole'`, or the dream melts it and it stops.
+  - **A machine of the works labours** (`labour`): it hauls itself up in hitches, strains there and drops. A tidy piston
+    going up and down reads as a toy. `rock` with a fast, small angle is a shudder.
+  - Say where it lands with `context.addBeat(position, beat, weight)`; `addStriker` does it itself. The ground shakes the
+    eye there (`player/tremor.ts`, not for whoever asks their system for less motion), and the cables near it jolt.
+- **Let every line move.** A cable, wire, festoon or washing line is drawn inside `slung` or `dangling`
+  (`elements/cables.ts`), with whatever hangs along it. It swings in the wind about its own ends, stirs in still air, and
+  jolts with the beat it is given (`context.beatFelt` finds the one nearest). It costs no draw beyond the machines' own.
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`
@@ -281,10 +288,16 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   mesh again the same way, broad planes or fine as it is asked. The dreadful is never the obvious emblem of its place,
   such as a demon's face, but something to look at twice: hell's great head (`props/screamingHead.ts`) is a real man's
   life mask with its jaw dragged down.
-- `props/brokenMachine.ts`: machines that have mended themselves with whatever lay about, no limb the match of its fellow,
-  one eye still lit. A `MachineHold` says how one holds itself, so the statue on its plinth, the wreck on the ground and
+- `props/machineOrgans.ts`: what every sick machine of the works is put together from: motors, bellows, hoses, flanges, valves,
+  cut pipes that crowd like barnacles (`drawPolyps`), vessels swollen and beaten out of shape (`drawTumour`) and a main
+  burst from inside (`drawBurst`). **Each is a true part of some machine, joined where nobody would join it.** No weapon,
+  no spike, no claw, and no horn for a head: they are ill, not armed.
+- `props/growthProps.ts`: that sickness come up out of the ground: a growth of mains and vessels (`addGrowth`), an arch of them
+  over a way (`addMainsArch`) and a lung that still fills (`drawLung`).
+- `props/titan.ts`: the giant of the yards, never one machine, down on its knees with one arm in the ground.
+- `props/brokenMachine.ts`: machines run together out of those organs, no limb the match of its fellow, one eye still lit. A `MachineHold` says how one holds itself, so the statue on its plinth, the wreck on the ground and
   the one that gets up are the same shape. `heldAs` puts one in the pose of a person.
-  They stand as the statues of the works and its yards, and one as tall as a house kneels in a yard.
+  They stand as the statues of the works and its yards.
 - `elements/worksLights.ts`: the light of the works, always in hard shapes: `addTaskLamp` hangs a narrow cold cone over whatever is
   being made, `addFloorLamp` aims a caged lamp up from the floor, `addSootyWindow` and `addSootyRoofLight` let day through
   half-painted glass in a beam, and `addFloorGrate` lays a grating, dark or with fire far under it.
@@ -913,6 +926,6 @@ chunk's: a worker carves it in rigid pieces (`ChunkStreamer.carveBeast`, `props/
   claws and hooves are held, and `goatStance` bends the limbs to reach them. The holds of its gait are in
   `rendering/goatGait.ts`. No statue of it stands anywhere (`src/design/AGENTS.md` § The beasts that hunt).
 - **The wreck** (`props/huntingMachine.ts`) is `brokenMachine.ts` in its pieces, about 30 draws, patched as its plates say
-  (`wreckPatches`), so the one that gets up looks the same as the one that lay there.
+  (`wreckPatches`), so the one that gets up looks the same as the one that lay there. It takes some 6,700 triangles.
 
 What bends at joints shares `props/jointed.ts`, which hangs one piece from the next.

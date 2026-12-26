@@ -13,6 +13,7 @@ const flatFields: ReadonlySet<string> = new Set<keyof StandardSpec>([
     'color',
     'roughness',
     'metalness',
+    'grime',
     'footstep',
 ]);
 

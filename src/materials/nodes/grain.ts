@@ -2,6 +2,7 @@ import {
     abs,
     dFdx,
     dFdy,
+    float,
     fract,
     inverseSqrt,
     max,
@@ -124,8 +125,17 @@ const inGrainFrame = (
     return tangent.mul(scale).mul(slope.x).add(bitangent.mul(scale).mul(slope.y)).add(normal.mul(slope.z));
 };
 
-/** What the grain does to a surface: see {@link grainOn}. */
-type Grain = { normal: Node<'vec3'>; tint: Node<'float'>; roughness: Node<'float'>; patch: Node<'float'> | null };
+/**
+ * What the grain does to a surface: see {@link grainOn}. `filth` is noise from its mottling and its speckle together,
+ * about 0 and spread by 0.2, that dirt gathers by.
+ */
+type Grain = {
+    normal: Node<'vec3'>;
+    tint: Node<'float'>;
+    roughness: Node<'float'>;
+    patch: Node<'float'> | null;
+    filth: Node<'float'>;
+};
 
 /**
  * The grain every lit surface shares (see `grainTexture.ts`), laid over the surface in its own frame, across
@@ -194,5 +204,31 @@ export const grainOn = (
         tint,
         roughness: grained.clamp(0.02, 1),
         patch,
+        filth: mottle.mul(0.9).add(fine.a.mul(0.8)).add(fine.b.mul(0.35)),
+    };
+};
+
+/** Old grease, and the rust at the edge of each patch of it, in linear colour. */
+const grimeColors = { grease: [0.012, 0.0095, 0.0075], rust: [0.062, 0.031, 0.017] } as const;
+/** How rough what is under the grime comes out: greasy, not dusty. */
+const grimeRoughness = 0.7;
+
+/**
+ * `color` with rust and grease eaten into it as far as `grime` says, gathered where the grain's `filth` is, with how
+ * much of each point they cover and its roughness there.
+ */
+export const grimeOn = (
+    color: Node<'vec3'>,
+    roughness: Node<'float'>,
+    grime: Node<'float'>,
+    filth: Node<'float'>,
+): { color: Node<'vec3'>; roughness: Node<'float'>; cover: Node<'float'> } => {
+    const depth = filth.sub(mix(float(0.34), -0.3, grime)).toVar();
+    const cover = smoothstep(-0.07, 0.07, depth).mul(grime.mul(20).min(1)).toVar();
+    const dirt = mix(vec3(...grimeColors.rust), vec3(...grimeColors.grease), smoothstep(0.02, 0.2, depth));
+    return {
+        color: mix(color, dirt, cover.mul(0.92)),
+        roughness: mix(roughness, max(roughness, grimeRoughness), cover),
+        cover,
     };
 };

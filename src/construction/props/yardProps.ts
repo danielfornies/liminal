@@ -408,26 +408,3 @@ export const addProcessColumn = (
     });
     return anchors;
 };
-
-/** A pole of scrap with a skull of welded plate on it, and rags: someone's border. */
-export const addWarTotem = (context: ChunkContext, placement: PropPlacement, height = 3.4): void =>
-    context.withFrame({ ...placement, decay: 'whole' }, () => {
-        const { mesh, random } = context;
-        mesh.tube('rustBright', [0, 0, 0], [random.range(-0.1, 0.1), height, 0], 0.07, 6);
-        mesh.orientedBox('sootyIron', [0, height * 0.72, 0], [1.5, 0.08, 0.08], [0, 0, random.range(-0.15, 0.15)]);
-        mesh.box('wornSteel', [-0.22, height - 0.1, -0.16], [0.22, height + 0.34, 0.2]);
-        mesh.box('wornSteel', [-0.14, height - 0.3, -0.06], [0.14, height - 0.1, 0.2]);
-        for (const x of [-0.1, 0.1])
-            mesh.box('greasyIron', [x - 0.06, height + 0.06, 0.18], [x + 0.06, height + 0.2, 0.215]);
-        for (let spike = 0; spike < 5; spike++)
-            mesh.tube(
-                'rustDeep',
-                [-0.2 + spike * 0.1, height + 0.3, 0],
-                [-0.36 + spike * 0.18, height + 0.85, 0],
-                0.02,
-                4,
-            );
-        for (const x of [-0.6, -0.35, 0.45])
-            mesh.orientedBox('greasyIron', [x, height * 0.72 - 0.4, 0], [0.2, 0.75, 0.015], [0.1, 0, 0.06]);
-        context.addCircleCollider([0, 0], 0.2);
-    });

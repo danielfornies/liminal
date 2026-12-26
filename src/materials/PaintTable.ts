@@ -9,11 +9,11 @@ export const paintAttribute = 'paint';
 /** Rows side by side in the texture, and in all: several times what every chunk in reach has at once. */
 const across = 64;
 const rows = 4096;
-/** Each row is two texels: a colour with a number beside it, then a second number. */
+/** Each row is two texels: a colour with a number beside it, then two more numbers. */
 const texels = 2;
 
-/** What a row says. `extra` is a surface's metalness, or how far glowing air fades with the day. */
-export type Paint = { color: Color; extra: number; roughness: number };
+/** What a row says. `extra` is a surface's metalness, or how far glowing air fades with the day; `grime` is a surface's. */
+export type Paint = { color: Color; extra: number; roughness: number; grime: number };
 
 /**
  * The colours of everything drawn with a shared paint (see `paintKindOf`), a row each, in a small texture that the
@@ -37,6 +37,7 @@ export class PaintTable {
         if (row >= rows) throw new Error(`Only ${rows} paints can be drawn at once`);
         this.data[row * texels * 4 + 3] = paint.extra;
         this.data[row * texels * 4 + 4] = paint.roughness;
+        this.data[row * texels * 4 + 5] = paint.grime;
         this.recolor(row, paint.color);
         this.texture.needsUpdate = true;
         return row;
@@ -65,11 +66,12 @@ export class PaintTable {
     }
 
     /** The row of the corner being drawn, read once a vertex. */
-    read(): { color: Node<'vec3'>; extra: Node<'float'>; roughness: Node<'float'> } {
+    read(): { color: Node<'vec3'> } & Record<'extra' | 'roughness' | 'grime', Node<'float'>> {
         const row = int(nodeOf<'float'>(attribute(paintAttribute, 'float'), 'The paint').add(0.5));
         const texel = (offset: number) =>
             varying(textureLoad(this.texture, ivec2(row.mod(across).mul(texels).add(offset), row.div(across))));
         const first = nodeOf<'vec4'>(texel(0), 'The colour of a paint');
-        return { color: first.rgb, extra: first.a, roughness: nodeOf<'vec4'>(texel(1), 'The gloss of a paint').r };
+        const second = nodeOf<'vec4'>(texel(1), 'The gloss and the grime of a paint');
+        return { color: first.rgb, extra: first.a, roughness: second.r, grime: second.g };
     }
 }
