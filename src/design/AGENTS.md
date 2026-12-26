@@ -1709,6 +1709,8 @@ and makes the way to the exit a walk home. Worlds of journey edition 8 on have b
   rooms, the lamp over your own front door at its far end.
 - **There is one way through**, and nothing else in it: it is of the `bedroom` zone, so no oddity, dressing,
   statue, uneasy moment or sound of the dream reaches it. The doors on its walls are locked.
+- **Its open door lets the dream in**: the light of the place beyond falls into the hallway as the door opens
+  (`rendering/AGENTS.md`, `DoorwayLight.ts`), and only then is its thunder heard.
 - **Its door onto the dream** stands in the middle of the wall and is wider than the bedroom's (`dreamDoor`),
   since rooms with round or thick inner walls leave no way through behind a narrower one, or one off to a side.
 

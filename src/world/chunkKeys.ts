@@ -44,6 +44,9 @@ export const edgeKey = ({ x, z }: ChunkCoordinates, side: Side): string => {
     }
 };
 
+/** How far apart two chunks lie, in chunks. */
+export const chunksBetween = (a: ChunkCoordinates, b: ChunkCoordinates): number => Math.hypot(a.x - b.x, a.z - b.z);
+
 /** The two chunks an edge separates. */
 export const chunksOfEdge = (key: string): [ChunkCoordinates, ChunkCoordinates] => {
     const [orientation, x, z] = key.split(':');

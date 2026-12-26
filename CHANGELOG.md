@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the door at the end
+
+- When you open the last door of the hallway, what is behind it now comes in and lies down on the floor. It is only light. It leaves when you shut the door.
+- Thunder no longer visits you at home. It waits until you open the door to it.
+
 ## 26 December 2026, a little lighter
 
 - The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.

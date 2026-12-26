@@ -279,7 +279,11 @@ const stepsFromBedroom = ({ x, z }: ChunkCoordinates): number => Math.abs(x) + M
 type LaidHallways = {
     rooms: Map<string, { hallway: Hallway; step: number }>;
     mouths: Map<string, HallwayMouth>;
+    dreamDoors: DreamDoor[];
 };
+
+/** The door between a hallway of home and the dream: the last room of the hallway, and the place `beyond` it. */
+export type DreamDoor = Pick<Hallway, 'beyond'> & { key: string; room: ChunkCoordinates };
 
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
@@ -431,9 +435,18 @@ export class WorldLayout {
             mouths: new Map(
                 standing.flatMap((hallway) => mouthsOf(this.seed, hallway).map((mouth) => [mouth.key, mouth] as const)),
             ),
+            dreamDoors: standing.map(({ rooms, beyond }) => {
+                const room = rooms[rooms.length - 1];
+                return { room, beyond, key: edgeKey(room, sideToward(room, beyond)) };
+            }),
         };
         this.laid = { exit, exitFrom, hallways };
         return hallways;
+    }
+
+    /** The doors between the hallways of home and the dream, as far as the hallways are laid. */
+    get dreamDoors(): readonly DreamDoor[] {
+        return this.overrides.zone || this.overrides.archetype ? [] : this.hallways.dreamDoors;
     }
 
     /** The hallway a chunk is a room of, and how many rooms from its end at home it lies. */
