@@ -10,6 +10,7 @@ import {
     laysHomes,
     laysMixedDistricts,
     laysOutposts,
+    laysYards,
 } from './journey';
 import type { EdgeOdds } from './worldConfig';
 
@@ -245,6 +246,27 @@ export const precincts = {
         ways: { door: 0.3, wide: 0.6, wall: 0.1 },
         onItsHost: true,
         laidBy: laysHomes,
+    },
+    /** Where the long indoor runs come out under the sky: decks of car parks, yards behind clubs, gardens in stores, open channels. */
+    yards: {
+        blocks: {
+            parking: { courtyard: 1 },
+            club: { courtyard: 1 },
+            arcade: { courtyard: 1 },
+            furnitureStore: { courtyard: 1 },
+            sewer: { courtyard: 1 },
+        },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.8,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'yardRow', block: 'yardBlock', shape: 'yardShape' },
+        },
+        stream: 'yardKind',
+        ways: { door: 0.4, wide: 0.5, wall: 0.1 },
+        onItsHost: true,
+        laidBy: laysYards,
     },
     /** A spring open to the sky in the middle of the baths. */
     springs: {
