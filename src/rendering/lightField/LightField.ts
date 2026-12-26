@@ -161,6 +161,8 @@ export class LightField {
     /** Holds one chunk's walls for upload, like `block`. */
     private readonly occlusionBlock: DataTexture;
     private readonly openOcclusion: Uint8Array;
+    /** How often the map of walls has changed, for whatever is worked out from it to know when to do so again. */
+    wallChanges = 0;
 
     constructor(
         private readonly renderer: WebGPURenderer,
@@ -421,6 +423,7 @@ export class LightField {
         this.occlusionBlock.image.data = data;
         this.occlusionBlock.needsUpdate = true;
         const position = new Vector2((slot % slots) * side, Math.floor(slot / slots) * side);
+        this.wallChanges++;
         this.renderer.copyTextureToTexture(this.occlusionBlock, this.occlusion, null, position);
     }
 

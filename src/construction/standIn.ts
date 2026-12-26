@@ -11,6 +11,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarFront } from './elements/farFronts';
 import { drawFarmOutline } from './elements/farmFacades';
+import { drawFarTrees } from './elements/farTrees';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
@@ -189,8 +190,9 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
 
 /**
  * A rough likeness of a chunk too far off to build, from its plan alone: its floor or rolling ground, its
- * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room,
- * no props and no lamps, so it costs a few dozen triangles, and the haze and the distance blur do the rest.
+ * ceiling and roof indoors, and its edge walls round their openings, in the zone's materials. It has no room, no
+ * lamps, and no props but a Japanese garden's trees, so it costs a few hundred triangles at most, and the haze and the
+ * distance blur do the rest.
  */
 export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     const { zone } = info;
@@ -245,5 +247,6 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);
     }
+    drawFarTrees(owner, mesh);
     if (hangsInTheSky(info)) raiseSkyGallery(mesh, info, true);
 };

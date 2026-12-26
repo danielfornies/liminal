@@ -19,7 +19,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `spotGround.ts` | Where on the ground each spot's light may fall, so a surface goes only through those that may reach it |
-| `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn once a frame into a tile around the lamp |
+| `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn into a tile around the lamp whenever a lamp or the walls change |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
 | `MirrorProbe.ts` | The room the looking-glasses show |
@@ -390,9 +390,10 @@ ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stan
 columns, stop the light, in the light field's bake as well (`castsLightShadow`). Furniture lets it past, so a
 bed or a desk never casts a room-sized shadow.
 
-Point lights read that map once a texel, not once a pixel. Each frame `PointReach.ts` marches it outward from
-each lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every
-surface looks its light up there. It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
+Point lights read that map once a texel, not once a pixel. `PointReach.ts` marches it outward from each
+lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every surface looks its
+light up there. It does so again only when a lamp moves or reaches further, or a chunk's walls enter the map, so anything
+new that changes either has to say so (`LightField.wallChanges`). It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
 shade in one loop. The sun is the scene's only three.js light, and **another added to the scene would be shaded as
 a second sun**.
 
@@ -529,7 +530,14 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **Two of its manners are kept for the last shore** (`radiant` and `looming`, `design/waveAnswer.ts`). `sun` lets sunlight through
   its upper half, gold at the crest and green below, as strong as the day is. `tall` makes it higher and steeper, and never
   moves its foot.
-- **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
+- **The air has the wave as it has the land** (`waveAir`), by the haze and the smog on the way out as far as anything is drawn.
+  In thin air it pales and still hides the clouds behind it. In thick weather it goes, and shows the sky itself, so that a roof
+  lost in the same air never stands before it as a hole. Rain leaves a trace of it. Fog leaves nothing, since it comes nearer then.
+- **Haze over the sea is summed along the way** (`a` of `horizonAir`), never read at one point: fog lies in banks, and one
+  before the eye has the rocks white while a black wave shows through it. Water close by takes as much haze as the sand beside
+  it (`nearVeil`), or foam lies dark on a white shore.
+- **Nothing that belongs to the sky stands before the wave**: `u_greatWave` says which way it lies and how far it has come into
+  view, and the cathedrals of chimneys give way to it.
 - **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
   `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour

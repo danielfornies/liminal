@@ -2,6 +2,30 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, over the wall
+
+This applies to every dream, including the one you are in.
+
+- The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
+- From far away the walls had no plaster on them. They were given it when they thought you were close enough to see.
+
+## 26 December 2026, the wave in the weather
+
+This applies to every dream, including the one you are in.
+
+- The great wave stood perfectly clear in air that had already taken the buildings in front of it, so there were buildings missing from it. It now fades with the haze like anything else that far away.
+- Under heavy cloud its crest goes up into the cloud. In rain there is only an outline. In fog there is nothing there, as far as you can tell.
+- The chimneys of the works no longer stand out at sea in front of it.
+- When you came within sight of the sea, the wave used to arrive all at once. It now takes a moment to be noticed.
+- A bank of fog now hides the water as well as the rocks. The foam was showing through.
+
+## 26 December 2026, the corner of your eye
+
+This applies to every dream, including the one you are in.
+
+- Floors and walls just outside your view were being drawn anyway, in case you looked. They now wait until you do, and rooms run a little faster.
+- How far each lamp reaches round the walls was worked out sixty times a second. The walls had not moved. It is now worked out once.
+
 ## 26 December 2026, down to the water
 
 This applies to every dream, including the one you are in.

@@ -34,11 +34,11 @@ export type WaveStance = {
  */
 export const greatWaveConfig = {
     stances: [
-        { at: 0.16, height: 120, away: 5000, apron: 1, leans: 0.04, veiled: { crest: 0.66, foot: 0.86 } },
-        { at: 0.38, height: 300, away: 3000, apron: 1, leans: 0.04, veiled: { crest: 0.42, foot: 0.74 } },
-        { at: 0.6, height: 520, away: 1800, apron: 1, leans: 0.05, veiled: { crest: 0.26, foot: 0.62 } },
-        { at: 0.8, height: 560, away: 1200, apron: 0.9, leans: 0.09, veiled: { crest: 0.16, foot: 0.5 } },
-        { at: 1, height: 600, away: 1000, apron: 0.75, leans: 0.17, veiled: { crest: 0.1, foot: 0.4 } },
+        { at: 0.16, height: 120, away: 5000, apron: 1, leans: 0.04, veiled: { crest: 0.74, foot: 0.9 } },
+        { at: 0.38, height: 300, away: 3000, apron: 1, leans: 0.04, veiled: { crest: 0.58, foot: 0.84 } },
+        { at: 0.6, height: 520, away: 1800, apron: 1, leans: 0.05, veiled: { crest: 0.45, foot: 0.77 } },
+        { at: 0.8, height: 560, away: 1200, apron: 0.9, leans: 0.09, veiled: { crest: 0.33, foot: 0.68 } },
+        { at: 1, height: 600, away: 1000, apron: 0.75, leans: 0.17, veiled: { crest: 0.21, foot: 0.56 } },
     ],
     comes: 0.045,
     creeps: 0.0003,

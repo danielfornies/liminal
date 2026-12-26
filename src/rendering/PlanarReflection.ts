@@ -154,7 +154,6 @@ export class PlanarReflection {
         const { renderer } = this;
         const previousTarget = renderer.getRenderTarget();
         renderer.setRenderTarget(this.target);
-        renderer.clear();
         this.leaveOutDistant(scene);
         withoutSunShadows(scene, () => renderer.render(scene, this.mirrorCamera));
         for (const object of this.leftOut) object.visible = true;

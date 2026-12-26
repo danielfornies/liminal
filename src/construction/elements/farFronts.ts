@@ -23,6 +23,8 @@ type FarFront = {
     storey: { ground: number; upper: number };
     /** How wide and high a window is, how high over its floor, and the metres to each. */
     window?: { wide: number; high: number; sill: number; every: number };
+    /** How high the front itself goes over the ground, where what is behind it stands higher. */
+    tall?: number;
     /** The gables over it, by how high they stand, and what they are roofed with. */
     gable?: { rises: Vec2; roof: MaterialKey };
 };
@@ -74,6 +76,12 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         house: [3.4, 5.4],
         storey: { ground: 9, upper: 9 },
         gable: { rises: [0.8, 2.4], roof: 'fairCanvasRed' },
+    },
+    garden: {
+        facings: ['gardenPlaster'],
+        house: [3.8, 4.2],
+        storey: { ground: 9, upper: 9 },
+        tall: 2.3,
     },
     lodge: {
         house: [16, 16],
@@ -142,8 +150,8 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     if (!front) return;
 
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'front afar', side));
-    const { facings, house, gable } = front;
-    const top = flankFoot(owner, side, style) ?? edgeWallHeight(owner, side);
+    const { facings, house, gable, tall = Number.POSITIVE_INFINITY } = front;
+    const highest = flankFoot(owner, side, style) ?? edgeWallHeight(owner, side);
     const face = faceOn(mesh, side, inset);
     const span = openSpanOf(info.edges[side].shape);
     const head = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side) + 0.3;
@@ -156,7 +164,10 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
         const wide = random.range(...house);
         const to = size - from - wide < house[0] * 0.6 ? size : from + wide;
         const foot = Math.min(street(from), street(to));
-        if (facings) face(random.pick(facings), [from, to], [isOver([from, to]) ? head : foot - 0.5, top], proud.house);
+        const top = Math.min(highest, foot + tall);
+        const facing = facings && random.pick(facings);
+        const low = isOver([from, to]) ? head : foot - 0.5;
+        if (facing && low < top) face(facing, [from, to], [low, top], proud.house);
         if (gable)
             drawGable(mesh, side, gable.roof, [from + 0.1, to - 0.1], [top, top + random.range(...gable.rises)], inset);
         drawWindows(face, front, [from, to], [foot, top], { head, isOver });
