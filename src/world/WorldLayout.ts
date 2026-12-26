@@ -85,6 +85,7 @@ import {
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
+import { lampsOut, lampsOutConfig } from '../design/lampsOut';
 import { metOdds } from '../design/meetings';
 import {
     bayMood,
@@ -193,7 +194,7 @@ import {
 } from './chunkKeys';
 import { pocketsOf } from './pockets';
 import { layoutSkyWalk, type SkyWalk } from './skyWalk';
-import { type LockRoom, planVersion, type Rise, savedDream, type WorldSave } from './worldSave';
+import { type LockRoom, planVersion, type Rise, savedDream, type WayOut, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
 /** What the house keeps of a statue that stays outside it: how it had come apart. */
@@ -357,6 +358,19 @@ const lockConfig = {
      */
     below: { odds: 0.12, apart: 9, out: [3, 17], tries: 160 },
 } as const;
+
+/**
+ * Where the lock that is the way out of a cove may stand: how many chunks straight out from the foot of the way down, how many
+ * aside of that, each tried in turn, and how far out from the waterline in metres.
+ */
+const wayOutConfig = {
+    far: [4, 5, 6, 7, 8, 9, 10],
+    aside: [0, 1, -1, 2, -2],
+    out: [54, 112],
+} as const;
+
+/** The rooms of the sea with nothing of their own standing in the way of a row of lamps. */
+const plainSea: readonly ArchetypeId[] = ['seaBeach', 'seaShallows', 'seaBed', 'seaDim', 'seaSlope'];
 
 /** The chunks round the room a lock lets out into that are to be mostly under a roof. */
 const lockRoofOffsets = offsetsWithin(0, lockConfig.roofedWithin);
@@ -688,17 +702,30 @@ export class WorldLayout {
         const from = plan && inland && placeOf(plan, inland)?.along;
         if (!plan || from === undefined || this.lockRoomOf(sea) || this.landsEndBy(sea) !== 'beach') return;
 
-        const shore = this.zoneOf(sea);
-        const ashore = inland ? this.zoneOf(inland) : shore;
+        const lock = this.lockOut(sea, from);
+        if (!lock) return;
+
+        this.save.locks = { ...this.save.locks, [chunkKey(sea)]: lock };
+        this.dirty = true;
+    }
+
+    /** Where a lock in a chunk of the sea could let out, from a shore `from` along the walk: best on ahead, or there alone. */
+    private lockOut(sea: ChunkCoordinates, from: number, aheadOnly = false): LockRoom | undefined {
+        const plan = this.journey;
+        if (!plan) return undefined;
+
+        const inland = this.coast?.inlandOf(sea);
+        const ashore = this.zoneOf(inland ?? sea);
         const waysThatFit = (fit: LockFit) => {
             const ways = [...plan.places].flatMap(([key, { along, deadEnd }]) => {
                 const ahead = along - from;
-                if (deadEnd !== undefined || Math.abs(ahead) < lockConfig.least || Math.abs(ahead) > lockConfig.most)
-                    return [];
+                const isFar = Math.abs(ahead) >= lockConfig.least && Math.abs(ahead) <= lockConfig.most;
+                if (deadEnd !== undefined || !isFar || (aheadOnly && ahead < 0)) return [];
 
                 const [x, z] = key.split(',').map(Number);
-                const way = this.isAsDeep({ x, z }, sea, fit) && this.lockBeside({ x, z }, fit);
-                if (!way) return [];
+                // Few rooms have space beside them, and how deep each lies is dear to work out.
+                const way = this.lockBeside({ x, z }, fit);
+                if (!way || !this.isAsDeep({ x, z }, sea, fit)) return [];
                 // Best on ahead, and best of all into another kind of place.
                 const isElsewhere = this.zoneOf({ x, z }) !== ashore;
                 return [{ way, rank: (ahead > 0 ? 2 : 0) + (isElsewhere ? 1 : 0) }];
@@ -711,11 +738,7 @@ export class WorldLayout {
             const ways = waysThatFit(closest);
             return ways.length ? ways : waysThatFit(looser);
         });
-        if (!found.length) return;
-
-        const lock = new SeededRandom(hash(this.seed, sea.x, sea.z, 'lock')).pick(found);
-        this.save.locks = { ...this.save.locks, [chunkKey(sea)]: lock };
-        this.dirty = true;
+        return found.length ? new SeededRandom(hash(this.seed, sea.x, sea.z, 'lock')).pick(found) : undefined;
     }
 
     /**
@@ -806,6 +829,81 @@ export class WorldLayout {
             .map(([dx, dz]) => ({ x: room.x + dx, z: room.z + dz }))
             .filter((chunk) => this.onBand(chunk));
         return round.filter((chunk) => !isOpen(chunk)).length >= round.length * share;
+    }
+
+    /** The bay of the coast a room of the walk lies by, where that is a cove. */
+    private coveBy(room: ChunkCoordinates): number | undefined {
+        const bays = this.journey?.bays;
+        const bay = bays && this.coast?.bayOf(room);
+        return bay !== undefined && bays?.kinds[bay] === 'cove' ? bay : undefined;
+    }
+
+    /**
+     * Settles the way out of a cove along the bed, once as much of the dream is chosen as it may lead to: a lock as near the
+     * foot of the way down as there is one that lets out on ahead, further than the way back up would take anyone.
+     */
+    private settleWayOut(bay: number): void {
+        const { save, journey } = this;
+        if (!journey || save.waysOut?.[bay] !== undefined) return;
+
+        const found = this.memoised(() => this.wayOutOf(bay));
+        if (found) save.locks = { ...save.locks, [chunkKey(found.way.bed)]: found.lock };
+        save.waysOut = { ...save.waysOut, [bay]: found?.way ?? null };
+        this.dirty = true;
+    }
+
+    private wayOutOf(bay: number): { way: WayOut; lock: LockRoom } | undefined {
+        const { coast, journey } = this;
+        if (!coast || !journey) return undefined;
+
+        const shores = [...journey.places].flatMap(([key, { along, deadEnd }]) => {
+            const [x, z] = key.split(',').map(Number);
+            if (deadEnd !== undefined || coast.bayOf({ x, z }) !== bay) return [];
+
+            const down = sides.find(
+                (side) => this.isSea(neighborOf({ x, z }, side)) && this.edge(edgeKey({ x, z }, side)).kind !== 'wall',
+            );
+            return down ? [{ shore: neighborOf({ x, z }, down), along }] : [];
+        });
+        const [outX, outZ] = this.outToSea;
+        const { far, aside } = wayOutConfig;
+        for (const { shore, along } of shores) {
+            const beds = far.flatMap((out) =>
+                aside.map((by) => ({
+                    x: Math.round(shore.x + outX * out - outZ * by),
+                    z: Math.round(shore.z + outZ * out + outX * by),
+                })),
+            );
+            for (const bed of beds) {
+                const deep = this.isSea(bed) && coast.bayOf(bed) === bay ? this.offshoreIn(bed) : 0;
+                if (deep < wayOutConfig.out[0] || deep > wayOutConfig.out[1] || this.isCommitted(bed)) continue;
+
+                const lock = this.lockOut(bed, along, true);
+                if (lock) return { way: { shore, bed }, lock };
+            }
+        }
+        return undefined;
+    }
+
+    /** The lamps that lead to the way out of a cove, those of them that stand in a chunk of its sea. */
+    private lampsIn(chunk: ChunkCoordinates): readonly Vec2[] {
+        const bay = this.coveBy(chunk);
+        const way = bay === undefined ? undefined : this.save.waysOut?.[bay];
+        if (!way || !this.isSea(chunk)) return [];
+
+        const { chunkSize } = worldConfig;
+        const { border } = lampsOutConfig;
+        return lampsOut(this.seed, middleOf(way.shore), middleOf(way.bed)).flatMap((at): Vec2[] => {
+            const { x, z } = chunkAt(at[0], at[1], chunkSize);
+            if (x !== chunk.x || z !== chunk.z) return [];
+
+            return [
+                [
+                    clamp(at[0] - x * chunkSize, border, chunkSize - border),
+                    clamp(at[1] - z * chunkSize, border, chunkSize - border),
+                ],
+            ];
+        });
     }
 
     /** Whether what lies `along` the band may yet be laid otherwise, by the next choice of the dream. */
@@ -904,8 +1002,11 @@ export class WorldLayout {
             return !!inland && this.dreamAhead(inland);
         }
         const place = plan && placeOf(plan, here);
-        const { ahead, from } = dreamerConfig.choosing;
-        if (!plan || !next || !place || place.along < next.border - ahead) return false;
+        const { ahead, byCove, from } = dreamerConfig.choosing;
+        const cove = this.coveBy(here);
+        const isSettled = !next || !place || place.along < next.border - (cove === undefined ? ahead : byCove);
+        if (cove !== undefined && isSettled) this.settleWayOut(cove);
+        if (!plan || !place || isSettled) return false;
 
         const ruled = plan.stretches[next.index].family;
         const choice =
@@ -1324,10 +1425,14 @@ export class WorldLayout {
         };
     }
 
-    /** What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere. */
-    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto'> {
+    /** What kind of place the lock on the bed in a chunk lets out into, where it goes anywhere, and the lamps that lead to one. */
+    private lockInfo(coordinates: ChunkCoordinates): Pick<ChunkInfo, 'letsInto' | 'lampsOut'> {
         const lock = this.save.locks?.[chunkKey(coordinates)];
-        return lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {};
+        const lamps = this.lampsIn(coordinates);
+        return {
+            ...(lock ? { letsInto: this.zoneOf(neighborOf(lock.room, lock.opens)) } : {}),
+            ...(lamps.length ? { lampsOut: lamps } : {}),
+        };
     }
 
     /** The slides out of the sky across a room over the clouds, and how deep a crater it lies in, where the ways come to the ground. */
@@ -2389,12 +2494,14 @@ export class WorldLayout {
         const { x, z } = coordinates;
         const out = this.offshoreIn(coordinates);
         const end = this.landsEndBy(coordinates);
+        const hasLamps = this.lampsIn(coordinates).length > 0;
         const odds = Object.fromEntries(
             typedEntries(archetypeWeights('sea')).flatMap(([id, weight]) => {
                 const { offshore, shores, landsEnd = end }: Archetype = archetypes[id];
                 const within = offshore?.[this.seaProfile];
                 if (!within || out < within[0] || out >= within[1] || landsEnd !== end) return [];
                 if ((isLandlocked || end !== 'beach') && id === 'seaHatch') return [];
+                if (hasLamps && !plainSea.includes(id)) return [];
                 if (!shores) return [[id, weight ?? 0]];
                 return shores.includes(style) ? [[id, (weight ?? 0) * shoreConfig.ownRooms]] : [];
             }),

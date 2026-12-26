@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the lamps go on
+
+This applies to every dream with a cove you have not come to yet.
+
+- There was one way out of the first small beach, and it was the way you came in. There are two now. Somebody has put up a row of street lamps, starting on the sand. They do not stop at the water.
+- They are all lit. We have not been able to find out who pays for them.
+- Where they end there is a door. It lets you out further on than you were, which is more than can be said for most of the doors down there.
+
 ## 26 December 2026, no line in the sky
 
 This applies to every dream, including the one you are in.
