@@ -2,6 +2,22 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the sea has been told where to stay
+
+This applies to dreams you begin from now on. The last part applies to every dream.
+
+- The sea used to be wherever it was convenient. You could look down at it, go two floors further down, and look down at it again. There is now one of it, at one height. If you go below it, you are below it.
+- The ground has been informed. It comes down to the water everywhere, so the way to the sea is downhill and the way home is not. No field lies under it any more, which the fields had not noticed.
+- Halls beside a beach now come to the beach. Before, the beach came to them.
+- Caves, sewers and other deep places may come out on the sand. It is the only place they come out without a climb.
+- There is now always something at the end of a blind way. In one dream there was nothing, and somebody walked all that way.
+
+## 27 December 2026, leaves last
+
+This applies to every dream, including the one you are in.
+
+- The forest used to be put up in no particular order, so that a good deal of it was finished and then hidden behind a leaf. The leaves now go up last. Forests, meadows and fields of corn run a little faster. It is the same leaves.
+
 ## 27 December 2026, a gap in the railing
 
 This applies to every dream with a cove you have not come to yet.

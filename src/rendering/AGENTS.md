@@ -39,6 +39,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `StatueEyes.ts` | The two points of light where the statue's eyes would be, and how brightly it is lit: by its place, and by each lamp near it as it burns now |
 | `DoorwayLight.ts` | The light of the dream falling through the open door of a hallway of home |
 | `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
+| `drawOrder.ts` | The order solid things are drawn in: leaves last, near bands first, one material after another |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
