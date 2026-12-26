@@ -60,6 +60,7 @@ export const drawFlank = (
         window,
         odds,
         proud,
+        frame: 'concrete',
         isAfar: behind > 0,
     });
 };
@@ -86,6 +87,7 @@ type WindowRows = {
     window: { wide: number; high: number; every: number };
     odds: { blind: number; lit: number };
     proud: { frame: number; glass: number };
+    frame: MaterialKey;
     /** Seen from too far off for the frames to show. */
     isAfar: boolean;
     /** Whether a way through the wall leaves room for a window there. */
@@ -94,7 +96,7 @@ type WindowRows = {
 
 /** Storey over storey of windows along a wall `size` long, the first sill at `sills[0]` and none at or over `sills[1]`. */
 const drawWindowRows = (face: LayFace, random: SeededRandom, size: number, sills: Vec2, rows: WindowRows): void => {
-    const { storey, window, odds, proud, isAfar, isClear } = rows;
+    const { storey, window, odds, proud, frame, isAfar, isClear } = rows;
     const count = Math.round(size / window.every);
     const isBlind = Array.from({ length: count }, () => random.chance(odds.blind));
     for (let sill = sills[0]; sill < sills[1]; sill += storey)
@@ -106,31 +108,46 @@ const drawWindowRows = (face: LayFace, random: SeededRandom, size: number, sills
 
             const heights: Vec2 = [sill, sill + window.high];
             if (!isAfar)
-                face(
-                    'concrete',
-                    [across[0] - 0.12, across[1] + 0.12],
-                    [heights[0] - 0.14, heights[1] + 0.1],
-                    proud.frame,
-                );
+                face(frame, [across[0] - 0.12, across[1] + 0.12], [heights[0] - 0.14, heights[1] + 0.1], proud.frame);
             face(isLit ? 'litWindow' : 'darkWindow', across, heights, proud.glass);
         }
 };
 
-/** The windows on the other side of a terrace, in metres, and the share of them walled up or lit. */
-const terraceBack = {
-    storey: 2.75,
-    sill: 1.5,
-    under: 0.5,
-    window: { wide: 0.95, high: 1.15, every: 2.65 },
-    odds: { blind: 0.2, lit: 0.1 },
-    proud: { frame: 0.03, glass: 0.05 },
-} as const;
+/** The windows on the other side of a building, in metres, what frames them, and the share of them walled up or lit. */
+type Back = Pick<WindowRows, 'storey' | 'window' | 'odds'> & { sill: number; frame: MaterialKey };
+
+const backs: Partial<Record<FacadeStyle, Back>> = {
+    suburb: {
+        storey: 2.75,
+        sill: 1.5,
+        window: { wide: 0.95, high: 1.15, every: 2.65 },
+        odds: { blind: 0.2, lit: 0.1 },
+        frame: 'concrete',
+    },
+    estate: {
+        storey: 2.7,
+        sill: 1.5,
+        window: { wide: 1.7, high: 1.3, every: 3.2 },
+        odds: { blind: 0.12, lit: 0.06 },
+        frame: 'concrete',
+    },
+    souk: {
+        storey: 2.9,
+        sill: 1.9,
+        window: { wide: 0.6, high: 1, every: 2 },
+        odds: { blind: 0.62, lit: 0.05 },
+        frame: 'adobeWhite',
+    },
+};
+
+/** How far the frames and the glass stand before the back of a wall, and how much of the wall is left over the highest. */
+const backConfig = { proud: { frame: 0.03, glass: 0.05 }, under: 0.5 } as const;
 
 /**
- * The other side of a terrace of houses on `side`, where open land lies beyond that raises no wall of its own there: rows of
+ * The other side of the buildings on `side`, where open land lies beyond that raises no wall of its own there: rows of
  * windows over that land, and none where the way through is. Seen from afar it stands `behind` as the wall does.
  */
-export const drawTerraceBack = (
+export const drawBack = (
     owner: EdgeOwner,
     mesh: MeshBatcher,
     side: Side,
@@ -140,22 +157,21 @@ export const drawTerraceBack = (
     const { info, size } = owner;
     const { neighbor, rise, shape } = info.edges[side];
     const border = zones[neighbor.zone].form?.border;
-    if (style !== 'suburb' || !border || border === 'cliff') return;
+    const back = style && backs[style];
+    if (!back || !border || border === 'cliff') return;
 
-    const { storey, sill, under, window, odds, proud } = terraceBack;
-    const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'terrace back', side));
+    const { sill, window } = back;
+    const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'back', side));
     const span = openSpanOf(shape);
     const head = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side) + 0.3;
     drawWindowRows(
         facesOn(mesh, side, 0, true),
         random,
         size,
-        [rise + sill, edgeWallHeight(owner, side) - window.high - under],
+        [rise + sill, edgeWallHeight(owner, side) - window.high - backConfig.under],
         {
-            storey,
-            window,
-            odds,
-            proud,
+            ...back,
+            proud: backConfig.proud,
             isAfar: behind > 0,
             isClear: ([from, to], foot) => !span || foot > head || to < span[0] - 0.3 || from > span[1] + 0.3,
         },

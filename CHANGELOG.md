@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, more windows
+
+This applies to every dream, including the one you are in.
+
+- The town in the desert and some blocks of flats had no windows on the side that faces the fields either. They do now. In the desert they are small, and most were walled up long ago.
+
 ## 26 December 2026, the far side of the houses
 
 This applies to every dream, including the one you are in.

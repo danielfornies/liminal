@@ -13,7 +13,7 @@ import { estateFacade } from './estateFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { fairFacade } from './fairFacades';
 import { farmFacade } from './farmFacades';
-import { drawFlank, drawTerraceBack } from './flanks';
+import { drawBack, drawFlank } from './flanks';
 import { gableFacade } from './gableFacades';
 import { gardenFacade } from './gardenFacades';
 import { addGlasshouseFront } from './glasshouse';
@@ -142,7 +142,7 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
     drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);
     context.mesh.withoutHolding(() => {
         drawFlank(context, context.mesh, side, style);
-        drawTerraceBack(context, context.mesh, side, style);
+        drawBack(context, context.mesh, side, style);
         drawRooftops(context, context.mesh, side, style);
         drawSeawall(context, context.mesh, side, style);
         drawMinster(context, context.mesh, side, style);
