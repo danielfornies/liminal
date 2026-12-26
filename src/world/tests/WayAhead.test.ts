@@ -1,10 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { statueConfig } from '../../design/dreamerStatue';
+import { SeededRandom } from '../../shared/random';
 import type { Vec3 } from '../../types/geometry';
 import type { Standing } from '../../types/statue';
 import type { Collider } from '../../types/world';
 import { hiddenByWalls } from '../footholds';
-import { type AheadWorld, WayAhead } from '../WayAhead';
+import { type AheadWorld, type SettingOut, WayAhead } from '../WayAhead';
 
 const wall = (x0: number, x1: number, z0: number, z1: number): Collider => ({
     shape: 'box',
@@ -38,10 +39,21 @@ const worldOf = (changes: Partial<AheadWorld> = {}, colliders = twoRooms): Ahead
     ...changes,
 });
 
+/** What a whole search finds. Each draws the same chances, so two over the same floor weigh the same ways on. */
+const found = (world: AheadWorld, settingOut: Partial<SettingOut> = {}) => {
+    const random = new SeededRandom(7);
+    vi.spyOn(Math, 'random').mockImplementation(() => random.next());
+    return new WayAhead(world, { from: start, heading: [0, -1], soonest: 5, ...settingOut }).advance(60_000);
+};
+
 const look = (changes: Partial<AheadWorld> = {}, colliders = twoRooms, soonest = 5) =>
-    new WayAhead(worldOf(changes, colliders), { from: start, heading: [0, -1], soonest }).advance(60_000);
+    found(worldOf(changes, colliders), { soonest });
 
 describe('WayAhead', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     test('finds a place in the next room, hidden from here and faced towards whoever comes in', () => {
         const standing = look();
         if (!standing || standing === 'looking') throw new Error('found no place');
@@ -63,12 +75,7 @@ describe('WayAhead', () => {
 
     test('openly, stands in plain view of where they are too, as long as they look elsewhere, and in daylight', () => {
         const openly = (changes: Partial<AheadWorld>) =>
-            new WayAhead(worldOf({ hidden: () => true, ...changes }, twoRooms.slice(2)), {
-                from: start,
-                heading: [0, -1],
-                soonest: 5,
-                openly: true,
-            }).advance(60_000);
+            found(worldOf({ hidden: () => true, ...changes }, twoRooms.slice(2)), { openly: true });
         const standing = openly({ lamps: () => [], isInDaylight: () => true });
         if (!standing || standing === 'looking') throw new Error('found no place');
 
@@ -85,8 +92,7 @@ describe('WayAhead', () => {
     });
 
     test('keeps to where it stands already, unless hardly any way leads past there any more', () => {
-        const from = (standing: Standing) =>
-            new WayAhead(worldOf(), { from: start, heading: [0, -1], soonest: 5, standing }).advance(60_000);
+        const from = (standing: Standing) => found(worldOf(), { standing });
         const standing = look();
         if (!standing || standing === 'looking') throw new Error('found no place');
 
