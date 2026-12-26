@@ -200,11 +200,20 @@ const cuts = {
     'clang-hatch': { uploader: '12458758', rate: clear, from: 1.07, to: 2.5, shape: 'once', fades: [0.004, 0.8] },
     'buzzer-factory': { uploader: '71257', rate: bright, from: 0, to: 2.8, shape: 'once', fades: [0.01, 0.4] },
     'steam-release': { uploader: '300738', rate: bright, from: 0, to: 4.3, shape: 'once', fades: [0.02, 0.8] },
-    // What lives in the abyss: the second is the run of clicks its first roar breaks up into.
-    'whalesong-low': { uploader: '3206712', rate: dull, from: 1.2, to: 9.4, shape: 'once', fades: [0.3, 0.8] },
+    // What lives in the abyss: a throat's clicks are the run of them its roar breaks up into.
+    'shriek-falling': { uploader: '3862281', rate: bright, from: 0.2, to: 7.6, shape: 'once', fades: [0.4, 0.4] },
     'roar-sea': { uploader: '16586370', rate: bright, from: 2.3, to: 7.4, shape: 'once', fades: [0.15, 1] },
     'clicks-throat': { uploader: '16586370', rate: clear, from: 7.6, to: 10.7, shape: 'once', fades: [0.2, 0.2] },
-    'roar-howling': { uploader: '864571', rate: bright, from: 6.6, to: 14.4, shape: 'once', fades: [0.3, 0.8] },
+    'squeal-pig': { uploader: '2362629', rate: bright, from: 0.05, to: 2.4, shape: 'once', fades: [0.03, 0.12] },
+    'chitter-backwards': {
+        uploader: '16752880',
+        rate: bright,
+        from: 0.2,
+        to: 1.72,
+        shape: 'once',
+        fades: [0.05, 0.03],
+    },
+    'cracks-sinew': { uploader: '71257', rate: bright, from: 20.7, to: 22.2, shape: 'once', fades: [0.01, 0.2] },
     'undertow-rush': { uploader: '18763192', rate: clear, from: 17, to: 22.8, shape: 'once', fades: [0.05, 0.6] },
 } satisfies Partial<Record<SampleId, Cut>>;
 

@@ -111,7 +111,7 @@ export type DistantCallKind = (typeof distantCallKinds)[number];
 export const lockKinds = ['pumping', 'draining', 'filling', 'gurgle', 'bolt', 'buzzer', 'release'] as const;
 
 /** What the thing in the abyss is heard by, besides its roars (`audio/abyssVoice.ts`). */
-export const abyssKinds = ['whalesong', 'clicks', 'undertow'] as const;
+export const abyssKinds = ['shriek', 'squeal', 'chitter', 'clicks', 'cracks', 'undertow'] as const;
 
 /** A kind of recorded sound, against the procedural ones. A telephone ringing is heard both near and far. */
 export type SampleKind =
