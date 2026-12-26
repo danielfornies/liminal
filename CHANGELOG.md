@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the bridges go on
+
+This applies to every dream with ways over the clouds, including the one you are in.
+
+- The bridges in heaven, and in hell on earth, used to stop in the air a short way ahead, with a piece of something hanging after them. They go on now, for about as far as you would want to look.
+- Further off they turn pale, and then you cannot say whether they are there. They are. You will be walking on them later.
+
 ## 27 December 2026, leaves last
 
 This applies to every dream, including the one you are in.
