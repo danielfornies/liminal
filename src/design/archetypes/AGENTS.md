@@ -137,6 +137,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **The works** (`worksDepths.ts`, `worksHalls.ts`, `worksRooms.ts`, family `industry`, a pocket of the megastructure, the raw concrete,
   the neon blocks and the `underworld`): machines that have outlived whoever they worked for, in near darkness
   under more cable than air. No one is there, and nothing has stopped.
+  - **It is an industrial disease, not a war.** Machines have grown into one another, swollen, burst and been patched, and
+    they labour on in what looks like pain. Everything is greased, rusted and out of true, in cold greys and dull greens.
+    No spikes, totems, wrecked cars or gates of scrap, and nothing in clean bright paint.
   - **It presses in, runs on and goes up** (`worksDepths.ts`), and the three come up more than any other room of it:
     - between the machines, a warren whose walls are plant from floor to roof, turning and pounding at arm's length;
     - the assembly lines, two of them side by side, robots bent over half-made machines under hard cold lamps, and a third
@@ -144,8 +147,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     - the machine shaft, 28 m of decks, cages, bucket chains and cranes round one drive column, all of it moving.
   - Halls of one machine over and over: presses as tall as houses, engines with their insides showing, a forest of
     rams rising out of the floor and coming down from the roof, trains of gears that truly mesh.
-  - Robots patched with whatever lay about, welding and clawing at a line of glowing billets behind a yellow fence that
-    is bent and torn, and others hung from the roof.
+  - Robots grown over with motors, hoses and cut pipes, one with only a stump for a tool, twitching over a line of glowing
+    billets behind a fence that is bent and torn, and others hung from the roof.
   - A warehouse without an end: its racking stands in the same rows in every hall (`rackRows`), so the alleys run on.
   - A smelter, its ladles tipping steel over a trench of more of it; a floor that has fallen into the storey
     below, burning, with a gangway across; a control room round the map of a core that is mostly red; a switch
@@ -161,10 +164,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A ceiling of smog hangs over the yards (`smog` of the zone, `rendering/AGENTS.md`). The tallest chimneys stand together
     like the piers and spires of a cathedral, and go up into it. Keep anything meant to be swallowed over 33 m high
     (`smogHides` in `plantFacades.ts`).
-  Fields of chimneys, a gate of welded wrecks under bursting flares, pipe racks, a substation, a cooling tower
+  Fields of chimneys, mains knotted over the way under bursting flares, pipe racks, a substation, a cooling tower
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
-  between two furnaces, and a robot as tall as a house kneels in its own scrap.
+  between two furnaces, and a machine as tall as a house is down on its knees, grown into the ground (`weldedTitan`).
   - One yard has no plant in it at all (`slagRidges` in `leftGrounds.ts`): slag tipped in long ridges, all one way over the whole world.
   - **Two yards in five lie open** (`openYards.ts` here and in `design/`): bare ash under a sky with hardly any smog, haze or
     heat in it (`zoneUnderSky`), a low bank of slag before the yards beside it, and the plant round it no higher than

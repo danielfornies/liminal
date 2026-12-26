@@ -5,6 +5,7 @@ import { onCircle } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
+import { slung } from '../elements/cables';
 import { stud, thinRing } from '../elements/fixings';
 import { addGlow, glowColorOf } from '../elements/lighting';
 import { addPropDoor, doorwayOnFace, type PaintedDoorway } from '../elements/paintedDoors';
@@ -98,14 +99,18 @@ const drawBunting = (context: ChunkContext, at: (t: number) => Vec3, length: num
 
 type FestoonKind = 'bulbs' | 'lanterns' | 'bunting';
 
-/** One string of a festoon from `from` to `to`, sagging `sag` metres, its fittings drawn. Returns where its lamps hang. */
+/** What hangs on one string of a festoon, to be drawn so that it swings with that string. */
+type StringLamps = { lamps: Vec3[]; along: (draw: () => void) => void };
+
+/** One string of a festoon from `from` to `to`, sagging `sag` metres, its fittings drawn, and where its lamps hang. */
 const drawString = (
     context: ChunkContext,
     [from, to]: readonly [Vec3, Vec3],
     sag: number,
     kind: FestoonKind,
-): Vec3[] => {
+): StringLamps => {
     const { mesh } = context;
+    const along = (draw: () => void) => slung(mesh, from, to, sag, draw);
     const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
     const at = (t: number): Vec3 => [
         from[0] + (to[0] - from[0]) * t,
@@ -113,22 +118,24 @@ const drawString = (
         from[2] + (to[2] - from[2]) * t,
     ];
     const pieces = mesh.segments(8, 4);
-    for (let piece = 0; piece < pieces; piece++)
-        mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.006, 3);
-    if (kind === 'bunting') {
-        drawBunting(context, at, length);
-        return [];
-    }
-    const lamps = Math.max(2, Math.round(length / (kind === 'lanterns' ? 1.1 : 0.7)));
-    return Array.from({ length: lamps - 1 }, (_, index): Vec3 => {
-        const [x, y, z] = at((index + 1) / lamps);
-        if (kind === 'lanterns') {
-            mesh.cylinder('metalDark', [x, z], 0.03, [y - 0.03, y - 0.005], { segments: 6 });
-            mesh.tube('metalDark', [x, y - 0.01, z], [x, y - 0.04, z], 0.004, 3);
-            thinRing(mesh, 'metalDark', [x, y - 0.27, z], 0.05, 'y');
-        } else if (mesh.showsFineParts) stud(mesh, 'rubber', [x, y - 0.02, z], 0.03);
-        return [x, y - (kind === 'lanterns' ? 0.14 : 0.07), z];
+    along(() => {
+        for (let piece = 0; piece < pieces; piece++)
+            mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.006, 3);
+        if (kind === 'bunting') drawBunting(context, at, length);
     });
+    if (kind === 'bunting') return { lamps: [], along };
+
+    const lamps = Math.max(2, Math.round(length / (kind === 'lanterns' ? 1.1 : 0.7)));
+    const hung = Array.from({ length: lamps - 1 }, (_, index): Vec3 => at((index + 1) / lamps));
+    along(() => {
+        for (const [x, y, z] of hung)
+            if (kind === 'lanterns') {
+                mesh.cylinder('metalDark', [x, z], 0.03, [y - 0.03, y - 0.005], { segments: 6 });
+                mesh.tube('metalDark', [x, y - 0.01, z], [x, y - 0.04, z], 0.004, 3);
+                thinRing(mesh, 'metalDark', [x, y - 0.27, z], 0.05, 'y');
+            } else if (mesh.showsFineParts) stud(mesh, 'rubber', [x, y - 0.02, z], 0.03);
+    });
+    return { lamps: hung.map(([x, y, z]): Vec3 => [x, y - (kind === 'lanterns' ? 0.14 : 0.07), z]), along };
 };
 
 /**
@@ -145,15 +152,22 @@ export const addFestoons = (
 ): void => {
     const { mesh, random } = context;
     const kind = lights === 'dark' ? random.weighted<FestoonKind>({ bulbs: 4, lanterns: 1.5, bunting: 2 }) : 'bulbs';
-    const lamps = spans.flatMap((span) => drawString(context, span, sag, kind));
+    const strings = spans.map((span) => drawString(context, span, sag, kind));
+    const drawLamps = (draw: (lamp: Vec3) => void) => {
+        for (const { lamps, along } of strings) along(() => lamps.forEach(draw));
+    };
     if (kind === 'lanterns') {
         const paper = random.pick(['fairRed', 'fairYellow', 'fairCream'] as const);
-        for (const lamp of lamps) mesh.ellipsoid(paper, lamp, [0.1, 0.13, 0.1], [0, 1, 0], 0, 6);
+        drawLamps((lamp) => mesh.ellipsoid(paper, lamp, [0.1, 0.13, 0.1], [0, 1, 0], 0, 6));
     } else if (lights === 'neon')
-        addGlow(context, random.pick(neonRuns)[1], { lightPosition: light, candela }, (slot) => {
-            for (const lamp of lamps) mesh.sphere(slot, lamp, 0.035, 5);
-        });
-    else if (kind === 'bulbs') bulbFringe(context, lamps, 0.035, lights, light, candela);
+        addGlow(context, random.pick(neonRuns)[1], { lightPosition: light, candela }, (slot) =>
+            drawLamps((lamp) => mesh.sphere(slot, lamp, 0.035, 5)),
+        );
+    else if (kind === 'bulbs' && lights === 'bulbs')
+        addGlow(context, 'bulbWarm', { behavior: { kind: 'flicker' }, lightPosition: light, candela }, (slot) =>
+            drawLamps((lamp) => mesh.sphere(slot, lamp, 0.035, 5)),
+        );
+    else if (kind === 'bulbs') drawLamps((lamp) => mesh.sphere('deadBulb', lamp, 0.035, 5));
 };
 
 /** One string of festoon bulbs from `from` to `to`, its light thrown from its middle. */

@@ -12,6 +12,8 @@ export const driveKinds = [
     'piston',
     'rod',
     'arm',
+    'labour',
+    'strung',
 ] as const satisfies readonly DriveKind[];
 
 /** Numbers a corner carries to be driven: the pivot, the kind and phase, then the axis or the travel, and the rate. */
@@ -37,6 +39,27 @@ export const armReach = {
 /** When in its turn a press falls, lands, lifts and is back up: see `slam`. */
 export const slamBeat = { falls: 0.45, lands: 0.52, lifts: 0.64, returned: 0.94 } as const;
 
+/**
+ * How a labouring ram goes: it is hauled up from `starts` to `held` in so many `hitches`, each as deep as it can be
+ * without the ram slipping back, strains there, and is let go at `drops`, to land as its turn ends.
+ */
+export const labourBeat = { starts: 0.1, held: 0.74, drops: 0.9, hitches: 7 } as const;
+
+/**
+ * How a slung cable moves. The wind leans it by its speed squared times `drag`, to `steepest` radians at most, and buffets
+ * it by a share of that; in still air it stirs by `draught`. A blow throws it `jolt` radians out and it dies away,
+ * `fades` a second, trembling at `trembles` radians a second.
+ */
+export const strungConfig = {
+    drag: 0.012,
+    steepest: 0.75,
+    buffet: 0.4,
+    draught: 0.018,
+    jolt: 0.3,
+    fades: 2.6,
+    trembles: 27,
+} as const;
+
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
     switch (drive.kind) {
@@ -48,6 +71,8 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
             return [[0, 0, 0], times(drive.up, drive.radius)];
         case 'rod':
             return [drive.pivot, times(drive.axis, drive.radius)];
+        case 'strung':
+            return [drive.pivot, times(drive.axis, drive.sag)];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];
         default:

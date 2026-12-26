@@ -6,6 +6,7 @@ import type { Door } from './doors';
 import type { DreamEcho, Sight } from './dreamer';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from './geometry';
 import type { Spot } from './lights';
+import type { Jolt } from './machinery';
 import type { SoundEmitter } from './samples';
 import type { GlassPlace } from './statue';
 import type {
@@ -222,6 +223,8 @@ export type ChunkContents = {
     sights: Sight[];
     /** What may sound in the chunk: sets left playing, statues standing together (`design/samples.ts`). */
     emitters: SoundEmitter[];
+    /** What lands with a jolt in the chunk, for the ground to shake with. */
+    jolts: Jolt[];
     /** What crows wheel over, high up: something dead, or something that kills (`rendering/weather/CrowFlight.ts`). */
     crowSigns: Vec3[];
     /** Small shelters to walk into in open country, where the weather stays outside. */
@@ -261,7 +264,7 @@ export type Beast = 'wolf' | 'goat' | 'wreck';
 export type BeastStone = 'honedSlate' | 'basalt' | 'mossStone' | 'hellStatue' | WreckPlate;
 
 /** The plates of the machines that mend themselves. */
-export type WreckPlate = 'robotOrange' | 'machineGreen' | 'rustDeep';
+export type WreckPlate = 'robotEnamel' | 'machineGreen' | 'rustDeep';
 
 /**
  * A stone beast that may wake once the player has passed it (`design/huntingBeasts.ts`): where it stands, how far it is

@@ -50,7 +50,7 @@ export const fingerprint = (value: unknown, step?: number): string => {
  * they only say which rooms need drawing.
  */
 export const chunkFingerprint = (context: ChunkContext, step?: number): string => {
-    const { ground, beasts, walls: _, ...contents } = context.contents();
+    const { ground, beasts, jolts, walls: _, ...contents } = context.contents();
     const [ox, oz] = context.origin;
     const heights = [1, 5, 8, 11, 15].flatMap((x) => [1, 5, 8, 11, 15].map((z) => ground([ox + x, oz + z])));
     return fingerprint(
@@ -62,6 +62,7 @@ export const chunkFingerprint = (context: ChunkContext, step?: number): string =
             beams: context.beams,
             contents,
             ...(beasts.length ? { wolves: context.beasts } : {}),
+            ...(jolts.length ? { jolts } : {}),
             heights,
         },
         step,

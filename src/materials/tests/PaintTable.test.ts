@@ -2,7 +2,7 @@ import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PaintTable } from '../PaintTable';
 
-const paint = { color: new Color(1, 0.5, 0.25), extra: 0, roughness: 1 };
+const paint = { color: new Color(1, 0.5, 0.25), extra: 0, roughness: 1, grime: 0 };
 
 describe('PaintTable', () => {
     it('gives every paint a row of its own, and a row given back to the next to ask', () => {

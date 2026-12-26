@@ -755,7 +755,7 @@ const onKnees: ReadonlySet<FigurePose> = new Set(['kneeling', 'praying', 'crouch
 /** How many times as tall as a plain figure in the same pose a manner stands, before it is fitted to it. */
 const heightOf = (manner: StatueManner, pose: FigurePose): number => {
     if (manner === 'cubist') return 1.24;
-    // The rods on its head stand over it.
+    // The pipes out of its back stand over it.
     if (manner === 'welded') return 1.22;
     if (manner === 'archaic')
         return archaicStance(pose) === 'enthroned' ? 1.34 / figureHeight[pose] : 1.79 / figureHeight[pose];

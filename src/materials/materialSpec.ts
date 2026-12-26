@@ -69,6 +69,11 @@ export type StandardSpec = Common & {
      */
     wear?: number;
     /**
+     * Rust and old grease eating into a metal or its paint, from 0 (none) to 1 (nearly all of it), rust at the edge of
+     * each patch and black grease in the middle. Unlike `patches`, a flat paint may have it (`paints.ts`).
+     */
+    grime?: number;
+    /**
      * Blotches over the surface, such as damp stains, scuffs, polish worn into lanes or moss, from noise that
      * never repeats, so no stain comes back at every repeat of the texture. `cover` is the share of the surface
      * they cover, from 0 to 1, and `meters` their rough size. They turn the surface's colour `amount` of the way

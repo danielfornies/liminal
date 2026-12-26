@@ -1,9 +1,10 @@
-import type { SeededRandom } from '../../shared/random';
+import { hashUnit, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addSlackCable } from '../elements/cables';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher } from '../MeshBatcher';
+import { drawHose, drawPolyps, drawTumour, drawValve } from './machineOrgans';
 import { drawGear, drawGreatFan, gearTrain, type Tempo } from './machineProps';
 
 /** What a block of plant has at the height of a body: see {@link addPlantBlock}. */
@@ -37,7 +38,7 @@ const drawGearBay = (mesh: MeshBatcher, { half: [x], random }: Bay): void => {
         );
 };
 
-/** Rods side by side stamping down at the height of a face, one after the next. */
+/** Rods side by side hauled up and let fall at the height of a face, one after the next. */
 const drawRamBay = (mesh: MeshBatcher, { half: [x, z], tempo }: Bay): void => {
     const count = Math.max(2, Math.floor((x * 2 - 0.4) / 0.42));
     for (let rod = 0; rod < count; rod++) {
@@ -45,9 +46,9 @@ const drawRamBay = (mesh: MeshBatcher, { half: [x, z], tempo }: Bay): void => {
         for (const side of [-1, 1]) {
             const across = side * z * 0.55;
             mesh.cylinder('sootyIron', [at, across], 0.17, [sill, sill + 0.34], { segments: 10 });
-            mesh.driven({ kind: 'slam', travel: [0, -0.85, 0], ...tempo, phase: tempo.phase + rod / count }, () => {
-                mesh.cylinder('wornSteel', [at, across], 0.075, [1.75, lintel + 0.8], { segments: 8 });
-                mesh.cylinder('greasyIron', [at, across], 0.15, [1.6, 1.9], { segments: 10 });
+            mesh.driven({ kind: 'labour', travel: [0, 0.85, 0], ...tempo, phase: tempo.phase + rod / count }, () => {
+                mesh.cylinder('wornSteel', [at, across], 0.075, [0.9, lintel + 0.05], { segments: 8 });
+                mesh.cylinder('greasyIron', [at, across], 0.15, [0.75, 1.05], { segments: 10 });
             });
         }
     }
@@ -96,7 +97,7 @@ const drawManifold = (mesh: MeshBatcher, { half: [x, z], random }: Bay): void =>
             const joint = random.range(0.7, 2.2);
             mesh.tube('sootyIron', [at, joint, across], [at, joint + 0.08, across], radius + 0.035, 7, true);
             if (random.chance(0.28))
-                mesh.torus('hazardYellow', [at, random.range(1, 1.7), side * (z + 0.05)], 0.12, 0.018, { axis: 'z' });
+                drawValve(mesh, 'rustBright', [at, random.range(1, 1.7), side * (z - 0.02)], [0, 0, side], 0.07, 0.12);
         }
 };
 
@@ -126,6 +127,46 @@ const drawCabinetBay = (context: ChunkContext, { half: [x, z], random }: Bay): v
             }
         }
 };
+
+/** What has grown out over the bay of a block on the face `side` of it, over the head of whoever passes: `x` and `z` are half its size. */
+const drawOutgrowth = (context: ChunkContext, [x, z]: Vec2, side: 1 | -1, height: number): void =>
+    context.withDetail(`outgrowth:${side}`, () => {
+        const { mesh, random } = context;
+        const reach = Math.max(0, x - 0.5);
+        const [at, up] = [
+            random.range(-reach, reach),
+            random.range(lintel + 0.7, Math.max(lintel + 0.8, height - 1.2)),
+        ];
+        const swell = random.range(0.26, 0.42);
+        drawTumour(
+            mesh,
+            random.pick(['machineGreen', 'sootyIron'] as const),
+            [at, up, side * (z + 0.04)],
+            [swell, swell * 1.35, swell * 0.7],
+            [random.range(-0.5, 0.5), 1, side * 0.1],
+        );
+        drawPolyps(mesh, ['rustDeep', 'sootyIron'], [at + swell * 0.7, up + swell, side * z], [0.3, 0.5, side], {
+            count: random.integer(4, 6),
+            girth: 0.075,
+            spread: 0.24,
+            seed: random.integer(0, 999),
+        });
+        for (let hose = 0; hose < 2; hose++) {
+            const to = random.range(-x * 0.9, x * 0.9);
+            const low = lintel + random.range(0.02, 0.3);
+            drawHose(
+                mesh,
+                [
+                    [at, up, side * (z + 0.1)],
+                    [(at + to) / 2, up + random.range(0.1, 0.4), side * (z + 0.3)],
+                    [to, low + 0.2, side * (z + 0.24)],
+                    [to, low, side * z],
+                ],
+                random.range(0.035, 0.06),
+                'rubber',
+            );
+        }
+    });
 
 /**
  * A block of plant `size` across and deep that fills its floor from wall to wall and stands `height` high, over anyone:
@@ -194,7 +235,7 @@ export const addPlantBlock = (
                 mesh.box('greasyIron', [-x, 1.38, side * z], [x, 1.43, side * (z - 0.035)]);
             }
         // What feeds it, along both faces over the bay, and cables out of one box and into the next.
-        for (const side of [-1, 1]) {
+        for (const side of [-1, 1] as const) {
             let y = lintel + 0.35;
             for (let pipe = random.integer(1, 3); pipe > 0 && y < height - 0.3; pipe--) {
                 const radius = random.pick([0.05, 0.08, 0.12]);
@@ -214,6 +255,8 @@ export const addPlantBlock = (
             });
             for (const at of [-x * 0.7, x * 0.7]) anchors.push(mesh.toChunk([at, height - 0.3, side * (z + 0.05)]));
         }
+        // Only one face of it is so far gone, so that it still tells as a growth.
+        drawOutgrowth(context, [x, z], hashUnit(...placement.position) < 0.5 ? 1 : -1, height);
         const sounds = {
             gears: 'conveyor',
             rams: 'ram',
@@ -223,6 +266,7 @@ export const addPlantBlock = (
             blower: 'greatFan',
         } as const satisfies Record<PlantBlockKind, string>;
         context.addEmitter(sounds[kind], [0, 1.5, 0]);
+        if (kind === 'rams') context.addBeat([0, sill, 0], tempo);
         // It stops the light of whatever burns behind it as a wall does.
         context.addWallCollider({ x0: -x, z0: -z, x1: x, z1: z });
     });

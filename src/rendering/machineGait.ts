@@ -13,8 +13,9 @@ import { type BeastPose, footAt, type Gait, shareOf } from './beastPose';
 
 /**
  * How a broken machine comes on: it falls forward onto the pillar of its good leg, catches itself, and drags the splint
- * of the other after it, its crane's arm swinging low. Its head hangs and jerks up. It goes by the metres it has walked
- * and not by the clock, so it stops in the middle of whatever it was doing.
+ * of the other after it, its crane's arm swinging low. Its head hangs and jerks up. Near the player it never reaches for
+ * them: it clutches at its own head, as at something that will not stop. It goes by the metres it has walked and not by
+ * the clock, so it stops in the middle of whatever it was doing.
  */
 export const machineGait = {
     stride: 1.02,
@@ -53,8 +54,8 @@ const lurching = ({ walked, headYaw, headPitch, gape }: BeastPose): MachineHold 
         },
         head: { pitch: headPitch + 0.18 - 0.35 * twitch, yaw: headYaw + 0.3 * twitch, roll: 0.34 - 0.55 * twitch },
         wrists: [
-            lerp3([-0.5, 0.8, 0.4 - 0.1 * Math.sin(turn)], [-0.36, 1.32, 0.62], nearing),
-            lerp3([0.44, 0.46, 0.42 + 0.2 * Math.sin(turn)], [0.4, 1.2, 0.74], nearing),
+            lerp3([-0.5, 0.8, 0.4 - 0.1 * Math.sin(turn)], [-0.16, 1.42, 0.28], nearing),
+            lerp3([0.44, 0.46, 0.42 + 0.2 * Math.sin(turn)], [0.2, 1.38, 0.3], nearing),
         ],
         elbows: [
             [-1, 0.25, -0.55],
@@ -94,14 +95,14 @@ const kneeling = ({ headYaw, headPitch }: BeastPose): MachineHold => ({
     ],
 });
 
-/** Falling on the player with all its weight, its arms flung round them. */
+/** Giving way, and coming down on the player with all its weight, its arms trailing useless behind it. */
 const toppling = ({ headPitch, headYaw }: BeastPose): MachineHold => ({
     hips: [0, 0.9, 0.05],
     trunk: { lean: 0.72, roll: -0.16 },
     head: { pitch: headPitch, yaw: headYaw, roll: -0.3 },
     wrists: [
-        [-0.42, 1.5, 0.92],
-        [0.46, 1.62, 1.02],
+        [-0.6, 0.5, -0.1],
+        [0.6, 0.45, -0.05],
     ],
     elbows: [
         [-1, 0.2, 0],

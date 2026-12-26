@@ -6,13 +6,13 @@ import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addPuddle } from '../../construction/elements/puddles';
 import { addFloorGrate, addFloorLamp, addSootyWindow } from '../../construction/elements/worksLights';
 import { wreckPatches } from '../../construction/props/brokenMachine';
+import { addGrowth } from '../../construction/props/growthProps';
 import { drawJunk, wreckPaintOf } from '../../construction/props/junkProps';
 import { addRam, drawGreatFan, drawLineShafts } from '../../construction/props/machineProps';
 import { addMachineWreck } from '../../construction/props/robotProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addWaste, yardWastes } from '../../construction/props/wasteProps';
 import { addSwitchgear, addVessel } from '../../construction/props/worksProps';
-import { addWarTotem } from '../../construction/props/yardProps';
 import { edgeOpeningTop } from '../../construction/walls';
 import { typedKeys } from '../../shared/objects';
 import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
@@ -157,7 +157,7 @@ export const addHighBay = (context: ChunkContext, [x, z]: Vec2, height: number):
         topRadius: 0.36,
         candela: 230,
     });
-    context.addLight([x, height - 0.7, z], { color: 0xffa648, candela: 7, behavior });
+    context.addLight([x, height - 0.7, z], { color: 0xf0cfa0, candela: 7, behavior });
 };
 
 /** Girders right across the hall under its roof, lattice between their chords, four metres apart. */
@@ -389,19 +389,19 @@ export const finishHall = (
 
 /**
  * What lies about every yard once its plant stands: dumps of the one kind of waste it is given over to and whatever has
- * run out of them, a totem of scrap, and cables from everything to everything, overhead and over the ground.
+ * run out of them, now and then a growth of plant come up through the ground, and cables from everything to everything, overhead and over the ground.
  */
 export const finishYard = (
     context: ChunkContext,
     anchors: readonly Vec3[],
-    { cables, heaps = 2, totems = 0.3 }: { cables: number; heaps?: number; totems?: number },
+    { cables, heaps = 2, growths = 0.3 }: { cables: number; heaps?: number; growths?: number },
 ): void => {
     const { random } = context;
     const waste = random.pick(yardWastes);
     const paint = wreckPaintOf(context);
     standMachines(context, heaps + 1, [2.6, 2.6], (placement) => addWaste(context, placement, waste, paint));
-    if (random.chance(totems))
-        standMachines(context, 1, [1.4, 1.4], (placement) => addWarTotem(context, placement, random.range(2.8, 4.2)));
+    if (random.chance(growths))
+        standMachines(context, 1, [1.7, 1.7], (placement) => addGrowth(context, placement, random.range(2.6, 3.8)));
     layWreck(context, 0.75);
     spillOver(context);
     addCableRoots(context, anchors, 7);

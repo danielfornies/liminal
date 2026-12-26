@@ -99,6 +99,8 @@ export class PlayerController {
     readonly position = new Vector3();
     yaw = 0;
     pitch = 0;
+    /** How far the ground under it shakes the eye now, along x, y and z, in metres (`tremor.ts`). */
+    readonly tremor = new Vector3();
     onFootstep?: (event: FootstepEvent) => void;
     onWaterCrossing?: (event: WaterCrossing) => void;
     /** The strength to run: tired, the body runs slower, and spent, it stands until it has caught its breath. */
@@ -539,6 +541,7 @@ export class PlayerController {
                 (climbing?.lower ?? 0),
             this.position.z - Math.sin(this.yaw) * sway - Math.cos(this.yaw) * lean,
         );
+        this.camera.position.add(this.tremor);
         this.camera.rotation.set(
             clamp(this.pitch - nod - (climbing?.nod ?? 0), -movement.pitchLimit, movement.pitchLimit),
             this.yaw,

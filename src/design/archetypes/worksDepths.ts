@@ -178,7 +178,7 @@ const assemblyLines: Archetype = {
                 ),
             );
             for (const [station, x] of [3.9, 6, 10, 12.1].entries()) {
-                const tool = station % 2 === index ? 'torch' : random.pick(['claw', 'saw'] as const);
+                const tool = station % 2 === index ? 'torch' : random.pick(['spindle', 'stump'] as const);
                 addRobot(
                     context,
                     { position: [x, robots], turns: index ? 2 : 0 },

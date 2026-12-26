@@ -64,7 +64,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `src/materials/` | Material catalog, procedural textures, node materials, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
-| `src/player/` | Input, controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up | |
+| `src/player/` | Input, controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up, the ground shaking underfoot | |
 | `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, architect tools, and the typefaces, Megrim for titles and Jura for the rest | |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |

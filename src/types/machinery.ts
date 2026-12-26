@@ -16,6 +16,11 @@ type Beat = { rate: number; phase: number };
  * - `piston`: what the crank at `radius` moves along `up`: up to `2 * radius` down from where it is drawn.
  * - `rod`: from the pin of the crank of `radius` round `axis` through `pivot`, drawn with its pin `radius` over the
  *   pivot, up to a piston {@link rodLength} further. Its crank must turn upright.
+ * - `labour`: hauled up by `travel` from where it is drawn in fits and starts, held there straining, and let go: a ram
+ *   with too much on it. It lands as its turn begins.
+ * - `strung`: a cable slung from `pivot` along `axis`, its middle `sag` metres under the line between its ends. It swings
+ *   about that line in the wind, as far as the wind reaches it, and jolts each time what it is tied to lands a blow:
+ *   `rate` of them a second, one as its turn begins, or none at 0.
  * - `convey`: along `travel` and back to the start at once, so both ends must be out of sight.
  * - `arm`: a `link` of a robot's arm standing at `pivot`, drawn straight up, `scale` times the size `armJoints` gives.
  *   Links of one `phase` belong to one robot, which snatches from pose to pose.
@@ -24,9 +29,10 @@ export type Drive = Beat &
     (
         | { kind: 'turn'; pivot: Vec3; axis: Vec3 }
         | { kind: 'rock'; pivot: Vec3; axis: Vec3; angle: number }
-        | { kind: 'slide' | 'slam' | 'convey'; travel: Vec3 }
+        | { kind: 'slide' | 'slam' | 'labour' | 'convey'; travel: Vec3 }
         | { kind: 'piston'; up: Vec3; radius: number }
         | { kind: 'rod'; pivot: Vec3; axis: Vec3; radius: number }
+        | { kind: 'strung'; pivot: Vec3; axis: Vec3; sag: number }
         | { kind: 'arm'; pivot: Vec3; link: ArmLink; scale: number }
     );
 
@@ -37,3 +43,6 @@ export type DriveKind = Drive['kind'];
 
 /** What moves a batch of triangles in the shaders: nothing, the wind, or a machine. */
 export type Motion = 'still' | 'windborne' | 'driven';
+
+/** What lands with a jolt over and over, where and when, and how heavily: 1 for a press as tall as a house. */
+export type Jolt = Beat & { position: Vec3; weight: number };

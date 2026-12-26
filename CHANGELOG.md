@@ -8,6 +8,25 @@ This applies to every dream, including the one you are in.
 
 - The forest stopped a short walk away and was a bare black hill after that. It now goes on. So do the drowned woods of the swamps, the dead trees of the north and the birches in the abandoned park.
 - The world ended in an edge, about a hundred metres off, and from anywhere high up you could count its corners. It now ends in mist, like most things.
+- On some shores there is a very high wall against the sea. It was flat, and its top was level. It has since grown spikes. Nobody could say on which side.
+
+## 26 December 2026, more mud
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness come up against a graveyard, the mud on the bank looked as if it had been wiped with a cloth. Nobody has been cleaning there. It is ordinary mud again.
+
+## 26 December 2026, unwell
+
+This applies to every dream, including the one you are in.
+
+- The machines of the works are not well. They have grown into one another, swollen and burst, and been patched with parts of whatever stood next to them. They are still working. Please do not ask them why.
+- The giant in the yards is no longer sitting there. It is down on its knees, with one arm in the ground, and its head goes slowly from side to side.
+- The wreck that gets up behind you is not reaching for you. When it is near it holds its own head.
+- The pistons were very clean for pistons that nobody has cleaned. They now leak, stick and lean, and some of them have stopped.
+- The gate of tyres and spikes has gone, and so has most of the orange. It is colder there now.
+- When something heavy comes down near by you may feel it in the floor, and see it in the cables. If you have asked your computer for less movement, the floor stays still.
+- Cables, wires, bunting and washing now move in the wind, nearly everywhere. They were being polite.
 
 ## 26 December 2026, more ways out
 

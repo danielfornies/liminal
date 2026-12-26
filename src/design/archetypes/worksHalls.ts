@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { dangling } from '../../construction/elements/cables';
 import { addGlow } from '../../construction/elements/lighting';
 import { addFire, addSmoke } from '../../construction/elements/plumes';
 import { signedArea } from '../../construction/MeshBatcher';
@@ -210,7 +211,7 @@ const gearworks: Archetype = {
     },
 };
 
-const robotTools: readonly RobotTool[] = ['torch', 'claw', 'saw', 'torch', 'claw', 'stump'];
+const robotTools: readonly RobotTool[] = ['torch', 'spindle', 'stump', 'torch', 'spindle', 'stump'];
 
 /** A fence round a floor where robots work, along `rect` of the chunk, bent and torn where one has reached it: still nobody walks in. */
 const fenceOff = (context: ChunkContext, rect: Rect): void => {
@@ -276,7 +277,7 @@ const hangRobot = (context: ChunkContext, [x, z]: Vec2): void => {
 };
 
 /**
- * A line of glowing billets with robots either side of it welding, clawing and sawing at nothing in particular, in a
+ * A line of glowing billets with robots either side of it welding at nothing in particular, or only in spasms, in a
  * yellow fence, others hung from the roof, and one or two that have stopped for good.
  */
 const robotLine: Archetype = {
@@ -546,13 +547,10 @@ const collapsedFloor: Archetype = {
             fillCollapse(context, slot);
             for (let cable = 0; cable < 9; cable++) {
                 const [x, z] = [random.range(slot.x0 + 0.4, slot.x1 - 0.4), random.range(slot.z0 + 0.4, slot.z1 - 0.4)];
-                mesh.tube(
-                    'cable',
-                    [x, ceilingHeight, z],
-                    [x + random.range(-0.5, 0.5), random.range(-7, 3.5), z + random.range(-0.5, 0.5)],
-                    random.range(0.02, 0.06),
-                    5,
-                );
+                const from: Vec3 = [x, ceilingHeight, z];
+                const end: Vec3 = [x + random.range(-0.5, 0.5), random.range(-7, 3.5), z + random.range(-0.5, 0.5)];
+                const radius = random.range(0.02, 0.06);
+                dangling(mesh, from, ceilingHeight - end[1], () => mesh.tube('cable', from, end, radius, 5));
             }
         }
         anchors.push(

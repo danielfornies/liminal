@@ -71,6 +71,6 @@ describe('the gait of a machine that gets up', () => {
         expect(draws.flatMap(({ piece, burns }) => (burns ? [piece] : [])).sort()).toEqual(['head', 'trunk']);
         expect(structuredClone(draws)).toStrictEqual(draws);
         expect(draws.length).toBeLessThan(45);
-        expect(draws.reduce((sum, { mesh }) => sum + mesh.indices.length / 3, 0)).toBeLessThan(5000);
+        expect(draws.reduce((sum, { mesh }) => sum + mesh.indices.length / 3, 0)).toBeLessThan(7000);
     });
 });

@@ -14,7 +14,7 @@ import { addLightCone } from './lightVolumes';
 export type LampTone = 'sodium' | 'cold';
 
 const tones = {
-    sodium: { lens: 'sodiumLamp', haze: 'worksHazeWarm', color: 0xffa648 },
+    sodium: { lens: 'sodiumLamp', haze: 'worksHazeWarm', color: 0xf0cfa0 },
     cold: { lens: 'tube', haze: 'worksHazeCold', color: 0xc8e4ff },
 } as const satisfies Record<LampTone, { lens: MaterialKey; haze: MaterialKey; color: number }>;
 

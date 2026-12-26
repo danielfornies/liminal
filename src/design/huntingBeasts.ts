@@ -96,7 +96,7 @@ export const beasts: Record<Beast, BeastKind> = {
     },
     wreck: {
         zones: ['works', 'gasworks'],
-        stones: ['robotOrange', 'machineGreen', 'rustDeep'],
+        stones: ['robotEnamel', 'machineGreen', 'rustDeep'],
         body: { radius: 0.34, height: 1.75, long: 0.16 },
         climbs: 0.45,
         head: 1.45,

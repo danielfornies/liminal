@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { dangling, slung } from '../elements/cables';
 import { stud, thinRing } from '../elements/fixings';
 import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -127,7 +128,9 @@ export const addUtilityPole = (context: ChunkContext, placement: PropPlacement, 
         if (random.chance(0.3)) {
             // A cut wire left hanging from the crossarm's end.
             const [x, drop] = [random.pick([-1, 1]) * (reach - 0.15), random.range(0.8, 2.2)];
-            mesh.tube('rubber', [x, arm + 0.1, 0], [x + random.range(-0.1, 0.1), arm + 0.1 - drop, 0.05], 0.012, 4);
+            dangling(mesh, [x, arm + 0.1, 0], drop, () =>
+                mesh.tube('rubber', [x, arm + 0.1, 0], [x + random.range(-0.1, 0.1), arm + 0.1 - drop, 0.05], 0.012, 4),
+            );
         }
         if (random.chance(0.25)) {
             // A grey junction box bolted low on the -z side, its door ajar.
@@ -155,7 +158,7 @@ export const addUtilityPole = (context: ChunkContext, placement: PropPlacement, 
     return anchors;
 };
 
-/** Wires between two poles' anchors, sagging by `sag` metres in the middle. */
+/** Wires between two poles' anchors, sagging by `sag` metres in the middle and swinging in the wind. */
 export const addWires = (context: ChunkContext, from: WireAnchors, to: WireAnchors, sag = 0.7): void => {
     const pieces = context.mesh.segments(14, 6);
     for (let wire = 0; wire < Math.min(from.length, to.length); wire++) {
@@ -165,8 +168,10 @@ export const addWires = (context: ChunkContext, from: WireAnchors, to: WireAncho
             a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t),
             a[2] + (b[2] - a[2]) * t,
         ];
-        for (let piece = 0; piece < pieces; piece++)
-            context.mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.012, 4);
+        slung(context.mesh, a, b, sag, () => {
+            for (let piece = 0; piece < pieces; piece++)
+                context.mesh.tube('rubber', at(piece / pieces), at((piece + 1) / pieces), 0.012, 4);
+        });
     }
 };
 

@@ -7,7 +7,7 @@ const theWorks = { label: 'The Works', mapColor: '#7a4a24' };
  * Industry that has outlived whoever it worked for, and never been told to stop. Indoors the works go on without
  * end: presses, engines, gear trains and robots, warehouses past counting, cables slung from everything to
  * everything, lit by sodium lamps and by what is burning. Outdoors the yards burn: chimneys, flares, pipe racks and
- * transformers under a brown sky, on ground that nothing will grow in again.
+ * transformers under a sky the colour of ash, on ground that nothing will grow in again.
  */
 export const industryZones = {
     works: {
@@ -44,20 +44,20 @@ export const industryZones = {
         footsteps: 'concrete',
         soundscape: { beds: { machines: 0.3, drone: 0.45, hum: 0.12 }, reverb: 0.8, eventsPerMinute: 2 },
         atmosphere: {
-            fog: { color: '#17130f', densityPerMeter: 0.026 },
-            sky: { zenithColor: '#120e0b', stars: 0, clouds: 0 },
+            fog: { color: '#111417', densityPerMeter: 0.026 },
+            sky: { zenithColor: '#0c0e11', stars: 0, clouds: 0 },
             smog: 1,
             // Next to no light comes from nowhere: a hall is as bright as what burns in it.
-            hemisphere: { skyColor: '#6f7a80', groundColor: '#2a1d14', intensity: 0.1 },
-            sun: { intensity: 2.4, color: '#ffcf96' },
+            hemisphere: { skyColor: '#6f7a80', groundColor: '#1c1c1d', intensity: 0.1 },
+            sun: { intensity: 2.4, color: '#eadfcd' },
             environment: { intensity: 0.04 },
             exposure: 1.1,
             darkness: 0.92,
             reflection: { intensity: 0.3 },
             grade: {
-                tint: [1.04, 1, 0.93],
-                shade: [0.84, 0.92, 0.98],
-                saturation: 0.86,
+                tint: [1, 1, 0.99],
+                shade: [0.84, 0.93, 0.99],
+                saturation: 0.76,
                 contrast: 1.2,
                 vignette: 0.8,
             },
@@ -84,7 +84,7 @@ export const industryZones = {
                 ceiling: 'worksSheeting',
                 wallLower: 'worksConcrete',
                 wallUpper: 'worksConcrete',
-                grade: { tint: [0.94, 1.03, 0.84], shade: [0.8, 0.94, 0.7] },
+                grade: { tint: [0.94, 1.02, 0.92], shade: [0.78, 0.94, 0.86] },
             },
         ],
         terrain: { amplitude: 0.35 },
@@ -96,19 +96,19 @@ export const industryZones = {
             eventsPerMinute: 2,
         },
         atmosphere: {
-            fog: { color: '#7a6647', densityPerMeter: 0.02 },
-            sky: { zenithColor: '#3a2c20', stars: 0, clouds: 0.9 },
+            fog: { color: '#5b6062', densityPerMeter: 0.02 },
+            sky: { zenithColor: '#22282c', stars: 0, clouds: 0.9 },
             smog: 1,
-            hemisphere: { skyColor: '#b9a07a', groundColor: '#38302a', intensity: 0.95 },
-            sun: { intensity: 1.8, color: '#ffc693' },
+            hemisphere: { skyColor: '#979f9f', groundColor: '#2e2e2e', intensity: 0.95 },
+            sun: { intensity: 1.8, color: '#d8d6cc' },
             environment: { intensity: 0.07 },
             exposure: 1.05,
             darkness: 0.35,
             reflection: { intensity: 0 },
             grade: {
-                tint: [1.04, 1, 0.88],
-                shade: [1, 0.92, 0.76],
-                saturation: 0.86,
+                tint: [0.97, 1, 1.01],
+                shade: [0.84, 0.94, 1],
+                saturation: 0.76,
                 contrast: 1.18,
                 vignette: 0.7,
             },

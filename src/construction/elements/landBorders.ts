@@ -5,6 +5,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
 import { smoothstep } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
+import { minus } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { LandBorder } from '../../types/zones';
@@ -231,16 +232,24 @@ const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): Slop
         const height = bankHeight(context, [x, z]) * smoothstep(0, mireBank.slumps, toWay);
         return [x, context.groundHeight([x, z]) + (share > 0 ? height * share : share), z];
     };
-    const point = (step: number, at: Vec2): Vec3 => lieOf(from + ((to - from) * step) / steps, at);
+    /** The section `step` pieces along, and the mud's texture unrolled over it from where the ground's leaves off at its foot. */
+    const sectionAt = (step: number): { at: Vec3; uv: Vec2 }[] => {
+        const section = mireProfile.map((at) => lieOf(from + ((to - from) * step) / steps, at));
+        const [[footX, , footZ]] = section;
+        let up = 0;
+        return section.map((at, index) => {
+            if (index) up += Math.hypot(...minus(at, section[index - 1]));
+            return { at, uv: mesh.planarUvOf('swampMud', [footX - nx * up, 0, footZ - nz * up], [0, 1, 0]) };
+        });
+    };
+    const sections = Array.from({ length: steps + 1 }, (_, step) => sectionAt(step));
     for (let step = 0; step < steps; step++)
         for (let part = 0; part + 1 < mireProfile.length; part++) {
-            const [low, high] = [mireProfile[part], mireProfile[part + 1]];
             const into = part + 2 < mireProfile.length ? 0.8 : -1;
-            mesh.quad(
-                'swampMud',
-                [point(step, low), point(step + 1, low), point(step + 1, high), point(step, high)],
-                [nx * into, into > 0 ? 0.6 : 0, nz * into],
-            );
+            const [here, next] = [sections[step], sections[step + 1]];
+            const [a, b, c, d] = [here[part], next[part], next[part + 1], here[part + 1]];
+            const normal: Vec3 = [nx * into, into > 0 ? 0.6 : 0, nz * into];
+            mesh.quad('swampMud', [a.at, b.at, c.at, d.at], normal, [a.uv, b.uv, c.uv, d.uv]);
         }
     return (along, share) => lieOf(along, [0.5, share]);
 };
