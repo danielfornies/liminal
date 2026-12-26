@@ -328,7 +328,8 @@ const kindAnswers: readonly StatueAnswer[] = [
 
 const isKind = (answer: StatueAnswer | undefined): boolean => kindAnswers.some((kind) => kind === answer);
 
-const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
+/** How many times they were kind to it. */
+export const kindnessOf = (answers: NonNullable<StatueMemory['answers']>): number =>
     kindAnswers.reduce((sum, answer) => sum + (answers[answer] ?? 0), 0);
 
 /** How many times it is passed by before any of it is missing: anyone may walk past once. */

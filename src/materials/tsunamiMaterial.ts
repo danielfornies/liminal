@@ -81,6 +81,7 @@ export const createTsunamiState = () => ({
         ragged: uniform(1),
         grey: uniform(0),
         clear: uniform(1),
+        sun: uniform(0),
         leans: uniform(1),
     } satisfies Record<keyof WaveManner['look'], unknown>,
     veiled: uniform(new Vector2(0.66, 0.86)),
@@ -251,9 +252,16 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     // Light falls on it from over the crest and from the open sky before it, so what leans back is the brighter.
     const lit = normal.y.mul(0.55).add(0.5).max(0.12);
     const through = smoothstep(0.6, 1, face).pow(2).mul(slope.y.mul(0.8).add(0.8).max(0.2));
+    // The sun behind it, gold in the thin water at the top and green further down, moving as the ripples do.
+    const sunlit = mix(vec3(0.16, 0.5, 0.42), vec3(1, 0.86, 0.55), smoothstep(0.62, 1, face))
+        .mul(day)
+        .mul(smoothstep(0.22, 0.95, face).pow(1.4))
+        .mul(slope.y.mul(0.5).add(broad.y.mul(0.6)).add(0.5).max(0.15))
+        .mul(manner.sun.mul(0.4));
     const body = u_seaLight
         .mul(lit.mul(0.42).add(through.mul(manner.glow.mul(0.75))))
         .add(zenith.add(haze.rgb).mul(lit.mul(0.05)))
+        .add(sunlit)
         .mul(manner.shade)
         .toVar();
     const water = mix(body, sky, mirrored).toVar();
@@ -396,7 +404,8 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
         const distance = length(ray).toVar();
         const look = ray.div(distance).toVar();
         const { color, shows, face } = waterOf({ shared, state, along, up, turned, travelled, look, haze });
-        const straight = clamp(distance.sub(away).div(away.mul(1.7)), 0, 1).toVar();
+        // It is lost off to either side, and not for standing high.
+        const straight = clamp(length(ray.xz).sub(away).div(away.mul(1.7)), 0, 1).toVar();
         const lost = smoothstep(lostIn.from, lostIn.to, haze.a).toVar();
         // A mist of its own lies along its foot, in banks that drift by.
         const bank = u_seaPattern.sample(vec2(along.add(u_time.mul(7)).div(2300), u_time.mul(0.002))).y;
