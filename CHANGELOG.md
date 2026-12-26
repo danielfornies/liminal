@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, heavier cables
+
+This applies to every dream with the works in it, including the one you are in.
+
+- The thick cables in the works swung about like string. They move half as far now, in the wind and when something heavy lands. They still move.
+
 ## 26 December 2026, the signs are broken
 
 This applies to the first thing you see, the title card and the last card.

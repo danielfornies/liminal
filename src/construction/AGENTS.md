@@ -101,6 +101,7 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Let every line move.** A cable, wire, festoon or washing line is drawn inside `slung` or `dangling`
   (`elements/cables.ts`), with whatever hangs along it. It swings in the wind about its own ends, stirs in still air, and
   jolts with the beat it is given (`context.beatFelt` finds the one nearest). It costs no draw beyond the machines' own.
+  The works' thick cables are a `hawser`, which moves only `strungConfig.hawserGive` as far (`shared/drives.ts`).
 - **Pour smoke and fire from a mouth** with `addSmoke` and `addFire` (`elements/plumes.ts`). Each fire that burns to a time
   of its own is a draw of its own, so keep to one or two a room.
 - **String cables from what a machine returns.** Props of the works return anchors, and `addCableWeb`

@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, hashUnit } from '../../shared/random';
 import { minus, times } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import type { Drive } from '../../types/machinery';
 import type { Blows } from '../../types/samples';
 import { sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -9,31 +10,44 @@ import { wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { edgeOpeningTop } from '../walls';
 
+/** How heavy a line is: a thin one, or a thick cable that barely gives. */
+type Line = Extract<Drive, { sag: number }>['kind'];
+
 /**
  * Draws `draw`, a cable slung from `from` to `to` with its middle `sag` metres low and whatever hangs along it, so that
  * it swings in the wind about the line between its ends, and jolts with the blows of `beat` if a machine holds it.
  */
-export const slung = (mesh: MeshBatcher, from: Vec3, to: Vec3, sag: number, draw: () => void, beat?: Blows): void => {
+export const slung = (
+    mesh: MeshBatcher,
+    from: Vec3,
+    to: Vec3,
+    sag: number,
+    draw: () => void,
+    beat?: Blows,
+    line: Line = 'strung',
+): void => {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
     if (long < 0.05) {
         draw();
         return;
     }
     const axis = times(minus(to, from), 1 / long);
-    mesh.driven(
-        { kind: 'strung', pivot: from, axis, sag: Math.max(sag, 0.02), ...(beat ?? { rate: 0, phase: 0 }) },
-        draw,
-    );
+    mesh.driven({ kind: line, pivot: from, axis, sag: Math.max(sag, 0.02), ...(beat ?? { rate: 0, phase: 0 }) }, draw);
 };
 
 /**
- * Draws `draw`, a line hanging loose `length` metres down from `from`, so that it swings from there in the wind, and jolts
- * with the blows of `beat` if a machine holds it.
+ * Draws `draw`, a line hanging loose `length` metres down from `from`, so that it swings from there in the wind.
  */
-export const dangling = (mesh: MeshBatcher, from: Vec3, length: number, draw: () => void, beat?: Blows): void => {
+export const dangling = (
+    mesh: MeshBatcher,
+    from: Vec3,
+    length: number,
+    draw: () => void,
+    line: Line = 'strung',
+): void => {
     const heading = from[0] * 1.7 + from[2] * 2.3;
     const axis: Vec3 = [Math.cos(heading), 0, Math.sin(heading)];
-    mesh.driven({ kind: 'strung', pivot: from, axis, sag: length, ...(beat ?? { rate: 0, phase: 0 }) }, draw);
+    mesh.driven({ kind: line, pivot: from, axis, sag: length, rate: 0, phase: 0 }, draw);
 };
 
 /**
@@ -50,7 +64,8 @@ export const addSlackCable = (
         material = 'cable',
         round = false,
         beat,
-    }: { sag: number; radius?: number; material?: MaterialKey; round?: boolean; beat?: Blows },
+        line,
+    }: { sag: number; radius?: number; material?: MaterialKey; round?: boolean; beat?: Blows; line?: Line },
 ): void => {
     const pieces = round ? mesh.segments(10, 5) : mesh.segments(8, 4);
     const at = (t: number): Vec3 => [
@@ -68,6 +83,7 @@ export const addSlackCable = (
                 mesh.tube(material, at(piece / pieces), at((piece + 1) / pieces), radius, round ? 5 : 3);
         },
         beat,
+        line,
     );
 };
 
@@ -116,7 +132,15 @@ const looseEnds = (context: ChunkContext): (() => Vec3) | null => {
 
 /** A bundle of `strands` cables from `from` to `to`, strapped together every so often, as thick as a body where it leaves. */
 const drawTrunk = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void =>
-    slung(context.mesh, from, to, sag, () => drawStrands(context, from, to, strands, sag), context.beatFelt(from, to));
+    slung(
+        context.mesh,
+        from,
+        to,
+        sag,
+        () => drawStrands(context, from, to, strands, sag),
+        context.beatFelt(from, to),
+        'hawser',
+    );
 
 /** The strands of a trunk, and the straps that hold them together. */
 const drawStrands = (context: ChunkContext, from: Vec3, to: Vec3, strands: number, sag: number): void => {
@@ -265,6 +289,7 @@ export const addCableWeb = (
             radius: 0.014 + thick * thick * 0.05,
             material: metal,
             beat: context.beatFelt(from, to),
+            line: 'hawser',
         });
     };
     for (const crossing of borderAnchors(context)) string(crossing, end());
