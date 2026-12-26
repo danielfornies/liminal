@@ -72,6 +72,8 @@ export type GroundInfo = {
     anchors: GroundAnchor[];
     /** The edges that end at the chunk's corners from outside it, for what is raised along them to run on past. */
     corners: readonly CornerEdge[];
+    /** The banks of slag along the chunk's edges and past its corners (`design/slagBanks.ts`). */
+    slag: readonly SlagCrest[];
     /** How the ground goes down into the sea, near one. */
     coast?: CoastGround;
 };
@@ -90,7 +92,10 @@ export type CoastGround = {
     shores: readonly ShoreStyle[];
 };
 
-/** An edge beyond a chunk that ends at one of its corners: its length in world metres and the chunks either side. */
+/** The crest of a bank of slag, from one end to the other in world metres. */
+export type SlagCrest = { from: Vec2; to: Vec2 };
+
+/** An edge of a chunk, or one beyond it that ends at a corner: its length in world metres and the chunks either side. */
 export type CornerEdge = {
     key: string;
     from: Vec2;

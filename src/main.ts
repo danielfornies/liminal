@@ -13,6 +13,7 @@ import { Game } from './Game';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
+import { highWaters } from './types/highWater';
 import { moods } from './types/moods';
 import { weatherStates } from './types/weather';
 import { turnings, type ZoneId, zoneIds } from './types/world';
@@ -99,6 +100,7 @@ export const openGame = (): void => {
                 mood: moods.find((mood) => mood === parameters.get('mood')),
                 overgrowth: overgrowthParameter,
                 turned: turnings.find((turning) => turning === parameters.get('turned')),
+                highWater: highWaters.find((mark) => mark === parameters.get('highWater')),
             },
             oddity: oddityIds.find((id) => id === oddityParameter),
             flatLight: parameters.get('light') === 'flat',

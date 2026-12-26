@@ -26,6 +26,7 @@ the save, physics, doors and unease.
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
+| `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -453,6 +454,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
     over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
     first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
+- **The ship before it has a story** (`rendering/sea/FarShip.ts`). As the wave comes on, the ship stands further out towards it
+  and its lights go out one by one, until only the lamp on its foremast burns. Off a last bay that answers, it has turned for
+  home with every light lit for someone who faced the dream, and is gone for someone who fled (`ships` in `waveAnswer.ts`).
+  All of it changes only while nobody sees the ship.
 - **The last bay answers the walk** (`waveAnswer.ts`). For someone who faced what the dream put before them, the wave is slow
   and nearly silent, and full of sunlight. For someone who fled, it is black, a third taller and leans out over the beach.
   - **What counts** (`walkedAs`): each door that knocked, opened or left knocking, each time they were kind to the statue or ran
@@ -461,6 +466,14 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **For someone who fled, it comes a step early** at the bay before the last, and is all the way in as they reach the last.
   - The answer is settled with the bay's mood, as they first come near, and kept in the save (`waveAnswer`).
   - Nothing says any of this. `?zone=sea&wave=1` with `?dreamer=facing` or `?dreamer=fleeing` shows each.
+- **It has already been here** (`highWater.ts`). In the first rooms under a roof past the last shore, a line runs round the
+  walls at one height, with sand in the corners of some and now and then a chair on its back where the water put it down.
+  - **The answer sets the line.** For someone who faced the dream it is at the knee, dry, with moss and seedlings along it. For
+    someone who fled it is near the ceiling, and still wet. For anyone else it is overhead, crusted with salt.
+  - **Only someone who saw the wave finds it**, over `rooms` chunks of the walk from the first such room built
+    (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
+  - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
+  - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.
@@ -569,6 +582,9 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
   and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
   grounds are loose, and which lies over which: a new ground takes its place in that list.
+- **The ash of the works lies over clinker.** The wind bares it up the banks round the open yards, most on their lee, and in patches
+  at their feet (`isBlownBare` in `slagBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
+  middle of a yard and the crowded yards have none.
 - **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
   of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the
   same way, tar over bricks and bricks over cobbles, in the order `pavings` has them. Then the ground grows what it grows
@@ -1757,7 +1773,9 @@ saved as `save.echo` once the house is made, read by `archetypes/house.ts` and `
   **fresh flowers** stand on the kitchen table for someone who opened most.
 - **Shoes kicked off and a jacket dropped** greet someone who ran the dream's last stretch, and **an open book**
   on the coffee table someone who lingered.
-
+- **Something of the sea** has come home with whoever saw the great wave (`sea`): a shell on the bedside table, by the
+  clock, or sand on the front door's mat for someone the last shore answered as having fled. `?home=trusted` and
+  `?home=estranged` show them.
 - **The thing held in view longest lately** (`kept`, once held `echo.kept` seconds) waits in the real
   bedroom, ordinary: a small thing left behind on the bedside table without a lamp, an animal there as a
   porcelain figurine, a painting's subject in the frame over the bed (`keepFromTheDream`). Furniture and

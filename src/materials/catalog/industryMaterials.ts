@@ -1,20 +1,24 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { clinkerTexture, driftedAshTexture } from '../textures/ashTextures';
 import { corrugatedTexture } from '../textures/cityTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { peelingPaintTexture, rivetedPlateTexture, waterStainedConcreteTexture } from '../textures/megaTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
-/** Cinders and spilt oil trodden into dead earth, painted again for the fringe it lays over the ground beside it. */
-const slagGroundMeters: Vec2 = [4, 4];
-const slagGroundSurface = () =>
-    photoGroundTexture({ seed: 9401, color: hex('#2f2c28'), meters: slagGroundMeters, ground: 'gravel', patch: 2.2 });
+/** What has come down out of the smog for a hundred years, over what was raked out of the furnaces before it. */
+const ashColor = hex('#3b3835');
 
 /** How much old paint one repeat covers. */
 const wreckMeters: Vec2 = [1.7, 1.7];
 
 const textures = {
-    slagGround: recipe(slagGroundSurface),
+    slagGround: laidAt([5, 5], (meters) =>
+        driftedAshTexture({ seed: 9401, color: ashColor, cinder: hex('#15120f'), meters }),
+    ),
+    clinker: laidAt([3.4, 3.4], (meters) =>
+        clinkerTexture({ seed: 9418, color: hex('#26211d'), rust: hex('#3d2519'), ash: ashColor, meters }),
+    ),
     toxicSludge: laidAt([3, 3], (meters) =>
         photoGroundTexture({ seed: 9402, color: hex('#545230'), meters, ground: 'sand', roughness: 0.35 }),
     ),
@@ -55,11 +59,14 @@ const textures = {
 export const industryMaterials = {
     slagGround: {
         kind: 'standard',
-        textures: textures.slagGround,
-        repeatMeters: slagGroundMeters,
+        ...textures.slagGround,
         footstep: 'gravel',
         puddles: true,
     },
+    /** Fused lumps out of the furnaces, wherever the ash has been blown off them. */
+    clinker: { kind: 'standard', ...textures.clinker, footstep: 'gravel' },
+    /** Its loose lumps, too small for a shadow of theirs to be missed. */
+    looseClinker: { ...plain('#231d18', 0.92), castShadow: false },
     /** Dried chemical waste round the ponds, still wet to look at. */
     toxicSludge: { kind: 'standard', ...textures.toxicSludge, footstep: 'gravel' },
     /** Bright with whatever is dissolved in it, and never quite still. */

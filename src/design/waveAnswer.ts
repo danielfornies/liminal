@@ -4,7 +4,7 @@ import type { Mood } from '../types/moods';
 import type { StatueMemory } from '../types/statue';
 import { dreamerConfig } from './dreamer';
 import { kindnessOf } from './dreamerStatue';
-import type { waveManners } from './greatWave';
+import type { ShipBound, waveManners } from './greatWave';
 
 /**
  * How the last shore of a walk answers how it was walked: with a great wave calm and full of light for someone who faced what
@@ -15,16 +15,18 @@ export type WaveAnswer = 'faced' | 'fled';
 /**
  * - `least` is how many more things they must have faced than fled, or fled than faced, for the shore to answer. Someone in
  *   between has a shore like any other.
- * - `moods` are the odds of each mood of the shore, and `manners` its wave.
+ * - `moods` are the odds of each mood of the shore, `manners` its wave, and `ships` where the ship before that is bound.
  */
 export const waveAnswerConfig = {
     least: 2,
     moods: { faced: { serene: 2, hopeful: 1 }, fled: { menacing: 2, creepy: 1 } },
     manners: { faced: 'radiant', fled: 'looming' },
+    ships: { faced: 'home', fled: 'gone' },
 } as const satisfies {
     least: number;
     moods: Record<WaveAnswer, Partial<Record<Mood, number>>>;
     manners: Record<WaveAnswer, keyof typeof waveManners>;
+    ships: Record<WaveAnswer, ShipBound>;
 };
 
 /**

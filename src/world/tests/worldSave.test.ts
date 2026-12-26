@@ -242,6 +242,11 @@ describe('worldSave', () => {
             gone: 1,
         });
         expect(parseSave({ ...emptySave(), echo: { ...estranged, worn: 'very' } }).echo).toEqual(estranged);
+        expect(parseSave({ ...emptySave(), echo: { tones: [], sea: 'sand' } }).echo).toEqual({
+            tones: [],
+            sea: 'sand',
+        });
+        expect(parseSave({ ...emptySave(), echo: { tones: [], sea: 'gull' } }).echo).toEqual({ tones: [] });
         const kept = { kind: 'animal', species: 'horse' };
         expect(parseSave({ ...emptySave(), echo: { tones: [], ways: 'kept', kept } }).echo).toEqual({
             tones: [],

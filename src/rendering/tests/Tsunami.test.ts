@@ -1,6 +1,13 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, test } from 'vitest';
-import { greatWaveConfig, type WaveAshore, type WaveWonder, waveManners, waveStance } from '../../design/greatWave';
+import {
+    greatWaveConfig,
+    type ShipBound,
+    type WaveAshore,
+    type WaveWonder,
+    waveManners,
+    waveStance,
+} from '../../design/greatWave';
 import { createSharedUniforms } from '../../materials/sharedUniforms';
 import { waveShape } from '../../materials/tsunamiMaterial';
 import type { Vec2 } from '../../types/geometry';
@@ -22,10 +29,11 @@ const shore = (near = 0) => {
         span: Vec2 = [0, 1],
         manner: WaveAshore['manner'] = 'glassy',
         wonder?: WaveWonder,
+        ship: ShipBound = 'out',
     ) => {
         camera.lookAt(0, 0, way === 'out' ? 1 : -1);
         camera.updateMatrixWorld();
-        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, { span, manner, wonder });
+        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, { span, manner, wonder, ship });
     };
     /** Looks away and back so many times. */
     const turn = (times: number, span?: Vec2) => {
@@ -174,17 +182,68 @@ describe('the wave that never arrives', () => {
         const { wave, look, camera } = shore(0.5);
         const [, ship] = wave.meshes;
         look(1, 'out');
+        const [least, most] = shipConfig.out;
         expect(ship.visible).toBe(true);
-        expect(ship.position.z).toBeCloseTo(shipConfig.out);
+        expect(ship.position.z).toBeGreaterThan(least);
+        expect(ship.position.z).toBeLessThan(most);
         expect(Math.abs(ship.position.y)).toBeLessThanOrEqual(shipConfig.heaves);
-        camera.position.z = shipConfig.out;
+        camera.position.z = most;
         look(1, 'out');
         expect(ship.position.z - camera.position.z).toBeCloseTo(shipConfig.nearest);
     });
 
     test('has its foot beyond the ship, however near it comes', () => {
         const { height, away, apron } = waveStance(1) ?? expect.fail('no wave');
-        expect(away - height * apron * waveShape.runsOut).toBeGreaterThan(shipConfig.out);
+        expect(away - height * apron * waveShape.runsOut).toBeGreaterThan(shipConfig.out[1]);
+    });
+
+    test('has the ship lose its lights and stand on towards it as it comes, never before anyone’s eyes', () => {
+        const { wave, look, turn } = shore(greatWaveConfig.stances[0].at);
+        const [, ship] = wave.meshes;
+        look(tsunamiConfig.after + 1, 'out');
+        expect(wave.ship.lights).toBeCloseTo(1);
+        const before = { lights: wave.ship.lights, out: ship.position.z };
+        look(60, 'out');
+        expect(wave.ship.lights).toBe(before.lights);
+        expect(ship.position.z).toBe(before.out);
+        turn(4);
+        expect(wave.ship.lights).toBeLessThan(before.lights);
+        expect(ship.position.z).toBeGreaterThan(before.out);
+        turn(30);
+        expect(wave.near).toBe(1);
+        expect(wave.ship.lights).toBeCloseTo(0);
+        expect(ship.position.z).toBeCloseTo(shipConfig.out[1]);
+    });
+
+    test('has the ship turn for home, all lit, or gone, off a last shore that answers', () => {
+        for (const bound of ['home', 'gone'] as const) {
+            const { wave, look } = shore(0.9);
+            const [, ship] = wave.meshes;
+            look(1, 'out', [0.8, 1]);
+            const { y } = ship.rotation;
+            look(1, 'out', [0.8, 1], 'glassy', undefined, bound);
+            expect(ship.visible).toBe(true);
+            expect(ship.rotation.y).toBe(y);
+            look(0.2, 'inland', [0.8, 1], 'glassy', undefined, bound);
+            look(1, 'out', [0.8, 1], 'glassy', undefined, bound);
+            expect(ship.visible).toBe(bound === 'home');
+            if (bound === 'gone') continue;
+
+            expect(ship.rotation.y).not.toBe(y);
+            expect(wave.ship.lights).toBe(1);
+        }
+    });
+
+    test('has one light burn on the ship when all its others are out', () => {
+        const { geometry } = shore().wave.meshes[1];
+        const [lasts, paint] = [geometry.getAttribute('lasts'), geometry.getAttribute('paint')];
+        const lit = Array.from({ length: lasts.count }, (_, index) => index).filter((index) => paint.getW(index) > 0);
+        const orders = new Set(lit.map((index) => lasts.getX(index)));
+        expect(orders.size).toBeGreaterThan(20);
+        expect(Math.min(...orders)).toBe(0);
+        expect(Math.max(...orders)).toBe(1);
+        // A lamp is a box with no floor: ten triangles.
+        expect(lit.filter((index) => lasts.getX(index) === 0).length).toBe(30);
     });
 
     test('is not seen from under the sea', () => {

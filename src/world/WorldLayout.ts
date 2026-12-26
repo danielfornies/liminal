@@ -47,6 +47,7 @@ import {
     mouthsOf,
     plannedHallways,
 } from '../design/hallways';
+import { highWaterConfig, highWaterOf, keepsakeOf, sawTheWave, takesHighWater } from '../design/highWater';
 import {
     bandHeading,
     comesToGround,
@@ -110,6 +111,7 @@ import {
     waysThrough,
 } from '../design/skySlides';
 import { layoutSwell, swellHeight, swellReach } from '../design/skySwells';
+import { slagCrests } from '../design/slagBanks';
 import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -148,6 +150,7 @@ import type {
 } from '../types/chunk';
 import type { DreamEcho } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
+import type { HighWater } from '../types/highWater';
 import type { Mood } from '../types/moods';
 import type { StatueMemory } from '../types/statue';
 import {
@@ -225,7 +228,7 @@ export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 
 /**
  * Previews: every chunk built from rules that know only this zone, this archetype or this mood, or with
- * nature turned this far, from 0 to 1.
+ * nature turned this far, from 0 to 1, or the sea's line left so on its walls.
  */
 export type LayoutOverrides = {
     zone?: ZoneId;
@@ -233,6 +236,7 @@ export type LayoutOverrides = {
     mood?: Mood;
     overgrowth?: number;
     turned?: Turning;
+    highWater?: HighWater;
 };
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
@@ -1507,6 +1511,7 @@ export class WorldLayout {
                 }
             }
         }
+        const corners = this.cornerEdges(coordinates);
         return {
             dunes: this.terrainCorners(coordinates),
             wold: this.leastAtCorners(coordinates, ({ wold }) => (wold ? 1 : 0)),
@@ -1515,7 +1520,8 @@ export class WorldLayout {
             ),
             mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
-            corners: this.cornerEdges(coordinates),
+            corners,
+            slag: slagCrests([...sides.map((side) => this.edgeAt(coordinates, side)), ...corners]),
             ...this.coastGround(coordinates),
         };
     }
@@ -1528,12 +1534,14 @@ export class WorldLayout {
             [{ x, z: z + step }, 'w'],
             [{ x, z: z + step }, 'e'],
         ]);
-        return besides.map(([chunk, side]) => {
-            const beyond = neighborOf(chunk, side);
-            const [from, to] = edgeSegment(chunk, beyond);
-            const key = edgeKey(chunk, side);
-            return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
-        });
+        return besides.map(([chunk, side]) => this.edgeAt(chunk, side));
+    }
+
+    private edgeAt(chunk: ChunkCoordinates, side: Side): CornerEdge {
+        const beyond = neighborOf(chunk, side);
+        const [from, to] = edgeSegment(chunk, beyond);
+        const key = edgeKey(chunk, side);
+        return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
     }
 
     /**
@@ -1643,9 +1651,10 @@ export class WorldLayout {
         this.update(chunk, { zone: 'realBedroom' });
         if (this.chunk(house).zone !== 'house') {
             this.layHouse({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
-            const { dreamer = freshDreamer(), statue } = this.save;
+            const { dreamer = freshDreamer(), statue, wave, waveAnswer } = this.save;
             this.save.echo = {
                 ...echoOf(dreamer),
+                ...(sawTheWave(wave) ? { sea: keepsakeOf(waveAnswer) } : {}),
                 ...(statue && isEstranged(statue) ? estrangedEcho(statue) : {}),
             };
         }
@@ -1802,19 +1811,20 @@ export class WorldLayout {
 
     /**
      * The great wave off the bay a chunk is nearest: how near it may come (`waveSpan`), all the way in a preview of the sea,
-     * what it is like, which is settled from now on, and what is impossible about it.
+     * what it is like, which is settled from now on, what is impossible about it, and where the ship before it is bound.
      */
     waveBy(chunk: ChunkCoordinates): WaveAshore {
         const { coast, journey } = this;
         this.settleBayMood(chunk);
         const answer = this.waveAnswerBy(chunk);
         const manner = answer ? waveAnswerConfig.manners[answer] : waveMannerOf[this.bayMoodBy(chunk)];
-        if (!coast || !journey?.bays) return { span: [0, 1], manner };
+        const ship = answer ? waveAnswerConfig.ships[answer] : 'out';
+        if (!coast || !journey?.bays) return { span: [0, 1], manner, ship };
 
         const bay = coast.bayOf(chunk);
         const isLast = bay === journey.bays.bays.length - 1;
         const span = waveSpan(journey.bays, bay, (isLast ? answer : this.walkedAs()) === 'fled');
-        return { span, manner, wonder: waveWonder(this.seed, journey.bays, bay) };
+        return { span, manner, ship, wonder: waveWonder(this.seed, journey.bays, bay) };
     }
 
     /** Whether the walk comes by the sea anywhere. */
@@ -2172,6 +2182,27 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /**
+     * `record` with the line the sea has left on its walls, in the first rooms under a roof past the last shore of a walk whose
+     * great wave the dreamer has seen from there. The first of them to be built settles where along the walk it begins.
+     */
+    private reachedBySea(chunk: ChunkCoordinates, record: ChunkRecord): ChunkRecord {
+        const { journey, save, overrides } = this;
+        if (!takesHighWater(record.zone)) return record;
+        if (overrides.highWater) return { ...record, highWater: overrides.highWater };
+
+        const { bays = [] } = journey?.bays ?? {};
+        const place = journey && placeOf(journey, chunk);
+        const last = bays.length - 1;
+        if (!place || place.deadEnd !== undefined || last < 0 || place.along <= bays[last].to) return record;
+        if (!save.bayMoods?.[last] || !sawTheWave(save.wave) || this.isExit(chunk)) return record;
+
+        save.highWaterFrom ??= place.along;
+        if (place.along > save.highWaterFrom + highWaterConfig.rooms) return record;
+
+        return { ...record, highWater: highWaterOf(save.waveAnswer) };
+    }
+
     /** What the edge between the sea and a neighbour is; undefined where neither side of it is the sea's. */
     private shoreEdge(key: string): EdgeShape | undefined {
         const [a, b] = chunksOfEdge(key);
@@ -2269,7 +2300,7 @@ export class WorldLayout {
                 this.settleBayMood(chunk);
             }
             this.settleSlides(chunk);
-            const ruled = this.proceduralChunk(chunk);
+            const ruled = this.reachedBySea(chunk, this.proceduralChunk(chunk));
             this.save.chunks[key] = ruled;
             if (ruled.archetype === 'seaHatch' && !this.overrides.archetype) {
                 this.settleLock(chunk);

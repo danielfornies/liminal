@@ -40,6 +40,9 @@ const waveFelt = { from: 135, all: 25 } as const;
 /** How far off anything is drawn from within a lock that is shut, in metres: no further than its own ends. */
 const lockSight = 6;
 
+/** What the chart says of a point, as the tide has it, and how far `atRest` it lies from the waterline: see `SeaPoint`. */
+type SeaHere = NonNullable<ReturnType<SeaChart['at']>> & { atRest: number };
+
 /** What the sea takes from the air where the eye is. */
 export type SeaAir = {
     /** The colour of its water, linear; none where no sea is near enough to have one. */
@@ -276,9 +279,9 @@ export class Ocean {
     }
 
     /** The sea at a point as the tide has it; undefined off the chart. */
-    private at(point: Vec2): ReturnType<SeaChart['at']> {
+    private at(point: Vec2): SeaHere | undefined {
         const at = this.chart.at(point);
-        return at && { ...at, depth: at.depth - this.tide.low, out: at.out - this.tide.out };
+        return at && { ...at, depth: at.depth - this.tide.low, out: at.out - this.tide.out, atRest: at.out };
     }
 
     private finishPattern(whole: boolean): void {

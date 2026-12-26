@@ -35,8 +35,12 @@ const waves = seaMotion.swell.map(({ heading, length, height }) => {
     };
 });
 
-/** What the chart says of a point of the sea: how deep it is, how far out from the waterline, and which way out is. */
-export type SeaPoint = { depth: Node<'float'>; out: Node<'float'>; outward: Node<'vec2'> };
+/**
+ * What the chart says of a point of the sea: how deep it is, how far `out` from the waterline, how far out from where that lies
+ * `atRest`, which the tide never moves, and which way out is. The breakers are counted from the line at rest: counted from one
+ * that draws out, they would all be thrown back as it goes.
+ */
+export type SeaPoint = { depth: Node<'float'>; out: Node<'float'>; atRest: Node<'float'>; outward: Node<'vec2'> };
 
 const { breakers } = seaMotion;
 
@@ -45,12 +49,12 @@ const straggle = (x: number, z: number) =>
     0.32 * Math.sin(x * 0.047 + z * 0.031) + 0.2 * Math.sin(z * 0.083 - x * 0.061);
 
 /**
- * How high the sea stands over its level at rest at a world point `out` metres from the waterline, over `depth` of
- * water. `strength` scales the swell with the wind.
+ * How high the sea stands over its level at rest at a world point `out` metres from the waterline and `atRest` from where that
+ * lies at rest, over `depth` of water. `strength` scales the swell with the wind.
  */
 export const seaHeight = (
     [x, z]: Vec2,
-    { depth, out }: { depth: number; out: number },
+    { depth, out, atRest }: Record<'depth' | 'out' | 'atRest', number>,
     seconds: number,
     strength: number,
 ): number => {
@@ -59,7 +63,7 @@ export const seaHeight = (
         (sum, { along, speed, height }) => sum + height * Math.sin(along[0] * x + along[1] * z - speed * seconds),
         0,
     );
-    const phase = out / breakers.length + seconds / breakers.seconds + straggle(x, z);
+    const phase = atRest / breakers.length + seconds / breakers.seconds + straggle(x, z);
     const behind = phase - Math.floor(phase);
     const crest = Math.exp(-behind * 5.5) * ease(1, 0.9, behind) + ease(0.9, 1, behind);
     const rise =
@@ -85,7 +89,7 @@ export type Surge = {
 /** {@link seaHeight} on the GPU, with the slope of the surface as well. `strength` scales the swell with the wind. */
 export const surgeAt = (
     at: Node<'vec2'>,
-    { depth, out, outward }: SeaPoint,
+    { depth, out, atRest, outward }: SeaPoint,
     seconds: Node<'float'>,
     strength: Node<'float'>,
 ): Surge => {
@@ -104,7 +108,7 @@ export const surgeAt = (
     const wandering = sin(at.x.mul(0.047).add(at.y.mul(0.031)))
         .mul(0.32)
         .add(sin(at.y.mul(0.083).sub(at.x.mul(0.061))).mul(0.2));
-    const behind = fract(out.div(breakers.length).add(seconds.div(breakers.seconds)).add(wandering)).toVar();
+    const behind = fract(atRest.div(breakers.length).add(seconds.div(breakers.seconds)).add(wandering)).toVar();
     const front = smoothstep(0.9, 1, behind).toVar();
     const back = exp(behind.mul(-5.5)).toVar();
     const crest = back.mul(front.oneMinus()).add(front);
