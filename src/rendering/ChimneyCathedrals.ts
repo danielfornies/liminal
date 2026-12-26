@@ -42,8 +42,10 @@ const cathedralsConfig = {
     stands: [115, 900],
     /** How deep they are drawn: past every stand-in and short of the far plane. */
     drawnWithin: [122, 137],
-    /** None stands before the great wave: they go as they lie nearer the way out to it, by the cosine of the angle between. */
-    givesWay: [0, 0.3],
+    /** None stands in the sea, once it is in view: they go as they lie nearer the way out to it, by the cosine of the angle between. */
+    givesWay: [-0.3, 0],
+    /** By the same measure, from where a piece as wide as the widest is gone from side to side, and is not drawn at all. */
+    leftOutFrom: 0.15,
     /** How much nearer they seem in the haze than they are, and how much of it is left high up: paler than any plant before them. */
     haze: { nearer: 0.3, left: 0.55 },
     /**
@@ -85,7 +87,7 @@ export class ChimneyCathedrals {
         /** Whether a chunk is part of the works, indoors or out. */
         private readonly isWorks: (coordinates: ChunkCoordinates) => boolean,
         private readonly library: MaterialLibrary,
-        shared: SharedUniforms,
+        private readonly shared: SharedUniforms,
         private readonly seed: number,
         layer: number,
         private readonly unveiler: Unveiler,
@@ -97,11 +99,11 @@ export class ChimneyCathedrals {
             remains: (position) => {
                 const ray = position.sub(cameraPosition).toVar();
                 const away = max(length(ray.xz), 1).toVar();
-                const { x, y, z: risen } = shared.u_greatWave;
+                const { x, y } = shared.u_greatWave;
                 const seaward = smoothstepNode(...givesWay, dot(ray.xz.div(away), vec2(x, y)));
                 return below(cameraPosition.add(ray.mul(float(cloudsAt).div(away))))
                     .mul(this.presence)
-                    .mul(seaward.mul(risen).oneMinus());
+                    .mul(seaward.mul(shared.u_sea.y).oneMinus());
             },
             corners: drawnFarOff(stands, drawnWithin),
         };
@@ -146,12 +148,19 @@ export class ChimneyCathedrals {
         this.presence.value += clamp(works - this.presence.value, -step, step);
         const shows = this.presence.value > 0.002;
         const isLaid = shows && this.lay(instant);
+        const isSeaInView = this.shared.u_sea.value.y > 0.999;
+        for (const kind of partKinds) this.parts[kind].leaveOut(isSeaInView ? this.isInTheSea : undefined);
         for (const mesh of this.meshes) {
             mesh.position.set(position[0], land, position[1]);
             this.unveiler.show(mesh, isLaid, instant);
         }
         this.flare(lightLevel(fireBursts[0], seconds, 0));
     }
+
+    private readonly isInTheSea = (x: number, z: number): boolean => {
+        const way = this.shared.u_greatWave.value;
+        return x * way.x + z * way.y > cathedralsConfig.leftOutFrom * Math.hypot(x, z);
+    };
 
     /** How much of what lies round a point is the works, from 0 to 1: most of it is enough for all of the sky. */
     private worksRound([x, z]: Vec2): number {

@@ -559,12 +559,17 @@ export const addHangingRam = (
             drawTumour(mesh, 'sootyIron', flank, [radius * 0.6, radius, radius * 0.55], [out[0] * 0.3, 1, 0]);
         const loose: Vec3 = [flank[0], mouth, flank[2]];
         const long = random.range(0.7, 1.7);
-        dangling(mesh, loose, long, () =>
-            drawTornCable(
-                mesh,
-                [loose, [loose[0] + 0.1, mouth - long * 0.5, loose[2]], [loose[0], mouth - long, loose[2] + 0.08]],
-                0.035,
-            ),
+        dangling(
+            mesh,
+            loose,
+            long,
+            () =>
+                drawTornCable(
+                    mesh,
+                    [loose, [loose[0] + 0.1, mouth - long * 0.5, loose[2]], [loose[0], mouth - long, loose[2] + 0.08]],
+                    0.035,
+                ),
+            'hawser',
         );
         const shaft = highest + stroke + 0.4;
         mesh.driven({ kind: 'labour', travel: [0, stroke, 0], ...tempo }, () => {

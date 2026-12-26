@@ -22,15 +22,21 @@ import { spareCores, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
-import { chunkAt, chunkKey, chunksBetween, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksBetween, metersToChunk, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
 import { chunksInSight } from './sightLines';
 import type { WorldLayout } from './WorldLayout';
 
 export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
 
-/** Chunks within this many chunks of the player's are built at once, before their textures are baked. */
-const urgentRadius = 1.5;
+/**
+ * A chunk this many metres off is needed now: it is built before its textures are baked, and shown before its shaders are
+ * compiled, which may freeze the picture. The fastest run covers it in over two seconds.
+ */
+const urgentMeters = 5;
+
+/** How far round a chunk, in chunks, the others must stand before someone is put down in it. */
+const settledRadius = 1.5;
 
 /**
  * Keeps the chunks around the player built, nearest first, within a per-frame time budget. Workers lay out
@@ -56,6 +62,8 @@ export class ChunkStreamer {
     );
     private requests = 0;
     private pending: ChunkCoordinates[] = [];
+    /** Where the player was at the last update. */
+    private position: Vec2 = [0, 0];
     /** Counts every chunk built or taken down, so others can tell when the scene changed. */
     private builds = 0;
 
@@ -69,9 +77,9 @@ export class ChunkStreamer {
         private readonly oddity?: OddityId,
         /**
          * Compiles the shaders of a built chunk before it is shown, unless it is no longer `wanted` when its
-         * turn comes; without it, a chunk is shown at once.
+         * turn comes, the one the fewest metres `away` first; without it, a chunk is shown at once.
          */
-        private readonly warm?: (group: Object3D, wanted: () => boolean) => Promise<void>,
+        private readonly warm?: (group: Object3D, wanted: () => boolean, away: () => number) => Promise<void>,
     ) {}
 
     /** Stops the workers drawing chunks, for a world left behind. */
@@ -109,11 +117,9 @@ export class ChunkStreamer {
      * Draws only the chunks with any part of them within `sight` metres of a point on the floor plane, and from under the
      * sea, where `sight` ends, only those the sea reaches: the others' surfaces know nothing of the water between.
      */
-    showWithin([x, z]: Vec2, sight: number): void {
-        const size = worldConfig.chunkSize;
+    showWithin(position: Vec2, sight: number): void {
         for (const { coordinates, group, bySea } of this.loaded.values()) {
-            const [left, top] = [coordinates.x * size, coordinates.z * size];
-            const beside = Math.hypot(Math.max(left - x, 0, x - left - size), Math.max(top - z, 0, z - top - size));
+            const beside = metersToChunk(position, coordinates);
             // One already drawn is kept a metre longer, so none comes and goes as the swell rocks the eye.
             const seen = (bySea || sight === Number.POSITIVE_INFINITY) && beside <= sight + (group.visible ? 1 : 0);
             // Come into sight again, it is as if it were just built to whatever was drawn without it.
@@ -149,6 +155,7 @@ export class ChunkStreamer {
      * what is until the budget runs out. What lies {@link ahead} comes last.
      */
     update(position: Vec2, budgetMilliseconds: number): void {
+        this.position = position;
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
         const radius = worldConfig.loadRadius;
         const centers = this.ahead ? [center, this.ahead] : [center];
@@ -162,7 +169,7 @@ export class ChunkStreamer {
         for (const coordinates of this.pending) {
             if (performance.now() > deadline) break;
 
-            this.advance(coordinates, center, inPlace);
+            this.advance(coordinates, inPlace);
         }
         this.pending = this.pending.filter((coordinates) => !this.loaded.has(chunkKey(coordinates)));
         const wanted = new Set(this.pending.map(chunkKey));
@@ -195,9 +202,9 @@ export class ChunkStreamer {
         );
     }
 
-    /** Whether a chunk and all that would be built at once round someone in it are loaded. */
+    /** Whether a chunk and all those that touch it are loaded. */
     isBuiltRound(center: ChunkCoordinates): boolean {
-        return this.missingRound(center).every((chunk) => chunksBetween(chunk, center) > urgentRadius);
+        return this.missingRound(center).every((chunk) => chunksBetween(chunk, center) > settledRadius);
     }
 
     /** The loaded chunk at chunk coordinates, if any. */
@@ -261,13 +268,12 @@ export class ChunkStreamer {
 
     /**
      * Takes a pending chunk one step on: asks for its drawing, holds it back for its textures, or builds it.
-     * Near `center`, or `inPlace`, it is drawn here rather than waited for, and shown before its shaders
-     * are ready.
+     * Where the player is about to step into it, or `inPlace`, it is drawn here rather than waited for, and shown
+     * before its shaders are ready.
      */
-    private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
+    private advance(coordinates: ChunkCoordinates, inPlace: boolean): void {
         const key = chunkKey(coordinates);
-        const away = chunksBetween(coordinates, center);
-        const urgent = away <= urgentRadius;
+        const urgent = metersToChunk(this.position, coordinates) <= urgentMeters;
         const warming = this.warming.get(key);
         if (warming) {
             if (urgent || inPlace) this.show(key, warming);
@@ -326,7 +332,7 @@ export class ChunkStreamer {
 
         this.warming.set(key, chunk);
         const wanted = () => this.warming.get(key) === chunk;
-        void this.warm(chunk.group, wanted).then(() => {
+        void this.warm(chunk.group, wanted, () => metersToChunk(this.position, coordinates)).then(() => {
             if (wanted()) this.show(key, chunk);
         });
         return chunk;

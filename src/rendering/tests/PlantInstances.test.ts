@@ -94,4 +94,18 @@ describe('PlantInstances', () => {
         plant.onBeforeRender(undefined, undefined, cameraFacing(0, 0));
         expect(plant.count).toBe(1);
     });
+
+    it('leaves out what is gone while it is, and has it back after', () => {
+        const { plant, laid } = standing();
+        const look = (): number[] => {
+            plant.onBeforeRender(undefined, undefined, cameraFacing(0.6, 0));
+            return drawnBy(plant);
+        };
+        const before = look();
+        const isGone = (x: number): boolean => x > 0;
+        plant.leaveOut(isGone);
+        expect(look()).toEqual(before.filter((index) => laid[index].elements[12] <= 0));
+        plant.leaveOut(undefined);
+        expect(look()).toEqual(before);
+    });
 });

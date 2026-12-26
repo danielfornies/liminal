@@ -21,6 +21,7 @@ type Beat = { rate: number; phase: number };
  * - `strung`: a cable slung from `pivot` along `axis`, its middle `sag` metres under the line between its ends. It swings
  *   about that line in the wind, as far as the wind reaches it, and jolts each time what it is tied to lands a blow:
  *   `rate` of them a second, one as its turn begins, or none at 0.
+ * - `hawser`: a `strung` cable too thick and heavy to move far: the works' own.
  * - `convey`: along `travel` and back to the start at once, so both ends must be out of sight.
  * - `arm`: a `link` of a robot's arm standing at `pivot`, drawn straight up, `scale` times the size `armJoints` gives.
  *   Links of one `phase` belong to one robot, which snatches from pose to pose.
@@ -32,7 +33,7 @@ export type Drive = Beat &
         | { kind: 'slide' | 'slam' | 'labour' | 'convey'; travel: Vec3 }
         | { kind: 'piston'; up: Vec3; radius: number }
         | { kind: 'rod'; pivot: Vec3; axis: Vec3; radius: number }
-        | { kind: 'strung'; pivot: Vec3; axis: Vec3; sag: number }
+        | { kind: 'strung' | 'hawser'; pivot: Vec3; axis: Vec3; sag: number }
         | { kind: 'arm'; pivot: Vec3; link: ArmLink; scale: number }
     );
 

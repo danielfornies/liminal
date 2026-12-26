@@ -50,7 +50,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   `src/player/` for its code**, or the interface joins the circle and the worker loads it too.
 - **The texture and music workers stay whole**, apart from three.js: they share little with the page, and start sooner so.
 - **The signature needs nothing but `index.html`.** `neonSignature` in `vite.config.ts` writes its four letters
-  into the page, and the build puts `src/ui/neon.css` and the pointer inside it, about 8 kB in all and 2 kB
+  into the page, and the build puts `src/ui/neon.css` and the pointer inside it, about 11 kB in all and 3 kB
   compressed. `src/boot.ts` holds it up while the game downloads. Keep both free of anything that has to be
   fetched first.
 - **The title card downloads the first world's files** (`src/world/worldFiles.ts`): the texture worker and the
