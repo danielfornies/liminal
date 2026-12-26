@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, carried in once
+
+- The rooms used to be delivered twice, once for you and once for whoever puts them up. They now share. You will be asleep sooner.
+- The lamps have been asked to all shine at once instead of taking turns. Rooms are quicker to look at. They look the same. We checked.
+- Some things have been cleared out of storage: a newspaper box, a field gate, a sauna lamp, one tumbleweed. Nobody had seen them in days.
+
 ## 26 December 2026, in the middle of the building
 
 This applies to dreams you have not started yet.
