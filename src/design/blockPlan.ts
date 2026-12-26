@@ -1,5 +1,5 @@
 import { typedEntries } from '../shared/objects';
-import { hash, hashUnit } from '../shared/random';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { EdgeOdds } from './worldConfig';
@@ -58,6 +58,20 @@ export const blockPlaceAt = (seed: number, chunk: ChunkCoordinates): BlockPlace 
     return roll < laneShare ? 'lanes' : 'stacked';
 };
 
+/** The patch of lanes or stacked streets a chunk lies in, if it is one of the `share` built over and no plaza cuts into it. */
+export const patchBesidePlazas = (
+    seed: number,
+    { x, z }: ChunkCoordinates,
+    share: number,
+): ChunkCoordinates | undefined => {
+    const { patch } = blockPlanConfig;
+    const first = { x: Math.floor(x / patch) * patch, z: Math.floor(z / patch) * patch };
+    if (hashUnit(seed, 'builtPatch', first.x, first.z) >= share) return undefined;
+
+    const isCut = [0, 1].some((dx) => [0, 1].some((dz) => plazaAt(seed, { x: first.x + dx, z: first.z + dz })));
+    return isCut ? undefined : first;
+};
+
 /** The odds of an edge between two chunks of `zone` as its blocks lie, or undefined in any other zone. */
 export const blockEdgeOdds = (
     seed: number,
@@ -77,7 +91,8 @@ export const blockEdgeOdds = (
 
 /**
  * `odds` for a new chunk of `zone`, leaning to the rooms built for its place among the blocks, as `placeOf`
- * names it. A plaza takes only its own rooms, or it would not be one floor; elsewhere the zone's other rooms
+ * names it. A plaza takes only its own rooms, one kind of them for all four of its quarters, or it would not be one
+ * floor; elsewhere the zone's other rooms
  * still turn up between them.
  */
 export const blockOdds = <Id extends string>(
@@ -90,10 +105,17 @@ export const blockOdds = <Id extends string>(
     if (zone !== blockPlanConfig.zone) return odds;
 
     const place = blockPlaceAt(seed, chunk);
+    const plaza = plazaAt(seed, chunk);
+    const plazas = Object.fromEntries(typedEntries(odds).filter(([id]) => placeOf(id) === 'plaza')) as Partial<
+        Record<Id, number>
+    >;
+    const kind = plaza && new SeededRandom(hash(seed, 'plaza kind', plaza.name)).weighted(plazas);
     const lean = (id: Id): number => {
+        if (place === 'plaza') return id === kind ? 1 : 0;
+
         const own = placeOf(id);
         if (own) return own === place ? blockPlanConfig.favour : 0;
-        return place === 'plaza' ? 0 : 1;
+        return 1;
     };
     const shaped = Object.fromEntries(
         typedEntries(odds).map(([id, weight]) => [id, ((weight as number | undefined) ?? 0) * lean(id)]),

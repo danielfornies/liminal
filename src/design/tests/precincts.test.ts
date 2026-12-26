@@ -1,9 +1,14 @@
 import { describe, expect, test } from 'vitest';
+import { typedKeys } from '../../shared/objects';
 import type { ChunkCoordinates } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { type ArchetypeId, archetypes } from '../archetypes';
+import { plazaAt } from '../blockPlan';
+import { parseSteps } from '../dreamSteps';
 import { latestJourney } from '../journey';
 import { blockAt, heldIn, precincts, precinctsHolding, precinctsOf } from '../precincts';
+import { streetPlaceAt } from '../streetGrid';
 
 const seeds = [3, 7, 11];
 const around = Array.from(
@@ -43,8 +48,8 @@ describe('places that stand within another', () => {
     test('are factories in the yards and yards in the works, from the twelfth edition on', () => {
         expect(precinctsOf('gasworks', 11)).toBeUndefined();
         expect(precinctsOf('gasworks', 12)).toBe(factories);
-        expect(precinctsHolding('works', 11)).toBeUndefined();
-        expect(precinctsHolding('works', 12)).toBe(factories);
+        expect(precinctsHolding('works', 11)).toEqual([]);
+        expect(precinctsHolding('works', 12)).toEqual([factories]);
         expect(precinctsOf('nightFair', 11)).toBe(fairs);
         const block = { x: 0, z: 0 };
         expect(heldIn(7, block, 'gasworks', factories)).toBe('works');
@@ -68,5 +73,76 @@ describe('places that stand within another', () => {
         expect(crossings.length).toBeGreaterThan(10);
         const open = crossings.filter((kind) => kind !== 'wall').length;
         expect(open / crossings.length).toBeGreaterThan(0.5);
+    });
+
+    test('are buildings with a street on every side of them, from the sixteenth edition on', () => {
+        expect(precinctsOf('street', 15)).toBeUndefined();
+        expect(precinctsOf('street', 16)).toBe(precincts.city);
+        for (const seed of seeds) {
+            const buildings = new Set<string>();
+            for (const chunk of around) {
+                const building = blockAt(seed, chunk, precincts.city);
+                if (!building) continue;
+
+                buildings.add(`${building.x},${building.z}`);
+                expect(streetPlaceAt(seed, chunk)).toBe('way');
+                const beside = [
+                    { x: chunk.x + 1, z: chunk.z },
+                    { x: chunk.x, z: chunk.z + 1 },
+                ];
+                for (const next of beside) expect(blockAt(seed, next, precincts.city) ?? building).toEqual(building);
+            }
+            expect(buildings.size).toBeGreaterThan(100);
+        }
+    });
+
+    test('never cut into a plaza of the neon rain', () => {
+        for (const seed of seeds)
+            for (const chunk of around)
+                if (blockAt(seed, chunk, precincts.rain)) expect(plazaAt(seed, chunk)).toBeUndefined();
+    });
+
+    test('are gone into from the street and out of again on the next', () => {
+        const steps = parseSteps('street,street').steps;
+        const layout = new WorldLayout(3, { ...emptySave(), steps });
+        const kinds = Array.from({ length: 14 * 14 }, (_, index) => ({
+            x: -8 + (index % 14),
+            z: -18 + Math.floor(index / 14),
+        })).flatMap((chunk) => {
+            if (blockAt(3, chunk, precincts.city) === undefined || layout.zoneOf(chunk) === 'street') return [];
+            const edges = layout.edgesOf(chunk);
+            return [typedKeys(edges).filter((side) => edges[side].shape.kind !== 'wall').length];
+        });
+        expect(kinds.length).toBeGreaterThan(20);
+        expect(kinds.filter((ways) => ways >= 2).length / kinds.length).toBeGreaterThan(0.8);
+    });
+
+    test('are courts on the level in the middle of the great buildings, each of one kind that suits its building', () => {
+        expect(precinctsOf('school', 16)).toBeUndefined();
+        expect(precinctsOf('school', 17)).toBe(precincts.innerCourts);
+        for (const host of ['school', 'hotel', 'cathedral'] as const) {
+            const layout = new WorldLayout(3, { ...emptySave(), steps: parseSteps(`${host},${host}`).steps });
+            const courts = new Map<string, { archetype: ArchetypeId; elevation: number }[]>();
+            for (const chunk of around) {
+                const set = host === 'cathedral' ? precincts.cloisters : precincts.innerCourts;
+                const block = blockAt(3, chunk, set);
+                if (
+                    !block ||
+                    Math.max(Math.abs(chunk.x), Math.abs(chunk.z)) > 9 ||
+                    layout.zoneOf(chunk) !== 'courtyard'
+                )
+                    continue;
+
+                const { archetype } = layout.chunk(chunk);
+                const name = `${block.x},${block.z}`;
+                courts.set(name, [...(courts.get(name) ?? []), { archetype, elevation: layout.elevation(chunk) }]);
+            }
+            const whole = [...courts.values()].filter((rooms) => rooms.length === 4);
+            expect(whole.length, host).toBeGreaterThan(1);
+            for (const [first, ...others] of whole) {
+                expect(archetypes[first.archetype].courtOf).toContain(host);
+                for (const other of others) expect(other).toEqual(first);
+            }
+        }
     });
 });

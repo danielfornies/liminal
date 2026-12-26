@@ -2,6 +2,38 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, in the middle of the building
+
+This applies to dreams you have not started yet.
+
+- Some of the buildings turn out to go round something. It is outdoors, and has been in there the whole time. All the windows look at it.
+- The school has a playground with one game of hopscotch on it. It is about four hundred squares. The ball is at the end.
+- The hotel has four pools and four loungers. They all face the same way. There is nothing over there.
+- The offices have a lawn, with a desk on it. The palace has its hedges cut four times over. The gallery has put the big one outside.
+- The cathedral has a cloister, and a tree that was there first.
+
+## 26 December 2026, in one side and out the other
+
+This applies to dreams you have not started yet. The old ones stay how you left them.
+
+- The night streets now have buildings between them: car parks, arcades, shops, clubs, a hotel. You go in from one street and come out on another. The street does not mention it.
+- Each of them has put something up over its door, so you know. The club has gone with a red line. The hotel has a canopy, in case you arrive by car. There are no cars.
+- The megastructure has holes in it, and there is weather in them. There are also people's streets, without the people.
+- In the neon rain, some of the blocks have an inside. It is larger than the block.
+- Churches have been put back in their graveyards. A few graveyards have been put in the churches.
+- The canyons have caves through them now, and somebody has left a sauna on in the snow.
+- Rooms you cannot see have stopped being there until you can. This makes the walk smoother. Please do not try to catch them at it.
+
+## 26 December 2026, three kinds of square
+
+- Not every square in the rain has a tower over it any more. One goes down instead, twenty steps on every side, to a floor with nothing on it. You are welcome to stand there.
+- Another has been left empty, except for a ring of light the size of a house. It is not advertising anything. It has been checked.
+
+## 26 December 2026, mind the step
+
+- The machines in the works have never been shown how stairs are done. They take them slowly, miss one, go down on their knees and think about it. You have a railing. Use it.
+- The mud in the Swamps of Sadness no longer sparkles. It was not that sort of mud.
+
 ## 26 December 2026, still coming
 
 - The wave on the horizon has been moved further away, and made larger, so that it looks the same size. This was not done to reassure you.

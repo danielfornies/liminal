@@ -265,6 +265,8 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     downs: [drifted('downsTurfFringe'), { by: 'tufts', tuft: 'grassTuft', odds: 1.6 }, { by: 'roots', odds: 0.3 }],
     cornfield: [dusty('peat'), { by: 'tufts', tuft: 'dryTuft', odds: 1.6 }],
+    // Nothing gets into a court: each is one thing between four walls.
+    courtyard: [{ by: 'moss' }],
     backyards: [
         drifted('grassFringe'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1 },

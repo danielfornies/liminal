@@ -150,6 +150,7 @@ export type Soundscape = {
 };
 
 export const facadeStyles = [
+    'court',
     'souk',
     'fair',
     'city',

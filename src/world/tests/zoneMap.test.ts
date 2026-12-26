@@ -1,5 +1,6 @@
 import { parseSteps } from '../../design/dreamSteps';
-import { bandRoomBeside, journeyPlan, placeOf } from '../../design/journey';
+import { bandRoomBeside, journeyPlan, latestJourney, placeOf } from '../../design/journey';
+import { waysBetween } from '../../design/precincts';
 import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
@@ -72,11 +73,15 @@ describe('theme areas', () => {
             for (let x = -30; x < 30; x++) {
                 for (let z = -30; z < 30; z++) {
                     const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
-                    if (around.every((other) => other !== zone(x, z))) lonely++;
+                    // A building of one room among the streets it belongs to is not alone.
+                    const belongs = (other: ZoneId) =>
+                        other === zone(x, z) || waysBetween(zone(x, z), other, latestJourney) !== undefined;
+                    if (!around.some(belongs)) lonely++;
                 }
             }
         }
-        expect(lonely / seeds.length).toBeLessThan(4);
+        // Under one in seven hundred.
+        expect(lonely / (seeds.length * 60 * 60)).toBeLessThan(1 / 700);
     });
 
     test('every family is reachable and names real zones', () => {

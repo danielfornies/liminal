@@ -156,6 +156,8 @@ export type StandingWater = { cells: number; surface: Float32Array; deep: Float3
 
 /** What a built chunk tells the simulation, in world coordinates. */
 export type ChunkContents = {
+    /** What the eye sees past on each side of the chunk. */
+    walls: ChunkWalls;
     colliders: Collider[];
     floorRegions: FloorRegion[];
     fixtures: LightFixture[];
@@ -206,6 +208,18 @@ export type ChunkContents = {
      */
     skyRim?: number;
 };
+
+/**
+ * One side of a chunk to the eye: the world height its wall reaches, and the stretch of the edge that is seen through,
+ * in metres from its lower coordinate. A solid wall has none, and where no wall is sure to stand all of it is.
+ */
+export type ChunkWall = { top: number; gap?: Vec2 };
+
+/**
+ * The four sides of a chunk to the eye, and indoors its `roof`: the world height it stands at, and whether it is `pierced`,
+ * by a skylight or a dome that rises over it and is looked out of.
+ */
+export type ChunkWalls = Record<Side, ChunkWall> & { roof?: { height: number; pierced: boolean } };
 
 /**
  * A cabin or a hut in the open: the ground its walls stand round, between its floor and its roof. Inside, the wind

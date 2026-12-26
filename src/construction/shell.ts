@@ -10,6 +10,7 @@ import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
+import { hangEntranceSign } from './elements/entranceSigns';
 import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
@@ -566,7 +567,7 @@ export const buildShell = (context: ChunkContext): void => {
     const corners = planCorners(context);
     const head = wallHeadOf(context);
     for (const side of sides) {
-        if (context.cragged.has(side)) continue;
+        if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
         else buildEdgeWall(context, side);
     }
@@ -582,6 +583,9 @@ export const buildShell = (context: ChunkContext): void => {
             wall: edgeWallHeight(context, side),
         })),
     );
-    for (const side of sides) buildFacade(context, side, corners);
+    for (const side of sides) {
+        buildFacade(context, side, corners);
+        hangEntranceSign(context, side);
+    }
     if (hangsInTheSky(context.info)) raiseSkyGallery(mesh, context.info);
 };

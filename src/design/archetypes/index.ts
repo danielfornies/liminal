@@ -55,6 +55,7 @@ import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
+import { courtArchetypes } from './courts';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
@@ -110,6 +111,7 @@ import { megablockArchetypes } from './megablock';
 import { megablockHeights } from './megablockHeights';
 import { megablockLanes } from './megablockLanes';
 import { megablockPlaza } from './megablockPlaza';
+import { megablockSquares } from './megablockSquares';
 import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
 import { modelVillageArchetypes } from './modelVillage';
@@ -410,6 +412,8 @@ export const archetypes = dressed({
     ...parkingRampArchetypes,
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
+    ...courtArchetypes,
+    ...megablockSquares,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

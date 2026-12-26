@@ -314,6 +314,8 @@ export const sampleConfig = {
                 calls: { crow: 2, dog: 1, train: 1.5, bell: 0.5 },
                 callsPerMinute: 1,
             },
+            // The building goes on round it, behind its windows.
+            courtyard: { beds: { birds: 0.3 }, calls: { slam: 1, bell: 0.6, crow: 0.6 }, callsPerMinute: 0.5 },
             backyards: {
                 beds: { birds: 0.8, insects: 0.2 },
                 calls: { dog: 2, bell: 0.5, train: 1, crow: 0.6 },

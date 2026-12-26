@@ -300,7 +300,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     court to a gallery of shops;
   - **plazas** (`megablockPlaza.ts`) of two chunks by two, under one tower that hangs from 21 m to 62 m on four
     pylons, with a well up its middle. Walkways round the pylons join over the borders, and a hologram stands on
-    the steps in the middle. Each chunk builds a quarter (`plazaAt`);
+    the steps in the middle. Each chunk builds a quarter (`plazaAt`), and all four are of one kind (`blockOdds`). Two
+    kinds have no tower (`megablockSquares.ts`): a square sunk in steps to a black floor, every fifth step edged with
+    light, whose hollow runs on from quarter to quarter (`context.hollowThrough`), and bare wet paving under one great
+    ring of light;
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
@@ -824,6 +827,15 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     blobs, curved steel to walk between, stacks of boxes, standing stones, a totem, a hanging spiral, a thin
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
+
+- **Courtyards** (`courts.ts`, zone `courtyard`, of no family: they stand only in the middle of buildings, `design/precincts.ts`).
+  Four chunks make one court, each building a quarter turned to the middle (`courtOf` in `courtKit.ts`), and the
+  building's own windows look down on it from all sides (`elements/courtFacades.ts`). **One thing to a court, and nothing
+  else in it**. `courtOf` on an archetype names the buildings it may stand in:
+  - a school's playground under one hopscotch that winds in from the walls to a ball in the middle;
+  - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
+  - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
+    garth with one old tree.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
