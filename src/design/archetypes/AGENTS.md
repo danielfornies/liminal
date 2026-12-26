@@ -311,6 +311,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
     cooling units (`roofCrops` in `megablock.ts`);
+  - the court inside a block (`megablockCourt.ts`), come into under its flats: front doors and galleries on all four sides
+    in the megastructure's own homes (`dwellingKit.ts`), washing hung across, a square of rain overhead and not one sign;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
@@ -386,6 +388,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a red sign.
   - The stair lattice (`megastructureLattice.ts`) is all stairs to nowhere: flights that end on landings in the air, and
     over them others crossing from wall to wall with lit rails, every third with its steps on the underside.
+  - People live in it, in a quarter of its own (`megastructureStreets.ts`, `megastructureHomes.ts`): a cobbled street
+    under a roof forty metres up, with a way through under the flats to whatever is behind them; a square with one tree and one street
+    lamp; a car deck open to a drop, every car sheeted but the one with its headlamps on; a tower of flats with its front wall gone, one
+    of which can be walked into; and homes bolted up and down a pillar. Its climb is a **street of steps** with a
+    front door every few of them (`steppedStreet`), and its other descent a **well of front doors** (`frontDoorWell`).
+  - `dwellingKit.ts` holds what its homes share: fronts, windows, galleries (`addGalleries`), and a home that can be walked into
+    (`addOpenHome`). Every home of a wing wears one render and one colour of door (`homePaintOf`). One or two lamps are lit
+    in each room, and nothing lies about. The small warm light only tells against the dark, so a new room there keeps the rest unlit.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
     their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
@@ -946,6 +956,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
+| Megastructure, lived in | `megastructureStreets.ts`, `megastructureHomes.ts`, with `dwellingKit.ts` for what the homes share | a street under a roof, a square under a slab, a car deck over a drop, a street of steps, a flat with a wall gone, a well of front doors, homes on a pillar |
 | Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `spaFalls.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a ring of water falling from an eye in the ceiling round a dry stone (`waterCurtain`, `addFallRing`), a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
@@ -1405,7 +1416,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       a storey above. Where two doorways are raised, or one is further up, each falls back on the hall or the terraces;
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
-    - the megastructure's **stair canyon** and the spa's **balcony baths**;
+    - the megastructure's **stair canyon** and **street of steps** (`megastructureStreets.ts`, `layOnlyFlight`), and the spa's
+      **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
     - the **stair into the sky** above the clouds, and the **foot of the sky**, which alone climbs further than
@@ -1419,7 +1431,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
-    light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it;
+    light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it, and **well of
+    front doors** (`megastructureHomes.ts`), a home at every turn of its stair (`wellStairTurns`);
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **drop shaft**;
   - the caves' **sinkhole** and **great pillar** (`cavePillar.ts`), a pillar of flowstone left standing in the hole, the way
