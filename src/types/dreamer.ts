@@ -70,6 +70,10 @@ export type Dreamer = {
 export const paces = ['rushing', 'lingering'] as const;
 export type Pace = (typeof paces)[number];
 
+/** What the sea leaves at home: a `shell` by the bed, or `sand` on the mat for someone who fled. */
+export const seaKeepsakes = ['shell', 'sand'] as const;
+export type SeaKeepsake = (typeof seaKeepsakes)[number];
+
 /**
  * What the dream leaves in the house and the bedroom woken to (see `design/archetypes/house.ts`), and says on
  * the last card: the tones of what held the eye longest over the whole walk, the longest first; how most
@@ -77,6 +81,7 @@ export type Pace = (typeof paces)[number];
  * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`. `estranged` is
  * for someone who ran from the statue of the dreamer all the way (`isEstranged`): it stands outside the house,
  * come apart as they left it: `worn` from 0 to 1, and `split` and `gone` in steps (`DreamerState`), where it is at all.
+ * `sea` is what came home from the shores of the great wave with someone who saw it.
  */
 export type DreamEcho = {
     tones: Tone[];
@@ -88,4 +93,5 @@ export type DreamEcho = {
     worn?: number;
     split?: number;
     gone?: number;
+    sea?: SeaKeepsake;
 };

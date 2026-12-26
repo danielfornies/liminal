@@ -428,6 +428,8 @@ bands, stripes, papers, sprayed names, murals, windows and arrows, all but flat.
   stop short of it.
 - **Bands on the edge walls wait for the shell** (`ChunkContext.wallBands`), which sweeps them round the
   room's corners once it has planned them.
+- **A stain takes nothing** (`layStain`): it lies on the wall under whatever goes up later, runs into the corners, and thins
+  out by `covers` along its height and at its ends. It asks `isBare`, not `isFree`, so it goes on behind a lamp.
 - **Cut pieces from a sheet** (`sheetPiece` in `hangingParts.ts`), so that a dozen posters cost one draw.
 - **What reads the drawing must come out alike at every quality**: it is read in steps of 5 cm, so the flats a
   curve is cut into do not matter.

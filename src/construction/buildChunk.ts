@@ -10,6 +10,7 @@ import {
     Vector3,
 } from 'three';
 import { archetypes } from '../design/archetypes';
+import { leaveHighWater } from '../design/highWater';
 import { mingle } from '../design/minglings';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
@@ -375,6 +376,11 @@ const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbs
         } catch (error) {
             console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
         }
+    }
+    try {
+        leaveHighWater(context);
+    } catch (error) {
+        console.error(`High water failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     try {
         workWalls(context);

@@ -796,14 +796,20 @@ export class MeshBatcher {
      * A piece of ground laid over another, hiding as much of it at each corner as `covers` says, from 0 to 1. Its material
      * breaks the line between the two up into its own grain. Otherwise as {@link smoothQuad}.
      */
-    laidQuad(material: MaterialKey, corners: Quad, normals: Quad, covers: readonly number[]): void {
+    laidQuad(
+        material: MaterialKey,
+        corners: Quad,
+        normals: Quad,
+        covers: readonly number[],
+        cornerUvs?: [Vec2, Vec2, Vec2, Vec2],
+    ): void {
         const slot: BatchSlot = { material, laid: true };
         const bucket = this.bucketOf(slot);
         bucket.covers ??= [];
         const [a, b, c] = corners;
         const isTurned = isClockwiseAgainst(a, b, c, normals[0]);
         const [ca, cb, cc, cd] = isTurned ? [covers[0], covers[3], covers[2], covers[1]] : covers;
-        this.smoothQuad(slot, corners, normals);
+        this.smoothQuad(slot, corners, normals, cornerUvs);
         bucket.covers.push(ca, cb, cc, ca, cc, cd);
     }
 

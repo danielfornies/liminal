@@ -71,15 +71,33 @@ const drawChair = (
     context.withFrame(placement, () => context.addSeat([0, 0.46, 0.02], { span: 0 }));
 };
 
-/** An exam chair gone over backwards, its legs in the air before it, where someone got up too fast. */
-export const addFallenExamChair = (context: ChunkContext, placement: PropPlacement): void =>
+/** A pupil's chair gone over backwards, its legs in the air before it, turned a little by `yaw`. */
+const drawFallenChair = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    kind: 'moulded' | 'wooden',
+    shell: MaterialKey,
+    yaw: number,
+): void =>
     drawChairFrame(
         context,
-        { ...placement, elevation: 0.22, pose: { pitch: -Math.PI / 2, yaw: 0.35 } },
-        'moulded',
-        'paintBlue',
-        true,
+        { ...placement, elevation: 0.22, pose: { pitch: -Math.PI / 2, yaw } },
+        kind,
+        shell,
+        kind === 'moulded',
     );
+
+/** An exam chair on its back, where someone got up too fast. */
+export const addFallenExamChair = (context: ChunkContext, placement: PropPlacement): void =>
+    drawFallenChair(context, placement, 'moulded', 'paintBlue', 0.35);
+
+/** A plain wooden chair on its back in a room it is not from, where water put it down. */
+export const addStrandedChair = (context: ChunkContext, placement: PropPlacement, yaw: number): void => {
+    drawFallenChair(context, placement, 'wooden', 'deskOak', yaw);
+    context.withFrame(placement, () =>
+        context.addBoxCollider({ x0: -0.26, z0: -0.42, x1: 0.26, z1: 0.42 }, { top: 0.45 }),
+    );
+};
 
 /**
  * A single exam table set out exactly like every other: the same top, the same chair squared up to it unless `hasChair`

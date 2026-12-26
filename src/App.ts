@@ -1208,7 +1208,8 @@ export class App {
             overrides?.archetype ||
             overrides?.mood ||
             overrides?.turned ||
-            overrides?.overgrowth !== undefined
+            overrides?.overgrowth !== undefined ||
+            overrides?.highWater
         );
     }
 

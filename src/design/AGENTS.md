@@ -25,6 +25,7 @@ the save, physics, doors and unease.
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
+| `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -433,6 +434,14 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **For someone who fled, it comes a step early** at the bay before the last, and is all the way in as they reach the last.
   - The answer is settled with the bay's mood, as they first come near, and kept in the save (`waveAnswer`).
   - Nothing says any of this. `?zone=sea&wave=1` with `?dreamer=facing` or `?dreamer=fleeing` shows each.
+- **It has already been here** (`highWater.ts`). In the first rooms under a roof past the last shore, a line runs round the
+  walls at one height, with sand in the corners and now and then a chair on its back where the water put it down.
+  - **The answer sets the line.** For someone who faced the dream it is at the knee, dry, with moss and seedlings along it. For
+    someone who fled it is near the ceiling, and still wet. For anyone else it is overhead, crusted with salt.
+  - **Only someone who saw the wave finds it**, over `rooms` chunks of the walk from the first such room built
+    (`save.highWaterFrom`). The room's record keeps it (`highWater`), so no room already built gains one.
+  - The home, the open air and the deep places have none. A room with the line has no borders or stripes on its walls.
+  - `?highWater=low`, `over` or `wet` with a `?zone=` shows each.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.
@@ -1726,7 +1735,9 @@ saved as `save.echo` once the house is made, read by `archetypes/house.ts` and `
   **fresh flowers** stand on the kitchen table for someone who opened most.
 - **Shoes kicked off and a jacket dropped** greet someone who ran the dream's last stretch, and **an open book**
   on the coffee table someone who lingered.
-
+- **Something of the sea** has come home with whoever saw the great wave (`sea`): a shell on the bedside table, by the
+  clock, or sand on the front door's mat for someone the last shore answered as having fled. `?home=trusted` and
+  `?home=estranged` show them.
 - **The thing held in view longest lately** (`kept`, once held `echo.kept` seconds) waits in the real
   bedroom, ordinary: a small thing left behind on the bedside table without a lamp, an animal there as a
   porcelain figurine, a painting's subject in the frame over the bed (`keepFromTheDream`). Furniture and

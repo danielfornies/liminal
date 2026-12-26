@@ -3,7 +3,9 @@ import { turnedOffset } from '../../shared/geometry';
 import { toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
+import { facing, normalOf } from '../elements/ramps';
 import type { MeshBatcher } from '../MeshBatcher';
+import type { Quad } from '../quads';
 
 /**
  * More small things for the tops of a room: letters and telephones, teapots and flowers, shoes, toys,
@@ -391,6 +393,35 @@ const animalDetails = (mesh: MeshBatcher, material: MaterialKey, kind: AnimalKin
         for (const side of [-1, 1]) hump(mesh, material, [side * 0.022, 0.098, 0.04], [0.006, 0.016, 0.01]);
     if (kind === 'rabbit') mesh.sphere(material, [0, 0.05, -0.045], 0.012, 5);
     if (kind === 'fish') mesh.orientedBox(material, [0, 0.13, -0.01], [0.004, 0.035, 0.05], [0, 0, 0]);
+};
+
+/** Half a scallop's shell lying face down, its hinge at -z: a fan `high` in the middle, ridged from the hinge to its scalloped edge. */
+const drawScallop = (mesh: MeshBatcher, material: MaterialKey, high: number): void => {
+    const [ribs, across, long] = [9, 1.22, 0.066];
+    const out = [0.1, 0.4, 0.75, 1] as const;
+    const pointAt = (step: number, along: number): Vec3 => {
+        const turn = (step / (ribs * 2)) * 2 - 1;
+        const angle = turn * across;
+        const isRidge = step % 2 === 1;
+        const reach = long * along * (1 - 0.16 * turn ** 2) * (isRidge ? 1 : 1 - 0.05 * along);
+        const domed = high * Math.sin(Math.PI * (0.1 + 0.88 * along)) * Math.cos(turn * 1.3);
+        return [
+            Math.sin(angle) * reach,
+            0.0015 + domed + (isRidge ? 0.0024 * along : 0),
+            Math.cos(angle) * reach - 0.03,
+        ];
+    };
+    for (let step = 0; step < ribs * 2; step++)
+        for (let ring = 0; ring + 1 < out.length; ring++) {
+            const corners: Quad = [
+                pointAt(step, out[ring]),
+                pointAt(step + 1, out[ring]),
+                pointAt(step + 1, out[ring + 1]),
+                pointAt(step, out[ring + 1]),
+            ];
+            mesh.quad(material, corners, facing(normalOf(corners), [0, 1, 0]));
+        }
+    mesh.box(material, [-0.017, 0, -0.033], [0.017, 0.006, -0.021]);
 };
 
 const draws: Record<Curio, Draw> = {
@@ -918,13 +949,14 @@ const draws: Record<Curio, Draw> = {
     },
     seashell: (mesh, random) => {
         const shell = pick(random, ['plasticBeige', 'sandstone', 'marbleWhite', 'terracotta'] as const);
-        hump(mesh, shell, [0, 0.015, 0], [0.04, 0.016, 0.03], random.range(0, 3));
-        hump(mesh, shell, [0.03, 0.012, 0.01], [0.02, 0.012, 0.016], random.range(0, 3));
-        hump(mesh, shell, [-0.03, 0.012, 0.012], [0.016, 0.01, 0.013], 0.4);
-        hump(mesh, shell, [-0.044, 0.01, 0.016], [0.01, 0.007, 0.008], 0.4);
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw: random.range(-0.5, 0.5) } }, () =>
+            drawScallop(mesh, shell, random.range(0.012, 0.017)),
+        );
+        // A small one of the same kind beside it.
         if (random.chance(0.5))
-            for (let rib = -1; rib <= 1; rib++)
-                mesh.tube(shell, [rib * 0.012, 0.02, -0.03], [rib * 0.02, 0.014, 0.03], 0.003, 3);
+            mesh.withFrame({ position: [0.066, 0.022], turns: 0, pose: { yaw: 1.9, scale: 0.42 } }, () =>
+                drawScallop(mesh, shell, 0.014),
+            );
     },
     figurine: (mesh, random) => {
         const skin = pick(random, ['porcelain', 'plasticWhite', 'celadon', 'gold', 'ebony', 'marbleWhite'] as const);
