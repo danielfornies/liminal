@@ -1121,6 +1121,9 @@ move. One that is whole wakes as a wolf does, behind someone who has seen it and
   rid of.
 - **Its motor catches** every so often (`catches`), and it is thrown forward for a second or so, roaring, faster than a walk. That
   reaches someone who lingers near it, not someone who walks on.
+- **It is no good on stairs**, up or down (`stumbles`). It goes there at less than half its pace, its motor never throws it
+  forward, and thrown at the foot of one it trips over it. Every few seconds it misses its footing and goes down on its
+  knees, so stairs are the way to get rid of it.
 - **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
   keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the

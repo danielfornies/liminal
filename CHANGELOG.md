@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, mind the step
+
+- The machines in the works have never been shown how stairs are done. They take them slowly, miss one, go down on their knees and think about it. You have a railing. Use it.
+- The mud in the Swamps of Sadness no longer sparkles. It was not that sort of mud.
+
 ## 26 December 2026, please wait for the green light
 
 - The iron rooms on the sea bed now tell you what they are doing. There is a lamp that turns, a buzzer, and a column of lights that counts the water down. When only the green one is left, you may breathe out.
