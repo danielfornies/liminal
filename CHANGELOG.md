@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, high water
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- In the first rooms after the last beach there is now a line round the walls, at the same height in every room. We do not know how long it has been there. The wave is still out at sea.
+- There may be sand in the corners, and a chair on its back. How high the line is depends on you.
+- The ship has fewer lights on each time you see it. We counted. What becomes of it at the last beach also depends on you.
+- You may find that you have brought something home. Check the bedside table, or the mat.
+- The breakers sometimes jumped backwards on their way in, and then carried on as if nobody had seen. They now come in once each.
+- The seashells left about in rooms look like seashells.
+
 ## 26 December 2026, ash
 
 This applies to every dream, including the one you are in.
