@@ -493,9 +493,11 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
   - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
     that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
-  - **Its two ends are as deep as each other**, to within `lockConfig.level`, and the room it lets out into is under the ground
-    with little but roofs round it (`isAsDeep`, `isRoofedRound`). Whoever drains the sea off themselves is still deep down, and
-    climbs out from there. **Every lock leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
+  - **Its two ends are about as deep as each other**, and it lets out indoors (`isAsDeep`, `isRoofedRound`). Whoever drains the
+    sea off themselves is still deep down, and climbs out from there. `lockConfig.fits` holds what it asks: first a room within
+    two storeys of the bed, under the ground, with little but roofs round it; and where there is none, one within three storeys,
+    never above the ground, with more roofs round it than not. No room next door is ever open to the sky.
+  - **Every lock leads somewhere**: where neither kind of room is left, another stretch of the bed is laid instead.
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
