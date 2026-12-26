@@ -20,6 +20,8 @@ import { roomSlotsAcross, type SharedUniforms, vectorsOf } from '../materials/sh
 import { colliderBounds } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import type { LoadedChunk } from '../world/ChunkStreamer';
+
+import type { Haze } from './HazeGrid';
 import { RoomCapture, roomBoxFrom } from './RoomCapture';
 
 /**
@@ -121,6 +123,7 @@ export class RoomSheens {
     constructor(
         private readonly renderer: WebGPURenderer,
         shared: SharedUniforms,
+        haze: Haze,
         private readonly texels: number,
         layers: readonly number[],
         private readonly world: RoomSheenWorld,
@@ -128,7 +131,7 @@ export class RoomSheens {
         this.probes = vectorsOf(shared.u_roomProbes);
         this.boxesMin = vectorsOf(shared.u_roomBoxesMin);
         this.boxesMax = vectorsOf(shared.u_roomBoxesMax);
-        this.capture = new RoomCapture(renderer, shared, texels, layers);
+        this.capture = new RoomCapture(renderer, shared, haze, texels, layers);
         this.atlas = new RenderTarget(texels * 2 * roomSlotsAcross, texels * roomSlotsAcross, {
             type: HalfFloatType,
             minFilter: LinearFilter,

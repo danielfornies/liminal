@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the fog in the mirror
+
+This applies to every dream, including the one you are in.
+
+- Mirrors and polished floors now share one fog too, as the rest of the room already does. It is the same fog. Everything runs a little faster again.
+
 ## 26 December 2026, the same fog
 
 This applies to every dream, including the one you are in.

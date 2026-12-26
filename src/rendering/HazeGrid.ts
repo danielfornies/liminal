@@ -41,18 +41,21 @@ export const hazeGridLimits = async (powerPreference: GPUPowerPreference): Promi
     return most >= texturesRead ? { maxSampledTexturesPerShaderStage: texturesRead } : {};
 };
 
-/** Whether `renderer` can hold the grid: see {@link hazeGridLimits}. */
-export const holdsHazeGrid = ({ backend }: WebGPURenderer): boolean =>
+/** Whether a renderer can hold the grid: see {@link hazeGridLimits}. */
+const holdsHazeGrid = ({ backend }: WebGPURenderer): boolean =>
     'device' in backend &&
     backend.device instanceof GPUDevice &&
     backend.device.limits.maxSampledTexturesPerShaderStage >= texturesRead;
 
+/** Whatever draws the scene draws it through this, so that the haze is there for its `camera`. */
+export type Haze = { during(camera: PerspectiveCamera, draw: () => void): void };
+
 /**
- * The haze of the player's view, marched once a frame for all that is drawn in it, rather than again at every pixel of
+ * The haze of a view, marched once for all that is drawn in it, rather than again at every pixel of
  * every surface: a coarse picture of the view, `deep` layers one behind the other, each holding the light the haze adds
  * between the eye and there, and in alpha what it lets through. Haze is soft, so a coarse picture shows all there is of it.
  */
-export class HazeGrid {
+class HazeGrid implements Haze {
     private readonly texture: Storage3DTexture;
     private readonly eye = uniform(new Matrix4());
     /** How far across and up the view reaches from its middle, a metre from the eye. */
@@ -61,7 +64,7 @@ export class HazeGrid {
 
     constructor(
         private readonly renderer: WebGPURenderer,
-        private readonly shared: SharedUniforms,
+        shared: SharedUniforms,
     ) {
         const { across, down, deep, far } = hazeGridConfig;
         this.texture = new Storage3DTexture(across, down, deep);
@@ -87,15 +90,16 @@ export class HazeGrid {
         shared.u_hazeGrid = texture3D(this.texture);
     }
 
-    /** Marches the haze of `camera`'s view, which `draw` then draws. No other view may read it. */
     during(camera: PerspectiveCamera, draw: () => void): void {
         camera.updateMatrixWorld();
         this.eye.value.copy(camera.matrixWorld);
         const [across, , , , , up] = camera.projectionMatrix.elements;
         this.reach.value.set(1 / across, 1 / up);
         this.renderer.compute(this.kernel);
-        this.shared.u_hazeGathered.value = 1;
         draw();
-        this.shared.u_hazeGathered.value = 0;
     }
 }
+
+/** The haze for the surfaces that read `shared`, to be made before any of them is compiled. */
+export const hazeOf = (renderer: WebGPURenderer, shared: SharedUniforms): Haze =>
+    holdsHazeGrid(renderer) ? new HazeGrid(renderer, shared) : { during: (_, draw) => draw() };
