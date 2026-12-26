@@ -427,6 +427,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
     over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
     first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
+- **The ship before it has a story** (`rendering/sea/FarShip.ts`). As the wave comes on, the ship stands further out towards it
+  and its lights go out one by one, until only the lamp on its foremast burns. Off a last bay that answers, it has turned for
+  home with every light lit for someone who faced the dream, and is gone for someone who fled (`ships` in `waveAnswer.ts`).
+  All of it changes only while nobody sees the ship.
 - **The last bay answers the walk** (`waveAnswer.ts`). For someone who faced what the dream put before them, the wave is slow
   and nearly silent, and full of sunlight. For someone who fled, it is black, a third taller and leans out over the beach.
   - **What counts** (`walkedAs`): each door that knocked, opened or left knocking, each time they were kind to the statue or ran

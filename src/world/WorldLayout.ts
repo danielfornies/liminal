@@ -1714,19 +1714,20 @@ export class WorldLayout {
 
     /**
      * The great wave off the bay a chunk is nearest: how near it may come (`waveSpan`), all the way in a preview of the sea,
-     * what it is like, which is settled from now on, and what is impossible about it.
+     * what it is like, which is settled from now on, what is impossible about it, and where the ship before it is bound.
      */
     waveBy(chunk: ChunkCoordinates): WaveAshore {
         const { coast, journey } = this;
         this.settleBayMood(chunk);
         const answer = this.waveAnswerBy(chunk);
         const manner = answer ? waveAnswerConfig.manners[answer] : waveMannerOf[this.bayMoodBy(chunk)];
-        if (!coast || !journey?.bays) return { span: [0, 1], manner };
+        const ship = answer ? waveAnswerConfig.ships[answer] : 'out';
+        if (!coast || !journey?.bays) return { span: [0, 1], manner, ship };
 
         const bay = coast.bayOf(chunk);
         const isLast = bay === journey.bays.bays.length - 1;
         const span = waveSpan(journey.bays, bay, (isLast ? answer : this.walkedAs()) === 'fled');
-        return { span, manner, wonder: waveWonder(this.seed, journey.bays, bay) };
+        return { span, manner, ship, wonder: waveWonder(this.seed, journey.bays, bay) };
     }
 
     /** Whether the walk comes by the sea anywhere. */

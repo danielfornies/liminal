@@ -232,7 +232,9 @@ describe('the coast', () => {
 
         const kept = parseSave(JSON.parse(JSON.stringify(layout.save)));
         const again = new WorldLayout(7, { ...kept, dreamer: freshDreamer() });
-        for (const chunk of answering) expect(again.waveBy(chunk).manner).toBe(manner);
+        const ship = walked === 'facing' ? 'home' : 'gone';
+        for (const chunk of answering) expect(again.waveBy(chunk)).toMatchObject({ manner, ship });
+        for (const chunk of shore) if (!answering.includes(chunk)) expect(layout.waveBy(chunk).ship).toBe('out');
     });
 
     test('no sea lies beside the ways over the clouds, but where a walk already holds it', () => {
