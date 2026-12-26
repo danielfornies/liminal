@@ -20,7 +20,7 @@ import { turnsToward } from './recipes';
 const garden = { stripe: 16 / 6, shift: 3.6, ring: 7.6, arrows: 16, sky: 60 } as const;
 
 /** The lawn mown in stripes from one side of the court to the other. */
-const mowLawn = ({ mesh, size }: ChunkContext, isAlongX: boolean): void => {
+export const mowLawn = ({ mesh, size }: ChunkContext, isAlongX: boolean): void => {
     for (let index = 1; index * garden.stripe < size; index += 2) {
         const [from, to] = [index * garden.stripe, (index + 1) * garden.stripe];
         const stripe = isAlongX ? { x0: 0, z0: from, x1: size, z1: to } : { x0: from, z0: 0, x1: to, z1: size };
