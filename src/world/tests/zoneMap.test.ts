@@ -48,6 +48,9 @@ describe('proceduralZone', () => {
     });
 });
 
+/** Whether two chunks are of one place to whoever walks them: of one theme, or a building and what it stands in. */
+const belongs = (a: ZoneId, b: ZoneId): boolean => a === b || waysBetween(a, b, latestJourney) !== undefined;
+
 describe('theme areas', () => {
     test('a theme lasts: on average a zone runs for more than six chunks in a line', () => {
         let edges = 0;
@@ -57,8 +60,8 @@ describe('theme areas', () => {
             for (let x = -40; x < 40; x++) {
                 for (let z = -40; z < 40; z++) {
                     edges += 2;
-                    if (zone(x, z) !== zone(x + 1, z)) changes++;
-                    if (zone(x, z) !== zone(x, z + 1)) changes++;
+                    if (!belongs(zone(x, z), zone(x + 1, z))) changes++;
+                    if (!belongs(zone(x, z), zone(x, z + 1))) changes++;
                 }
             }
         }
@@ -73,10 +76,7 @@ describe('theme areas', () => {
             for (let x = -30; x < 30; x++) {
                 for (let z = -30; z < 30; z++) {
                     const around = [zone(x + 1, z), zone(x - 1, z), zone(x, z + 1), zone(x, z - 1)];
-                    // A building of one room among the streets it belongs to is not alone.
-                    const belongs = (other: ZoneId) =>
-                        other === zone(x, z) || waysBetween(zone(x, z), other, latestJourney) !== undefined;
-                    if (!around.some(belongs)) lonely++;
+                    if (!around.some((other) => belongs(zone(x, z), other))) lonely++;
                 }
             }
         }
