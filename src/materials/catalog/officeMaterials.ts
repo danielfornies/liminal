@@ -11,11 +11,15 @@ import {
     whiteboardTexture,
 } from '../textures/officeTextures';
 import { ceilingTileTexture } from '../textures/panelTextures';
+import { loosePagesTexture, strewnPagesTexture } from '../textures/paperDriftTextures';
 import { carpetTexture, fabricTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
 import { panellingTexture, parquetTexture, woodTexture } from '../textures/woodTextures';
 import { hex, laidAt, plain } from './helpers';
 
 const textures = {
+    loosePages: recipe(() => loosePagesTexture(7020)),
+    heapedPages: recipe(() => strewnPagesTexture(7021, { ground: '#8f8b80', count: 230 })),
+    strewnPaving: recipe(() => strewnPagesTexture(7022, { ground: '#77746c', count: 14 })),
     carpet: recipe(() => carpetTexture({ seed: 24, color: hex('#7b7a62') })),
     wallpaper: recipe(() => wallpaperTexture({ seed: 25, color: hex('#cbbd84') })),
     ceilingTiles: recipe(() => ceilingTileTexture(26)),
@@ -48,6 +52,30 @@ const textures = {
 /** Carpet, wallpaper and suspended ceilings of the endless offices, and the other ways a floor of them is done out. */
 export const officeMaterials = {
     carpet: { kind: 'standard', textures: textures.carpet, repeatMeters: [1.5, 1.5] },
+    /** A single sheet of office paper, of the four kinds there are, seen from both sides. */
+    loosePaper: {
+        kind: 'standard',
+        textures: textures.loosePages,
+        roughness: 0.9,
+        thin: true,
+        litFromAbove: true,
+        castShadow: false,
+    },
+    /** Sheets heaped so deep that nothing shows between them. */
+    heapedPaper: {
+        kind: 'standard',
+        textures: textures.heapedPages,
+        repeatMeters: [2.1, 2.1],
+        roughness: 0.9,
+        castShadow: false,
+    },
+    /** Paving with a sheet lying here and there on it, that rustles underfoot. */
+    strewnPaving: {
+        kind: 'standard',
+        textures: textures.strewnPaving,
+        repeatMeters: [2.1, 2.1],
+        footstep: 'snow',
+    },
     wallpaper: {
         kind: 'standard',
         textures: textures.wallpaper,

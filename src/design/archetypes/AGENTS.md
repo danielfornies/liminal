@@ -902,6 +902,10 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - in the sewers, a storm channel 3 m deep with walkable sides, a skin of water on its bed with the sky in it, and a flood
     line on its walls, over the doors and over anyone's head. The walk and aprons round the top stay level, so every door is
     met on the flat (`courtGrounds.ts`).
+  - on the school's playing field, the exam (`courtDrifts.ts`): file on file of the same desk and paper on the mown grass,
+    lines unbroken across the four rooms, a walk left all round them, and one chair gone over. Laid from edition 21;
+  - in the offices too, every sheet of paper come down and drifted to the sills, a mound walked on as it is seen, parted
+    before each door and stair, and one lit window open over it (`courtFacades.ts`). Laid from edition 21.
   Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and

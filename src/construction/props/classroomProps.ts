@@ -17,7 +17,7 @@ const pennantColours = [
 ] as const satisfies MaterialKey[];
 
 /** The make of a pupil's desk and chair, by the age of the school that bought it. */
-export type DeskKind = 'iron' | 'paired' | 'single' | 'seminar';
+export type DeskKind = 'iron' | 'paired' | 'single' | 'seminar' | 'exam';
 
 /**
  * A pupil's chair facing +z in `placement`: a moulded plastic seat and back on four steel legs, or a plain wooden one.
@@ -28,6 +28,7 @@ const drawChairFrame = (
     placement: PropPlacement,
     kind: 'moulded' | 'wooden',
     shell: MaterialKey,
+    isPlain = false,
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -38,6 +39,8 @@ const drawChairFrame = (
             mesh.tube(frame, [dx, 0, 0.17], [dx, 0.43, 0.17], 0.012, 4);
             mesh.tube(frame, [dx, 0, -0.17], [dx, 0.62, -0.2], 0.012, 4);
         }
+        if (isPlain) return;
+
         context.withDetail(
             'pupil chair',
             () => {
@@ -66,6 +69,47 @@ const drawChair = (
     const placement: PropPlacement = { position: [x, z], turns: 0, pose: { yaw } };
     drawChairFrame(context, placement, kind, shell);
     context.withFrame(placement, () => context.addSeat([0, 0.46, 0.02], { span: 0 }));
+};
+
+/** An exam chair gone over backwards, its legs in the air before it, where someone got up too fast. */
+export const addFallenExamChair = (context: ChunkContext, placement: PropPlacement): void =>
+    drawChairFrame(
+        context,
+        { ...placement, elevation: 0.22, pose: { pitch: -Math.PI / 2, yaw: 0.35 } },
+        'moulded',
+        'paintBlue',
+        true,
+    );
+
+/**
+ * A single exam table set out exactly like every other: the same top, the same chair squared up to it unless `hasChair`
+ * is off, and one paper lying straight on it.
+ */
+const drawExamDesk = (context: ChunkContext, hasChair: boolean): void => {
+    const { mesh } = context;
+    const [half, deep] = [0.31, 0.25];
+    mesh.box('birch', [-half, 0.72, -deep], [half, 0.755, deep]);
+    for (const x of [-half + 0.05, half - 0.05]) {
+        for (const z of [-deep + 0.05, deep - 0.05]) mesh.tube('metalPaint', [x, 0, z], [x, 0.72, z], 0.016, 4);
+        mesh.tube('metalPaint', [x, 0.12, -deep + 0.05], [x, 0.12, deep - 0.05], 0.011, 4);
+    }
+    mesh.level('plasticWhite', { x0: -0.105, z0: -0.14, x1: 0.105, z1: 0.157 }, 0.757);
+    context.withDetail(
+        'exam paper',
+        () => {
+            mesh.level('darkPaint', { x0: -0.06, z0: 0.11, x1: 0.06, z1: 0.125 }, 0.758);
+            for (let line = 0; line < 4; line++)
+                mesh.level(
+                    'metalDark',
+                    { x0: -0.08, z0: 0.06 - line * 0.05, x1: 0.08, z1: 0.064 - line * 0.05 },
+                    0.758,
+                );
+        },
+        true,
+    );
+    if (hasChair) drawChairFrame(context, { position: [0, -0.4], turns: 0 }, 'moulded', 'paintBlue', true);
+    context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep }, { top: 0.76 });
+    if (hasChair) context.addSeat([0, 0.46, -0.38], { span: 0 });
 };
 
 /**
@@ -129,10 +173,14 @@ const drawPupilDeskFittings = (
  * A pupils' desk facing +z, the board and the teacher's way, with its pupils sitting behind it at -z. Of
  * `kind`: cast-iron double desks with a sloped lid, an inkwell and a bench seat bolted on; a table for two
  * on steel legs with moulded chairs, some pulled out; a single exam table and chair; or a seminar table for
- * `seats` people on a side, with wooden chairs.
+ * `seats` people on a side, with wooden chairs; or an `exam` table set out to a rule, with no chair where `seats` is 0.
  */
 export const addPupilDesk = (context: ChunkContext, placement: PropPlacement, kind: DeskKind, seats = 2): void =>
     context.withFrame(placement, () => {
+        if (kind === 'exam') {
+            drawExamDesk(context, seats > 0);
+            return;
+        }
         const { mesh, random } = context;
         const width = kind === 'single' ? 0.62 : kind === 'seminar' ? seats * 0.62 : 1.2;
         const half = width / 2;
