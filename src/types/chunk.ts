@@ -19,6 +19,7 @@ import type {
     Seat,
     Side,
     Spawn,
+    Swell,
     ZoneId,
 } from './world';
 import type { ZoneDefinition } from './zones';
@@ -152,6 +153,8 @@ export type ChunkInfo = {
     skySlides?: readonly SkySlide[];
     /** How far under the ground the floor lies, at the foot of the sky before a deep place: at the bottom of a crater. */
     crater?: number;
+    /** The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), in the chunk's own coordinates. */
+    swell?: Swell;
     /** Land lies over the room in place of a roof: a deep place, seen from the ways over the clouds. */
     landOver?: true;
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */

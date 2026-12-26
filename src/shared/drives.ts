@@ -1,4 +1,4 @@
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 import type { Drive, DriveKind } from '../types/machinery';
 import { times } from './vectors';
 
@@ -63,6 +63,12 @@ export const encodedDrive = (drive: Drive, yaw: number): number[] => {
 };
 
 const swingsRound: ReadonlySet<DriveKind> = new Set<DriveKind>(['turn', 'rock', 'rod', 'arm']);
+
+/** Moves the pivot a driven corner turns about up by what `liftAt` says of where it stands. */
+export const liftDrive = (drives: number[], corner: number, liftAt: (pivot: Vec2) => number): void => {
+    const at = corner * driveStride;
+    if (swingsRound.has(driveKinds[Math.floor(drives[at + 3])])) drives[at + 1] += liftAt([drives[at], drives[at + 2]]);
+};
 
 /** The radius round `center` that holds driven corners wherever their machine takes them. */
 export const drivenRadius = (positions: Float32Array, drives: Float32Array, center: Vec3): number => {

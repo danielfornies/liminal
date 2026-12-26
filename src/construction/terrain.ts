@@ -10,8 +10,10 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
+import { swellAt } from '../shared/swell';
 import type { CoastGround, CornerAmplitudes, GroundInfo, Soils, StandingWater } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
+import type { Swell } from '../types/world';
 
 /** Ground kept level with the floor plane, but for what already stood beside `rect` when it was levelled. */
 export type FlatArea = {
@@ -35,6 +37,8 @@ export type TerrainShape = {
     origin: Vec2;
     /** World height of the chunk's floor plane: local heights are measured from it. */
     elevation: number;
+    /** What lifts a level floor from place to place (`ChunkInfo.swell`), for whoever walks on it. */
+    swell?: Swell;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
     flatAreas: readonly FlatArea[];
     /** Knolls, hollows and banks of the chunk's own on top of the land (see {@link Relief}); none when left out. */
@@ -353,8 +357,10 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
 };
 
 /** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
-export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number =>
-    groundHeight(shape, [x - shape.origin[0], z - shape.origin[1]]) + shape.elevation;
+export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number => {
+    const point: Vec2 = [x - shape.origin[0], z - shape.origin[1]];
+    return groundHeight(shape, point) + shape.elevation + swellAt(shape.swell, point);
+};
 
 /** Cells of a chunk's {@link StandingWater} along each side: as many as its ground is drawn in. */
 const standingCells = 32;

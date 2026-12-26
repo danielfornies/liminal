@@ -109,6 +109,7 @@ import { distanceBetween } from './shared/geometry';
 import { clamp, dampFactor, lerp, smoothstep } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import { expandRect, rectContains } from './shared/rect';
+import { swellAt } from './shared/swell';
 import type { Beast } from './types/chunk';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
@@ -3064,8 +3065,12 @@ export class App {
     private wayOnFrom(coordinates: ChunkCoordinates): WayOn | undefined {
         if (!this.streamer.chunk(coordinates)) return undefined;
 
-        const { onward, edges, elevation } = this.layout.commitInfo(coordinates);
-        return onward && { side: onward, shape: edges[onward].shape, height: elevation + edges[onward].level };
+        const { onward, edges, elevation, swell } = this.layout.commitInfo(coordinates);
+        if (!onward) return undefined;
+
+        const { shape, level } = edges[onward];
+        const opening = middleOfOpening({ x: 0, z: 0 }, onward, shape);
+        return { side: onward, shape, height: elevation + level + (opening ? swellAt(swell, opening) : 0) };
     }
 
     /**

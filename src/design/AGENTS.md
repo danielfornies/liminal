@@ -14,6 +14,7 @@ the save, physics, doors and unease.
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
 | `skyLanes.ts` | Where the two lanes over the clouds run, cross from room to room and join, and how high they lie |
+| `skySwells.ts` | The long gentle slopes the ways over the clouds climb and fall by |
 | `skySlides.ts` | Where the one straight slide out of the sky sets off, how steeply it falls and what it keeps clear of |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
@@ -294,7 +295,20 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     room it crosses builds its own stretch. The save keeps it (`slides`) before any of those rooms is decided. Where none
     fits, about one time in twenty, the tower's stair is the way down.
   - **A walk that begins over the clouds climbs first** (`climbs` in `skyLanes.ts`). The home hangs level with the first
-    room, so its lanes rise from there to their height, or the way down would be a few metres.
+    room, so its lanes rise from there to their height, or the way down would be a few metres. From edition 27 on one
+    tower outside the door climbs there instead.
+- **Long slopes over the clouds, and no way that ends in the air.** From edition 27 on (`skySwells`):
+  - **Both lanes keep one level the whole stretch**, instead of stepping together. A step at a bend could come to more than any
+    room climbs, and left a lane walled off in the air.
+  - **The ways climb and fall a few metres every fifty or so** (`skySwells.ts`): two long waves along the walk, square across
+    it, so no way tilts to one side. They come to nothing at the foot of the sky and by the hallways of home. How a room is
+    lifted by them is in `construction/AGENTS.md` § Rooms on a long slope.
+  - **They are joined often**: a bridge every five rooms, and one near each end (`skyLaneConfig.bridges`).
+  - **A stretch of a lane that would stop in the air is left out** (`world/skyWalk.ts`), back to where two ways meet, and each
+    foot of the sky climbs to the lane that leads furthest.
+  - **A walk that begins over the clouds climbs to them in one go.** The home hangs among the clouds with no land in reach, and
+    outside its door one tower rises out of them to the ways (`skyThresholds`), its wall going down through the clouds.
+  - What the sky needs of a room comes before a room asked for by a custom dream, or a foot could be laid as a bridge.
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach

@@ -88,7 +88,7 @@ export const heavenZones = {
         materials: { floor: 'skyPaving', ceiling: 'plaster', wallLower: 'hellBasalt', wallUpper: 'hellBasalt' },
         edges: { open: 0.5, wall: 0.5 },
         footsteps: 'tile',
-        soundscape: { beds: { wind: 0.75, drone: 0.55, fire: 0.08 }, reverb: 0.03, eventsPerMinute: 0.5 },
+        soundscape: { beds: { wind: 0.75, drone: 0.55 }, reverb: 0.03, eventsPerMinute: 0.5 },
         atmosphere: {
             fog: { color: '#1e0507', densityPerMeter: 0.0024 },
             sky: { zenithColor: '#050102', stars: 0.4, clouds: 0.08 },
