@@ -29,6 +29,7 @@ const outsides: Partial<Record<ZoneId, Outside>> = {
     arcade: { facing: 'outerBrick' },
     club: { facing: 'outerBrick' },
     service: { facing: 'outerBrick' },
+    cathedral: { facing: 'outerStone' },
 };
 
 /** What the building of `info` is on its outside, unless the land lies over it. */

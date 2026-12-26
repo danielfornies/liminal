@@ -1,4 +1,5 @@
 import { isLand } from '../design/elevation';
+import { finishedZone } from '../design/finishes';
 import { frontOn } from '../design/fronts';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
@@ -451,6 +452,18 @@ const zoneFinish = (context: ChunkContext): WallFinish => ({
     wainscotHeight: context.info.zone.wainscotHeight,
 });
 
+/** What the building past `side` is built of, where the wall there is its own (`Front.ownStone`). */
+export const ownStoneOn = ({ info }: Pick<EdgeOwner, 'info'>, side: Side): MaterialKey | undefined => {
+    const { zone, finish } = info.edges[side].neighbor;
+    return frontOn(info.record.zone, zone)?.ownStone && finishedZone(zones[zone], finish).materials.wallUpper;
+};
+
+/** What the edge wall on `side` is finished with. */
+const edgeFinish = (context: ChunkContext, side: Side): WallFinish => {
+    const stone = ownStoneOn(context, side);
+    return stone ? { lower: stone, upper: stone, wainscotHeight: 0 } : zoneFinish(context);
+};
+
 /** A free-standing wall inside the chunk, finished like the zone's walls unless told otherwise. */
 export const buildInteriorWall = (
     context: ChunkContext,
@@ -743,7 +756,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
             : [],
         height: edgeWallHeight(context, side),
         bottom: foot,
-        finish: zoneFinish(context),
+        finish: edgeFinish(context, side),
         ...(jambRadius > 0 ? { jambs: { radius: jambRadius, faces: [edgeRoomFace[side]] } } : {}),
     });
     buildWallBelowFloor(context, side, foot);
