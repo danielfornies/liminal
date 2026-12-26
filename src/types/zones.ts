@@ -173,13 +173,15 @@ export const facadeStyles = [
     'temple',
     'store',
     'office',
+    'seawall',
 ] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
  * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, a
  * city's blocks of flats over shops, the plain backs of the same blocks, the arcaded slabs of a megacity,
  * the panel blocks of an estate, a mountain of plant with chimneys going up out of it, the backs of the
- * houses a back garden belongs to, or the plaster wall of a Japanese garden under its own small roof.
+ * houses a back garden belongs to, the plaster wall of a Japanese garden under its own
+ * small roof, or a wall of concrete against the sea, cut into blades.
  */
 export type FacadeStyle = (typeof facadeStyles)[number];
 

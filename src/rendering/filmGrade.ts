@@ -16,7 +16,6 @@ import {
     screenSize,
     sin,
     smoothstep,
-    sqrt,
     uniform,
     uv,
     vec2,
@@ -24,7 +23,6 @@ import {
     vec4,
 } from 'three/tsl';
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
-import { namedLoop } from '../materials/nodes/namedLoop';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
 import type { openWaterIn } from './sea/openWater';
 
@@ -116,13 +114,17 @@ const softFocus = (
 ): Node<'vec3'> => {
     const pixel = vec2(1).div(screenSize);
     const reach = radiusSquared.mul(14).add(2).mul(texel);
-    const spin = hash(floor(screenCoordinate.xy.div(texel))).mul(6.2832);
+    const spin = hash(floor(screenCoordinate.xy.div(texel)))
+        .mul(6.2832)
+        .toVar();
+    const turn = vec2(cos(spin), sin(spin)).mul(reach).toVar();
     const blur = vec3(0).toVar();
-    namedLoop('tap', { start: 0, end: 8 }, (i) => {
-        const angle = spin.add(float(i).mul(2.3999));
-        const distance = reach.mul(sqrt(float(i).add(0.5).div(8)));
-        blur.addAssign(sample(at.add(vec2(cos(angle), sin(angle)).mul(distance).mul(pixel))).rgb);
-    });
+    for (let tap = 0; tap < 8; tap++) {
+        const distance = Math.sqrt((tap + 0.5) / 8);
+        const [x, y] = [Math.cos(tap * 2.3999) * distance, Math.sin(tap * 2.3999) * distance];
+        const way = vec2(turn.x.mul(x).sub(turn.y.mul(y)), turn.y.mul(x).add(turn.x.mul(y)));
+        blur.addAssign(sample(at.add(way.mul(pixel))).rgb);
+    }
     return blur.div(8);
 };
 

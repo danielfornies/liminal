@@ -169,22 +169,31 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a wall that is the land itself**, of rock, of mud or a hedge, has a crest that rises and falls (`landCrest.ts`) and a
   face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
-- **where edges close on rock** (`form.crags`) their ridges stand before it;
+- **where edges close on rock** (`form.crags`) their ridges stand before it, leaning back at the shoulder, where snow lies in
+  the north, and running down to the ground on either side of a way through;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
+- **the wall against the sea** breaks off at one height and another, and ends in spikes (`elements/seawall.ts`);
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`).
 
 Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`), and a
-Japanese garden's wall is plastered as high up as the real one. **Its trees stand over that wall**
-(`elements/farTrees.ts`): maples, cherries, willows and bamboo, as many of each as its recipe plants. A new garden
-needs its line in `planted` there.
+Japanese garden's wall is plastered as high up as the real one.
+
+**Woods go on to the horizon** (`elements/farTrees.ts`): spruces, birches, dead trees, the wrung trunks of the swamps, the
+old yews of the graveyards, the maples and bamboo of the gardens, one simple shape for each kind. How many of each stand in a room is counted from what its
+recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
+its line in `planted`, and a new garden always does, in `gardens`.
 
 A stand-in has no room, no lamps and no other props: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
+
+**The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
+(`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. What stands over the eye keeps its outline. In
+sight of the sea nothing is lost so, since there the land beyond is drawn with the water (`oceanMaterial.ts`).
 
 The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
@@ -413,6 +422,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `seawall` (the shore under a menacing sky): the great wall against the sea (`seawall.ts`). Blades of its own concrete grow
+  out of it, starting over anyone's reach, some ending in a spike over the crest, with black slits between them. One function
+  draws it built and from afar, as `rooftops.ts` does its broken crest.
 - `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
   slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
