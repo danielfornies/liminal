@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, under everything else
+
+This applies to every dream, including the one you are in.
+
+- It was not only the roots. The snow had also been taking branches, beams, posts and ropes for roofs, and left bare patches under them, most of all at the burnt house. A roof now has to be about as wide as a door before the snow believes in it. The house is still burnt.
+
 ## 26 December 2026, the signs are broken
 
 This applies to the first thing you see, the title card and the last card.
