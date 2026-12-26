@@ -192,9 +192,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
   the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
   towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
-- **Desert** (`desert.ts`): bare dunes, and what the sand has half swallowed. Over the open dunes goes nothing but, now and
-  then, the lamps of a lost road, one to a chunk along a line of the world (`design/worldLines.ts`). Its buildings are in
-  `construction/elements/desertBuildings.ts`:
+- **Desert** (`desert.ts`): **great bare dunes, and one thing at a time a long way from the next.** About 97 chunks in a
+  hundred are `dunes`, with nothing on them. The lie of it is worked out over the whole world in `design/desertland.ts`:
+  - The dunes stand up to 8.5 m high, one behind another across the wind, with a long side, a sharp crest and a slip face.
+    They sink to a level pan round each landmark, so it is come upon from a crest.
+  - Every other room of the desert is a landmark, dealt out to a cell of 5 chunks (`desertRoomAt`): never nearer than 3.5
+    chunks to another, nor beside a hall of stone, and the same one not again for a long way. A weight over 0 only puts a
+    room among them; how large it is changes nothing, and the desert has no quarters.
+  - Now and then the lamps of a lost road go over the dunes in a line, one to a chunk, a stretch at a time
+    (`design/worldLines.ts`).
+  - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No beasts and no tufts, and a colossal
+    sculpture very rarely.
+
+  Its buildings are in `construction/elements/desertBuildings.ts`:
   - The temple (`obeliskCourt`) has obelisks along the way in, each further gone than the last, a pylon gate
     cut with signs, and a hall of papyrus columns with a dark shrine at its end, after Karnak and Edfu.
   - The caravanserai is a walled square with a tiled gate in two sides, arched galleries round a court with a
@@ -202,7 +212,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - The house the dunes came into (`sandHouse.ts`) is three painted rooms with their doors in line, after Kolmanskop. Its
     sand is the ground itself, shaped by `duneOver` and brought level under the boards by `levelUnder`.
 
-  Every other place in the desert is one thing in bare sand, with no scrub or rubble set round it:
+  Every other landmark is one thing in bare sand, with no scrub or rubble set round it:
   - Yardangs are keels of rock the wind has carved (`addWindKeel` in `rockProps.ts`), their prows all to one wind across
     a whole stretch, with lanes between them. They stand in for `desertSweep`, whose weight is 0.
   - Cars are planted nose down in a row (`form: 'planted'`), or one alone is going under.
