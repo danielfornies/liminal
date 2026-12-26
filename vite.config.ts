@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { EvenShards } from './scripts/tests/evenShards.ts';
+import { neonMarkup } from './src/ui/neon.ts';
 
 const textureWorker = new URL('./src/materials/textures/textureWorker.ts', import.meta.url);
 const textureVersionId = 'virtual:texture-version';
@@ -80,6 +81,15 @@ const sharedChunkWorker = (): Plugin => ({
     },
 });
 
+/** Writes the signature's neon letters into the page itself, so that they need no code to be seen. */
+const neonSignature = (): Plugin => ({
+    name: 'neon-signature',
+    transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => html.replace('<!-- letters -->', neonMarkup([['D', 'A', 'F', 'O']])),
+    },
+});
+
 const three = { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 1 };
 
 /** In a worker of its own, three.js ships in a chunk apart, so a release that changes only the game leaves it in place. */
@@ -112,7 +122,7 @@ const pageOutput = {
 export default defineConfig({
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
     // serves them with the page's.
-    plugins: [textureVersion(), sharedChunkWorker()],
+    plugins: [textureVersion(), sharedChunkWorker(), neonSignature()],
     worker: {
         format: 'es',
         plugins: () => [textureVersion()],

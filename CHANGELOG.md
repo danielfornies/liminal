@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the signs are broken
+
+This applies to the first thing you see, the title card and the last card.
+
+- The name you see before the title is now a neon sign as well. It was felt that the two should match.
+- Both signs have since been broken. Every letter is snapped across the middle, and the halves do not quite agree on where they are. They still light. We have stopped the repairs.
+
 ## 26 December 2026, no line in the sky
 
 This applies to every dream, including the one you are in.
