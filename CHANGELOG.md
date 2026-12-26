@@ -9,6 +9,13 @@ This applies to every dream, including the one you are in.
 - Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
 - Up in the snow, water that had frozen as it fell came out through the back of the rock in a flat blue sheet, like a door left standing. It now stays on the side it fell down.
 
+## 26 December 2026, the signs are broken
+
+This applies to the first thing you see, the title card and the last card.
+
+- The name you see before the title is now a neon sign as well. It was felt that the two should match.
+- Both signs have since been broken. Every letter is snapped across the middle, and the halves do not quite agree on where they are. They still light. We have stopped the repairs.
+
 ## 26 December 2026, no way through
 
 This applies to every dream with the works in it, including the one you are in.
