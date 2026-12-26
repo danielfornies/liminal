@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, leaves last
+
+This applies to every dream, including the one you are in.
+
+- The forest used to be put up in no particular order, so that a good deal of it was finished and then hidden behind a leaf. The leaves now go up last. Forests, meadows and fields of corn run a little faster. It is the same leaves.
+
 ## 27 December 2026, a gap in the railing
 
 This applies to every dream with a cove you have not come to yet.
