@@ -168,7 +168,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - One yard has no plant in it at all (`slagRidges` in `leftGrounds.ts`): slag tipped in long ridges, all one way over the whole world.
   - **Two yards in five lie open** (`openYards.ts` here and in `design/`): bare ash under a sky with hardly any smog, haze or
     heat in it (`zoneUnderSky`), a low bank of slag before the yards beside it, and the plant round it no higher than
-    the roofs. Leave them bare: they are there for the sky and the skyline.
+    the roofs. Leave them bare: they are there for the sky and the skyline. On the ground there is only ash, the clinker
+    the wind has bared and its loose lumps (`strewClinker`).
   - **The skyline is a cathedral of chimneys and a pipe organ.** On the roofs of the works stand towers clothed in ranks of
     pipes, a taller chimney at every corner and a sheaf of them for a spire (`design/roofChimneys.ts`). Past them whole
     cathedrals of the same, as big as mountains, climb tier over tier until the clouds take their spires
