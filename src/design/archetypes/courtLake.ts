@@ -160,7 +160,7 @@ export const skyCourt: Archetype = {
     weight: 1,
     courtOf: ['poolrooms'],
     build: (context) => {
-        const { size, mesh } = context;
+        const { size } = context;
         context.finishIn({ floor: 'dreamFloor', wallLower: 'dreamWall', wallUpper: 'dreamWall' });
         context.standFronts(13.2);
         context.standAlone();
