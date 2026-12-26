@@ -458,6 +458,11 @@ export class ChunkContext {
         if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
     }
 
+    /** Has the fronts round this open ground stand `height` metres high, whatever they do elsewhere in its zone. */
+    standFronts(height: number): void {
+        this.raisedCeiling = height;
+    }
+
     /**
      * The underside of the ceiling the room shows: a drop ceiling hung over the whole chunk, or the real one.
      * What stands in the room fits under it, and what hangs from the ceiling hangs from it.

@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, out in the open
+
+This applies to dreams you have not started yet.
+
+- There is a hotel in the snow. It is a long way from anything, and about half the lights are on. You have not booked, but it has been noted that you are coming.
+- The bath house out there has a roof now. It used to be a door in a rock.
+- Somebody has built a temple in the desert, and then left the door the normal size.
+- The baths have a bath outside. It is hot, it is as wide as the building allows, and there is a rock in it. The rock is not hot.
+
 ## 26 December 2026, in the middle of the building
 
 This applies to dreams you have not started yet.

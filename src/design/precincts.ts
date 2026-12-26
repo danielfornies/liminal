@@ -2,7 +2,14 @@ import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { patchBesidePlazas } from './blockPlan';
 import { buildingAt } from './cityGrid';
-import { type JourneyEdition, laysCourts, laysFactories, laysFairHalls, laysMixedDistricts } from './journey';
+import {
+    type JourneyEdition,
+    laysCourts,
+    laysFactories,
+    laysFairHalls,
+    laysMixedDistricts,
+    laysOutposts,
+} from './journey';
 import type { EdgeOdds } from './worldConfig';
 
 /** How the blocks of one place are laid out within another. */
@@ -172,6 +179,21 @@ export const precincts = {
         onItsHost: true,
         laidBy: laysCourts,
     },
+    /** A spring open to the sky in the middle of the baths. */
+    springs: {
+        blocks: { spa: { courtyard: 1 }, nightPools: { courtyard: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.6,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'springRow', block: 'springBlock', shape: 'springShape' },
+        },
+        stream: 'springKind',
+        ways: { door: 0.4, wide: 0.46, wall: 0.14 },
+        onItsHost: true,
+        laidBy: laysOutposts,
+    },
     /** Churches standing in their graveyards, and graveyards in the middle of the great church. */
     churchyards: {
         blocks: { cemetery: { cathedral: 1 }, cathedral: { cemetery: 1 } },
@@ -198,7 +220,21 @@ export const precincts = {
         stream: 'hollowKind',
         laidBy: laysMixedDistricts,
     },
-    /** A bath house out in the snow, its stoves lit. */
+    /** Great buildings by themselves in the wild: a hotel snowed in, a bath house, and halls of stone among the dunes. */
+    outposts: {
+        blocks: { winter: { hotel: 1, sauna: 0.7 }, desert: { amberHalls: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.6,
+            shapes: { square: 2, wide: 1, deep: 1 },
+            streams: { row: 'outpostRow', block: 'outpostBlock', shape: 'outpostShape' },
+        },
+        stream: 'outpostKind',
+        ways: { door: 0.62, wide: 0.1, wall: 0.28 },
+        laidBy: laysOutposts,
+    },
+    /** A bath house out in the snow, its stoves lit; since there are hotels out there too, see `outposts`. */
     bathHouses: {
         blocks: { winter: { sauna: 1 } },
         plan: {

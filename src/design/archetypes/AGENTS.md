@@ -835,7 +835,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a school's playground under one hopscotch that winds in from the walls to a ball in the middle;
   - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
   - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
-    garth with one old tree.
+    garth with one old tree;
+  - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to.
+  Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:

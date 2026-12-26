@@ -1,5 +1,6 @@
 import { planDoor } from '../../design/doors';
 import { finishedZone } from '../../design/finishes';
+import { frontOn } from '../../design/fronts';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -164,6 +165,9 @@ const endShare = (edge: NearEdge, corner: Vec2, edges: readonly NearEdge[]): num
 const hasDoor = (seed: number, { key, shape, between: [a, b] }: NearEdge): boolean =>
     shape.kind === 'door' && !!planDoor(seed, key, a.zone, b.zone);
 
+/** Whether a building shows its front along an edge, and no rock stands before it. */
+const showsFront = ({ between: [a, b] }: NearEdge): boolean => !!(frontOn(a.zone, b.zone) ?? frontOn(b.zone, a.zone));
+
 /** Whether the wall of an edge is lost in the rock: crags stand on both sides of it, and no door hangs in it. */
 const isLost = (seed: number, edge: NearEdge): boolean =>
     edge.shape.kind !== 'open' && edge.between.every(standsInCrags) && !hasDoor(seed, edge);
@@ -188,7 +192,8 @@ const raiseEdge = (
     edges: readonly NearEdge[],
 ): { ridges: Ridge[]; tunnels: Tunnel[] } => {
     const { shape } = edge;
-    if (shape.kind === 'open' || !edge.between.some(standsInCrags)) return { ridges: [], tunnels: [] };
+    if (shape.kind === 'open' || !edge.between.some(standsInCrags) || showsFront(edge))
+        return { ridges: [], tunnels: [] };
 
     const roll = (draw: number) => hashUnit(hash(seed, edge.key, 'crag'), draw);
     const radius = within(ridgeRadius, roll(0));

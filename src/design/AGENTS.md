@@ -28,6 +28,7 @@ the save, physics, doors and unease.
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
+| `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
@@ -204,6 +205,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
     building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
     is climbed indoors.
+  - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
+    bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
+    the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.

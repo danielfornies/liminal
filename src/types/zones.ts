@@ -161,6 +161,9 @@ export const facadeStyles = [
     'suburb',
     'farm',
     'garden',
+    'lodge',
+    'cabin',
+    'temple',
 ] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
