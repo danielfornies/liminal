@@ -12,6 +12,8 @@ const reachAbove = 0.2;
 const reachBelow = 0.6;
 /** Faces tilted less than this from level (as the y of their normal) can be stood on. */
 const minimumUpward = 0.5;
+/** How far over what it is level with a ground laid over another counts as lying, in metres. */
+const laidOver = 0.01;
 const cellMeters = 1;
 
 /** An upward face in chunk-local metres: its corners' x, y, z in turn, and how a step on it sounds. */
@@ -86,7 +88,7 @@ export class FootingIndex {
         for (const {
             slot,
             indices,
-            corners: { positions, normals },
+            corners: { positions, normals, covers },
         } of this.batches) {
             const surface = footstepOf(slot.material);
             if (!surface) continue;
@@ -95,10 +97,14 @@ export class FootingIndex {
                 const [a, b, c] = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
                 if (normals[a + 1] + normals[b + 1] + normals[c + 1] < minimumUpward * 3) continue;
 
+                // Ground laid over another is what one steps on where it hides most of it.
+                if (covers && covers[indices[i]] + covers[indices[i + 1]] + covers[indices[i + 2]] < 1.5) continue;
+
                 const corners = new Float32Array(9);
                 corners.set(positions.subarray(a, a + 3));
                 corners.set(positions.subarray(b, b + 3), 3);
                 corners.set(positions.subarray(c, c + 3), 6);
+                if (covers) for (const y of [1, 4, 7]) corners[y] += laidOver;
                 const footing = { surface, corners };
                 const xs = [corners[0], corners[3], corners[6]];
                 const zs = [corners[2], corners[5], corners[8]];

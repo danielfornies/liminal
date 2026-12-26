@@ -5,7 +5,7 @@ import { photoGroundTexture } from '../textures/groundTextures';
 import { diamondPlateTexture } from '../textures/megaTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { plankTexture } from '../textures/woodTextures';
-import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The fairground's trodden gravel, painted again for the ragged fringe it lays over the ground beside it. */
 const fairGroundMeters: Vec2 = [2.4, 2.4];
@@ -88,9 +88,7 @@ const parkGround = {
  */
 export const fairMaterials = {
     fairGround,
-    fairGroundFringe: fringe(fairGround, fairGroundSurface, 8233),
     parkGround,
-    parkGroundFringe: fringe(parkGround, parkGroundSurface, 8234),
     /** Aluminium tread plate, the deck of a ride that still runs. */
     fairDeck: { kind: 'standard', textures: textures.fairDeck, repeatMeters: [1.2, 1.2], metalness: 0.7 },
     fairFence: { kind: 'standard', ...textures.fairFence },

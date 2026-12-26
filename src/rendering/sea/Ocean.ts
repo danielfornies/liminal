@@ -1,9 +1,10 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
 import { bedDepth, seaProfiles } from '../../design/coastLand';
+import { waveEbb, waveOmen } from '../../design/greatWave';
 import { seenWithin, surge } from '../../materials/nodes/sea';
 import { createOceanMaterial } from '../../materials/oceanMaterial';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
-import { dampFactor } from '../../shared/math';
+import { dampFactor, smoothstep } from '../../shared/math';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { HeldWater } from '../../world/LockPassage';
 import { DeepShapes } from './DeepShapes';
@@ -32,6 +33,9 @@ const wellUnder = 0.6;
 
 /** How far the surge under the swell carries the eye, in metres, and leans it, in radians, at the surface. */
 const rocking = { carries: 0.07, leans: 0.011 } as const;
+
+/** From how far inland of the waterline the great wave begins to be felt, and from where all of it is, in metres. */
+const waveFelt = { from: 135, all: 25 } as const;
 
 /** How far off anything is drawn from within a lock that is shut, in metres: no further than its own ends. */
 const lockSight = 6;
@@ -86,8 +90,10 @@ export class Ocean {
     private readonly chart: SeaChart;
     readonly shapes: DeepShapes;
     readonly tsunami: Tsunami;
-    /** Drawn far out off the shore the great wave stands before. */
+    /** Drawn out the further the nearer the great wave has come. */
     readonly tide: Tide;
+    /** How much of the great wave is felt where the eye is, from 0 inland and under the sea to 1 on the shore. */
+    private felt = 0;
     private readonly snow: MarineSnow;
     private readonly lures: Lures;
     private readonly pattern = new SeaPattern();
@@ -107,7 +113,7 @@ export class Ocean {
     ) {
         this.chart = new SeaChart(shared, world);
         this.shapes = new DeepShapes(scene, shared, layer);
-        this.tsunami = new Tsunami(scene, shared, layer, world.outToSea);
+        this.tsunami = new Tsunami(scene, shared, layer, world.outToSea, world.waveNear);
         this.tide = new Tide(shared);
         shared.u_seaTide.value.z = seaProfiles[world.profile].lip;
         this.snow = new MarineSnow(shared, layer);
@@ -124,7 +130,18 @@ export class Ocean {
 
     /** Everything of the sea there is to compile a shader for. */
     get meshes(): Mesh[] {
-        return [this.mesh, this.snow.mesh, this.lures.mesh, this.tsunami.mesh, ...this.shapes.meshes];
+        return [this.mesh, this.snow.mesh, this.lures.mesh, ...this.tsunami.meshes, ...this.shapes.meshes];
+    }
+
+    /** How near the great wave is heard to be from where the eye is, from 0 where there is none to 1. */
+    get dread(): number {
+        const { hasRisen, near, moves } = this.tsunami;
+        return hasRisen ? near * this.felt * moves : 0;
+    }
+
+    /** How far the shore the eye is on tells that the great wave is over it, from 0 to 1. */
+    get omen(): number {
+        return waveOmen(this.tsunami.near) * this.felt;
     }
 
     /** Whether the eye is under the sea. */
@@ -185,8 +202,8 @@ export class Ocean {
         this.chart.update([x, z], whole);
         if (this.world.levelAt([x, z]) !== undefined) this.finishPattern(whole);
         this.shared.u_seaOutward.value.w = this.lock?.shut ?? 0;
-        const isDue = this.world.hasWaveAt([x, z]);
-        this.tide.update(deltaSeconds, isDue && this.chart.level !== undefined);
+        this.felt = 0;
+        this.tide.update(deltaSeconds, this.chart.level === undefined ? undefined : waveEbb(this.tsunami.near));
         const sea = this.shared.u_sea.value;
         if (this.chart.level === undefined) {
             sea.y = Math.max(0, sea.y - deltaSeconds / comesInSeconds);
@@ -226,7 +243,8 @@ export class Ocean {
         if (here && sea.z > 0) this.lures.update(deltaSeconds, this.eye, here, seaProfiles[this.world.profile].lip);
         else this.lures.hide();
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
-        this.tsunami.update(deltaSeconds, camera, level, isDue);
+        this.tsunami.update(deltaSeconds, camera, level, this.world.waveAt([x, z]));
+        if (here && sea.z === 0) this.felt = smoothstep(-waveFelt.from, -waveFelt.all, here.out + this.tide.out);
     }
 
     /** Keeps the sea, which lies at `rest`, out of a lock whose own water stands at `level`: nothing of it is seen there. */

@@ -10,6 +10,7 @@ import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
 import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
+import { waveMannerOf } from './greatWave';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
 import { homeZones } from './zones/home';
@@ -112,6 +113,8 @@ export const moodConfig = {
     fraying: { dreamy: 2, eerie: 1.5, curious: 0.8 } satisfies Partial<Record<Mood, number>> as Partial<
         Record<Mood, number>
     >,
+    /** What a mood's odds are multiplied by on the shore of a walk's last bay, where the great wave is nearest. */
+    lastBay: { eerie: 1.5, menacing: 4 } satisfies Partial<Record<Mood, number>> as Partial<Record<Mood, number>>,
     /** What a mood's odds are multiplied by in the last room of a dead end. */
     deadEnd: { eerie: 2, creepy: 2.5, lonely: 1.5, menacing: 1.5 } satisfies Partial<Record<Mood, number>> as Partial<
         Record<Mood, number>
@@ -796,6 +799,28 @@ export const dreamtWingMood = (
     if (!Object.values(odds).some((weight) => (weight ?? 0) > 0)) return own;
 
     return new SeededRandom(hash(seed, 'dreamt mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '')).weighted(odds);
+};
+
+/**
+ * The one mood of a whole bay of the sea, which its great wave takes after (`design/greatWave.ts`): drawn as a wing's is, and
+ * turned like one by how the dream has been walked. It leans darker the further `on` the bay lies, from 0 for the first of a
+ * walk to 1 for the last. No bay has a wave like those of the bays `beside` it.
+ */
+export const bayMood = (
+    seed: number,
+    { bay, on, strangeness }: { bay: number; on: number; strangeness: number },
+    leaning: Leaning,
+    beside: readonly Mood[],
+): Mood => {
+    const own = moodOdds('sea', strangeness, false);
+    for (const [mood, factor = 1] of typedEntries(moodConfig.lastBay))
+        own[mood] = (own[mood] ?? 0) * lerp(1, factor, on);
+    const taken = beside.map((mood) => waveMannerOf[mood]);
+    for (const mood of moods) if (taken.includes(waveMannerOf[mood])) own[mood] = 0;
+    const isLeant = hashUnit(seed, 'dreamt', 'bay', bay) < leaning.strength;
+    const leant = isLeant ? leanedOdds(own, leaning) : own;
+    const odds = Object.values(leant).some((weight) => (weight ?? 0) > 0) ? leant : own;
+    return new SeededRandom(hash(seed, 'mood', 'bay', bay)).weighted(odds);
 };
 
 /** The mood of a room of `archetype` in a wing of `mood`: its own, if it brings one. */

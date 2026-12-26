@@ -11,7 +11,7 @@ import {
 } from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
 import { plankTexture } from '../textures/woodTextures';
-import { fringe, glow, hex, laidAt, plain } from './helpers';
+import { glow, hex, laidAt, plain } from './helpers';
 
 /** The canyon's red sand, painted again for the ragged fringe it lays over the ground beside it. */
 const canyonSandMeters: Vec2 = [3, 3];
@@ -119,7 +119,6 @@ export const rockMaterials = {
     canyonRock: { kind: 'standard', ...textures.canyonRock, normalScale: 1.4 },
     canyonRockPale: { kind: 'standard', ...textures.canyonRockPale, normalScale: 1.3 },
     canyonSand,
-    canyonSandFringe: fringe(canyonSand, canyonSandSurface, 8234),
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
     /** Sun standing in the damp air of a wood, pale green-gold, for as long as the cloud is parted. */

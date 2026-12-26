@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 export type PuddleOptions = { material?: MaterialKey; height?: number };
@@ -74,5 +74,47 @@ export const addPuddle = (
             ]),
         );
         mesh.polygon(material, outline, height);
+    }
+};
+
+/** How much of the floor a drift hides, from its middle out to its rim, as shares of the way there. */
+const driftSlope: readonly { out: number; cover: number }[] = [
+    { out: 0, cover: 1 },
+    { out: 0.45, cover: 0.72 },
+    { out: 1, cover: 0 },
+];
+
+/**
+ * Loose ground lying on a level floor round `center`, about `radii` across: whole in its middle, thinning out into crumbs
+ * and grains at its rim. Its shape is drawn from where it lies, as a puddle's is.
+ */
+export const addDrift = (
+    context: ChunkContext,
+    center: Vec2,
+    radii: Vec2,
+    material: MaterialKey,
+    height: number,
+): void => {
+    const { worldSeed, coordinates } = context.info;
+    const place = [Math.round(center[0] * 100), Math.round(center[1] * 100)];
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'drift', ...place));
+    const edge = blob(random, dropPoints * 2, 0.3);
+    const up: Vec3 = [0, 1, 0];
+    const at = ([u, v]: Vec2, out: number): Vec3 => [
+        center[0] + u * radii[0] * out,
+        height,
+        center[1] + v * radii[1] * out,
+    ];
+    for (const [index, point] of edge.entries()) {
+        const next = edge[(index + 1) % edge.length];
+        for (let ring = 1; ring < driftSlope.length; ring++) {
+            const [near, far] = [driftSlope[ring - 1], driftSlope[ring]];
+            context.mesh.laidQuad(
+                material,
+                [at(point, near.out), at(point, far.out), at(next, far.out), at(next, near.out)],
+                [up, up, up, up],
+                [near.cover, far.cover, far.cover, near.cover],
+            );
+        }
     }
 };

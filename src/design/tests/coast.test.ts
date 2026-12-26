@@ -6,9 +6,10 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave, parseSave } from '../../world/worldSave';
 import { archetypes } from '../archetypes';
 import { layCoast, middleOf } from '../coast';
-import { bayConfig, hasWave, layBays, seawardWidthAt, standoffAt } from '../coastBays';
+import { bayConfig, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
+import { dreamerPresets } from '../dreamer';
 import { parseSteps } from '../dreamSteps';
 import { journeyEditions, latestJourney, useJourneyEdition } from '../journey';
 import { bedSoil } from '../seaFloors';
@@ -32,15 +33,6 @@ const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
 };
 
 describe('the coast', () => {
-    test('has the great wave off a bay or two of every walk, and never off them all', () => {
-        for (let seed = 1; seed <= 200; seed++) {
-            const bays = layBays(seed, 220, 'drift');
-            const waves = bays.bays.filter((_, bay) => hasWave(seed, bays, bay)).length;
-            expect(waves).toBeGreaterThan(0);
-            expect(waves).toBeLessThan(bays.bays.length);
-        }
-    });
-
     test('the open sea lies the one way from every beach of a walk', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
@@ -209,6 +201,20 @@ describe('the coast', () => {
         }
         expect(levels.size).toBeGreaterThan(0);
         expect(levels.size).toBeLessThanOrEqual(layout.journey?.bays?.bays.length ?? 0);
+    });
+
+    test.each(seeds)('seed %i: a whole bay has one mood, which the save keeps', (seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        const shore = seaAlong(layout);
+        const waves = shore.map((chunk) => layout.waveBy(chunk));
+        const kept = parseSave(JSON.parse(JSON.stringify(layout.save)));
+        const settled = Object.values(kept.bayMoods ?? {});
+        expect(settled.length).toBe(layout.journey?.bays?.bays.length);
+        for (const { mood } of waves) expect(settled).toContain(mood);
+
+        // Walked another way since, the dream leans elsewhere, but not where a mood is settled.
+        const again = new WorldLayout(seed, { ...kept, dreamer: dreamerPresets.fleeing() });
+        expect(shore.map((chunk) => again.waveBy(chunk))).toEqual(waves);
     });
 
     test('no sea lies beside the ways over the clouds, but where a walk already holds it', () => {

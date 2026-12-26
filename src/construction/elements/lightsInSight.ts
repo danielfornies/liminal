@@ -1,6 +1,6 @@
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import type { MaterialSpec } from '../../materials/materialSpec';
-import { buildOccupancy, isBlocked, type Occupancy } from '../../rendering/lightField/occupancy';
+import { buildOccupancy, castsLightShadow, isBlocked, type Occupancy } from '../../rendering/lightField/occupancy';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Spot } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -123,7 +123,8 @@ export const sightIn = (context: ChunkContext): Sight => {
         const storey = Math.round(height);
         let walls = wallsAt.get(storey);
         if (!walls) {
-            walls = buildOccupancy(colliders, context.origin, [context.size, context.size], 0.1, storey, 0.06);
+            const standing = colliders.filter((collider) => castsLightShadow(collider, storey));
+            walls = buildOccupancy(standing, context.origin, [context.size, context.size], 0.1, 0.06);
             wallsAt.set(storey, walls);
         }
         return walls;

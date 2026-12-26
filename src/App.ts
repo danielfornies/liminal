@@ -21,6 +21,7 @@ import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
+import { underWave, type WaveWonder } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
@@ -234,6 +235,10 @@ export type AppOptions = {
     hour?: HourName;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
+    /** Holds the great wave this near, from 0 to 1, to look at it. */
+    wave?: number;
+    /** Has the great wave do this impossible thing off every shore, to look at it. */
+    wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
     dreamer?: DreamerPresetId;
 };
@@ -1254,7 +1259,12 @@ export class App {
                 seaAt: (point, level) => this.layout.seaAt(point, level),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
-                hasWaveAt: ([x, z]) => this.layout.hasWaveBy(chunkAt(x, z, worldConfig.chunkSize)),
+                waveAt: ([x, z]) => {
+                    const wave = this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize));
+                    const { wave: held, wonder = wave.wonder } = this.options;
+                    return { ...wave, wonder, span: held === undefined ? wave.span : [held, held] };
+                },
+                waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },
             airLayer,
         );
@@ -1276,7 +1286,9 @@ export class App {
             this.camera.layers.enable(weatherLayer);
             this.camera.layers.enable(standInLayer);
         }
-        this.audio.farWave(this.ocean.tsunami.dread);
+        const { near, manner } = this.ocean.tsunami;
+        this.audio.farWave(this.ocean.dread, manner.sound);
+        if (near > 0 && this.options.wave === undefined) this.layout.save.wave = near;
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
     }
@@ -1481,6 +1493,9 @@ export class App {
         this.camera.updateProjectionMatrix();
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
         this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
+        // Both make their textures anew, and the captures, which never change size, would go on reading the old.
+        this.mirrors?.relink();
+        this.sheens?.relink();
     }
 
     private toggleMusic(): void {
@@ -1606,7 +1621,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here));
+        const sky = this.skyByTheWave(this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here)));
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus), this.seconds);
         this.takeShelter(deltaSeconds, focus);
@@ -1666,6 +1681,19 @@ export class App {
         if (showIndoors(chunks, position, openness)) this.indoorsShown++;
         showNearby(this.streamer.chunks, position);
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
+    }
+
+    /** The weather as the great wave leaves it on the shores it stands over: its wind, its light and what the birds sing. */
+    private skyByTheWave(sky: WeatherNow): WeatherNow {
+        const { omen, tsunami } = this.ocean;
+        if (omen <= 0) return sky;
+
+        const { shore } = tsunami.manner;
+        return {
+            ...sky,
+            traits: underWave(sky.traits, omen, shore),
+            birdsong: sky.birdsong * lerp(1, shore.birds, omen),
+        };
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */

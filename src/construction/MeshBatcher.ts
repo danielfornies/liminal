@@ -34,9 +34,15 @@ import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
 /**
  * A material plus how its light animates. Animated slots get their own material instance per chunk. What stands
  * `indoors` ({@link MeshBatcher.indoors}) is batched apart from the rest, and so is what is drawn only `within` some
- * metres of the eye ({@link MeshBatcher.within}).
+ * metres of the eye ({@link MeshBatcher.within}), and a ground `laid` over another ({@link MeshBatcher.laidQuad}).
  */
-export type BatchSlot = { material: MaterialKey; animation?: LightBehavior; indoors?: true; within?: number };
+export type BatchSlot = {
+    material: MaterialKey;
+    animation?: LightBehavior;
+    indoors?: true;
+    within?: number;
+    laid?: true;
+};
 
 /** A material key, or a full slot when the geometry animates. */
 export type SlotInput = MaterialKey | BatchSlot;
@@ -50,7 +56,8 @@ export type DrawnPart = { slot: BatchSlot; soup: Soup };
  * A slot's triangles. Those the wind moves whole, lamps on their cables and trees ({@link MeshBatcher.hanging} and
  * {@link MeshBatcher.rooted}), are batched apart and carry `hangs`: for each vertex, the hook it swings from and the
  * cable's length, `x, y, z, length`, or the root and the height below 0. Parts of machines
- * ({@link MeshBatcher.driven}) are batched apart too and carry `drives`, `driveStride` numbers each.
+ * ({@link MeshBatcher.driven}) are batched apart too and carry `drives`, `driveStride` numbers each. A ground laid over
+ * another carries `covers`: how much of what lies under it each vertex hides, from 0 to 1.
  */
 export type BatchedGeometry = {
     slot: BatchSlot;
@@ -59,6 +66,7 @@ export type BatchedGeometry = {
     uvs: Float32Array;
     hangs?: Float32Array;
     drives?: Float32Array;
+    covers?: Float32Array;
 };
 
 /** What moves a batch, per vertex: how each corner is carried, by the name the batch keeps it under. */
@@ -71,16 +79,18 @@ type Bucket = {
     uvs: number[];
     hangs?: number[];
     drives?: number[];
+    covers?: number[];
 };
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
-const slotKey = ({ material, animation, indoors, within }: BatchSlot) =>
+const slotKey = ({ material, animation, indoors, within, laid }: BatchSlot) =>
     [
         material,
         animation && animation.kind !== 'steady' && JSON.stringify(animation),
         indoors && 'indoors',
         within && `within ${within}`,
+        laid && 'laid',
     ]
         .filter(Boolean)
         .join(':');
@@ -285,7 +295,7 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  * A bucket's triangles, fit to draw: a vertex whose normal came out undefined or of no length, as where a
  * shape was cut to a sliver, takes its triangle's facing, and a triangle of no size at all is left out.
  */
-const soundTriangles = ({ positions, normals, uvs, hangs, drives }: Bucket) => {
+const soundTriangles = ({ positions, normals, uvs, hangs, drives, covers }: Bucket) => {
     const sound = (i: number) => {
         const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
         return length > 0.5 && Number.isFinite(length);
@@ -299,11 +309,13 @@ const soundTriangles = ({ positions, normals, uvs, hangs, drives }: Bucket) => {
             uvs: new Float32Array(uvs),
             ...(hangs ? { hangs: new Float32Array(hangs) } : {}),
             ...(drives ? { drives: new Float32Array(drives) } : {}),
+            ...(covers ? { covers: new Float32Array(covers) } : {}),
         };
 
     const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] };
     const keptHangs: number[] = [];
     const keptDrives: number[] = [];
+    const keptCovers: number[] = [];
     for (let t = 0; t < positions.length; t += 9) {
         const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(t, t + 9);
         const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
@@ -322,6 +334,7 @@ const soundTriangles = ({ positions, normals, uvs, hangs, drives }: Bucket) => {
         if (hangs) keptHangs.push(...hangs.slice(hang, hang + 12));
         const drive = (t / 3) * driveStride;
         if (drives) keptDrives.push(...drives.slice(drive, drive + driveStride * 3));
+        if (covers) keptCovers.push(...covers.slice(t / 3, t / 3 + 3));
     }
     return {
         positions: new Float32Array(kept.positions),
@@ -329,6 +342,7 @@ const soundTriangles = ({ positions, normals, uvs, hangs, drives }: Bucket) => {
         uvs: new Float32Array(kept.uvs),
         ...(hangs ? { hangs: new Float32Array(keptHangs) } : {}),
         ...(drives ? { drives: new Float32Array(keptDrives) } : {}),
+        ...(covers ? { covers: new Float32Array(keptCovers) } : {}),
     };
 };
 
@@ -776,6 +790,21 @@ export class MeshBatcher {
             [ma, mb, mc, ma, mc, md],
             [uvs[0], uvs[1], uvs[2], uvs[0], uvs[2], uvs[3]],
         );
+    }
+
+    /**
+     * A piece of ground laid over another, hiding as much of it at each corner as `covers` says, from 0 to 1. Its material
+     * breaks the line between the two up into its own grain. Otherwise as {@link smoothQuad}.
+     */
+    laidQuad(material: MaterialKey, corners: Quad, normals: Quad, covers: readonly number[]): void {
+        const slot: BatchSlot = { material, laid: true };
+        const bucket = this.bucketOf(slot);
+        bucket.covers ??= [];
+        const [a, b, c] = corners;
+        const isTurned = isClockwiseAgainst(a, b, c, normals[0]);
+        const [ca, cb, cc, cd] = isTurned ? [covers[0], covers[3], covers[2], covers[1]] : covers;
+        this.smoothQuad(slot, corners, normals);
+        bucket.covers.push(ca, cb, cc, ca, cc, cd);
     }
 
     /**

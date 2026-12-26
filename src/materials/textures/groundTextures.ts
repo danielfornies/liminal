@@ -1,11 +1,11 @@
-import { clamp, smoothstep } from '../../shared/math';
+import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import type { PhotoName } from './photoCatalog';
 import { overlayPhoto, paintPhoto, type ScatterOptions, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /**
  * Worn asphalt from a photograph of the real thing, with tar seams and, with `wetness`, standing puddles that turn glossy and
@@ -134,22 +134,4 @@ export const rippledSandTexture = ({
             texel.relief = height * 5;
         })
         .toTextureSet(1);
-};
-
-/**
- * A ground's own surface torn into ragged patches, for laying over the ground beside it where the two run
- * into each other: `coverage` of it kept, in patches about a sixth of a repeat across, the rest clear.
- */
-export const fringeTexture = (ground: TextureSet, seed: number, coverage = 0.4): TextureSet => {
-    const { columns, rows, pixels } = ground.map;
-    const noise = new PeriodicNoise(seed);
-    const patches = Float32Array.from({ length: columns * rows }, (_, index) =>
-        noise.fractal(((index % columns) + 0.5) / columns, (Math.floor(index / columns) + 0.5) / rows, 6, 4),
-    );
-    const threshold = Float32Array.from(patches).sort()[Math.floor((1 - coverage) * patches.length)];
-    // A soft rim a few texels wide, so the patches' edges are smoothed rather than stepped.
-    patches.forEach((patch, index) => {
-        pixels[index * 4 + 3] = Math.round(255 * clamp((patch - threshold) / 0.04 + 0.5, 0, 1));
-    });
-    return ground;
 };

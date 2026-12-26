@@ -3,7 +3,7 @@ import { photoGroundTexture } from '../textures/groundTextures';
 import { flowerLawnTexture, flowerTuftTexture } from '../textures/heavenTextures';
 import { marbleTexture } from '../textures/stoneTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
-import { fringe, glow, hex, laidAt, plain } from './helpers';
+import { glow, hex, laidAt, plain } from './helpers';
 
 const lawnSurface = () =>
     flowerLawnTexture({
@@ -84,7 +84,6 @@ const heavenWhite = {
  */
 export const heavenMaterials = {
     heavenLawn: lawn,
-    heavenLawnFringe: fringe(lawn, lawnSurface, 9607),
     /** The same lawn where it lies over a deep place, whose own dark never reaches it. */
     aloftLawn: { ...lawn, outside: true },
     heavenPath: { kind: 'standard', ...textures.heavenPath, footstep: 'gravel' },

@@ -23,6 +23,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
+| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -409,9 +410,27 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
 - **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
   saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
-- **A great wave** stands off a bay or two of every walk, right across the horizon, always breaking and never here
-  (`hasWave` in `coastBays.ts`, `rendering/sea/Tsunami.ts`). It is a little taller each time the player turns back.
-  Before it shows, the tide draws far out and leaves the bed bare to walk on (`rendering/sea/Tide.ts`).
+- **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and never
+  arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
+  horizon, then it is a wave, and at the last it hangs over the beach.
+  - The bays of a walk share its coming out evenly (`waveSpan`). On the way to a bay it comes to the least of that bay's
+    share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
+    has all of it there.
+  - **It never draws back**, not even at a bay passed long ago. The save keeps how near it has come (`wave`).
+  - **What it is like is the mood's**, never how near it is or whether it is there (`waveManners`, `waveMannerOf`): glassy
+    and full of light in a serene bay, grey and half lost in haze in a lonely one, climbing without a sound in an eerie one,
+    and black with a torn crest and a roar in a menacing one.
+  - **Off each of the last two bays it does one impossible thing** (`waveWonder`), once it is near (`wonderFrom`). Off one its
+    water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
+    over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
+    first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
+- **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
+  beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
+  last bays lean darker, and two bays running never have the same kind of wave.
+  - **It is never seen to jump.** Fog hides it, and it may be nearer as the fog lifts.
+  - The tide draws out before it, the further the nearer it is, and bares the bed to walk on (`rendering/sea/Tide.ts`).
+  - Once it is near, the shore tells (`omen`): the light falls, and with most of its moods the birds stop and the wind gets
+    up, or drops. It is heard some eight rooms inland.
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
@@ -505,12 +524,14 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
   is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
-- **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
-  between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
-  chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
-  Over the last couple of metres either side, each lays ragged patches of itself over the other, thicker
-  towards the line, so one gives way to the next instead of along a cut (`buildFringes` in
-  `construction/shell.ts`, a `…Fringe` material beside each ground). Then the ground grows what it grows
+- **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
+  wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it
+  whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
+  and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
+  grounds are loose, and which lies over which: a new ground takes its place in that list.
+- **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
+  of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the
+  same way, tar over bricks and bricks over cobbles, in the order `pavings` has them. Then the ground grows what it grows
   (`groundCover.ts`):
   - grass in drifts a few metres across, laid out over the whole world so they run on across chunk
     borders (`driftAt`), and thick at the edge of a wood where the light gets in. In a drift, tussocks of
@@ -1020,7 +1041,7 @@ side by side belongs together, and another part of the place begins round a corn
 
 Every place has a mood (`moods.ts`, words in `types/moods.ts`): `serene`, `dreamy`, `curious`, `hopeful`,
 `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`. A whole wing shares one, so a stretch
-of offices is lonely and the next eerie. The mood and the place shape each other:
+of offices is lonely and the next eerie, and so does a whole bay of the sea (§ The sea). The mood and the place shape each other:
 
 - **Place to mood.** Each zone has its odds of each mood (`moodConfig.zones`): the sewers lean creepy, the
   fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead

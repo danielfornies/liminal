@@ -2,7 +2,7 @@ import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
-import { fringe, glow, hex, laidAt, plain } from './helpers';
+import { glow, hex, laidAt, plain } from './helpers';
 
 const ashMeters: Vec2 = [2.2, 2.2];
 const ashSurface = () => photoGroundTexture({ seed: 9705, color: hex('#2e2a29'), meters: ashMeters, ground: 'gravel' });
@@ -89,7 +89,6 @@ export const infernalMaterials = {
         footstep: 'concrete',
     },
     hellAsh,
-    hellAshFringe: fringe(hellAsh, ashSurface, 9721),
     /** Iron gone black and scaled in the heat. */
     hellIron: plain('#241d1a', 0.62, 0.75),
     hellBone: plain('#8a7e68', 0.8),

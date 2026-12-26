@@ -3,7 +3,7 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import { corrugatedTexture } from '../textures/cityTextures';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { peelingPaintTexture, rivetedPlateTexture, waterStainedConcreteTexture } from '../textures/megaTextures';
-import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** Cinders and spilt oil trodden into dead earth, painted again for the fringe it lays over the ground beside it. */
 const slagGroundMeters: Vec2 = [4, 4];
@@ -60,11 +60,6 @@ export const industryMaterials = {
         footstep: 'gravel',
         puddles: true,
     },
-    slagGroundFringe: fringe(
-        { kind: 'standard', repeatMeters: slagGroundMeters, footstep: 'gravel' },
-        slagGroundSurface,
-        9408,
-    ),
     /** Dried chemical waste round the ponds, still wet to look at. */
     toxicSludge: { kind: 'standard', ...textures.toxicSludge, footstep: 'gravel' },
     /** Bright with whatever is dissolved in it, and never quite still. */

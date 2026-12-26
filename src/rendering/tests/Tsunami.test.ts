@@ -1,61 +1,146 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, test } from 'vitest';
+import { greatWaveConfig, type WaveWonder, waveManners, waveStance } from '../../design/greatWave';
 import { createSharedUniforms } from '../../materials/sharedUniforms';
+import { waveShape } from '../../materials/tsunamiMaterial';
+import type { Vec2 } from '../../types/geometry';
+import type { Mood } from '../../types/moods';
+import { shipConfig } from '../sea/FarShip';
 import { Tsunami, tsunamiConfig } from '../sea/Tsunami';
 
 const frame = 0.1;
 
-/** A shore with the sea out along +z, and someone standing on it. */
-const shore = () => {
+/** A shore with the sea out along +z, and someone standing on it, `near` as the wave had come before. */
+const shore = (near = 0) => {
     const shared = createSharedUniforms();
     shared.u_sea.value.set(0, 1, 0, 1);
     shared.u_seaOutward.value.set(0, 1, 0, 0);
-    const wave = new Tsunami(new Scene(), shared, 0, [0, 1]);
+    const wave = new Tsunami(new Scene(), shared, 0, [0, 1], near);
     const camera = new PerspectiveCamera();
-    const look = (seconds: number, way: 'out' | 'inland', isDue = true) => {
+    const look = (
+        seconds: number,
+        way: 'out' | 'inland',
+        span: Vec2 = [0, 1],
+        mood: Mood = 'serene',
+        wonder?: WaveWonder,
+    ) => {
         camera.lookAt(0, 0, way === 'out' ? 1 : -1);
         camera.updateMatrixWorld();
-        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, isDue);
+        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, { span, mood, wonder });
     };
-    return { wave, look, shared };
+    /** Looks away and back so many times. */
+    const turn = (times: number, span?: Vec2) => {
+        for (let index = 0; index < times; index++) {
+            look(tsunamiConfig.unseen + 1, 'inland', span);
+            look(1, 'out', span);
+        }
+    };
+    return { wave, look, turn, shared, camera };
 };
 
-describe('the wave that never comes', () => {
+describe('the wave that never arrives', () => {
     test('is never seen to rise: it is there on turning back', () => {
-        const { wave, look } = shore();
+        const { wave, look, turn } = shore();
         look(tsunamiConfig.after * 3, 'out');
-        expect(wave.dread).toBe(0);
-        look(tsunamiConfig.unseen + 1, 'inland');
-        look(1, 'out');
+        expect(wave.near).toBe(0);
+        turn(Math.ceil(greatWaveConfig.stances[0].at / greatWaveConfig.comes) - 1);
+        expect(wave.mesh.visible).toBe(false);
+        turn(1);
         expect(wave.mesh.visible).toBe(true);
     });
 
-    test('stands taller each time after, up to its tallest, and as far off as ever', () => {
-        const { wave, look } = shore();
-        look(tsunamiConfig.after + 1, 'inland');
-        let before = wave.dread;
-        expect(before).toBeGreaterThan(0);
-        for (let turn = 0; turn < 4; turn++) {
-            look(2, 'out');
-            look(tsunamiConfig.unseen + 1, 'inland');
-            expect(wave.dread).toBeGreaterThan(before);
-            before = wave.dread;
+    test('comes nearer each time after, and hardly at all while it is watched', () => {
+        const { wave, look, turn } = shore(0.4);
+        look(tsunamiConfig.after + 1, 'out');
+        for (let index = 0; index < 4; index++) {
+            const before = wave.near;
+            turn(1);
+            expect(wave.near).toBeGreaterThan(before + greatWaveConfig.comes * 0.9);
         }
-        look(3600, 'out');
-        expect(wave.dread).toBeLessThanOrEqual(1);
+        const before = wave.near;
+        look(10, 'out');
+        expect(wave.near - before).toBeLessThan(0.005);
+        expect(wave.near).toBeGreaterThan(before);
+    });
+
+    test('comes no nearer than its bay lets it, however long one stays, and never draws back', () => {
+        const { wave, look, turn } = shore();
+        look(tsunamiConfig.after + 1, 'out', [0.2, 0.4]);
+        turn(30, [0.2, 0.4]);
+        look(3600, 'out', [0.2, 0.4]);
+        expect(wave.near).toBeCloseTo(0.4);
+        turn(3, [0, 0.2]);
+        expect(wave.near).toBeCloseTo(0.4);
+    });
+
+    test('has come on by the next bay, but not before the eyes of someone looking at it', () => {
+        const { wave, look } = shore(0.3);
+        look(1, 'out', [0.2, 0.4]);
+        look(5, 'out', [0.6, 0.8]);
+        expect(wave.near).toBeLessThan(0.31);
+        look(0.2, 'inland', [0.6, 0.8]);
+        expect(wave.near).toBeCloseTo(0.6);
+    });
+
+    test('has come on for someone let out straight onto another shore', () => {
+        const { wave, look } = shore(0.3);
+        look(1, 'out', [0.2, 0.4]);
+        wave.hide();
+        look(0.1, 'out', [0.6, 0.8]);
+        expect(wave.near).toBeCloseTo(0.6);
+    });
+
+    test('takes after the next bay only once nobody is looking at it', () => {
+        const { wave, look } = shore(0.6);
+        look(1, 'out', [0.4, 0.6], 'dreamy');
+        expect(wave.manner).toBe(waveManners.glassy);
+        look(5, 'out', [0.4, 0.6], 'menacing');
+        expect(wave.manner).toBe(waveManners.glassy);
+        look(0.2, 'inland', [0.4, 0.6], 'menacing');
+        expect(wave.manner).toBe(waveManners.black);
+    });
+
+    test('stands still under a stare where it does that, and climbs again once they look away', () => {
+        const { wave, look } = shore(0.8);
+        const { after, slows, resumes } = tsunamiConfig.stops;
+        look(after - 1, 'out', [0.8, 1], 'eerie', 'stops');
+        expect(wave.moves).toBe(1);
+        look(slows + 2, 'out', [0.8, 1], 'eerie', 'stops');
+        expect(wave.moves).toBe(0);
+        const { near } = wave;
+        look(30, 'out', [0.8, 1], 'eerie', 'stops');
+        expect(wave.moves).toBe(0);
+        expect(wave.near).toBe(near);
+        look(resumes + 0.2, 'inland', [0.8, 1], 'eerie', 'stops');
+        expect(wave.moves).toBe(1);
+    });
+
+    test('never stands still off any other shore, nor while it is still far', () => {
+        const near = shore(0.8);
+        near.look(60, 'out', [0.8, 1], 'eerie');
+        expect(near.wave.moves).toBe(1);
+        const far = shore(0.3);
+        far.look(60, 'out', [0.2, 0.4], 'eerie', 'stops');
+        expect(far.wave.moves).toBe(1);
+    });
+
+    test('is where it was left as a world is opened again', () => {
+        const { wave, look } = shore(0.7);
+        look(0.1, 'out', [0.6, 0.8]);
+        expect(wave.mesh.visible).toBe(true);
+        expect(wave.near).toBeCloseTo(0.7);
     });
 
     test('holds its place whichever way the shore bends, so only the player turning loses sight of it', () => {
-        const { wave, look, shared } = shore();
-        look(tsunamiConfig.after + 1, 'inland');
-        look(1, 'out');
-        const before = wave.dread;
+        const { wave, look, turn, shared } = shore(0.4);
+        look(tsunamiConfig.after + 1, 'out');
+        const before = wave.near;
         // The beach underfoot now faces the other way, as round the end of a spit.
         shared.u_seaOutward.value.set(0, -1, 0, 0);
         look(tsunamiConfig.unseen + 1, 'out');
-        expect(wave.dread).toBeCloseTo(before, 2);
-        look(tsunamiConfig.unseen + 1, 'inland');
-        expect(wave.dread).toBeGreaterThan(before + 0.05);
+        expect(wave.near).toBeCloseTo(before, 2);
+        turn(1);
+        expect(wave.near).toBeGreaterThan(before + greatWaveConfig.comes * 0.9);
     });
 
     test('has its water climb all the way, ever faster', () => {
@@ -72,11 +157,26 @@ describe('the wave that never comes', () => {
         expect(paces).toEqual([...paces].sort((a, b) => a - b));
     });
 
-    test('stands off no other shore, and is not seen from under the sea', () => {
-        const { wave, look, shared } = shore();
-        look(tsunamiConfig.after * 2, 'inland', false);
-        expect(wave.dread).toBe(0);
-        look(tsunamiConfig.after * 2, 'inland');
+    test('has a ship lie before it, in the water, that nobody can come up to', () => {
+        const { wave, look, camera } = shore(0.5);
+        const [, ship] = wave.meshes;
+        look(1, 'out');
+        expect(ship.visible).toBe(true);
+        expect(ship.position.z).toBeCloseTo(shipConfig.out);
+        expect(Math.abs(ship.position.y)).toBeLessThanOrEqual(shipConfig.heaves);
+        camera.position.z = shipConfig.out;
+        look(1, 'out');
+        expect(ship.position.z - camera.position.z).toBeCloseTo(shipConfig.nearest);
+    });
+
+    test('has its foot beyond the ship, however near it comes', () => {
+        const { height, away, apron } = waveStance(1) ?? expect.fail('no wave');
+        expect(away - height * apron * waveShape.runsOut).toBeGreaterThan(shipConfig.out);
+    });
+
+    test('is not seen from under the sea', () => {
+        const { wave, look, shared } = shore(0.5);
+        look(1, 'out');
         expect(wave.mesh.visible).toBe(true);
         shared.u_sea.value.z = 1;
         look(1, 'out');

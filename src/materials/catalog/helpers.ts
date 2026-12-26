@@ -1,7 +1,6 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec, type TextureRecipe } from '../materialSpec';
 import { rgbFromHex } from '../textures/colors';
-import { fringeTexture } from '../textures/groundTextures';
 import type { TextureSet } from '../textures/TexelCanvas';
 import { type TileSwatch, type TileTextureOptions, tileTexture } from '../textures/tileTexture';
 
@@ -40,17 +39,6 @@ export const leafCard = {
     sway: 0.22,
     castShadow: false,
 } satisfies StandardSpec;
-
-/**
- * Ragged patches of a ground, laid over the ground beside it where the two run into each other: the
- * ground's own surface, painted afresh by `paint`, torn up by `seed` (see `fringeTexture`).
- */
-export const fringe = (ground: StandardSpec, paint: () => TextureSet, seed: number): StandardSpec => ({
-    ...ground,
-    textures: recipe(() => fringeTexture(paint(), seed)),
-    cutout: true,
-    castShadow: false,
-});
 
 /** A glowing surface of a single colour. */
 export const glow = (color: string, luminance: number): MaterialSpec => ({ kind: 'emissive', color, luminance });

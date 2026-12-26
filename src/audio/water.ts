@@ -1,3 +1,4 @@
+import type { WaveManner } from '../design/greatWave';
 import { clamp, lerp, smoothstep } from '../shared/math';
 import { anyBetween } from '../shared/random';
 import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
@@ -393,8 +394,26 @@ export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBan
     }
 };
 
-/** How loud the great wave is at its tallest, how long it takes to be noticed, in seconds, and the least change heard. */
-const farWaveSound = { level: 0.34, seconds: 9, least: 0.004 } as const;
+/**
+ * How loud the great wave is at its nearest, how long it takes to be noticed, in seconds, and the least change heard. Its
+ * `crest` is heard falling the plainer the nearer it is, from a level far off to one close by. The `note` some of them hum is a
+ * few tones, each with its level, so close together that they beat.
+ */
+export const farWaveSound = {
+    level: 0.34,
+    seconds: 9,
+    least: 0.004,
+    crest: [0.03, 0.14],
+    note: {
+        level: 0.045,
+        tones: [
+            [82.4, 1],
+            [82.61, 0.9],
+            [123.5, 0.22],
+            [164.9, 0.16],
+        ],
+    },
+} as const;
 
 /**
  * A wave hundreds of metres high, kilometres of it, always breaking and never here: less a sound than a weight in the
@@ -402,7 +421,10 @@ const farWaveSound = { level: 0.34, seconds: 9, least: 0.004 } as const;
  */
 export class FarWave {
     private readonly weight: GainNode;
+    private readonly crest: GainNode;
+    private readonly note: GainNode;
     private told = 0;
+    private sound?: WaveManner['sound'];
 
     constructor(
         private readonly context: AudioContext,
@@ -410,13 +432,24 @@ export class FarWave {
         output: Output,
     ) {
         this.weight = gain(context, 0);
+        this.note = gain(context, 0);
+        const hum = gain(context, 0.6);
+        for (const [hertz, level] of farWaveSound.note.tones) {
+            const tone = context.createOscillator();
+            tone.frequency.value = hertz;
+            tone.connect(gain(context, level)).connect(hum);
+            tone.start();
+        }
+        hum.connect(this.note);
+        sway(context, hum.gain, 0.031, 0.3);
+        output(this.note, 0.4);
         const heave = gain(context, 0.75);
         const depth = filter(context, 'lowpass', 74, 0.9);
         loop(context, noise.brown).connect(depth).connect(heave).connect(this.weight);
-        const crest = gain(context, 0.045);
+        this.crest = gain(context, farWaveSound.crest[0]);
         stereoLoop(context, noise.brown)
             .connect(filter(context, 'bandpass', 240, 0.6))
-            .connect(crest)
+            .connect(this.crest)
             .connect(heave);
         sway(context, heave.gain, 0.047, 0.2);
         sway(context, heave.gain, 0.019, 0.12);
@@ -424,16 +457,20 @@ export class FarWave {
         output(this.weight, 0);
     }
 
-    /** Follows how near the wave seems to be to coming, from 0 to 1. Called every frame. */
-    update(dread: number): void {
-        if (Math.abs(dread - this.told) < farWaveSound.least && (dread > 0 || this.told === 0)) return;
+    /** Follows how near the wave seems to be to coming, from 0 to 1, and its `sound`. Called every frame; says if it changed. */
+    update(dread: number, sound: WaveManner['sound']): boolean {
+        const isAlike = sound === this.sound && Math.abs(dread - this.told) < farWaveSound.least;
+        if (isAlike && (dread > 0 || this.told === 0)) return false;
 
         this.told = dread;
-        this.weight.gain.setTargetAtTime(
-            farWaveSound.level * dread ** 1.3,
-            this.context.currentTime,
-            farWaveSound.seconds / 3,
-        );
+        this.sound = sound;
+        const { level, seconds, crest, note } = farWaveSound;
+        const now = this.context.currentTime;
+        this.weight.gain.setTargetAtTime(level * sound.weight * dread ** 1.3, now, seconds / 3);
+        const falling = lerp(...crest, smoothstep(0.4, 1, dread)) * sound.crest;
+        this.crest.gain.setTargetAtTime(falling, now, seconds / 3);
+        this.note.gain.setTargetAtTime(note.level * sound.note * dread, now, seconds / 3);
+        return true;
     }
 }
 
