@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, over the wall
+
+This applies to every dream, including the one you are in.
+
+- The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
+- The walls themselves were three times too tall. From nearby they always claimed otherwise.
+
 ## 26 December 2026, the wave in the weather
 
 This applies to every dream, including the one you are in.
