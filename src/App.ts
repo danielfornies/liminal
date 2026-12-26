@@ -109,6 +109,7 @@ import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { GlassPlace, Standing, StatueMemory } from './types/statue';
+import { type StoodPlace } from './types/statue';
 import type { WeatherState } from './types/weather';
 import type {
     Bed,
@@ -165,7 +166,7 @@ import { Shelter, showIndoors } from './world/Shelter';
 import { Stalker } from './world/Stalker';
 import { StandInRing } from './world/StandInRing';
 import { StandingBeasts } from './world/StandingBeasts';
-import { type Staying, StoodPlaces } from './world/StoodPlaces';
+import { StoodPlaces } from './world/StoodPlaces';
 import {
     isBeside,
     mayStand,
@@ -2696,7 +2697,7 @@ export class App {
     }
 
     /** How the player stays where they are, standing still or sitting, or not at all while they walk or hold a hand. */
-    private get staying(): Staying | undefined {
+    private get staying(): StoodPlace | undefined {
         const { repose, feet } = this;
         if (!repose)
             return this.player.speed < dreamerConfig.lingeringSpeed ? { feet, yaw: this.player.yaw } : undefined;

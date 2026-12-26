@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../types/geometry';
+import { type Rgb } from './colors';
 
 /** RGBA8 pixels of one tiling image; `isColor` marks sRGB colour data as opposed to linear data. */
 export type PixelImage = { columns: number; rows: number; pixels: Uint8Array; isColor: boolean };
@@ -8,6 +9,9 @@ export type PixelImage = { columns: number; rows: number; pixels: Uint8Array; is
  * worker and sent to the main thread, where it becomes GPU textures.
  */
 export type TextureSet = { map: PixelImage; normalMap?: PixelImage; roughnessMap?: PixelImage };
+
+/** What a texture of one colour is painted from, `size` texels a side. */
+export type TextureOptions = { seed: number; color: Rgb; size?: number };
 
 /**
  * One texel being painted. `color` is sRGB in `[0, 1]`; `relief` is height in `[0, 1]`; `alpha` is coverage.

@@ -1,8 +1,8 @@
 import { archetypes } from '../design/archetypes';
 import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, Side } from '../types/world';
+import { type Stance } from '../types/world';
 import type { ChunkStreamer } from '../world/ChunkStreamer';
 import { chunkAt, edgeKey } from '../world/chunkKeys';
 import { planPatch } from '../world/curatedPlan';
@@ -11,14 +11,11 @@ import { parseExport, type WorldExport } from '../world/worldSave';
 import { download, element, pickTextFile } from './dom';
 import type { Toast } from './Toast';
 
-/** Where the player stands and looks, as the tools need it. */
-export type ArchitectFocus = { position: Vec2; yaw: number };
-
 export type ArchitectHost = {
     layout: WorldLayout;
     streamer: ChunkStreamer;
     toast: Toast;
-    focus: () => ArchitectFocus;
+    focus: () => Stance;
     /** Persists the save after an edit. */
     save: () => void;
     /** Switches to an imported world. */

@@ -2,15 +2,13 @@ import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
-
-type PaintOptions = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /**
  * Hoarding boards painted a bright colour long ago: wide vertical boards, the paint chalked and flaking
  * off in patches to grey wood, a streak of rust under every nail.
  */
-export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: PaintOptions & { boards?: number }) => {
+export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: TextureOptions & { boards?: number }) => {
     const noise = new PeriodicNoise(seed);
     const wood: Rgb = [0.34, 0.3, 0.25];
     return new TexelCanvas(size)
@@ -33,7 +31,12 @@ export const hoardingTexture = ({ seed, color, size = 512, boards = 4 }: PaintOp
 };
 
 /** Corrugated tin: ridged sheets rusted brown from every seam and edge, the grey of bare zinc between. */
-export const corrugatedTinTexture = ({ seed, color, size = 512, ridges = 10 }: PaintOptions & { ridges?: number }) => {
+export const corrugatedTinTexture = ({
+    seed,
+    color,
+    size = 512,
+    ridges = 10,
+}: TextureOptions & { ridges?: number }) => {
     const noise = new PeriodicNoise(seed);
     const rust: Rgb = [0.42, 0.2, 0.1];
     return new TexelCanvas(size)
@@ -56,7 +59,7 @@ export const corrugatedTinTexture = ({ seed, color, size = 512, ridges = 10 }: P
 };
 
 /** Tent canvas: a coarse weave, stained in patches and mildewed along its folds. */
-export const canvasTexture = ({ seed, color, size = 512 }: PaintOptions) => {
+export const canvasTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const mildew: Rgb = [0.18, 0.22, 0.16];
     return new TexelCanvas(size)
@@ -79,7 +82,7 @@ export const canvasTexture = ({ seed, color, size = 512 }: PaintOptions) => {
 };
 
 /** Black-painted board with a bloom of flaked, blistered paint and a few pale scratches, for a ghost train's face. */
-export const blackLacquerTexture = ({ seed, color, size = 256 }: PaintOptions) => {
+export const blackLacquerTexture = ({ seed, color, size = 256 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

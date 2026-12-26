@@ -1,13 +1,13 @@
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /**
  * Sheets folded flat and piled: six thick folds one on another, each rounded over at its edge with the dark of the next
  * fold under it, no two quite as thick, as white or as straight.
  */
-export const foldedLinenTexture = ({ seed, color, size = 256 }: { seed: number; color: Rgb; size?: number }) => {
+export const foldedLinenTexture = ({ seed, color, size = 256 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const folds = 6;
     const crease: Rgb = [0.2, 0.18, 0.16];
