@@ -174,8 +174,23 @@ const skull = (): Part[] => [
             [0, 0.066, 0.292],
         ] satisfies Vec3[],
     ].map((stone) => shard(stone, pales.blade)),
-    // Two slits of eyes under either blade, looking ahead, the second smaller than the first and further out.
-    ...mirrored([
+    // The roof of its mouth.
+    shard(
+        [
+            [0, -0.0005, 0.46],
+            [0.0255, -0.002, 0.388],
+            [-0.0255, -0.002, 0.388],
+            [0.02, -0.003, 0.34],
+            [-0.02, -0.003, 0.34],
+            [0, 0.006, 0.4],
+        ],
+        pales.mouth,
+    ),
+];
+
+/** Two slits of eyes under either blade of its brow, looking ahead, the second smaller than the first and further out. */
+const eyes = (): Part[] =>
+    mirrored([
         [
             [0.0325, 0.0002, 0.3755],
             [0.0455, 0.0066, 0.362],
@@ -190,20 +205,7 @@ const skull = (): Part[] => [
             [0.0518, 0.0058, 0.35],
             [0.0525, 0.0052, 0.338],
         ],
-    ]).map((stone) => shard(stone, eyeshine)),
-    // The roof of its mouth.
-    shard(
-        [
-            [0, -0.0005, 0.46],
-            [0.0255, -0.002, 0.388],
-            [-0.0255, -0.002, 0.388],
-            [0.02, -0.003, 0.34],
-            [-0.02, -0.003, 0.34],
-            [0, 0.006, 0.4],
-        ],
-        pales.mouth,
-    ),
-];
+    ]).map((stone) => shard(stone, eyeshine));
 
 /** A part of its lower jaw, which drops as its mouth opens, the more the further it lies from the hinge. */
 const gaping = (part: Part): Part => ({
@@ -292,9 +294,9 @@ const throat = (): Part =>
         ),
     );
 
-/** Its fins: scythes on an arm in front, two bones run out of each past the skin, small hooks behind, and a tail of blades. */
-const fins = (): Part[] => {
-    const arms = mirrored([
+/** Its front fins: scythes, each on an arm, with two bones run out of it past the skin. */
+const arms = (): Part[] =>
+    mirrored([
         [
             [0.022, -0.006, 0.205],
             [0.022, -0.014, 0.135],
@@ -323,6 +325,9 @@ const fins = (): Part[] => {
         );
         return { ...part, skins };
     });
+
+/** Its small hooks of fins behind, and its tail, all blades. */
+const rear = (): Part[] => {
     const hooks = mirrored([
         [
             [0.01, -0.012, -0.08],
@@ -361,8 +366,19 @@ const fins = (): Part[] => {
             [0, -0.108, -0.535],
         ],
     ];
-    return [...arms, ...[...hooks, ...tail].map((stone) => shard(stone, pales.blade))];
+    return [...hooks, ...tail].map((stone) => shard(stone, pales.blade));
 };
 
 export const leviathanGeometry = (): BufferGeometry =>
-    geometryOf([trunk(), ...spines(), ...gills(), ...skull(), ...mandibles(), ...teeth(), throat(), ...fins()]);
+    geometryOf([
+        trunk(),
+        ...spines(),
+        ...gills(),
+        ...skull(),
+        ...eyes(),
+        ...mandibles(),
+        ...teeth(),
+        throat(),
+        ...arms(),
+        ...rear(),
+    ]);
