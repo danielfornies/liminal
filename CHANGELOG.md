@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, how deep you are
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- The chambers under the sea used to drain and let you out somewhere else entirely, now and then into a garden in full sun. They now let you out about as deep as you went in, nearly always under a roof. Some hatches had nowhere suitable to go, and are no longer there.
+- The lit door on the sea bed now comes out on the sea bed. You will have to walk up out of the water yourself.
+
+This applies to new dreams only.
+
+- Caves, sewers, catacombs and hell are now under the ground. You go down to them, and if you leave, you leave by going up.
+- Streets, gardens and anything else with a sky over it have been put back on the ground. Some of them had been forty metres below it, and still had weather.
+
 ## 26 December 2026, the wave in the weather
 
 This applies to every dream, including the one you are in.
