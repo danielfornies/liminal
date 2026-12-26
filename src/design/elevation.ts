@@ -188,8 +188,6 @@ export const elevationConfig = {
  * the walk had come before, and a deep place lies under it, so that it is gone down to and climbed out of.
  */
 export const groundConfig = {
-    /** How wide the shelves of the land are, in chunks, that built places open to the sky lie on, where they have none of their own. */
-    shelf: 8,
     /** How far under the ground each deep place lies at the least, in metres. */
     under: { sewer: 9, catacombs: 13.5, cave: 13.5, hell: 31.5 } as Partial<Record<ZoneId, number>>,
     /** How far off, in chunks, open ground lies over a deep place, so that nobody looks down on it. */
@@ -364,7 +362,7 @@ const openFloorLevel = (seed: number, coordinates: ChunkCoordinates, zone: ZoneI
         const block = standsInBlock(seed, coordinates, zone, precincts);
         if (block) return storeyOfLand(seed, block);
     }
-    const { wing = groundConfig.shelf, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
+    const { wing = elevationConfig.wingCellSize, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
     // The alleys run between the streets, on the same shelves.
     return shelfLevel(seed, coordinates, { wing, follow: 1, of: shelvesOf ?? (zone === 'alley' ? 'street' : zone) });
 };
