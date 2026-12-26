@@ -240,7 +240,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['dreamy', 'serene', 'melancholy'],
     },
     solar1: {
-        zones: ['desert', 'field', 'downs', 'palace', 'celestial', 'meadow', 'house'],
+        zones: ['desert', 'field', 'downs', 'palace', 'celestial', 'meadow', 'house', 'courtyard'],
         moods: ['hopeful', 'solitary'],
     },
     'artemis-iii': {
@@ -267,7 +267,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['serene', 'dreamy', 'solitary'],
     },
     'ascent-descent': {
-        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery', 'swamp'],
+        zones: ['winter', 'sea', 'field', 'backyards', 'ghostPark', 'house', 'gallery', 'swamp', 'courtyard'],
         moods: ['solitary', 'melancholy', 'lonely', 'serene'],
     },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
@@ -282,11 +282,21 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     atbassphere5: { zones: ['parking', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },
     cathedral: {
-        zones: ['palace', 'amberHalls', 'hotel', 'poolrooms', 'cathedral', 'celestial', 'skyway', 'gallery'],
+        zones: [
+            'palace',
+            'amberHalls',
+            'hotel',
+            'poolrooms',
+            'cathedral',
+            'celestial',
+            'skyway',
+            'gallery',
+            'courtyard',
+        ],
         moods: ['serene', 'hopeful', 'dreamy'],
     },
     'cathedral-ii': {
-        zones: ['sea', 'palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter'],
+        zones: ['sea', 'palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery', 'winter', 'courtyard'],
         moods: ['dreamy', 'melancholy', 'solitary'],
     },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
