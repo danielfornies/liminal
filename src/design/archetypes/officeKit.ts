@@ -501,3 +501,6 @@ export const leftInOffice = (context: ChunkContext): void => {
     if (rankOf(context, count, half, (placement) => add(context, placement), 0.7))
         context.addSight([context.size / 2, context.size / 2], 2);
 };
+
+/** An inner wall of a grid, by its ends and the pair of cells it stands between. */
+export type MazeEdge = { from: Vec2; to: Vec2; cells: [number, number] };

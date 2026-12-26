@@ -6,7 +6,7 @@ import type { ArchetypeId } from './archetypes';
 import { evenedOdds } from './fullness';
 import { tintedTraits } from './moods';
 
-type WeatherOdds = Partial<Record<WeatherState, number>>;
+export type WeatherOdds = Partial<Record<WeatherState, number>>;
 type FrontKinds = Partial<Record<WeatherState, 'wall' | 'shelf'>>;
 
 const frontKinds: FrontKinds = { dustStorm: 'wall', blizzard: 'wall', storm: 'shelf' };

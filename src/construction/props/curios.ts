@@ -203,7 +203,7 @@ export const curioReach: Record<Curio, number> = {
     soap: 0.06,
 };
 
-type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
+export type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 
 /** Whether the geometry detail draws the smallest parts: see `ChunkContext.withDetail`. */
 

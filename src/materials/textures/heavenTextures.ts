@@ -2,16 +2,14 @@ import { clamp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 import { tuftClumps } from './wildTextures';
-
-type Options = { seed: number; color: Rgb; size?: number };
 
 /**
  * Lush grass seen from above, sprinkled with tiny flowers in `petals`, a few to every hand's breadth, so a
  * hillside reads as flowering even where no tuft stands.
  */
-export const flowerLawnTexture = ({ seed, color, petals, size = 512 }: Options & { petals: readonly Rgb[] }) => {
+export const flowerLawnTexture = ({ seed, color, petals, size = 512 }: TextureOptions & { petals: readonly Rgb[] }) => {
     const noise = new PeriodicNoise(seed);
     const deep: Rgb = [color[0] * 0.55, color[1] * 0.7, color[2] * 0.5];
     const cell = 7;
@@ -51,7 +49,7 @@ export const flowerTuftTexture = ({
     color,
     heads,
     size = 256,
-}: Options & { heads: readonly (readonly Rgb[])[] }) => {
+}: TextureOptions & { heads: readonly (readonly Rgb[])[] }) => {
     const clumps = Array.from({ length: tuftClumps }, (_, clump) =>
         Array.from({ length: 16 }, (_, index) => {
             const random = (salt: number) => hashUnit(seed, clump, index, salt);

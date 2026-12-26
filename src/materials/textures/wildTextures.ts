@@ -4,15 +4,13 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas } from './TexelCanvas';
-
-type Options = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /** For a generator that lays a photograph: the metres it covers along `u` and `v`, as its `repeatMeters`. */
-type LaidOptions = Options & { meters: Vec2 };
+type LaidOptions = TextureOptions & { meters: Vec2 };
 
 /** Pebbledash: a render thrown with small stones, flaking off in patches. Its stains are the material's `patches`. */
-export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
+export const pebbledashTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const bare: Rgb = [0.5, 0.46, 0.4];
     return new TexelCanvas(size)
@@ -28,7 +26,7 @@ export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
 };
 
 /** Mud plaster over straw: smoothed by hand, cracked in the sun, a few stalks left showing. */
-export const adobeTexture = ({ seed, color, size = 512 }: Options) => {
+export const adobeTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
@@ -44,7 +42,7 @@ export const adobeTexture = ({ seed, color, size = 512 }: Options) => {
 };
 
 /** Dried salt: white crust broken into plates, grey-pink earth in the seams, a faint glitter. */
-export const saltCrustTexture = ({ seed, color, size = 512 }: Options) => {
+export const saltCrustTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const earth: Rgb = [0.55, 0.47, 0.42];
     return new TexelCanvas(size)
@@ -66,7 +64,7 @@ export const saltCrustTexture = ({ seed, color, size = 512 }: Options) => {
 };
 
 /** Birch bark: chalk-white with dark horizontal lenticels, peeling in thin curls. */
-export const birchBarkTexture = ({ seed, color, size = 512 }: Options) => {
+export const birchBarkTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const dark: Rgb = [0.06, 0.055, 0.05];
     return new TexelCanvas(size)
@@ -112,7 +110,7 @@ export const rootBankTexture = ({ seed, color, meters, size = 512 }: LaidOptions
 };
 
 /** Dense foliage: overlapping leaves in a few tones of `color` shifting to `tint`, dark gaps between. */
-export const thicketTexture = ({ seed, color, tint, size = 512 }: Options & { tint: Rgb }) => {
+export const thicketTexture = ({ seed, color, tint, size = 512 }: TextureOptions & { tint: Rgb }) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
@@ -137,7 +135,11 @@ const hedgeLayers = 3;
  * and the ones beneath in the shade of them. `rows` is how many leaves stand up the texture. A `ragged` strip is the
  * hedge's top edge: shoots standing up from its foot (v = 0), ever fewer the higher, with clear air between.
  */
-const hedgeLeaves = ({ seed, color, tip, size = 512 }: Options & { tip: Rgb }, rows: number, ragged: boolean) => {
+const hedgeLeaves = (
+    { seed, color, tip, size = 512 }: TextureOptions & { tip: Rgb },
+    rows: number,
+    ragged: boolean,
+) => {
     const noise = new PeriodicNoise(seed);
     const leaves = Array.from({ length: hedgeCells * rows * hedgeLayers }, (_, index) => {
         const random = (salt: number) => hashUnit(seed, index, salt);
@@ -190,17 +192,17 @@ const hedgeLeaves = ({ seed, color, tip, size = 512 }: Options & { tip: Rgb }, r
 };
 
 /** The face of a clipped hedge, close-leaved. */
-export const clippedHedgeTexture = (options: Options & { tip: Rgb }) => hedgeLeaves(options, hedgeCells, false);
+export const clippedHedgeTexture = (options: TextureOptions & { tip: Rgb }) => hedgeLeaves(options, hedgeCells, false);
 
 /** How much wider than tall the strip of {@link hedgeFringeTexture} is. */
 export const hedgeFringeAspect = 11;
 
 /** The shoots along the top of a clipped hedge, seen side on, for a card standing along its edge. */
-export const hedgeFringeTexture = (options: Options & { tip: Rgb }) =>
+export const hedgeFringeTexture = (options: TextureOptions & { tip: Rgb }) =>
     hedgeLeaves(options, hedgeCells / hedgeFringeAspect, true);
 
 /** Straw: bundled stalks lying one way, bright and dull strands, a darker weathered patch. */
-export const strawTexture = ({ seed, color, size = 256 }: Options) => {
+export const strawTexture = ({ seed, color, size = 256 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x }) => {
@@ -241,7 +243,13 @@ export const bladeTones = { all: 16, green: 12 } as const;
  * blades rise from a tight root in the middle of the foot (v = 0) and splay out as they climb, bowing over,
  * the tallest in the middle, with clear air between them; darker at the root, `tip` towards the ends.
  */
-export const grassTuftTexture = ({ seed, color, tip, foot, size = 256 }: Options & { tip: Rgb; foot?: number }) => {
+export const grassTuftTexture = ({
+    seed,
+    color,
+    tip,
+    foot,
+    size = 256,
+}: TextureOptions & { tip: Rgb; foot?: number }) => {
     const clumps = Array.from({ length: tuftClumps }, (_, clump) =>
         Array.from({ length: 34 }, (_, index) => {
             const random = (salt: number) => hashUnit(seed, clump, index, salt);
@@ -298,7 +306,7 @@ export const grassBladeTexture = ({
     dry,
     dryTip,
     size = 64,
-}: Options & { tip: Rgb; dry: Rgb; dryTip: Rgb }) =>
+}: TextureOptions & { tip: Rgb; dry: Rgb; dryTip: Rgb }) =>
     new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             const strip = Math.floor(u * bladeTones.all);
@@ -313,7 +321,7 @@ export const grassBladeTexture = ({
  * A spray of leaves seen from outside a crown: pointed leaves radiating from the middle of the card, each
  * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else.
  */
-export const leafClusterTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+export const leafClusterTexture = ({ seed, color, tip, size = 256 }: TextureOptions & { tip: Rgb }) => {
     const leaves = Array.from({ length: 140 }, (_, index) => {
         const reach = 0.42 * Math.sqrt(hashUnit(seed, index, 1));
         const around = hashUnit(seed, index, 2) * Math.PI * 2;
@@ -377,7 +385,7 @@ const needlesAlong = (seed: number, shoot: number, from: Vec2, to: Vec2, reach: 
  * A spruce frond seen from above: a stem from the top edge of the card to near its foot, close-set needles
  * raked forward along it and along a few side shoots, lighter towards the tips. Clear everywhere else.
  */
-export const frondTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+export const frondTexture = ({ seed, color, tip, size = 256 }: TextureOptions & { tip: Rgb }) => {
     const stem: [Vec2, Vec2] = [
         [0.5, 0.98],
         [0.5 + (hashUnit(seed, 0, 1) - 0.5) * 0.15, 0.06],
@@ -493,7 +501,7 @@ const strandCentre = (strand: Strand, y: number, height: number): number =>
  * A curtain of willow strands hung from the top edge of a tall card (v = 1): thin stems falling to uneven
  * lengths, each hung with narrow leaves on alternate sides, drooping, paler towards their tips. Clear between.
  */
-export const willowStrandTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+export const willowStrandTexture = ({ seed, color, tip, size = 256 }: TextureOptions & { tip: Rgb }) => {
     const card: Vec2 = [size, size * 2];
     const [width, height] = card;
     const strandCount = 9;
@@ -522,7 +530,7 @@ export const willowStrandTexture = ({ seed, color, tip, size = 256 }: Options & 
 };
 
 /** Cushion moss close to: a dense fur of tiny stems, greener on the crowns and darker in the hollows. */
-export const mossTexture = ({ seed, color, tint, size = 256 }: Options & { tint: Rgb }) => {
+export const mossTexture = ({ seed, color, tint, size = 256 }: TextureOptions & { tint: Rgb }) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

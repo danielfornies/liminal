@@ -4,12 +4,10 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { fittedTo, overlayPhoto, paintPhoto, photo, photoTexel, scatteredPhoto, texelMetersOf } from './surfacePhotos';
-import { TexelCanvas } from './TexelCanvas';
-
-type RockOptions = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 /** The rock of a cave: its colour, the stain water leaves running down it, and how it is pitted and wet. */
-type CaveRockOptions = RockOptions & {
+type CaveRockOptions = TextureOptions & {
     stain: Rgb;
     /** How much of it water runs over and darkens, from 0 to 1. */
     wetness: number;
@@ -72,7 +70,7 @@ export const cragRockTexture = ({ seed, color, size = 768, stain, wetness, meter
 };
 
 /** Stones laid dry in a wall, thin and long, `color` over all of them. */
-export const dryStoneTexture = ({ seed, color, meters, size = 512 }: RockOptions & { meters: Vec2 }) => {
+export const dryStoneTexture = ({ seed, color, meters, size = 512 }: TextureOptions & { meters: Vec2 }) => {
     const noise = new PeriodicNoise(seed);
     const canvas = new TexelCanvas(size);
     const stones = photo('dryStone', texelMetersOf(canvas, meters));
@@ -92,7 +90,7 @@ export const dryStoneTexture = ({ seed, color, meters, size = 512 }: RockOptions
  * Flowstone: calcite poured over rock in smooth, rippled sheets, banded cream, amber and rose, the
  * ripples running across the way the water went.
  */
-export const flowstoneTexture = ({ seed, color, size = 512 }: RockOptions) => {
+export const flowstoneTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const amber: Rgb = [0.62, 0.42, 0.24];
     const rose: Rgb = [0.72, 0.52, 0.46];
@@ -134,7 +132,7 @@ const markOf = (kind: number, dx: number, dy: number, radius: number): number =>
  * A wall of rock painted with abstract marks in red ochre and white: dots in rows, hands, wavering lines
  * and concentric rings, none of them a letter, set on a ground of pale sandstone.
  */
-export const pictographTexture = ({ seed, color, size = 512 }: RockOptions) => {
+export const pictographTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const ochre: Rgb = [0.52, 0.17, 0.1];
     const chalk: Rgb = [0.88, 0.84, 0.74];
@@ -176,7 +174,7 @@ export const pictographTexture = ({ seed, color, size = 512 }: RockOptions) => {
 };
 
 /** Bat droppings and cave earth: near-black and brown clots over dry grey dust, a crust of pale where it dried. */
-export const guanoTexture = ({ seed, color, size = 512 }: RockOptions) => {
+export const guanoTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

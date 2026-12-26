@@ -21,7 +21,7 @@ import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
-import { leftInOffice, roomOnFloor } from './officeKit';
+import { leftInOffice, type MazeEdge, roomOnFloor } from './officeKit';
 import { addRoomWallPanel, alongRoomWall, doorApproaches } from './planRecipes';
 import {
     axisFrame,
@@ -144,11 +144,8 @@ const boardroom: Archetype = {
     },
 };
 
-/** Cell-index pairs of a grid's inner walls, as in the backrooms maze. */
-type CellWall = { from: Vec2; to: Vec2; cells: [number, number] };
-
-const cellWalls = (count: number, cell: number): CellWall[] => {
-    const walls: CellWall[] = [];
+const cellWalls = (count: number, cell: number): MazeEdge[] => {
+    const walls: MazeEdge[] = [];
     for (let i = 0; i < count; i++)
         for (let j = 0; j < count; j++) {
             const index = i * count + j;
@@ -169,10 +166,10 @@ const cellWalls = (count: number, cell: number): CellWall[] => {
 };
 
 /** Which of the cell walls a random tree of paths leaves standing between rooms: every cell stays reachable. */
-const treeOf = (random: SeededRandom, count: number, walls: CellWall[]): Set<CellWall> => {
+const treeOf = (random: SeededRandom, count: number, walls: MazeEdge[]): Set<MazeEdge> => {
     const parent = Array.from({ length: count * count }, (_, index) => index);
     const root = (cell: number): number => (parent[cell] === cell ? cell : (parent[cell] = root(parent[cell])));
-    const tree = new Set<CellWall>();
+    const tree = new Set<MazeEdge>();
     for (const wall of random.shuffle([...walls])) {
         const [a, b] = wall.cells.map(root);
         if (a === b) continue;

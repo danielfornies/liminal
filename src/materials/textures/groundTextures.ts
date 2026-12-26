@@ -5,9 +5,7 @@ import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import type { PhotoName } from './photoCatalog';
 import { overlayPhoto, paintPhoto, type ScatterOptions, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
-
-type GroundOptions = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /**
  * Worn asphalt from a photograph of the real thing, with tar seams and, with `wetness`, standing puddles that turn glossy and
@@ -19,7 +17,7 @@ export const asphaltTexture = ({
     meters,
     size = 1024,
     wetness = 0,
-}: GroundOptions & { meters: Vec2; wetness?: number }) => {
+}: TextureOptions & { meters: Vec2; wetness?: number }) => {
     const noise = new PeriodicNoise(seed);
     const canvas = new TexelCanvas(size);
     const asphalt = scatteredPhoto({ seed, meters, photo: 'asphalt', canvas });
@@ -54,7 +52,7 @@ export const photoGroundTexture = ({
     contrast = 1,
     turned,
     size = 1024,
-}: GroundOptions &
+}: TextureOptions &
     Omit<ScatterOptions, 'photo' | 'canvas'> & {
         ground: PhotoName;
         roughness?: number;
@@ -81,7 +79,7 @@ export const wetMudTexture = ({
     meters,
     slurry,
     size = 1024,
-}: GroundOptions & { meters: Vec2; slurry: number }) => {
+}: TextureOptions & { meters: Vec2; slurry: number }) => {
     const noise = new PeriodicNoise(seed);
     const canvas = new TexelCanvas(size);
     const mud = scatteredPhoto({ seed, meters, photo: 'mud', patch: 1.2, canvas });
@@ -116,7 +114,7 @@ export const rippledSandTexture = ({
     meters,
     crests,
     size = 1024,
-}: GroundOptions & { meters: Vec2; crests: number }) => {
+}: TextureOptions & { meters: Vec2; crests: number }) => {
     const noise = new PeriodicNoise(seed);
     const canvas = new TexelCanvas(size);
     const sand = scatteredPhoto({ seed, meters, photo: 'sand', canvas });

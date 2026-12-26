@@ -4,7 +4,7 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, scaleRgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** Regency stripes: wide and hair-thin bands of two inks, a faint watermark of silk between them. */
 export const stripeWallTexture = ({
@@ -137,11 +137,8 @@ export const ribbedConcreteTexture = ({
     color,
     ribs = 8,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     ribs?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -157,15 +154,7 @@ export const ribbedConcreteTexture = ({
 };
 
 /** Bush-hammered concrete: a surface pocked all over by the hammer, in small dark craters. */
-export const bushHammeredTexture = ({
-    seed,
-    color,
-    size = 512,
-}: {
-    seed: number;
-    color: Rgb;
-    size?: number;
-}): TextureSet => {
+export const bushHammeredTexture = ({ seed, color, size = 512 }: TextureOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {

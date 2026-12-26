@@ -5,7 +5,7 @@ import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type Curio, curioReach, curios, drawCurio, pick } from './curios';
+import { type Curio, curioReach, curios, type Draw, drawCurio, pick } from './curios';
 
 /**
  * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
@@ -231,8 +231,6 @@ const towels: readonly MaterialKey[] = [
     'roomSetClay',
 ];
 const glassy: readonly MaterialKey[] = ['bottle', 'glass', 'carBrown', 'leaf', 'carBlack'];
-
-type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 
 /** Whether the geometry detail draws the smallest parts: see `ChunkContext.withDetail`. */
 

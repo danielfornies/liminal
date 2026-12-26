@@ -40,6 +40,7 @@ import {
     furnishSideRoom,
     leftInOffice,
     lightOfficePlan,
+    type MazeEdge,
     officeDoor,
     sideRoomPlan,
     strayThings,
@@ -128,8 +129,6 @@ const openPlan: Archetype = {
         leftInOffice(context);
     },
 };
-
-type MazeEdge = { from: Vec2; to: Vec2; cells: [number, number] };
 
 /** Interior walls between the cells of an `count` × `count` grid, as cell-index pairs. */
 const mazeEdges = (count: number, cellSize: number): MazeEdge[] => {
