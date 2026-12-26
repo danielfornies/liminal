@@ -32,7 +32,7 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
         ground: 3.7,
         storey: 3.1,
         groundWindows: true,
-        balconies: true,
+        balconies: 'iron',
         window: {
             width: 0.44,
             sill: 0.05,
@@ -71,6 +71,14 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
         groundWindows: true,
         pilasters: true,
         window: { width: 0.56, sill: 0.5, height: 2.2, head: 'round', panes: [3, 5], frame: 'paintCream', lit: 0.8 },
+    },
+    lakeCourt: {
+        facing: 'boardConcrete',
+        trim: 'concrete',
+        ground: 4.6,
+        storey: 3.2,
+        balconies: 'decks',
+        window: { width: 0.86, sill: 0.1, height: 2.3, head: 'flat', panes: [3, 1], frame: 'metalDark', lit: 0.35 },
     },
     deskCourt: {
         facing: 'metalDark',

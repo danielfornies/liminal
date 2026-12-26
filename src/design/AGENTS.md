@@ -204,7 +204,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - **courts in the great buildings**, from the seventeenth edition: four rooms square, open to the sky, in the middle of
     schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
     building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
-    is climbed indoors.
+    is climbed indoors. The concrete halls have theirs from the nineteenth edition (`lakes`).
   - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
     bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
     the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.

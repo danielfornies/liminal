@@ -7,6 +7,7 @@ import {
     laysCourts,
     laysFactories,
     laysFairHalls,
+    laysHomes,
     laysMixedDistricts,
     laysOutposts,
 } from './journey';
@@ -178,6 +179,21 @@ export const precincts = {
         ways: { door: 0.5, wide: 0.36, wall: 0.14 },
         onItsHost: true,
         laidBy: laysCourts,
+    },
+    /** A lake held up between walls in the middle of the concrete halls, their terraces looking down on it. */
+    lakes: {
+        blocks: { brutalist: { courtyard: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 4,
+            share: 0.62,
+            shapes: { square: 1, wide: 0, deep: 0 },
+            streams: { row: 'lakeRow', block: 'lakeBlock', shape: 'lakeShape' },
+        },
+        stream: 'lakeKind',
+        ways: { door: 0.3, wide: 0.6, wall: 0.1 },
+        onItsHost: true,
+        laidBy: laysHomes,
     },
     /** A spring open to the sky in the middle of the baths. */
     springs: {

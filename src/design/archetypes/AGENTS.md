@@ -849,7 +849,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
   - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
     garth with one old tree;
-  - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to.
+  - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to;
+  - in the concrete halls, a lake held up to the chest between walls, with the ways through it cut to the ground and a
+    rowing boat afloat at eye level (`courtLake.ts`).
   Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and

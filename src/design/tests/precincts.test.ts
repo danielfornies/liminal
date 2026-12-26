@@ -142,11 +142,18 @@ describe('places that stand within another', () => {
     test('are courts on the level in the middle of the great buildings, each of one kind that suits its building', () => {
         expect(precinctsOf('school', 16)).toBeUndefined();
         expect(precinctsOf('school', 17)).toBe(precincts.innerCourts);
-        for (const host of ['school', 'hotel', 'cathedral'] as const) {
+        expect(precinctsOf('brutalist', 18)).toBeUndefined();
+        expect(precinctsOf('brutalist', 19)).toBe(precincts.lakes);
+        const hosts = [
+            ['school', precincts.innerCourts],
+            ['hotel', precincts.innerCourts],
+            ['cathedral', precincts.cloisters],
+            ['brutalist', precincts.lakes],
+        ] as const;
+        for (const [host, set] of hosts) {
             const layout = new WorldLayout(3, { ...emptySave(), steps: parseSteps(`${host},${host}`).steps });
             const courts = new Map<string, { archetype: ArchetypeId; elevation: number }[]>();
             for (const chunk of around) {
-                const set = host === 'cathedral' ? precincts.cloisters : precincts.innerCourts;
                 const block = blockAt(3, chunk, set);
                 if (
                     !block ||

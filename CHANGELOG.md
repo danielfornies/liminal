@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, at home
+
+This applies to dreams you have not started yet.
+
+- The concrete halls have a lake in the middle. It has been put on a shelf. You walk through it at the bottom, dry, and there is a boat next to your head.
+
 ## 26 December 2026, people live in the megastructure
 
 - There is a street inside the megastructure now, with cobbles, front doors and shut shops. The sky was not included.
