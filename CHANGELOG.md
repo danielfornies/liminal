@@ -8,6 +8,19 @@ This applies to every dream with the works in it, including the one you are in.
 
 - The thick cables in the works swung about like string. They move half as far now, in the wind and when something heavy lands. They still move.
 
+## 26 December 2026, under everything else
+
+This applies to every dream, including the one you are in.
+
+- It was not only the roots. The snow had also been taking branches, beams, posts and ropes for roofs, and left bare patches under them, most of all at the burnt house. A roof now has to be about as wide as a door before the snow believes in it. The house is still burnt.
+
+## 26 December 2026, down to the ground
+
+This applies to every dream, including the one you are in.
+
+- Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
+- Up in the snow, water that had frozen as it fell came out through the back of the rock in a flat blue sheet, like a door left standing. It now stays on the side it fell down.
+
 ## 26 December 2026, the signs are broken
 
 This applies to the first thing you see, the title card and the last card.

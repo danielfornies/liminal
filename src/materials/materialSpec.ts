@@ -113,8 +113,6 @@ export type StandardSpec = Common & {
     /** A sheet with no back of its own, as a frond is: drawn from both sides. */
     thin?: boolean;
     castShadow?: boolean;
-    /** Whether it keeps rain and snow off what lies under it (`CoverMap`), as all does but slender things such as roots. */
-    shelters?: false;
     /**
      * How a step on it sounds, for floors not listed in `footstepSurfaces.ts`; left out, and not listed
      * there, it is never taken for the ground.

@@ -181,7 +181,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`);
 - **houses have another side**, rows of windows over open land that raises no wall of its own there, by the style of their front
-  (`backs` in the same file).
+  (`backs` in the same file). Where that land lies lower the wall goes down to it (`edgeWallFoot` in `walls.ts`), or the houses hang
+  in the air.
 
 Past the built chunks the houses of a front are plain faces with windows (`elements/farFronts.ts`). A terrace keeps the walls,
 the slates and the odds of a gable and a chimney it is built with (`terraceOf`, `terraceRoofs`), or its roofs make an even saw. A
