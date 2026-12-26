@@ -330,6 +330,26 @@ const layLines = (
     return laid;
 };
 
+/** Stands whatever lamps lead through a room to the way out of a cove, before anything else is there; true if there are any. */
+export const layLampsOut = (context: ChunkContext): boolean => {
+    const { lampsOut = [] } = context.info;
+    const { axis, sign } = seaward(context);
+    for (const at of lampsOut) {
+        context.placement.reserve(rectAround(at, 0.6));
+        addStreetLamp(
+            context,
+            {
+                position: at,
+                turns: 0,
+                elevation: context.groundHeight(at) - 0.08,
+                pose: { ...askew(context.random, 0, 0.03), yaw: (axis ? 0 : Math.PI / 2) + (sign < 0 ? Math.PI : 0) },
+            },
+            { state: 'lit', height: 4.8, head: 'globe' },
+        );
+    }
+    return lampsOut.length > 0;
+};
+
 /** Lays what the tale of its stretch of the coast sets down in a room, before anything else is; true if it has any. */
 export const layTale = (context: ChunkContext): boolean => {
     const shore = shoreOfRoom(context);

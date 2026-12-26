@@ -36,9 +36,19 @@ export const dreamerConfig = {
      * leaning over the others', to the power of the leaning's strength times `sharpness`, and never below
      * `least`. A theme's within the family is reckoned likewise, but kept between `themes[0]` and `themes[1]`
      * times its own odds, so the walk still meets most of every family's places, only more of some. A room's
-     * within its zone, by the moods it suits, is kept between `rooms[0]` and `rooms[1]` times its own.
+     * within its zone, by the moods it suits, is kept between `rooms[0]` and `rooms[1]` times its own. By a cove the
+     * dreamer chooses `byCove` chunks ahead instead, so that the way out of it along the bed has somewhere to lead.
      */
-    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05, themes: [0.4, 3], rooms: [0.4, 3] },
+    choosing: {
+        ahead: 22,
+        byCove: 46,
+        from: 6,
+        reach: 24,
+        sharpness: 3,
+        least: 0.05,
+        themes: [0.4, 3],
+        rooms: [0.4, 3],
+    },
     /**
      * What the dream leaves in the house woken to: the tones held in view at least `least` seconds over the
      * whole walk, at most `tones` of them, and the thing held in view longest lately, once held `kept` seconds.

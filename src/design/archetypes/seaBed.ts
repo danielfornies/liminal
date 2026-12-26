@@ -4,7 +4,7 @@ import { bedDepth, seaProfiles } from '../coastLand';
 import type { Archetype } from './archetype';
 import { layCoastRoad } from './coastRoad';
 import { depthAt, headingDown } from './seaGround';
-import { layTale } from './seaTales';
+import { layLampsOut, layTale } from './seaTales';
 import { addLastThing, layGreatThing, layWildBed, strewSeaThings } from './seaThings';
 
 const [never, forever] = [-1e6, 1e6];
@@ -18,7 +18,11 @@ const seaBeach: Archetype = {
     offshore: { shelf: [never, 2], deep: [never, 2] },
     landsEnd: 'beach',
     build: (context) => {
+        const isLit = layLampsOut(context);
         const road = layCoastRoad(context);
+        // Nothing stands between the way down and the lamps.
+        if (isLit) return;
+
         const tale = layTale(context);
         strewSeaThings(context, road || tale ? 1 : context.random.integer(1, 3));
     },
@@ -32,7 +36,7 @@ const seaShallows: Archetype = {
     relief: 0.25,
     offshore: { shelf: [2, 28], deep: [2, 28] },
     build: (context) => {
-        const tale = layTale(context);
+        const tale = layLampsOut(context) || layTale(context);
         layWildBed(context);
         strewSeaThings(context, tale ? 0 : context.random.integer(0, 2));
     },
@@ -47,7 +51,7 @@ const seaBed: Archetype = {
     offshore: { shelf: [28, 62], deep: [28, 62] },
     build: (context) => {
         // Most of the bed is empty: what lies there is come upon.
-        if (!layTale(context)) layGreatThing(context, 0.4);
+        if (!layLampsOut(context) && !layTale(context)) layGreatThing(context, 0.4);
         layWildBed(context);
     },
 };
@@ -60,7 +64,7 @@ const seaDim: Archetype = {
     relief: 0.9,
     offshore: { shelf: [62, 86], deep: [62, 100] },
     build: (context) => {
-        if (!layTale(context)) layGreatThing(context, 0.45);
+        if (!layLampsOut(context) && !layTale(context)) layGreatThing(context, 0.45);
         layWildBed(context);
     },
 };

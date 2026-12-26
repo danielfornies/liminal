@@ -10,6 +10,28 @@ This applies to the first thing you see, the title card and the last card.
 - Whichever tube was unwell now only sighs from time to time.
 - The sign you see once you are awake is in one piece. Nobody repaired it. It was never broken there.
 
+## 26 December 2026, the lamps go on
+
+This applies to every dream with a cove you have not come to yet.
+
+- There was one way out of the first small beach, and it was the way you came in. There are two now. Somebody has put up a row of street lamps, starting on the sand. They do not stop at the water.
+- They are all lit. We have not been able to find out who pays for them.
+- Where they end there is a door. It lets you out further on than you were, which is more than can be said for most of the doors down there.
+
+## 26 December 2026, the works have been finished from a distance
+
+This applies to every dream with the works in it, including the one you are in. The last part applies to every dream.
+
+- The works far off used to be put together from whatever cladding was left over. Each building now has one kind, with floors, flues and chimneys that get thinner towards the top. They are no better inside.
+- The great chimneys no longer stand in the sky over the sea. Nobody had asked them to.
+- The dream used to stop for a moment every few steps while it worked out what the next room was made of. It now works out the nearest rooms first, and does more of it before you are let in. You may wait a little longer at the title. It should stop less after that.
+
+## 26 December 2026, heavier cables
+
+This applies to every dream with the works in it, including the one you are in.
+
+- The thick cables in the works swung about like string. They move half as far now, in the wind and when something heavy lands. They still move.
+
 ## 26 December 2026, under everything else
 
 This applies to every dream, including the one you are in.

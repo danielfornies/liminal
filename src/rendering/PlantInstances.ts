@@ -16,6 +16,8 @@ export class PlantInstances extends InstancedMesh {
     private laid = 0;
     /** What the ones handed over were chosen for: undefined once they are laid out anew. */
     private seenBy: Matrix4 | undefined;
+    /** Whether what stands at `x` and `z` is left out, in view or not: undefined while everything stands. */
+    private leftOut: ((x: number, z: number) => boolean) | undefined;
     private readonly toView = new Matrix4();
     private readonly planes = new Float32Array(sides * 4);
 
@@ -42,6 +44,17 @@ export class PlantInstances extends InstancedMesh {
         return this.laid > 0;
     }
 
+    /**
+     * Leaves out whatever stands where `isGone` says, from the middle of them all. What a shader discards still costs its
+     * pixels, and hides nothing behind it.
+     */
+    leaveOut(isGone: ((x: number, z: number) => boolean) | undefined): void {
+        if (isGone === this.leftOut) return;
+
+        this.leftOut = isGone;
+        this.seenBy = undefined;
+    }
+
     /** Picks out those in view of `camera` as they are about to be drawn. */
     override onBeforeRender(_renderer: unknown, _scene: unknown, camera: Camera): void {
         const box = this.geometry.boundingBox;
@@ -52,7 +65,10 @@ export class PlantInstances extends InstancedMesh {
 
         this.seenBy = (this.seenBy ?? new Matrix4()).copy(this.toView);
         this.placeSides();
-        this.hand((index) => this.isInView(index, box));
+        const { leftOut, matrices } = this;
+        this.hand(
+            (index) => !leftOut?.(matrices[index * 16 + 12], matrices[index * 16 + 14]) && this.isInView(index, box),
+        );
     }
 
     private hand(isWanted: (index: number) => boolean): void {

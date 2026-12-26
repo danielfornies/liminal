@@ -550,7 +550,7 @@ const collapsedFloor: Archetype = {
                 const from: Vec3 = [x, ceilingHeight, z];
                 const end: Vec3 = [x + random.range(-0.5, 0.5), random.range(-7, 3.5), z + random.range(-0.5, 0.5)];
                 const radius = random.range(0.02, 0.06);
-                dangling(mesh, from, ceilingHeight - end[1], () => mesh.tube('cable', from, end, radius, 5));
+                dangling(mesh, from, ceilingHeight - end[1], () => mesh.tube('cable', from, end, radius, 5), 'hawser');
             }
         }
         anchors.push(

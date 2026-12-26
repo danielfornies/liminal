@@ -144,6 +144,8 @@ export type ChunkInfo = {
     seaLevel?: number;
     /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */
     letsInto?: ZoneId;
+    /** Where the lamps stand that lead from a cove to the lock out of it (`design/lampsOut.ts`), in the chunk's own coordinates. */
+    lampsOut?: readonly Vec2[];
     /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
     bySea?: true;
     worldSeed: number;
