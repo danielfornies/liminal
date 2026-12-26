@@ -1,3 +1,4 @@
+import { worldConfig } from '../design/worldConfig';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides } from '../types/world';
 
@@ -46,6 +47,13 @@ export const edgeKey = ({ x, z }: ChunkCoordinates, side: Side): string => {
 
 /** How far apart two chunks lie, in chunks. */
 export const chunksBetween = (a: ChunkCoordinates, b: ChunkCoordinates): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** How many metres a point on the floor plane lies from the nearest side of a chunk; 0 within it. */
+export const metersToChunk = ([x, z]: Vec2, coordinates: ChunkCoordinates): number => {
+    const size = worldConfig.chunkSize;
+    const [left, top] = [coordinates.x * size, coordinates.z * size];
+    return Math.hypot(Math.max(left - x, 0, x - left - size), Math.max(top - z, 0, z - top - size));
+};
 
 /** The two chunks an edge separates. */
 export const chunksOfEdge = (key: string): [ChunkCoordinates, ChunkCoordinates] => {

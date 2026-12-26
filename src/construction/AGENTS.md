@@ -188,7 +188,8 @@ old yews of the graveyards, the maples and bamboo of the gardens, one simple sha
 recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
 its line in `planted`, and a new garden always does, in `gardens`.
 
-A stand-in has no room, no lamps and no other props: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
+A stand-in has no room, no lamps and no other props: a few hundred triangles at most, and twice that for a yard heaped with
+plant on every side (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
 
@@ -411,8 +412,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   manifolds and shutters stand at a body's height. Over them decks carry vessels, ducts, hoppers and tanks, tier on
   tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Some of them rise
   in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
-  stand-in draws the same heap's outline (`plantSteps`), clad in the plant's own dark colours from the ground up: the bare wall
-  behind would stand as a pale slab before the chimneys past it. Over `nearHeight` it is drawn coarser and without rails.
+  stand-in draws the same heap's outline (`plantSteps`, `plantOutline`) in tiers that stand out by different depths, in the one
+  cladding the real front has (`plantCladding`): colours picked tier by tier read as a patchwork. It goes down to the ground, or the
+  bare wall behind would stand as a pale slab before the chimneys past it. Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).
   Where the works come down to the sea, they show this face to the beach in place of the shore's own wall (`design/fronts.ts`).

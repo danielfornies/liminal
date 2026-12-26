@@ -79,10 +79,13 @@ So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
 - each material needs one shader for the scene's multisampled pass and one for the floor's mirror, and both
   are compiled, a piece at a time between frames, before a streamed chunk joins the scene;
 - loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
-  shadows, the mirror and the passes after the scene;
+  shadows, the mirror and the passes after the scene, and keeps the title up until the GPU is through with them
+  (`caughtUp`), or a busy machine freezes for seconds as the player sets off;
+- a chunk is shown before its shaders are ready only once the player is about to step into it (`urgentMeters` in
+  `world/ChunkStreamer.ts`). Until then its stand-in shows, however late it is, so a stand-in must bear being seen from near;
 - what comes and goes with the weather is hidden then, so it is compiled apart (`WeatherRig.meshes`), and the cover map is
   drawn once behind the title. The first rain froze WebGL for half a second without either;
-- three.js compiles one scene at a time, so warmings take turns, and between its steps it leaves its own
+- three.js compiles one scene at a time, so warmings take turns, the room the player is nearest to first, and between its steps it leaves its own
   target bound: each frame starts by binding the screen again.
 
 - **Never mark an attribute `DynamicDrawUsage`.** three.js sends such an attribute to the GPU again at every draw,
@@ -747,6 +750,8 @@ How they are seen:
   nothing behind it.
 - **The cathedrals lie past the far plane**, so each corner keeps its place on the screen but is drawn as deep as if it lay
   just short of it (`drawnFarOff`). Two faces of theirs less than two metres apart may flicker.
+- **None stands in the sea** (`givesWay`): once it is in view, the cathedrals on its side go. Their pieces are then left out of the
+  draw (`leaveOut`), since what the shader discards costs its pixels all the same and hides nothing behind it.
 - **What burns in them glows by its albedo** (`glows`), as they are lit by the sky alone.
 - **Shaders compile off the frame** before anything shows (`Unveiler`), and the cathedrals are laid a step to a frame.
 - **Only what is in view is drawn** (`PlantInstances.ts`). They stand all round the eye, some 1.8 million triangles, so each
