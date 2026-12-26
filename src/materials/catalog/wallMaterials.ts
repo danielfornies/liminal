@@ -65,6 +65,10 @@ export const wallMaterials = {
     muralHerons: flat(recipe(() => muralTexture(9612, 'herons'))),
     muralDivers: flat(recipe(() => muralTexture(9613, 'divers'))),
     muralMedallion: flat(recipe(() => muralTexture(9614, 'medallion'))),
+    /** What a flood leaves on a wall, laid on it in patches (`layStain`): dried silt, silt still wet, and a crust of salt. */
+    seaStain: { kind: 'standard', color: '#574c3c', roughness: 0.95, castShadow: false },
+    seaStainWet: { kind: 'standard', color: '#453b2e', roughness: 0.2, castShadow: false },
+    seaSalt: { kind: 'standard', color: '#d6d0c0', roughness: 0.9, castShadow: false },
     /** Another room's light through frosted, reeded or block glass. */
     glassRooms: { kind: 'emissive', color: '#ffffff', luminance: 0.85, textures: recipe(() => glassRoomTexture(9615)) },
 } as const satisfies Record<string, MaterialSpec>;

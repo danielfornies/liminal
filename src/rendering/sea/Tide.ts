@@ -1,5 +1,6 @@
 import { bedDepth } from '../../design/coastLand';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { clamp } from '../../shared/math';
 
 /**
  * How the sea draws out before the great wave (`design/greatWave.ts`): once someone has been by a shore `after` seconds it
@@ -10,9 +11,11 @@ export const tideConfig = { after: 7, ebbs: 0.085, floods: 0.3 } as const;
 
 /** Metres out from the waterline where the bed lies `deep` under the sea at rest: in the shallows, alike in every sea. */
 const baredTo = (deep: number): number => {
+    const step = 0.25;
     let out = 0;
-    while (bedDepth(out, 'deep') < deep) out += 0.25;
-    return out;
+    while (bedDepth(out + step, 'deep') < deep) out += step;
+    const [from, to] = [bedDepth(out, 'deep'), bedDepth(out + step, 'deep')];
+    return out + step * clamp((deep - from) / (to - from), 0, 1);
 };
 
 /** The tide: how far the sea has sunk, and how far out its edge has drawn. */

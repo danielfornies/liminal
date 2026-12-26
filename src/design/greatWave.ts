@@ -217,8 +217,17 @@ export const waveSpan = ({ bays }: Pick<Bays, 'bays'>, bay: number, early = fals
     return [(bay + ahead) / bays.length, Math.min(1, (bay + 1 + ahead) / bays.length)];
 };
 
-/** The wave as one bay has it: how near it may come (`waveSpan`), what it is like, and its wonder where it has one. */
-export type WaveAshore = { span: Vec2; manner: keyof typeof waveManners; wonder?: WaveWonder };
+/**
+ * Where the ship on the sea before the wave is bound: `out` towards it, or, off a last shore that answers the walk, `home`; or
+ * it is `gone`.
+ */
+export type ShipBound = 'out' | 'home' | 'gone';
+
+/**
+ * The wave as one bay has it: how near it may come (`waveSpan`), what it is like, its wonder where it has one, and where the
+ * ship before it is bound.
+ */
+export type WaveAshore = { span: Vec2; manner: keyof typeof waveManners; wonder?: WaveWonder; ship: ShipBound };
 
 /** How the wave stands once it has come so `near`; none where there is only the sea. */
 export const waveStance = (near: number): WaveStance | undefined => {

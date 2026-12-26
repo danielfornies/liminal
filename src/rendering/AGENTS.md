@@ -254,7 +254,7 @@ further it is out of focus, so a lamp far behind what you look at becomes a brig
 
 - the far distance is always a little soft, but for the sky, so the stars keep their points, and the open sea. Water
   writes no depth, so the lens would go by the bed under it: the sea would be smeared as far as its bed is built, and
-  sharp from a line on (`sea/openWater.ts`);
+  sharp from a line on (`sea/openWater.ts`). What stands far out in it, as the ship does, is as sharp as the water;
 - eyes resting on something near see what lies well past it blurred, the sky as well;
 - things close to the eye blur while it rests on something further off, and spread over the sharp things behind
   them.
@@ -514,9 +514,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   Close by, bend each pattern by its own share of noise: straight threads show as a comb, and the lace of foam as a leopard's coat.
   Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
   on end: the same ripples, and the same sky mirrored in it (`skyIn`). A ship (`FarShip.ts`)
-  lies on the sea before it, its bow to it, for the wave to be measured by. It floats in the water and never on the wave: the
+  lies on the sea before it, for the wave to be measured by, and has a story of its own (`design/AGENTS.md` § The sea). It floats in the water and never on the wave: the
   sea cuts its hull off and mirrors it, and the haze has it as it has the sea there (`seaVeil`). It lies past the far plane,
-  so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`).
+  so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`). Each of its lights is told apart by
+  `lasts` in its geometry. Keep its windows few and large, or they run together from the shore.
 - **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
   stands on the beach.
 - **It keeps its own time** (`time` in `createTsunamiState`), which stands still while it is stared at off the bay where it does
@@ -544,6 +545,8 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
 - **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks by up to about 5 m, slowly, and bares the
   bed. The chart holds the sea at rest, so anything that asks how deep it is, or how far out, takes `u_seaTide` off.
+  Only the breakers are counted from the waterline at rest (`atRest` in `swell.ts`): counted from the edge as it draws out,
+  every one of them would be thrown back at each step it takes.
 - **The water in a lock is its own** (`LockWater.ts`, `materials/lockWaterMaterial.ts`). Its door shut, the sea outside is put away
   (`Ocean.lock`): `u_sea.x` is then the level in the chamber, `u_seaOutward.w` shuts out the day, and nothing past its ends is
   drawn. The surface is a real one: shallow water on a 7 cm grid, worked out on the CPU (`world/LockBasin.ts`, under 1 ms a

@@ -15,8 +15,8 @@ import { edgeArch, edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../w
  * behind a locker, over a board or on a pane of glass, whatever put it there.
  */
 
-/** A stretch of a face, `x` along it and `y` up it, in metres. */
-type Block = { x: Vec2; y: Vec2 };
+/** A stretch of a face, `x` along it and `y` up it, taken by something that begins `off` metres out from it. */
+type Block = { x: Vec2; y: Vec2; off: number };
 
 /** A triangle of a wall's own surface: its three corners on the face. */
 type Backing = readonly [Vec2, Vec2, Vec2];
@@ -40,6 +40,9 @@ export type WallFace = {
 
 /** Room for something flat on a face: its middle, its foot and its size. */
 export type WallSpot = { face: WallFace; x: number; bottom: number; width: number; height: number };
+
+/** What begins no further than this from a wall lies on it; past it, water would run down behind. */
+const flush = 0.04;
 
 /** Everything between these distances from a wall hides it. */
 const nearest = 0.012;
@@ -133,13 +136,16 @@ const edgeFace = (context: ChunkContext, side: Side, straight: Vec2, top: number
     const [nx, , nz] = wallFaceNormal(side);
     const [x, , z] = wallFacePoint(side, alongEdge(side, 0, size), 0);
     const onFace = ([from, to]: Vec2): Vec2 => ordered(alongEdge(side, from, size), alongEdge(side, to, size));
-    const blocks = context.mountsOn(side).map(({ along, heights }): Block => ({ x: onFace(along), y: heights }));
+    const blocks = context
+        .mountsOn(side)
+        .map(({ along, heights }): Block => ({ x: onFace(along), y: heights, off: 0 }));
     const span = openSpanOf(shape);
     if (span) {
         const crown = edgeArch(context, side)?.crown ?? edgeOpeningTop(context, side);
         blocks.push({
             x: onFace([span[0] - 0.25, span[1] + 0.25]),
             y: [edgeOpeningLevel(context, side) - 0.2, crown + 0.25],
+            off: 0,
         });
     }
     return {
@@ -209,7 +215,7 @@ const readDrawing = (context: ChunkContext, faces: readonly WallFace[]): void =>
             const x = seenAlong(right[along], face.origin[along], spans[along]);
             if (x[1] < 0 || x[0] > face.width) continue;
 
-            if (far > nearest) face.blocks.push({ x: coarsely(x), y: coarsely(range(1)) });
+            if (far > nearest) face.blocks.push({ x: coarsely(x), y: coarsely(range(1)), off: Math.max(near, 0) });
             else if (near > -nearest && face.backing && materialCatalog[material].kind === 'standard') {
                 const corner = (index: number): Vec2 => {
                     const place = positions[start + index * 3 + (along ? 2 : 0)] - face.origin[along];
@@ -241,6 +247,8 @@ export type WallFaces = {
     faces: readonly WallFace[];
     /** Whether the stretch `x` along `face` is bare between the heights `y`, with floor in reach before it. */
     isFree: (face: WallFace, x: Vec2, y: Vec2) => boolean;
+    /** Whether the stretch is wall with nothing on it, whatever stands before it and whoever can get there. */
+    isBare: (face: WallFace, x: Vec2, y: Vec2) => boolean;
     /** Takes a stretch, so nothing else goes up there. */
     take: (face: WallFace, x: Vec2, y: Vec2) => void;
     /**
@@ -271,18 +279,23 @@ export const wallFacesOf = (context: ChunkContext, random: SeededRandom): WallFa
     const faces = [...edges, ...random.shuffle(inner).slice(0, mostInner)];
     readDrawing(context, faces);
 
-    const isFree = (face: WallFace, x: Vec2, y: Vec2): boolean => {
-        if (y[1] > face.top || x[0] < 0 || x[1] > face.width) return false;
-        if (face.blocks.some((block) => overlaps(block.x, x) && overlaps(block.y, y))) return false;
-
+    const isWall = (face: WallFace, x: Vec2, y: Vec2): boolean => {
         const heights = spread(y);
-        return (
-            spread([x[0] + 0.05, x[1] - 0.05], 0.8).every((along) => meetsFloor(face, along)) &&
-            spread(x).every((along) => heights.every((height) => isBacked(face, [along, height])))
-        );
+        return spread(x).every((along) => heights.every((height) => isBacked(face, [along, height])));
     };
+    /** Whether the stretch lies on the face, clear of everything that begins less than `off` metres out. */
+    const isClearTo = (off: number, face: WallFace, x: Vec2, y: Vec2): boolean =>
+        y[1] <= face.top &&
+        x[0] >= 0 &&
+        x[1] <= face.width &&
+        !face.blocks.some((block) => block.off < off && overlaps(block.x, x) && overlaps(block.y, y));
+    const isFree = (face: WallFace, x: Vec2, y: Vec2): boolean =>
+        isClearTo(Number.POSITIVE_INFINITY, face, x, y) &&
+        spread([x[0] + 0.05, x[1] - 0.05], 0.8).every((along) => meetsFloor(face, along)) &&
+        isWall(face, x, y);
+    const isBare = (face: WallFace, x: Vec2, y: Vec2): boolean => isClearTo(flush, face, x, y) && isWall(face, x, y);
     const take = (face: WallFace, x: Vec2, y: Vec2): void => {
-        face.blocks.push({ x, y });
+        face.blocks.push({ x, y, off: 0 });
         if (face.side)
             context.mountOnWall(
                 face.side,
@@ -298,7 +311,7 @@ export const wallFacesOf = (context: ChunkContext, random: SeededRandom): WallFa
 
         return right < left ? 1 : -1;
     };
-    return { faces, isFree, take, wayOn };
+    return { faces, isFree, isBare, take, wayOn };
 };
 
 /** Bare wall for something `width` by `height`, its foot somewhere in `bottom`, and takes it. */
