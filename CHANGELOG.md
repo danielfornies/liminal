@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the same fog
+
+This applies to every dream, including the one you are in.
+
+- The fog used to be worked out again for every speck of every wall, floor and leaf. It is now worked out once, and everything in front of you shares it. The fog has not changed. Out of doors the dream runs a good deal faster for it, and indoors a little. You will still not see what is in it.
+
 ## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.
