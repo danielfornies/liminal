@@ -473,6 +473,7 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - teak doors with a porthole in the baths, glass doors in the arcade, the furniture store, the gallery and the glasshouses,
   and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park, the alleys and the burning yards;
+- panelled front doors in the flats;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure and the works;
 - ledged plank doors on strap hinges in the caves, the barren winter and the swamps;

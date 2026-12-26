@@ -118,6 +118,7 @@ export const elevationConfig = {
         gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
+        flats: { perChunk: 0, limit: 0, jitter: 0 },
         /** Megablocks stand at the street's level: a plaza is one floor, and what climbs is inside each block. */
         megablock: { perChunk: 0, limit: 0, jitter: 0, wing: 14 },
         /** The sewers run under the city, deeper the further in. */

@@ -78,7 +78,7 @@ export const regionConfig = {
         city: {
             weight: 2.2,
             zones: { street: 3, alley: 2.5 },
-            pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4 },
+            pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4, flats: 0.6 },
         },
         /** The city grown past all reason: blocks without end in the rain, and the sewers under them. */
         sprawl: {
@@ -238,6 +238,11 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'poolrooms|spa': { wide: 0.45, door: 0.45, wall: 0.1 },
     'nightPools|poolrooms': { wide: 0.35, door: 0.5, wall: 0.15 },
     'alley|street': { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
+    // The way into a tenement is its street door, or the arch the carts went in by.
+    'flats|street': { door: 0.6, wide: 0.22, wall: 0.18 },
+    'alley|flats': { door: 0.62, wide: 0.2, wall: 0.18 },
+    'flats|megablock': { door: 0.62, wide: 0.2, wall: 0.18 },
+    'flats|parking': { door: 0.7, wide: 0.1, wall: 0.2 },
     'desert|field': { open: 0.8, wide: 0.2 },
     'downs|field': { open: 0.9, wide: 0.1 },
     'cornfield|field': { open: 0.85, wide: 0.15 },

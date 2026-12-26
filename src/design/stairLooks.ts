@@ -300,6 +300,12 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('barred', 'metalDark', railing('metalDark'), { side: 'metalDark', trim: 'metalDark' }),
         made('block', 'concrete', railing('metalRust')),
     ],
+    flats: [
+        made('whitened', 'grimeConcrete', bars('metalDark'), { side: 'plaster', trim: 'whitewash', raked }),
+        made('whitened', 'schoolTerrazzo', balusters('enamelGreen'), { side: 'plaster', trim: 'whitewash', raked }),
+        made('nosed', 'grimeConcrete', railing('metalDark'), { side: 'plaster', trim: 'metalDark' }),
+        made('whitened', 'brickRed', bars('metalRust'), { side: 'whitewash', trim: 'whitewash' }),
+    ],
     catacombs: [
         made('boned', 'cryptStone', railing('metalDark', 0.9), { trim: 'bone' }),
         made('boned', 'cryptFlags', parapet('cryptStone', 0.8), { side: 'cryptStone', trim: 'bone', raked }),

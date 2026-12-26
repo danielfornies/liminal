@@ -288,6 +288,11 @@ export const sampleConfig = {
                 calls: { dog: 2, siren: 1, horn: 1, rats: 1 },
                 callsPerMinute: 1,
             },
+            flats: {
+                beds: { traffic: 0.35 },
+                calls: { lift: 2, dog: 1, slam: 1, ringing: 1, siren: 0.6 },
+                callsPerMinute: 0.8,
+            },
             arcade: { beds: { amusements: 0.8, traffic: 0.2 }, calls: { siren: 1 }, callsPerMinute: 0.3 },
             club: { beds: { traffic: 0.2 }, calls: { laughter: 5, slam: 1, siren: 0.5 }, callsPerMinute: 1.4 },
             school: { beds: {}, calls: { bell: 2, laughter: 1, slam: 1, ringing: 0.5 }, callsPerMinute: 0.5 },

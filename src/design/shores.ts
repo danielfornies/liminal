@@ -51,6 +51,7 @@ export const shoreOf = {
     swamp: 'mudflat',
     street: 'city',
     alley: 'city',
+    flats: 'city',
     backyards: 'city',
     megablock: 'city',
     arcade: 'city',

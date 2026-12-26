@@ -225,6 +225,21 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'crouching', 'armsOpen', 'coveringEyes'],
         plinths: { plain: 1 },
     },
+    // Neighbours, met on the stairs.
+    flats: {
+        stone: ['plasterCast', 'concrete', 'limestone'],
+        metal: ['metalRust', 'bronze'],
+        plinth: ['brickDark', 'concrete'],
+        cast: 'plasterCast',
+        manners: { plain: 1 },
+        poses: goingAbout,
+        plinths: { plain: 1 },
+        scans: [],
+        outfits: [
+            { hat: 'cap', garment: 'coat', held: 'bag', hand: 0 },
+            { garment: 'coat', scarf: true, held: 'umbrella' },
+        ],
+    },
     // Machines in the shape of people, waiting in the rain.
     megablock: {
         stone: ['machineWhite', 'machineWhite', 'plasticWhite'],

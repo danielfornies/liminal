@@ -339,6 +339,19 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
     bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
+- **The flats** (`flats.ts`, `flatShops.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
+  the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
+  distemper, few lamps, the rain and the city heard through the wall. It is a small pocket of the city and
+  never a district, since it only makes sense with streets round it.
+  - Each room is one thing the whole block shares, and little else: the stair round a caged lift, a landing of front doors with
+    one ajar on a lit room, the wall of letter boxes, the corner shop with its shutter half down, the launderette with one drum
+    still turning, the cages in the cellar.
+  - The light court is the one place the sky gets in: a well five storeys deep, cobbled, with other people's
+    lit windows and their washing above it (`riseHouse`).
+  - The flat is walked through from its front door to its back one (`homePlan`): a home of five to ten rooms, the smallest that
+    takes a bath the bathroom, the largest to sit in (`roomsOfHome`). The television and the kitchen lamp are on.
+  - Its stairs stand as open flights with iron bars round the lift, so the zone carves and coils nothing in `levels.ts`, and its sun
+    is 0, which keeps skylights out of the stair halls.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
   drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
   from desert granaries and cisterns.

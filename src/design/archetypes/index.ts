@@ -68,6 +68,8 @@ import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
 import { fallenWingsArchetypes } from './fallenWings';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
+import { flatShopArchetypes } from './flatShops';
+import { flatArchetypes } from './flats';
 import { foldedStreetArchetypes } from './foldedStreet';
 import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
@@ -412,6 +414,8 @@ export const archetypes = dressed({
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
     ...megablockSquares,
+    ...flatArchetypes,
+    ...flatShopArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

@@ -239,6 +239,14 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dusty('wetFilm'),
         dropped('bottle', 'can', 'newspaper'),
     ],
+    flats: [
+        tiles,
+        dado,
+        { by: 'papers', papers: townPapers, odds: 0.6 },
+        { by: 'mould', odds: 0.5 },
+        left('trashBags', 'suitcases', 'boxStack'),
+        dropped('newspaper', 'letter', 'bottle'),
+    ],
     megablock: [
         { by: 'puddles', odds: 2 },
         dusty('wetFilm'),

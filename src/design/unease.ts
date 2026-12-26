@@ -65,6 +65,7 @@ export const uneaseConfig = {
         gallery: 0.55,
         street: 0.55,
         alley: 0.9,
+        flats: 1,
         megablock: 0.6,
         sewer: 1.3,
         amberHalls: 0.5,

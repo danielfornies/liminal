@@ -24,6 +24,7 @@ const lamps = {
     poolrooms: { pendant: { fitting: 'globe', frame: 'chrome' }, bulb: { fitting: 'globe', frame: 'chrome' } },
     street: { pendant: { fitting: 'enamel', frame: 'metalPaint' }, bulb: { fitting: 'enamel', frame: 'metalPaint' } },
     alley: { pendant: { fitting: 'enamel', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
+    flats: { pendant: { fitting: 'globe', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     arcade: {
         pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
         bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },
