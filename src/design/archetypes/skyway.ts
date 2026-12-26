@@ -41,11 +41,12 @@ import {
 import { clamp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectContains, rectsOverlap } from '../../shared/rect';
+import { swellAt } from '../../shared/swell';
 import type { SkySlide } from '../../types/chunk';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
-import { isSkyway, standsOnLand } from '../skyLines';
+import { isSkyway, skyThresholds, standsOnLand } from '../skyLines';
 import { skySlideConfig } from '../skySlides';
 import { type StairLook, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
@@ -428,8 +429,9 @@ const buildTower = (
     look: StairLook,
     { center, size, top, level, heading }: { center: Vec2; size: TowerSize; top: Vec2; level: number; heading: number },
 ): void => {
-    const { aloft } = context.info.zone;
-    const grounded = aloft && standsOnLand(context.info.record);
+    const { record, zone } = context.info;
+    const { aloft } = zone;
+    const grounded = aloft && (standsOnLand(record) || Object.values<string>(skyThresholds).includes(record.archetype));
     const angle = Math.atan2(top[1] - center[1], top[0] - center[0]);
     addRoundTower(context, {
         center,
@@ -1415,7 +1417,9 @@ const slideLandings = (context: ChunkContext, { climbs, hub }: Ways): SlideLandi
         ].flatMap(({ end, sense, level, to }): SlideLanding[] => {
             const edge: Vec2 = [end[0], end[2]];
             const center = polar(edge, heading, sense * pad);
-            if (Math.abs(level) > 0.05 || !insideChunk(context, [center], 0)) return [];
+            // The slide says how high it sets off with the slopes of the ways, which its landing is lifted by after.
+            const floor = swellAt(context.info.swell, edge);
+            if (Math.abs(level - floor) > 0.05 || !insideChunk(context, [center], 0)) return [];
 
             const path = [to(center), center];
             return [
@@ -1586,10 +1590,10 @@ const carryWays = (context: ChunkContext, { ribbons, climbs, hub }: Ways): void 
 export const layWays = (context: ChunkContext, options: WayOptions = {}): LaidWays => {
     const { size } = context;
     context.floorHoles.push({ x0: 0, z0: 0, x1: size, z1: size });
-    buildLandBelow(context.mesh, context.info, landStep, landClearance);
+    context.steadily(() => buildLandBelow(context.mesh, context.info, landStep, landClearance));
     const look = stairLookFor(context);
     context.placement.reserve({ x0: 0, z0: 0, x1: size, z1: size });
-    buildStraightSlides(context);
+    context.steadily(() => buildStraightSlides(context));
     if (!mouthsOf(context).length && !raisedOpenings(context).length)
         return {
             ribbons: [],
@@ -1875,6 +1879,19 @@ const skyFoot: Archetype = {
 };
 
 /**
+ * The first room of a dream over the clouds, outside the door of a home that hangs among them: the same tall tower, with no
+ * land under it, its wall going down through the clouds and its terrace in the open air.
+ */
+const cloudTower: Archetype = {
+    zone: 'skyway',
+    label: 'Tower out of the clouds',
+    weight: 0,
+    connector: 0,
+    holdsOddities: false,
+    build: (context) => furnishWays(context, layWays(context, { foot: true })),
+};
+
+/**
  * The way down out of the sky: straight slides falling side after side round a hollow tower, to the door of a built
  * place far below, and a stair winding up inside it. The layout builds it only where a lane comes to one.
  */
@@ -1923,6 +1940,7 @@ const openSky: Archetype = {
 const fallenWalk: Archetype = { ...cloudWalk, zone: 'fallenSky', label: 'Path above the storm' };
 const fallenStair: Archetype = { ...skyStair, zone: 'fallenSky', label: 'Stair into the red sky' };
 const fallenFoot: Archetype = { ...skyFoot, zone: 'fallenSky', label: 'Foot of the red sky' };
+const stormTower: Archetype = { ...cloudTower, zone: 'fallenSky', label: 'Tower out of the storm' };
 const fallenGate: Archetype = { ...cloudGate, zone: 'fallenSky', label: 'Gate over the storm' };
 const stormSky: Archetype = { ...openSky, zone: 'fallenSky', label: 'Open sky over the storm' };
 
@@ -1934,11 +1952,13 @@ export const skywayArchetypes = {
     stormChute,
     skyStair,
     skyFoot,
+    cloudTower,
     skyIsland,
     cloudGate,
     fallenWalk,
     fallenStair,
     fallenFoot,
+    stormTower,
     fallenGate,
     hellChute,
 } satisfies Record<string, Archetype>;

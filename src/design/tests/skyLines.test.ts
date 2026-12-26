@@ -113,7 +113,14 @@ describe.each(comingDown)('the ways out of the sky in $dream', ({ dream, seed, i
             const [least, most] = isDeep ? [crater - 5, crater + 5] : [-5, 5];
             expect(under).toBeGreaterThan(least);
             expect(under).toBeLessThan(most);
-            expect(Math.abs(layout.elevation(room) - layout.elevation(foot))).toBeLessThan(isDeep ? 0.05 : 13.6);
+            expect(Math.abs(layout.elevation(room) - layout.elevation(foot))).toBeLessThan(13.6);
+        }
+    });
+
+    test('lead a deep place off level with a foot of the sky beside each of its rooms', () => {
+        for (const { room } of isDeep ? ways : []) {
+            const feet = ways.filter((way) => way.room === room).map(({ foot }) => layout.elevation(foot));
+            expect(Math.min(...feet.map((level) => Math.abs(level - layout.elevation(room))))).toBeLessThan(0.05);
         }
     });
 

@@ -264,7 +264,7 @@ const seaBell: Archetype = {
     },
 };
 
-/** A door standing on the bed with the light on behind it, and a mat laid before it. It comes out on another shore. */
+/** A door standing on the bed with the light on behind it, and a mat laid before it. It comes out on the bed off another shore. */
 const seaDoor: Archetype = {
     zone: 'sea',
     label: 'The door in the deep',

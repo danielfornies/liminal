@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { swellAt } from '../shared/swell';
 import type { Vec2 } from '../types/geometry';
 import { type Collider, sides } from '../types/world';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
@@ -154,7 +155,8 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
             for (let d = 0; d < depth; d++) {
                 const [i, j] = { n: [k, d], s: [k, count - 1 - d], w: [d, k], e: [count - 1 - d, k] }[side];
                 const index = j * count + i;
-                const feet = context.info.ground ? grounds[index] : context.info.elevation + edge.level;
+                const lift = swellAt(context.info.swell, [(i + 0.5) * cellMeters, (j + 0.5) * cellMeters]);
+                const feet = context.info.ground ? grounds[index] : context.info.elevation + edge.level + lift;
                 cells.push([index, feet]);
             }
         }

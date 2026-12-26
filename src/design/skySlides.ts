@@ -61,6 +61,8 @@ export type SkySlideSite = {
     levels: readonly (number | undefined)[];
     /** Every way and terrace in the sky round the foot. */
     ways: readonly KeptClear[];
+    /** How far the ways are lifted at a point by their long slopes, besides. */
+    swellAt: (point: Vec2) => number;
     /** Whether a room is open for the slide to cross: one over the clouds that stands on no ground. */
     isOpen: (chunk: ChunkCoordinates) => boolean;
     /** The height of the ground, at its highest, at a point. */
@@ -240,7 +242,8 @@ const clearSlide = (site: SkySlideSite, ends: number, most: number): SkySlide | 
             height,
             head.pad[1] + ((end[1] - head.pad[1]) * along) / span,
         ];
-        const [top, foot] = [at(pad, head.height), at(span - pad, floor)];
+        const [edge, foot] = [at(pad, head.height), at(span - pad, floor)];
+        const top: Vec3 = [edge[0], edge[1] + site.swellAt([edge[0], edge[2]]), edge[2]];
         if (isClearAtFoot(site, top, foot) && isClearInTheAir(site, top, foot))
             return { from: head.from, top, foot, zone: site.zone };
     }
