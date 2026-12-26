@@ -47,6 +47,12 @@ export const facing = (normal: Vec3, toward: Vec3): Vec3 =>
         ? [-normal[0], -normal[1], -normal[2]]
         : normal;
 
+/** The stretches of a piece whose ground is laid apart, where a wall beside it comes and goes. */
+const footedHalves: readonly Vec2[] = [
+    [0, 0.5],
+    [0.5, 1],
+];
+
 /**
  * A ramp winding round `center` as it climbs or falls, as in a car park's helix: a sloping band of
  * slab whose turns pass over one another. Each piece is walkable and stops whoever is below it once it
@@ -62,6 +68,20 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
     const at = (piece: number, radius: number, lift = 0): Vec3 => {
         const [x, z] = polar(center, startAngle + (sweep * piece) / pieces, radius);
         return [x, from + ((to - from) * piece) / pieces + lift, z];
+    };
+    /** The inside edge as it is drawn, straight from one end of a piece to the other. */
+    const insideAt = (along: number) => {
+        const piece = Math.min(pieces - 1, Math.floor(along));
+        return inside(piece) + (inside(piece + 1) - inside(piece)) * (along - piece);
+    };
+    // The ground follows its wall as it slants. Cut off square, it would leave a gap wide enough to drop into.
+    const { footing } = options;
+    const footed = (start: number, end: number): Vec2 => {
+        const [near, middle, far] = [start, (start + end) / 2, end].map((along) =>
+            Math.min(radii[1], footing?.(startAngle + (sweep * along) / pieces) ?? radii[1]),
+        );
+        const over = Math.max(0, (near + far) / 2 - middle);
+        return [near - over, far - over];
     };
     for (let piece = 0; piece < pieces; piece++) {
         const top: Quad = [
@@ -86,13 +106,15 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
             const sign = radius === radii[0] ? -1 : 1;
             mesh.quad(sides, edge, facing(normalOf(edge), [outward[0] * sign, 0, outward[2] * sign]));
         }
-        const angles = [0, 0.25, 0.5, 0.75, 1].map((share) => startAngle + (sweep * (piece + share)) / pieces);
-        const out = Math.min(radii[1], ...angles.map((angle) => options.footing?.(angle) ?? radii[1]));
-        const floor: Quad = [top[0], at(piece, out), at(piece + 1, out), top[3]];
-        context.addFloorPolygon([...floor]);
-        const low = Math.min(top[0][1], top[2][1]);
-        const outline = floor.map(([x, , z]): Vec2 => [x, z]);
-        context.addPolygonCollider(outline, { bottom: low - thickness - haunch, top: low - 0.02 });
+        for (const [start, end] of footing ? footedHalves : [[0, 1] satisfies Vec2]) {
+            const [from, to] = [piece + start, piece + end];
+            const [outFrom, outTo] = footing ? footed(from, to) : [radii[1], radii[1]];
+            const floor: Quad = [at(from, insideAt(from)), at(from, outFrom), at(to, outTo), at(to, insideAt(to))];
+            context.addFloorPolygon([...floor]);
+            const low = Math.min(floor[0][1], floor[2][1]);
+            const outline = floor.map(([x, , z]): Vec2 => [x, z]);
+            context.addPolygonCollider(outline, { bottom: low - thickness - haunch, top: low - 0.02 });
+        }
     }
 };
 

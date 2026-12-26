@@ -17,6 +17,7 @@ import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
 import { reachBySpiral, type SpiralForm } from '../../construction/elements/spiralClimb';
 import { addSkylight } from '../../construction/elements/structure';
+import { addWallGallery } from '../../construction/elements/wallGallery';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -229,6 +230,9 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
  */
 type ClimbOptions = ReachOptions & Pick<CarveOptions, 'bridges' | 'winding'> & { winds?: boolean };
 
+/** What sets the streams of a room's stairs apart where they are laid again. */
+const again = ({ climbsFailed }: ChunkContext): number[] => (climbsFailed ? [climbsFailed] : []);
+
 /**
  * Reaches what raised openings it can by spiral stairs, where a room built round its climb winds its way up: drawn from a stream
  * of its own, so deciding disturbs nothing else. Returns the openings it reached.
@@ -236,7 +240,13 @@ type ClimbOptions = ReachOptions & Pick<CarveOptions, 'bridges' | 'winding'> & {
 const windUp = (context: ChunkContext, style: LevelStyle, options: ClimbOptions): RaisedOpening[] => {
     const { info } = context;
     const random = new SeededRandom(
-        hash(info.sameInEveryWorld ? 0 : info.worldSeed, info.coordinates.x, info.coordinates.z, 'spiral'),
+        hash(
+            info.sameInEveryWorld ? 0 : info.worldSeed,
+            info.coordinates.x,
+            info.coordinates.z,
+            'spiral',
+            ...again(context),
+        ),
     );
     const odds = { ...spiralDefaults, ...spirals[info.record.zone] };
     const winds = random.chance(odds.odds) || options.winds === true;
@@ -269,7 +279,13 @@ const windUp = (context: ChunkContext, style: LevelStyle, options: ClimbOptions)
 const carvingFor = (context: ChunkContext, style: LevelStyle): Carving | undefined => {
     const { info } = context;
     const random = new SeededRandom(
-        hash(info.sameInEveryWorld ? 0 : info.worldSeed, info.coordinates.x, info.coordinates.z, 'carving'),
+        hash(
+            info.sameInEveryWorld ? 0 : info.worldSeed,
+            info.coordinates.x,
+            info.coordinates.z,
+            'carving',
+            ...again(context),
+        ),
     );
     const odds = { ...carvingDefaults, ...carvings[info.record.zone] };
     const form = style.stair.finish?.form ?? 'block';
@@ -355,11 +371,33 @@ const castIn = (style: LevelStyle, { mass, hewn }: Carving): LevelStyle =>
           };
 
 /**
+ * One gallery round the walls to every raised opening, for a room whose stairs left one cut off when each had
+ * its own. Drawn anew each time the stairs are laid again. Returns the openings it reached.
+ */
+const joinWithGallery = (
+    context: ChunkContext,
+    style: LevelStyle,
+    { skip, avoid }: ClimbOptions = {},
+): RaisedOpening[] => {
+    const { info, climbsFailed } = context;
+    const carving = carvingFor(context, style);
+    return addWallGallery(context, {
+        style: carving ? castIn(style, carving) : style,
+        random: new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'gallery', climbsFailed)),
+        skip: skip ?? (() => false),
+        avoid: avoid ?? [],
+    });
+};
+
+/**
  * Reaches the room's raised openings: by spiral stairs where it winds its way up, along its walls by stairs
  * cut into its mass where it cuts them, with a lamp in each tunnel, and by balconies and stair towers to the rest. A room built round its climb says so
  * with `bridges`, and its stairs may rise out in it to bridges. Returns the openings it reached.
  */
 const climbAlongWalls = (context: ChunkContext, style: LevelStyle, asked: ClimbOptions = {}): RaisedOpening[] => {
+    const joined = context.climbsFailed ? joinWithGallery(context, style, asked) : [];
+    if (joined.length) return joined;
+
     const before = context.stairwells.length;
     const wound = windUp(context, style, asked);
     const options = {
@@ -633,7 +671,8 @@ const terraces: Archetype = {
     connector: 1,
     build: (context) => {
         const { random, size } = context;
-        addTerraces(context, terraceStyleFor(context));
+        const joined = context.climbsFailed ? joinWithGallery(context, levelStyleFor(context)) : [];
+        if (!joined.length) addTerraces(context, terraceStyleFor(context));
         addTerraceHeart(context);
         for (const along of [size * 0.3, size * 0.7]) {
             const point = wallFrame(random.pick(sides)).point(along, size / 2 - 3);

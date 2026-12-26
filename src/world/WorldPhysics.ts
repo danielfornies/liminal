@@ -3,11 +3,21 @@ import { boundsOf, closestOnSegment, colliderBounds, distanceBetween, pointInPol
 import { clamp } from '../shared/math';
 import { expandRect, rectContains, rectsOverlap } from '../shared/rect';
 import type { ChunkContents } from '../types/chunk';
-import type { Vec2 } from '../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Collider, FloorRegion } from '../types/world';
 
 /** How the sea takes whoever walks into it: how shallow its edge is before it is water to a step, in metres. */
 const seaConfig = { splash: 0.04 } as const;
+
+/** The longest step a body takes at once, in metres. A longer one could carry it over a sliver it cannot step back across. */
+export const longestStep = 0.05;
+
+/**
+ * How far a body may be squeezed between two things that stop it, what counts as no deeper than before, and how far round
+ * it anything that may push at it is looked for, in metres. `aside` is how many times its own radius a step up or down may
+ * shift it: further, and it stood inside what pushed it.
+ */
+const squeezeConfig = { most: 0.04, slack: 0.002, reach: 1, aside: 1.5 } as const;
 
 /** Where physics finds the chunks around a position. */
 export type ChunkSource = {
@@ -85,6 +95,34 @@ export const pushOut = (point: Vec2, radius: number, collider: Collider): Vec2 |
     }
 };
 
+/** Where a circle at `position` comes to, moved out of each of `colliders` in turn, a few times over. */
+const movedOut = (position: Vec2, radius: number, colliders: readonly Collider[]): Vec2 => {
+    const moved: Vec2 = [...position];
+    for (let pass = 0; pass < 3; pass++) {
+        for (const collider of colliders) {
+            const push = pushOut(moved, radius, collider);
+            if (!push) continue;
+
+            moved[0] += push[0];
+            moved[1] += push[1];
+        }
+    }
+    return moved;
+};
+
+/** Those of `colliders` that a body somewhere in `rect` may touch, or be pushed against. */
+const nearTo = (rect: Rect, colliders: readonly Collider[]): Collider[] => {
+    const reach = expandRect(rect, squeezeConfig.reach);
+    return colliders.filter((collider) => rectsOverlap(colliderBounds(collider), reach));
+};
+
+/** How far a circle at `position` stands in the deepest of `colliders`. */
+const depthIn = (position: Vec2, radius: number, colliders: readonly Collider[]): number =>
+    colliders.reduce((deepest, collider) => {
+        const push = pushOut(position, radius, collider);
+        return push ? Math.max(deepest, Math.hypot(...push)) : deepest;
+    }, 0);
+
 /**
  * Whether a collider stops a body `height` tall whose feet are at `feet`: its span must overlap the body
  * above the height the body steps over. Without feet every collider counts. A crouching body is shorter,
@@ -150,21 +188,73 @@ export class WorldPhysics {
      * few relaxation passes.
      */
     resolveCircle(position: Vec2, radius: number, feet?: number, height?: number): Vec2 {
-        const resolved: Vec2 = [...position];
-        const colliders = [
+        return movedOut(position, radius, this.stopping(position, feet, height));
+    }
+
+    /**
+     * Where a body `height` tall comes to that steps from where it stands to `to`, out of whatever stops it. It never
+     * squeezes in where it does not fit, neither here nor on the floor it would step up or drop to: pushed at from both
+     * sides there, it could never step back out. Nor does it step up onto a floor out of its reach. It stays where it is instead.
+     */
+    walkCircle([x, feet, z]: Vec3, to: Vec2, radius: number, height?: number): Vec2 {
+        const from: Vec2 = [x, z];
+        const colliders = nearTo(boundsOf([from, to]), this.stopping(from, feet, height));
+        const next = movedOut(to, radius, colliders);
+        const squeeze = depthIn(next, radius, colliders);
+        // Whoever stands in a tight place already may still go on through it, or out.
+        if (squeeze > squeezeConfig.most && squeeze > depthIn(from, radius, colliders) + squeezeConfig.slack)
+            return from;
+
+        const reach = feet + worldConfig.maximumStep + 1e-6;
+        const floor = this.floorAt(next, feet).height;
+        if (floor > reach) return this.floorAt(from, feet).height > reach ? next : from;
+        // A step down can be taken back.
+        if (floor <= feet && floor >= feet - worldConfig.maximumStep) return next;
+
+        // Another height has other walls and ceilings, such as the underside of a stair over the next step up.
+        const there = nearTo(boundsOf([next]), this.stopping(next, floor, height));
+        const eased = movedOut(next, radius, there);
+        const tight = depthIn(eased, radius, there);
+        const fits = tight <= squeezeConfig.most && distanceBetween(next, eased) <= radius * squeezeConfig.aside;
+        // Whoever is stuck low down may always climb out.
+        const climbsOut = floor > feet && depthIn(from, radius, colliders) > squeezeConfig.most;
+        return fits || climbsOut ? next : from;
+    }
+
+    /**
+     * The same world held as it is this moment, for a search that asks about one neighbourhood thousands of times: what
+     * stands round each spot is looked up once.
+     */
+    heldStill(): WorldPhysics {
+        const spots = new Map<string, ChunkContents[]>();
+        const still = new WorldPhysics({
+            around: (position) => {
+                const [x, z] = position.map(Math.floor);
+                const key = `${x},${z}`;
+                const known = spots.get(key);
+                if (known) return known;
+
+                const spot = { x0: x, z0: z, x1: x + 1, z1: z + 1 };
+                const chunks = this.chunks
+                    .around(position)
+                    .map((chunk) => ({ ...chunk, colliders: nearTo(spot, chunk.colliders) }));
+                spots.set(key, chunks);
+                return chunks;
+            },
+            chunkAt: this.chunks.chunkAt,
+            moving: this.chunks.moving,
+        });
+        still.tide = this.tide;
+        still.brink = this.brink;
+        return still;
+    }
+
+    /** What stops a body `height` tall round `position`, its feet at `feet`. */
+    private stopping(position: Vec2, feet?: number, height?: number): Collider[] {
+        return [
             ...this.chunks.around(position).flatMap((chunk) => chunk.colliders),
             ...(this.chunks.moving?.(position) ?? []),
         ].filter((collider) => blocksBodyAt(collider, feet, height));
-        for (let pass = 0; pass < 3; pass++) {
-            for (const collider of colliders) {
-                const push = pushOut(resolved, radius, collider);
-                if (!push) continue;
-
-                resolved[0] += push[0];
-                resolved[1] += push[1];
-            }
-        }
-        return resolved;
     }
 
     /**

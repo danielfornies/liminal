@@ -57,6 +57,7 @@ import {
     type EyeSequence,
     fallingAsleep,
     goingOut,
+    lidsMoving,
     noddingOff,
     wakingUp,
 } from './player/sleep';
@@ -141,6 +142,7 @@ import { placeAtDoor } from './world/doorPlaces';
 import { hasRoomRound, headingOf, hiddenByWalls, roughGround, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { HandInHand } from './world/HandInHand';
+import { HeldFast } from './world/HeldFast';
 import { type HallWorld, hallAhead } from './world/hallAhead';
 import { InTheGlass } from './world/InTheGlass';
 import { KnockingDoors } from './world/Knocking';
@@ -322,6 +324,13 @@ export class App {
             ...(this.beastHunt?.colliders() ?? []),
         ],
     });
+    /** Brings the player away from anywhere no way leads out of, every door of the world taken as open. */
+    private readonly heldFast = new HeldFast(
+        new WorldPhysics({
+            around: (position, radius) => this.streamer.around(position, radius),
+            chunkAt: (position) => this.streamer.chunkAt(position),
+        }),
+    );
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fireballs: Fireballs;
@@ -871,6 +880,28 @@ export class App {
             this.save();
         });
         return true;
+    }
+
+    /**
+     * Where the player pushes on and no way leads out, their eyes fall shut and open on the last place they came by
+     * that has one.
+     */
+    private comeLoose(deltaSeconds: number): void {
+        // Shut in a lock, there is no way out until it opens.
+        if (!this.outInTheDream || this.locks.isWorking || this.player.inWater) return;
+
+        const { forward, strafe } = this.input.movement();
+        const place = this.heldFast.update(deltaSeconds, this.feet, forward !== 0 || strafe !== 0);
+        if (!place) return;
+
+        const { yaw, pitch } = this.player;
+        const { x, y, z } = this.camera.position;
+        this.playScene(lidsMoving({ position: [x, y, z], yaw, pitch }, false), () => {
+            this.lastFooting = undefined;
+            this.player.teleport(place, yaw, pitch);
+            const eye: Vec3 = [place[0], place[1] + worldConfig.eyeHeight, place[2]];
+            this.playScene(lidsMoving({ position: eye, yaw, pitch }, true), () => this.save());
+        });
     }
 
     /** Whether a beast of `kind` hunts at `position`, in a chunk that stands built. */
@@ -1426,7 +1457,10 @@ export class App {
         if (this.input.locked) {
             if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
-            else this.player.update(deltaSeconds);
+            else {
+                this.player.update(deltaSeconds);
+                this.comeLoose(deltaSeconds);
+            }
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
         this.simulate(deltaSeconds);

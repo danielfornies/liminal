@@ -34,6 +34,7 @@ import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
 import { putPaintedLeaf } from './elements/paintedDoors';
 import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
+import { joinedUp } from './joinedUp';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged, motionOf } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
@@ -341,12 +342,9 @@ const addBeasts = (
     };
 };
 
-/**
- * Lays out everything in a chunk, short of meshes: runs its archetype, lets in whatever oddity it holds and
- * wraps it in its shell. What it lays out comes from `info` alone, so a chunk is the same each time it is built.
- */
-export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): ChunkContext => {
-    const context = new ChunkContext(info, detail);
+/** Lays a chunk out once, its stairs having been laid `climbsFailed` times already (see {@link joinedUp}). */
+const layOut = (info: ChunkInfo, detail: number, oddities: OddityOptions, climbsFailed: number): ChunkContext => {
+    const context = new ChunkContext(info, detail, climbsFailed);
     try {
         archetypes[info.record.archetype].build(context);
     } catch (error) {
@@ -357,7 +355,7 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
     }
     if (context.turnRefused) {
         const { turned, wayIn, ...record } = info.record;
-        return assembleChunk({ ...info, record }, detail, oddities);
+        return layOut({ ...info, record }, detail, oddities, climbsFailed);
     }
     // Nothing the dream brings in besides stands in a turned hall, or between a room and its view of the sea.
     const keepsToItself = info.record.turned !== undefined || archetypes[info.record.archetype].seafront === true;
@@ -393,6 +391,14 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
     }
     return context;
 };
+
+/**
+ * Lays out everything in a chunk, short of meshes: runs its archetype, lets in whatever oddity it holds and
+ * wraps it in its shell, its doorways all joined on foot (see {@link joinedUp}). What it lays out comes from
+ * `info` alone, so a chunk is the same each time it is built.
+ */
+export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): ChunkContext =>
+    joinedUp(info, (climbsFailed) => layOut(info, detail, oddities, climbsFailed));
 
 /** Lays out the chunk (see {@link assembleChunk}) and draws it, ready for {@link buildChunk}. */
 export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): DrawnChunk => {
