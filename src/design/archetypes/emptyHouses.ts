@@ -20,9 +20,11 @@ import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import {
     addGardenWindow,
+    addJoistEnds,
     buildHouseWall,
     gardenSides,
     type HouseWay,
+    housePapers,
     houseWallHalf,
     isBesideWay,
     letGrassIn,
@@ -30,7 +32,7 @@ import {
     throughAxis,
 } from './emptyHouseKit';
 import { buildAlong, hollowHouse, housePlan, lightPassages, sinkHouseStair } from './flatKit';
-import { buildStairHall } from './levels';
+import { houseStairs } from './guttedHouse';
 import { corridorSoffit } from './planRecipes';
 import { type AxisFrame, axisFrame, twinsIn } from './recipes';
 
@@ -38,9 +40,6 @@ import { type AxisFrame, axisFrame, twinsIn } from './recipes';
  * The houses the back gardens belong to, empty for years. Each room is a stretch of a terrace, with the day coming in at
  * its garden ends, and each is one idea: the same house over and over, a house the sky has got into.
  */
-
-/** The papers of the terrace, from the first household to the last. */
-const papers = ['bedroomWallpaperWorn', 'paperRose', 'paperOchre', 'paperBlue', 'paperOlive'] as const;
 
 // ── the same house three times ────────────────────────────────────────────────
 
@@ -174,7 +173,7 @@ const sameHouse: Archetype = {
     build: (context) => {
         const { random, placement } = context;
         const frame = axisFrame(throughAxis(context));
-        const paper = wingRandom(context.info, 'house paper').pick(papers);
+        const paper = wingRandom(context.info, 'house paper').pick(housePapers);
         context.standAlone();
         context.finishIn({ wallUpper: paper });
         const walls = roomWalls(context, frame);
@@ -294,21 +293,12 @@ const leaveCorner = (context: ChunkContext): Rect | undefined => {
 
 /** The upstairs of the walls: the paper of the bedrooms over the paper of the front room, and the ends of the joists between. */
 const paperUpstairs = (context: ChunkContext, paper: MaterialKey): void => {
-    const { mesh, size, info } = context;
+    const { size, info } = context;
     for (const side of ['n', 'e', 's', 'w'] as const) {
         if (info.edges[side].shape.kind === 'open') continue;
 
         paperEdge(context, side, [0.15, size - 0.15], paper, [shell.upper + 0.15, shell.eaves]);
-        const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
-        const isLow = side === 'n' || side === 'w';
-        for (let along = 0.6; along < size - 0.4; along += 0.55) {
-            const reach = context.random.chance(0.15) ? 0.7 : 0.16;
-            const { x0, z0, x1, z1 } = frame.rect(
-                [along, along + 0.07],
-                isLow ? [0.1, 0.12 + reach] : [size - 0.12 - reach, size - 0.1],
-            );
-            mesh.box('plankOld', [x0, shell.upper - 0.16, z0], [x1, shell.upper, z1]);
-        }
+        addJoistEnds(context, side, shell.upper);
     }
 };
 
@@ -393,7 +383,7 @@ const openToSky: Archetype = {
         const { size, random, placement, info } = context;
         context.standAlone();
         context.raiseCeiling(shell.eaves);
-        const [down, up] = wingRandom(info, 'house papers').shuffle([...papers]);
+        const [down, up] = wingRandom(info, 'house papers').shuffle([...housePapers]);
         context.finishIn({ floor: 'grass', wallUpper: down });
         const whole = { x0: 0, z0: 0, x1: size, z1: size };
         context.ceilingHoles.push(whole);
@@ -459,7 +449,7 @@ const frontRooms: Archetype = {
         const walls = Array.from({ length: row.rooms - 1 }, (_, index) => (index + 1) * spacing).map((wanted) =>
             [0, 0.5, -0.5, 1, -1].map((off) => wanted + off).find((at) => isBesideWay(context, garden, at, 0.4)),
         );
-        const decades = random.shuffle([...papers]);
+        const decades = random.shuffle([...housePapers]);
         const across = axisFrame(otherAxis(frame.axis));
         const [window, back] = [out(0.1), out(row.deep - 0.07)].sort((a, b) => a - b);
         const isLow = out(0) === 0;
@@ -592,15 +582,6 @@ const longKitchen: Archetype = {
 };
 
 // ── stairs ────────────────────────────────────────────────────────────────────
-
-/** The stairs of the house, a strip of carpet up the middle of the boards. */
-const houseStairs: Archetype = {
-    zone: 'houses',
-    label: 'The stairs of the house',
-    weight: 0,
-    connector: 3,
-    build: buildStairHall,
-};
 
 /** The well of the cellar: hardly room to turn round in at the foot of it. */
 const cellar = { half: 2.1, stair: 0.95, walk: 1.4 } as const;

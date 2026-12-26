@@ -1,4 +1,4 @@
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 
 /** `b`, `by` times over, added to `a`. */
 export const plus = (a: Vec3, b: Vec3, by = 1): Vec3 => [a[0] + b[0] * by, a[1] + b[1] * by, a[2] + b[2] * by];
@@ -47,3 +47,6 @@ export const onCircle = (angle: number, radius: number, y: number): Vec3 => [
     y,
     Math.sin(angle) * radius,
 ];
+
+/** The place on the floor plane under a point. */
+export const toPlan = ([x, , z]: Vec3): Vec2 => [x, z];

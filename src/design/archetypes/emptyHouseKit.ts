@@ -2,12 +2,15 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitWindow } from '../../construction/elements/backlit';
 import { addBladeTuft } from '../../construction/props/groundCover';
-import { edgeOpeningTop } from '../../construction/walls';
+import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { zones } from '../zones';
 import { type AxisFrame, preferredAxis } from './recipes';
+
+/** The papers of the terrace, from the first household to the last. */
+export const housePapers = ['bedroomWallpaperWorn', 'paperRose', 'paperOchre', 'paperBlue', 'paperOlive'] as const;
 
 /** Half the thickness of a wall inside a house. */
 export const houseWallHalf = 0.09;
@@ -150,7 +153,8 @@ export const paperEdge = (
 ): void => {
     if (context.info.edges[side].shape.kind === 'open') return;
 
-    const way = bottom < edgeOpeningTop(context, side) ? wayAt(context, side, 0.12) : undefined;
+    const isBeside = bottom < edgeOpeningTop(context, side) && top > edgeOpeningLevel(context, side);
+    const way = isBeside ? wayAt(context, side, 0.12) : undefined;
     const stretches: Vec2[] = way
         ? [
               [from, Math.min(to, way[0])],
@@ -164,10 +168,23 @@ export const paperEdge = (
             ]);
 };
 
-/** A window on the garden with its middle at `along`, `wide` across, so grimed that only the day comes in through it. */
-export const addGardenWindow = (context: ChunkContext, side: Side, along: number, wide = 1.5): boolean =>
+/** The sawn ends of the joists of a floor that is gone, its boards once `level` metres up, along the edge wall at `side`. */
+export const addJoistEnds = (context: ChunkContext, side: Side, level: number): void => {
+    const { mesh, size, random } = context;
+    for (let along = 0.6; along < size - 0.4; along += 0.55) {
+        const reach = random.chance(0.15) ? 0.7 : 0.16;
+        mesh.box(
+            'plankOld',
+            wallFacePoint(side, along, level - 0.16, -0.01),
+            wallFacePoint(side, along + 0.07, level, reach),
+        );
+    }
+};
+
+/** A window on the garden with its middle at `along`, `wide` across, on the floor `level` metres up, so grimed that only the day comes in through it. */
+export const addGardenWindow = (context: ChunkContext, side: Side, along: number, wide = 1.5, level = 0): boolean =>
     gardenSides(context).includes(side) &&
-    addBacklitWindow(context, side, [along - wide / 2, along + wide / 2], [0.95, 2.2], {
+    addBacklitWindow(context, side, [along - wide / 2, along + wide / 2], [level + 0.95, level + 2.2], {
         glass: 'backlitMilk',
         frame: 'plasticWhite',
         sill: 0.16,
