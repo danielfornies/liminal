@@ -112,6 +112,11 @@ little, and no further than fog lets anything through (`fogSteps` in `materials/
 skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
+**The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
+a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). Unlike
+skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
+their skylights.
+
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
 under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a
@@ -671,7 +676,7 @@ and showers come and go with it:
 - **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
-  depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
+  depth-only pass of the chunks (`shelterLayer`), and drawn again only where it rains, once the player has moved some way
   or the chunks around have changed.
 - **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
   out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and

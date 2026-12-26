@@ -194,7 +194,8 @@ would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-
 
 **The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
 (`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. What stands over the eye keeps its outline. In
-sight of the sea nothing is lost so, since there the land beyond is drawn with the water (`oceanMaterial.ts`).
+sight of the sea nothing is lost so, since there the land beyond is drawn with the water (`oceanMaterial.ts`). Only the ground is lost
+there: whatever stands upright keeps most of itself, or a dark wall hangs over a pale hole.
 
 The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
