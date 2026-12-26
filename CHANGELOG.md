@@ -8,6 +8,12 @@ This applies to every dream, including the one you are in.
 
 - Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
 
+## 26 December 2026, no way through
+
+This applies to every dream with the works in it, including the one you are in.
+
+- A room between the machines with no way into it was only half put up. It is now finished, although there is still no way into it.
+
 ## 26 December 2026, no line in the sky
 
 This applies to every dream, including the one you are in.

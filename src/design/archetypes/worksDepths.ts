@@ -118,8 +118,9 @@ const machineWarren: Archetype = {
         // One lamp where the ways meet, one far down another, and between them only what the machines give off.
         const { ceilingHeight } = context;
         addTaskLamp(context, [hub[0], 3.4, hub[1]], ceilingHeight, { radius: 0.95, candela: 60 });
-        const far = random.pick(ways);
-        const corner: Vec2 = [(far.x0 + far.x1) / 2, (far.z0 + far.z1) / 2];
+        // A room walled on every side has no ways.
+        const far = ways.length ? random.pick(ways) : null;
+        const corner: Vec2 = far ? [(far.x0 + far.x1) / 2, (far.z0 + far.z1) / 2] : hub;
         if (Math.hypot(corner[0] - hub[0], corner[1] - hub[1]) > 2.5)
             addTaskLamp(context, [corner[0], 3.2, corner[1]], ceilingHeight, {
                 radius: 0.9,
