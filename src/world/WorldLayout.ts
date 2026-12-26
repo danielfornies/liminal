@@ -15,14 +15,16 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
-import type { BayKind } from '../design/coastBays';
+import { type BayKind, bayConfig, wayDownBy } from '../design/coastBays';
 import {
+    alongShore,
     backshoreOf,
     coastConfig,
     coastLand,
     coastSpan,
     guardOut,
     type LandsEnd,
+    onSpur,
     type SeaProfile,
     waterlineOf,
 } from '../design/coastLand';
@@ -277,6 +279,8 @@ const shoreConfig = {
     ownRooms: 3,
     /** The most the two ends of a doorway in the deep differ in how deep they lie, in metres. */
     asDeep: 5,
+    /** No room of the band leads down to the shore this close to a spur of rock across it, in metres along it. */
+    offSpur: 17,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
     frontsApart: 3,
     /** How much of its light a place under the open sky lends its shore at `most`, and between which metres offshore it ends. */
@@ -306,7 +310,13 @@ const swellOffsets = offsetsWithin(0, 2 * swellReach);
 const slideOffsets = offsetsWithin(0, skySlideConfig.rooms + 1);
 
 /** How the land meets the sea in each kind of bay. */
-const landsEndOf = { glimpsed: 'bank', clifftop: 'cliff', open: 'beach' } as const satisfies Record<BayKind, LandsEnd>;
+const landsEndOf = {
+    glimpsed: 'bank',
+    clifftop: 'cliff',
+    cove: 'beach',
+    cutOff: 'beach',
+    open: 'beach',
+} as const satisfies Record<BayKind, LandsEnd>;
 
 /** The chunks round one that lies near enough to the ways over the clouds to be seen from them. */
 const underSkyOffsets = offsetsWithin(1, 8);
@@ -466,6 +476,7 @@ export class WorldLayout {
     private laidCoast?: Coast | null;
     /** The sea's level in each bay as the rules have it, and how wild the land is at each corner of a chunk by it. */
     private readonly seaLevels = new Map<number, number>();
+    private readonly waysDown = new Map<number, number>();
     private readonly wildness = new Map<string, number>();
     private readonly shoresBy = new Map<string, ShoreStyle>();
     /** Whether the room of the band inland of each chunk off the coast lies over the clouds, by key. */
@@ -1791,7 +1802,7 @@ export class WorldLayout {
         const { coast } = this;
         if (!coast || this.isSea(chunk)) return undefined;
         // A wall of glass would give away what the bank out there hides.
-        if (this.landsEndBy(chunk) === 'bank') return undefined;
+        if (this.landsEndBy(chunk) === 'bank' || !this.isWayDown(chunk)) return undefined;
 
         const facing = sides.filter((side) => this.isSea(neighborOf(chunk, side)));
         if (!facing.length || !seafrontRooms(this.zoneOf(chunk)).length) return undefined;
@@ -1995,6 +2006,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(chunk),
                 outward: this.outToSea,
+                ...this.spurAcross(chunk),
             },
             point,
         );
@@ -2095,6 +2107,7 @@ export class WorldLayout {
                 profile: this.seaProfile,
                 end: this.landsEndBy(coordinates),
                 outward: this.outToSea,
+                ...this.spurAcross(coordinates),
                 level: this.seaLevelBy({ x, z }),
                 offshore: grid(coastSpan).map(([i, j]) =>
                     coast.offshoreAt([
@@ -2184,7 +2197,7 @@ export class WorldLayout {
         return (archetype && archetypes[archetype].landsEnd) ?? 'beach';
     }
 
-    /** Saves the level of the sea by a chunk, as the first of it is built. */
+    /** Saves the level of the sea by a chunk, and the way down to it if it lies in a cove, as the first of it is built. */
     private settleSea(chunk: ChunkCoordinates): void {
         const { coast } = this;
         if (!coast || !this.journey?.bays) return;
@@ -2193,6 +2206,8 @@ export class WorldLayout {
         if (this.save.seas?.[bay] !== undefined) return;
 
         this.save.seas = { ...this.save.seas, [bay]: this.seaLevelBy(chunk) };
+        const way = this.wayDownTo(bay);
+        if (way !== undefined) this.save.waysDown = { ...this.save.waysDown, [bay]: way };
         this.dirty = true;
     }
 
@@ -2279,6 +2294,55 @@ export class WorldLayout {
         return { ...record, highWater: highWaterOf(save.waveAnswer) };
     }
 
+    /** Where a spur of rock cuts off the shore a chunk lies by. */
+    private spurAcross(chunk: ChunkCoordinates): { spur?: number } {
+        const spur = this.coast?.spurAt?.(chunk);
+        return spur === undefined ? {} : { spur };
+    }
+
+    /** Whether a spur of rock comes out over the shore in a chunk, or close beside it. */
+    private isBySpur(chunk: ChunkCoordinates): boolean {
+        const { spur } = this.spurAcross(chunk);
+        return spur !== undefined && Math.abs(alongShore(middleOf(chunk), this.outToSea) - spur) < shoreConfig.offSpur;
+    }
+
+    /** Whether a room of the band may lead down to the shore beside it: any may, but by a cove, which has one way down. */
+    private isWayDown(room: ChunkCoordinates): boolean {
+        const { coast, journey } = this;
+        if (this.isBySpur(room)) return false;
+
+        const along = journey && placeOf(journey, room)?.along;
+        const way = coast && journey?.bays && this.wayDownTo(coast.bayOf(room));
+        return along === undefined || way === undefined || Math.abs(along - way) < bayConfig.cove.either;
+    }
+
+    /**
+     * How far along the walk the one way down to a cove is: as saved, or by the room nearest where it would best be that
+     * meets the beach. None for a bay with ways down all along.
+     */
+    private wayDownTo(bay: number): number | undefined {
+        const { coast, journey } = this;
+        const best = journey?.bays && wayDownBy(this.seed, journey.bays, bay);
+        if (!coast || !journey || best === undefined) return undefined;
+
+        const known = this.save.waysDown?.[bay] ?? this.waysDown.get(bay);
+        if (known !== undefined) return known;
+
+        const off = (along: number) => Math.abs(along - best);
+        let way: number | undefined;
+        for (const [key, { along, deadEnd }] of journey.places) {
+            if (deadEnd !== undefined || (way !== undefined && off(along) >= off(way))) continue;
+
+            const [x, z] = key.split(',').map(Number);
+            const room = { x, z };
+            if (coast.bayOf(room) !== bay || isSkyway(this.zoneOf(room))) continue;
+            if (sides.some((side) => this.isSea(neighborOf(room, side)) && this.crossing(room, neighborOf(room, side))))
+                way = along;
+        }
+        this.waysDown.set(bay, way ?? best);
+        return way ?? best;
+    }
+
     /** What the edge between the sea and a neighbour is; undefined where neither side of it is the sea's. */
     private shoreEdge(key: string): EdgeShape | undefined {
         const [a, b] = chunksOfEdge(key);
@@ -2290,14 +2354,17 @@ export class WorldLayout {
         const ashore = seaA ? b : a;
         const zone = this.zoneOf(ashore);
         const onBand = this.previewsSeafront || this.onBand(ashore);
-        if (!onBand || isSkyway(zone) || !this.crossing(a, b)) return { kind: 'wall' };
+        if (!onBand || isSkyway(zone) || !this.isWayDown(ashore) || !this.crossing(a, b)) return { kind: 'wall' };
         if (isLand(zone)) return { kind: 'open' };
         // The room raises its own front there, all glass, with a door in it.
         const front = archetypes[this.chunk(ashore).archetype].seafront && this.seafrontSide(ashore);
         if (front && edgeKey(ashore, front) === key) return { kind: 'open' };
 
         const random = new SeededRandom(hash(this.seed, key, 'shore'));
-        return this.shapeEdge(random.weighted(shoreConfig.edges[zones[zone].enclosure]), random);
+        const odds = shoreConfig.edges[zones[zone].enclosure];
+        // The one way down to a cove is never shut by chance.
+        const isCove = this.coast && this.wayDownTo(this.coast.bayOf(ashore)) !== undefined;
+        return this.shapeEdge(random.weighted(isCove ? { ...odds, wall: 0 } : odds), random);
     }
 
     /** The finish of a chunk of the sea: the shore of the place inland of it, or in a preview each in turn. */
@@ -2334,9 +2401,26 @@ export class WorldLayout {
         );
         const random = new SeededRandom(hash(this.seed, x, z, 'archetype'));
         const ruled = random.weighted(odds) as ArchetypeId;
-        const archetype = this.lockRoomOf(coordinates) ? 'seaHatch' : ruled;
+        const archetype = this.lockRoomOf(coordinates) ? 'seaHatch' : this.holdsSpur(coordinates) ? 'seaSpur' : ruled;
         const mood = this.overrides.mood ?? roomMood(archetype, this.bayMoodBy(coordinates));
         return { zone: 'sea', archetype, variant: 0, elevation, finish, mood };
+    }
+
+    /** Whether any of a spur of rock stands in a chunk of the sea. */
+    private holdsSpur(chunk: ChunkCoordinates): boolean {
+        const { spur } = this.spurAcross(chunk);
+        if (spur === undefined || !this.isBySpur(chunk)) return false;
+
+        const outward = this.outToSea;
+        const level = this.seaLevelBy(chunk);
+        const [x, z] = middleOf(chunk);
+        const middle = x * outward[0] + z * outward[1];
+        return Array.from({ length: worldConfig.chunkSize * 2 }, (_, index) =>
+            onSpur(spur, outward, middle + index - worldConfig.chunkSize),
+        ).some((at) => {
+            const { x: column, z: row } = chunkAt(at[0], at[1], worldConfig.chunkSize);
+            return column === chunk.x && row === chunk.z && this.seaAt(at, level).out < coastConfig.spur.until;
+        });
     }
 
     /** How far out from the waterline the middle of a chunk of the sea lies, in metres. */
@@ -3997,6 +4081,7 @@ export class WorldLayout {
         this.skyStretches.clear();
         this.skyWalk = undefined;
         this.seaLevels.clear();
+        this.waysDown.clear();
         this.wildness.clear();
         this.shoresBy.clear();
         this.aloftInland.clear();

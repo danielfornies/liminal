@@ -1,4 +1,4 @@
-import { cliffSoil, coastLand, outAt, readCoast } from '../design/coastLand';
+import { cliffSoil, coastLand, outAt, readCoast, spurSoil } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
 import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
@@ -204,6 +204,8 @@ const soilUnderSea = (shape: TerrainShape, point: Vec2, nudgedTo: Vec2): Materia
     const [x, z] = [point[0] + origin[0], point[1] + origin[1]];
     const style = ground.coast.shores[column + row * 4];
     const at = { x, z, ...outBy(shape, ground, ground.coast, point) };
+    const spur = spurSoil(style, ground.coast, [x, z], at.out);
+    if (spur) return spur;
     if (at.out >= 0) return bedSoil(style, at);
     const { end } = ground.coast;
     return end === 'beach' ? roadSoil(style, at) : cliffSoil(style, at.out, end);

@@ -421,13 +421,23 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     surf over it. About every 21 m is a gap a few metres wide with a strip of far water in it (`bankWhole`). No room there
     has its front on the sea, which would give it away.
   - The second is a **clifftop**: the whole sea from 17 m above it, behind a rope or a railing, and no way down.
-  - From the third on, the shore can be walked. A walk of fewer than four bays holds back one at the most, and one of fewer
+  - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
+    is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
+    the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
+  - Of the bays after it, every other one is **cut off** by a spur of rock across the beach and 30 m out into the water
+    (`onSpur`, `archetypes/seaSpur.ts`), the rest of the beach in sight past it. The way on is inland, or down on the bed and
+    round its tip. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
+  - The bays between are **longer** than they were, and the last is always open, for the great wave is there. A short dream has
+    a cove first if it has two bays, and nothing but an open shore if it has one.
+  - `enclosedShore.test.ts` checks that a cove has one way down, and that nobody crosses a spur but round its tip.
+  - A walk of fewer than four bays holds back one at the most, and one of fewer
     than three none (`bayConfig.withheld`), so every walk with a sea has a beach in it.
   - **The drop is what keeps people out, never a locked door**, and no hatch or door in the deep lets anyone out under
     these cliffs. The guard at the brink stops them (`guardOut`), and `clifftop.test.ts` checks that nobody gets past it.
   - The first two bays come sooner and are shorter than the rest, so the first beach lies no further into the dream than it
     did. The headlands reach less far out (`reach`), so from above they have tips with open sea past them.
-  - `?archetype=seaBank` and `?archetype=seaCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds both.
+  - `?archetype=seaBank` and `?archetype=seaCliff` with `?zone=sea` show each. `archetypes/seaCliff.ts` builds both. A spur stands only
+    in a walk: `?dream=drift&seed=6&view=-40,-2152,-172,-4` looks at one.
 - **Never beside the sky.** No sea lies beside a stretch over the clouds, nor any water, since nothing leads down to it
   from there: open sky does (`WorldLayout.isSea`). Sea that a walk already built stays.
 - **Whose shore it is.** A chunk of the sea takes its finish from the room of the band inland of it (`shoreOf` in

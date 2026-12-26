@@ -129,8 +129,11 @@ type JourneyShape = {
      * custom dream, however short, to have one (`driftInlets` and `customInlets` in `coastBays.ts`).
      */
     inlets?: true;
-    /** Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`). */
-    unveils?: true;
+    /**
+     * Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`): in
+     * `views` from out of its reach at first, and then in `shores` that shut the walk in, too.
+     */
+    unveils?: 'views' | 'shores';
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -728,7 +731,38 @@ export const journeyEditions = {
         farmhouses: true,
         coast: 'deep',
         inlets: true,
-        unveils: true,
+        unveils: 'views',
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the twenty-ninth, the first shore to be walked on a cove, and others cut off by a spur of rock. */
+    30: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
@@ -859,8 +893,11 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     return shape.coast ?? 'deep';
 };
 
+/** Which of the ways bays can lie unveils the sea in views alone, and which in shores too. */
+const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 29;
+export const latestJourney: JourneyEdition = 30;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1278,7 +1315,7 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
         zones[zone].aloft ? [{ from: step * stepLength, to: (step + 1) * stepLength }] : [],
     );
     const bays = coast
-        ? layBays(seed, length, unveils ? `${walk}Unveiled` : inlets ? `${walk}Inlets` : walk, aloft)
+        ? layBays(seed, length, unveils ? `${walk}${unveiledLies[unveils]}` : inlets ? `${walk}Inlets` : walk, aloft)
         : undefined;
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + blindWays.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
