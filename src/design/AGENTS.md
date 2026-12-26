@@ -578,14 +578,15 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **The swamps are one ground of their own** (`mire.ts`), worked out from the world point alone as the downs are.
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
-  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
+  is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is. A closed edge between two of its rooms is a bank
+  heaped out of the same mud (`groundBanks.ts`).
 - **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
   wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it
   whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
   and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
   grounds are loose, and which lies over which: a new ground takes its place in that list.
 - **The ash of the works lies over clinker.** The wind bares it up the banks round the open yards, most on their lee, and in patches
-  at their feet (`isBlownBare` in `slagBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
+  at their feet (`isBlownBare` in `groundBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
   middle of a yard and the crowded yards have none.
 - **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
   of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the
