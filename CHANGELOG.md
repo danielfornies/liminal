@@ -17,6 +17,12 @@ This applies to the title card, the last card and everything you choose from the
 - What you can choose is unlit until you point at it. This saves electricity.
 - You now point with a small piece of the same tubing. It brightens over anything that can be pressed. Please return it when you wake.
 
+## 26 December 2026, more windows
+
+This applies to every dream, including the one you are in.
+
+- The town in the desert and some blocks of flats had no windows on the side that faces the fields either. They do now. In the desert they are small, and most were walled up long ago.
+
 ## 26 December 2026, the fog in the mirror
 
 This applies to every dream, including the one you are in.

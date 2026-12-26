@@ -7,7 +7,7 @@ import type { FacadeStyle } from '../../types/zones';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
-import { drawFlank, drawTerraceBack, flankFoot } from './flanks';
+import { drawBack, drawFlank, flankFoot } from './flanks';
 import { drawMinster } from './minster';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
@@ -156,7 +156,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
 
     const style = styleOn(owner, side);
     drawFlank(owner, mesh, side, style, inset);
-    drawTerraceBack(owner, mesh, side, style, inset);
+    drawBack(owner, mesh, side, style, inset);
     drawRooftops(owner, mesh, side, style, inset);
     drawSeawall(owner, mesh, side, style, inset);
     drawMinster(owner, mesh, side, style, inset);
