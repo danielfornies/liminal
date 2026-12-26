@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { leftDoor } from '../../construction/elements/doors';
-import { addBulb, addPendant } from '../../construction/elements/lighting';
+import { addBulb } from '../../construction/elements/lighting';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import {
@@ -29,37 +29,18 @@ import {
 } from '../../construction/props/homeProps';
 import { addKitchenette } from '../../construction/props/officeProps';
 import { addShowroomPendant } from '../../construction/props/storeProps';
-import { addBicycle } from '../../construction/props/streetProps';
 import { addDoormat, addLetterBoxes, addLiftCage, addPram, letterBox } from '../../construction/props/tenementProps';
-import { rectAround } from '../../shared/rect';
+import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { buildAlong, hollowHouse, housePaints, housePlan, lightPassages, passageCandela } from './flatKit';
 import { doorGaps, siteOfPlanRoom, skinWalls, stayFrame } from './hotelStayKit';
 import { buildStairHall } from './levels';
-import { lightPlan, placeHall, roomShape } from './planRecipes';
-import {
-    axisFrame,
-    claimAcrossWays,
-    claimAgainstRoomWall,
-    fixtureState,
-    gridCenters,
-    isSolidAt,
-    nudged,
-    preferredAxis,
-} from './recipes';
-
-/** The paints a tenement's front doors and letter boxes come in, one to a wing. */
-const housePaints = ['enamelGreen', 'paintRed', 'paintBlue', 'paintCream'] as const;
-
-/** Round lamps on the ceiling down the middle of a room, a few of them out. */
-const lampsDown = (context: ChunkContext, points: readonly Vec2[]): void => {
-    for (const point of points)
-        if (fixtureState(context.random, { flickering: 0, dead: 0.2 }, context.blackoutAt(point)) !== 'dead')
-            addPendant(context, point, context.ceilingHeight - 0.75);
-};
+import { corridorSoffit, lightPlan, placeHall, roomShape } from './planRecipes';
+import { type AxisFrame, axisFrame, gridCenters, nudged, preferredAxis } from './recipes';
 
 /**
  * The stairs of a tenement, climbing round the lattice shaft of its lift. The car has stopped between two floors, with its
@@ -73,10 +54,16 @@ const closeStair: Archetype = {
     build: buildStairHall,
 };
 
-/** The well of the back stair: half its width, and that of the stair down its walls. */
-const well = { half: 2.6, stair: 1.15 } as const;
+/** The well of the back stair: half its width, that of the stair down its walls, and the floor left round it to its hall's own. */
+const well = { half: 2.6, stair: 1.15, walk: 1.4 } as const;
 
-/** The back stair, going down round the lift's shaft further than the house goes up, one lamp to a floor. */
+/** The house round the back stair: front doors off its hall and its passages, and every one of them shut. */
+const stairFootPlan: PlanStyle = { ...housePlan, solid: 0.35 };
+
+/**
+ * The back stair, in a hall hardly wider than its own well: it goes down round the lift's shaft further than the house
+ * goes up, one lamp to a floor.
+ */
 const cellarStair: Archetype = {
     zone: 'flats',
     label: 'The stairs under the lift',
@@ -89,6 +76,7 @@ const cellarStair: Archetype = {
         const hole = rectAround(middle, well.half);
         const stair = { width: well.stair, ...stairOf(stairLookFor(context)) };
         const guard = { style: 'bars', material: 'metalDark' } as const;
+        const plan = context.overWayBelow(() => hollowHouse(context, [expandRect(hole, well.walk)], stairFootPlan));
         const { depth, firstWall } = addDescendingShaft(context, hole, {
             fallback: random.pick([6, 9]),
             wall: info.zone.materials.wallLower,
@@ -107,14 +95,14 @@ const cellarStair: Archetype = {
             0,
             { ...guard, closed: true, gaps: [wellStairEntry(hole, firstWall, well.stair)] },
         );
-        addLiftCage(context, middle, { from: -depth, car: random.range(-2.6, -1.4) });
+        addLiftCage(context, middle, { from: -depth, to: corridorSoffit, car: random.range(-2.6, -1.4) });
         for (let y = -depth + 2.3; y < -1; y += 3.2) addBulb(context, [hole.x0 + 0.14, y, middle[1]], { candela: 9 });
-        lampsDown(
-            context,
-            gridCenters(size, 8).flatMap((x) =>
-                gridCenters(size, 8).map((z): Vec2 => [x < 8 ? 2.6 : 13.4, z < 8 ? 2.6 : 13.4]),
-            ),
-        );
+        lightPassages(context, plan);
+        const corner = well.half + well.walk / 2;
+        for (const sign of [-1, 1])
+            context.underSoffit(corridorSoffit, () =>
+                addFlushLight(context, [middle[0] + sign * corner, middle[1] + sign * corner], passageCandela),
+            );
         context.addSight(middle, well.half, 'dreadful');
     },
 };
@@ -156,9 +144,6 @@ const furnishEntry = (context: ChunkContext, room: PlanRoom): void => {
     if (lamp) addFloorLamp(context, lamp);
 };
 
-/** A landing is narrow, and lit no more than it takes to find a keyhole. */
-const landingCandela = 2.6;
-
 /**
  * A long landing of front doors, each with its mat, all shut but one, which stands ajar with its light falling across
  * the tiles.
@@ -177,14 +162,14 @@ const landing: Archetype = {
             odds: { flickering: 0, dead: 0.2 },
             budget: 3,
             corridor: (point, _axis, state) => {
-                if (state !== 'dead') addFlushLight(context, point, landingCandela);
+                if (state !== 'dead') addFlushLight(context, point, passageCandela);
             },
             reach: 0,
         });
         const middle = (across[0] + across[1]) / 2;
         for (const along of gridCenters(size, 8)) {
             const point = frame.point(along, middle);
-            if (context.blackoutAt(point) < 0.5) addFlushLight(context, point, landingCandela);
+            if (context.blackoutAt(point) < 0.5) addFlushLight(context, point, passageCandela);
         }
         for (const room of openRooms(plan)) furnishEntry(context, room);
         layMats(context, plan, rect);
@@ -308,63 +293,66 @@ const throughFlat: Archetype = {
     },
 };
 
-/** How long the wall of letter boxes is, and how high, in boxes. */
-const letterWall: Vec2 = [28, 7];
+/** The entrance passage: how long, how wide, and how many rows of letter boxes go up its wall. */
+const entrance = { along: [3, 13], wide: 2.5, rows: 9 } as const;
+
+/** How far across the chunk the entrance runs: as far as it may from the ways in at its ends, so that each turns a corner to it. */
+const entranceAt = (context: ChunkContext, frame: AxisFrame): number => {
+    const { size, random, info } = context;
+    const mouths = [frame.startSide, frame.endSide].flatMap((side) => {
+        const { shape } = info.edges[side];
+        return shape.kind === 'wall' || shape.kind === 'open' ? [] : [(shape.start + shape.end) / 2];
+    });
+    const spots = Array.from({ length: Math.round((size - 4 - entrance.wide) * 2) + 1 }, (_, step) => 2 + step / 2);
+    const clear = (from: number) => Math.min(3, ...mouths.map((mouth) => Math.abs(mouth - from - entrance.wide / 2)));
+    const most = Math.max(...spots.map(clear));
+    return random.pick(spots.filter((from) => clear(from) > most - 0.01));
+};
 
 /**
- * The entrance: a wall of letter boxes standing down the middle of it, more than there can be homes upstairs, a few with
- * their post still in them. Somebody has left a pram at the foot of the wall, and a bicycle.
+ * The entrance: a passage tiled to the shoulder that turns a corner from the front door, and all down one side of it, from
+ * the floor to the ceiling, letter boxes. There are more than there can be homes upstairs. A few have their post still in
+ * them, and a pram stands across from them.
  */
 const letterHall: Archetype = {
     zone: 'flats',
     label: 'The letter boxes',
     weight: 1.1,
+    takesStairs: false,
     build: (context) => {
-        const { size } = context;
+        const { random, info } = context;
         const frame = axisFrame(preferredAxis(context));
-        const paint = wingRandom(context.info, 'letter boxes').pick(housePaints);
+        const paint = wingRandom(info, 'letter boxes').pick(housePaints);
         context.standAlone();
-        for (const [columns, shift] of [
-            [letterWall[0], 0],
-            [16, 0],
-            [12, 2],
-            [12, -2],
-        ]) {
-            const half = (columns * letterBox.wide) / 2 + 0.1;
-            const along = size / 2 + shift;
-            const rect = frame.rect([along - half, along + half], [size / 2 - 0.25, size / 2 + 0.25]);
-            if (!claimAcrossWays(context, rect, { round: 1.1 })) continue;
-
-            const position = frame.point(along, size / 2);
-            addLetterBoxes(context, { position, turns: frame.axis === 'x' ? 0 : 1 }, [columns, letterWall[1]], paint);
-            context.addSight(position, half, 'sombre');
-            break;
-        }
-        // One lamp over each face of the wall is always lit, to read the names by.
-        for (const side of [-1.5, 1.5]) {
-            addPendant(context, frame.point(size / 2 + side * 1.4, size / 2 + side), context.ceilingHeight - 0.75);
-            lampsDown(context, [frame.point(size / 2 - side * 3.6, size / 2 + side * 1.8)]);
-        }
-        leanByTheWall(context);
+        const from = entranceAt(context, frame);
+        const hall = frame.rect([...entrance.along], [from, from + entrance.wide]);
+        const plan = hollowHouse(context, [hall]);
+        const bySolid = random
+            .shuffle<Side>(frame.acrossSides)
+            .sort((a, b) => Number(info.edges[a].shape.kind !== 'wall') - Number(info.edges[b].shape.kind !== 'wall'));
+        const [boxes, bare] = bySolid;
+        context.underSoffit(corridorSoffit, () => {
+            const depth = letterBox.deep;
+            buildAlong(context, { plan, hall }, boxes, { depth, off: depth / 2 }, (placement, length) => {
+                const columns = Math.floor((length - 0.1) / letterBox.wide);
+                addLetterBoxes(context, placement, [columns, entrance.rows], paint);
+                context.addSight(placement.position, length / 2, 'sombre');
+            });
+            buildAlong(
+                context,
+                { plan, hall },
+                bare,
+                { depth: 0.6, off: 0.34, least: 4 },
+                (placement, _length, isLongest) => {
+                    if (isLongest) addPram(context, nudged(random, placement, 0.05));
+                },
+            );
+            const [low, high] = entrance.along;
+            for (const along of [low + 2.2, high - 2.2])
+                addFlushLight(context, frame.point(along, from + entrance.wide / 2), passageCandela);
+        });
+        lightPassages(context, plan);
     },
-};
-
-/** A pram against one solid wall and a bicycle against another, or further down the same one. */
-const leanByTheWall = (context: ChunkContext): void => {
-    const { random, size } = context;
-    const room: Rect = { x0: 0, z0: 0, x1: size, z1: size };
-    const sides = random.shuffle<Side>(['n', 'e', 's', 'w']);
-    for (const add of [addPram, addBicycle])
-        for (const side of sides) {
-            const along = random.range(3, size - 3);
-            if (!isSolidAt(context, side, along, 1.2)) continue;
-
-            const placement = claimAgainstRoomWall(context, room, side, [1.9, 0.6], 0.36, along - size / 2);
-            if (!placement) continue;
-
-            add(context, nudged(random, placement, 0.05));
-            break;
-        }
 };
 
 export const flatArchetypes = { closeStair, cellarStair, landing, throughFlat, letterHall } satisfies Record<

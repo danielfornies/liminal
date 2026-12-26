@@ -237,7 +237,7 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
 - `props/plantBlocks.ts`: `addPlantBlock` fills a block of any size and height with one kind of plant (gears, rams, a boiler,
   manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
 - `props/tenementProps.ts`: what a block of flats shares: the lift in its cage, letter boxes, a pram, the corner shop's shelves,
-  chillers and counter, a drum of washing still turning, and the sash windows of the light court.
+  chillers, counter and strip curtain, a drum of washing still turning, and the sash windows of the light court.
 - `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
   `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed

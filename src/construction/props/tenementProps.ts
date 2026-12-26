@@ -79,7 +79,7 @@ const drawBox = (context: ChunkContext, [x, y]: Vec2, paint: MaterialKey): void 
     const { mesh, random } = context;
     const [half, high] = [letterBox.wide / 2 - 0.012, letterBox.high - 0.024];
     const face = letterBox.deep / 2;
-    const state = random.weighted({ shut: 20, stuffed: 2.5, open: 1 });
+    const state = random.weighted({ shut: 40, stuffed: 1.6, open: 1 });
     if (state === 'open') {
         mesh.box('darkPaint', [x - half, y, face], [x + half, y + high, face + 0.002], ['s']);
         mesh.box(paint, [x - half, y, face], [x - half + 0.008, y + high, face + half * 1.7]);
@@ -100,8 +100,8 @@ const drawBox = (context: ChunkContext, [x, y]: Vec2, paint: MaterialKey): void 
 };
 
 /**
- * A bank of letter boxes standing on the floor along x, `columns` of them and `rows` high, boxes on both its faces: every
- * home there is up the stairs, and more of them than the house could hold.
+ * A wall of letter boxes along x, `columns` of them and `rows` high, facing +z: every home there is up the stairs, and
+ * more of them than the house could hold.
  */
 export const addLetterBoxes = (
     context: ChunkContext,
@@ -117,16 +117,9 @@ export const addLetterBoxes = (
         mesh.box('metalDark', [-half + 0.05, 0, -depth + 0.05], [half - 0.05, foot, depth - 0.05], ['top', 'bottom']);
         mesh.box('metalDark', [-half - 0.02, foot, -depth], [half + 0.02, top, depth]);
         mesh.box('mahogany', [-half - 0.06, top, -depth - 0.05], [half + 0.06, top + 0.05, depth + 0.05]);
-        for (const turns of [0, 2] as const)
-            mesh.withFrame({ position: [0, 0], turns }, () => {
-                for (let column = 0; column < columns; column++)
-                    for (let row = 0; row < rows; row++)
-                        drawBox(
-                            context,
-                            [-half + (column + 0.5) * letterBox.wide, foot + row * letterBox.high + 0.012],
-                            paint,
-                        );
-            });
+        for (let column = 0; column < columns; column++)
+            for (let row = 0; row < rows; row++)
+                drawBox(context, [-half + (column + 0.5) * letterBox.wide, foot + row * letterBox.high + 0.012], paint);
         context.addBoxCollider({ x0: -half - 0.06, z0: -depth - 0.05, x1: half + 0.06, z1: depth + 0.05 }, { top });
     });
 
@@ -196,6 +189,9 @@ export const addPram = (context: ChunkContext, placement: PropPlacement): void =
         context.addBoxCollider({ x0: -0.85, z0: -0.27, x1: 0.56, z1: 0.27 }, { top: 1.2 });
     });
 
+/** How far a shop's shelves stand out from their back. */
+export const shelfDepth = 0.4;
+
 /** What a corner shop's shelves hold: tins, packets, bottles and boxes, each a run of the same thing. */
 const goods = [
     { material: 'paintRed', wide: 0.075, high: 0.11, round: true },
@@ -239,24 +235,58 @@ const stockShelf = (context: ChunkContext, [from, to]: Vec2, y: number, lip: num
     }
 };
 
-/** An island of a shop's shelves `length` long along x, stocked on both its faces, a shoulder high. */
-export const addShopShelves = (context: ChunkContext, placement: PropPlacement, length: number): void =>
-    context.withFrame(placement, () => {
+/**
+ * A shop's shelves `length` long along x and `top` high, stocked on each of the faces `out` names: an island with both, or
+ * shelves against a wall behind -z with the one.
+ */
+export const addShopShelves = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    { top, out: faces }: { top: number; out: readonly (1 | -1)[] },
+): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
         const half = length / 2;
-        const [top, deep] = [1.62, 0.4];
-        mesh.box('metalDark', [-half, 0, -deep], [half, 0.14, deep], ['bottom']);
+        const deep = shelfDepth;
+        const back = faces.includes(-1) ? -deep : -0.02;
+        mesh.box('metalDark', [-half, 0, back], [half, 0.14, deep], ['bottom']);
         mesh.box('paintCream', [-half, 0.14, -0.02], [half, top, 0.02], ['bottom']);
-        for (const x of [-half, half - 0.03]) mesh.box('paintCream', [x, 0.14, -deep], [x + 0.03, top, deep]);
-        mesh.box('paintCream', [-half, top, -deep * 0.8], [half, top + 0.03, deep * 0.8]);
-        for (const [level, y] of [0.14, 0.48, 0.79, 1.08, 1.36].entries())
-            for (const out of [-1, 1] as const) {
-                const lip = deep * (1 - level * 0.05) * out;
+        const uprights = Math.max(1, Math.round(length / 1.2));
+        for (let upright = 0; upright <= uprights; upright++) {
+            const x = -half + (upright / uprights) * (length - 0.03);
+            mesh.box('paintCream', [x, 0.14, back], [x + 0.03, top, deep]);
+        }
+        mesh.box('paintCream', [-half, top, back * 0.8], [half, top + 0.03, deep * 0.8]);
+        for (let y = 0.14; y < top - 0.24; y += 0.32)
+            for (const out of faces) {
+                const lip = deep * (1 - y * 0.12) * out;
                 mesh.box('paintCream', [-half + 0.03, y - 0.02, 0.02 * out], [half - 0.03, y, lip]);
                 mesh.box('paintYellow', [-half + 0.03, y - 0.035, lip], [half - 0.03, y + 0.005, lip + 0.006 * out]);
                 stockShelf(context, [-half + 0.03, half - 0.03], y, lip, out);
             }
-        context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep }, { top });
+        context.addBoxCollider({ x0: -half, z0: back, x1: half, z1: deep }, { top });
+    });
+
+/** The colours a strip curtain hangs in. */
+const stripColours = ['paintRed', 'paintCream', 'enamelGreen', 'paintYellow'] as const satisfies readonly MaterialKey[];
+
+/** A curtain of plastic strips along x in a doorway `[wide, high]`, to walk through into the back of a shop. */
+export const addStripCurtain = (context: ChunkContext, placement: PropPlacement, [wide, high]: Vec2): void =>
+    context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { mesh, random } = context;
+        const strips = Math.round(wide / 0.075);
+        mesh.box('chrome', [-wide / 2, high - 0.05, -0.012], [wide / 2, high - 0.03, 0.012]);
+        for (let strip = 0; strip < strips; strip++) {
+            const x = -wide / 2 + ((strip + 0.5) / strips) * wide;
+            const drop = high - 0.05 - random.range(0.08, 0.2);
+            mesh.orientedBox(
+                stripColours[strip % stripColours.length],
+                [x, high - 0.04 - drop / 2, 0],
+                [0.05, drop, 0.004],
+                [random.range(-0.03, 0.03), random.range(-0.7, 0.7), random.range(-0.015, 0.015)],
+            );
+        }
     });
 
 /** A run of chillers `length` long along x with their backs to -z, lit blue white behind rows of bottles, their doors shut. */
@@ -325,7 +355,7 @@ export const addShopCounter = (context: ChunkContext, placement: PropPlacement, 
         context.addBoxCollider({ x0: -half - 0.03, z0: -0.33, x1: half + 0.03, z1: 0.32 }, { top: 0.96 });
     });
 
-/** A port of a machine still running, drawn on its front at `centre`: the wash going round behind the glass, lit from inside. */
+/** A port of a machine still running, drawn on its front at `centre`: the wash going round behind steamed glass, lit from inside. */
 export const addTurningWash = (context: ChunkContext, [x, y, z]: Vec3, radius: number): void => {
     const { mesh, random } = context;
     addGlow(context, 'shopAmber', { behavior: steadyLight, lightPosition: [x, y, z + 0.6], candela: 5 }, (lit) => {
@@ -345,6 +375,13 @@ export const addTurningWash = (context: ChunkContext, [x, y, z]: Vec3, radius: n
             );
         }
     });
+    // The steam has cleared from the top of the glass and runs down the rest.
+    mesh.box(
+        'frostedGlass',
+        [x - radius * 0.72, y - radius * 0.72, z + 0.04],
+        [x + radius * 0.72, y + radius * 0.3, z + 0.042],
+        ['n', 'top', 'bottom', 'e', 'w'],
+    );
 };
 
 /** A window of somebody else's flat, on a face that looks along +z: two sashes in a painted frame on a stone sill. */

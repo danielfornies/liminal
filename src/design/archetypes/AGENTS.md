@@ -339,13 +339,23 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
     bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
-- **The flats** (`flats.ts`, `flatShops.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
+- **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
   the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
   distemper, few lamps, the rain and the city heard through the wall. It is a small pocket of the city and
   never a district, since it only makes sense with streets round it.
-  - Each room is one thing the whole block shares, and little else: the stair round a caged lift, a landing of front doors with
-    one ajar on a lit room, the wall of letter boxes, the corner shop with its shutter half down, the launderette with one drum
-    still turning, the cages in the cellar.
+  - **No room of it is a hall with something in the middle.** The house is one mass, and `hollowHouse` in `flatKit.ts` hollows
+    out of it only what a room needs, with passages a body and a half wide in from each way in, all under one low ceiling. What a
+    room is about is built along its walls, wherever nothing opens through them (`buildAlong`).
+  - The entrance turns a corner to a passage with letter boxes from floor to ceiling down one side of it.
+  - The corner shop has shelves to the ceiling, its counter in the window under a shutter stopped half way, and behind a curtain of
+    strips the armchair and the radio of whoever keeps it. Its window looks on a covered way on the street's side.
+  - The launderette is long and narrow, with machines built into both its walls. One tube in three works, so the one drum still
+    turning lights the bench.
+  - The cellar is a maze of lanes between cages of wire (`cellarPlan`), seen through from end to end, with a lamp and a chair in
+    one cage at a turn.
+  - The back stair goes down round the lift in a hall hardly wider than its well. The house stands over the way out at its foot, so it is
+    built with `overWayBelow`, which keeps its walls from stopping anyone down there.
+  - The landing is a dim passage of front doors, one of them ajar on a lit hall.
   - The light court is the one place the sky gets in: a well five storeys deep, cobbled, with other people's
     lit windows and their washing above it (`riseHouse`).
   - The flat is walked through from its front door to its back one (`homePlan`): a home of five to ten rooms, the smallest that
