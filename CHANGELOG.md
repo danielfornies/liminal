@@ -12,6 +12,10 @@ This applies to every dream, including the one you are in.
 - If you are held somewhere all the same, keep walking. Your eyes will close, and open again a little way back.
 - A few rooms you have already been in may have moved their stairs. This was for your own good.
 
+## 26 December 2026, a little lighter
+
+- The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.
+
 ## 26 December 2026, held outside
 
 This applies to dreams you have not started yet.

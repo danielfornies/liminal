@@ -3,6 +3,7 @@
  * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
  * house and bedroom.
  */
+import { dealt } from '../../../scripts/tests/dealt';
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { zones } from '../../design/zones';
@@ -434,20 +435,12 @@ const roomGroups: { title: string; check: () => void }[] = [
         })),
 ];
 
-/**
- * The files that check the rooms, `archetypes.1.test.ts` onwards. The runner spreads files over its workers,
- * not tests, so the rooms are dealt out between files to be built side by side. Add a file for more.
- */
 const shareFiles = Object.keys(import.meta.glob('./archetypes.*.test.ts'));
 
-/** Checks the rooms dealt to the file at `fileUrl`: every nth group, n being the number of files. */
+/** Checks the groups of rooms dealt to the file at `fileUrl`. */
 export const checkRoomShare = (fileUrl: string): void => {
-    const share = Number(/archetypes\.(\d+)\.test\.ts$/.exec(fileUrl)?.[1]);
-    const shares = shareFiles.length;
-    if (!(share >= 1 && share <= shares)) throw new Error(`${fileUrl}: number the room files 1 to ${shares}`);
-
-    const dealt = roomGroups.filter((_, index) => index % shares === share - 1);
-    for (const group of dealt) describe(group.title, group.check);
+    const groups = dealt(roomGroups, fileUrl, shareFiles);
+    for (const group of groups) describe(group.title, group.check);
     // Vitest fails a file with no tests, as this one is left when only some rooms are built.
-    if (dealt.length === 0) test.skip('builds no room of those under test', () => {});
+    if (groups.length === 0) test.skip('builds no room of those under test', () => {});
 };

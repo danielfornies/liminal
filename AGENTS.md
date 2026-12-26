@@ -92,7 +92,7 @@ Several sessions change this repository at once, and `main` moves many times a d
   floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
   oddity. **Nobody may ever be held anywhere**: should a place shut someone in all the same, `world/HeldFast.ts` brings
   them away (`src/design/AGENTS.md` § Nobody is held).
-- **Every chunk stays in budget.** `src/construction/tests/budget.test.ts` caps triangles and lights per
+- **Every chunk stays in budget.** `src/construction/tests/budgetChecks.ts` caps triangles and lights per
   chunk.
 - **Chunks build at floor 0, in chunk coordinates from 0 to 16 m.** Elevation is applied afterwards.
 

@@ -132,12 +132,13 @@ is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles t
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
-- **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
+- **Stay in budget.** `tests/budgetChecks.ts` keeps every archetype within a per-chunk triangle and light
   budget, drawn at the high preset's detail, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
-  `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
-  further; `house.test.ts` checks the house and the bedroom, and `homeHallways.test.ts` the hallways of home.
+  `tests/archetypes.N.test.ts` and `tests/budget.N.test.ts` each build their share of the rooms side by side
+  (`scripts/tests/dealt.ts`). Add a file to split them further, and give a new slow suite its time in
+  `scripts/tests/evenShards.ts`, which shares the files out between GitHub's machines; `house.test.ts` checks the house and the bedroom, and `homeHallways.test.ts` the hallways of home.
 - **A change to a few recipes builds only their rooms.** `pnpm test:affected` names the recipe files a
   change reaches in `ROOM_FILES` when it reaches nothing all rooms share. The suites that build every
   archetype then take theirs from `tests/roomsUnderTest.ts`, and the oddity checks wait for the full run.

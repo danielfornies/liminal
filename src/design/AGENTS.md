@@ -932,7 +932,7 @@ far everywhere, to look at it.
 
 A turned tree costs two or three times its own triangles, so a room has an `allowance` for what nature's
 turning adds over what would stand there untouched. Once it is spent, the rest stays as it was. A body comes
-only while `bodyCost` of it is left, so a room holds one at most, and `budget.test.ts` allows the allowance on
+only while `bodyCost` of it is left, so a room holds one at most, and `budgetChecks.ts` allows the allowance on
 top of a leafy room's average.
 
 ## Finishes
