@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, seen from a plane
+
+This applies to every dream, including the one you are in.
+
+- The clouds under heaven, and under hell on earth, have opened again. Through them you can see hills, lakes and a mountain or two, all very far away.
+- None of it is where you are going. It is only what is down there while you are up here.
+
 ## 26 December 2026, the desert, tidied
 
 - Somebody has cleared the desert. The motels no longer stand next to one another, and neither do the temples. There is one of anything, and then there is sand.
