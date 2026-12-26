@@ -1,5 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { edgeAxis } from '../../construction/edgeFrame';
+import { addDescendingShaft } from '../../construction/elements/descent';
+import { addPathGuard, type GuardOptions } from '../../construction/elements/organic';
+import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import {
     buildFloorPlan,
     corridorLightPoints,
@@ -13,8 +16,11 @@ import {
 import type { CellRect } from '../../construction/floorPlan/grid';
 import { contactRuns } from '../../construction/floorPlan/rooms';
 import { addFlushLight } from '../../construction/props/grandProps';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { cornersOf, expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import { facingInto } from './cityRecipes';
 import { corridorSoffit, lowerCeilingOver } from './planRecipes';
 
@@ -46,6 +52,41 @@ export const hollowHouse = (context: ChunkContext, halls: Rect[], style: PlanSty
     buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0 });
     lowerCeilingOver(context, plan, isWalked, corridorSoffit);
     return plan;
+};
+
+/** The way down under a house: half its well, the width of its stair, the floor left round it, and what it is built of. */
+type HouseWell = {
+    half: number;
+    stair: number;
+    walk: number;
+    style: PlanStyle;
+    guard: Pick<GuardOptions, 'style' | 'material'>;
+    wall: MaterialKey;
+    floor: MaterialKey;
+};
+
+/** A stair down the walls of a well, in a hall of the house hardly wider than it, as far as the layout has it go. */
+export const sinkHouseStair = (
+    context: ChunkContext,
+    { half, stair: width, walk, style, guard, wall, floor }: HouseWell,
+): { plan: FloorPlan; hole: Rect; middle: Vec2; depth: number } => {
+    const middle: Vec2 = [context.size / 2, context.size / 2];
+    const hole = rectAround(middle, half);
+    const stair = { width, ...stairOf(stairLookFor(context)) };
+    const plan = context.overWayBelow(() => hollowHouse(context, [expandRect(hole, walk)], style));
+    const { depth, firstWall } = addDescendingShaft(context, hole, {
+        fallback: context.random.pick([6, 9]),
+        wall,
+        floor,
+        stair,
+    });
+    addWellStair(context, hole, { ...stair, guard, from: 0, to: -depth, firstWall });
+    addPathGuard(context, cornersOf(hole), 0, {
+        ...guard,
+        closed: true,
+        gaps: [wellStairEntry(hole, firstWall, width)],
+    });
+    return { plan, hole, middle, depth };
 };
 
 /** A lamp now and then along the passages of `plan`. */

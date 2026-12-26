@@ -130,6 +130,8 @@ export const elevationConfig = {
         cornfield: { perChunk: 0, limit: 0, jitter: 0, wing: 7, follow: 1 },
         courtyard: { perChunk: 0, limit: 0, jitter: 0, wing: 6 },
         backyards: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1 },
+        /** Houses stand on the shelves their gardens lie on, so a back step is the most there is between them. */
+        houses: { perChunk: 0, limit: 0, jitter: 0, wing: 6, follow: 1, shelvesOf: 'backyards' },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
         /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */

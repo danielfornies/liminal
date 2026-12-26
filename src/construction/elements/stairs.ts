@@ -14,7 +14,7 @@ import { isSignatureForm, type SignatureForm, signatureForms } from './stairForm
 const maximumRise = 0.18;
 
 /** How many steps a flight climbing `rise` metres takes. */
-const stepCount = (rise: number): number => Math.max(1, Math.ceil(Math.abs(rise) / maximumRise));
+export const stepCount = (rise: number): number => Math.max(1, Math.ceil(Math.abs(rise) / maximumRise));
 
 /** How far a straight flight climbing `rise` metres runs, on treads `tread` deep. */
 export const flightLength = (rise: number, tread = 0.3): number => stepCount(rise) * tread;

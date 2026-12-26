@@ -225,6 +225,21 @@ export const statueLooks = {
         poses: ['standing', 'standing', 'crouching', 'armsOpen', 'coveringEyes'],
         plinths: { plain: 1 },
     },
+    // The people of the house, in the plaster of its ceilings.
+    houses: {
+        stone: ['plasterCast', 'limestone'],
+        metal: ['metalRust'],
+        plinth: ['oakBeam'],
+        cast: 'plasterCast',
+        manners: { plain: 3, worn: 1 },
+        poses: goingAbout,
+        plinths: { plain: 1 },
+        scans: [],
+        outfits: [
+            { garment: 'coat', scarf: true },
+            { hat: 'cap', garment: 'coat' },
+        ],
+    },
     // Neighbours, met on the stairs.
     flats: {
         stone: ['plasterCast', 'concrete', 'limestone'],

@@ -341,8 +341,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
 - **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
   the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
-  distemper, few lamps, the rain and the city heard through the wall. It is a small pocket of the city and
-  never a district, since it only makes sense with streets round it.
+  distemper, few lamps, the rain and the city heard through the wall. It stands only in blocks within
+  the streets, the alleys, the neon rain and the waste ground (`precincts.ts`), since it only makes sense with them round it.
   - **No room of it is a hall with something in the middle.** The house is one mass, and `hollowHouse` in `flatKit.ts` hollows
     out of it only what a room needs, with passages a body and a half wide in from each way in, all under one low ceiling. What a
     room is about is built along its walls, wherever nothing opens through them (`buildAlong`).
@@ -362,6 +362,21 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     takes a bath the bathroom, the largest to sit in (`roomsOfHome`). The television and the kitchen lamp are on.
   - Its stairs stand as open flights with iron bars round the lift, so the zone carves and coils nothing in `levels.ts`, and its sun
     is 0, which keeps skylights out of the stair halls.
+- **The empty houses** (`emptyHouses.ts`, `emptyHouseKit.ts`, family `land`): rows of houses between the back gardens, left for
+  years, with faded paper and the day coming in through grimed windows at the garden ends. They take the plans of the flats
+  (`flatKit.ts`), and few things stand in them.
+  - **The same house three times** (`sameHouse`): three houses of a terrace with holes knocked through their party walls, and in each the
+    same chair at the same television. One might have been left yesterday, one is under dust sheets, and the garden has the third.
+    They run in that order or backwards.
+  - **Open to the sky** (`openToSky`): no roof and no upper floor, only the two papers of the two storeys on the walls, grass for a
+    carpet, a tree in the front room, and a corner of upstairs with a bed on it at the top of its stair.
+  - **Front rooms** (`frontRooms`): front room after front room in a line, each the same armchair turned to the same television under the paper
+    of another decade. In one of them the chair has turned round.
+  - **All their kitchens** (`longKitchen`): a row of the same stone sink, each under its own window, and all the tables pushed end to end and laid.
+  - The stair hall is the connector, and the way down goes to a brick cellar, never more than three storeys, since any deeper its
+    last flight has no headroom.
+  - A garden window (`addGardenWindow`) goes only in a wall that gives on a garden (`gardenSides`). A front room that can take none
+    has a weak bulb, or it would be black.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
   drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
   from desert granaries and cisterns.

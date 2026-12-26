@@ -5,11 +5,14 @@ import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
 import { edgeDoorway, edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../walls';
 import { casingExtent } from './casings';
-import { alongToFaceX, drawInWallFrame } from './facadeSite';
+import { alongToFaceX, drawInWallFrame, extrudeOutline } from './facadeSite';
 import { addGlow } from './lighting';
 
 /** The way in a sign hangs over: `span` along the wall's face, from its `foot` to the `head` of its frame. */
 type Entrance = { context: ChunkContext; side: Side; span: Vec2; foot: number; head: number };
+
+/** The panes of a fanlight. */
+const fanPanes = 7;
 
 /** How far out of the wall a sign starts, clear of whatever front the wall wears. */
 const front = 0.2;
@@ -167,13 +170,45 @@ const hangChair = (entrance: Entrance): void => {
     });
 };
 
+/** A house of flats': the fanlight over its street door, seven panes of old glass with the light of the stair behind them. */
+const lightFan = (entrance: Entrance): void => {
+    const { context, span, head } = entrance;
+    const { mesh } = context;
+    const middle = (span[0] + span[1]) / 2;
+    const [foot, half, rise] = [head + 0.1, 0.62, 0.5];
+    const rim = (scale: number): Vec2[] =>
+        Array.from({ length: fanPanes + 1 }, (_, index) => {
+            const angle = Math.PI * (1 - index / fanPanes);
+            return [middle + Math.cos(angle) * half * scale, foot + Math.sin(angle) * rise * scale];
+        });
+    extrudeOutline(mesh, 'limestone', rim(1.2), [0, front - 0.06]);
+    mesh.box('limestone', [middle - half * 1.3, foot - 0.09, 0], [middle + half * 1.3, foot, front], []);
+    addGlow(context, 'litWindow', lightOf(entrance, 0.9, 4.5), (slot) => {
+        const points = rim(1);
+        for (let pane = 0; pane < fanPanes; pane++)
+            mesh.triangle(
+                slot,
+                [
+                    [middle, foot, front - 0.05],
+                    [...points[pane + 1], front - 0.05],
+                    [...points[pane], front - 0.05],
+                ],
+                [0, 0, 1],
+            );
+    });
+    for (const [x, y] of rim(1))
+        mesh.tube('paintCream', [middle, foot + 0.01, front - 0.04], [x, y, front - 0.04], 0.014, 4);
+};
+
 /** The buildings that say what they are to the street, and how each does. None of them says it in words. */
-const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void; rise: number }>> = {
+const entranceSigns: Partial<Record<ZoneId, { hang: (entrance: Entrance) => void; rise: number; also?: ZoneId }>> = {
     hotel: { hang: hangCanopy, rise: 1.5 },
     club: { hang: traceDoor, rise: 0.2 },
     arcade: { hang: runBulbs, rise: 0.3 },
     parking: { hang: hangHeightBar, rise: 1 },
     furnitureStore: { hang: hangChair, rise: 1.15 },
+    // Blocks of flats stand out in the waste ground too.
+    flats: { hang: lightFan, rise: 0.75, also: 'field' },
 };
 
 /** The outdoor places whose blocks hold buildings to walk through. */
@@ -183,7 +218,8 @@ const streets: ReadonlySet<ZoneId> = new Set(['street', 'alley', 'megablock']);
 export const hangEntranceSign = (context: ChunkContext, side: Side): void => {
     const { shape, neighbor } = context.info.edges[side];
     const sign = entranceSigns[neighbor.zone];
-    if (!sign || !streets.has(context.info.record.zone) || shape.kind === 'open') return;
+    const { zone } = context.info.record;
+    if (!sign || !(streets.has(zone) || sign.also === zone) || shape.kind === 'open') return;
 
     const open = openSpanOf(shape);
     if (!open || context.builtOver.has(side)) return;

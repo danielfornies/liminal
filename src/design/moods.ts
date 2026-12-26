@@ -75,6 +75,7 @@ export const moodConfig = {
         street: { lonely: 2.5, melancholy: 2, solitary: 1.5, curious: 1.5, hopeful: 1, eerie: 1 },
         alley: { creepy: 2.5, menacing: 2, lonely: 1.5, eerie: 1.5, curious: 1 },
         flats: { lonely: 3, melancholy: 3, eerie: 1.5, creepy: 1.2, curious: 1 },
+        houses: { melancholy: 3.5, lonely: 2.5, eerie: 1.5, curious: 1, serene: 0.8, creepy: 0.6 },
         megablock: { curious: 2, lonely: 2, menacing: 1.5, dreamy: 1, melancholy: 1, eerie: 1 },
         sewer: { creepy: 3, menacing: 2.5, eerie: 2, lonely: 1 },
         amberHalls: { dreamy: 3, serene: 2.5, curious: 2, solitary: 1.5, eerie: 0.8 },
@@ -264,6 +265,7 @@ export const moodConfig = {
             'lightsOutBaths',
         ],
         curious: [
+            'sameHouse',
             'throughFlat',
             'cornerShop',
             'drownedVillage',
@@ -351,6 +353,7 @@ export const moodConfig = {
             'playingField',
         ],
         lonely: [
+            'longKitchen',
             'launderette',
             'landing',
             'cornerShop',
@@ -385,6 +388,8 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'openToSky',
+            'sameHouse',
             'throughFlat',
             'lightCourt',
             'drownedNave',
@@ -424,6 +429,8 @@ export const moodConfig = {
             'sacristy',
         ],
         eerie: [
+            'frontRooms',
+            'cellarSteps',
             'letterHall',
             'lightCourt',
             'columbarium',
@@ -477,6 +484,7 @@ export const moodConfig = {
             'scorchedHillside',
         ],
         creepy: [
+            'cellarSteps',
             'storageCages',
             'cellarStair',
             'standingDead',

@@ -31,7 +31,7 @@ import {
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { cornersOf, expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -322,14 +322,6 @@ const launderette: Archetype = {
 
 /** The court: half its width, how high the house goes up round it, and its storeys. */
 const court = { half: 3.5, storey: 3.1, storeys: 4 } as const;
-
-/** The corners of a rect from its north-west round. */
-const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
 
 /** One wall of the house over the court, seen from in it: its windows floor over floor, a few lit, and a soil pipe down it. */
 const riseWall = (context: ChunkContext, lit: Set<number>, wall: number): void => {

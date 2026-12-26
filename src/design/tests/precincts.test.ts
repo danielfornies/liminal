@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { typedEntries, typedKeys } from '../../shared/objects';
-import type { ChunkCoordinates } from '../../types/world';
+import { type ChunkCoordinates, sides, type ZoneId } from '../../types/world';
+import { neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { type ArchetypeId, archetypes } from '../archetypes';
@@ -154,5 +155,60 @@ describe('places that stand within another', () => {
         const { blocks }: Precincts = precincts.outposts;
         for (const [ground, buildings = {}] of typedEntries(blocks))
             for (const [building] of typedEntries(buildings)) expect(frontOn(ground, building), building).toBeDefined();
+    });
+
+    test('hold flats in the night city from the nineteenth edition on, and what they always did before it', () => {
+        const overtaken = [
+            ['street', precincts.city, precincts.streetHomes],
+            ['alley', precincts.alleys, precincts.alleyHomes],
+            ['megablock', precincts.rain, precincts.rainHomes],
+        ] as const satisfies readonly (readonly [ZoneId, Precincts, Precincts])[];
+        for (const [host, before, since] of overtaken) {
+            for (const edition of [16, 17, 18] as const) {
+                expect(precinctsOf(host, edition)).toBe(before);
+                expect(precinctsHolding('flats', edition)).toEqual([]);
+            }
+            expect(precinctsOf(host, 19)).toBe(since);
+            const held = new Set<ZoneId | undefined>();
+            for (const chunk of around) {
+                const block = blockAt(3, chunk, before);
+                expect(blockAt(3, chunk, since)).toEqual(block);
+                if (!block) continue;
+
+                expect(heldIn(3, block, host, before)).not.toBe('flats');
+                held.add(heldIn(3, block, host, since));
+            }
+            expect(held).toContain('flats');
+            expect(held.size).toBeGreaterThan(3);
+        }
+    });
+
+    test('are flats in the waste ground and houses between the gardens, from the nineteenth edition on', () => {
+        for (const [host, building, kind] of [
+            ['field', 'flats', precincts.panelBlocks],
+            ['backyards', 'houses', precincts.houseRows],
+        ] as const) {
+            expect(precinctsOf(host, 18)).toBeUndefined();
+            expect(precinctsOf(host, 19)).toBe(kind);
+            expect(heldIn(3, { x: 0, z: 0 }, host, kind)).toBe(building);
+        }
+    });
+
+    test('are houses gone into from one garden and out of into another, on the level of both', () => {
+        const layout = new WorldLayout(3, { ...emptySave(), steps: parseSteps('backyards,backyards,backyards').steps });
+        const houses = around.filter((chunk) => layout.zoneOf(chunk) === 'houses');
+        expect(houses.length).toBeGreaterThan(20);
+        const ways = houses.map((chunk) => {
+            const edges = layout.edgesOf(chunk);
+            return sides.filter((side) => edges[side].shape.kind !== 'wall').length;
+        });
+        expect(ways.filter((count) => count >= 2).length / ways.length).toBeGreaterThan(0.8);
+        const steps = houses.flatMap((chunk) =>
+            sides
+                .map((side) => neighborOf(chunk, side))
+                .filter((next) => layout.zoneOf(next) === 'backyards')
+                .map((next) => Math.abs(layout.elevation(chunk) - layout.elevation(next))),
+        );
+        expect(steps.filter((step) => step < 0.05).length / steps.length).toBeGreaterThan(0.75);
     });
 });

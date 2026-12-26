@@ -2,7 +2,7 @@ import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { valueNoise } from '../../shared/random';
-import { expandRect } from '../../shared/rect';
+import { cornersOf, expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -425,13 +425,6 @@ export const ragged = (
             center[1] + x * Math.sin(turn) + z * Math.cos(turn),
         ];
     });
-
-const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
 
 /** The floor round a hole in it: the rect it is cut from, minus the outline. */
 const mendFloor = (context: ChunkContext, hole: Rect, outline: readonly Vec2[]): void =>

@@ -25,6 +25,7 @@ const lamps = {
     street: { pendant: { fitting: 'enamel', frame: 'metalPaint' }, bulb: { fitting: 'enamel', frame: 'metalPaint' } },
     alley: { pendant: { fitting: 'enamel', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
     flats: { pendant: { fitting: 'globe', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
+    houses: { pendant: { fitting: 'globe', frame: 'brass' }, bulb: { fitting: 'globe', frame: 'brass' } },
     arcade: {
         pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
         bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },

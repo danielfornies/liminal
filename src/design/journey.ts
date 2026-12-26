@@ -82,6 +82,8 @@ type JourneyShape = {
     courts?: true;
     /** Whether great buildings stand by themselves out in the snow and the desert (`precincts.ts`). */
     outposts?: true;
+    /** Whether flats stand among the streets and houses between the back gardens (`precincts.ts`). */
+    homes?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -411,6 +413,27 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the eighteenth, flats among the night streets and in the waste ground, and empty houses between the back gardens. */
+    19: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -472,6 +495,12 @@ export const laysOutposts = (edition: JourneyEdition): boolean => {
     return shape.outposts === true;
 };
 
+/** Whether worlds planned by `edition` have flats in their streets and waste ground, and houses between their back gardens. */
+export const laysHomes = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.homes === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -479,7 +508,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 18;
+export const latestJourney: JourneyEdition = 19;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

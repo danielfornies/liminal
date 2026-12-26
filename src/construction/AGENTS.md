@@ -254,6 +254,7 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
 - `props/tenementProps.ts`: what a block of flats shares: the lift in its cage, letter boxes, a pram, the corner shop's shelves,
   chillers, counter and strip curtain, a drum of washing still turning, and the sash windows of the light court.
+- `props/houseProps.ts`: what only the empty houses have: a stone sink on brick piers.
 - `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
   `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
@@ -356,7 +357,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
 never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs
 running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture
-store's. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
+store's, a lit fanlight over the door of the flats, by night and in the waste ground. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on

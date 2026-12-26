@@ -2,7 +2,7 @@ import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectCenter, rectsOverlap, subtractRects } from '../../shared/rect';
+import { cornersOf, expandRect, rectCenter, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -365,13 +365,6 @@ const overPortals = (rect: Rect, portals: readonly Standing[]): Standing[] =>
             [{ rect, base: 0 }],
         )
         .filter(({ rect: { x0, z0, x1, z1 } }) => x1 - x0 > 1e-3 && z1 - z0 > 1e-3);
-
-const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
 
 /** The ground a piece of the course takes, its cheek with it. */
 const groundOf = (cut: Cut, piece: CoursePiece): Rect => {

@@ -1,9 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addDescendingShaft } from '../../construction/elements/descent';
 import { leftDoor } from '../../construction/elements/doors';
 import { addBulb } from '../../construction/elements/lighting';
-import { addPathGuard } from '../../construction/elements/organic';
-import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import {
     buildFloorPlan,
     type FloorPlan,
@@ -30,13 +27,20 @@ import {
 import { addKitchenette } from '../../construction/props/officeProps';
 import { addShowroomPendant } from '../../construction/props/storeProps';
 import { addDoormat, addLetterBoxes, addLiftCage, addPram, letterBox } from '../../construction/props/tenementProps';
-import { expandRect, rectAround } from '../../shared/rect';
+import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { wingRandom } from '../moods';
-import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { buildAlong, hollowHouse, housePaints, housePlan, lightPassages, passageCandela } from './flatKit';
+import {
+    buildAlong,
+    hollowHouse,
+    housePaints,
+    housePlan,
+    lightPassages,
+    passageCandela,
+    sinkHouseStair,
+} from './flatKit';
 import { doorGaps, siteOfPlanRoom, skinWalls, stayFrame } from './hotelStayKit';
 import { buildStairHall } from './levels';
 import { corridorSoffit, lightPlan, placeHall, roomShape } from './planRecipes';
@@ -71,30 +75,14 @@ const cellarStair: Archetype = {
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 18] },
     build: (context) => {
-        const { size, random, info } = context;
-        const middle: Vec2 = [size / 2, size / 2];
-        const hole = rectAround(middle, well.half);
-        const stair = { width: well.stair, ...stairOf(stairLookFor(context)) };
-        const guard = { style: 'bars', material: 'metalDark' } as const;
-        const plan = context.overWayBelow(() => hollowHouse(context, [expandRect(hole, well.walk)], stairFootPlan));
-        const { depth, firstWall } = addDescendingShaft(context, hole, {
-            fallback: random.pick([6, 9]),
+        const { random, info } = context;
+        const { plan, hole, middle, depth } = sinkHouseStair(context, {
+            ...well,
+            style: stairFootPlan,
+            guard: { style: 'bars', material: 'metalDark' },
             wall: info.zone.materials.wallLower,
             floor: 'grimeConcrete',
-            stair,
         });
-        addWellStair(context, hole, { ...stair, guard, from: 0, to: -depth, firstWall });
-        addPathGuard(
-            context,
-            [
-                [hole.x0, hole.z0],
-                [hole.x1, hole.z0],
-                [hole.x1, hole.z1],
-                [hole.x0, hole.z1],
-            ],
-            0,
-            { ...guard, closed: true, gaps: [wellStairEntry(hole, firstWall, well.stair)] },
-        );
         addLiftCage(context, middle, { from: -depth, to: corridorSoffit, car: random.range(-2.6, -1.4) });
         for (let y = -depth + 2.3; y < -1; y += 3.2) addBulb(context, [hole.x0 + 0.14, y, middle[1]], { candela: 9 });
         lightPassages(context, plan);
