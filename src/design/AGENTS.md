@@ -218,6 +218,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
     waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
     kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+    **Homes are built as the place round them is**: from the twenty-third edition the neon rain has no such flats
+    (`laysTenementsInTheRain`), only those of its own blocks, as the megastructure has its own cells.
   - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
     behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but
