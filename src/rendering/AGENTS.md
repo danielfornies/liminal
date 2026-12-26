@@ -116,7 +116,8 @@ every solid surface, just inside the far plane, so only the pixels where the sky
 **The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
 a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). Unlike
 skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
-their skylights.
+their skylights. How low the haze lies before the sky goes by the air at the eye, one way for the whole sky (`hazeBefore` in
+`SkyDome.ts`): read out along each ray, its steep threshold draws an edge up the sky where a clear place meets a dull one.
 
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn

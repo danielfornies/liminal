@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, no line in the sky
+
+This applies to every dream, including the one you are in.
+
+- Where a clear place met a dull one, there was still an edge going straight up the sky, grey on one side and blue on the other. It had been missed. The grey now becomes the blue somewhere, and it is hard to say where.
+
 ## 26 December 2026, more windows
 
 This applies to every dream, including the one you are in.
