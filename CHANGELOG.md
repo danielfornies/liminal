@@ -2,6 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the edge
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The very old thing that used to swim past in the deep has gone back to where the sea floor ends. You will not see it before then. You will hear it before then.
+- It is a long way off. It goes on being a long way off until you reach the edge, and then it is not.
+- Now and then something lights up at the bottom. It would have been better not to see what was in front of it.
+- You are free to stand there and look down. It would be wise not to make an evening of it.
+- The water still stops you at the edge. If you insist, it will stop stopping you.
+- Whoever it takes is washed up on the beach, a little the worse for it. So far.
+
 ## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.
