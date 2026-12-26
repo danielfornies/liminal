@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the far side of the houses
+
+This applies to every dream, including the one you are in.
+
+- From far off, a row of houses had a roof like the edge of a saw. It has roofs now, and chimneys.
+- The houses round the back gardens had no windows on the side that faces the fields. They have some now. A few are lit. They could not see you before.
+
 ## 26 December 2026, the halls in the dunes
 
 This applies to every dream, including the one you are in.

@@ -178,9 +178,12 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
-  (`elements/flanks.ts`).
+  (`elements/flanks.ts`);
+- **a terrace of houses has another side**, rows of windows over open land that raises no wall of its own (`drawTerraceBack` in the
+  same file).
 
-Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`), and a
+Past the built chunks the houses of a front are plain faces with windows (`elements/farFronts.ts`). A terrace keeps the walls,
+the slates and the odds of a gable and a chimney it is built with (`terraceOf`, `terraceRoofs`), or its roofs make an even saw. A
 Japanese garden's wall is plastered as high up as the real one.
 
 **Woods go on to the horizon** (`elements/farTrees.ts`): spruces, birches, dead trees, the wrung trunks of the swamps, the

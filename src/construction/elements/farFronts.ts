@@ -1,16 +1,17 @@
 import { frontOn } from '../../design/fronts';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
-import { drawFlank, flankFoot } from './flanks';
+import { drawFlank, drawTerraceBack, flankFoot } from './flanks';
 import { drawMinster } from './minster';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
+import { chimneyOdds, terraceOf, terraceRoofs } from './suburbFacades';
 import { drawTempleRoof } from './templeRoof';
 
 /**
@@ -30,6 +31,8 @@ type FarFront = {
     tall?: number;
     /** The gables over it, by how high they stand, and what they are roofed with. */
     gable?: { rises: Vec2; roof: MaterialKey };
+    /** Whether its houses are a terrace, each under a gable or a slope of its own with a chimney now and then, as they are built. */
+    isTerrace?: true;
 };
 
 const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
@@ -57,11 +60,10 @@ const farFronts: Partial<Record<FacadeStyle, FarFront>> = {
         window: { wide: 1.9, high: 1.35, sill: 0.8, every: 3.2 },
     },
     suburb: {
-        facings: ['fieldBrick', 'fieldRender', 'renderOchre'],
         house: [4.4, 6.8],
         storey: { ground: 2.75, upper: 2.75 },
         window: { wide: 1.1, high: 1.1, sill: 0.95, every: 2.7 },
-        gable: { rises: [1.3, 2.1], roof: 'slate' },
+        isTerrace: true,
     },
     souk: {
         facings: ['adobeWhite', 'sandstone', 'adobe', 'adobeWhite'],
@@ -154,6 +156,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
 
     const style = styleOn(owner, side);
     drawFlank(owner, mesh, side, style, inset);
+    drawTerraceBack(owner, mesh, side, style, inset);
     drawRooftops(owner, mesh, side, style, inset);
     drawSeawall(owner, mesh, side, style, inset);
     drawMinster(owner, mesh, side, style, inset);
@@ -162,7 +165,9 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     if (!front) return;
 
     const random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'front afar', side));
-    const { facings, house, gable, tall = Number.POSITIVE_INFINITY } = front;
+    const { house, gable, tall = Number.POSITIVE_INFINITY } = front;
+    const terrace = front.isTerrace && terraceOf(info);
+    const facings = terrace ? terrace.walls : front.facings;
     const highest = flankFoot(owner, side, style) ?? edgeWallHeight(owner, side);
     const face = faceOn(mesh, side, inset);
     const span = openSpanOf(info.edges[side].shape);
@@ -182,25 +187,55 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
         if (facing && low < top) face(facing, [from, to], [low, top], proud.house);
         if (gable)
             drawGable(mesh, side, gable.roof, [from + 0.1, to - 0.1], [top, top + random.range(...gable.rises)], inset);
+        if (terrace && facing)
+            drawTerraceRoof(mesh, side, { wall: facing, roof: terrace.roof }, [from, to], top, inset, random);
         drawWindows(face, front, [from, to], [foot, top], { head, isOver });
         from = to;
     }
 };
 
+/** The ways what stands over a wall is seen from: before the wall, and over it from behind. */
+const bothWaysOf = (side: Side): [Vec3, Vec3] => {
+    const [nx, , nz] = wallFaceNormal(side);
+    return [
+        [nx, 0, nz],
+        [-nx, 0, -nz],
+    ];
+};
+
 const drawGable = (
     mesh: MeshBatcher,
     side: Side,
-    roof: MaterialKey,
+    material: MaterialKey,
     [from, to]: Vec2,
     [eaves, peak]: Vec2,
     inset: number,
-): void =>
-    mesh.triangle(
-        roof,
-        [
-            wallFacePoint(side, from, eaves, proud.house - inset),
-            wallFacePoint(side, to, eaves, proud.house - inset),
-            wallFacePoint(side, (from + to) / 2, peak, proud.house - inset),
-        ],
-        wallFaceNormal(side),
-    );
+): void => {
+    const at = (along: number, up: number): Vec3 => wallFacePoint(side, along, up, proud.house - inset);
+    for (const normal of bothWaysOf(side))
+        mesh.triangle(material, [at(from, eaves), at(to, eaves), at((from + to) / 2, peak)], normal);
+};
+
+/** The roof of a house of a terrace: a gable of its wall, or a slope of its slates going back, and a chimney over most. */
+const drawTerraceRoof = (
+    mesh: MeshBatcher,
+    side: Side,
+    { wall, roof }: { wall: MaterialKey; roof: MaterialKey },
+    [from, to]: Vec2,
+    eaves: number,
+    inset: number,
+    random: SeededRandom,
+): void => {
+    const rise = Math.min(2.2, (to - from) * 0.3);
+    const at = (along: number, up: number): Vec3 => wallFacePoint(side, along, up, proud.house - inset);
+    const stand = (material: MaterialKey, [foot, end]: Vec2, [low, high]: Vec2, slant: number): void => {
+        for (const normal of bothWaysOf(side))
+            mesh.quad(material, [at(foot, low), at(end, low), at(end - slant, high), at(foot + slant, high)], normal);
+    };
+    if (random.chance(terraceRoofs.gables)) drawGable(mesh, side, wall, [from, to], [eaves, eaves + rise], inset);
+    else stand(roof, [from, to], [eaves, eaves + rise * 0.8], 0.5);
+    if (!random.chance(chimneyOdds)) return;
+
+    const foot = random.pick([from + 0.5, to - 1]);
+    stand(terraceRoofs.chimney, [foot, foot + 0.5], [eaves + rise * 0.3, eaves + rise + 0.7], 0);
+};
