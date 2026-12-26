@@ -2,11 +2,17 @@
 
 What changed in the game with each update of the live site, newest first.
 
-## 26 December 2026, one breath
+## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.
 
 - The glow round bright things, and the softness of what you are not looking at, are now worked out in two goes instead of fifteen. They are the same glow and the same softness, exactly. The dream runs three to seven parts in a hundred faster for it, and you are not expected to notice.
+
+## 26 December 2026, more mud
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness come up against a graveyard, the mud on the bank looked as if it had been wiped with a cloth. Nobody has been cleaning there. It is ordinary mud again.
 
 ## 26 December 2026, unwell
 
