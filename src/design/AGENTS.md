@@ -923,7 +923,8 @@ side by side belongs together, and another part of the place begins round a corn
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
-  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next.
+  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
+  except in the megastructure, which only goes on.
 - **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
 
 ## Moods
