@@ -18,6 +18,8 @@ import {
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+
+import type { Haze } from './HazeGrid';
 import type { ScenePass } from './ShaderWarmer';
 import { withoutSunShadows } from './sunShadows';
 
@@ -67,6 +69,7 @@ export class PlanarReflection {
     constructor(
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
+        private readonly haze: Haze,
         private scale: number,
         /** World height of the mirror plane; it follows the floor the player stands on. */
         public height = 0,
@@ -155,7 +158,8 @@ export class PlanarReflection {
         const previousTarget = renderer.getRenderTarget();
         renderer.setRenderTarget(this.target);
         this.leaveOutDistant(scene);
-        withoutSunShadows(scene, () => renderer.render(scene, this.mirrorCamera));
+        const { mirrorCamera } = this;
+        withoutSunShadows(scene, () => this.haze.during(mirrorCamera, () => renderer.render(scene, mirrorCamera)));
         for (const object of this.leftOut) object.visible = true;
         this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);

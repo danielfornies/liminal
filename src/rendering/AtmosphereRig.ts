@@ -10,6 +10,7 @@ import { type AtmosphereWorld, channels, particleChannels, vectorLength } from '
 import type { DayClock, HoursKept } from './DayClock';
 import { SkyDome } from './SkyDome';
 import type { SeaAir } from './sea/Ocean';
+import { sunShadowFilter } from './sunShadows';
 import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
 
 /**
@@ -107,7 +108,8 @@ export class AtmosphereRig {
         // Depth bias is a share of the reach, about 6 cm; normal bias is in metres, a few of the finest texels.
         shadow.bias = -0.06 / shadowBox.reach;
         shadow.normalBias = 0.07;
-        shadow.radius = 3;
+        // three.js reads the filter off the shadow, though its types leave it out.
+        Object.assign(shadow, { filterNode: sunShadowFilter(3, shadowMapSize) });
         scene.add(this.sun, this.sun.target);
     }
 
