@@ -12,6 +12,7 @@ This applies to dreams you have not started yet. The old ones stay how you left 
 - In the neon rain, some of the blocks have an inside. It is larger than the block.
 - Churches have been put back in their graveyards. A few graveyards have been put in the churches.
 - The canyons have caves through them now, and somebody has left a sauna on in the snow.
+- Rooms you cannot see have stopped being there until you can. This makes the walk smoother. Please do not try to catch them at it.
 
 ## 26 December 2026, three kinds of square
 

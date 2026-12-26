@@ -1734,15 +1734,19 @@ export class App {
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
         const warmed = this.company.warmth;
         const [r, g, b] = this.atmosphere.tint.map((level, channel) => level * lerp(1, companyTint[channel], warmed));
-        this.post.render({
-            seconds: this.seconds,
-            tint: [r * dimmed, g * dimmed, b * dimmed],
-            shade: this.atmosphere.shade,
-            underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
-            heat: this.atmosphere.heat,
-            dread: this.uneaseEffects.dread,
-            blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
-        });
+        const drawView = () =>
+            this.post.render({
+                seconds: this.seconds,
+                tint: [r * dimmed, g * dimmed, b * dimmed],
+                shade: this.atmosphere.shade,
+                underwaterIntensity: this.ocean.isOverhead ? 0.3 : this.player.isUnderwater ? 1 : 0,
+                heat: this.atmosphere.heat,
+                dread: this.uneaseEffects.dread,
+                blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+            });
+        // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
+        if (this.atmosphere.areShadowsDue) drawView();
+        else this.streamer.drawInSight(this.camera.position.toArray(), drawView);
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }

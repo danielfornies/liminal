@@ -26,6 +26,7 @@ directory holds the pieces it is made from.
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
+| `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
@@ -158,6 +159,21 @@ would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-
 The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
 the floor's mirror reaches no farther than the next room or two.
+
+## Only what the eye can see
+
+The view draws only the chunks some sight from the eye reaches (`world/sightLines.ts`), which is less than half of those
+built around a room indoors. The sight runs through the openings between rooms and over everything in the open air. It
+goes by what each chunk says of its walls (`chunkWalls.ts`):
+
+- **A wall is taken for solid** but for its opening. An archetype that leaves one out, or stands something with holes in
+  its place, says so with `builtOver`, `cragged` or `hollowThrough`, or whatever lies past it vanishes.
+- **A roof is taken for hidden** by the outdoor walls before it, which rise past it, unless the eye stands higher than they
+  do. A room with a hole in its ceiling looks out over its walls, and its own roof always shows.
+- **Nothing reaches into the next chunk** from behind a wall, since it goes when its own chunk does.
+
+The sun's shadows, the mirrors and the sheens still draw everything. To check a new kind of wall, draw the same frozen
+frame through `ChunkStreamer.drawInSight` and without it, from many places: not a pixel may differ.
 
 ## Architecture beyond the box
 
