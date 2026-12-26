@@ -12,6 +12,7 @@ import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 import { KeptDreams, type KeptDreamsActions } from './KeptDreams';
+import { neonTitle } from './neon';
 import { walkedFor } from './words';
 
 export type TitleScreenActions = {
@@ -174,7 +175,10 @@ export class TitleScreen {
         this.loadButton.addEventListener('click', () => void this.kept.loadCopy());
         this.root = dreamOverlay('', this.stamp, [
             element('div', { className: 'card' }, [
-                element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
+                neonTitle([
+                    ['W', 'A', 'K', 'E'],
+                    ['U', 'P'],
+                ]),
                 this.worldText,
                 this.status,
                 this.progress,

@@ -65,7 +65,7 @@ Several sessions change this repository at once, and `main` moves many times a d
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `src/player/` | Input, controller, stamina, wading, climbing out of pools, wet feet, sitting, waking up, the ground shaking underfoot | |
-| `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, architect tools, and the typefaces, Megrim for titles and Jura for the rest | |
+| `src/ui/` | Title, the gallery of dreams kept, eyelids, HUD, minimap, prompts, architect tools; the cards' titles as neon signs (`neon.ts`), the pointers bent from the same tubing (`pointers/`), and the typefaces, Poiret One for what the cards offer and Jura for small print and the walk | |
 | `index.html`, `src/boot.ts` | The signature, DAFO, shown while the game downloads, and the way from it to the title card | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
