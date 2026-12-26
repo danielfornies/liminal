@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, nothing down there
+
+This applies to every dream, including the one you are in.
+
+- From heaven, and from hell on earth, you could look down and see the roofs of offices and car parks. The clouds have closed over them. There is nothing down there until you go down there.
+- Some walls that hung in the sky, holding up nothing, have been taken away.
+
 ## 26 December 2026, a little further
 
 This applies to every dream, including the one you are in.
