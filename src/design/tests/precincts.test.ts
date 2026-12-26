@@ -10,7 +10,8 @@ import { lotAt } from '../cityGrid';
 import { parseSteps } from '../dreamSteps';
 import { frontOn } from '../fronts';
 import { latestJourney } from '../journey';
-import { blockAt, heldIn, type Precincts, precincts, precinctsHolding, precinctsOf } from '../precincts';
+import { liesOpen } from '../openYards';
+import { blockAt, heldIn, openShare, type Precincts, precincts, precinctsHolding, precinctsOf } from '../precincts';
 import { streetPlaceAt } from '../streetGrid';
 
 const seeds = [3, 7, 11];
@@ -73,6 +74,28 @@ describe('places that stand within another', () => {
             const halls = zones.filter((zone) => zone === 'works').length;
             expect(yards / (yards + halls)).toBeGreaterThan(0.3);
             expect(yards / (yards + halls)).toBeLessThan(0.75);
+        }
+    });
+
+    test('are left out of some yards of the works from the twenty-sixth edition on, and those take their whole precinct', () => {
+        const { wideYards, wideYardFactories, worksYards, yardFactories } = precincts;
+        expect(precinctsOf('works', 25)).toBe(worksYards);
+        expect(precinctsOf('gasworks', 25)).toBe(yardFactories);
+        expect(precinctsOf('works', 26)).toBe(wideYards);
+        expect(precinctsOf('gasworks', 26)).toBe(wideYardFactories);
+        for (const seed of seeds) {
+            const open = around.filter((chunk) => liesOpen(seed, chunk));
+            expect(open.length / around.length).toBeGreaterThan(openShare - 0.15);
+            expect(open.length / around.length).toBeLessThan(openShare + 0.15);
+            for (const chunk of open) {
+                expect(blockAt(seed, chunk, wideYards)).toBeDefined();
+                expect(blockAt(seed, chunk, wideYardFactories)).toBeUndefined();
+            }
+            // The others are laid as they were.
+            for (const chunk of around.filter((chunk) => !liesOpen(seed, chunk))) {
+                expect(blockAt(seed, chunk, wideYards)).toEqual(blockAt(seed, chunk, worksYards));
+                expect(blockAt(seed, chunk, wideYardFactories)).toEqual(blockAt(seed, chunk, yardFactories));
+            }
         }
     });
 

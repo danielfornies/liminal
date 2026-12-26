@@ -86,6 +86,8 @@ type JourneyShape = {
      * dream's step through the works holds the burning yards too.
      */
     openWorks?: true;
+    /** Whether some of those yards lie open over the whole of their precinct, with no factory in it (`openYards.ts`). */
+    wideYards?: true;
     /** Whether the streets, the rain, the megastructure, the churches, canyons and snow have places standing in them (`precincts.ts`). */
     mixedDistricts?: true;
     /** Whether the great buildings have courts open to the sky in the middle of them (`precincts.ts`). */
@@ -599,6 +601,34 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twenty-fifth, some yards of the works lying open from side to side, wide enough for a sky. */
+    26: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -652,6 +682,12 @@ export const laysFactories = (edition: JourneyEdition): boolean => {
 export const laysOpenWorks = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.openWorks === true;
+};
+
+/** Whether some yards of the works of worlds planned by `edition` lie open over the whole of their precinct. */
+export const laysWideYards = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.wideYards === true;
 };
 
 /** Whether worlds planned by `edition` have buildings behind their streets, and the other places that stand in one another. */
@@ -709,7 +745,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 25;
+export const latestJourney: JourneyEdition = 26;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

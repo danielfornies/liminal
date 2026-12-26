@@ -331,6 +331,7 @@ export const moodConfig = {
         ],
         solitary: [
             'slagRidges',
+            'ashField',
             'cutField',
             'barrow',
             'reedBed',

@@ -166,6 +166,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
   between two furnaces, and a robot as tall as a house kneels in its own scrap.
   - One yard has no plant in it at all (`slagRidges` in `leftGrounds.ts`): slag tipped in long ridges, all one way over the whole world.
+  - **Two yards in five lie open** (`openYards.ts` here and in `design/`): bare ash under a sky with hardly any smog, haze or
+    heat in it (`zoneUnderSky`), a low bank of slag before the yards beside it, and the plant round it no higher than
+    the roofs. Leave them bare: they are there for the sky and the skyline.
+  - **The skyline is a cathedral of chimneys and a pipe organ.** On the roofs of the works stand towers clothed in ranks of
+    pipes, a taller chimney at every corner and a sheaf of them for a spire (`design/roofChimneys.ts`). Past them whole
+    cathedrals of the same, as big as mountains, climb tier over tier until the clouds take their spires
+    (`design/chimneyCathedrals.ts`). Smoke and fire come out where the sound would. No room builds any of it, and nobody
+    reaches it.
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the

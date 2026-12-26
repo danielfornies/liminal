@@ -33,6 +33,8 @@ the save, physics, doors and unease.
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
+| `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
+| `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -192,7 +194,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
   through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
   at one level (`proceduralElevation`). From the twenty-fifth edition every precinct of the works holds a yard of four rooms,
-  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`). Blocks in every
+  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`).
+  From the twenty-sixth edition two precincts in five are one open yard from side to side, some 48 m across, with no factory
+  in it (`wideYards`, `wideYardFactories`, `whole`). Blocks in every
   other place keep as far from the bedroom as pockets do (`pocketsFrom` in `world/zoneMap.ts`).
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
@@ -1003,6 +1007,8 @@ side by side belongs together, and another part of the place begins round a corn
   are dealt out over its wings in turn, some wings having none, so no wing has the same one as the wing beside it, and
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
+- **An open yard of the works is one room all through** (`ashField`, by `liesOpen` in `openYards.ts`), and no other yard
+  has any of it.
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
   (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run

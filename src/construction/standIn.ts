@@ -11,7 +11,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawBorderOutline } from './elements/landBorders';
-import { plantOutline, plantSteps, spires } from './elements/plantFacades';
+import { plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow, buildLandOver } from './shell';
@@ -128,7 +128,10 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
         );
     const width = size / plantOutline.steps;
     const { chimney: tall, spire: great } = plantOutline;
-    for (const [step, { height, chimney, spire }] of plantSteps(info.worldSeed, world(0), world(size)).entries()) {
+    const heap = plantSteps(info.worldSeed, world(0), world(size));
+    const most = plantLimitOf(info.record.archetype, wall);
+    for (const [step, { height: heaped, chimney, spire }] of heap.entries()) {
+        const height = Math.min(heaped, most);
         const from = step * width;
         face(step % 2 ? 'worksPlate' : 'worksConcrete', [from, from + width], [wall - 1, Math.max(wall, height)]);
         const middle = from + width / 2;
@@ -186,7 +189,8 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
             if (shape.kind !== 'open') drawRidge(owner, mesh, side);
         } else if (borderOf(owner, side)) drawBorderOutline(owner, mesh, side);
         else drawEdgeWall(owner, mesh, side);
-        if (zone.form?.facade === 'plant' && shape.kind !== 'open') drawPlantOutline(owner, mesh, side);
+        if (zone.form?.facade === 'plant' && shape.kind !== 'open' && !borderOf(owner, side))
+            drawPlantOutline(owner, mesh, side);
         if (frontOn(info.record.zone, neighbor.zone)) continue;
 
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))

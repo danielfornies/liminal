@@ -28,6 +28,7 @@ import { atmosphereLayer, fadeIntoHaze, lampsInSea, sampleLightField, smogBefore
 import { leftByDark } from './nodes/followingDark';
 import { daylightLeft, throughSea, underSeaOr } from './nodes/sea';
 import type { SharedUniforms } from './sharedUniforms';
+import type { SkylineLook } from './standInMaterial';
 import { dustNoise } from './volumeMaterial';
 
 /**
@@ -58,12 +59,13 @@ const billowing = (shared: SharedUniforms, climb: number): Node<'vec3'> => {
     );
 };
 
-/** Billows climbing past the point being shaded, from 0 to 1, in features about half the plume's width across. */
-const billowsAt = (shared: SharedUniforms, climb: number): Node<'float'> => {
+/** Billows climbing past the point being shaded, from 0 to 1, in features about half the plume's width across at its
+ * mouth, or `breadth` times as broad. */
+const billowsAt = (shared: SharedUniforms, climb: number, breadth = 1): Node<'float'> => {
     const size = max(uv().x, 0.25).toVar();
     const at = positionWorld.sub(vec3(0, shared.u_time.mul(climb), 0)).toVar();
     // The sizes at which the noise is read must not vary along the tube, or it would stretch as it climbed.
-    const [coarse, fine] = [dustNoise(at.mul(0.85)), dustNoise(at.mul(2.3))];
+    const [coarse, fine] = [dustNoise(at.mul(0.85 / breadth)), dustNoise(at.mul(2.3 / breadth))];
     return mix(fine, coarse, smoothstep(0.3, 1.6, size))
         .mul(0.6)
         .add(fine.mul(0.4));
@@ -78,6 +80,54 @@ const plumeMaterial = (shared: SharedUniforms, motion: Motion, climb: number): M
     return material;
 };
 
+type SmokeSpec = Extract<PlumeSpec, { substance: 'smoke' }>;
+
+/** The billows of smoke past the point being shaded, and how much of what is behind they hide. */
+const smokeOf = (
+    spec: SmokeSpec,
+    shared: SharedUniforms,
+    breadth = 1,
+): { billows: Node<'float'>; alpha: Node<'float'> } => {
+    const up = uv().y;
+    const billows = billowsAt(shared, plumeConfig.climb.smoke, breadth).toVar();
+    const thick = facingEye().mul(1.25).add(billows.mul(0.9)).sub(up.mul(0.5)).sub(0.45);
+    const ends = smoothstep(0, 0.02, up).mul(smoothstep(1, 0.7, up));
+    const alpha = smoothstep(0, 0.75, thick).mul(ends).mul(spec.opacity).mul(leftByDark(shared, positionWorld.xz));
+    return { billows, alpha };
+};
+
+/** The colour of smoke in the `light` of the sky, and in that of `lamps`. */
+const smokeColour = (
+    spec: SmokeSpec,
+    billows: Node<'float'>,
+    light: Node<'vec3'>,
+    lamps: Node<'vec3'>,
+): Node<'vec3'> => {
+    const top = normalWorld.y.mul(0.35).add(0.65);
+    return uniform(new Color(spec.color)).rgb.mul(light.mul(top).add(lamps).mul(billows.mul(0.9).add(0.35)));
+};
+
+/**
+ * Smoke high over the roofs, out of the light of any lamp: lit by the sky the eye is under, and seen as
+ * whatever it pours from is. Its billows are `breadth` times as broad as those of smoke near by, or they would show as specks.
+ */
+export const createHighSmokeMaterial = (
+    spec: SmokeSpec,
+    shared: SharedUniforms,
+    { throughAir, remains, corners }: SkylineLook,
+    breadth: number,
+): MeshBasicNodeMaterial => {
+    const material = plumeMaterial(shared, 'still', plumeConfig.climb.smoke);
+    if (corners) material.vertexNode = corners;
+    const { billows, alpha } = smokeOf(spec, shared, breadth);
+    const light = atmosphereLayer(shared, cameraPosition.xz, 0).rgb;
+    material.colorNode = vec4(
+        throughAir(smokeColour(spec, billows, light, vec3(0)), positionWorld),
+        alpha.mul(remains(positionWorld)),
+    );
+    return material;
+};
+
 /**
  * Smoke, thick at the mouth and torn to rags at the top, lit by the sky of its place and the lamps it passes. `bySea` it
  * may pour out under the water, lit by what light the water has, and is seen through it.
@@ -88,20 +138,12 @@ export const createSmokeMaterial = (
     motion: Motion,
     bySea: boolean,
 ): MeshBasicNodeMaterial => {
-    const climb = plumeConfig.climb.smoke;
-    const material = plumeMaterial(shared, motion, climb);
-    const up = uv().y;
-    const billows = billowsAt(shared, climb).toVar();
-    const thick = facingEye().mul(1.25).add(billows.mul(0.9)).sub(up.mul(0.5)).sub(0.45);
-    const ends = smoothstep(0, 0.02, up).mul(smoothstep(1, 0.7, up));
-    const alpha = smoothstep(0, 0.75, thick).mul(ends).mul(spec.opacity).mul(leftByDark(shared, positionWorld.xz));
-
+    const material = plumeMaterial(shared, motion, plumeConfig.climb.smoke);
+    const { billows, alpha } = smokeOf(spec, shared);
     const sky = atmosphereLayer(shared, positionWorld.xz, 0);
     const haze = atmosphereLayer(shared, positionWorld.xz, 3).toVar();
     const lamps = sampleLightField(shared, positionWorld).rgb;
-    const top = normalWorld.y.mul(0.35).add(0.65);
-    const litBy = (light: Node<'vec3'>): Node<'vec3'> =>
-        uniform(new Color(spec.color)).rgb.mul(light.mul(top).add(lamps.mul(0.35)).mul(billows.mul(0.9).add(0.35)));
+    const litBy = (light: Node<'vec3'>): Node<'vec3'> => smokeColour(spec, billows, light, lamps.mul(0.35));
     const dry = () => {
         const optical = haze.a.mul(positionView.z.negate());
         return mix(haze.rgb, smogBefore(shared, litBy(sky.rgb), positionWorld), exp(optical.mul(optical).negate()));
@@ -116,21 +158,24 @@ export const createSmokeMaterial = (
 
 /**
  * Fire roaring up out of a mouth: white at its heart, its tongues redder and thinner the higher they lick. It
- * stands as tall as its light is strong, so a flare that bursts leaps up as it lights the yard.
+ * stands as tall as its light is strong, so a flare that bursts leaps up as it lights the yard. On the `skyline` it burns
+ * through the haze, until the clouds take it.
  */
 export const createFireMaterial = (
     spec: Extract<PlumeSpec, { substance: 'fire' }>,
     shared: SharedUniforms,
     motion: Motion,
+    skyline?: SkylineLook & { breadth: number },
 ): { material: MeshBasicNodeMaterial; apply: (level: number, color: number) => void } => {
     const climb = plumeConfig.climb.fire;
     const material = plumeMaterial(shared, motion, climb);
+    if (skyline?.corners) material.vertexNode = skyline.corners;
     const level = uniform(0.85);
     const color = uniform(new Color(spec.color));
     const up = uv().y.div(max(level, 0.05)).toVar();
     const heat = facingEye()
         .mul(1.1)
-        .add(billowsAt(shared, climb).mul(1.1))
+        .add(billowsAt(shared, climb, skyline?.breadth).mul(1.1))
         .sub(up.mul(1.25))
         .sub(0.35)
         .clamp(0, 1)
@@ -142,7 +187,7 @@ export const createFireMaterial = (
         glow
             .mul(smoothstep(0.02, 0.4, heat))
             .mul(float(spec.luminance))
-            .mul(fadeIntoHaze(shared, positionView.z.negate()))
+            .mul(skyline ? skyline.remains(positionWorld) : fadeIntoHaze(shared, positionView.z.negate()))
             .mul(leftByDark(shared, positionWorld.xz)),
         1,
     );
