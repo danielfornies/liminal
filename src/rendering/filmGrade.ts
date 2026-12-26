@@ -23,6 +23,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
+import { turnedDisc } from '../materials/nodes/turnedDisc';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
 import type { openWaterIn } from './sea/openWater';
 
@@ -119,12 +120,7 @@ const softFocus = (
         .toVar();
     const turn = vec2(cos(spin), sin(spin)).mul(reach).toVar();
     const blur = vec3(0).toVar();
-    for (let tap = 0; tap < 8; tap++) {
-        const distance = Math.sqrt((tap + 0.5) / 8);
-        const [x, y] = [Math.cos(tap * 2.3999) * distance, Math.sin(tap * 2.3999) * distance];
-        const way = vec2(turn.x.mul(x).sub(turn.y.mul(y)), turn.y.mul(x).add(turn.x.mul(y)));
-        blur.addAssign(sample(at.add(way.mul(pixel))).rgb);
-    }
+    for (const way of turnedDisc(turn, 8)) blur.addAssign(sample(at.add(way.mul(pixel))).rgb);
     return blur.div(8);
 };
 

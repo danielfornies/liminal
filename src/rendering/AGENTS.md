@@ -424,9 +424,10 @@ about a metre towards each of the three lamps that light the view most, through 
 
 A pixel a lamp does not reach, because it is out, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.shineLamps` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
-Where no sun comes in, its shadows are not looked up either. **The sun is still the first light shaded, and never within
-an `If`**: three.js works out there what every later light shares, so the lamps would go unlit wherever the sun does
-not shine.
+Where no sun comes in, or a surface has its back to it, its shadows are not looked up either (`catches`, in the same
+place). `sunShadowFilter` in `sunShadows.ts` reads them with one turn a pixel, where three.js turns each of its five
+reads. **The sun is still the first light shaded, and never within an `If`**: three.js works out there what every later
+light shares, so the lamps would go unlit wherever the sun does not shine.
 
 The dark that follows the player (`design/AGENTS.md` § The dark that follows) is a line across the world,
 `u_followingDark`, with nothing lit behind it. The dead lamps give no point light or spot (`App.suppliedAt`), and
