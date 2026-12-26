@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, 03:32
+
+- Name each kind of texture, painter and stay once, and refuse code nobody reads
+
 ## 26 December 2026, people live in the megastructure
 
 - There is a street inside the megastructure now, with cobbles, front doors and shut shops. The sky was not included.
