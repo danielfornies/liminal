@@ -519,7 +519,7 @@ export class App {
             lockSigns,
             (at, level) => this.spray.burst(at, level, this.seconds, 0.4),
         );
-        this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
+        this.fixtureLights = new FixtureLights(preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(
             this.scene,
@@ -538,8 +538,8 @@ export class App {
             plan: this.plan(),
             albedo: (key) => this.library.albedo(key),
         });
-        this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
-        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lights);
+        this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lamps);
+        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows.enabled = preset.contactShadows;
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, [
             airLayer,

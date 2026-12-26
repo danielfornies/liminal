@@ -29,7 +29,7 @@ import {
     vec3,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { pointReachTile } from '../../rendering/PointReach';
+import { pointReachAcross, pointReachTile } from '../../rendering/PointReach';
 import { type SharedUniforms, spotCount } from '../sharedUniforms';
 import { lightFieldLevel, sampleLightField } from './air';
 import { causticPattern } from './caustics';
@@ -78,36 +78,30 @@ export const storeyOf = (shared: SharedUniforms, position: Node<'vec3'>, normal:
     lightFieldLevel(shared, position.xz.add(normal.xz.mul(offSurface)));
 
 /**
- * `spotReach` for point light `index` at `from`, looked up in that light's tile of `u_pointReach`, where the
- * walls around it were marched once a texel, instead of marched again for every pixel it lights. Nothing of a lamp
- * that is out, or further off than it shines, reaches the surface. `level` is the surface's {@link storeyOf}.
+ * `spotReach` for lamp `index` of `u_lamps`, looked up in that lamp's tile of `u_pointReach`, where the walls around
+ * it were marched once a texel, instead of marched again for every pixel it lights. `lamp` is where it burns and how
+ * far it shines, and `level` the surface's {@link storeyOf}.
  */
 export const pointReach = (
     shared: SharedUniforms,
-    index: number,
-    from: Node<'vec3'>,
+    index: Node<'int'>,
+    lamp: Node<'vec4'>,
     position: Node<'vec3'>,
     normal: Node<'vec3'>,
     level: Node<'float'>,
-): Node<'float'> =>
-    Fn(() => {
-        const reach = float(0).toVar();
-        const tile = shared.u_pointReachTiles.element(index).toVar();
-        const toLamp = from.sub(position).toVar();
-        If(tile.w.greaterThan(0).and(dot(toLamp, toLamp).lessThan(tile.z.mul(tile.z))), () => {
-            const to = position.add(normal.mul(offSurface)).toVar();
-            const low = withinStorey(level, from, to).toVar();
-            reach.assign(1);
-            If(low.greaterThan(0), () => {
-                const inset = 0.5 / pointReachTile;
-                const local = clamp(to.xz.sub(tile.xy).div(tile.z.mul(2)).add(0.5), inset, 1 - inset);
-                const corner = vec2(index % 4, Math.floor(index / 4));
-                const shut = shared.u_pointReach.sample(corner.add(local).div(vec2(4, 2))).level(float(0)).r;
-                reach.assign(low.mul(shut).oneMinus());
-            });
-        });
-        return reach;
-    })();
+): Node<'float'> => {
+    const to = position.add(normal.mul(offSurface)).toVar();
+    const reach = float(1).toVar();
+    const low = withinStorey(level, lamp.xyz, to).toVar();
+    If(low.greaterThan(0), () => {
+        const inset = 0.5 / pointReachTile;
+        const local = clamp(to.xz.sub(lamp.xz).div(lamp.w.mul(2)).add(0.5), inset, 1 - inset);
+        const corner = vec2(float(index.mod(pointReachAcross)), float(index.div(pointReachAcross)));
+        const shut = shared.u_pointReach.sample(corner.add(local).div(vec2(pointReachAcross, 2))).level(float(0)).r;
+        reach.assign(low.mul(shut).oneMinus());
+    });
+    return reach;
+};
 
 /**
  * How much of the light around a fan's blades take away where they cross its beam: in a lit room the rest of
