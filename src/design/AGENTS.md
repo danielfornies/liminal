@@ -569,6 +569,9 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
   and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
   grounds are loose, and which lies over which: a new ground takes its place in that list.
+- **The ash of the works lies over clinker.** The wind bares it up the banks round the open yards, most on their lee, and in patches
+  at their feet (`isBlownBare` in `slagBanks.ts`). Each patch costs every frame for the ash that thins out over it, so the
+  middle of a yard and the crowded yards have none.
 - **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
   of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the
   same way, tar over bricks and bricks over cobbles, in the order `pavings` has them. Then the ground grows what it grows

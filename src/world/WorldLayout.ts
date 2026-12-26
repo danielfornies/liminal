@@ -110,6 +110,7 @@ import {
     waysThrough,
 } from '../design/skySlides';
 import { layoutSwell, swellHeight, swellReach } from '../design/skySwells';
+import { slagCrests } from '../design/slagBanks';
 import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -1507,6 +1508,7 @@ export class WorldLayout {
                 }
             }
         }
+        const corners = this.cornerEdges(coordinates);
         return {
             dunes: this.terrainCorners(coordinates),
             wold: this.leastAtCorners(coordinates, ({ wold }) => (wold ? 1 : 0)),
@@ -1515,7 +1517,8 @@ export class WorldLayout {
             ),
             mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
-            corners: this.cornerEdges(coordinates),
+            corners,
+            slag: slagCrests([...sides.map((side) => this.edgeAt(coordinates, side)), ...corners]),
             ...this.coastGround(coordinates),
         };
     }
@@ -1528,12 +1531,14 @@ export class WorldLayout {
             [{ x, z: z + step }, 'w'],
             [{ x, z: z + step }, 'e'],
         ]);
-        return besides.map(([chunk, side]) => {
-            const beyond = neighborOf(chunk, side);
-            const [from, to] = edgeSegment(chunk, beyond);
-            const key = edgeKey(chunk, side);
-            return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
-        });
+        return besides.map(([chunk, side]) => this.edgeAt(chunk, side));
+    }
+
+    private edgeAt(chunk: ChunkCoordinates, side: Side): CornerEdge {
+        const beyond = neighborOf(chunk, side);
+        const [from, to] = edgeSegment(chunk, beyond);
+        const key = edgeKey(chunk, side);
+        return { key, from, to, shape: this.edge(key), between: [this.chunk(chunk), this.chunk(beyond)] };
     }
 
     /**

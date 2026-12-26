@@ -5,6 +5,7 @@ import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/d
 import { landHeight } from '../design/elevation';
 import { mireGround, mireWater } from '../design/mire';
 import { bedSoil } from '../design/seaFloors';
+import { isBlownBare, slagLift } from '../design/slagBanks';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment, pointInPolygon } from '../shared/geometry';
@@ -224,7 +225,8 @@ export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefine
     if (laid) return laid;
 
     const to = nudged(shape, point);
-    return soilUnderSea(shape, point, to) ?? soilOfNudged(soils, point, to);
+    const soil = soilUnderSea(shape, point, to) ?? soilOfNudged(soils, point, to);
+    return soil === 'slagGround' && isBlownBare(shape.seed, ground?.slag ?? [], world) ? 'clinker' : soil;
 };
 
 /** The land under a world point: as it lies, or going down into the sea near a coast. */
@@ -273,7 +275,7 @@ const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets
  * (the further the floor is from the land, the longer the slope to it), with dunes, the great dunes of the desert, or
- * the waves and brooks of the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ * the waves and brooks of the downs, on top where nothing holds them down, and the banks of slag of the works. Every chunk works it out alike, from the anchors around it.
  */
 export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
     const { height, free } = settledLand(seed, origin, ground, point);
@@ -285,7 +287,8 @@ export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, poin
         height +
         (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
         (wold > 0 ? wold * free * downlandLift(seed, point) : 0) +
-        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0);
+        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0) +
+        slagLift(seed, ground.slag, point);
     return mire > 0 ? mireGround(seed, point, rolling, mire) : rolling;
 };
 
