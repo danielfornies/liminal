@@ -22,7 +22,16 @@ import { desertlandConfig } from '../design/desertland';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
 import { dreamtStretch } from '../design/dreamtJourney';
-import { elevationConfig, isLand, landHeight, proceduralElevation, roomsRoundCourtOf } from '../design/elevation';
+import {
+    elevationConfig,
+    groundConfig,
+    isLand,
+    isOpenFloor,
+    landHeight,
+    proceduralElevation,
+    roomsRoundCourtOf,
+    standsInTheOpen,
+} from '../design/elevation';
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
@@ -52,6 +61,7 @@ import {
     journeyConfig,
     journeyEditions,
     journeyPlan,
+    keepsLevels,
     latestJourney,
     nextStretch,
     placeOf,
@@ -238,6 +248,8 @@ const shoreConfig = {
         outdoor: { open: 0.77, wide: 0.15, wall: 0.08 },
     },
     ownRooms: 3,
+    /** The most the two ends of a doorway in the deep differ in how deep they lie, in metres. */
+    asDeep: 5,
     /** Two rooms with their front on the sea never lie this many chunks apart or fewer. */
     frontsApart: 3,
     /** How much of its light a place under the open sky lends its shore at `most`, and between which metres offshore it ends. */
@@ -263,8 +275,11 @@ const slideOffsets = offsetsWithin(0, skySlideConfig.rooms + 1);
 /** The chunks round one that lies near enough to the ways over the clouds to be seen from them. */
 const underSkyOffsets = offsetsWithin(1, 8);
 
-/** The chunks another shore is looked for in, nearest first: too far off to be seen from the door that leads there. */
-const otherShoreOffsets = offsetsWithin(11, 44);
+/** How far off another shore lies at the least, in chunks: too far to be seen from the door that leads there. */
+const otherShoreFrom = 11;
+
+/** The chunks another shore is looked for in, nearest first. */
+const otherShoreOffsets = offsetsWithin(otherShoreFrom, 44);
 
 /**
  * Where the lock on the bed of the sea lets out (see `WorldSave.locks`): into a room this many chunks along the walk from
@@ -275,12 +290,23 @@ const lockConfig = {
     most: 34,
     apart: 3,
     doorWidth: 1.3,
+    /** The most its two ends lie over or under one another, in metres, so that whoever comes out of it is as deep as they went in. */
+    level: 9,
+    /** How far under the ground the room it lets out into lies at the least. */
+    under: 4.5,
+    /** The places it never lets out into, though they have a roof: homes, and houses of glass with the sky all round. */
+    never: ['winterGarden', 'houses', 'flats'] as readonly ZoneId[],
+    /** How much of the walk within so many chunks of that room is under a roof, at the least. */
+    roofed: { within: 3, share: 0.8 },
     /**
      * The odds that a room of a deep place (`deepPlaces`) has the door of one beside it, and how far it keeps from any other.
      * Its far end lies `out` chunks out from a room of the walk, looked for in so many `tries`.
      */
-    below: { odds: 0.12, apart: 9, out: [3, 17], tries: 80 },
+    below: { odds: 0.12, apart: 9, out: [3, 17], tries: 160 },
 } as const;
+
+/** The chunks round the room a lock lets out into that are to be mostly under a roof. */
+const lockRoofOffsets = offsetsWithin(0, lockConfig.roofed.within);
 
 /**
  * How far ahead of what is being built the locks of deep places are settled: past everything already decided round it, and
@@ -293,6 +319,9 @@ const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
 /** How far off, in chunks, a built floor on the band begins to step down to a room kept under the ground: as far as places drift apart. */
 const deepRamp = 8;
+
+/** The chunks past itself whose open ground lies over a room of a deep place. */
+const groundOverOffsets = offsetsWithin(0, groundConfig.over);
 
 /** The levels a built floor may have to meet `ground` in one climb, with `slack` more either way. */
 const reachOf = (ground: number, slack: number): [number, number] => {
@@ -376,6 +405,12 @@ export class WorldLayout {
     private readonly underSky = new Map<string, boolean>();
     /** The rooms on the band kept under the ground below the ways over the clouds, once asked for. */
     private underLand?: (ChunkCoordinates & { most: number })[];
+    /** The level of each built place open to the sky on the band, once asked for, by key. */
+    private readonly openFloors = new Map<string, number>();
+    /** The level of each room a lock might let out into, once asked for, by key. */
+    private readonly levelsAhead = new Map<string, number>();
+    /** The most each room asked about may rise to beside the rooms kept under the ground, by key. */
+    private readonly besideDeep = new Map<string, number>();
     /** What the ground further off leaves each built room asked about, by key. */
     private readonly groundPulls = new Map<string, [number, number][]>();
     private isLayingSlide = false;
@@ -585,7 +620,8 @@ export class WorldLayout {
 
     /**
      * Settles where the lock in a chunk of the sea lets out, as the chunk is saved, and keeps it: beside a room of
-     * the walk nobody has come to yet, on the outside of the band, where there is nothing else.
+     * the walk nobody has come to yet, as deep under the ground as the bed is, among others under a roof, on the outside of
+     * the band, where there is nothing else.
      */
     private settleLock(sea: ChunkCoordinates): void {
         const plan = this.journey;
@@ -602,7 +638,7 @@ export class WorldLayout {
                     return [];
 
                 const [x, z] = key.split(',').map(Number);
-                const way = this.lockBeside({ x, z });
+                const way = this.isAsDeep({ x, z }, sea) && this.lockBeside({ x, z });
                 if (!way) return [];
                 // Best on ahead, and best of all into another kind of place.
                 const isElsewhere = this.zoneOf({ x, z }) !== ashore;
@@ -662,10 +698,39 @@ export class WorldLayout {
 
             const inland = this.coast?.inlandOf(bed);
             const deep = this.offshoreIn(bed);
-            if (inland && !deepPlaces.includes(this.zoneOf(inland)) && deep >= within[0] && deep < within[1])
-                return bed;
+            if (!inland || deepPlaces.includes(this.zoneOf(inland)) || deep < within[0] || deep >= within[1]) continue;
+            if (this.isAsDeep(room, bed)) return bed;
         }
         return undefined;
+    }
+
+    /** Whether a room of the walk under a roof lies about as deep as the bed of the sea in `bed`, and under the ground. */
+    private isAsDeep(room: ChunkCoordinates, bed: ChunkCoordinates): boolean {
+        const zone = this.zoneOf(room);
+        if (zones[zone].enclosure !== 'indoor' || lockConfig.never.includes(zone)) return false;
+
+        const level = this.levelAhead(room);
+        return (
+            Math.abs(level - this.elevation(bed)) <= lockConfig.level &&
+            landHeight(this.seed, middleOf(room)) - level >= lockConfig.under
+        );
+    }
+
+    /** The level of a room of the walk nobody has been near, kept once worked out: every lock asks it of the same hundreds of them. */
+    private levelAhead(room: ChunkCoordinates): number {
+        const key = chunkKey(room);
+        const level = this.save.chunks[key]?.elevation ?? this.levelsAhead.get(key) ?? this.elevation(room);
+        this.levelsAhead.set(key, level);
+        return level;
+    }
+
+    /** Whether the walk round a room is mostly under a roof, so that nobody is out in the open again a door or two on from it. */
+    private isRoofedRound({ x, z }: ChunkCoordinates): boolean {
+        const round = lockRoofOffsets
+            .map(([dx, dz]) => ({ x: x + dx, z: z + dz }))
+            .filter((chunk) => this.onBand(chunk));
+        const roofed = round.filter((chunk) => zones[this.zoneOf(chunk)].enclosure === 'indoor');
+        return roofed.length >= round.length * lockConfig.roofed.share;
     }
 
     /** Whether what lies `along` the band may yet be laid otherwise, by the next choice of the dream. */
@@ -698,7 +763,8 @@ export class WorldLayout {
             const isApart = Object.values(this.save.locks ?? {}).every(
                 (lock) => Math.max(Math.abs(lock.room.x - beside.x), Math.abs(lock.room.z - beside.z)) >= apart,
             );
-            if (isEmpty && isApart) return { room: beside, opens: oppositeSide[side] };
+            if (isEmpty && isApart)
+                return this.isRoofedRound(room) ? { room: beside, opens: oppositeSide[side] } : undefined;
         }
         return undefined;
     }
@@ -1754,11 +1820,13 @@ export class WorldLayout {
     }
 
     /**
-     * Where a doorway in the deep at `from` comes out: the nearest beach of another kind of place, or failing that any
-     * beach well along the coast. A point halfway between its crest and the water, and the way out to sea from there.
+     * Where a doorway in the deep at `from` comes out: on the bed off the nearest shore of another kind of place, or failing
+     * that off any shore well along the coast, as far out and about as deep as it stands itself. The way out to sea goes with it.
      */
     otherShore(from: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
         if (!this.coast) return undefined;
+
+        const deep = this.seaAt(middleOf(from), this.seaLevelBy(from));
 
         const here = this.shoreBy(from);
         let another: { position: Vec2; outward: Vec2 } | undefined;
@@ -1767,12 +1835,30 @@ export class WorldLayout {
             if (!this.isSea(chunk) || (another && this.shoreBy(chunk) === here)) continue;
 
             const beach = this.beachIn(chunk);
-            if (!beach) continue;
-            if (this.shoreBy(chunk) !== here) return beach;
+            const bed = beach && this.bedOff(beach, deep);
+            const middle = middleOf(from);
+            const away = bed ? Math.hypot(bed.position[0] - middle[0], bed.position[1] - middle[1]) : 0;
+            if (!bed || away < otherShoreFrom * worldConfig.chunkSize) continue;
+            if (this.shoreBy(chunk) !== here) return bed;
 
-            another = beach;
+            another = bed;
         }
         return another;
+    }
+
+    /** The point of the bed straight out from a beach that lies as far `out` as another does, where it is about as deep there. */
+    private bedOff(
+        { position, outward }: { position: Vec2; outward: Vec2 },
+        { depth, out }: { depth: number; out: number },
+    ): { position: Vec2; outward: Vec2 } | undefined {
+        const further = out + coastConfig.beach / 2;
+        const bed: Vec2 = [position[0] + outward[0] * further, position[1] + outward[1] * further];
+        const chunk = chunkAt(bed[0], bed[1], worldConfig.chunkSize);
+        if (!this.isSea(chunk)) return undefined;
+
+        return Math.abs(this.seaAt(bed, this.seaLevelBy(chunk)).depth - depth) < shoreConfig.asDeep
+            ? { position: bed, outward }
+            : undefined;
     }
 
     /** The dry middle of the beach nearest the middle of a chunk, and the way out to sea there; none without a beach. */
@@ -2514,7 +2600,10 @@ export class WorldLayout {
         const cliff = this.furthestOutOfReach(
             reached,
             onBand,
-            (from, to, along) => !raised.has(chunkKey(to)) && (onBand(from)?.along ?? along) < along,
+            (from, to, along) =>
+                !raised.has(chunkKey(to)) &&
+                (onBand(from)?.along ?? along) < along &&
+                !(this.keepsLevels && isOpenFloor(this.zoneOf(to))),
         );
         if (!cliff) return undefined;
 
@@ -3016,6 +3105,7 @@ export class WorldLayout {
         if (this.isLanding(coordinates)) return 0;
         const level =
             this.deadEndLevel(coordinates) ??
+            this.courtLevel(coordinates, zone) ??
             this.withinReachOfLand(
                 coordinates,
                 zone,
@@ -3048,23 +3138,28 @@ export class WorldLayout {
         const beside = this.meet(
             sides.flatMap((side) => {
                 const neighbor = neighborOf(coordinates, side);
-                if (this.sealed(edgeKey(coordinates, side)) || !isLand(this.zoneOf(neighbor))) return [];
+                if (this.sealed(edgeKey(coordinates, side))) return [];
+                const floor = this.openFloorPull(neighbor, 1, zone);
+                if (floor) return [floor];
+                if (!isLand(this.zoneOf(neighbor))) return [];
                 const [from, to] = edgeSegment(coordinates, neighbor);
                 return [reachOf(landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), 0)];
             }),
         );
-        const further = this.pullsOfGround(plan, coordinates);
+        const further = this.pullsOfGround(plan, coordinates, zone);
         const [lowest, highest] = this.meet([beside, ...further]) ??
             beside ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
         if (level < lowest) return Math.ceil(lowest / storey) * storey;
         const reached = level > highest ? Math.floor(highest / storey) * storey : level;
+        if (this.keepsLevels && isOpenFloor(zone)) return reached;
+
         const sunk = Math.floor(this.mostBesideDeep(coordinates) / storey) * storey;
         return Math.min(reached, Math.max(sunk, Math.ceil(lowest / storey) * storey));
     }
 
     /** The levels the open ground and the feet of the sky further off leave a built room on the band, for each of them. */
-    private pullsOfGround(plan: JourneyPlan, coordinates: ChunkCoordinates): [number, number][] {
-        const key = chunkKey(coordinates);
+    private pullsOfGround(plan: JourneyPlan, coordinates: ChunkCoordinates, zone: ZoneId): [number, number][] {
+        const key = `${chunkKey(coordinates)},${zone}`;
         const known = this.groundPulls.get(key);
         if (known) return known;
 
@@ -3078,12 +3173,66 @@ export class WorldLayout {
                 // What lies under the ground stays there.
                 return [[lowest, foot.crater ? foot.level : highest]];
             }
+            const floor = this.openFloorPull(chunk, rooms, zone);
+            if (floor) return [floor];
             if (!this.isLandOnBand(plan, chunk)) return [];
             const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
             return [reachOf(landHeight(this.seed, center), (rooms - 1) * (maximumRise - storey))];
         });
         this.groundPulls.set(key, pulls);
         return pulls;
+    }
+
+    /**
+     * The levels a built room `rooms` rooms from `chunk` may have to meet it where that is a built place open to the sky, in a
+     * world that keeps to the ground: a climb under it for each room, and hardly over it. The rooms round a court only never
+     * lie under it: a court may lie as high as the building round it. The first room of the dream holds the floors
+     * round it in the same way, whatever it is. Undefined for any other chunk.
+     */
+    private openFloorPull(chunk: ChunkCoordinates, rooms: number, zone: ZoneId): [number, number] | undefined {
+        if (!this.keepsLevels || !this.onBand(chunk)) return undefined;
+
+        const { maximumRise, storey } = elevationConfig;
+        const further = (rooms - 1) * (maximumRise - storey);
+        if (this.isLanding(chunk)) return [-maximumRise - further, maximumRise + further];
+        const theirs = this.zoneOf(chunk);
+        // Places open to the sky lie by the land alone, each on its own shelf.
+        if (!isOpenFloor(theirs) || isOpenFloor(zone)) return undefined;
+
+        if (theirs !== 'courtyard') {
+            const level = this.openFloorLevel(chunk, theirs);
+            return [level - maximumRise - further, level + storey + further];
+        }
+        const court = proceduralElevation(this.seed, chunk, theirs);
+        const isStormDrain = this.isDeep(chunk);
+        return [court - (isStormDrain ? maximumRise : 0) - further, Number.POSITIVE_INFINITY];
+    }
+
+    /** The level of a built place open to the sky on the band, by the land alone. */
+    private openFloorLevel(chunk: ChunkCoordinates, zone: ZoneId): number {
+        const key = chunkKey(chunk);
+        let level = this.openFloors.get(key);
+        if (level === undefined) {
+            level = this.save.chunks[key]?.elevation ?? this.proceduralElevation(chunk, zone);
+            this.openFloors.set(key, level);
+        }
+        return level;
+    }
+
+    /**
+     * The level of a court in a world that keeps to the ground: the ground's, or that of the highest room round it where the
+     * building stands higher. The storm drains of the sewers lie as deep as those do. Undefined for any other chunk.
+     */
+    private courtLevel(coordinates: ChunkCoordinates, zone: ZoneId): number | undefined {
+        if (!this.keepsLevels || zone !== 'courtyard') return undefined;
+
+        const round = roomsRoundCourtOf(this.seed, coordinates)
+            .filter((room) => this.onBand(room) && zones[this.zoneOf(room)].enclosure === 'indoor')
+            .map((room) => this.elevation(room));
+        const ground = proceduralElevation(this.seed, coordinates, zone);
+        if (!round.length) return ground;
+
+        return this.isDeep(coordinates) ? Math.max(...round) : Math.max(ground, ...round);
     }
 
     /** The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. */
@@ -3093,8 +3242,9 @@ export class WorldLayout {
     }
 
     /**
-     * The most a room of a deep place may rise to under the ways over the clouds, no bound for any other room. A court
-     * open to the sky in the middle of such a place goes down with the highest of the rooms round it.
+     * The most a room of a deep place may rise to under the ways over the clouds, and under any ground in a world that keeps
+     * to it, no bound for any other room. A court open to the sky in the middle of such a place goes down with the highest of
+     * the rooms round it.
      */
     private mostUnderLand(coordinates: ChunkCoordinates, zone: ZoneId): number {
         if (!this.comesToGround || (zone !== 'courtyard' && !deepPlaces.includes(zone)))
@@ -3102,9 +3252,32 @@ export class WorldLayout {
 
         const rooms = zone === 'courtyard' ? roomsRoundCourtOf(this.seed, coordinates) : [coordinates];
         const deepest = rooms
-            .filter((room) => deepPlaces.includes(this.zoneOf(room)) && this.isUnderSky(room))
-            .map((room) => landHeight(this.seed, middleOf(room)) - skyLineConfig.crater);
+            .filter((room) => deepPlaces.includes(this.zoneOf(room)))
+            .flatMap((room) => [
+                ...(this.isUnderSky(room) ? [landHeight(this.seed, middleOf(room)) - skyLineConfig.crater] : []),
+                ...(this.keepsLevels ? this.underGround(room) : []),
+            ]);
         return deepest.length ? Math.max(...deepest) : Number.POSITIVE_INFINITY;
+    }
+
+    /**
+     * How high a room of a deep place may lie at the most to be under the ground, and under whatever is open to the sky near by.
+     * A block of one through a wall of rock, as the caves of a canyon are, lies on the ground round it.
+     */
+    private underGround(room: ChunkCoordinates): number[] {
+        const zone = this.zoneOf(room);
+        const plan = this.journey;
+        const depth = groundConfig.under[zone];
+        if (!plan || depth === undefined || standsInTheOpen(this.seed, room, zone)) return [];
+
+        const grounds = groundOverOffsets.flatMap(([dx, dz]) => {
+            const chunk = { x: room.x + dx, z: room.z + dz };
+            const theirs = this.zoneOf(chunk);
+            if (isOpenFloor(theirs) && theirs !== 'courtyard' && this.onBand(chunk))
+                return [this.openFloorLevel(chunk, theirs)];
+            return (!dx && !dz) || this.isLandOnBand(plan, chunk) ? [landHeight(this.seed, middleOf(chunk))] : [];
+        });
+        return [Math.min(...grounds) - depth];
     }
 
     /**
@@ -3115,12 +3288,17 @@ export class WorldLayout {
     private mostBesideDeep(coordinates: ChunkCoordinates): number {
         if (!this.comesToGround) return Number.POSITIVE_INFINITY;
 
+        const key = chunkKey(coordinates);
+        const known = this.besideDeep.get(key);
+        if (known !== undefined) return known;
+
         const { maximumRise, storey } = elevationConfig;
         let least = this.mostUnderLand(coordinates, this.zoneOf(coordinates));
         for (const { x, z, most } of this.roomsUnderLand()) {
             const [dx, dz] = [Math.abs(x - coordinates.x), Math.abs(z - coordinates.z)];
             if (Math.hypot(dx, dz) <= deepRamp) least = Math.min(least, most + (dx + dz) * (maximumRise - storey));
         }
+        this.besideDeep.set(key, least);
         return least;
     }
 
@@ -3454,6 +3632,11 @@ export class WorldLayout {
         return this.laned && comesToGround(this.journeyEdition);
     }
 
+    /** Whether whatever is open to the sky lies on the ground, and the deep places under it. */
+    private get keepsLevels(): boolean {
+        return this.journey !== undefined && keepsLevels(this.journeyEdition);
+    }
+
     /** Whether a hallway of the home crosses between two neighbouring chunks. */
     private isHallwayMouth(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
         return this.hallways.mouths.has(edgeKey(a, sideToward(a, b)));
@@ -3497,6 +3680,7 @@ export class WorldLayout {
 
         const place = placeOf(plan, coordinates);
         if (!place || place.deadEnd !== undefined) return 0;
+        if (this.keepsLevels && isOpenFloor(this.zoneOf(coordinates))) return 0;
 
         if (this.laned && isSkyway(this.zoneOf(coordinates))) {
             const from = this.skyFrom(coordinates);
@@ -3538,6 +3722,9 @@ export class WorldLayout {
         this.slides.clear();
         this.underSky.clear();
         this.underLand = undefined;
+        this.openFloors.clear();
+        this.besideDeep.clear();
+        this.levelsAhead.clear();
         this.groundPulls.clear();
         this.skyStarts.clear();
         this.seaLevels.clear();

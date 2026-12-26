@@ -2436,7 +2436,7 @@ export class App {
         this.comeIn();
     }
 
-    /** Through a doorway that stands in the deep: out of the light on another shore, dripping, with the sea before them. */
+    /** Through a doorway that stands in the deep: out of the light on the bed off another shore, with the slope up to it before them. */
     private checkWayToShore(focus: Vec2): void {
         const way = this.streamer.chunkAt(focus)?.toShore;
         const isIn = !!way && Math.hypot(focus[0] - way.position[0], focus[1] - way.position[1]) < way.radius;
@@ -2450,9 +2450,8 @@ export class App {
         this.streamer.ensure(chunkAt(x, z, chunkSize));
         const { height } = this.physics.floorAt(shore.position);
         this.lastFooting = undefined;
-        this.player.teleport([x, height, z], yawToward(shore.outward), 0);
+        this.player.teleport([x, height, z], yawToward([-shore.outward[0], -shore.outward[1]]), 0);
         this.eyes.dazzle();
-        this.audio.waterCrossing(false, 1, 1.4);
         this.atmosphere.invalidate();
         this.ocean.invalidate();
         this.save();

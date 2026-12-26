@@ -3,7 +3,7 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
-import { journeyEditionOf, laysFactories, worldKey } from './journey';
+import { journeyEditionOf, keepsLevels, laysFactories, worldKey } from './journey';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
@@ -183,6 +183,23 @@ export const elevationConfig = {
     originRadius: 1,
 } as const;
 
+/**
+ * Where the ground is, in worlds that keep to it (`keepsLevels`): whatever is open to the sky lies on it, however high or deep
+ * the walk had come before, and a deep place lies under it, so that it is gone down to and climbed out of.
+ */
+export const groundConfig = {
+    /** How wide the shelves of the land are, in chunks, that built places open to the sky lie on, where they have none of their own. */
+    shelf: 8,
+    /** How far under the ground each deep place lies at the least, in metres. */
+    under: { sewer: 9, catacombs: 13.5, cave: 13.5, hell: 31.5 } as Partial<Record<ZoneId, number>>,
+    /** How far off, in chunks, open ground lies over a deep place, so that nobody looks down on it. */
+    over: 2,
+} as const;
+
+/** Whether a zone is a built place under the open sky, on a floor of its own rather than on the land as it rolls. */
+export const isOpenFloor = (zone: ZoneId): boolean =>
+    zones[zone].enclosure === 'outdoor' && !isLand(zone) && zones[zone].aloft === undefined;
+
 /** Whether a zone's floor is the land itself, rolling with it, instead of a built floor at one level. */
 export const isLand = (zone: ZoneId): boolean => zones[zone].terrain !== undefined;
 
@@ -293,6 +310,13 @@ const standsInBlock = (
     return heldIn(seed, block, districtOf(seed, block).zone, precincts) === zone ? block : undefined;
 };
 
+/** Whether a built chunk of `zone` stands in a block of its own with open country round it, as a cave through the wall of a canyon. */
+export const standsInTheOpen = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): boolean =>
+    precinctsHolding(zone, journeyEditionOf(seed)).some((precincts) => {
+        const block = standsInBlock(seed, coordinates, zone, precincts);
+        return !!block && zones[districtOf(seed, block).zone].enclosure === 'outdoor';
+    });
+
 /**
  * The rooms round the court beginning at `block`, two to a side. A court lies at the level of the highest of them, so that
  * every stair to it is climbed indoors.
@@ -313,6 +337,38 @@ export const roomsRoundCourtOf = (seed: number, coordinates: ChunkCoordinates): 
     return blocks.slice(0, 1).flatMap(roomsRoundCourt);
 };
 
+/** The storey nearest the land at the middle of a chunk. */
+const storeyOfLand = (seed: number, coordinates: ChunkCoordinates): number => {
+    const { storey } = elevationConfig;
+    return Math.round(landHeight(seed, chunkCenter(coordinates)) / storey) * storey;
+};
+
+/** The level of a wing `wing` chunks across, following the land as closely as `follow` says and otherwise the swell. */
+const shelfLevel = (
+    seed: number,
+    { x, z }: ChunkCoordinates,
+    { wing, follow, of }: { wing: number; follow: number; of: ZoneId },
+): number => {
+    const { point: middle } = voronoiCell(x + 0.5, z + 0.5, wing, hash(seed, 'wings', of));
+    const center = chunkCenter({ x: Math.floor(middle.x), z: Math.floor(middle.z) });
+    const height = follow * landHeight(seed, center) + (1 - follow) * driftHeight(seed, center);
+    return Math.round(height / elevationConfig.storey) * elevationConfig.storey;
+};
+
+/**
+ * The level of a built place open to the sky in a world that keeps to the ground: one shelf of the land for a whole wing of
+ * it, and for a block of it in the middle of a building, the storey nearest the ground there.
+ */
+const openFloorLevel = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): number => {
+    for (const precincts of precinctsHolding(zone, journeyEditionOf(seed))) {
+        const block = standsInBlock(seed, coordinates, zone, precincts);
+        if (block) return storeyOfLand(seed, block);
+    }
+    const { wing = groundConfig.shelf, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
+    // The alleys run between the streets, on the same shelves.
+    return shelfLevel(seed, coordinates, { wing, follow: 1, of: shelvesOf ?? (zone === 'alley' ? 'street' : zone) });
+};
+
 /**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.
@@ -321,6 +377,7 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
     const { originRadius, wingCellSize } = elevationConfig;
     if (Math.max(Math.abs(coordinates.x), Math.abs(coordinates.z)) <= originRadius) return 0;
     if (isLand(zone)) return Math.round(landHeight(seed, chunkCenter(coordinates)) * 100) / 100;
+    if (isOpenFloor(zone) && keepsLevels(journeyEditionOf(seed))) return openFloorLevel(seed, coordinates, zone);
     const { wing, follow = 0, shelvesOf }: LevelProfile = elevationConfig.profiles[zone];
     // A hall standing in a fair, or a factory in a yard, stands on the land there, at one level from end to end. A
     // glasshouse shares the shelves of the garden it stands in instead, and a building the level of its street.
@@ -334,17 +391,7 @@ export const proceduralElevation = (seed: number, coordinates: ChunkCoordinates,
         if (block) return Math.round(landHeight(seed, chunkCenter(block)) * 100) / 100;
     }
 
-    if (wing) {
-        const { point: middle } = voronoiCell(
-            coordinates.x + 0.5,
-            coordinates.z + 0.5,
-            wing,
-            hash(seed, 'wings', shelvesOf ?? zone),
-        );
-        const center = chunkCenter({ x: Math.floor(middle.x), z: Math.floor(middle.z) });
-        const height = follow * landHeight(seed, center) + (1 - follow) * driftHeight(seed, center);
-        return Math.round(height / elevationConfig.storey) * elevationConfig.storey;
-    }
+    if (wing) return shelfLevel(seed, coordinates, { wing, follow, of: shelvesOf ?? zone });
 
     const wings = hash(seed, 'wings');
     const { cell, point } = voronoiCell(coordinates.x + 0.5, coordinates.z + 0.5, wingCellSize, wings);

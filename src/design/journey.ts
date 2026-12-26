@@ -8,6 +8,7 @@ import type { ArchetypeId } from './archetypes';
 import { type Bays, layBays, seawardWidthAt } from './coastBays';
 import type { SeaProfile } from './coastLand';
 import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
+import { deepPlaces } from './seaLock';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, type HomeDoor, regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
@@ -88,6 +89,11 @@ type JourneyShape = {
     openWorks?: true;
     /** Whether some of those yards lie open over the whole of their precinct, with no factory in it (`openYards.ts`). */
     wideYards?: true;
+    /**
+     * Whether everything open to the sky lies on the ground and deep places under it, wherever the walk comes from, so that
+     * they are gone down to and climbed out of (`groundConfig` in `elevation.ts`).
+     */
+    keepsLevels?: true;
     /** Whether the streets, the rain, the megastructure, the churches, canyons and snow have places standing in them (`precincts.ts`). */
     mixedDistricts?: true;
     /** Whether the great buildings have courts open to the sky in the middle of them (`precincts.ts`). */
@@ -629,6 +635,35 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twenty-sixth, whatever is open to the sky lying on the ground, and the deep places under it. */
+    27: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -690,6 +725,12 @@ export const laysWideYards = (edition: JourneyEdition): boolean => {
     return shape.wideYards === true;
 };
 
+/** Whether whatever is open to the sky in worlds planned by `edition` lies on the ground, and the deep places under it. */
+export const keepsLevels = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.keepsLevels === true;
+};
+
 /** Whether worlds planned by `edition` have buildings behind their streets, and the other places that stand in one another. */
 export const laysMixedDistricts = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -745,7 +786,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 26;
+export const latestJourney: JourneyEdition = 27;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1427,11 +1468,13 @@ export const glimpseZone = (seed: number, coordinates: ChunkCoordinates, own: Zo
     for (const zone of journeyConfig.leaksAnywhere) candidates[zone] = (candidates[zone] ?? 0) + (next ? 0.3 : 1);
     const fitting = Object.fromEntries(
         typedEntries(candidates).filter(
-            ([zone]) =>
+            ([zone, weight]) =>
+                (weight ?? 0) > 0 &&
                 zone !== own &&
                 !transitionConfig.connective.includes(zone) &&
                 isOpenAir(zone) === isOpenAir(own) &&
-                isGround(zone) === isGround(own),
+                isGround(zone) === isGround(own) &&
+                (!keepsLevels(plan.edition) || deepPlaces.includes(zone) === deepPlaces.includes(own)),
         ),
     ) as ZoneOdds;
     if (!Object.keys(fitting).length) return own;

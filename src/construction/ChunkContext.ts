@@ -1629,7 +1629,7 @@ export class ChunkContext {
         this.exit = exit;
     }
 
-    /** Marks a doorway at `position` in the current frame, facing its z, that comes out on another shore. */
+    /** Marks a doorway at `position` in the current frame, facing its z, that comes out on the bed off another shore. */
     setWayToShore(position: Vec2, radius: number): void {
         const [at, ahead] = [this.toChunkPoint(position), this.toChunkPoint([position[0], position[1] + 1])];
         this.toShore = { position: at, radius, through: [ahead[0] - at[0], ahead[1] - at[1]] };
