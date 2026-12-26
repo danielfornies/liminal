@@ -13,7 +13,7 @@ import {
 } from './atmosphereBlend';
 import { atmosphereMapConfig, atmosphereTexels } from './atmosphereMapConfig';
 import { fogNoiseLayer, fogNoiseTexels } from './fogNoise';
-import { shareOfSky, soften } from './skyMap';
+import { soften } from './skyMap';
 
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
@@ -28,7 +28,7 @@ const skyChannels = [
     [channels.aurora, channels.polarAurora, channels.cityBeyond, channels.open],
 ] as const;
 const skyLayers = skyChannels.length;
-/** The first of them are the sky's own colours, which only places under it have a say in (`shareOfSky`). */
+/** The first of them are the sky's own colours, which only places under it have a say in (`channels.skyShare`). */
 const colourLayers = 3;
 /** The layers of the map itself: those of the air, and one of how the fog lies in it (`fogNoise.ts`). */
 const mapLayers = textureLayers + 1;
@@ -176,7 +176,7 @@ export class AtmosphereMap {
             }
             const skyCell = skyRow * skyTexels + Math.floor(column / skyTexelsPerCell);
             const skyBase = skyCell * 4;
-            const share = shareOfSky(scratch);
+            const share = scratch[channels.skyShare];
             job.shares[skyCell] += share;
             for (let layer = 0; layer < skyLayers; layer++) {
                 const index = skyBase + layer * skyLayerStride;

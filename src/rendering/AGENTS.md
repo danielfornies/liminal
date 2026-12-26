@@ -107,7 +107,7 @@ skips all the weather: a second test there slowed every room by 4%. The sky dome
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
 **The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
-a cave or a room counts for next to nothing beside open air (`shareOfSky`), or it stands in the sky as a dark column. Unlike
+a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). Unlike
 skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
 their skylights.
 

@@ -1,12 +1,3 @@
-import { channels } from './atmosphereBlend';
-
-/** How much of the sky a place under a roof still counts for: nothing beside open air, and all of it far from any. */
-const underRoof = 0.004;
-
-/** How much a place with the air `vector` has a say in the sky's colour: one that is open to it, or has a sky of its own. */
-export const shareOfSky = (vector: Float32Array): number =>
-    Math.max(vector[channels.open], vector[channels.beyond], vector[channels.cityBeyond], underRoof);
-
 /** The weights of a bell curve from its middle out, `spread` cells wide, that add up to 1 both ways. */
 const bellOf = (spread: number): number[] => {
     const half = Array.from({ length: Math.ceil(spread * 2.6) + 1 }, (_, at) => Math.exp(-0.5 * (at / spread) ** 2));

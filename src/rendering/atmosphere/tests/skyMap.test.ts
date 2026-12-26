@@ -1,5 +1,5 @@
 import { atmosphereVector, channels } from '../atmosphereBlend';
-import { shareOfSky, soften } from '../skyMap';
+import { soften } from '../skyMap';
 
 const size = 34;
 
@@ -9,7 +9,7 @@ const acrossBorder = (left: Float32Array, right: Float32Array): number[] => {
     const shares = new Float32Array(size * size);
     for (let cell = 0; cell < values.length; cell++) {
         const place = cell % size < size / 2 ? left : right;
-        shares[cell] = shareOfSky(place);
+        shares[cell] = place[channels.skyShare];
         values[cell] = place[channels.fog] * shares[cell];
     }
     for (const map of [values, shares]) soften(map, size, 1, 3);
