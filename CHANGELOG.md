@@ -10,6 +10,25 @@ This applies to dreams begun from now on.
 - Further on, some beaches have a great heap of rock across them, and the rest of the beach is on the other side, looking very nice. You may go back inside and around. You may also go in up to your neck, and then somewhat further.
 - Other beaches have nothing across them at all, and are longer than they used to be. The last one is always open. It would not do to miss what is there.
 
+## 26 December 2026, under the roots
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness meet the snow, each root had a bare, dark patch behind it, cut off straight along the top. The snow had been treating a root as a roof. It has been corrected, and now lies there as it does everywhere else.
+
+## 26 December 2026, one sky
+
+This applies to every dream, including the one you are in.
+
+- Where two places met, the sky was hung in strips, one for each. A cave a hundred metres off could darken a whole strip of a clear day, although it is a cave. There is now one sky, and it changes slowly from one place to the next. We are sorry if you had a favourite strip.
+- In the swamps, a few of the great walls far off had no feet and hung over the mist. They have been put back down.
+
+## 26 December 2026, the same fog
+
+This applies to every dream, including the one you are in.
+
+- The fog used to be worked out again for every speck of every wall, floor and leaf. It is now worked out once, and everything in front of you shares it. The fog has not changed. Out of doors the dream runs a good deal faster for it, and indoors a little. You will still not see what is in it.
+
 ## 26 December 2026, a strip of sea
 
 This applies to dreams begun from now on. A dream you are already in keeps the coast it has.

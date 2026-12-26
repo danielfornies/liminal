@@ -83,9 +83,11 @@ export const channels = {
     sunShafts: afterParticles + 25,
     /** How much of a city without end stands over the roofs (`Atmosphere.cityBeyond`). Sky map only. */
     cityBeyond: afterParticles + 26,
+    /** How much of a say the place has in the sky's colour round it. CPU only: the sky's map is softened by it. */
+    skyShare: afterParticles + 27,
 } as const;
 
-export const vectorLength = channels.cityBeyond + 1;
+export const vectorLength = channels.skyShare + 1;
 /** Enough layers for every particle kind, the wind, the open sky, the smog, the snow and the sea, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.sea + 1) / 4);
 
@@ -101,6 +103,13 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
     const color = new Color(hex);
     return [color.r * scale, color.g * scale, color.b * scale];
 };
+
+/** How much of the sky a place under a roof still counts for: nothing beside open air, and all of it far from any. */
+const underRoof = 0.004;
+
+/** How much of a say a place has in the sky's colour: one under it, or with something of its own in its stead. */
+const shareOfSky = (isOutdoor: boolean, { sky, beyond = 0, cityBeyond = 0 }: ZoneDefinition['atmosphere']): number =>
+    isOutdoor ? (sky.share ?? 1) : Math.max(beyond, cityBeyond, underRoof);
 
 /** A zone's atmosphere, in the wing done out in `finish` and over a room of `archetype`, flattened into numbers that blend linearly. */
 export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: ArchetypeId): Float32Array => {
@@ -128,6 +137,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: Archetype
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     vector[channels.beyond] = atmosphere.beyond ?? 0;
     vector[channels.cityBeyond] = atmosphere.cityBeyond ?? 0;
+    vector[channels.skyShare] = shareOfSky(enclosure === 'outdoor', atmosphere);
     vector[channels.cloudSea] = atmosphere.cloudSea ?? 0;
     vector[channels.landFall] = aloft?.depth ?? 0;
     vector[channels.aurora] = atmosphere.aurora ?? 0;

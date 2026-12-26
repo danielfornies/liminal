@@ -32,6 +32,7 @@ import type { CloudNoise } from './CloudNoise';
 import { CloudSea } from './CloudSea';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
+import { HazeGrid, holdsHazeGrid } from './HazeGrid';
 import { lensBlur } from './LensBlur';
 import type { QualityPreset } from './quality';
 import type { ScenePass } from './ShaderWarmer';
@@ -88,6 +89,7 @@ export class PostProcessing {
     private occlusion: boolean;
     private readonly clouds: CloudSea;
     private readonly shafts: SunShafts;
+    private readonly haze: HazeGrid | undefined;
     private lastSeconds: number | null = null;
 
     constructor(
@@ -106,6 +108,7 @@ export class PostProcessing {
         this.occlusion = quality.ambientOcclusion;
         this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
+        this.haze = holdsHazeGrid(renderer) ? new HazeGrid(renderer, shared) : undefined;
         this.pipeline = new RenderPipeline(renderer);
         this.pipeline.outputColorTransform = false;
         this.pipeline.outputNode = this.chain();
@@ -165,6 +168,7 @@ export class PostProcessing {
         grade.heat.value = settings.heat;
         grade.dread.value = settings.dread ?? 0;
         grade.blackout.value = settings.blackout ?? 0;
-        this.pipeline.render();
+        if (this.haze) this.haze.during(this.camera, () => this.pipeline.render());
+        else this.pipeline.render();
     }
 }

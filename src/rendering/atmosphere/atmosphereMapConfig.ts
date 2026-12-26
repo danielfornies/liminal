@@ -9,8 +9,11 @@ export const atmosphereMapConfig = {
     hazeFalloffPerMeter: 1 / 22,
     /** Fine texels averaged into each texel of the sky's map: walls far out never draw lines across the sky. */
     skyTexelsPerCell: 8,
-    /** Passes of a [1 2 1] blur over the sky's map, softening its cells into gradients. */
-    skyBlurPasses: 3,
+    /**
+     * How far one place's sky runs into the next, in metres: the spread of the bell curve its colours are softened over, so
+     * that no two meet in an edge overhead, and that of whatever else the sky's map holds.
+     */
+    skyBlend: { colour: 30, rest: 10 },
 } as const;
 
 /** Texels a side of the map of the air. */

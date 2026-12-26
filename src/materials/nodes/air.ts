@@ -13,10 +13,14 @@ import {
     ivec2,
     length,
     max,
+    min,
     mix,
     mod,
+    screenCoordinate,
+    screenSize,
     select,
     smoothstep,
+    sqrt,
     vec3,
     vec4,
 } from 'three/tsl';
@@ -193,12 +197,97 @@ export const smogBefore = (shared: SharedUniforms, color: Node<'vec3'>, position
     });
 
 /**
- * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
- * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
- * shows the street's night first and the desert's glow beyond. Mist out in the weather is lit by the sky
- * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one. Low over
- * the ground it lies thicker, and lamps glow into it. The dark that follows takes the light of both.
+ * The haze of the player's view: a picture `across` by `down`, in `deep` layers, closer together near by, out to `far` metres
+ * from where the haze begins, which is past the corners of the view.
  */
+export const hazeGridConfig = { across: 160, down: 90, deep: 56, far: 260 } as const;
+
+/** What has been gone through of the haze along a look: how thick it was, what it lets through, and the light it adds. */
+type AirCrossed = { opticalDepth: Node<'float'>; transmittance: Node<'float'>; scattered: Node<'vec3'> };
+
+export const clearAir = (): AirCrossed => ({
+    opticalDepth: float(0).toVar(),
+    transmittance: float(1).toVar(),
+    scattered: vec3(0).toVar(),
+});
+
+/** A stretch of a look, all in metres from the eye: its middle, `point`, lies `distance` off. */
+type Stretch = { point: Node<'vec3'>; distance: Node<'float'>; from: Node<'float'>; to: Node<'float'> };
+
+/**
+ * Takes `air` on through the haze over one stretch of a look, which dims what lies behind it and adds its own lit haze, so
+ * looking from a dark street into a sandstorm shows the street's night first and the desert's glow beyond. Mist out in the
+ * weather is lit by the sky as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black
+ * one. Low over the ground it lies thicker, and lamps glow into it. The dark that follows takes the light of both.
+ */
+export const hazeOver = (
+    shared: SharedUniforms,
+    { opticalDepth, transmittance, scattered }: AirCrossed,
+    { point, distance, from, to }: Stretch,
+): void => {
+    const open = openAt(shared, point.xz).toVar();
+    const fog = rawLayer(shared, point.xz, 3).toVar();
+    const mist = float(0).toVar();
+    If(open.greaterThan(0), () => {
+        const lies = fogLyingAt(shared, point.xz).toVar();
+        fog.assign(weatheredHazeAt(shared, point.xz, fog, open, lies));
+        mist.assign(groundMistAt(shared, point, open, lies));
+    });
+    const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
+    const density = fog.a.mul(thinning).add(mist);
+    // In a cabin the haze begins outside its walls: only what of this stretch lies past them has any in it.
+    const past = clamp(to.sub(shared.u_shelteredReach), 0, to.sub(from));
+    opticalDepth.addAssign(density.mul(past));
+    const remaining = throughHaze(shared, opticalDepth).toVar();
+    const field = sampleLightField(shared, point).toVar();
+    const beyond = smoothstep(40, 64, distance).toVar();
+    const lit = mix(hazeLight(field, beyond), 1, shared.u_weatherGlow.mul(open));
+    const lamps = lampsInMist(shared, field.rgb, open).mul(beyond.oneMinus());
+    scattered.addAssign(
+        transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)).mul(leftByDark(shared, point.xz)),
+    );
+    transmittance.assign(remaining);
+};
+
+/** The haze along `ray` from the eye, marched through every place it crosses. */
+const marchHaze = (shared: SharedUniforms, ray: Node<'vec3'>): Node<'vec4'> => {
+    const rayLength = length(ray).toVar();
+    const stretch = select(shared.u_groundMist.greaterThan(0), fogSteps.misty, fogSteps.stretch);
+    const most = select(shared.u_fogWalls.z.greaterThan(0), fogSteps.walled, fogSteps.most);
+    const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, most).toVar();
+    const stepLength = rayLength.div(steps).toVar();
+    const air = clearAir();
+    namedLoop('fogStep', { start: 0, end: fogSteps.most }, (i) => {
+        If(float(i).greaterThanEqual(steps).or(air.transmittance.lessThan(fogSteps.swallowed)), () => {
+            Break();
+        });
+        const along = float(i).add(0.5).div(steps).toVar();
+        hazeOver(shared, air, {
+            point: cameraPosition.add(ray.mul(along)).toVar(),
+            distance: rayLength.mul(along),
+            from: stepLength.mul(float(i)),
+            to: stepLength.mul(float(i).add(1)),
+        });
+    });
+    return vec4(air.scattered, air.transmittance);
+};
+
+/** The haze along `ray` from the eye as the grid of the player's view holds it. */
+const gatheredHaze = (
+    shared: SharedUniforms,
+    grid: NonNullable<SharedUniforms['u_hazeGrid']>,
+    ray: Node<'vec3'>,
+): Node<'vec4'> => {
+    const { deep, far } = hazeGridConfig;
+    const layers = sqrt(max(length(ray).sub(shared.u_shelteredReach), 0).div(far))
+        .mul(deep)
+        .toVar();
+    // Each layer holds the haze as far as its far side.
+    const at = vec3(screenCoordinate.xy.div(screenSize), layers.sub(0.5).div(deep));
+    return mix(vec4(0, 0, 0, 1), grid.sample(at).level(float(0)), min(layers, 1));
+};
+
+/** `color` at `position` through the smog and the haze before it, `left` of it by the dark that follows. */
 const throughAir = (
     shared: SharedUniforms,
     color: Node<'vec3'>,
@@ -206,42 +295,14 @@ const throughAir = (
     left: Node<'float'> | number,
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
-    const rayLength = length(ray).toVar();
-    const stretch = select(shared.u_groundMist.greaterThan(0), fogSteps.misty, fogSteps.stretch);
-    const most = select(shared.u_fogWalls.z.greaterThan(0), fogSteps.walled, fogSteps.most);
-    const steps = clamp(ceil(rayLength.div(stretch)), fogSteps.fewest, most).toVar();
-    const stepLength = rayLength.div(steps).toVar();
-    const opticalDepth = float(0).toVar();
-    const transmittance = float(1).toVar();
-    const scattered = vec3(0).toVar();
-    namedLoop('fogStep', { start: 0, end: fogSteps.most }, (i) => {
-        If(float(i).greaterThanEqual(steps).or(transmittance.lessThan(fogSteps.swallowed)), () => {
-            Break();
+    const haze = vec4(0, 0, 0, 1).toVar();
+    const grid = shared.u_hazeGrid;
+    if (grid)
+        If(shared.u_hazeGathered.greaterThan(0), () => {
+            haze.assign(gatheredHaze(shared, grid, ray));
+        }).Else(() => {
+            haze.assign(marchHaze(shared, ray));
         });
-        const along = float(i).add(0.5).div(steps).toVar();
-        const point = cameraPosition.add(ray.mul(along)).toVar();
-        const open = openAt(shared, point.xz).toVar();
-        const fog = rawLayer(shared, point.xz, 3).toVar();
-        const mist = float(0).toVar();
-        If(open.greaterThan(0), () => {
-            const lies = fogLyingAt(shared, point.xz).toVar();
-            fog.assign(weatheredHazeAt(shared, point.xz, fog, open, lies));
-            mist.assign(groundMistAt(shared, point, open, lies));
-        });
-        const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
-        const density = fog.a.mul(thinning).add(mist);
-        // In a cabin the haze begins outside its walls: only what of this stretch lies past them has any in it.
-        const past = clamp(stepLength.mul(float(i).add(1)).sub(shared.u_shelteredReach), 0, stepLength);
-        opticalDepth.addAssign(density.mul(past));
-        const remaining = throughHaze(shared, opticalDepth).toVar();
-        const field = sampleLightField(shared, point).toVar();
-        const beyond = smoothstep(40, 64, rayLength.mul(along)).toVar();
-        const lit = mix(hazeLight(field, beyond), 1, shared.u_weatherGlow.mul(open));
-        const lamps = lampsInMist(shared, field.rgb, open).mul(beyond.oneMinus());
-        scattered.addAssign(
-            transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)).mul(leftByDark(shared, point.xz)),
-        );
-        transmittance.assign(remaining);
-    });
-    return smogBefore(shared, color, position).mul(transmittance).mul(left).add(scattered);
+    else haze.assign(marchHaze(shared, ray));
+    return smogBefore(shared, color, position).mul(haze.a).mul(left).add(haze.rgb);
 };

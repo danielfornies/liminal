@@ -13,6 +13,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `bloom.ts` | The halos round what is bright |
+| `HazeGrid.ts` | The haze of the player's view, marched once a frame for all that is drawn in it |
 | `SmallPasses.ts` | A chain of small passes over the view, worked out in one compute pass on WebGPU |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
@@ -100,11 +101,21 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - rooms take in a little of the air beyond their doorways;
 - walls keep each side to itself.
 
-Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses, in a step for every few metres, so what is near costs little, and no further than fog lets anything
-through (`fogSteps` in `materials/nodes/air.ts`). **Under a roof a step tests once whether it is open to the sky** and
+Every surface is lit by the air of its own place. **The haze of the player's view is marched once a frame** into a coarse
+grid of it (`HazeGrid.ts`), 160 by 90 rays in 56 layers, and every surface reads it once. It takes 0.1 ms, where a march at
+every pixel took a third of an open view. The layers begin where a cabin's shelter ends, so its edge stays sharp.
+
+The mirrors and the rooms' captures see from elsewhere, and WebGL and a GPU with room for no more than 16 textures have no
+grid. There each pixel marches through every place its view crosses, in a step for every few metres, so what is near costs
+little, and no further than fog lets anything through (`fogSteps` in `materials/nodes/air.ts`). Both take each step alike
+(`hazeOver`). **Under a roof a step tests once whether it is open to the sky** and
 skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
+
+**The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
+a cave or a room counts for next to nothing beside open air (`channels.skyShare`), or it stands in the sky as a dark column. So does a slot canyon, all crack (`sky.share`). Unlike
+skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
+their skylights.
 
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
@@ -662,7 +673,7 @@ and showers come and go with it:
 - **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
-  depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
+  depth-only pass of the chunks (`shelterLayer`), and drawn again only where it rains, once the player has moved some way
   or the chunks around have changed.
 - **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
   out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
@@ -765,8 +776,9 @@ branch, as `direct` in `surfaceMaterial.ts` does with the totals of the light, a
 
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 
-A surface may read 16 textures, WebGPU's default limit, and the lit surfaces are close to it. A material that
-passes it silently fails to draw, with only an error in the console, so read the console after adding one.
+A surface may read 16 textures, the most every GPU promises, and 16 samplers, and one of the beach's reads all of them. The
+haze grid is a seventeenth, asked for only where the GPU has room (`hazeGridLimits`). A material that passes the limit
+silently fails to draw, with only an error in the console, so read the console after adding one.
 
 Measure in headless Chrome on the real GPU (`--use-angle=metal`, see the `view-in-game` skill). Timings on a
 busy machine swing by half, so count rather than time where you can:
