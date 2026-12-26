@@ -81,8 +81,11 @@ const magicSide = Math.sqrt(magicSquare.length);
 const sizeOf = (map: TextureNode): Node<'vec2'> =>
     vec2(nodeOf<'ivec2'>(textureSize(map, int(0)), 'The size of a texture'));
 
-/** A pass of the occlusion's own size that keeps what `node` gives, unfiltered, to be read texel by texel. */
-const kept = (node: Node<'vec4'>, format: { type: TextureDataType; format?: PixelFormat }) =>
+/** A pass at `resolutionScale` of the view's size that keeps what `node` gives, unfiltered, to be read texel by texel. */
+export const kept = (
+    node: Node<'vec4'>,
+    format: { type: TextureDataType; format?: PixelFormat; resolutionScale?: number },
+) =>
     rtt(node, null, null, {
         resolutionScale: 1 / reduction,
         minFilter: NearestFilter,

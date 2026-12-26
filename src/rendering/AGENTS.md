@@ -50,15 +50,17 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
-2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
+2. the first of each pixel's samples of the scene's depth, copied once into a texture of its own, which every
+   pass from here on reads instead (`firstSampleOf`);
+3. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
    distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
    the haze hides;
-3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
-4. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
-5. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+4. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
+5. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
+6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-6. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-7. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
+7. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+8. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -623,6 +625,10 @@ fixed layer.
 
 **Light must not depend on where the eye stands.** To check it, hold the view still and move only the position
 that picks the lamps and captures: any patch of the view that changes brightness at a stroke is a fault.
+
+**A surface's shader is priced by the most it ever holds at once**, at every pixel, even in a branch no pixel takes. So
+work out what needs much, such as the spots, before the results of the rest pile up, and write what is done several
+times over once, in a loop. Leave a part out and time the scene to find what crosses the line.
 
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 
