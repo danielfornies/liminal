@@ -10,6 +10,13 @@ This applies to every dream, including the one you are in.
 - Lamps at the bottom of the sea have been given round lights. The tall shapes that stood over the lit door have gone. The door has not.
 - The ship has come down off the wave and is on the water, where ships are kept. Its lights are on. It is facing the wrong way.
 
+## 26 December 2026, nearer thunder
+
+This applies to every dream, including the one you are in.
+
+- Thunder close by used to sound as if it were in the next room with the door shut. It has been let in. It cracks at once now, to both sides of you, and goes on rolling after you think it has finished.
+- One of the new strikes was recorded by somebody who was standing very near it. They are fine. They do not record lightning any more.
+
 ## 26 December 2026, the wave
 
 This applies to every dream, including the one you are in.
