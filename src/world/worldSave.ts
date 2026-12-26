@@ -30,12 +30,14 @@ import {
     type Knock,
     knockAnswers,
     paces,
+    seaKeepsakes,
     type Tone,
     tones,
     type Way,
     wayAnswers,
 } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
+import { highWaters } from '../types/highWater';
 import { isMood, type Mood, type MoodTint } from '../types/moods';
 import { type StatueMemory, statueAnswers } from '../types/statue';
 import {
@@ -97,6 +99,8 @@ export type WorldSave = {
     bayMoods?: Record<string, Mood>;
     /** How the last shore answered the way the dream was walked, settled with its mood; none where it did not. */
     waveAnswer?: WaveAnswer;
+    /** How far along the walk, in chunks, the line the sea has left on the walls begins (`design/highWater.ts`), once a room has it. */
+    highWaterFrom?: number;
     /** How near the great wave has come, from 0 to 1 (`design/greatWave.ts`): it never draws back. */
     wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
@@ -170,11 +174,18 @@ export const homeMoments = ['night', ...typedKeys(homecomings)] as const;
 
 export type HomeMoment = (typeof homeMoments)[number];
 
-/** A world to look at its ending in, the exit reached. */
+/** A world to look at its ending in, the exit reached and the great wave seen, answering as the statue was taken. */
 export const homeSave = (moment: HomeMoment): WorldSave => ({
     ...emptySave(),
     escaped: { seconds: 0, places: 0 },
-    ...(moment === 'night' ? { awake: false } : { awake: true, statue: { ...homecomings[moment] } }),
+    wave: 1,
+    ...(moment === 'night'
+        ? { awake: false }
+        : {
+              awake: true,
+              statue: { ...homecomings[moment] },
+              waveAnswer: moment === 'estranged' ? 'fled' : 'faced',
+          }),
 });
 
 /** A world as exported to a file: its seed and its save. */
@@ -224,7 +235,7 @@ const isTint = (value: unknown): value is MoodTint =>
 
 /**
  * A chunk record as saved, less a mood, a strangening, a tone held, a tint, a thing come back, a fear
- * returned or a turning of its statues this build cannot read, which read as none.
+ * returned, a turning of its statues or a line of the sea this build cannot read, which read as none.
  */
 const knownRecord = ({
     mood,
@@ -237,6 +248,7 @@ const knownRecord = ({
     turned,
     wayIn,
     mingles,
+    highWater,
     ...record
 }: ChunkRecord): ChunkRecord => ({
     ...record,
@@ -250,6 +262,7 @@ const knownRecord = ({
     ...(turnings.some((turning) => turning === turned) ? { turned } : {}),
     ...(sides.some((side) => side === wayIn) ? { wayIn } : {}),
     ...(mingles === true ? { mingles } : {}),
+    ...(highWaters.some((known) => known === highWater) ? { highWater } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -334,6 +347,7 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
     const knocks = knockAnswers.find((answer) => answer === value.knocks);
     const ways = wayAnswers.find((answer) => answer === value.ways);
     const pace = paces.find((kind) => kind === value.pace);
+    const sea = seaKeepsakes.find((keepsake) => keepsake === value.sea);
     const saved: unknown[] = value.tones;
     return {
         tones: saved.flatMap((tone) => tones.find((known) => known === tone) ?? []),
@@ -341,6 +355,7 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
         ...(ways ? { ways } : {}),
         ...(pace ? { pace } : {}),
         ...(isMotif(value.kept) ? { kept: value.kept } : {}),
+        ...(sea ? { sea } : {}),
         ...(value.estranged === true ? { estranged: true } : {}),
         ...(value.estranged === true && isAmount(value.worn) ? { worn: Math.min(value.worn, 1) } : {}),
         ...(value.estranged === true && isAmount(value.split) ? { split: value.split } : {}),
@@ -531,6 +546,7 @@ const readSave = (value: unknown): WorldSave => {
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
         ...(isRecord(value.bayMoods) ? { bayMoods: validEntries(value.bayMoods, isMood) } : {}),
+        ...(isLevel(value.highWaterFrom) ? { highWaterFrom: value.highWaterFrom } : {}),
         ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),

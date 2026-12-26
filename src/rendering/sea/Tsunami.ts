@@ -27,7 +27,7 @@ import { WaveSwimmer } from './WaveSwimmer';
  *   back from looking elsewhere.
  * - Where it `stops` (`WaveWonder`), it is stared at once it lies within `middle` of the way someone looks, in radians. After
  *   `after` seconds of that its water slows over `slows` seconds and stands, until they look elsewhere and it `resumes`.
- * - A ship lies on the sea before it (`FarShip.ts`), anew off each shore.
+ * - A ship lies on the sea before it (`FarShip.ts`), anew off each shore, and fares as the wave comes on.
  */
 export const tsunamiConfig = {
     unseen: 3.5,
@@ -93,7 +93,7 @@ const sheetGeometry = (): BufferGeometry => {
 export class Tsunami {
     readonly mesh: Mesh;
     /** On the sea before it. */
-    private readonly ship: FarShip;
+    readonly ship: FarShip;
     /** What it is like off this bay. It changes only while nobody sees it. */
     manner: WaveManner = waveManners.glassy;
     /** How fast its water climbs, from 0 where it stands still to 1. */
@@ -156,7 +156,7 @@ export class Tsunami {
      * Stands it out to sea from the eye at `level`, no nearer than the `span` of the bay the eye is by lets it come, and as
      * that bay has it.
      */
-    update(deltaSeconds: number, camera: Camera, level: number, { span, manner, wonder }: WaveAshore): void {
+    update(deltaSeconds: number, camera: Camera, level: number, { span, manner, wonder, ship }: WaveAshore): void {
         const [least, most] = span;
         const { unseen, after, turnedAway } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
@@ -171,13 +171,14 @@ export class Tsunami {
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
         walked.value = camera.position.z * x - camera.position.x * z;
         const { hasRisen } = this;
-        // Nobody has seen yet where the ship lies.
-        if (!hasRisen || !this.isWatched) this.ship.layOff(camera);
         if (isUnseen || !this.isWatched) {
             this.near = Math.max(this.near, least);
             this.manner = waveManners[manner];
             this.wonder = this.near >= greatWaveConfig.wonderFrom ? wonder : undefined;
+            this.ship.fare(this.near, ship);
         }
+        // Nobody has seen yet where the ship lies.
+        if (!hasRisen || !this.isWatched) this.ship.layOff(camera);
         this.unseen = isUnseen ? this.unseen + deltaSeconds : 0;
         if (!isUnseen) {
             this.hasCome = false;

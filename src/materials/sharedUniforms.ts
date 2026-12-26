@@ -218,6 +218,8 @@ export const createSharedUniforms = () => ({
      * out, then its colour times its strength.
      */
     u_lamps: sharedArray(Array.from({ length: lampCount * 2 }, () => new Vector4())),
+    /** How many of `u_lamps` to go through: no lamp past these burns. */
+    u_lampsLit: sharedNumber(0),
     /** How far each lamp reaches past the walls around it, a tile a lamp: see `PointReach`. */
     u_pointReach: texture(placeholder([0, 0, 0, 0])),
     /**

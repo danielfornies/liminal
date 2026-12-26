@@ -655,6 +655,8 @@ export const workWalls = (context: ChunkContext): void => {
     const random = stream('wallWorks');
     const chosen = random
         .shuffle((works[record.zone] ?? []).filter((work) => random.chance(work.chance)))
+        // The line the sea has left is the one thing that runs round a room it has been in.
+        .filter(({ kind }) => !record.highWater || (kind !== 'bands' && kind !== 'stripes'))
         .slice(0, wallWorkConfig.most);
     const arrow = context.info.onward && stream('wallArrow').chance(wallWorkConfig.arrow) && arrows[record.zone];
     if (!chosen.length && !arrow) return;

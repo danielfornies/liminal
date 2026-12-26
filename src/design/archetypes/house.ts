@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addFalseDoor, hangRoomDoor } from '../../construction/elements/doors';
 import { addPathWall } from '../../construction/elements/organic';
+import { addDrift } from '../../construction/elements/puddles';
 import { addSkyWindow } from '../../construction/elements/surreal';
 import { addArmchair, addFlushLight, addLampTable } from '../../construction/props/grandProps';
 import { addToilet } from '../../construction/props/guestProps';
@@ -331,7 +332,7 @@ const furnishLivingRoom = (context: ChunkContext): void => {
 /**
  * The entrance hall, the front door at its west end, with a mat, shoes, coats and the telephone. Someone who
  * ran through the dream comes home to shoes kicked off and a jacket dropped; someone who walked past its
- * knocking doors, to letters pushed under the door, lying on the mat.
+ * knocking doors, to letters pushed under the door, lying on the mat; and someone who fled the great wave, to sand on it.
  */
 const furnishEntrance = (context: ChunkContext): void => {
     const { along } = frontDoor;
@@ -348,6 +349,11 @@ const furnishEntrance = (context: ChunkContext): void => {
     } else {
         addShoes(context, [1.25, 7.75], 2, 'rubber');
         addShoes(context, [1.5, 7.8], 2, 'fabricDark');
+    }
+    if (echo?.sea === 'sand') {
+        // Trodden in off the mat.
+        addDrift(context, [0.62, along], [0.55, 0.5], 'beachSand', 0.01);
+        addDrift(context, [1.35, along + 0.15], [0.4, 0.24], 'beachSand', 0.004);
     }
     if (echo?.knocks === 'passed') {
         const letters = { position: [0.45, along - 0.1] satisfies Vec2, turns: 1 as const, elevation: 0.008 };

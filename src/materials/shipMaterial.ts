@@ -15,6 +15,8 @@ import {
     positionLocal,
     positionWorld,
     smoothstep,
+    step,
+    uniform,
     vec2,
     vec4,
 } from 'three/tsl';
@@ -23,11 +25,15 @@ import { horizonAir, skyAir } from '../rendering/skyAir';
 import { seaVeil } from './oceanMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 
+/** What the ship shows of itself: the share of its lights that burn, but for the last one, which always does. */
+export const createShipState = () => ({ lights: uniform(1) });
+export type ShipState = ReturnType<typeof createShipState>;
+
 /**
  * Where a thing on the sea past the far plane lies in depth, as shares of the way to it: behind all that stands on the
  * land, and before the sea and the great wave. `spans` is how many metres of itself are told apart in it.
  */
-const farOff = { from: 0.99966, over: 0.00022, spans: 120 } as const;
+const farOff = { from: 0.99966, over: 0.00022, spans: 70 } as const;
 
 /** How the sea gives the ship back: how much of it, how far down in metres it is lost, and how wide the swell breaks it up. */
 const mirrored = { share: 0.42, lost: 20, breaks: 1.6 } as const;
@@ -37,7 +43,11 @@ const mirrored = { share: 0.42, lost: 20, breaks: 1.6 } as const;
  * water, where it is wet and the swell washes up it. With `isMirrored` it is what the sea shows of it instead, upside down
  * and broken by the swell.
  */
-export const createShipMaterial = (shared: SharedUniforms, isMirrored: boolean): MeshBasicNodeMaterial => {
+export const createShipMaterial = (
+    shared: SharedUniforms,
+    { lights }: ShipState,
+    isMirrored: boolean,
+): MeshBasicNodeMaterial => {
     const { u_time, u_sea, u_greatWave, u_seaPattern, u_seaLight, u_sunDirection } = shared;
     const material = new MeshBasicNodeMaterial({
         name: isMirrored ? 'shipMirrored' : 'ship',
@@ -46,7 +56,10 @@ export const createShipMaterial = (shared: SharedUniforms, isMirrored: boolean):
         side: isMirrored ? DoubleSide : undefined,
         fog: false,
     });
-    const paint = attribute<'vec4'>('paint', 'vec4').toVarying('v_shipPaint');
+    const painted = attribute<'vec4'>('paint', 'vec4');
+    const burns = step(attribute<'float'>('lasts', 'float'), lights.add(0.001));
+    // The glass of a light gone out is dark.
+    const paint = vec4(painted.rgb.mul(burns.mul(0.96).add(0.04)), painted.a.mul(burns)).toVarying('v_shipPaint');
     material.vertexNode = Fn(() => {
         const clip = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionLocal, 1)).toVar();
         const middle = modelViewMatrix.mul(vec4(0, 0, 0, 1)).z.negate();

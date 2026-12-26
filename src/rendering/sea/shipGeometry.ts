@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { clamp, lerp } from '../../shared/math';
+import { hashUnit } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 
 /** How far the ship is drawn, in metres: from its stern to its bow along z, and its keel, which lies under the water. */
@@ -18,15 +19,19 @@ const paints = {
     funnel: [0.17, 0.05, 0.035, 0],
     soot: [0.02, 0.02, 0.022, 0],
     hatch: [0.09, 0.1, 0.09, 0],
-    window: [1, 0.6, 0.28, 0.75],
-    lamp: [1, 0.72, 0.42, 2.4],
+    window: [1, 0.55, 0.2, 3],
+    lamp: [1, 0.72, 0.42, 4],
 } as const satisfies Record<string, Paint>;
 
-/** Triangles gathered flat, each with the way it faces and its paint. */
+/** Triangles gathered flat, each with the way it faces, its paint and which of the lights it is, if any. */
 class Shipyard {
     readonly positions: number[] = [];
     readonly normals: number[] = [];
     readonly paint: number[] = [];
+    readonly lights: number[] = [];
+    /** The light being built, counted from 1; 0 for all that is none. */
+    private light = 0;
+    lit = 0;
 
     triangle(a: Vec3, b: Vec3, c: Vec3, paint: Paint): void {
         const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -39,7 +44,15 @@ class Shipyard {
         for (let corner = 0; corner < 3; corner++) {
             this.normals.push(...normal.map((value) => value / length));
             this.paint.push(...paint);
+            this.lights.push(this.light);
         }
+    }
+
+    /** Builds one light of the ship, which goes out by itself. */
+    lamp(build: () => void): void {
+        this.light = ++this.lit;
+        build();
+        this.light = 0;
     }
 
     quad([a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], paint: Paint): void {
@@ -155,7 +168,7 @@ const buildHull = (yard: Shipyard): void => {
     for (const quad of transom) yard.quad(quad, paints.hull);
 };
 
-/** A row of windows set just proud of a wall across or along the ship. */
+/** A row of windows across or along the ship, few and large, or the eye would run them together from the shore. */
 const windowsAlong = (
     yard: Shipyard,
     { x, z, y, count }: { x: Vec2; z: Vec2; y: number; count: number },
@@ -164,12 +177,11 @@ const windowsAlong = (
     for (let index = 0; index < count; index++) {
         const t = (index + 0.5) / count;
         const [cx, cz] = [lerp(...x, t), lerp(...z, t)];
-        const [halfX, halfZ] = x[0] === x[1] ? [0.14, 0.42] : [0.42, 0.14];
-        yard.box(
-            [cx - halfX, y - 0.36, cz - halfZ],
-            [cx + halfX, y + 0.36, cz + halfZ],
-            isLit(index) ? paints.window : paints.soot,
-        );
+        const [halfX, halfZ] = x[0] === x[1] ? [0.3, 0.62] : [0.62, 0.3];
+        const pane = (paint: Paint) =>
+            yard.box([cx - halfX, y - 0.48, cz - halfZ], [cx + halfX, y + 0.48, cz + halfZ], paint);
+        if (isLit(index)) yard.lamp(() => pane(paints.window));
+        else pane(paints.soot);
     }
 };
 
@@ -182,14 +194,14 @@ const buildHouse = (yard: Shipyard): void => {
     yard.box([-2.3, deck + 5.75, -15.6], [2.3, deck + 8.1, -11.3], paints.house);
     yard.box([-2.7, deck + 8.1, -16], [2.7, deck + 8.35, -10.8], paints.roof);
     for (const x of [-1, 1]) {
-        windowsAlong(yard, { x: [3.75 * x, 3.75 * x], z: [-23.4, -11], y: deck + 1.6, count: 8 }, (k) => k % 3 !== 1);
-        windowsAlong(yard, { x: [3.15 * x, 3.15 * x], z: [-17.2, -11.3], y: deck + 4.4, count: 4 }, (k) => k !== 2);
-        windowsAlong(yard, { x: [2.35 * x, 2.35 * x], z: [-15.3, -11.5], y: deck + 7.1, count: 3 }, () => true);
+        windowsAlong(yard, { x: [3.75 * x, 3.75 * x], z: [-23.4, -11], y: deck + 1.6, count: 5 }, (k) => k !== 1);
+        windowsAlong(yard, { x: [3.15 * x, 3.15 * x], z: [-17.2, -11.3], y: deck + 4.4, count: 3 }, () => true);
+        windowsAlong(yard, { x: [2.35 * x, 2.35 * x], z: [-15.3, -11.5], y: deck + 7.1, count: 2 }, () => true);
         // Boats in their davits, either side of the funnel.
         yard.box([x * 3.4 - 0.75, deck + 3.4, -23.4], [x * 3.4 + 0.75, deck + 4.4, -18.9], paints.rail);
     }
-    windowsAlong(yard, { x: [-1.9, 1.9], z: [-11.25, -11.25], y: deck + 7.1, count: 4 }, () => true);
-    windowsAlong(yard, { x: [-2.9, 2.9], z: [-24.05, -24.05], y: deck + 1.6, count: 4 }, (k) => k !== 1);
+    windowsAlong(yard, { x: [-1.9, 1.9], z: [-11.25, -11.25], y: deck + 7.1, count: 3 }, () => true);
+    windowsAlong(yard, { x: [-2.9, 2.9], z: [-24.05, -24.05], y: deck + 1.6, count: 3 }, (k) => k !== 1);
     const ring = (radius: number, y: number, z: number): Vec3[] =>
         Array.from({ length: 10 }, (_, k): Vec3 => {
             const turn = (-k / 10) * Math.PI * 2;
@@ -199,6 +211,7 @@ const buildHouse = (yard: Shipyard): void => {
     yard.prism(ring(1.5, deck + 8.4, -21.2), ring(1.45, deck + 9.9, -21.4), paints.soot);
 };
 
+/** The rigging, the lamp at the head of its foremast before any other light. */
 const buildRigging = (yard: Shipyard): void => {
     const masts = [
         { z: 14.5, foot: 2.4, head: 21, booms: [6, -7] },
@@ -209,7 +222,7 @@ const buildRigging = (yard: Shipyard): void => {
         yard.spar([-2.6, head - 5.2, z - 0.6], [2.6, head - 5.2, z - 0.6], 0.34, paints.mast);
         for (const reach of booms)
             yard.spar([0, foot + 2, z], [reach > 0 ? 1.4 : -1.4, 11.5, z + reach], 0.42, paints.mast);
-        yard.box([-0.3, head - 0.1, z - 1.1], [0.3, head + 0.4, z - 0.5], paints.lamp);
+        yard.lamp(() => yard.box([-0.55, head - 0.5, z - 1.35], [0.55, head + 0.5, z - 0.25], paints.lamp));
     }
     for (const [from, to] of [
         [-5.5, 2],
@@ -223,17 +236,32 @@ const buildRigging = (yard: Shipyard): void => {
 };
 
 /**
+ * When each light goes out, from 1 for the first to go down to 0 for the lamp at the head of the foremast, which stays: the
+ * windows in no order anyone could tell, then the lamp on the other mast. What is no light has 0 too.
+ */
+const lastsOf = (lit: number): number[] => {
+    const others = Array.from({ length: lit - 2 }, (_, index) => index + 3);
+    others.sort((a, b) => hashUnit('ship', a) - hashUnit('ship', b));
+    const lasts = [0, 0];
+    for (const [rank, light] of [2, ...others].entries()) lasts[light] = (rank + 1) / (lit - 1);
+    return lasts;
+};
+
+/**
  * An old coaster, all it is seen by from the shore, its bow to +z and the water it floats in at 0. Each corner carries how
- * it is painted, and how much it shines of itself.
+ * it is painted and how much it shines of itself, and `lasts`: the light it is on goes out once fewer are lit than that, as a
+ * share of them all.
  */
 export const shipGeometry = (): BufferGeometry => {
     const yard = new Shipyard();
+    buildRigging(yard);
     buildHull(yard);
     buildHouse(yard);
-    buildRigging(yard);
+    const lasts = lastsOf(yard.lit);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(yard.positions), 3));
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(yard.normals), 3));
     geometry.setAttribute('paint', new BufferAttribute(new Float32Array(yard.paint), 4));
+    geometry.setAttribute('lasts', new BufferAttribute(new Float32Array(yard.lights.map((light) => lasts[light])), 1));
     return geometry;
 };

@@ -1,5 +1,6 @@
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { clamp, lerp } from '../shared/math';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -100,9 +101,13 @@ export type ProfilePoint = { out: number; height: number; normal: Vec2; length: 
 
 /**
  * A profile's cross-section, and the point on the wall its ends are closed to, such as the corner of wall
- * and ceiling (or floor) a cove hides.
+ * and ceiling (or floor) a cove hides. One with `covers` is no moulding but a stain laid on the wall: each says how much of
+ * the wall its point hides (`MeshBatcher.laidQuad`), and it thins out to nothing at its ends.
  */
-export type Profile = { points: ProfilePoint[]; corner: { out: number; height: number } };
+export type Profile = { points: ProfilePoint[]; corner: { out: number; height: number }; covers?: readonly number[] };
+
+/** Over how many metres a stain thins out at its ends. */
+export const stainFades = 0.12;
 
 /**
  * A profile through `outline`, `[out, height]` points from the wall round to the wall, with a crisp edge
@@ -261,6 +266,72 @@ const normalOf = (station: Station, point: ProfilePoint): Vec3 => {
     return [normal[0] / length, normal[1] / length, normal[2] / length];
 };
 
+/** The run with a station more a little way in from either end, and how much of a stain is left at each. */
+const thinnedOut = ({ stations, closed }: { stations: Station[]; closed: boolean }): (Station & { left: number })[] => {
+    if (closed) return stations.map((station) => ({ ...station, left: 1 }));
+
+    const [from, to] = [stations[0].distance, stations[stations.length - 1].distance];
+    const fades = Math.min(stainFades, (to - from) / 2);
+    const leftAt = (distance: number) => clamp(Math.min(distance - from, to - distance) / fades, 0, 1);
+    return stations.flatMap((station, index) => {
+        const next = stations[index + 1];
+        const here = { ...station, left: leftAt(station.distance) };
+        if (!next) return [here];
+
+        const between = [from + fades, to - fades]
+            .filter((distance) => distance > station.distance + 1e-3 && distance < next.distance - 1e-3)
+            .map((distance) => {
+                const share = (distance - station.distance) / (next.distance - station.distance);
+                const point: Vec2 = [
+                    lerp(station.point[0], next.point[0], share),
+                    lerp(station.point[1], next.point[1], share),
+                ];
+                return { ...(share < 0.5 ? station : next), point, distance, left: leftAt(distance) };
+            });
+        return [here, ...between];
+    });
+};
+
+/** A stain laid on the wall along a run of stations. */
+const stain = (
+    context: ChunkContext,
+    material: MaterialKey,
+    run: { stations: Station[]; closed: boolean },
+    { points }: Profile,
+    covers: readonly number[],
+): void => {
+    const [repeatU, repeatV] = repeatMetersOf(material);
+    const stations = thinnedOut(run);
+    for (let i = 0; i < stations.length - 1; i++) {
+        const [a, b] = [stations[i], stations[i + 1]];
+        if (b.distance - a.distance < 1e-4) continue;
+
+        for (let j = 0; j < points.length - 1; j++) {
+            const corners = [
+                [a, j],
+                [b, j],
+                [b, j + 1],
+                [a, j + 1],
+            ] as const;
+            const place = ([station, at]: (typeof corners)[number]): Vec3 =>
+                positionOf(context, station, points[at].out, points[at].height);
+            const facing = ([station, at]: (typeof corners)[number]): Vec3 => normalOf(station, points[at]);
+            const uv = ([station, at]: (typeof corners)[number]): Vec2 => [
+                station.distance / repeatU,
+                points[at].height / repeatV,
+            ];
+            const [p, q, r, s] = corners;
+            context.mesh.laidQuad(
+                material,
+                [place(p), place(q), place(r), place(s)],
+                [facing(p), facing(q), facing(r), facing(s)],
+                corners.map(([station, at]) => covers[at] * station.left),
+                [uv(p), uv(q), uv(r), uv(s)],
+            );
+        }
+    }
+};
+
 /** The profile swept along a run of stations, and a flat end wherever the run stops short. */
 const sweep = (
     context: ChunkContext,
@@ -335,7 +406,9 @@ export const sweepRound = (
     material: MaterialKey,
     profile: Profile,
 ): void => {
-    for (const run of runsOf(perimeter(context, shapes, blocked))) sweep(context, material, run, profile);
+    for (const run of runsOf(perimeter(context, shapes, blocked)))
+        if (profile.covers) stain(context, material, run, profile, profile.covers);
+        else sweep(context, material, run, profile);
 };
 
 /** A band to run round a room's edge walls, and the ranges along each side it stops short of. */

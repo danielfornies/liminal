@@ -15,8 +15,9 @@ import {
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { bySide, type Profile } from '../perimeter';
+import { bySide, type Profile, stainFades } from '../perimeter';
 import { defaultPaintingFrame, drawPainting, paintingFrameTrim } from '../props/sculptureProps';
 import { framed, sheetCorners, sheetPiece } from './hangingParts';
 import {
@@ -115,6 +116,24 @@ const drawBand = (site: WallSite, look: BandLook, face: WallFace, [from, to]: Ve
     );
 };
 
+/** What of each edge wall lies outside the free `stretches` of its face. */
+const blockedBeside = (
+    { context, walls }: WallSite,
+    stretches: ReadonlyMap<WallFace, readonly Vec2[]>,
+): Record<Side, Vec2[]> =>
+    bySide((side) => {
+        const face = walls.faces.find((candidate) => candidate.side === side);
+        const free = (face && stretches.get(face)) ?? [];
+        const along = free
+            .map(([from, to]): Vec2 => [alongEdge(side, from, context.size), alongEdge(side, to, context.size)])
+            .map(([a, b]): Vec2 => [Math.min(a, b), Math.max(a, b)])
+            .sort((a, b) => a[0] - b[0]);
+        return gapsBetween(along, context.size).filter(([from, to]) => to - from > 1e-6);
+    });
+
+/** Less wall than this, in metres, takes no band: a scrap of border between cupboards looks like a mistake. */
+const leastBand = 5;
+
 /**
  * Runs bands one over another round the room at `bottom`, along its edge walls and round their corners and
  * along both faces of its partitions, stopping short of whatever opens, stands or hangs there. Stretches shorter
@@ -131,18 +150,9 @@ export const runBands = (
     const heights: Vec2 = [bottom, bottom + tall];
     const stretches = new Map(walls.faces.map((face) => [face, freeStretches(walls, face, heights, least)] as const));
     const length = [...stretches.values()].flat().reduce((sum, [from, to]) => sum + to - from, 0);
-    // A scrap of border between cupboards looks like a mistake.
-    if (length < 5) return false;
+    if (length < leastBand) return false;
 
-    const blocked = bySide((side) => {
-        const face = walls.faces.find((candidate) => candidate.side === side);
-        const free = (face && stretches.get(face)) ?? [];
-        const along = free
-            .map(([from, to]): Vec2 => [alongEdge(side, from, context.size), alongEdge(side, to, context.size)])
-            .map(([a, b]): Vec2 => [Math.min(a, b), Math.max(a, b)])
-            .sort((a, b) => a[0] - b[0]);
-        return gapsBetween(along, context.size).filter(([from, to]) => to - from > 1e-6);
-    });
+    const blocked = blockedBeside(site, stretches);
     let foot = bottom;
     for (const look of looks) {
         const { material, tall: height } = bandShape(look);
@@ -153,6 +163,95 @@ export const runBands = (
     }
     for (const [face, free] of stretches) for (const stretch of free) walls.take(face, stretch, heights);
     return true;
+};
+
+/** A point of a stain's cross-section: how far over its line, in metres, and how much of the wall it hides there. */
+export type StainMark = readonly [over: number, cover: number];
+
+/** A stretch of a face, in metres along it. */
+export type StainRun = { face: WallFace; along: Vec2 };
+
+/** How far a stain lies off the wall, under any paint or paper put up over it. */
+const stainOut = 0.002;
+
+/** A stain that ends no further than this from the end of its wall runs on into the corner. */
+const intoCorner = 0.3;
+
+/** A stain along a wall the shell does not build, thinning out wherever it ends short of the wall's own end. */
+const drawStain = (
+    site: WallSite,
+    material: MaterialKey,
+    { face, along: [from, to] }: StainRun,
+    marks: readonly Vec2[],
+): void => {
+    const { mesh } = site.context;
+    const fades = Math.min(stainFades, (to - from) / 2);
+    const across = [0, fades, to - from - fades, to - from];
+    const left = [from > 0 ? 0 : 1, 1, 1, to < face.width ? 0 : 1];
+    const [repeatU, repeatV] = repeatMetersOf(material);
+    onFace(site, face, [from, 0], () => {
+        for (let column = 0; column < 3; column++) {
+            const [x0, x1] = [across[column], across[column + 1]];
+            if (x1 - x0 < 1e-3) continue;
+
+            const [left0, left1] = [left[column], left[column + 1]];
+            for (let row = 0; row + 1 < marks.length; row++) {
+                const [[y0, foot], [y1, head]] = [marks[row], marks[row + 1]];
+                mesh.laidQuad(
+                    material,
+                    rectangle([x0, x1], [y0, y1], stainOut),
+                    [facing, facing, facing, facing],
+                    [foot * left0, foot * left1, head * left1, head * left0],
+                    [
+                        [(from + x0) / repeatU, y0 / repeatV],
+                        [(from + x1) / repeatU, y0 / repeatV],
+                        [(from + x1) / repeatU, y1 / repeatV],
+                        [(from + x0) / repeatU, y1 / repeatV],
+                    ],
+                );
+            }
+        }
+    });
+};
+
+/**
+ * Stains the walls all round the room at `level`, by its `marks` from the lowest up, wherever nothing lies flush on them there. It
+ * takes none of the wall it lies on, so whatever is put up later goes over it. Returns where it runs: nowhere, and draws none,
+ * if that is less than `least` metres in all.
+ */
+export const layStain = (
+    site: WallSite,
+    material: MaterialKey,
+    marks: readonly StainMark[],
+    level: number,
+    least = 0,
+): readonly StainRun[] => {
+    const { context, walls } = site;
+    const seen = marks.map(([over, cover]): Vec2 => [level + over, cover]);
+    const span: Vec2 = [seen[0][0], seen[seen.length - 1][0]];
+    if (span[0] < 0) return [];
+
+    const bare: WallFaces = { ...walls, isFree: walls.isBare };
+    const stretches = new Map(
+        walls.faces.map((face) => {
+            const free = freeStretches(bare, face, span, 0.4);
+            const onIntoCorners = free.map(
+                ([from, to]): Vec2 => [from < intoCorner ? 0 : from, to > face.width - intoCorner ? face.width : to],
+            );
+            return [face, onIntoCorners] as const;
+        }),
+    );
+    const runs = [...stretches].flatMap(([face, free]) => free.map((along): StainRun => ({ face, along })));
+    if (runs.reduce((sum, { along: [from, to] }) => sum + to - from, 0) < least) return [];
+
+    const profile: Profile = {
+        points: seen.map(([height]) => ({ out: stainOut, height, normal: [1, 0], length: height - span[0] })),
+        corner: { out: 0, height: (span[0] + span[1]) / 2 },
+        covers: seen.map(([, cover]) => cover),
+    };
+    context.wallBands.push({ material, profile, blocked: blockedBeside(site, stretches) });
+    for (const run of runs) if (!run.face.side) drawStain(site, material, run, seen);
+    return runs;
 };
 
 /** A ribbon of flat paint `width` wide along `path`, a line on the face. */
