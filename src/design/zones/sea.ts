@@ -128,7 +128,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             // As high as an opening between two open-air chunks reaches: any higher and it is bridged over.
             ceilingHeight: 36,
-            form: { edgeRadius: 0.06 },
+            form: { edgeRadius: 0.06, facade: 'seawall' },
             footsteps: 'concrete',
             atmosphere: {
                 ...strandAir,

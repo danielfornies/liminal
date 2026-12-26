@@ -34,6 +34,8 @@ const flankRoofs: Roofscape = {
 };
 
 const roofscapes: Partial<Record<FacadeStyle, Roofscape>> = {
+    // The wall against the sea was never finished to one height.
+    seawall: { facings: ['seaConcrete'], stretch: [5, 16], raised: [1.5, 7], odds: { raised: 0.45, crowned: 0 } },
     city: {
         facings: ['brickDark', 'brickRed', 'panelConcrete', 'grimeConcrete'],
         stretch: [3.4, 6.5],
