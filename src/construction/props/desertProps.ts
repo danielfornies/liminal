@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { alongPath } from '../../shared/vectors';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -11,15 +12,6 @@ import { wayAlong } from '../elements/wayOn';
  * What lies in the desert: palms at a spring, a water tower rusting on its legs, a motel with its sign,
  * pillars of eroded rock, cacti, the ribs of something large, and salt.
  */
-
-/** A point `t` of the way along a path, by its points. */
-const alongPath = (path: readonly Vec3[], t: number): Vec3 => {
-    const scaled = t * (path.length - 1);
-    const index = Math.min(path.length - 2, Math.floor(scaled));
-    const [a, b] = [path[index], path[index + 1]];
-    const f = scaled - index;
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-};
 
 /** The stubs of fallen fronds in a collar under a palm's crown, dead fronds hanging and a few dates. */
 const drawPalmCrownDetails = (context: ChunkContext, top: Vec3): void => {

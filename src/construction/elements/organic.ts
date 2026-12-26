@@ -1,8 +1,8 @@
 import { stairLookFor } from '../../design/stairLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, lerp2, outsideOf } from '../../shared/geometry';
 import { hashUnit } from '../../shared/random';
-import { expandRect } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -539,8 +539,6 @@ const fractionsAlong = (a: Vec2, b: Vec2, side: Side, span: Vec2): Vec2 => {
     return [Math.max(0, Math.min(from, to)), Math.min(1, Math.max(from, to))];
 };
 
-const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-
 /** Whether segment `a`–`b` of an outline round `center` lies on its `side`. */
 const facesSide = (a: Vec2, b: Vec2, center: Vec2, side: Side): boolean => {
     const [axis, sign] = { n: [1, -1], s: [1, 1], w: [0, -1], e: [0, 1] }[side];
@@ -616,30 +614,12 @@ export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOption
     const { depth } = options;
     const wall = options.wall ?? 'concrete';
     const floor = options.floor ?? 'concrete';
-    const shape: Vec2[] = outline
-        ? [...outline]
-        : [
-              [rect.x0, rect.z0],
-              [rect.x1, rect.z0],
-              [rect.x1, rect.z1],
-              [rect.x0, rect.z1],
-          ];
+    const shape: Vec2[] = outline ? [...outline] : rectCorners(rect);
     context.floorHoles.push(rect);
     context.flatten(expandRect(rect, 1));
     context.placement.reserve(expandRect(rect, 0.4));
     if (outline) {
-        context.mesh.polygon(
-            context.info.zone.materials.floor,
-            [
-                [rect.x0, rect.z0],
-                [rect.x1, rect.z0],
-                [rect.x1, rect.z1],
-                [rect.x0, rect.z1],
-            ],
-            0,
-            'up',
-            [shape],
-        );
+        context.mesh.polygon(context.info.zone.materials.floor, rectCorners(rect), 0, 'up', [shape]);
     }
     const inward = signedArea(shape) > 0 ? 1 : -1;
     const rim = offsetPath(shape, -inward * 0.06, true);
@@ -652,19 +632,6 @@ export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOption
     });
     context.mesh.polygon(floor, shape, -depth);
     context.addFloorPolygon(shape.map(([x, z]): Vec3 => [x, -depth, z]));
-};
-
-/** The parts of `[start, end]` outside every gap. */
-const outsideGaps = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
-    const pieces: Vec2[] = [];
-    let cursor = start;
-    for (const [from, to] of [...gaps].sort((a, b) => a[0] - b[0])) {
-        if (to <= cursor || from >= end) continue;
-        if (from > cursor) pieces.push([cursor, from]);
-        cursor = Math.max(cursor, to);
-    }
-    if (cursor < end) pieces.push([cursor, end]);
-    return pieces.filter(([from, to]) => to - from > 0.05);
 };
 
 /**
@@ -686,7 +653,7 @@ export const addPathGuard = (
             const t = (along - distance) / length;
             return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         };
-        for (const [from, to] of outsideGaps([distance, distance + length], options.gaps ?? []))
+        for (const [from, to] of outsideOf([distance, distance + length], options.gaps ?? []))
             addEdgeGuard(context, at(from), at(to), floor, options);
         distance += length;
     }

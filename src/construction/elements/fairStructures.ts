@@ -2,8 +2,10 @@
  * The big built pieces of a fair: a big top's roof of striped canvas,
  * trusses hung with bulbs, walls of canvas, and the track of a scenic railway on its timber bents.
  */
+
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
+import { lerp3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { bulbFringe, type FairLights } from '../props/fairProps';
@@ -17,12 +19,6 @@ export const canvases = [
     ['fairCanvas', 'fairCanvasRed'],
     ['fairCanvasBlue', 'fairCanvasRed'],
 ] as const satisfies readonly Canvas[];
-
-const along = ([ax, ay, az]: Vec3, [bx, by, bz]: Vec3, t: number): Vec3 => [
-    ax + (bx - ax) * t,
-    ay + (by - ay) * t,
-    az + (bz - az) * t,
-];
 
 /** A triangle seen from both its faces, as a sheet of canvas is. */
 const sheet = (context: ChunkContext, material: MaterialKey, [a, b, c]: readonly [Vec3, Vec3, Vec3]): void => {
@@ -60,10 +56,10 @@ export const addCanvasRoof = (context: ChunkContext, { canvas, heights, eaves, p
         ];
         const count = Math.max(1, Math.round(Math.hypot(next[0] - corner[0], next[1] - corner[1]) / stripeWidth));
         for (let piece = 0; piece < count; piece++, stripe++) {
-            const [a, b] = [along(from, to, piece / count), along(from, to, (piece + 1) / count)];
+            const [a, b] = [lerp3(from, to, piece / count), lerp3(from, to, (piece + 1) / count)];
             const cloth = canvas[stripe % 2];
             sheet(context, cloth, [a, b, top]);
-            const drop = along(a, b, 0.5);
+            const drop = lerp3(a, b, 0.5);
             sheet(context, canvas[(stripe + 1) % 2], [a, b, [drop[0], low - 0.42, drop[2]]]);
         }
         context.mesh.tube('oakBeam', from, to, 0.05, 4);
@@ -87,16 +83,16 @@ export const addBulbTruss = (
     mesh.tube(paint, drop(from), drop(to), 0.045, 4);
     const bays = Math.max(2, Math.round(span / 0.8));
     for (let bay = 0; bay < bays; bay++) {
-        const [a, b] = [along(from, to, bay / bays), along(from, to, (bay + 1) / bays)];
+        const [a, b] = [lerp3(from, to, bay / bays), lerp3(from, to, (bay + 1) / bays)];
         mesh.tube(paint, a, drop(b), 0.018, 3);
         mesh.tube(paint, a, drop(a), 0.018, 3);
     }
     const bulbs = Math.max(3, Math.round(span / 0.6));
     const points = Array.from({ length: bulbs }, (_, index): Vec3 => {
-        const [x, y, z] = along(from, to, (index + 0.5) / bulbs);
+        const [x, y, z] = lerp3(from, to, (index + 0.5) / bulbs);
         return [x, y - 0.48, z];
     });
-    const [x, y, z] = along(from, to, 0.5);
+    const [x, y, z] = lerp3(from, to, 0.5);
     bulbFringe(context, points, 0.045, lights, [x, y - 1, z], 7);
 };
 
@@ -168,8 +164,8 @@ export const addCoasterTrack = (context: ChunkContext, { path, paint, timber, be
         for (const t of [0.25, 0.75])
             mesh.tube(
                 timber,
-                along(rail(index, -1.3, 0.1), rail(index + 1, -1.3, 0.1), t),
-                along(rail(index, 1.3, 0.1), rail(index + 1, 1.3, 0.1), t),
+                lerp3(rail(index, -1.3, 0.1), rail(index + 1, -1.3, 0.1), t),
+                lerp3(rail(index, 1.3, 0.1), rail(index + 1, 1.3, 0.1), t),
                 0.06,
                 4,
             );

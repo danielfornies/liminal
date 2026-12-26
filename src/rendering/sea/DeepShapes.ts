@@ -36,7 +36,8 @@ import { lampsInSea } from '../../materials/nodes/air';
 import { seaWithoutEnd, shafts, underSeaOr } from '../../materials/nodes/sea';
 import { spaceNoise } from '../../materials/nodes/spaceNoise';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
-import { clamp, dampFactor, lerp } from '../../shared/math';
+import { clamp, dampFactor, lerp, turnTo } from '../../shared/math';
+import { anyWithin } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import { fishGeometry, leviathanGeometry, sharkGeometry } from './swimmers';
 import { humpbackGeometry, spermWhaleGeometry } from './whales';
@@ -128,11 +129,6 @@ type Cruising = {
     waits: readonly [number, number];
 };
 
-const between = ([from, to]: readonly [number, number]) => lerp(from, to, Math.random());
-
-/** The shorter way round from one heading to another, in radians. */
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
 /**
  * One thing cruising about the player at the edge of sight. It wanders, sheers off from whoever comes near and from
  * shallow water, and once it has strayed out of sight comes back in from somewhere else.
@@ -163,7 +159,7 @@ class Cruiser {
         }
         if (away > far) {
             this.isAbroad = false;
-            this.left = between(this.ways.waits);
+            this.left = anyWithin(this.ways.waits);
             return;
         }
         this.wander += deltaSeconds * 0.13;
@@ -210,7 +206,7 @@ class Cruiser {
         this.position.set(at[0], sea - Math.min(there.depth, 24) * lerp(...swims, this.level), at[1]);
         this.heading = angle + Math.PI + (Math.random() - 0.5) * 2;
         this.rate = 0;
-        this.left = between(this.ways.stays);
+        this.left = anyWithin(this.ways.stays);
     }
 }
 
@@ -480,8 +476,8 @@ export class DeepShapes {
             this.passing = {
                 along: -span,
                 side: Math.random() < 0.5 ? 1 : -1,
-                past: between(past),
-                down: between([-9, 5]),
+                past: anyWithin(past),
+                down: anyWithin([-9, 5]),
                 middle: eye.clone(),
                 across: [-z, x],
                 out: [x, z],
@@ -495,7 +491,7 @@ export class DeepShapes {
         if (before < -span / 2 && along >= -span / 2) this.onPassing?.();
         if (along > span) {
             this.passing = undefined;
-            this.waits = between(waits);
+            this.waits = anyWithin(waits);
             return;
         }
         // It comes in out of the dark, bends a little nearer, and goes back into it.

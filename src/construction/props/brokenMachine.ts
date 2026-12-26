@@ -1,11 +1,12 @@
 import { Euler, Quaternion } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { lerp3, minus, plus } from '../../shared/vectors';
 import type { WreckPlate } from '../../types/chunk';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawBar, drawBlock } from './cubistFigures';
-import { type FigurePose, lerp3, minus, plus, skeletonOf } from './figures';
+import { type FigurePose, skeletonOf } from './figures';
 import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis } from './jointed';
 
 /**

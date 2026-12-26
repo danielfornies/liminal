@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -208,12 +208,7 @@ export const addLantern = (
     const bottom = context.ceilingHeight;
     const top = bottom + options.rise;
     context.ceilingHoles.push(rect);
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     for (let wall = 0; wall < 4; wall++) {
         const [a, b] = [corners[wall], corners[(wall + 1) % 4]];
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);

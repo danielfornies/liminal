@@ -8,7 +8,6 @@ import {
     Fn,
     float,
     floor,
-    fract,
     If,
     Loop,
     length,
@@ -31,6 +30,7 @@ import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { seaWithoutEnd, underSeaOr } from '../materials/nodes/sea';
 import { throughSmog } from '../materials/nodes/smog';
+import { solidHash } from '../materials/nodes/solidPattern';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
@@ -68,14 +68,6 @@ const faintSun = { from: 0.65, to: 0.35 } as const;
 const skyHazeSteps = 6;
 const lampsWithin = 2;
 
-const skyHash3 = Fn(
-    ([point]: [Node<'vec3'>]) => {
-        const p = fract(point.mul(0.3183099).add(0.1)).mul(17).toVar();
-        return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
-    },
-    { point: 'vec3', return: 'float' },
-);
-
 /** The point turned by the cloud octaves' rotation, a little under 37 degrees. */
 const turn = (p: Node<'vec2'>): Node<'vec2'> => vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.x.mul(-0.6).add(p.y.mul(0.8)));
 /** The slide turned on for the next octave, by 120 degrees. */
@@ -105,16 +97,16 @@ const starField = Fn(
     ([direction, time]: [Node<'vec3'>, Node<'float'>]) => {
         const scaled = direction.mul(260).toVar();
         const cell = floor(scaled).toVar();
-        const chance = skyHash3(cell).toVar();
+        const chance = solidHash(cell).toVar();
         const star = float(0).toVar();
         If(chance.greaterThanEqual(0.965), () => {
-            const jitter = vec3(skyHash3(cell.add(3.1)), skyHash3(cell.add(7.7)), skyHash3(cell.add(1.9)));
+            const jitter = vec3(solidHash(cell.add(3.1)), solidHash(cell.add(7.7)), solidHash(cell.add(1.9)));
             const centre = cell.add(0.5).add(jitter.sub(0.5).mul(0.6));
             const point = smoothstep(0.32, 0, length(scaled.sub(centre)));
             const twinkle = sin(time.mul(2.3).add(chance.mul(400)))
                 .mul(0.4)
                 .add(0.6);
-            star.assign(point.mul(twinkle).mul(skyHash3(cell.add(5.3)).mul(0.6).add(0.4)));
+            star.assign(point.mul(twinkle).mul(solidHash(cell.add(5.3)).mul(0.6).add(0.4)));
         });
         return star;
     },

@@ -24,7 +24,8 @@ import { addWires } from '../../construction/props/outdoorProps';
 import { addSteamVent, faceBox } from '../../construction/props/sprawlProps';
 import { addBicycle, addBikeRack, addDrum, addRollerDoor, addWashingLine } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround, rectOf } from '../../shared/rect';
+import { outsideOf } from '../../shared/geometry';
+import { rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
@@ -32,7 +33,6 @@ import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { facingInto, pointOnSide, randomSolidSide, sideStrip } from './cityRecipes';
-import { outsideOf } from './megastructureParts';
 import {
     type AxisFrame,
     alongWall,
@@ -497,12 +497,7 @@ const subwayTrench = (context: ChunkContext, frame: AxisFrame): void => {
         });
     }
     const roof = frame.rect([roof0, roof1], [middle - half - 0.3, middle + half + 0.3]);
-    const outline: Vec2[] = [
-        [roof.x0, roof.z0],
-        [roof.x1, roof.z0],
-        [roof.x1, roof.z1],
-        [roof.x0, roof.z1],
-    ];
+    const outline: Vec2[] = rectCorners(roof);
     // The roof is the street's surface over the tunnel: none of the street under its lips, to flicker through.
     context.floorHoles.push(roof);
     addSlab(context, outline, 0, { thickness: 0.5, material: 'grimeConcrete', guard: false });

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { turnRound } from '../../shared/math';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -6,8 +7,6 @@ import { addGlow } from '../elements/lighting';
 import { addFire, addSmoke, type PlumeShape } from '../elements/plumes';
 import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
-
-const turnRound = Math.PI * 2;
 
 /** How every red lamp over a yard blinks: all on one beat, so a chunk's are drawn at once. */
 export const yardBeacon = { kind: 'blink', periodSeconds: 2.6, duty: 0.4 } as const satisfies LightBehavior;

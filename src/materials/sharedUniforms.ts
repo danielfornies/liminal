@@ -23,10 +23,10 @@ export const lightFieldSlotCount = 100;
 /** Spots lit at once around the player, four vectors each. */
 export const spotCount = 16;
 
-/** Point lights whose reach past walls is drawn ahead of the frame. */
-export const pointReachCount = 8;
+/** The most lamps near the player that light surfaces at once: see `FixtureLights`. */
+export const lampCount = 8;
 
-/** The point lights that throw small shadows past what stands near a surface at once: see `ContactShadows`. */
+/** The lamps that throw small shadows past what stands near a surface at once: see `ContactShadows`. */
 export const contactShadowLights = 3;
 
 /** Rooms along each side of the atlas of their sheens, one a chunk, wrapping: see `RoomSheens`. */
@@ -205,19 +205,20 @@ export const createSharedUniforms = () => ({
     ),
     /** Top-down map of the walls around the player, wrapping like the light field: see `occlusionConfig`. */
     u_lightOcclusion: texture(placeholder([0, 0, 0, 0])),
-    /** How far each point light reaches past the walls around it, a tile a light: see `PointReach`. */
-    u_pointReach: texture(placeholder([0, 0, 0, 0])),
-    /** Each point light's tile: its world `x`, `z`, the half width it covers in metres, and 1 once drawn. */
-    u_pointReachTiles: sharedArray(Array.from({ length: pointReachCount }, () => new Vector4())),
     /**
-     * How much of each of the point lights chosen for them is shadowed at each point of the last frame's view, in
+     * The lamps nearest the player, two vectors each: where one burns and how far it shines in metres, 0 while it is
+     * out, then its colour times its strength.
+     */
+    u_lamps: sharedArray(Array.from({ length: lampCount * 2 }, () => new Vector4())),
+    /** How far each lamp reaches past the walls around it, a tile a lamp: see `PointReach`. */
+    u_pointReach: texture(placeholder([0, 0, 0, 0])),
+    /**
+     * How much of each of the lamps chosen for them is shadowed at each point of the last frame's view, in
      * `r`, `g`, `b`, and how far off that point lay along the view, in `a`: see `ContactShadows`.
      */
     u_contactMask: texture(placeholder([0, 0, 0, 0])),
-    /** Which channel of `u_contactMask` holds each point light's shadows, by its tile index; -1 for none. */
-    u_contactChannels: uniformArray<'float'>(new Array<number>(pointReachCount).fill(-1), 'float').setGroup(
-        renderGroup,
-    ),
+    /** Which channel of `u_contactMask` holds each lamp's shadows, by its place in `u_lamps`; -1 for none. */
+    u_contactChannels: uniformArray<'float'>(new Array<number>(lampCount).fill(-1), 'float').setGroup(renderGroup),
     /** How much of the light field's fill each channel of `u_contactMask` takes away where it shadows. */
     u_contactFill: sharedVector3(new Vector3()),
     /** World position to the last frame's clip space, which `u_contactMask` covers. */
@@ -326,7 +327,7 @@ export const createSharedUniforms = () => ({
     u_bedroomSeen: sharedNumber(0),
 });
 
-/** The vectors of one of the shared arrays (`u_spots`, `u_pointReachTiles`), changed in place. */
+/** The vectors of one of the shared arrays (`u_spots`, `u_lamps`), changed in place. */
 export const vectorsOf = (array: { array: unknown[] }): Vector4[] =>
     array.array.filter((value): value is Vector4 => value instanceof Vector4);
 

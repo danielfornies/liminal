@@ -4,7 +4,6 @@ import {
     Matrix4,
     NoBlending,
     type PerspectiveCamera,
-    type PointLight,
     RenderTarget,
     Vector3,
     Vector4,
@@ -34,7 +33,7 @@ import { DepthTexture, MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURe
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { contactShadowLights, type SharedUniforms } from '../materials/sharedUniforms';
 import { HeldSlots } from '../shared/heldSlots';
-import { lampHandover } from './FixtureLights';
+import { type Lamp, lampHandover } from './FixtureLights';
 
 /**
  * How the small shadows things cast under the lamps are found. `reach` is how far, in metres, a ray
@@ -56,7 +55,7 @@ export const contactConfig = {
 
 /**
  * The small shadows the lamps that light the view throw past what stands near a surface: under a chair,
- * along the foot of a partition, beside a bed. Point lights cast no shadows of their own, and the light field
+ * along the foot of a partition, beside a bed. The lamps cast no shadows of their own, and the light field
  * lets furniture pass, so without these furniture would stand in its lamps' light as if it were not there.
  *
  * Each frame, after the view is drawn, a ray from every pixel walks towards each lamp through that frame's
@@ -90,14 +89,14 @@ export class ContactShadows {
         Array.from({ length: contactShadowLights }, () => new Vector4()),
         'vec4',
     );
-    private readonly slots = new HeldSlots<PointLight>(contactShadowLights, lampHandover);
+    private readonly slots = new HeldSlots<Lamp>(contactShadowLights, lampHandover);
     private readonly ahead = new Vector3();
     private visible = true;
 
     constructor(
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
-        private readonly lights: readonly PointLight[],
+        private readonly lights: readonly Lamp[],
     ) {
         this.material.colorNode = this.shade();
         this.quad = new QuadMesh(this.material);
@@ -125,11 +124,12 @@ export class ContactShadows {
             If(depth.lessThan(1), () => {
                 const view = getViewPosition(at, depth, this.projectionInverse).toVar();
                 distance.assign(view.z.negate());
-                const facing = getNormalFromDepth(at, this.depth, this.projectionInverse);
-                const normal = this.cameraWorld.mul(vec4(facing, 0)).xyz.normalize().toVar();
+                const inView = getNormalFromDepth(at, this.depth, this.projectionInverse);
+                const normal = this.cameraWorld.mul(vec4(inView, 0)).xyz.normalize().toVar();
                 // Rays leave from a little off the surface, more further off, so a surface never shades itself.
                 const lift = distance.mul(0.004).add(0.02);
                 const surface = this.cameraWorld.mul(vec4(view, 1)).xyz.add(normal.mul(lift)).toVar();
+                const from = this.shared.u_contactViewProjection.mul(vec4(surface, 1)).toVar();
                 const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar();
                 const start = distance.mul(0.002).add(0.02).toVar();
                 const faded = distance.sub(contactConfig.fadeFrom).div(contactConfig.fadeTo - contactConfig.fadeFrom);
@@ -137,39 +137,36 @@ export class ContactShadows {
                 shadows.forEach((shadow, index) => {
                     const lamp = this.lamps.element(index).toVar();
                     const toLamp = lamp.xyz.sub(surface).toVar();
-                    If(
-                        lamp.w.greaterThan(0).and(nearness.greaterThan(0)).and(dot(normal, toLamp).greaterThan(0)),
-                        () => {
-                            const reach = max(length(toLamp).sub(0.25).min(contactConfig.reach), 0).toVar();
-                            const direction = toLamp.normalize().toVar();
-                            // A surface turned from the lamp gets none of its light to shadow.
-                            const turned = smoothstep(0.05, 0.25, dot(normal, direction)).toVar();
-                            namedLoop(`contactStep${index}`, { start: 0, end: contactConfig.steps }, (step) => {
-                                const along = float(step).add(jitter).div(contactConfig.steps).toVar();
-                                const travelled = start.add(reach.sub(start).mul(along)).toVar();
-                                If(travelled.greaterThan(reach), () => {
-                                    Break();
-                                });
-                                const clip = this.shared.u_contactViewProjection
-                                    .mul(vec4(surface.add(direction.mul(travelled)), 1))
-                                    .toVar();
-                                const screen = clip.xy.div(clip.w).mul(0.5).add(0.5).toVar();
-                                const there = vec2(screen.x, screen.y.oneMinus()).toVar();
-                                If(there.clamp().sub(there).length().greaterThan(0), () => {
-                                    Break();
-                                });
-                                const behind = clip.w.sub(this.distanceAt(there)).toVar();
-                                const bias = clip.w.mul(0.01).add(0.02);
-                                If(behind.greaterThan(bias).and(behind.lessThan(contactConfig.thickness)), () => {
-                                    // Things right against the surface shade it fully, those further along less.
-                                    shadow.assign(
-                                        max(shadow, travelled.div(contactConfig.reach).oneMinus().mul(1.8).clamp()),
-                                    );
-                                });
+                    const direction = toLamp.normalize().toVar();
+                    // A surface turned from the lamp gets none of its light to shadow.
+                    const facing = dot(normal, direction).toVar();
+                    If(lamp.w.greaterThan(0).and(nearness.greaterThan(0)).and(facing.greaterThan(0.05)), () => {
+                        const reach = max(length(toLamp).sub(0.25).min(contactConfig.reach), 0).toVar();
+                        const turned = smoothstep(0.05, 0.25, facing).toVar();
+                        // The ray in the view's clip space, straight there too: a step along it is one addition.
+                        const onward = this.shared.u_contactViewProjection.mul(vec4(direction, 0)).toVar();
+                        namedLoop(`contactStep${index}`, { start: 0, end: contactConfig.steps }, (step) => {
+                            const along = float(step).add(jitter).div(contactConfig.steps).toVar();
+                            const travelled = start.add(reach.sub(start).mul(along)).toVar();
+                            If(travelled.greaterThan(reach), () => {
+                                Break();
                             });
-                            shadow.mulAssign(nearness.mul(turned).mul(lamp.w));
-                        },
-                    );
+                            const clip = from.add(onward.mul(travelled)).toVar();
+                            const screen = clip.xy.div(clip.w).mul(0.5).add(0.5).toVar();
+                            const there = vec2(screen.x, screen.y.oneMinus()).toVar();
+                            If(there.clamp().sub(there).length().greaterThan(0), () => {
+                                Break();
+                            });
+                            const behind = clip.w.sub(this.distanceAt(there)).toVar();
+                            const bias = clip.w.mul(0.01).add(0.02);
+                            If(behind.greaterThan(bias).and(behind.lessThan(contactConfig.thickness)), () => {
+                                // Things right against the surface shade it fully, those further along less, so the first met counts.
+                                shadow.assign(travelled.div(contactConfig.reach).oneMinus().mul(1.8).clamp());
+                                Break();
+                            });
+                        });
+                        shadow.mulAssign(nearness.mul(turned).mul(lamp.w));
+                    });
                 });
             });
             return vec4(shadows[0], shadows[1], shadows[2], distance);
@@ -183,7 +180,7 @@ export class ContactShadows {
 
     /**
      * Gives the shadows to the lamps that light the view most: the brightest for a point a little ahead of the
-     * eye, wherever they rank among the point lights round the player. They fade as they pass from lamp to lamp.
+     * eye, wherever they rank among those round the player. They fade as they pass from lamp to lamp.
      * Returns whether any lamp has them.
      */
     private chooseLamps(camera: PerspectiveCamera, seconds: number): boolean {

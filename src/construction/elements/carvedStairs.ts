@@ -2,7 +2,7 @@ import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectCenter, rectsOverlap, subtractRects } from '../../shared/rect';
+import { expandRect, rectCenter, rectCorners, rectsOverlap, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -124,7 +124,7 @@ const addBlock = (
     }
     if (walkable) {
         // Lapping over the steps it meets by a hair, so nobody finds the seam between the two.
-        const floor = cornersOf(expandRect(boundsOf(outline), floorLap));
+        const floor = rectCorners(expandRect(boundsOf(outline), floorLap));
         context.addFloorPolygon(floor.map(([x, z]): Vec3 => [x, top, z]));
     }
     context.addPolygonCollider(outline, { bottom: base, top: walkable ? top - 0.02 : top + 1 });
@@ -366,13 +366,6 @@ const overPortals = (rect: Rect, portals: readonly Standing[]): Standing[] =>
         )
         .filter(({ rect: { x0, z0, x1, z1 } }) => x1 - x0 > 1e-3 && z1 - z0 > 1e-3);
 
-const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
-
 /** The ground a piece of the course takes, its cheek with it. */
 const groundOf = (cut: Cut, piece: CoursePiece): Rect => {
     const depth = cut.width + cut.cheek;
@@ -396,9 +389,9 @@ const addCorner = (cut: Cut, piece: CoursePiece & { kind: 'corner' }, portals: r
     const { height } = piece;
     for (const lane of [frame.rect(from(0, depth), [0, width]), frame.rect(from(0, width), [width, depth])])
         for (const { rect, base } of overPortals(lane, portals))
-            addBlock(context, cornersOf(rect), height, { mass, cap, walkable: true, hewn, base });
+            addBlock(context, rectCorners(rect), height, { mass, cap, walkable: true, hewn, base });
     for (const { rect, base } of overPortals(frame.rect(from(width, depth), [width, depth]), portals))
-        addBlock(context, cornersOf(rect), height + parapetHeight + 0.12, {
+        addBlock(context, rectCorners(rect), height + parapetHeight + 0.12, {
             mass,
             cap: mass,
             walkable: false,
@@ -503,9 +496,9 @@ const addCourseLevel = (cut: Cut, piece: CoursePiece & { kind: 'level' }, portal
     const frame = wallFrame(piece.side);
     const along = span(...piece.along);
     for (const { rect, base } of overPortals(frame.rect(along, [0, width]), portals))
-        addBlock(context, cornersOf(rect), piece.height, { mass, cap, walkable: true, hewn, base });
+        addBlock(context, rectCorners(rect), piece.height, { mass, cap, walkable: true, hewn, base });
     for (const { rect, base } of overPortals(frame.rect(along, [width, width + cheek]), portals))
-        addBlock(context, cornersOf(rect), piece.height + parapetHeight, {
+        addBlock(context, rectCorners(rect), piece.height + parapetHeight, {
             mass,
             cap: mass,
             walkable: false,

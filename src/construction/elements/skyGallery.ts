@@ -60,7 +60,7 @@ type Site = {
 };
 
 /** The sides at the lower and the upper end of each side, in the edge's own coordinate. */
-const endsOf = (side: Side): [Side, Side] => (side === 'n' || side === 's' ? ['w', 'e'] : ['n', 's']);
+export const endsOf = (side: Side): [Side, Side] => (side === 'n' || side === 's' ? ['w', 'e'] : ['n', 's']);
 
 /** A point `out` of the home past `side`, `along` it at `height`. */
 const pointOf = (side: Side, along: number, out: number, height: number): Vec3 =>

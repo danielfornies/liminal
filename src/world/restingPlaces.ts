@@ -1,6 +1,7 @@
 import { worldConfig } from '../design/worldConfig';
 import { closestOnSegment, distanceBetween } from '../shared/geometry';
 import { clamp } from '../shared/math';
+import { dot, plus } from '../shared/vectors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Standing } from '../types/statue';
 import type { Rail, Seat } from '../types/world';
@@ -59,10 +60,6 @@ const rightOf = (yaw: number): Vec2 => [Math.cos(yaw), -Math.sin(yaw)];
 
 const yawAlong = ([dx, dz]: Vec2): number => Math.atan2(-dx, -dz);
 
-const add3 = (a: Vec3, b: Vec3, scale = 1): Vec3 => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
-
-const dot3 = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
 /**
  * Where a ray from `origin` along the unit `direction` passes closest to the segment `from`–`to`: how far
  * along the ray (never behind it), the fraction along the segment, and the gap between them.
@@ -75,21 +72,21 @@ export const rayToSegment = (
 ): { distance: number; fraction: number; gap: number } => {
     const segment: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     const offset: Vec3 = [origin[0] - from[0], origin[1] - from[1], origin[2] - from[2]];
-    const lengthSquared = dot3(segment, segment);
-    const along = dot3(direction, segment);
-    const ahead = dot3(direction, offset);
+    const lengthSquared = dot(segment, segment);
+    const along = dot(direction, segment);
+    const ahead = dot(direction, offset);
     let fraction = 0;
     if (lengthSquared > 1e-9) {
         const denominator = lengthSquared - along * along;
-        fraction = denominator > 1e-9 ? clamp((dot3(segment, offset) - along * ahead) / denominator, 0, 1) : 0;
+        fraction = denominator > 1e-9 ? clamp((dot(segment, offset) - along * ahead) / denominator, 0, 1) : 0;
     }
     let distance = along * fraction - ahead;
     if (distance < 0) {
         distance = 0;
-        fraction = lengthSquared > 1e-9 ? clamp(dot3(offset, segment) / lengthSquared, 0, 1) : 0;
+        fraction = lengthSquared > 1e-9 ? clamp(dot(offset, segment) / lengthSquared, 0, 1) : 0;
     }
-    const onRay = add3(origin, direction, distance);
-    const onSegment = add3(from, segment, fraction);
+    const onRay = plus(origin, direction, distance);
+    const onSegment = plus(from, segment, fraction);
     const gap = Math.hypot(onRay[0] - onSegment[0], onRay[1] - onSegment[1], onRay[2] - onSegment[2]);
     return { distance, fraction, gap };
 };

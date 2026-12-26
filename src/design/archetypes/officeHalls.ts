@@ -17,9 +17,8 @@ import {
 import { addAirHandler } from '../../construction/props/plantProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { rectAround } from '../../shared/rect';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { addArtwork } from '../artworks';
 import type { Archetype } from './archetype';
 import { leftInOffice, roomOnFloor } from './officeKit';
@@ -30,19 +29,13 @@ import {
     claimAgainstRoomWall,
     fixtureState,
     gridCenters,
+    hugWall,
     meetsEdgeDoor,
     nudged,
     preferredAxis,
     randomTurns,
     solidSides,
 } from './recipes';
-
-/** The whole chunk as a room, for props that stand against its walls. */
-const wholeRoom = (context: ChunkContext): Rect => rectOf(0, 0, context.size, context.size);
-
-/** A prop `size` (width, depth) standing against the edge wall at `side`, its origin `depth` off the wall. */
-const hug = (context: ChunkContext, side: Side, size: Vec2, depth: number, offset = 0): PropPlacement | null =>
-    claimAgainstRoomWall(context, wholeRoom(context), side, size, depth, offset);
 
 const troffersOf = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }) =>
     ({
@@ -305,7 +298,7 @@ const serverRoom: Archetype = {
                 addAirHandler(context, { position, turns: frame.axis === 'x' ? 0 : 1 }, 2.1);
         }
         const desk = solidSides(context)
-            .map((side) => hug(context, side, [1.5, 0.75], 0.4))
+            .map((side) => hugWall(context, side, [1.5, 0.75], 0.4))
             .find(Boolean);
         if (desk) addDesk(context, desk, 1.5, 0.75, { screen: true });
         // Cold light, mostly gone off: the room does not need anyone to see it.

@@ -24,6 +24,7 @@ import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces'
 import { hangAttribute } from '../rendering/weather/swing';
 import { drivenRadius, driveStride } from '../shared/drives';
 import { hash } from '../shared/random';
+import { rectCorners } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, StandingBeast, SunBeam, WindowBeam } from '../types/chunk';
 import type { Door, DoorHandle } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
@@ -99,12 +100,7 @@ export type BuiltChunk = ChunkContents & {
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
 const sunBeamGeometry = ({ rect, top, bottom, shear }: SunBeam): BufferGeometry => {
     const fall = top - bottom;
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     const positions = [
         ...corners.flatMap(([x, z]) => [x + shear[0] * fall, bottom, z + shear[1] * fall]),
         ...corners.flatMap(([x, z]) => [x, top, z]),

@@ -1,4 +1,5 @@
 import type { Node, NodeBuilder } from 'three/webgpu';
+import { isRecord } from '../../shared/objects';
 import { nodeOf } from './nodeOf';
 
 /** What three.js's lighting keeps in the builder's context while a material's light is gathered. */
@@ -13,8 +14,6 @@ type LightingContext = {
         indirectSpecular: Node<'vec3'>;
     };
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const contextOf = (builder: NodeBuilder): Record<string, unknown> => {
     const { context } = builder;

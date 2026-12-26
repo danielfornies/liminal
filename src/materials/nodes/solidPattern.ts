@@ -20,7 +20,8 @@ import type { Node } from 'three/webgpu';
 import type { SolidPattern } from '../materialSpec';
 import { namedLoop } from './namedLoop';
 
-const solidHash = Fn(
+/** A value from 0 to 1 for each point of a lattice, and only a rough one between them. */
+export const solidHash = Fn(
     ([point]: [Node<'vec3'>]) => {
         const p = fract(point.mul(0.3183099).add(0.1)).mul(17).toVar();
         return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));

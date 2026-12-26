@@ -14,7 +14,7 @@ import { addKitchenette } from '../../construction/props/officeProps';
 import type { Face } from '../../construction/props/sprawlProps';
 import { addWashingLine } from '../../construction/props/streetProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
@@ -33,7 +33,7 @@ import {
     homeStorey,
 } from './dwellingKit';
 import { type Face as MegaFace, rectFaces } from './megastructureFacades';
-import { cornersOf, endlessDepth, railing } from './megastructureParts';
+import { endlessDepth, railing } from './megastructureParts';
 import { addChasm } from './megastructureSpaces';
 import { type AxisFrame, axisFrameTowards } from './recipes';
 
@@ -166,7 +166,7 @@ const flatOverTheDrop: Archetype = {
         const { under, pit, far } = cutaway;
         addChasm(context, frame.rect([under, far], [...pit]), 'endless', { [frame.startSide]: [[from, to]] }, 0.1);
         addEdgeGuard(context, frame.point(front, from), frame.point(front, to), 0, { style: 'none' });
-        addSlab(context, cornersOf(frame.rect([near, front], [from, to])), 0.03, {
+        addSlab(context, rectCorners(frame.rect([near, front], [from, to])), 0.03, {
             thickness: 0.33,
             material: 'floorboards',
             sideMaterial: 'megaConcrete',
@@ -253,7 +253,7 @@ const frontDoorWell: Archetype = {
         });
         const steps = { ...stair, from: 0, to: -depth, firstWall };
         addWellStair(context, pit, steps);
-        addPathGuard(context, cornersOf(pit), 0, {
+        addPathGuard(context, rectCorners(pit), 0, {
             closed: true,
             ...railing,
             gaps: [wellStairEntry(pit, firstWall, well.stair)],
@@ -359,7 +359,7 @@ const layHut = (context: ChunkContext, frame: AxisFrame, paint: HomePaint): void
     const across: Vec2 = [middle + pillar.half, middle + pillar.half + 3];
     addSlab(
         context,
-        cornersOf(frame.rect([middle - pillar.walk, far], [middle + pillar.walk, across[1]])),
+        rectCorners(frame.rect([middle - pillar.walk, far], [middle + pillar.walk, across[1]])),
         0.03,
         walkDeck,
     );
@@ -411,7 +411,7 @@ const layWalk = (context: ChunkContext, frame: AxisFrame): void => {
             [middle - catwalk, middle + catwalk],
         ],
     ] as [Vec2, Vec2][])
-        addSlab(context, cornersOf(frame.rect(a, c)), 0.03, walkDeck);
+        addSlab(context, rectCorners(frame.rect(a, c)), 0.03, walkDeck);
     const hut = middle + half + 3;
     const rail = (from: Vec2, to: Vec2) =>
         addEdgeGuard(context, frame.point(...from), frame.point(...to), 0.03, railing);

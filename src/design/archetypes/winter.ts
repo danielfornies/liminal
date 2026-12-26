@@ -26,7 +26,6 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
-import { besideTrail } from './forest';
 import { leaveLoneLight } from './loneLights';
 import { layRound, standCabin } from './openCabins';
 import { anySpot, freeSpot, layWindthrow, plantAt, scatterTrees } from './openLand';
@@ -34,6 +33,7 @@ import {
     anyWay,
     askew,
     axisFrame,
+    besideTrail,
     claimAcrossWays,
     footprintOf,
     layTrails,

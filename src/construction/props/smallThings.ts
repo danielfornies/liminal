@@ -1,10 +1,11 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { turnedOffset } from '../../shared/geometry';
+import { toCentimetres } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type Curio, curioReach, curios, drawCurio } from './curios';
+import { type Curio, curioReach, curios, drawCurio, pick } from './curios';
 
 /**
  * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
@@ -155,11 +156,7 @@ export const smallThingReach: Record<SmallThing, number> = {
     keycard: 0.08,
 };
 
-/** Rounds a drawn size to the centimetre, so the shapes it is cut from can be shared. */
-const cm = (value: number) => Math.round(value * 100) / 100;
 const mm = (value: number) => Math.round(value * 1000) / 1000;
-
-const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
 
 const papers: readonly MaterialKey[] = ['plasticWhite', 'plasticWhite', 'plasticBeige', 'linen'];
 const ceramics: readonly MaterialKey[] = [
@@ -261,7 +258,7 @@ const dome = (mesh: MeshBatcher, material: MaterialKey, base: Vec3, radii: Vec3,
 
 /** A flat round of `radius` lying at `height`, as the top of a drink or a lid: a thin eight-sided cylinder. */
 const round = (mesh: MeshBatcher, material: MaterialKey, center: Vec2, radius: number, height: number): void =>
-    mesh.cylinder(material, center, cm(radius), [height - 0.002, height], { segments: 8 });
+    mesh.cylinder(material, center, toCentimetres(radius), [height - 0.002, height], { segments: 8 });
 
 /** A cup's body with its handle. */
 const cup = (
@@ -272,10 +269,15 @@ const cup = (
     height: number,
     coffee: boolean,
 ) => {
-    mesh.cylinder(material, [0, 0], cm(radius * 0.8), [base, base + height], { segments: 8, topRadius: cm(radius) });
-    mesh.torus(material, [radius + 0.012, base + height * 0.55, 0], cm(height * 0.28), 0.007, { axis: 'z' });
+    mesh.cylinder(material, [0, 0], toCentimetres(radius * 0.8), [base, base + height], {
+        segments: 8,
+        topRadius: toCentimetres(radius),
+    });
+    mesh.torus(material, [radius + 0.012, base + height * 0.55, 0], toCentimetres(height * 0.28), 0.007, { axis: 'z' });
     // A lip rolled round the rim.
-    mesh.cylinder(material, [0, 0], cm(radius) + 0.0012, [base + height - 0.004, base + height], { segments: 8 });
+    mesh.cylinder(material, [0, 0], toCentimetres(radius) + 0.0012, [base + height - 0.004, base + height], {
+        segments: 8,
+    });
     if (coffee) round(mesh, 'metalDark', [0, 0], radius * 0.92, base + height * 0.88);
 };
 
@@ -330,8 +332,8 @@ const drawVase = (mesh: MeshBatcher, random: SeededRandom, flowering?: Flowering
         'marbleBlack',
         'roomSetNavy',
     ] as const);
-    const height = cm(random.range(0.16, 0.34));
-    const belly = cm(random.range(0.05, 0.08));
+    const height = toCentimetres(random.range(0.16, 0.34));
+    const belly = toCentimetres(random.range(0.05, 0.08));
     mesh.lathe(material, [0, 0, 0], vaseProfile(belly, height), 10);
     mesh.cylinder('gold', [0, 0], belly * 1.012, [height * 0.31, height * 0.34], { segments: 10 });
     const flowers = flowering ?? random.weighted({ none: 1.5, fresh: 2, dead: 1.5 });
@@ -374,7 +376,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             round(mesh, 'metalDark', [0.08, 0], 0.05, 0.003);
             return;
         }
-        cup(mesh, material, 0, 0.042, cm(random.range(0.08, 0.105)), random.chance(0.5));
+        cup(mesh, material, 0, 0.042, toCentimetres(random.range(0.08, 0.105)), random.chance(0.5));
     },
     cupAndSaucer: (mesh, random) => {
         const material = pick(random, ['porcelain', 'porcelain', 'celadon', 'plasticWhite'] as const);
@@ -392,7 +394,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.orientedBox(body, [0, 0.038, 0], [0.14, 0.075, 0.075], [0, 0, 0], 0.03);
             return;
         }
-        const height = cm(random.range(0.11, 0.17));
+        const height = toCentimetres(random.range(0.11, 0.17));
         mesh.cylinder(body, [0, 0], 0.03, [0, height], { segments: 8, topRadius: 0.043 });
         mesh.cylinder(body, [0, 0], 0.031, [0, 0.006], { segments: 8 });
         if (random.chance(0.75)) {
@@ -405,7 +407,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         if (random.chance(0.3)) mesh.tube(pick(random, plastics), [0, height, 0], [0.02, height + 0.1, 0.01], 0.003, 4);
     },
     tumbler: (mesh, random) => {
-        const height = cm(random.range(0.08, 0.14));
+        const height = toCentimetres(random.range(0.08, 0.14));
         mesh.cylinder('glass', [0, 0], 0.032, [0, height], { segments: 8, topRadius: 0.037 });
         mesh.cylinder('glass', [0, 0], 0.033, [0, 0.012], { segments: 8 });
         if (random.chance(0.4))
@@ -457,7 +459,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.cylinder(
                 pick(random, ['plasticWhite', 'fairCream', 'fairRed', 'roomSetNavy', 'gold'] as const),
                 [0, 0],
-                cm(radius + 0.002),
+                toCentimetres(radius + 0.002),
                 [height * 0.25, height * 0.5],
                 { segments: 8 },
             );
@@ -467,7 +469,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         mesh.cylinder(
             pick(random, ['gold', 'chrome', 'plasticRed', 'rubber', 'teak'] as const),
             [0, 0],
-            cm(radius * 0.4),
+            toCentimetres(radius * 0.4),
             [height, height + 0.015],
             { segments: 6 },
         );
@@ -496,7 +498,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     },
     plate: (mesh, random) => {
         const material = pick(random, ['porcelain', 'porcelain', 'plasticWhite', 'celadon', 'fairCream'] as const);
-        const radius = cm(random.range(0.1, 0.13));
+        const radius = toCentimetres(random.range(0.1, 0.13));
         mesh.cylinder(material, [0, 0], radius * 0.7, [0, 0.018], { segments: 12, topRadius: radius });
         mesh.cylinder(material, [0, 0], radius + 0.001, [0.0155, 0.0185], { segments: 12 });
         const left = random.weighted({ clean: 2, crumbs: 2, meal: 1.5, cutlery: 1.5 });
@@ -524,7 +526,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     },
     bowl: (mesh, random) => {
         const material = pick(random, [...ceramics, 'teak', 'glass'] as const);
-        const radius = cm(random.range(0.08, 0.12));
+        const radius = toCentimetres(random.range(0.08, 0.12));
         mesh.lathe(
             material,
             [0, 0, 0],
@@ -601,17 +603,22 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         const cover = pick(random, covers);
         const [w, d] = [random.range(0.13, 0.18), random.range(0.2, 0.26)];
         for (const side of [-1, 1]) {
-            mesh.orientedBox(cover, [side * w * 0.5, 0.006, 0], [cm(w), 0.004, cm(d)], [0, 0, side * -0.05]);
+            mesh.orientedBox(
+                cover,
+                [side * w * 0.5, 0.006, 0],
+                [toCentimetres(w), 0.004, toCentimetres(d)],
+                [0, 0, side * -0.05],
+            );
             mesh.orientedBox(
                 'plasticWhite',
                 [side * w * 0.5, 0.016, 0],
-                [cm(w - 0.01), 0.014, cm(d - 0.012)],
+                [toCentimetres(w - 0.01), 0.014, toCentimetres(d - 0.012)],
                 [0, 0, side * -0.08],
             );
             mesh.orientedBox(
                 'plasticBeige',
                 [side * w * 0.5 + side * 0.004, 0.011, 0],
-                [cm(w - 0.02), 0.008, cm(d - 0.024)],
+                [toCentimetres(w - 0.02), 0.008, toCentimetres(d - 0.024)],
                 [0, 0, side * -0.08],
             );
         }
@@ -702,12 +709,12 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             'cardboard',
             'roomSetNavy',
         ] as const);
-        const thick = cm(random.range(0.012, 0.07));
+        const thick = toCentimetres(random.range(0.012, 0.07));
         slab(mesh, material, [0, 0, 0], [0.25, thick, 0.32], 0);
         slab(mesh, 'plasticWhite', [0.008, 0.002, 0], [0.24, thick - 0.004, 0.3], 0);
         if (thick > 0.04) mesh.torus('chrome', [-0.1, thick + 0.002, 0], 0.012, 0.003, { axis: 'y' });
         // A tab standing out of the top edge and a label on the cover.
-        slab(mesh, material, [0.06, 0, -0.18], [0.09, cm(thick * 0.6), 0.03], 0);
+        slab(mesh, material, [0.06, 0, -0.18], [0.09, toCentimetres(thick * 0.6), 0.03], 0);
         if (mesh.showsFineParts) slab(mesh, 'plasticWhite', [0.03, thick, 0.04], [0.11, 0.001, 0.06], 0);
     },
     clipboard: (mesh, random) => {
@@ -968,8 +975,8 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         mesh.roundedBox(leather, [-w / 2, 0, -d / 2], [w / 2, h, d / 2], 0.025);
         mesh.roundedBox(leather, [-w / 2 + 0.012, h * 0.52, d / 2], [w / 2 - 0.012, h * 0.94, d / 2 + 0.004], 0.003);
         mesh.box(pick(random, ['gold', 'chrome'] as const), [-0.015, h * 0.7, d / 2], [0.015, h * 0.82, d / 2 + 0.008]);
-        mesh.torus(leather, [0, h, 0], cm(w * 0.28), 0.008, { axis: 'z', arc: Math.PI });
-        for (const x of [-cm(w * 0.28), cm(w * 0.28)]) mesh.sphere('gold', [x, h, 0], 0.01, 5);
+        mesh.torus(leather, [0, h, 0], toCentimetres(w * 0.28), 0.008, { axis: 'z', arc: Math.PI });
+        for (const x of [-toCentimetres(w * 0.28), toCentimetres(w * 0.28)]) mesh.sphere('gold', [x, h, 0], 0.01, 5);
     },
     tote: (mesh, random) => {
         const cloth = pick(random, [...cloths, 'cardboard', 'plasticWhite'] as const);
@@ -1240,12 +1247,12 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     towelFolded: (mesh, random) => {
         let y = 0;
         for (let towel = 0; towel < random.integer(1, 4); towel++) {
-            const thick = cm(random.range(0.04, 0.07));
+            const thick = toCentimetres(random.range(0.04, 0.07));
             const material = pick(random, towels);
             const [x, width, depth, yaw] = [
                 random.range(-0.01, 0.01),
-                cm(random.range(0.3, 0.38)),
-                cm(random.range(0.22, 0.3)),
+                toCentimetres(random.range(0.3, 0.38)),
+                toCentimetres(random.range(0.22, 0.3)),
                 random.range(-0.15, 0.15),
             ];
             mesh.orientedBox(material, [x, y + thick / 2, 0], [width, thick, depth], [0, yaw, 0], 0.018);
@@ -1341,7 +1348,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         mesh.orientedBox(
             cloth,
             [0, 0.075, 0],
-            [cm(w), 0.12, cm(d)],
+            [toCentimetres(w), 0.12, toCentimetres(d)],
             [random.range(-0.06, 0.06), 0, random.range(-0.06, 0.06)],
             0.055,
         );
@@ -1352,7 +1359,12 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             [-1, 1],
             [1, 1],
         ] as Vec2[])
-            mesh.sphere('gold', [x * (cm(w) / 2 - 0.004), 0.075, z * (cm(d) / 2 - 0.004)], 0.011, 5);
+            mesh.sphere(
+                'gold',
+                [x * (toCentimetres(w) / 2 - 0.004), 0.075, z * (toCentimetres(d) / 2 - 0.004)],
+                0.011,
+                5,
+            );
     },
     blanket: (mesh, random) => {
         const cloth = pick(random, [
@@ -1375,7 +1387,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.ellipsoid(
                 cloth,
                 [random.range(-0.15, 0.15), 0.045, random.range(-0.15, 0.15)],
-                [cm(random.range(0.12, 0.2)), 0.044, cm(random.range(0.12, 0.22))],
+                [toCentimetres(random.range(0.12, 0.2)), 0.044, toCentimetres(random.range(0.12, 0.22))],
                 [0, 1, 0],
                 random.range(0, 3),
                 6,
@@ -1389,7 +1401,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         mesh.cylinder(holder, [0, 0], 0.018, [0.012, 0.04], { segments: 6 });
         mesh.cylinder(holder, [0, 0], 0.049, [0.01, 0.014], { segments: 8 });
         mesh.torus(holder, [0.052, 0.014, 0], 0.016, 0.003, { axis: 'z' });
-        const length = cm(random.range(0.03, 0.22));
+        const length = toCentimetres(random.range(0.03, 0.22));
         mesh.cylinder(wax, [0, 0], 0.012, [0.04, 0.04 + length], { segments: 6 });
         mesh.tube('rubber', [0, 0.04 + length, 0], [0.002, 0.05 + length, 0], 0.0015, 3);
         if (random.chance(0.4))
@@ -1567,7 +1579,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.ellipsoid(
                 cloth,
                 [random.range(-0.06, 0.06), 0.02, random.range(-0.06, 0.06)],
-                [cm(random.range(0.06, 0.1)), 0.022, cm(random.range(0.05, 0.09))],
+                [toCentimetres(random.range(0.06, 0.1)), 0.022, toCentimetres(random.range(0.05, 0.09))],
                 [0, 1, 0],
                 random.range(0, 3),
                 6,
@@ -1749,7 +1761,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     },
     pebbles: (mesh, random) => {
         for (let stone = 0; stone < random.integer(2, 6); stone++) {
-            const size = cm(random.range(0.015, 0.035));
+            const size = toCentimetres(random.range(0.015, 0.035));
             mesh.ellipsoid(
                 pick(random, ['mossStone', 'sandstone', 'basalt', 'marbleWhite'] as const),
                 [random.range(-0.07, 0.07), size * 0.6, random.range(-0.07, 0.07)],

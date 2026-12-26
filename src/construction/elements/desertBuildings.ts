@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { buildInteriorWall } from '../walls';
@@ -326,12 +326,7 @@ export const addCaravanserai = (
     const gate = 1.15;
     mesh.level('sandstone', outer, 0.03);
 
-    const corners: Vec2[] = [
-        [outer.x0, outer.z0],
-        [outer.x1, outer.z0],
-        [outer.x1, outer.z1],
-        [outer.x0, outer.z1],
-    ];
+    const corners: Vec2[] = rectCorners(outer);
     corners.forEach((from, index) => {
         const to = corners[(index + 1) % 4];
         const alongX = from[1] === to[1];

@@ -30,7 +30,7 @@ import {
     addStreetTree,
 } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -88,12 +88,7 @@ const roundedPavement = (context: ChunkContext, rect: Rect, radius: number): voi
     const towards = cornerTowardsCentre(context, rect);
     const { corner, along } = towards;
     const centre = kerbCentre(towards, radius);
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     const index = corners.findIndex(([x, z]) => x === corner[0] && z === corner[1]);
     // Swept from the foot on one edge to the foot on the other, bulging towards the corner.
     const arc = Array.from({ length: 9 }, (_, step): Vec2 => {
@@ -463,17 +458,12 @@ const footbridge = (context: ChunkContext, frame: AxisFrame): void => {
     });
     const across: Vec2 = [lanes[0] - width / 2, lanes[1] + width / 2];
     const deck = frame.rect([deck0, deck1], across);
-    addSlab(
-        context,
-        [
-            [deck.x0, deck.z0],
-            [deck.x1, deck.z0],
-            [deck.x1, deck.z1],
-            [deck.x0, deck.z1],
-        ],
-        deckHeight,
-        { thickness: 0.6, material: 'concrete', sideMaterial: 'grimeConcrete', guard: false },
-    );
+    addSlab(context, rectCorners(deck), deckHeight, {
+        thickness: 0.6,
+        material: 'concrete',
+        sideMaterial: 'grimeConcrete',
+        guard: false,
+    });
     const guard = (from: Vec2, to: Vec2) =>
         addEdgeGuard(context, frame.point(...from), frame.point(...to), deckHeight, railing);
     guard([deck0, lanes[0] + width / 2], [deck0, lanes[1] - width / 2]);

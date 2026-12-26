@@ -1,5 +1,5 @@
+import { minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { minus, plus, times, unit } from '../figures';
 import { bar, headFrame, trunkFrame } from './frames';
 import type { DreamerBody } from './poses';
 import { reachThrough, type Slip, type Stone, slipped, stoneOf } from './stone';

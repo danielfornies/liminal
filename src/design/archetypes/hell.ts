@@ -25,7 +25,7 @@ import {
 import { addBoulder, addPlankBridge, addRockBlob, addStalactite } from '../../construction/props/rockProps';
 import { boundsOf } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { wingRandom } from '../moods';
@@ -44,7 +44,6 @@ import {
     hollow,
     hubOf,
     mouthLamps,
-    outlineOf,
     passagesAlong,
     scree,
     waysToBridge,
@@ -416,7 +415,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, 
             addPlankBridge(context, from, to, half * 2, 'iron');
         } else {
             const deck = frame.rect([bridgeAt - half, bridgeAt + half], [across - 1, across + width + 1]);
-            addSlab(context, outlineOf(deck), 0, {
+            addSlab(context, rectCorners(deck), 0, {
                 thickness: 0.7,
                 material: 'hellFloor',
                 hewn: true,

@@ -16,8 +16,8 @@ import type { BeastStanding } from '../rendering/BeastFigure';
 import { type BeastPose, rearedUp } from '../rendering/beastPose';
 import { hoovesFallen } from '../rendering/goatGait';
 import { feetFallen } from '../rendering/machineGait';
-import { distanceBetween } from '../shared/geometry';
-import { clamp, dampFactor, lerp, smoothFraction, smoothstep } from '../shared/math';
+import { distanceBetween, groundDistance } from '../shared/geometry';
+import { clamp, dampFactor, lerp, smoothFraction, smoothstep, turnTo } from '../shared/math';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
@@ -115,13 +115,8 @@ const seeks = { every: 3, barred: 0.6, milliseconds: 0.7, shorter: 1.5 };
 /** How fast it turns, in radians a second, upright and as it crawls. */
 const turning = { walking: 1.6, crawling: 2.6 };
 
-/** Metres between two places over the ground, whatever their heights. */
-const apart = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
-
 /** How near the player it is, from 0 far off to 1 right before them. */
 const nearnessOf = (distance: number): number => clamp(1 - (distance - 1.5) / 6, 0, 1);
-
-const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** One beast, from where it sets out to where it stands as stone. */
 type Hunter = BeastStanding & {
@@ -182,7 +177,7 @@ const setOut = (kind: Beast, feet: Vec3, to: Vec3): Hunter => ({
     direct: false,
     lookedFor: 0,
     barred: false,
-    distance: apart(feet, to),
+    distance: groundDistance(feet, to),
     eagerness: 1,
     blocks: false,
     soughtFor: 0,
@@ -196,7 +191,7 @@ const isOnStairs = ({ onStairs }: Hunter): boolean => onStairs > 0.5;
 
 /** How long a way is over the ground. */
 const lengthOf = (places: readonly Vec3[]): number =>
-    places.slice(1).reduce((sum, place, index) => sum + apart(places[index], place), 0);
+    places.slice(1).reduce((sum, place, index) => sum + groundDistance(places[index], place), 0);
 
 /** How far down on its belly it is after `seconds` more on the move. */
 const loweredBy = ({ kind, pose: { low }, roof }: Hunter, seconds: number): number => {
@@ -273,7 +268,9 @@ export class BeastHunt {
         if (this.beast || !at || !next || !end || !figure.prepare(stone)) return false;
 
         // The way leads to where they stood as it was looked for, and on along what they have walked since.
-        const passed = trail.findLastIndex((place) => apart(place, end) < 1 && Math.abs(place[1] - end[1]) < sameFloor);
+        const passed = trail.findLastIndex(
+            (place) => groundDistance(place, end) < 1 && Math.abs(place[1] - end[1]) < sameFloor,
+        );
         const player = trail.at(-1) ?? end;
         if (trail.length && passed < 0) return false;
 
@@ -544,8 +541,8 @@ export class BeastHunt {
         const { trail, beast } = this;
         const last = trail.at(-1);
         // Set down somewhere else, they have not walked there.
-        if (last && !beast && apart(last, player) > strides) trail.length = 0;
-        if (!trail.length || apart(trail[trail.length - 1], player) > trailEvery) {
+        if (last && !beast && groundDistance(last, player) > strides) trail.length = 0;
+        if (!trail.length || groundDistance(trail[trail.length - 1], player) > trailEvery) {
             trail.push([...player]);
             beast?.seeking?.since.push([...player]);
         }
@@ -584,7 +581,7 @@ export class BeastHunt {
 
         trail.splice(0, trail.length, ...way);
         // It has walked on while it looked.
-        const near = way.findIndex((place) => apart(place, beast.feet) < arrived);
+        const near = way.findIndex((place) => groundDistance(place, beast.feet) < arrived);
         beast.towards = Math.max(0, near);
     }
 
@@ -612,7 +609,8 @@ export class BeastHunt {
     /** Picks which of the places the player walked to make for. */
     private follow(beast: Hunter, player: Vec3, deltaSeconds: number): void {
         const { trail } = this;
-        while (beast.towards < trail.length - 1 && apart(beast.feet, trail[beast.towards]) < arrived) beast.towards++;
+        while (beast.towards < trail.length - 1 && groundDistance(beast.feet, trail[beast.towards]) < arrived)
+            beast.towards++;
         beast.lookedFor += deltaSeconds;
         if (beast.lookedFor < lookSeconds) return;
 
@@ -818,7 +816,7 @@ export class BeastHunt {
      * to leap where `to` is the player.
      */
     private runsTo(from: Vec3, to: Vec3, kind: Beast, isPlayer = false): boolean {
-        const length = apart(from, to);
+        const length = groundDistance(from, to);
         if (length < stride) return Math.abs(from[1] - to[1]) < sameFloor;
 
         const direction: Vec2 = [(to[0] - from[0]) / length, (to[2] - from[2]) / length];

@@ -220,12 +220,6 @@ const monument: Archetype = {
     },
 };
 
-/** A hub for a lot's trails, off the middle of the chunk by up to `shift`. */
-const _hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
-    context.size / 2 + context.random.range(-shift, shift),
-    context.size / 2 + context.random.range(-shift, shift),
-];
-
 /** A stair still climbing to a landing that is not there, in the frame of its house. */
 const drawStairToNothing = (context: ChunkContext): void => {
     const { mesh } = context;

@@ -18,7 +18,7 @@ import {
 } from '../../construction/props/machineProps';
 import { addDeadRobot, addRobot, type RobotTool, robotReach } from '../../construction/props/robotProps';
 import { addLadle, addTallRacking } from '../../construction/props/worksProps';
-import { expandRect } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -33,15 +33,9 @@ import {
     standMachine,
     standMachines,
 } from './industryKit';
-import { cornersOf, guardRim } from './megastructureParts';
+import { guardRim } from './megastructureParts';
 import { addBridge, chasmRoom } from './megastructureSpaces';
-import { type AxisFrame, anyWay, axisFrame, footprintOf, nudged, preferredAxis } from './recipes';
-
-/** Somewhere near the middle of the hall for its ways to meet. */
-const nearMiddle = ({ random, size }: ChunkContext, stray = 1.2): Vec2 => [
-    size / 2 + random.range(-stray, stray),
-    size / 2 + random.range(-stray, stray),
-];
+import { type AxisFrame, anyWay, axisFrame, footprintOf, nearMiddle, nudged, preferredAxis } from './recipes';
 
 /** Presses as tall as houses either side of the ways, each on a beat of its own, stamping glowing steel. */
 const pressHall: Archetype = {
@@ -50,7 +44,7 @@ const pressHall: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random } = context;
-        const aisles = layAisles(context, nearMiddle(context));
+        const aisles = layAisles(context, nearMiddle(context, 1.2));
         const rate = random.range(0.16, 0.24);
         const anchors = standMachines(context, 4, [3.9, 2.8], (placement, index) =>
             addPress(context, placement, {
@@ -116,7 +110,7 @@ const pistonForest: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { random, size, ceilingHeight } = context;
-        const aisles = layAisles(context, nearMiddle(context));
+        const aisles = layAisles(context, nearMiddle(context, 1.2));
         const rate = random.range(0.16, 0.28);
         const [towards, spread] = [random.range(0, Math.PI * 2), random.range(0.05, 0.09)];
         const beat = ([x, z]: Vec2) => (((x * Math.cos(towards) + z * Math.sin(towards)) * spread) % 1) + 1;
@@ -221,7 +215,7 @@ const robotTools: readonly RobotTool[] = ['torch', 'claw', 'saw', 'torch', 'claw
 /** A fence round a floor where robots work, along `rect` of the chunk, bent and torn where one has reached it: still nobody walks in. */
 const fenceOff = (context: ChunkContext, rect: Rect): void => {
     const { mesh, random } = context;
-    const corners = cornersOf(rect);
+    const corners = rectCorners(rect);
     corners.forEach(([x, z], index) => {
         const [nx, nz] = corners[(index + 1) % corners.length];
         const posts = Math.max(1, Math.round(Math.hypot(nx - x, nz - z) / 1.6));
@@ -314,7 +308,7 @@ const robotLine: Archetype = {
                     addBeacon(context, [...frame.point(along, size / 2 + side * 4.9)].toSpliced(1, 0, 1.2) as Vec3);
                 }
         } else {
-            layGrates(context, layAisles(context, nearMiddle(context)));
+            layGrates(context, layAisles(context, nearMiddle(context, 1.2)));
             standMachines(context, 4, [5, 5], (spot) => addRobotCell(context, spot, 2.45));
         }
         const hung = random.shuffle<Vec2>([
@@ -366,7 +360,7 @@ const endlessWarehouse: Archetype = {
 /** A trench of molten steel across the hall, guarded but where bridges cross it. */
 const addMoltenTrench = (context: ChunkContext, rect: Rect, gaps: Partial<Record<Side, Vec2[]>>): void => {
     const { mesh } = context;
-    const outline = cornersOf(rect);
+    const outline = rectCorners(rect);
     context.floorHoles.push(rect);
     context.placement.reserve(expandRect(rect, 0.4));
     mesh.wall('worksBrick', outline, [-1.5, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
@@ -404,7 +398,7 @@ const bridgedSlot = (
     const { random, size, placement } = context;
     const slot = chasmRoom(context, frame, size / 2 + random.range(-0.6, 0.6), width);
     if (!slot) {
-        layAisles(context, nearMiddle(context));
+        layAisles(context, nearMiddle(context, 1.2));
         return null;
     }
     // A way round the ends of the void, and from it to either end of the bridge.
@@ -537,7 +531,7 @@ const collapsedFloor: Archetype = {
         const { random, mesh, ceilingHeight } = context;
         const frame = axisFrame(preferredAxis(context));
         const slot = bridgedSlot(context, frame, random.range(4.6, 6), (rect, gaps) => {
-            const outline = cornersOf(rect);
+            const outline = rectCorners(rect);
             context.floorHoles.push(rect);
             context.placement.reserve(expandRect(rect, 0.4));
             const facing = signedArea(outline) > 0 ? 1 : -1;

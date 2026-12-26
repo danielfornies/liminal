@@ -1,3 +1,4 @@
+import { dot } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { SculptedMesh } from './surfaceNets';
 
@@ -15,8 +16,6 @@ const faceNormal = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
 };
-
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Adds a triangle's plane to `planes`, weighed by its area: the ten numbers of a symmetric 4 × 4 quadric. */
 const addPlane = (planes: Float64Array, normal: Vec3, through: Vec3): void => {

@@ -1,11 +1,10 @@
+import { turnRound } from '../../shared/math';
 import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { addFire, addSmoke } from '../elements/plumes';
-
-const turnRound = Math.PI * 2;
 
 /**
  * A cooling tower to walk through: a waisted shell of stained concrete `radius` across its foot, held off the ground

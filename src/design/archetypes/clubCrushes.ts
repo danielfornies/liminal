@@ -9,13 +9,14 @@ import {
     addWatcher,
     clubBlink,
 } from '../../construction/props/clubProps';
+import { yawTo } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling } from './cityRecipes';
-import { headingTo, hysteriaOf, perhapsFused, pressIn } from './clubCrowd';
-import { preferredAxis, type Trail } from './recipes';
+import { hysteriaOf, perhapsFused, pressIn } from './clubCrowd';
+import { nearMiddle, preferredAxis, type Trail } from './recipes';
 import { add, bays, curve, discField, keptIn, mouthsOf, tubeField, unionOf } from './sweeps';
 
 /**
@@ -26,12 +27,6 @@ import { add, bays, curve, discField, keptIn, mouthsOf, tubeField, unionOf } fro
 
 /** How often one of these rooms' ceilings comes down to a hand or two over the head. */
 const crushingOdds = 0.5;
-
-/** Somewhere near the middle of the room, for its ways to meet. */
-const hubOf = ({ random, size }: ChunkContext, wander: number): Vec2 => [
-    size / 2 + random.range(-wander, wander),
-    size / 2 + random.range(-wander, wander),
-];
 
 /**
  * Fills the room with black mass but for a winding way from each opening to `hub`, `half` metres either side of
@@ -91,7 +86,7 @@ const crush: Archetype = {
     holdsOddities: false,
     build: (context) => {
         const ceiling = lowerCeiling(context, 2.6, crushingOdds);
-        const hub = hubOf(context, 2);
+        const hub = nearMiddle(context, 2);
         const trails = cutWays(context, hub, { half: 1.45, hall: 2.1, ceiling });
         const fused = perhapsFused(context, rectAround(hub, 5), hub);
         pressIn(
@@ -124,7 +119,7 @@ const circle: Archetype = {
     build: (context) => {
         const { random } = context;
         const ceiling = lowerCeiling(context, 3);
-        const hub = hubOf(context, 0.8);
+        const hub = nearMiddle(context, 0.8);
         const radius = random.range(1.9, 2.5);
         const trails = cutWays(context, hub, { half: 1.35, hall: radius + 2.2, ceiling });
         context.placement.reserve(rectAround(hub, radius * 0.7));
@@ -185,7 +180,7 @@ const queue: Archetype = {
     build: (context) => {
         const { random } = context;
         const ceiling = lowerCeiling(context, 3, crushingOdds);
-        const hub = hubOf(context, 1.2);
+        const hub = nearMiddle(context, 1.2);
         const trails = cutWays(context, hub, { half: 1.9, hall: 2.8, ceiling });
         ropeTheWays(context, trails);
         // The two on the door stand at the first of the middle's corners no way runs through.
@@ -200,7 +195,7 @@ const queue: Archetype = {
             const position = add(add(hub, corner, 1.4), [corner[1], -corner[0]], along);
             if (berth(position) < 0.9 || !context.placement.claim(rectAround(position, 0.25))) continue;
 
-            const yaw = headingTo(position, hub);
+            const yaw = yawTo(position, hub);
             addWatcher(context, { position, turns: 0, pose: { yaw, scale: 1.14 } }, pose, 'loose');
         }
         pressIn(context, innerRect(context, 0.45), { trails }, { most: 56, front: 20, watching: 0.95, berth: 0.32 });

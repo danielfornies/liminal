@@ -1,7 +1,7 @@
 import { worldConfig } from '../design/worldConfig';
 import type { ChunkWalls } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
-import { type ChunkCoordinates, type Side, sides } from '../types/world';
+import { type ChunkCoordinates, oppositeSide, type Side, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
 
 const { chunkSize: size } = worldConfig;
@@ -25,8 +25,6 @@ const openAir = { kind: 'air', over: Number.NEGATIVE_INFINITY } as const;
 
 /** What {@link chunksInSight} goes by: the eye, and the walls of the chunk with a key, where one is built. */
 type Scenery = { eye: Vec3; wallsOf: (key: string) => ChunkWalls | undefined };
-
-const opposite = { n: 's', s: 'n', e: 'w', w: 'e' } as const satisfies Record<Side, Side>;
 
 /** An eye nearer the line of an edge than this, in metres, sees all that its cone holds past it. */
 const nearEdge = 0.6;
@@ -109,7 +107,7 @@ export const chunksInSight = ({ eye, wallsOf }: Scenery): Set<string> => {
             const beyond = neighborOf(look.chunk, side);
             const isRoomBeyond = wallsOf(chunkKey(beyond))?.roof !== undefined;
             for (const way of waysPast(look, side, walls, isRoomBeyond, eye))
-                looks.push({ ...way, chunk: beyond, from: opposite[side], depth: look.depth + 1 });
+                looks.push({ ...way, chunk: beyond, from: oppositeSide[side], depth: look.depth + 1 });
         }
     }
     return seen;

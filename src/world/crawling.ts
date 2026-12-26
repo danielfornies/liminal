@@ -1,6 +1,6 @@
 import { beasts } from '../design/huntingBeasts';
-import { distanceBetween } from '../shared/geometry';
-import { clamp, lerp } from '../shared/math';
+import { distanceBetween, groundDistance } from '../shared/geometry';
+import { clamp, lerp, turnTo } from '../shared/math';
 import type { Beast } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { WorldPhysics } from './WorldPhysics';
@@ -34,17 +34,13 @@ const squareWithin = 0.3;
 /** How far along its way it looks for a mouth. */
 const looksAhead = 3.2;
 
-const apart = (a: Vec3, b: Vec3): number => distanceBetween([a[0], a[2]], [b[0], b[2]]);
-
-const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
 /** Points a stride apart along `way` over the ground from its first place, as far as `furthest` metres. */
 const pointsAlong = (way: readonly Vec3[], furthest: number): Vec2[] => {
     const points: Vec2[] = [];
     let walked = 0;
     for (let index = 1; index < way.length && walked < furthest; index++) {
         const [from, to] = [way[index - 1], way[index]];
-        const length = apart(from, to);
+        const length = groundDistance(from, to);
         for (let next = (points.length + 1) * stride; next <= Math.min(walked + length, furthest); next += stride) {
             const share = (next - walked) / length;
             points.push([lerp(from[0], to[0], share), lerp(from[2], to[2], share)]);
@@ -120,7 +116,7 @@ export const drawnAlong = (
 /** Whether a body that wide could go straight from `from` to `to` over a floor at `height`. */
 const isClear = (ground: Ground, from: Vec3, to: Vec3, kind: Beast): boolean => {
     const { radius, height } = beasts[kind].body;
-    return !ground.isAnyBlocked(pointsAlong([from, to], apart(from, to)), from[1], height, radius - 0.02);
+    return !ground.isAnyBlocked(pointsAlong([from, to], groundDistance(from, to)), from[1], height, radius - 0.02);
 };
 
 /**
@@ -154,15 +150,15 @@ export const squaredUp = (ground: Ground, kind: Beast, way: readonly Vec3[]): re
         .map((distance) => placeAt([mouth[0] + out[0] * distance, mouth[1] + out[1] * distance]))
         .find((place) => isClear(ground, within, place, kind));
     // Already led so.
-    if (!outside || places.some((place) => apart(place, outside) < 0.2)) return places;
+    if (!outside || places.some((place) => groundDistance(place, outside) < 0.2)) return places;
 
     const [fromX, fromZ] = [feet[0] - mouth[0], feet[2] - mouth[1]];
     const isBeforeIt = Math.abs(fromX * out[1] - fromZ * out[0]) < squareWithin;
     // Right before the mouth, it does not back away from it.
-    if (isEntry && isBeforeIt && fromX * out[0] + fromZ * out[1] < apart(within, outside)) return places;
+    if (isEntry && isBeforeIt && fromX * out[0] + fromZ * out[1] < groundDistance(within, outside)) return places;
 
     const farAlong = places.map((_, index) =>
-        way.slice(1, index + 2).reduce((sum, place, step) => sum + apart(way[step], place), 0),
+        way.slice(1, index + 2).reduce((sum, place, step) => sum + groundDistance(way[step], place), 0),
     );
     const at = inside * stride;
     const [from, to] = isEntry ? [at - 2, at] : [at, at + 1.5];
