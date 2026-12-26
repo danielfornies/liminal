@@ -64,7 +64,7 @@ export class EndScreen {
         newWorldButton.addEventListener('click', actions.newWorld);
         this.root = dreamOverlay('end-screen hidden', dateStampElement(seed), [
             element('div', { className: 'card' }, [
-                neonTitle([['A', 'W', 'A', 'K', 'E']]),
+                neonTitle([['A', 'W', 'A', 'K', 'E']], 'whole'),
                 this.summary,
                 this.answer,
                 element('p', { className: 'status', text: 'Out into the morning' }),

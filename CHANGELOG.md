@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the signs settle
+
+This applies to the first thing you see, the title card and the last card.
+
+- The broken signs no longer snap on. They warm up, and their light drifts about inside the glass a little, like something remembered badly.
+- Whichever tube was unwell now only sighs from time to time.
+- The sign you see once you are awake is in one piece. Nobody repaired it. It was never broken there.
+
 ## 26 December 2026, under everything else
 
 This applies to every dream, including the one you are in.
