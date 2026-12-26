@@ -171,13 +171,20 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   (`elements/flanks.ts`).
 
 Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`), and a
-Japanese garden's wall is plastered as high up as the real one. **Its trees stand over that wall**
-(`elements/farTrees.ts`): maples, cherries, willows and bamboo, as many of each as its recipe plants. A new garden
-needs its line in `planted` there.
+Japanese garden's wall is plastered as high up as the real one.
+
+**Woods go on to the horizon** (`elements/farTrees.ts`): spruces, birches, dead trees, the wrung trunks of the swamps, the
+maples and bamboo of the gardens, one simple shape for each kind. How many of each stand in a room is counted from what its
+recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
+its line in `planted`, and a new garden always does, in `gardens`.
 
 A stand-in has no room, no lamps and no other props: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
+
+**The world never ends in an edge.** Over the last of the ring's reach the land is lost in the air of the horizon behind it
+(`farAir` in `materials/standInMaterial.ts`), in banks rather than along a line. What stands over the eye keeps its outline. In
+sight of the sea nothing is lost so, since there the land beyond is drawn with the water (`oceanMaterial.ts`).
 
 The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
