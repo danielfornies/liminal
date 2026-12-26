@@ -27,6 +27,7 @@ import {
     step,
     vec2,
     vec3,
+    vec4,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { pointReachAcross, pointReachTile } from '../../rendering/PointReach';
@@ -453,9 +454,13 @@ const spotPool = (
                     const at = mix(onWall, position.xz, smoothstep(0.55, 0.8, abs(surfaceNormal.y)))
                         .mul(0.3)
                         .toVar();
-                    const caustic = causticPattern(at, shared.u_time.mul(0.35)).add(
-                        causticPattern(at.mul(0.7).add(0.31), shared.u_time.mul(0.28).add(2)),
-                    );
+                    // Two networks crossing, in a loop rather than one after the other (see `rendering/AGENTS.md`, Measuring).
+                    const caustic = float(0).toVar();
+                    namedLoop('network', { start: 0, end: 2 }, (i) => {
+                        const layer = select(i.equal(0), vec4(1, 0, 0.35, 0), vec4(0.7, 0.31, 0.28, 2)).toVar();
+                        const drifted = shared.u_time.mul(layer.z).add(layer.w);
+                        caustic.addAssign(causticPattern(at.mul(layer.x).add(layer.y), drifted));
+                    });
                     const sharpness = smoothstep(4, 18, range).oneMinus();
                     // The network carries on average as much light as the blur far off; its brightest threads
                     // about twice that.
@@ -469,7 +474,7 @@ const spotPool = (
     })();
 
 /** What the spots near the player give a surface (see `SpotLights`), gathered by {@link gatherSpots}. */
-type SpotLight = {
+export type SpotLight = {
     /** Light every kind but the fans gives, to be added to the irradiance before the fans' shade. */
     irradiance: Node<'vec3'>;
     /** The fans' own light, which their blades do not shade. */
