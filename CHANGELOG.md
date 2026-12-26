@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the size of the window
+
+This applies to every dream, including the one you are in.
+
+- If you changed the size of your window, or the quality of the picture, every polished floor and wet street you came to afterwards reflected the same room. It was not a room you had been in. Each now reflects its own again.
+
 ## 26 December 2026, fresh air at the works
 
 The first of these applies to dreams you begin from now on, the others to every dream, including the one you are in.
