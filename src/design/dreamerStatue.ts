@@ -314,7 +314,6 @@ export const homecomings = {
     trusted: { behind: 1, ahead: 1, nearness: 0, last: 'approached', answers: { approached: 2 } },
     estranged: { behind: 3, ahead: 0, nearness: 3, last: 'fled', answers: { fled: 3 } },
 } as const satisfies Record<string, StatueMemory>;
-export type Homecoming = keyof typeof homecomings;
 
 /** The answers that make peace with it. */
 const kindAnswers: readonly StatueAnswer[] = [

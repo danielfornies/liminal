@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { statueConfig } from '../../design/dreamerStatue';
 import type { Vec3 } from '../../types/geometry';
+import { type StoodPlace } from '../../types/statue';
 import type { LightFixture, Seat } from '../../types/world';
-import { type Staying, StoodPlaces } from '../StoodPlaces';
+import { StoodPlaces } from '../StoodPlaces';
 import type { StatueWorld } from '../statuePlaces';
 import { placeWhereStood } from '../statuePlaces';
 
@@ -10,7 +11,7 @@ const { least, kept } = statueConfig.stood;
 
 const walker = () => {
     const stood = new StoodPlaces();
-    const stay = (seconds: number, staying?: Staying) => {
+    const stay = (seconds: number, staying?: StoodPlace) => {
         for (let t = 0; t < seconds; t += 0.05) stood.update(0.05, staying);
     };
     return { stood, stay };

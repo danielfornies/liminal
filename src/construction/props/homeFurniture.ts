@@ -11,7 +11,8 @@ import { above, ellipsoid, roundCone, type Solid, smoothUnion, sphere, subtract 
  * origin and comes in a few makes and woods, like those in `homeProps.ts`.
  */
 
-const corners = (x: number, z: number): Vec2[] => [
+/** The four corners of a thing `x` and `z` to each side of its middle: its legs, its castors. */
+export const corners = (x: number, z: number): Vec2[] => [
     [-x, -z],
     [x, -z],
     [-x, z],

@@ -5,11 +5,11 @@ import { addSlab } from '../../construction/elements/organic';
 import { signedArea } from '../../construction/MeshBatcher';
 import { neonColors } from '../../construction/props/cityProps';
 import { addLightColumn, addSkyBridge } from '../../construction/props/sprawlProps';
-import { expandRect, rectOf } from '../../shared/rect';
+import { expandRect, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { type Face, rectFaces } from './megastructureFacades';
-import { cornersOf, endlessDepth, guardRim, windowFace } from './megastructureParts';
+import { endlessDepth, guardRim, windowFace } from './megastructureParts';
 import { axisFrame, preferredAxis } from './recipes';
 
 /** Roofs of lower blocks standing in the gulf at `rect`, far down, each with a lamp or a sign glowing on it. */
@@ -63,7 +63,7 @@ const skyBridge: Archetype = {
         const gulf = rectOf(ring, ring, size - ring, size - ring);
         context.floorHoles.push(gulf);
         context.placement.reserve(expandRect(gulf, 0.3));
-        const outline = cornersOf(gulf);
+        const outline = rectCorners(gulf);
         mesh.wall('blockConcrete', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
         const faces = rectFaces(gulf, 'in');
         for (const face of faces) windowFace(context, face, [-1.4, -40], random.range(0.18, 0.3), 0.6);
@@ -74,7 +74,7 @@ const skyBridge: Archetype = {
         const deck = frame.rect([ring - 0.4, size - ring + 0.4], [at - 1.1, at + 1.1]);
         const gap: Vec2 = [at - 1.1, at + 1.1];
         guardRim(context, gulf, 0, { [frame.startSide]: [gap], [frame.endSide]: [gap] });
-        addSlab(context, cornersOf(deck), 0.03, {
+        addSlab(context, rectCorners(deck), 0.03, {
             thickness: 0.9,
             material: 'blockPaving',
             sideMaterial: 'blockConcrete',

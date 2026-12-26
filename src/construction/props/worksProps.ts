@@ -6,8 +6,6 @@ import type { MeshBatcher } from '../MeshBatcher';
 import type { Tempo } from './machineProps';
 import { addArc } from './yardProps';
 
-const turnRound = Math.PI * 2;
-
 /** A dial facing +z, its needle trembling round a number it should not be at. */
 const drawDial = (mesh: MeshBatcher, [x, y, z]: Vec3, radius: number, tempo: Tempo): void => {
     mesh.tube('sootyIron', [x, y, z], [x, y, z + 0.03], radius * 1.12, 14, true);

@@ -44,7 +44,7 @@ import { sides } from '../../types/world';
 import { wingRandom } from '../moods';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, waysToBridge } from './cave';
+import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace, longestTrail, waysToBridge } from './cave';
 import {
     type AxisFrame,
     askew,
@@ -290,13 +290,6 @@ const sunPath = (space: { cells: number; filled: Uint8Array }, point: Vec2): { l
     return { lowest: highestRim, lip: highestRim };
 };
 
-/** The trail with the most points, if any trail was laid. */
-const longest = (trails: readonly Trail[]): Trail | undefined =>
-    trails.reduce<Trail | undefined>(
-        (best, trail) => (!best || trail.points.length > best.points.length ? trail : best),
-        undefined,
-    );
-
 /** How far `point` stands from the nearest point of any trail other than `own`, and from `hub`. */
 const farFromOthers = (point: Vec2, own: Trail, trails: readonly Trail[], hub: Vec2): number =>
     Math.min(
@@ -326,7 +319,7 @@ const driftSand = (context: ChunkContext, trails: readonly Trail[], reach: numbe
 /** A bleached branch leant against a wall of the slot, its foot in the sand. */
 const leanBranch = (context: ChunkContext, trails: readonly Trail[], reach: number): void => {
     const { random } = context;
-    const trail = longest(trails);
+    const trail = longestTrail(trails);
     if (!trail || trail.points.length < 12) return;
 
     const index = random.integer(5, trail.points.length - 6);
@@ -345,7 +338,7 @@ const leanBranch = (context: ChunkContext, trails: readonly Trail[], reach: numb
 const wedgeChockstone = (context: ChunkContext, trails: readonly Trail[], hub: Vec2, reach: number): void => {
     const { random, size } = context;
     for (let attempt = 0; attempt < 6; attempt++) {
-        const trail = longest(trails);
+        const trail = longestTrail(trails);
         if (!trail || trail.points.length < 24) return;
 
         const point = trail.points[random.integer(8, trail.points.length - 9)];
@@ -553,7 +546,7 @@ const arch: Archetype = {
             minimum: height + rise + 4,
             gaps: gapsAlong(context, trails),
         });
-        const trail = longest(trails);
+        const trail = longestTrail(trails);
         const middle = trail && Math.floor(trail.points.length / 2);
         if (
             trail &&
@@ -715,7 +708,7 @@ const pictographWall: Archetype = {
                 [random.range(1.1, 2.1), random.range(0.7, 1.3)],
             );
         }
-        const trail = longest(trails);
+        const trail = longestTrail(trails);
         if (trail && trail.points.length > 14 && random.chance(0.7)) {
             const point = trail.points[random.integer(6, trail.points.length - 7)];
             const [ux, uz] = unitBetween(trail.points[0], trail.points[trail.points.length - 1]);

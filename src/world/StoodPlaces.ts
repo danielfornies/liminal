@@ -1,16 +1,13 @@
 import { statueConfig } from '../design/dreamerStatue';
 import { distanceBetween } from '../shared/geometry';
-import type { Vec2, Vec3 } from '../types/geometry';
-import type { StoodPlace } from '../types/statue';
+import type { Vec2 } from '../types/geometry';
+import { type StoodPlace } from '../types/statue';
 import { turnBetween } from './Bearing';
-
-/** How the dreamer stays where they are, or sits over `hips`, this frame. */
-export type Staying = { feet: Vec3; yaw: number; hips?: Vec2 };
 
 /** A stay that may still go on: which way they have faced since they last turned, and which way they did longest. */
 type Stay = { place: StoodPlace; seconds: number; facing: { yaw: number; seconds: number }; longest: number };
 
-const floorOf = ({ feet: [x, , z], hips }: StoodPlace | Staying): Vec2 => hips ?? [x, z];
+const floorOf = ({ feet: [x, , z], hips }: StoodPlace): Vec2 => hips ?? [x, z];
 
 /** Keeps in mind the last few places the dreamer lingered in, for the statue to stand there (`statueConfig.stood`). */
 export class StoodPlaces {
@@ -23,7 +20,7 @@ export class StoodPlaces {
     }
 
     /** Follows them for a frame: `staying` while they stand still or sit. */
-    update(deltaSeconds: number, staying: Staying | undefined): void {
+    update(deltaSeconds: number, staying: StoodPlace | undefined): void {
         const { still, least, kept, sameWay } = statueConfig.stood;
         if (!staying) {
             this.stay = undefined;

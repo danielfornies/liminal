@@ -76,6 +76,18 @@ type JourneyShape = {
     fairHalls?: boolean;
     /** Whether factories stand in the burning yards, and yards open up in the works (`precincts.ts`). */
     factories?: true;
+    /** Whether the streets, the rain, the megastructure, the churches, canyons and snow have places standing in them (`precincts.ts`). */
+    mixedDistricts?: true;
+    /** Whether the great buildings have courts open to the sky in the middle of them (`precincts.ts`). */
+    courts?: true;
+    /** Whether great buildings stand by themselves out in the snow and the desert (`precincts.ts`). */
+    outposts?: true;
+    /** Whether flats stand among the streets and houses between the back gardens, and what else came with them (`precincts.ts`). */
+    homes?: true;
+    /** Whether the plainest indoor places, car parks, clubs, stores and sewers, come out under the sky here and there (`precincts.ts`). */
+    yards?: true;
+    /** Whether houses stand in the corn (`precincts.ts`), and some great buildings have courts of more than one kind (`courts.ts`). */
+    farmhouses?: true;
     /** Whether unrelated indoor places meet through a relative of both, where they have one (`bandOdds` in `transitions.ts`). */
     kindredBands?: true;
     /**
@@ -348,6 +360,129 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the fifteenth, buildings standing behind the streets, courts in the megastructure, churches in the graveyards. */
+    16: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the sixteenth, courts open to the sky in the middle of the schools, hotels, palaces, galleries, offices and churches. */
+    17: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the seventeenth, a hotel snowed in out in the winter, and halls of stone standing in the desert. */
+    18: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the eighteenth, with flats, empty houses, two more courts, and great buildings in the woods and the farmland. */
+    19: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the nineteenth, with car parks, clubs, arcades, furniture stores and sewers open to the sky here and there. */
+    20: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        yards: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
+    /** As the twentieth, with empty farmhouses in the corn, and a second kind of court in some of the great buildings. */
+    21: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -391,6 +526,42 @@ export const laysFactories = (edition: JourneyEdition): boolean => {
     return shape.factories === true;
 };
 
+/** Whether worlds planned by `edition` have buildings behind their streets, and the other places that stand in one another. */
+export const laysMixedDistricts = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.mixedDistricts === true;
+};
+
+/** Whether the buildings of worlds planned by `edition` have courts open to the sky in the middle of them. */
+export const laysCourts = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.courts === true;
+};
+
+/** Whether great buildings stand by themselves out in the snow and the desert of worlds planned by `edition`. */
+export const laysOutposts = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.outposts === true;
+};
+
+/** Whether worlds planned by `edition` have flats in their streets, houses between their back gardens, and what else came with them. */
+export const laysHomes = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.homes === true;
+};
+
+/** Whether the car parks, clubs, stores and sewers of worlds planned by `edition` come out under the sky here and there. */
+export const laysYards = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.yards === true;
+};
+
+/** Whether houses stand in the corn of worlds planned by `edition`, and some of their great buildings have courts of more than one kind. */
+export const laysFarmhouses = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.farmhouses === true;
+};
+
 /** The sea beside worlds planned by `edition`, by how its bed goes down; the latest where they have none. */
 export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -398,7 +569,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 15;
+export const latestJourney: JourneyEdition = 21;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { plus } from '../../shared/vectors';
 import type { BeastStone } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
 import { type BeastDraw, drawPiece } from './beastPieces';
@@ -15,7 +16,6 @@ import {
     wolfHead,
 } from './cubistBeasts';
 import type { Stone } from './dreamer/stone';
-import { plus } from './figures';
 
 /**
  * The cut wolf that comes after the player: the same stones as those that stand in the forest and the snow

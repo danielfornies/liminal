@@ -288,6 +288,12 @@ export const sampleConfig = {
                 calls: { dog: 2, siren: 1, horn: 1, rats: 1 },
                 callsPerMinute: 1,
             },
+            flats: {
+                beds: { traffic: 0.35 },
+                calls: { lift: 2, dog: 1, slam: 1, ringing: 1, siren: 0.6 },
+                callsPerMinute: 0.8,
+            },
+            houses: { beds: {}, calls: { dog: 1.4, ringing: 1, car: 0.8, slam: 0.6 }, callsPerMinute: 0.35 },
             arcade: { beds: { amusements: 0.8, traffic: 0.2 }, calls: { siren: 1 }, callsPerMinute: 0.3 },
             club: { beds: { traffic: 0.2 }, calls: { laughter: 5, slam: 1, siren: 0.5 }, callsPerMinute: 1.4 },
             school: { beds: {}, calls: { bell: 2, laughter: 1, slam: 1, ringing: 0.5 }, callsPerMinute: 0.5 },
@@ -314,6 +320,8 @@ export const sampleConfig = {
                 calls: { crow: 2, dog: 1, train: 1.5, bell: 0.5 },
                 callsPerMinute: 1,
             },
+            // The building goes on round it, behind its windows.
+            courtyard: { beds: { birds: 0.3 }, calls: { slam: 1, bell: 0.6, crow: 0.6 }, callsPerMinute: 0.5 },
             backyards: {
                 beds: { birds: 0.8, insects: 0.2 },
                 calls: { dog: 2, bell: 0.5, train: 1, crow: 0.6 },

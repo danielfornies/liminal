@@ -109,3 +109,11 @@ export const mergeRuns = (solidAt: (i: number, j: number) => boolean, count: num
     }
     return rects;
 };
+
+/** The corners of a rect, in order round it. */
+export const rectCorners = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+];

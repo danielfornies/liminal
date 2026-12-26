@@ -23,8 +23,8 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
 - **Where a new helper belongs.** If several places use it, it goes in `src/shared/`. If several rooms use
   it, it goes in `archetypes/recipes.ts` or a `construction/elements/` file. If one file uses it, it stays
   local and unexported.
-- **Delete what you replaced** in the same change, with the imports that reached it. `noUnusedImports` is an
-  error, and `pnpm lint:fix` does not remove the import for you.
+- **Delete what you replaced** in the same change, with the imports that reached it. An unused import or
+  local is an error, and `pnpm lint:fix` does not remove it for you.
 
 ## 2. Types: make illegal states unrepresentable
 

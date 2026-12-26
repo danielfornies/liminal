@@ -1,6 +1,7 @@
 import { beasts, stalkConfig } from '../design/huntingBeasts';
 import { worldConfig } from '../design/worldConfig';
 import { lerp } from '../shared/math';
+import { anyWithin } from '../shared/random';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates, Side } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
@@ -64,7 +65,6 @@ const patience = 20;
 /** Far off, in `room` and `gone` metres on towards the next, or away until it sets out. */
 type Whereabouts = { kind: 'away'; seconds: number } | { kind: 'coming'; room: ChunkCoordinates; gone: number };
 
-const between = ([low, high]: Vec2): number => lerp(low, high, Math.random());
 const middleOf = ({ x, z }: ChunkCoordinates): Vec2 => [(x + 0.5) * chunkSize, (z + 0.5) * chunkSize];
 
 /**
@@ -91,7 +91,7 @@ export class Stalker {
         private readonly hooks: StalkerHooks,
         private readonly isTrial = false,
     ) {
-        this.where = { kind: 'away', seconds: between(isTrial ? trial.setsOut : setsOut) };
+        this.where = { kind: 'away', seconds: anyWithin(isTrial ? trial.setsOut : setsOut) };
     }
 
     /** How many metres of way off it is while it comes, unseen. */
@@ -137,7 +137,7 @@ export class Stalker {
     private rest(range: Vec2): void {
         this.search = undefined;
         if (this.where.kind === 'coming' || this.where.seconds > range[1])
-            this.where = { kind: 'away', seconds: between(this.isTrial ? trial.setsOut : range) };
+            this.where = { kind: 'away', seconds: anyWithin(this.isTrial ? trial.setsOut : range) };
     }
 
     /** Sets out from a room some way off, not on the player's way on if there is another. */
@@ -155,7 +155,7 @@ export class Stalker {
             return;
         }
         this.where = { kind: 'coming', room: chosen.chunk, gone: 0 };
-        this.untilScream = between([1, 4]);
+        this.untilScream = anyWithin([1, 4]);
         this.untilTread = 0;
         this.strayedFor = 0;
     }
@@ -217,7 +217,7 @@ export class Stalker {
         this.untilScream -= deltaSeconds;
         if (this.untilScream > 0 || distance < screams.beyond) return;
 
-        this.untilScream = between(screams.every);
+        this.untilScream = anyWithin(screams.every);
         this.hooks.scream(at, distance);
     }
 

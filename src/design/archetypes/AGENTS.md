@@ -43,7 +43,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
-| `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
+| `streetPlace` | Where on a street grid it belongs: `way`, `crossing`, `square` or `lot` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
@@ -280,6 +280,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - on a crossing: crossroads and a roundabout, their pavement corners rounded to a 3 to 4 m kerb radius;
   - in a square: a square ruled into flags round a statue, a fountain, a column or a kiosk, with trees, benches and
     a café's tables under parasols; a market whose stalls are all one stall; and a pocket park.
+  - in an empty lot behind the street (`streetLots.ts`), one thing to a lot (`lotOf`), under one lamp to a room: a car park with
+    one car in it, its hazard lights going; a ball court in a cage; and the gap where a house was pulled down, its rooms
+    still on the side of the next one and the fire lit in the bottom one, a chair before it.
   - Nothing is left lying about. A stretch has **one thing along its kerbs** (`streetThingOf`), the same in every
     street of it: trees, benches, hollow telephone boxes, bicycles, scooters, hydrants, or only its lamps. A pavement
     reserves its whole floor, so `kerbRow` and `cornerThings` go down before it is laid.
@@ -300,11 +303,16 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     court to a gallery of shops;
   - **plazas** (`megablockPlaza.ts`) of two chunks by two, under one tower that hangs from 21 m to 62 m on four
     pylons, with a well up its middle. Walkways round the pylons join over the borders, and a hologram stands on
-    the steps in the middle. Each chunk builds a quarter (`plazaAt`);
+    the steps in the middle. Each chunk builds a quarter (`plazaAt`), and all four are of one kind (`blockOdds`). Two
+    kinds have no tower (`megablockSquares.ts`): a square sunk in steps to a black floor, every fifth step edged with
+    light, whose hollow runs on from quarter to quarter (`context.hollowThrough`), and bare wet paving under one great
+    ring of light;
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts, with
     food stalls, steam and puddles; a small square round a drained fountain; an underpass beneath a block;
   - roofs planted in ranks with one thing to a stretch of them: antenna masts higher towards the middle, ventilators or
     cooling units (`roofCrops` in `megablock.ts`);
+  - the court inside a block (`megablockCourt.ts`), come into under its flats: front doors and galleries on all four sides
+    in the megastructure's own homes (`dwellingKit.ts`), washing hung across, a square of rain overhead and not one sign;
   - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
     windows go down storey after storey into the rain, neon running down its walls.
   - Nothing lies about its streets: air conditioners go up the blocks in stacks, one to a storey (`services`), and
@@ -336,6 +344,47 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Each back alley room is about one thing, repeated and never strewn (`rankAlong`): a stretch of lanes has bins, skips,
     bicycles or doors all down one wall (`alleyIdeaOf`, one draw to a wing by `wingRandom`), the courtyard nine
     tables laid for two, the garages one car at every door but one, the bike shed ten places of one bicycle.
+- **The flats** (`flats.ts`, `flatShops.ts`, `flatKit.ts`, props in `tenementProps.ts`, family `city`): the old tenement block behind
+  the night streets, so a walk goes off a street into a building and out on the next one. Tile to the shoulder, damp
+  distemper, few lamps, the rain and the city heard through the wall. It stands only in blocks within
+  the streets, the alleys, the neon rain and the waste ground (`precincts.ts`), since it only makes sense with them round it.
+  - **No room of it is a hall with something in the middle.** The house is one mass, and `hollowHouse` in `flatKit.ts` hollows
+    out of it only what a room needs, with passages a body and a half wide in from each way in, all under one low ceiling. What a
+    room is about is built along its walls, wherever nothing opens through them (`buildAlong`).
+  - The entrance turns a corner to a passage with letter boxes from floor to ceiling down one side of it.
+  - The corner shop has shelves to the ceiling, its counter in the window under a shutter stopped half way, and behind a curtain of
+    strips the armchair and the radio of whoever keeps it. Its window looks on a covered way on the street's side.
+  - The launderette is long and narrow, with machines built into both its walls. One tube in three works, so the one drum still
+    turning lights the bench.
+  - The cellar is a maze of lanes between cages of wire (`cellarPlan`), seen through from end to end, with a lamp and a chair in
+    one cage at a turn.
+  - The back stair goes down round the lift in a hall hardly wider than its well. The house stands over the way out at its foot, so it is
+    built with `overWayBelow`, which keeps its walls from stopping anyone down there.
+  - The landing is a dim passage of front doors, one of them ajar on a lit hall.
+  - The light court is the one place the sky gets in: a well five storeys deep, cobbled, with other people's
+    lit windows and their washing above it (`riseHouse`).
+  - The flat is walked through from its front door to its back one (`homePlan`): a home of five to ten rooms, the smallest that
+    takes a bath the bathroom, the largest to sit in (`roomsOfHome`). The television and the kitchen lamp are on.
+  - Its stairs stand as open flights with iron bars round the lift, so the zone carves and coils nothing in `levels.ts`, and its sun
+    is 0, which keeps skylights out of the stair halls.
+- **The empty houses** (`emptyHouses.ts`, `emptyHouseKit.ts`, family `land`): rows of houses between the back gardens, left for
+  years, with faded paper and the day coming in through grimed windows at the garden ends. They take the plans of the flats
+  (`flatKit.ts`), and few things stand in them.
+  - **The same house three times** (`sameHouse`): three houses of a terrace with holes knocked through their party walls, and in each the
+    same chair at the same television. One might have been left yesterday, one is under dust sheets, and the garden has the third.
+    They run in that order or backwards.
+  - **Open to the sky** (`openToSky`): no roof and no upper floor, only the two papers of the two storeys on the walls, grass for a
+    carpet, a tree in the front room, and a corner of upstairs with a bed on it at the top of its stair.
+  - **Front rooms** (`frontRooms`): front room after front room in a line, each the same armchair turned to the same television under the paper
+    of another decade. In one of them the chair has turned round.
+  - **All their kitchens** (`longKitchen`): a row of the same stone sink, each under its own window, and all the tables pushed end to end and laid.
+  - **The house with its floors out** (`guttedHouse.ts`): the connector. Every floor has been taken out, and the walls still have its
+    rooms on them, four to a floor in papers of their own, with sawn joists where the boards were, a door shut on each landing that
+    is gone, and one chimney with a fireplace for every floor. One of the fires, out of reach, is lit. In a low house the
+    lamp hangs from the top.
+  - The way down goes to a brick cellar, never more than three storeys, since any deeper its last flight has no headroom.
+  - A garden window (`addGardenWindow`) goes only in a wall that gives on a garden (`gardenSides`). A front room that can take none
+    has a weak bulb, or it would be black.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
   drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
   from desert granaries and cisterns.
@@ -380,6 +429,14 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     a red sign.
   - The stair lattice (`megastructureLattice.ts`) is all stairs to nowhere: flights that end on landings in the air, and
     over them others crossing from wall to wall with lit rails, every third with its steps on the underside.
+  - People live in it, in a quarter of its own (`megastructureStreets.ts`, `megastructureHomes.ts`): a cobbled street
+    under a roof forty metres up, with a way through under the flats to whatever is behind them; a square with one tree and one street
+    lamp; a car deck open to a drop, every car sheeted but the one with its headlamps on; a tower of flats with its front wall gone, one
+    of which can be walked into; and homes bolted up and down a pillar. Its climb is a **street of steps** with a
+    front door every few of them (`steppedStreet`), and its other descent a **well of front doors** (`frontDoorWell`).
+  - `dwellingKit.ts` holds what its homes share: fronts, windows, galleries (`addGalleries`), and a home that can be walked into
+    (`addOpenHome`). Every home of a wing wears one render and one colour of door (`homePaintOf`). One or two lamps are lit
+    in each room, and nothing lies about. The small warm light only tells against the dark, so a new room there keeps the rest unlit.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid, the light well, the colonnade, the stair lattice and the slab stair often cut
     their roofs open (`openOntoStructure`), and the chasm and the catwalk grid often fall away with no bottom
@@ -825,6 +882,32 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
     and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
+- **Courtyards** (`courts.ts`, zone `courtyard`, of no family: they stand only in the middle of buildings, `design/precincts.ts`).
+  Four chunks make one court, each building a quarter turned to the middle (`courtOf` in `courtKit.ts`), and the
+  building's own windows look down on it from all sides (`elements/courtFacades.ts`). **One thing to a court, and nothing
+  else in it**. `courtOf` on an archetype names the buildings it may stand in:
+  - a school's playground under one hopscotch that winds in from the walls to a ball in the middle;
+  - a hotel's four pools; a palace's parterre, each quarter the mirror of the next; a lawn between offices, a desk on it;
+  - a gallery's raked gravel between blank walls, for one huge work; a cathedral's cloister, a walk under arches round a
+    garth with one old tree;
+  - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to;
+  - in the concrete halls, a lake held up to the chest between walls, with the ways through it cut to the ground and a
+    rowing boat afloat at eye level (`courtLake.ts`);
+  - in the white-tiled dream, knee-deep water from wall to wall and one pool ladder going up out of it into the sky;
+  - in the car parks, the open deck (`courtYards.ts`): painted bays with nothing in them, the building's decks going up
+    all round with their lamps on, and the round ramp in one corner, overhead from its first turn;
+  - behind the clubs and arcades, every string of bulbs still lit, run down from the walls to one hoop over one white chair.
+  - in the furniture store, a lawn mown in stripes, one room set standing on it with its sign and lamp hung from the sky,
+    and the store's arrows going round it (`courtGrounds.ts`);
+  - in the sewers, a storm channel 3 m deep with walkable sides, a skin of water on its bed with the sky in it, and a flood
+    line on its walls, over the doors and over anyone's head. The walk and aprons round the top stay level, so every door is
+    met on the flat (`courtGrounds.ts`).
+  - on the school's playing field, the exam (`courtDrifts.ts`): file on file of the same desk and paper on the mown grass,
+    lines unbroken across the four rooms, a walk left all round them, and one chair gone over. Laid from edition 21;
+  - in the offices too, every sheet of paper come down and drifted to the sills, a mound walked on as it is seen, parted
+    before each door and stair, and one lit window open over it (`courtFacades.ts`). Laid from edition 21.
+  Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
+
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
   - a beach with what the tide left on it; the shallows, rocks standing out of the water;
@@ -929,6 +1012,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a basin terrace, a loom room, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalist.ts`, `brutalistHalls.ts`, `brutalistCivic.ts`, `brutalistMasses.ts` | a foyer in split levels, a lecture theatre, a council chamber, a waffle hall, an undercroft, a city hall's brick concourse, a light court, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a cooling tower, a conveyor hall under portal gantries, a slab gallery between two ranks of raking piers, a cable forest whose cables run down to anchor blocks, a room in the wall (what stands at eye level is in `construction/elements/megaPieces.ts`) |
+| Megastructure, lived in | `megastructureStreets.ts`, `megastructureHomes.ts`, with `dwellingKit.ts` for what the homes share | a street under a roof, a square under a slab, a car deck over a drop, a street of steps, a flat with a wall gone, a well of front doors, homes on a pillar |
 | Spa, sauna, service | `spaPlaces.ts`, `spaBaths.ts`, `spaFalls.ts`, `saunaPlaces.ts`, `servicePlaces.ts`, `serviceHalls.ts` | a hammam, a ring of water falling from an eye in the ceiling round a dry stone (`waterCurtain`, `addFallRing`), a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, an onsen whose wash row comes before the water (`addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); six baths of one form each (`spaBaths.ts`): three waters in a line of rooms, a crossing of marble columns with a tall pool in each corner, cold cells lit through their water, one deep round well under a shaft, sixteen small pools like a board with one drained, and ranks of loungers turned to a wall of light; treatment rooms with the same couch in each; five great rooms of the saunas, each made of one thing (`saunaPlaces.ts`, below); an air handling plant of plinthed units with ducts across the ceiling (`servicePlaces.ts`); the service corridor carries crash rails, jamb guards, lintel plates and notices (`fitServiceCorridor` in `service.ts`), and the plant floor under the plant basement holds tanks, boilers, pumps or air handlers |
 | Night pools, Tiled Dream | `nightPools.ts`, `nightPlaces.ts`, `poolrooms.ts`, `dreamPlaces.ts` | a leisure lagoon, vaulted baths with cubicles in the aisles, a pier hall, a moon cistern, lap lanes ruled like a training pool; a racing hall, a Victorian cubicle bath, a slide hall, pool corridors, terraced basins, a dive hall (`addRaceFittings`, `addPaceClockOn`, `addCubicleRow`, `municipalSides` in `bathRecipes.ts`) |
 
@@ -1388,7 +1472,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
       a storey above. Where two doorways are raised, or one is further up, each falls back on the hall or the terraces;
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
-    - the megastructure's **stair canyon** and the spa's **balcony baths**;
+    - the megastructure's **stair canyon** and **street of steps** (`megastructureStreets.ts`, `layOnlyFlight`), and the spa's
+      **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
     - the **stair into the sky** above the clouds, and the **foot of the sky**, which alone climbs further than
@@ -1409,7 +1494,8 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
-    light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it;
+    light let into its underside, and the megastructure **void crossing**, the one shaft with bridges over it, and **well of
+    front doors** (`megastructureHomes.ts`), a home at every turn of its stair (`wellStairTurns`);
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **drop shaft**;
   - the caves' **sinkhole** and **great pillar** (`cavePillar.ts`), a pillar of flowstone left standing in the hole, the way

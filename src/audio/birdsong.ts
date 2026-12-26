@@ -1,30 +1,29 @@
+import { anyBetween } from '../shared/random';
 import { filter, gain } from './soundBeds';
 import type { Output, Placement } from './soundEvents';
 
 /** One whistled note: a sine gliding from `from` to `to` hertz, `seconds` long, `start` seconds from now. */
 type Note = { start: number; seconds: number; from: number; to: number; level: number };
 
-const between = (low: number, high: number): number => low + Math.random() * (high - low);
-
 /** A sparrow's chirps: short bright notes falling in pitch, a few times over. */
 const chirps = (): Note[] => {
-    const pitch = between(3600, 5200);
+    const pitch = anyBetween(3600, 5200);
     let start = 0;
     return Array.from({ length: 3 + Math.floor(Math.random() * 5) }, (_, index) => {
-        if (index > 0) start += between(0.11, 0.17);
+        if (index > 0) start += anyBetween(0.11, 0.17);
         return {
             start,
-            seconds: between(0.04, 0.08),
-            from: pitch * between(1.05, 1.2),
-            to: pitch * between(0.6, 0.75),
-            level: between(0.6, 1),
+            seconds: anyBetween(0.04, 0.08),
+            from: pitch * anyBetween(1.05, 1.2),
+            to: pitch * anyBetween(0.6, 0.75),
+            level: anyBetween(0.6, 1),
         };
     });
 };
 
 /** A wren's or a finch's trill: one note repeated fast, rising or falling as it runs out. */
 const trill = (): Note[] => {
-    const [pitch, drift] = [between(3200, 4800), between(-0.3, 0.25)];
+    const [pitch, drift] = [anyBetween(3200, 4800), anyBetween(-0.3, 0.25)];
     const count = 10 + Math.floor(Math.random() * 14);
     return Array.from({ length: count }, (_, index) => {
         const at = pitch * (1 + (drift * index) / count);
@@ -42,16 +41,22 @@ const trill = (): Note[] => {
 const fluting = (): Note[] => {
     let start = 0;
     return Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => {
-        const seconds = between(0.12, 0.32);
-        const note = { start, seconds, from: between(1700, 2900), to: between(1600, 3200), level: between(0.5, 1) };
-        start += seconds + between(0.03, 0.12);
+        const seconds = anyBetween(0.12, 0.32);
+        const note = {
+            start,
+            seconds,
+            from: anyBetween(1700, 2900),
+            to: anyBetween(1600, 3200),
+            level: anyBetween(0.5, 1),
+        };
+        start += seconds + anyBetween(0.03, 0.12);
         return note;
     });
 };
 
 /** A tit calling: a high and a low note, over and over. */
 const twoNote = (): Note[] => {
-    const [high, low] = [between(4800, 6200), between(3000, 3800)];
+    const [high, low] = [anyBetween(4800, 6200), anyBetween(3000, 3800)];
     return Array.from({ length: 4 + 2 * Math.floor(Math.random() * 3) }, (_, index) => ({
         start: Math.floor(index / 2) * 0.32 + (index % 2) * 0.13,
         seconds: 0.09,
@@ -70,7 +75,7 @@ export const birdSongs = [chirps, trill, fluting, twoNote];
  */
 export const birdsong = (context: AudioContext, output: Output, at: Placement): void => {
     const now = context.currentTime;
-    const distance = between(0.35, 1);
+    const distance = anyBetween(0.35, 1);
     const glass = filter(context, 'lowpass', 5200);
     const out = gain(context, 0.035 * distance * at.level);
     glass.connect(out);
@@ -87,5 +92,5 @@ export const birdsong = (context: AudioContext, output: Output, at: Placement): 
         oscillator.start(start);
         oscillator.stop(end + 0.02);
     }
-    output(out, 0.25, Math.max(-1, Math.min(1, at.pan + between(-0.2, 0.2))));
+    output(out, 0.25, Math.max(-1, Math.min(1, at.pan + anyBetween(-0.2, 0.2))));
 };

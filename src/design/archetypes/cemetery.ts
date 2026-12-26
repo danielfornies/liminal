@@ -12,7 +12,7 @@ import {
     addObelisk,
     addSpadeAndSpoil,
 } from '../../construction/props/graveProps';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import { abbeyArchetypes } from './abbey';
@@ -90,12 +90,7 @@ const graveRows: Archetype = {
 
 /** Iron railings round `rect`, spear-tipped, with a gate a metre wide in the side that faces `gate`. */
 const fenceRound = (context: ChunkContext, rect: Rect, gate: 0 | 1 | 2 | 3): void => {
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     // Sides in the order of the turns that face them: south, east, north, west.
     const sides: [Vec2, Vec2][] = [
         [corners[3], corners[2]],

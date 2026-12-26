@@ -125,3 +125,9 @@ export const valueNoise = (x: number, z: number, seed: number): number => {
 };
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32) >>> 0;
+
+/** Any number from `low` to `high`, never the same twice: only for passing moments, which leave nothing behind. */
+export const anyBetween = (low: number, high: number): number => low + Math.random() * (high - low);
+
+/** {@link anyBetween} the ends of a range. */
+export const anyWithin = ([low, high]: readonly [number, number]): number => anyBetween(low, high);

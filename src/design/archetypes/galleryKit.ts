@@ -153,14 +153,6 @@ export const hangInLine = (
     return hung;
 };
 
-/** A cornice of `material` along the whole edge wall at `side`, its top at `height`, over its openings too. */
-export const addCornice = (context: ChunkContext, side: Side, height: number, material: MaterialKey): void => {
-    const { mesh, size } = context;
-    const edge = (along: number, up: number, depth: number) => wallFacePoint(side, along, up, depth);
-    mesh.box(material, edge(0.1, height - 0.3, 0), edge(size - 0.1, height - 0.12, 0.2), [side]);
-    mesh.box(material, edge(0.1, height - 0.12, 0), edge(size - 0.1, height, 0.3), [side]);
-};
-
 /**
  * A painting on a round wall: its middle at `angle` round `centre`, with the wall's face `radius` out, facing in.
  * The canvas hangs flat, so a wall much tighter than its width allows would show daylight behind its ends.

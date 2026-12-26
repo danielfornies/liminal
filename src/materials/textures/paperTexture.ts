@@ -14,8 +14,6 @@ import {
 import { inCells, paintedCanvas, sheetTexture } from './sheetKit';
 import type { TextureSet } from './TexelCanvas';
 
-type Paper = (context: Canvas2D, random: SeededRandom, width: number, height: number) => void;
-
 const fill = (context: Canvas2D, width: number, height: number, color: string | CanvasGradient): void => {
     context.fillStyle = color;
     context.fillRect(0, 0, width, height);
@@ -96,7 +94,7 @@ const wavesOver = (context: Canvas2D, width: number, height: number, top: number
 };
 
 /** Posters stuck up in the street, at the fair, in the club and the arcade. */
-const townPosters: readonly Paper[] = [
+const townPosters: readonly Painter[] = [
     // A gig: rings bursting from a loudspeaker.
     (context, random, width, height) => {
         fill(context, width, height, '#e2552a');
@@ -303,7 +301,7 @@ const townPosters: readonly Paper[] = [
 ];
 
 /** Posters and prints put up indoors: travel, exhibitions, charts for a classroom, notices of safety. */
-const housePosters: readonly Paper[] = [
+const housePosters: readonly Painter[] = [
     // Mountains over a lake, as a railway sold them.
     (context, random, width, height) => {
         fill(
@@ -505,7 +503,7 @@ const lined = (context: Canvas2D, width: number, height: number, color = '#f1eee
 };
 
 /** The small papers a corkboard gathers, on cells 128 across. */
-const papers: readonly Paper[] = [
+const papers: readonly Painter[] = [
     (context, random, width, height) => {
         fill(context, width, height, '#f1eee4');
         title(context, random, [12, 10], [60, 13], '#26303c', 7);
@@ -710,7 +708,7 @@ const posterSheets = { town: townPosters, house: housePosters } as const;
 /** Eight posters over sixteen small papers, each printed on stock a little yellowed (see `wallSheets.ts`). */
 export const paperTexture = (seed: number, sheet: keyof typeof posterSheets): TextureSet => {
     const paint: Painter = (context, random) => {
-        const bound = (paper: Paper) => (canvas: Canvas2D, width: number, height: number) => {
+        const bound = (paper: Painter) => (canvas: Canvas2D, width: number, height: number) => {
             paper(canvas, random, width, height);
             vignette(canvas, width, height, 0.16);
         };

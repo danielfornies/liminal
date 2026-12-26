@@ -4,7 +4,7 @@ import { addTroffer, addTrofferPanel } from '../../construction/elements/lightin
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectCorners } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { oppositeSide, type Side, sides } from '../../types/world';
@@ -20,13 +20,6 @@ const well = { half: 3, back: 2.3, slab: 0.5, storey: 3.2, above: 3, pane: 1.5 }
 /** An office floor cut open by the well: where its carpet and its ceiling lie, on which sides it is framed, and whether it works late. */
 type OpenFloor = { floor: number; ceiling: number; framed: readonly Side[]; deskSide: Side; isDark: boolean };
 
-/** The corners of a rect from its north-west round, and the side of it that runs from each to the next. */
-const cornersOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
 const sideFrom = ['n', 'e', 's', 'w'] as const satisfies readonly Side[];
 
 /** The strip of floor behind the frames on `side` of the well. */
@@ -109,12 +102,12 @@ const openFloor = (context: ChunkContext, hole: Rect, storey: OpenFloor): void =
     for (const { rect, walls } of roomsRound(hole, framed)) {
         mesh.level(materials.floor, rect, floor);
         mesh.level(materials.ceiling, rect, ceiling, 'down');
-        const corners = cornersOf(rect);
+        const corners = rectCorners(rect);
         for (const [index, side] of sideFrom.entries())
             if (walls.includes(side))
                 mesh.wall(materials.wallUpper, [corners[index], corners[(index + 1) % 4]], [floor, ceiling], 1);
     }
-    const rim = cornersOf(hole);
+    const rim = rectCorners(hole);
     for (const [index, side] of sideFrom.entries()) {
         if (!framed.includes(side)) continue;
 
@@ -137,7 +130,7 @@ const openFloor = (context: ChunkContext, hole: Rect, storey: OpenFloor): void =
 
 /** The edges of the floors where the well cuts through them, from `bottom` to `top`. */
 const cutEdge = (context: ChunkContext, hole: Rect, cut: readonly Side[], heights: Vec2): void => {
-    const rim = cornersOf(hole);
+    const rim = rectCorners(hole);
     for (const [index, side] of sideFrom.entries())
         if (cut.includes(side)) context.mesh.wall('plaster', [rim[index], rim[(index + 1) % 4]], heights, 1);
 };
@@ -190,7 +183,7 @@ export const stairwellVoid: Archetype = {
             unwalled: true,
         });
         addWellStair(context, hole, { ...stair, from: 0, to: -depth, firstWall });
-        addPathGuard(context, cornersOf(hole), 0, {
+        addPathGuard(context, rectCorners(hole), 0, {
             ...railing,
             closed: true,
             gaps: [wellStairEntry(hole, firstWall, width)],

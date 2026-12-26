@@ -74,7 +74,7 @@ export class AtmosphereRig {
     private shadowStale = true;
 
     constructor(
-        private readonly scene: Scene,
+        scene: Scene,
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
         shadowMapSize: number,
@@ -221,6 +221,11 @@ export class AtmosphereRig {
         }
         this.shareShadow();
         this.fillWithSun(open, weather);
+    }
+
+    /** Whether the next view drawn draws the sun's shadows with it. */
+    get areShadowsDue(): boolean {
+        return this.sun.shadow.needsUpdate;
     }
 
     /** How the places in view keep the hours, or undefined where none of them lets the sky in. */

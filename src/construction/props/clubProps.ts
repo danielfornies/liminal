@@ -2,6 +2,7 @@ import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { rectOf } from '../../shared/rect';
+import { cross, minus, unit } from '../../shared/vectors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -50,17 +51,6 @@ const laserSpots = {
     laserCyan: 'laserCyanSpot',
 } as const satisfies Record<LaserMaterial, MaterialKey>;
 
-const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-];
-const normalised = (v: Vec3): Vec3 => {
-    const length = Math.hypot(...v) || 1;
-    return [v[0] / length, v[1] / length, v[2] / length];
-};
-
 /**
  * A beam of light through the haze: a slim prism, `radii` wide at its two ends, glowing in `slot` (a volume
  * material), fading to `fade` (0 to 1) of its strength at the far end.
@@ -75,9 +65,9 @@ export const addBeam = (
 ): void => {
     const sides = options.sides ?? 4;
     const fade = options.fade ?? 0.9;
-    const axis = normalised(subtract(to, from));
+    const axis = unit(minus(to, from));
     const helper: Vec3 = Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    const first = normalised(cross(axis, helper));
+    const first = unit(cross(axis, helper));
     const second = cross(axis, first);
     const around = (step: number): Vec3 => {
         const angle = (step / sides) * Math.PI * 2;

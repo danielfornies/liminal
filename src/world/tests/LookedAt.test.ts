@@ -39,9 +39,6 @@ const row = ({ walls = [] as Collider[], thing = [24, 8] as [number, number], ra
     return { discovered, find, lookedAt };
 };
 
-/** Which way a standing faces, as `[x, z]`. */
-const facing = (turn: number) => [Math.sin(turn), Math.cos(turn)].map((each) => Math.round(each * 100) / 100 + 0);
-
 describe('where the statue stands to look', () => {
     test('is a few steps off, facing the thing, its back three-quarters to the way in, the thing showing past it', () => {
         const { find } = row();

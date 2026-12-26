@@ -2,9 +2,7 @@ import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
-
-type Options = { seed: number; color: Rgb; size?: number };
+import { TexelCanvas, type TextureOptions } from './TexelCanvas';
 
 const gap: Rgb = [0.07, 0.05, 0.035];
 
@@ -56,7 +54,7 @@ const knuckleRelief = (x: number, y: number, id: number): Relief => {
  * Bones stacked as an ossuary stacks them: a course of skulls shoulder to shoulder, and between it and the next two courses of
  * long bones laid with their knuckled ends out. No two are of a size, a shade or quite upright, and some look away.
  */
-export const boneStackTexture = ({ seed, color, size = 512 }: Options) => {
+export const boneStackTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const [courses, skulls, knuckles] = [4, 8, 14];
     const skullShare = 0.56;
@@ -111,7 +109,7 @@ export const boneStackTexture = ({ seed, color, size = 512 }: Options) => {
  * A wall of burial niches cut into soft stone, in courses: most dark and shelved, some with the ends of
  * bones showing, some bricked up behind a slab of lime plaster scratched with a name or a cross.
  */
-export const loculiWallTexture = ({ seed, color, size = 512 }: Options) => {
+export const loculiWallTexture = ({ seed, color, size = 512 }: TextureOptions) => {
     const noise = new PeriodicNoise(seed);
     const columns = 4;
     const rows = 4;

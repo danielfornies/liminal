@@ -59,6 +59,8 @@ const furniture = {
         woods: ['plankOld'],
         chair: { stacking: 1, joinery: 1 },
     },
+    flats: homely,
+    houses: homely,
     arcade: institutional,
     club: institutional,
     school: { ...institutional, bench: { slats: 1, mesh: 0.5 } },
@@ -129,6 +131,7 @@ const furniture = {
     field: { ...rustic, bench: { log: 2, park: 1 } },
     downs: { ...rustic, bench: { log: 2, park: 1 } },
     cornfield: { ...rustic, bench: { log: 2, park: 1 } },
+    courtyard: { ...rustic, bench: { slab: 2, slats: 1 }, woods: ['teak'] },
     backyards: { ...rustic, bench: { log: 2, park: 1 } },
     desert: { ...rustic, bench: { slab: 2, log: 1 }, woods: ['bleachedWood'] },
     furnitureStore: {

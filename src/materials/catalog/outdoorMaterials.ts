@@ -205,6 +205,15 @@ export const outdoorMaterials = {
     /** The chalk of the paths over the downs, trodden bare, and the gravel their brooks run over. */
     downsPath: { kind: 'standard', ...textures.downsPath },
     brookBed: { kind: 'standard', ...textures.brookBed },
+    /** A lawn mown as no lawn ever is, in stripes: the pale ones and the deep. */
+    showLawn: { kind: 'standard', textures: textures.downsTurf, repeatMeters: downsMeters, footstep: 'grass' },
+    showLawnDeep: {
+        kind: 'standard',
+        textures: textures.downsTurf,
+        repeatMeters: downsMeters,
+        color: '#a9bd9c',
+        footstep: 'grass',
+    },
     /** The long grass of the downs, in waves before the wind. */
     windGrass: {
         kind: 'standard',

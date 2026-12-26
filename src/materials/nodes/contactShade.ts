@@ -25,8 +25,12 @@ export const contactShadowsAt = (shared: SharedUniforms, position: Node<'vec3'>)
         return shadows;
     })();
 
-/** How much of the point light with tile `index` gets past what stands near a point with `shadows` on it. */
-export const contactLightThrough = (shared: SharedUniforms, index: number, shadows: Node<'vec3'>): Node<'float'> => {
+/** How much of the light of lamp `index` gets past what stands near a point with `shadows` on it. */
+export const contactLightThrough = (
+    shared: SharedUniforms,
+    index: Node<'int'>,
+    shadows: Node<'vec3'>,
+): Node<'float'> => {
     const channel = shared.u_contactChannels.element(index);
     const shadow = select(channel.lessThan(0.5), shadows.x, select(channel.lessThan(1.5), shadows.y, shadows.z));
     return select(channel.lessThan(0), 1, shadow.oneMinus());

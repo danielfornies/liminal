@@ -2,11 +2,11 @@ import { Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
+import { lerp3, plus, times } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
 import { bar } from './dreamer/frames';
 import { meshStones, type Part, type Plane, type Stone, slipped, stoneOf } from './dreamer/stone';
-import { lerp3, plus, times } from './figures';
 
 /**
  * Beasts cut from the same hard stones as the statue of the dreamer (`dreamer/stone.ts`): wolves all blades and

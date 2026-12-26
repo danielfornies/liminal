@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { outsideOf } from '../../shared/geometry';
 import { expandRect, rectOf, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
@@ -87,19 +88,6 @@ export const wallFrame = (side: Side) => {
     };
 };
 
-/** The pieces of `[from, to]` outside every gap. */
-const outside = ([from, to]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
-    const pieces: Vec2[] = [];
-    let cursor = from;
-    for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) {
-        if (b <= cursor || a >= to) continue;
-        if (a > cursor) pieces.push([cursor, a]);
-        cursor = Math.max(cursor, b);
-    }
-    if (cursor < to) pieces.push([cursor, to]);
-    return pieces.filter(([a, b]) => b - a > 0.05);
-};
-
 export type BalconyOptions = {
     /** Stretches of its front edge left unguarded, where stairs arrive or leave, as ranges along the wall. */
     gaps?: readonly Vec2[];
@@ -140,7 +128,7 @@ export const addBalcony = (
     context.mesh.level(style.floor, rect, height);
     context.addFloorRegion(rect, height);
     context.addBoxCollider(rect, { bottom: height - thickness, top: height - 0.02 });
-    for (const [a, b] of outside(options.front ?? along, options.gaps ?? []))
+    for (const [a, b] of outsideOf(options.front ?? along, options.gaps ?? []))
         addEdgeGuard(context, frame.point(a, style.depth), frame.point(b, style.depth), height, style.guard);
     const [openLow, openHigh] = options.openEnds ?? [false, false];
     if (!openLow)
@@ -1090,7 +1078,7 @@ export const addTerraces = (context: ChunkContext, style: TerraceStyle): void =>
         context.placement.reserve(rect);
         guardPastFloor(context, way.terrace, style);
         const gap = way.build();
-        for (const [a, b] of outside(along, [gap]))
+        for (const [a, b] of outsideOf(along, [gap]))
             addEdgeGuard(
                 context,
                 frame.point(a, style.depth - 0.06),

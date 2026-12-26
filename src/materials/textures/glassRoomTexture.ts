@@ -1,11 +1,8 @@
-import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
 import { type GlassRoom, glassRooms } from '../wallSheets';
-import { type Canvas2D, fillEllipse, fillPolygon, glow, silhouette, vertical } from './paintingKit';
+import { type Canvas2D, fillEllipse, fillPolygon, glow, type Painter, silhouette, vertical } from './paintingKit';
 import { inCells, paintedCanvas, soften } from './sheetKit';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
-
-type Room = (context: Canvas2D, random: SeededRandom, width: number, height: number) => void;
 
 const wash = (context: Canvas2D, width: number, height: number, top: string, foot: string): void => {
     context.fillStyle = vertical(context, height, [
@@ -16,7 +13,7 @@ const wash = (context: Canvas2D, width: number, height: number, top: string, foo
 };
 
 /** What stands in each room, painted plainly: the glass blurs it to shapes and colours. */
-const rooms: Record<GlassRoom, Room> = {
+const rooms: Record<GlassRoom, Painter> = {
     office: (context, random, width, height) => {
         wash(context, width, height, '#e9efdc', '#b8bfa4');
         context.fillStyle = '#fbfff0';

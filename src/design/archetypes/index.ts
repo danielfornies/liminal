@@ -55,11 +55,13 @@ import { clubArchetypes } from './club';
 import { colossusFeetArchetypes } from './colossusFeet';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
+import { courtArchetypes } from './courts';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
 import { drownedVillageArchetypes } from './drownedVillage';
 import { emberMoundArchetypes } from './emberMound';
+import { emptyHouseArchetypes } from './emptyHouses';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { addCoasterLine, fairWonderArchetypes } from './fairWonders';
@@ -68,6 +70,8 @@ import { fallenMirrorBallArchetypes } from './fallenMirrorBall';
 import { fallenWingsArchetypes } from './fallenWings';
 import { fanShaftArchetypes } from './fanShaft';
 import { fieldArchetypes } from './field';
+import { flatShopArchetypes } from './flatShops';
+import { flatArchetypes } from './flats';
 import { foldedStreetArchetypes } from './foldedStreet';
 import { forestArchetypes } from './forest';
 import { forestWildArchetypes } from './forestWilds';
@@ -107,11 +111,15 @@ import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
 import { megablockArchetypes } from './megablock';
+import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
 import { megablockLanes } from './megablockLanes';
 import { megablockPlaza } from './megablockPlaza';
+import { megablockSquares } from './megablockSquares';
 import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
+import { megastructureHomes } from './megastructureHomes';
+import { megastructureStreets } from './megastructureStreets';
 import { modelVillageArchetypes } from './modelVillage';
 import { moltenWayArchetypes } from './moltenWay';
 import { nearMoonArchetypes } from './nearMoon';
@@ -165,6 +173,7 @@ import { stepLaneArchetypes } from './stepLane';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
+import { streetLotArchetypes } from './streetLots';
 import { surrealArchetypes } from './surreal';
 import { swampArchetypes } from './swamp';
 import { sweepArchetypes } from './sweeps';
@@ -410,6 +419,15 @@ export const archetypes = dressed({
     ...parkingRampArchetypes,
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
+    ...courtArchetypes,
+    ...streetLotArchetypes,
+    ...megablockSquares,
+    ...megastructureStreets,
+    ...megastructureHomes,
+    ...megablockCourt,
+    ...flatArchetypes,
+    ...flatShopArchetypes,
+    ...emptyHouseArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

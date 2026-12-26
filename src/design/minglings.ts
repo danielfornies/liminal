@@ -239,6 +239,22 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dusty('wetFilm'),
         dropped('bottle', 'can', 'newspaper'),
     ],
+    flats: [
+        tiles,
+        dado,
+        { by: 'papers', papers: townPapers, odds: 0.6 },
+        { by: 'mould', odds: 0.5 },
+        left('trashBags', 'suitcases', 'boxStack'),
+        dropped('newspaper', 'letter', 'bottle'),
+    ],
+    // What the garden sends in under the doors, and damp.
+    houses: [
+        { by: 'mould', odds: 1.2 },
+        { by: 'moss', odds: 0.8 },
+        { by: 'tufts', tuft: 'grassTuft', odds: 0.6 },
+        { by: 'papers', papers: housePapers, odds: 0.4 },
+        dropped('letter', 'newspaper'),
+    ],
     megablock: [
         { by: 'puddles', odds: 2 },
         dusty('wetFilm'),
@@ -265,6 +281,8 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     downs: [drifted('downsTurfFringe'), { by: 'tufts', tuft: 'grassTuft', odds: 1.6 }, { by: 'roots', odds: 0.3 }],
     cornfield: [dusty('peat'), { by: 'tufts', tuft: 'dryTuft', odds: 1.6 }],
+    // Nothing gets into a court: each is one thing between four walls.
+    courtyard: [{ by: 'moss' }],
     backyards: [
         drifted('grassFringe'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1 },

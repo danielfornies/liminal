@@ -1,7 +1,7 @@
 import { beasts } from '../design/huntingBeasts';
 import type { Variation } from '../design/reactions';
 import { distanceBetween } from '../shared/geometry';
-import { lerp } from '../shared/math';
+import { anyWithin } from '../shared/random';
 import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
@@ -16,7 +16,6 @@ export type PackPlace = {
     isHeard: () => boolean;
 };
 
-const between = ([from, to]: Vec2): number => lerp(from, to, Math.random());
 const isHunting = ({ now }: BeastHunt): boolean => now?.hunt.state === 'hunting';
 
 type HuntNow = NonNullable<BeastHunt['now']>;
@@ -78,7 +77,7 @@ export class BeastPack {
         if (this.hunters.some(isHunting) || !this.lead.begin(variation, key, feet)) return false;
 
         const { joined } = beasts[this.lead.now?.kind ?? 'wolf'];
-        if (joined) this.untilNext = between(joined.every);
+        if (joined) this.untilNext = anyWithin(joined.every);
         return true;
     }
 
@@ -116,9 +115,9 @@ export class BeastPack {
         this.untilNext -= deltaSeconds;
         if (!idle || !next || next.distance > joined.to || !idle.isReady(next.stone) || this.untilNext > 0) return;
 
-        const slow = between([1.05, 1.3]);
+        const slow = anyWithin([1.05, 1.3]);
         const wakes = idle.begin({ side: 1, far: 0.5, slow, extra: 0 }, next.key, feet);
-        this.untilNext = wakes ? between(joined.every) : 1;
+        this.untilNext = wakes ? anyWithin(joined.every) : 1;
     }
 
     private hasRoom(index: number, at: Vec3): boolean {

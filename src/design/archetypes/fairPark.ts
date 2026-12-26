@@ -5,9 +5,9 @@ import { addPathWall, addSlab, arcPath, offsetPath, orientedRect } from '../../c
 import { addRockPool, ragged } from '../../construction/elements/rock';
 import { addTree, type TreeKind } from '../../construction/props/forestProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceBetween, distanceToSegment } from '../../shared/geometry';
+import { distanceBetween, distanceToSegment, lerp2 } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { layTrails, standsBare, type Trail } from './recipes';
 
@@ -360,7 +360,7 @@ export const fencePath = (
         const [from, to] = [line[index], line[index + 1]];
         const count = Math.max(1, Math.round(distanceBetween(from, to) / 1.5));
         for (let step = 0; step < count; step++) {
-            const piece: [Vec2, Vec2] = [lerpPoint(from, to, step / count), lerpPoint(from, to, (step + 1) / count)];
+            const piece: [Vec2, Vec2] = [lerp2(from, to, step / count), lerp2(from, to, (step + 1) / count)];
             const middle = middleOf(...piece);
             const bounds = pieceBounds(piece);
             if (gates.some((gate) => distanceBetween(gate, middle) < gateHalf + 0.75)) continue;
@@ -373,8 +373,6 @@ export const fencePath = (
         addRailing(context, from, to, ground - 0.02, { height: 0.9, material: railingMaterial, postSpacing: 1.5 });
     }
 };
-
-const lerpPoint = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 const pieceBounds = ([from, to]: [Vec2, Vec2]): Rect =>
     expandRect(
@@ -390,16 +388,7 @@ const pieceBounds = ([from, to]: [Vec2, Vec2]): Rect =>
 /** A railing round `rect` drawn out by `gap`, with a gate in the middle of the side holding `entrance`, if any. */
 export const fenceRect = (context: ChunkContext, rect: Rect, gap: number, entrance?: Vec2): void => {
     const outer = expandRect(rect, gap);
-    fencePath(
-        context,
-        [
-            [outer.x0, outer.z0],
-            [outer.x1, outer.z0],
-            [outer.x1, outer.z1],
-            [outer.x0, outer.z1],
-        ],
-        { closed: true, gates: entrance ? [entrance] : [] },
-    );
+    fencePath(context, rectCorners(outer), { closed: true, gates: entrance ? [entrance] : [] });
 };
 
 /** A railing in a ring `radius` out from `centre`, with a gate towards each of `entrances`. */

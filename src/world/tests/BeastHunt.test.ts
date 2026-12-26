@@ -559,6 +559,46 @@ describe('the wreck in the works', () => {
         expect(speeds.filter((speed) => Math.abs(speed - pace) < 0.01).length / speeds.length).toBeGreaterThan(0.6);
     });
 
+    test.each([
+        ['up', 0.17],
+        ['down', -0.17],
+    ])('is no good on stairs %s: slow, never thrown forward, and down on its knees time and again', (_way, rise) => {
+        // Eighteen steps, from z = 9 to z = 4, and a floor at the end of them.
+        const [steps, going] = [18, 5 / 18];
+        const floorRegions: FloorRegion[] = Array.from({ length: steps }, (_, index) => ({
+            x0: -2,
+            x1: 2,
+            z0: index === steps - 1 ? -20 : 9 - (index + 1) * going,
+            z1: 9 - index * going,
+            height: (index + 1) * rise,
+            water: false,
+        }));
+        const { hunt, log, run, begin, player, state } = clearing([], undefined, { ...wreck, floorRegions });
+        const { pace = 0, stumbles } = beasts.wreck;
+        player.feet = [0, steps * rise, -8];
+        expect(begin()).toBe(true);
+        run(rises);
+        const onStairs: number[] = [];
+        for (let t = 0; t < 120 && (hunt.now?.at[1] ?? 0) > 4; t += frame) {
+            run(frame / 2);
+            const { at: [, z] = [0, 0], hunt: { speed } = { speed: 0 } } = hunt.now ?? {};
+            // Past the first steps, on which it may still be losing the speed it came with.
+            if (z < 7.8 && z > 4.6) onStairs.push(speed);
+        }
+        expect(state()).toBe('hunting');
+        expect(Math.max(...onStairs)).toBeLessThan(pace * 0.7);
+        expect(onStairs.length * frame).toBeGreaterThan(3.2 / (stumbles?.pace ?? 1));
+        const stumbled = log.cries.filter((cry) => cry === 'stumbles').length;
+        expect(stumbled).toBeGreaterThanOrEqual(2);
+        const lows = log.poses.map(({ low }) => low);
+        const kneels = lows.filter((low, index) => low === 0.5 && lows[index - 1] < 0.5).length;
+        expect(kneels).toBeGreaterThanOrEqual(stumbled - 1);
+        expect(log.cries.filter((cry) => cry === 'stands').length).toBe(1);
+        // It gets there all the same.
+        run(30);
+        expect(log.mauled).toBe(1);
+    });
+
     test('breaks down in the end, and lies in the way', () => {
         const { hunt, view, log, run, begin, player, state } = clearing([], undefined, wreck);
         begin();

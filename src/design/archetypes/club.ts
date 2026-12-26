@@ -28,6 +28,7 @@ import { addSofa } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addMopBucket, addWashstand } from '../../construction/props/serviceProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { yawTo } from '../../shared/geometry';
 import { rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
@@ -35,7 +36,7 @@ import { oppositeSide, type Side } from '../../types/world';
 import { wingRandom } from '../moods';
 import type { Archetype } from './archetype';
 import { facingInto, innerRect, lowerCeiling, pointOnSide, randomSolidSide } from './cityRecipes';
-import { dancerStyle, dancersIn, headingTo, hysteriaOf } from './clubCrowd';
+import { dancerStyle, dancersIn, hysteriaOf } from './clubCrowd';
 import { clubCrushArchetypes } from './clubCrushes';
 import { clubHallArchetypes } from './clubHalls';
 import { redFrames } from './clubSteps';
@@ -232,7 +233,7 @@ const standInTheWay = (
 ): void => {
     const { random } = context;
     const facing = random.weighted({ watching: 5, middle: 1, down: 1, wall: 1 });
-    const yaw = headingTo(position, toward[facing === 'watching' ? 'middle' : facing]) + random.range(-0.4, 0.4);
+    const yaw = yawTo(position, toward[facing === 'watching' ? 'middle' : facing]) + random.range(-0.4, 0.4);
     const placement = { position, turns: 0, pose: { yaw } } as const;
     if (facing === 'watching') {
         addWatcher(context, placement, random.pick(watchingPoses));

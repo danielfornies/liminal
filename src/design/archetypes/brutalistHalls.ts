@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { otherAxis } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addRailing } from '../../construction/elements/fittings';
 import { addGlow } from '../../construction/elements/lighting';
@@ -20,16 +20,15 @@ import {
 } from '../../construction/props/hallProps';
 import { addLectern } from '../../construction/props/salonProps';
 import { addPlant } from '../../construction/props/spaProps';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
 import { linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
 import { addRibs, dimLights, leftBehind } from './brutalistKit';
 import { lowerCeiling } from './cityRecipes';
 import { addTier, alongSolidWalls, maybeDaylight, rankOf } from './grandKit';
-import { type Face, rectFaces } from './megastructureFacades';
-import { addWallFlights, cornersOf, guardRim } from './megastructureParts';
+import { type Face, rectFaces, wallFaceOf } from './megastructureFacades';
+import { addWallFlights, guardRim } from './megastructureParts';
 import { axisFrame, gridCenters, preferredAxis, solidSides, twinsIn } from './recipes';
 
 /**
@@ -334,13 +333,6 @@ const brutalistLightWell: Archetype = {
     },
 };
 
-/** The face of the wall at `side`, as {@link Face} gives one, for laying things up it. */
-const wallFace = (context: ChunkContext, side: Side): Face => ({
-    at: (along, height, out) => wallFacePoint(side, along, height, out),
-    normal: wallFaceNormal(side),
-    length: context.size,
-});
-
 /**
  * Doorways high in `face` between `bottom` and `top`, each a dark reveal with a pale light inside, opening
  * from rooms no stair reaches.
@@ -377,14 +369,14 @@ const bridgeShaft: Archetype = {
         const depth = 36;
         context.floorHoles.push(hole);
         context.placement.reserve(expandRect(hole, 0.3));
-        const outline = cornersOf(hole);
+        const outline = rectCorners(hole);
         mesh.wall('boardConcrete', outline, [-depth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
 
         const at = size / 2 + random.range(-1.5, 1.5);
         const gap: Vec2 = [at - 1.2, at + 1.2];
         const deck = frame.rect([ring - 0.4, size - ring + 0.4], gap);
         guardRim(context, hole, 0, { [frame.startSide]: [gap], [frame.endSide]: [gap] });
-        addSlab(context, cornersOf(deck), 0.03, {
+        addSlab(context, rectCorners(deck), 0.03, {
             thickness: 0.7,
             material: 'polishedConcrete',
             sideMaterial: 'boardConcrete',
@@ -409,9 +401,9 @@ const bridgeShaft: Archetype = {
         addWallFlights(context, shaftFaces[0], [-1.5, -depth + 6], 'boardConcrete');
         const walls = random.shuffle(solidSides(context));
         if (walls[0])
-            addWallFlights(context, wallFace(context, walls[0]), [context.ceilingHeight - 2, 5], 'boardConcrete');
+            addWallFlights(context, wallFaceOf(context, walls[0]), [context.ceilingHeight - 2, 5], 'boardConcrete');
         for (const side of walls.slice(1))
-            highDoorways(context, wallFace(context, side), [6, context.ceilingHeight - 3]);
+            highDoorways(context, wallFaceOf(context, side), [6, context.ceilingHeight - 3]);
         for (const face of shaftFaces.slice(1, 3)) highDoorways(context, face, [-depth + 10, -4]);
         for (let pipe = random.integer(3, 5); pipe > 0; pipe--) {
             const face = random.pick(shaftFaces);

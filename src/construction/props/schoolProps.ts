@@ -691,22 +691,6 @@ export const addCanteenTable = (
         context.withDetail('canteen table', () => drawCanteenFittings(context, half, []));
     });
 
-/** A school's wheeled fume cupboard against the wall, facing +z: a white hood with its glass sash raised part-way. */
-export const addFumeCupboard = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('plasticWhite', [-0.8, 0, 0], [0.8, 0.85, 0.7], ['bottom']);
-        mesh.box('metalDark', [-0.8, 0.85, 0], [0.8, 0.9, 0.7]);
-        mesh.box('plasticWhite', [-0.8, 0.9, 0], [0.8, 2.2, 0.06]);
-        for (const x of [-0.8, 0.76]) mesh.box('plasticWhite', [x, 0.9, 0.06], [x + 0.04, 2.2, 0.7]);
-        mesh.box('plasticWhite', [-0.8, 2.1, 0.06], [0.8, 2.3, 0.7]);
-        const sash = random.range(0.9, 1.5);
-        mesh.box('glass', [-0.74, sash, 0.68], [0.74, sash + 0.9 > 2.1 ? 2.1 : sash + 0.9, 0.69]);
-        mesh.box('chrome', [-0.2, 0.9, 0.3], [0.2, 0.93, 0.6]);
-        context.addBoxCollider({ x0: -0.8, z0: 0, x1: 0.8, z1: 0.72 });
-        context.addSurface({ x0: -0.7, z0: 0.05, x1: 0.7, z1: 0.65 }, 0.9, 'counter');
-    });
-
 /** The cupboards under a lab bench on both sides, its sinks sunk in the top, and its gas taps' twin nozzles. */
 const drawLabFittings = (context: ChunkContext, half: number): void => {
     const { mesh } = context;

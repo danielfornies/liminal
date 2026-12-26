@@ -2,7 +2,7 @@ import { smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** Concrete cast in vertical flutes, a shadow in every groove, and water stains running down from the top. */
 export const flutedConcreteTexture = ({
@@ -10,11 +10,8 @@ export const flutedConcreteTexture = ({
     color,
     flutes = 12,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     flutes?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -36,11 +33,8 @@ export const waterStainedConcreteTexture = ({
     color,
     stain,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     stain: Rgb;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -61,11 +55,8 @@ export const diamondPlateTexture = ({
     color,
     diamonds = 8,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     diamonds?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -91,12 +82,9 @@ export const rivetedPlateTexture = ({
     rust,
     plates = 2,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     rust: Rgb;
     plates?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -189,11 +177,8 @@ export const conveyorBeltTexture = ({
     color,
     ribs = 24,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     ribs?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -213,11 +198,8 @@ export const slatFloorTexture = ({
     color,
     slats = 10,
     size = 512,
-}: {
-    seed: number;
-    color: Rgb;
+}: TextureOptions & {
     slats?: number;
-    size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)

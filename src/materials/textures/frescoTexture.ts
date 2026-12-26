@@ -1,10 +1,17 @@
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { type Fresco, frescoes, type RockPicture, rockPictures } from '../wallSheets';
-import { blobPath, type Canvas2D, figure, fillEllipse, fillPolygon, type Point, vertical } from './paintingKit';
+import {
+    blobPath,
+    type Canvas2D,
+    figure,
+    fillEllipse,
+    fillPolygon,
+    type Painter,
+    type Point,
+    vertical,
+} from './paintingKit';
 import { inCells, paintedCanvas, sheetTexture } from './sheetKit';
 import type { TextureSet } from './TexelCanvas';
-
-type Picture = (context: Canvas2D, random: SeededRandom, width: number, height: number) => void;
 
 const plaster = {
     ground: '#d9c8a2',
@@ -65,7 +72,7 @@ const peacock = (context: Canvas2D, [x, y]: Point, size: number, facing: number)
     );
 };
 
-const frescoPainters: Record<Fresco, Picture> = {
+const frescoPainters: Record<Fresco, Painter> = {
     /** Robed figures in a row, a gold ring behind each head, their faces gone. */
     procession: (context, random, width, height) => {
         context.fillStyle = vertical(context, height, [
@@ -341,7 +348,7 @@ const beast = (
     context.restore();
 };
 
-const rockPainters: Record<RockPicture, Picture> = {
+const rockPainters: Record<RockPicture, Painter> = {
     hands: (context, random) => {
         for (const [index, at] of (
             [

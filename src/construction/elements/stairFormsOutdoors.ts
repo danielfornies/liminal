@@ -96,7 +96,7 @@ const rockForms = {
         step: (context, { half, trim, rise }, place) => {
             if (!place.marked) return;
 
-            const { top, edge, out, roll } = place;
+            const { top, edge, roll } = place;
             const lips = Math.max(3, Math.round(half / 0.22));
             for (let lip = 0; lip < lips; lip++) {
                 const x = -half + ((lip + 0.5) / lips) * half * 2;

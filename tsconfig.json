@@ -5,6 +5,7 @@
     "esModuleInterop": true,
     "moduleResolution": "bundler",
     "strict": true,
+    "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true,
     "useDefineForClassFields": false,
     "target": "ESNext",

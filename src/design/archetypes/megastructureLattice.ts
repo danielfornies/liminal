@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addSlab } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { edgeOpeningTop } from '../../construction/walls';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
@@ -11,7 +11,6 @@ import type { Archetype } from './archetype';
 import {
     cellWalls,
     coldBulb,
-    cornersOf,
     guard,
     hangingCables,
     openingRandom,
@@ -160,7 +159,7 @@ export const stairLattice: Archetype = {
             });
             const top: Vec2 = [start[0] + dx * length, start[1] + dz * length];
             const landing: Vec2 = [top[0] + dx * 1.1, top[1] + dz * 1.1];
-            addSlab(context, cornersOf(rectAround(landing, dx ? 1.1 : width / 2, dx ? width / 2 : 1.1)), rise, {
+            addSlab(context, rectCorners(rectAround(landing, dx ? 1.1 : width / 2, dx ? width / 2 : 1.1)), rise, {
                 material: treads,
                 sideMaterial: 'megaConcrete',
                 thickness: 0.6,

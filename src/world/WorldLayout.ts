@@ -16,6 +16,7 @@ import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
 import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
+import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { isEstranged, stateFound } from '../design/dreamerStatue';
@@ -58,6 +59,7 @@ import {
 } from '../design/journey';
 import { metOdds } from '../design/meetings';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
+import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
 import { returnsAt } from '../design/returning';
@@ -2753,6 +2755,12 @@ export class WorldLayout {
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
+        if (zone === 'courtyard')
+            return courtOdds(this.seed, coordinates, plausible, (id, edition) => {
+                const { courtOf, courtSince = 0 } = archetypes[id];
+                return edition >= courtSince ? courtOf : undefined;
+            });
+
         const sky = zone === 'fallenSky' ? 'fallenSky' : 'skyway';
         if (this.landAtFoot(coordinates, zone).length) return { [skyFeet[sky]]: 1 };
         const lanes = this.laned && isSkyway(zone) && !deadEnd ? this.laneSidesOf(coordinates) : undefined;
@@ -3254,8 +3262,8 @@ export class WorldLayout {
                 quarterEdgeOdds(a, zones[a].edges, sameWing(this.seed, ...chunks))
             );
 
-        const override = edgeOverrides[zonePairKey(a, b)];
-        if (override) return override;
+        const designed = waysBetween(a, b, this.journeyEdition) ?? edgeOverrides[zonePairKey(a, b)];
+        if (designed) return designed;
 
         const enclosures = enclosuresOf(a, b);
         if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];

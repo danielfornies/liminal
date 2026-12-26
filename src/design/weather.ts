@@ -6,7 +6,7 @@ import type { ArchetypeId } from './archetypes';
 import { evenedOdds } from './fullness';
 import { tintedTraits } from './moods';
 
-type WeatherOdds = Partial<Record<WeatherState, number>>;
+export type WeatherOdds = Partial<Record<WeatherState, number>>;
 type FrontKinds = Partial<Record<WeatherState, 'wall' | 'shelf'>>;
 
 const frontKinds: FrontKinds = { dustStorm: 'wall', blizzard: 'wall', storm: 'shelf' };
@@ -385,6 +385,14 @@ export const weatherConfig = {
             gale: 0.5,
             storm: 0.4,
             thunderhead: 0.3,
+        },
+        courtyard: {
+            clear: 5,
+            overcast: 3,
+            fog: 1,
+            drizzle: 1.5,
+            rain: 1.5,
+            storm: 0.4,
         },
         // Now and then a cold fog lies over the dunes, as it does where a desert meets the sea.
         desert: {

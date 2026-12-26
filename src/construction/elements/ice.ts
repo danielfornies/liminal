@@ -1,7 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { clamp, lerp, smoothstep } from '../../shared/math';
-import { expandRect } from '../../shared/rect';
+import { expandRect, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
@@ -216,12 +216,7 @@ export const addIceWindow = (
     const hole = boundsOf(outline);
     context.floorHoles.push(hole);
     context.flatten(expandRect(hole, 1));
-    const corners: Vec2[] = [
-        [hole.x0, hole.z0],
-        [hole.x1, hole.z0],
-        [hole.x1, hole.z1],
-        [hole.x0, hole.z1],
-    ];
+    const corners: Vec2[] = rectCorners(hole);
     mesh.polygon(context.info.zone.materials.floor, corners, 0, 'up', [outline]);
     const inward = signedArea(outline) > 0 ? 1 : -1;
     mesh.wall('fallIceDeep', outline, [-0.7, 0.01], inward, { closed: true, smooth: true });

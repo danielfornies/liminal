@@ -14,6 +14,7 @@ import {
     figureHeightOf,
 } from '../../construction/props/figures';
 import { addFusedBodies, type FusedForm, fusedFootprint, fusedHeight } from '../../construction/props/fusedBodies';
+import { yawTo } from '../../shared/geometry';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { chunkStrangeness, frayingOf } from '../strangeness';
@@ -43,9 +44,6 @@ export const dancerStyle = (context: ChunkContext, pose: FigurePose, strange: nu
     return figureHeightOf(pose, style) < context.headroom - 0.15 ? style : undefined;
 };
 
-/** The heading on the floor plane, in radians, from `from` towards `to` (0 along +z, π/2 along +x). */
-export const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
-
 /**
  * A scatter of dancers in `area`, each caught in one of the floor's few moves and turned any way: towards
  * `focus` now and then, as a crowd faces the stage. As often as `strange` says (by default, as the place's
@@ -72,14 +70,14 @@ export const dancersIn = (
         (position) => {
             const { random } = context;
             if (random.chance(watching)) {
-                const yaw = headingTo(position, rectCenter(area)) + random.range(-0.5, 0.5);
+                const yaw = yawTo(position, rectCenter(area)) + random.range(-0.5, 0.5);
                 const placement = { position, turns: 0, pose: { yaw }, elevation } as const;
                 addWatcher(context, placement, random.pick(watchingPoses), crowd);
                 return;
             }
             const yaw =
                 focus && random.chance(0.65)
-                    ? headingTo(position, focus) + random.range(-0.5, 0.5)
+                    ? yawTo(position, focus) + random.range(-0.5, 0.5)
                     : random.range(0, Math.PI * 2);
             const pose = random.pick(dancingPoses);
             addDancer(
@@ -116,7 +114,7 @@ export const fusedIn = (
         ];
         if (!context.clearOfStairs(rectAround(position, half)) || !claimSpot(context, position, half)) continue;
 
-        const yaw = focus ? headingTo(position, focus) : random.range(0, Math.PI * 2);
+        const yaw = focus ? yawTo(position, focus) : random.range(0, Math.PI * 2);
         const material = random.chance(0.7) ? 'clubWax' : 'clubStatue';
         addFusedBodies(context, { position, turns: 0, pose: { yaw } }, form, material);
         placed++;
@@ -147,7 +145,7 @@ export const throngsIn = (context: ChunkContext, area: Rect, count: number, focu
                 {
                     position,
                     turns: 0,
-                    pose: { yaw: headingTo(position, focus) + context.random.range(-0.25, 0.25) },
+                    pose: { yaw: yawTo(position, focus) + context.random.range(-0.25, 0.25) },
                 },
                 'throng',
                 'clubStatue',
@@ -259,7 +257,7 @@ export const pressIn = (
         if (!position || !claimStanding(context, position)) continue;
 
         const toward = watcher ? spot.point : focus;
-        const yaw = toward ? headingTo(position, toward) + random.range(-0.25, 0.25) : random.range(0, Math.PI * 2);
+        const yaw = toward ? yawTo(position, toward) + random.range(-0.25, 0.25) : random.range(0, Math.PI * 2);
         const placement = { position, turns: 0, pose: { yaw } } as const;
         const crowd = atFront ? 'packed' : 'behind';
         if (watcher) addWatcher(context, placement, watcher, crowd);

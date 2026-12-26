@@ -1,8 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp } from '../../shared/math';
+import { cross, dot, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
-import { dot } from './dreamer/stone';
-import { cross, minus, plus, times, unit } from './figures';
 
 /** Bodies in pieces, each told from its own joint: how a piece stands, and how its bones are bent to reach. */
 

@@ -4,12 +4,13 @@ import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp, smoothstep } from '../shared/math';
 import { recordOf } from '../shared/objects';
-import { rectContains, rectsOverlap, subtractRects } from '../shared/rect';
+import { rectContains, rectCorners, rectsOverlap, subtractRects } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
+import { hangEntranceSign } from './elements/entranceSigns';
 import { buildFacade } from './elements/facades';
 import { buildLandBorder } from './elements/landBorders';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
@@ -241,12 +242,7 @@ const addCutCell = (
     soilOf: (point: Vec2) => MaterialKey,
 ): void => {
     for (const piece of subtractRects(cell, holes)) {
-        const outline: Vec2[] = [
-            [piece.x0, piece.z0],
-            [piece.x1, piece.z0],
-            [piece.x1, piece.z1],
-            [piece.x0, piece.z1],
-        ];
+        const outline: Vec2[] = rectCorners(piece);
         const [a, b, c, d] = outline.map((point): Vec3 => [point[0], heightAt(point), point[1]]);
         const [na, nb, nc, nd] = outline.map((point) => groundNormal(heightOf, point));
         const middle: Vec2 = [(piece.x0 + piece.x1) / 2, (piece.z0 + piece.z1) / 2];
@@ -566,7 +562,7 @@ export const buildShell = (context: ChunkContext): void => {
     const corners = planCorners(context);
     const head = wallHeadOf(context);
     for (const side of sides) {
-        if (context.cragged.has(side)) continue;
+        if (context.cragged.has(side) || context.hollowThrough.has(side)) continue;
         if (context.bordered(side)) buildLandBorder(context, side);
         else buildEdgeWall(context, side);
     }
@@ -582,6 +578,9 @@ export const buildShell = (context: ChunkContext): void => {
             wall: edgeWallHeight(context, side),
         })),
     );
-    for (const side of sides) buildFacade(context, side, corners);
+    for (const side of sides) {
+        buildFacade(context, side, corners);
+        hangEntranceSign(context, side);
+    }
     if (hangsInTheSky(context.info)) raiseSkyGallery(mesh, context.info);
 };

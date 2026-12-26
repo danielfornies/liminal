@@ -38,7 +38,8 @@ import { addTerraceHeart } from './terraceHearts';
  * a spa hall ringed by tiers of galleries, terraces under the open sky. Every stair leads to a way on.
  */
 
-const storey = 4.5;
+/** How far apart the floors of the world lie. */
+export const storey = 4.5;
 
 /** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
 /** The ways above the clouds, fair or fallen. */
@@ -64,6 +65,14 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         depth: 1.8,
     },
     nightPools: { stair: { width: 1.4, material: 'nightDeck' } },
+    houses: {
+        fascia: 'plankOld',
+        underside: 'plankOld',
+        stair: { width: 1.2, material: 'plankOld' },
+        depth: 1.6,
+        thickness: 0.3,
+    },
+    flats: { fascia: 'schoolDistemper', stair: { width: 1.3, material: 'grimeConcrete' }, depth: 1.8 },
     office: {
         fascia: 'plaster',
         stair: { width: 1.3, material: 'concrete' },
@@ -184,6 +193,9 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     cave: { odds: 1, mass: 'caveRock', tunnels: 0.5, bridges: 0.15 },
     hell: { odds: 1, mass: 'hellBasalt', tunnels: 0.5, bridges: 0, hews: true },
     catacombs: { odds: 1, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
+    // A tenement's stairs stand open round the well its lift goes up, and a house's are joinery.
+    flats: { odds: 0 },
+    houses: { odds: 0 },
 };
 
 /**
@@ -213,6 +225,8 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     sewer: { odds: 0.2, forms: { drum: 1 } },
     cave: { odds: 0.1, forms: { core: 1 } },
     catacombs: { odds: 0.35, forms: { core: 2, drum: 1 } },
+    flats: { odds: 0 },
+    houses: { odds: 0 },
     hell: { odds: 0 },
     canyon: { odds: 0 },
     winter: { odds: 0 },
@@ -498,6 +512,13 @@ export const climbTo = (context: ChunkContext, wanted: readonly Side[]): void =>
 
 /** A stair hall in the zone's own finish, for a room built to climb whose own stair reaches none of its openings. */
 export const buildStairHall = (context: ChunkContext): void => stairHall.build(context);
+
+/** The climb of a tall hall by itself, a lamp over each balcony, for a room that is something else round it. */
+export const climbHall = (context: ChunkContext): void => {
+    const style = levelStyleFor(context);
+    raiseOverOpenings(context);
+    lightBalconies(context, climbAlongWalls(context, style, { bridges: true }), style);
+};
 
 /**
  * A tall hall built round its way up, to bridges and balconies, with one thing in its well that goes the whole way up

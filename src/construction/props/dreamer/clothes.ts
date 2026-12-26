@@ -1,5 +1,5 @@
+import { lerp3, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { lerp3, minus, plus, times, unit } from '../figures';
 import { bar, slab, trunkFrame } from './frames';
 import type { Bones, DreamerBody } from './poses';
 import { movedStone, type Stone, stoneOf } from './stone';

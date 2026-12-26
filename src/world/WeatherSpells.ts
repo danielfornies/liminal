@@ -1,10 +1,8 @@
-import { type WeatherPlace, weatherConfig, weatherOdds, weatherPace } from '../design/weather';
+import { type WeatherOdds, type WeatherPlace, weatherConfig, weatherOdds, weatherPace } from '../design/weather';
 import { lerp, smoothFraction, smoothstep } from '../shared/math';
 import type { SeededRandom } from '../shared/random';
 import type { Vec3 } from '../types/geometry';
 import type { WeatherState, WeatherTraits } from '../types/weather';
-
-type WeatherOdds = Partial<Record<WeatherState, number>>;
 
 /**
  * The weather over the player now: the one most of the sky shows (`state`), what the sky does, blended

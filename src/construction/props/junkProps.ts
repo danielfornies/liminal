@@ -1,10 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { turnRound } from '../../shared/math';
 import { hash, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-
-const turnRound = Math.PI * 2;
 
 /** The old paints wrecks still wear between their rust. */
 const wreckPaints = ['wreckTeal', 'wreckOchre', 'wreckBone', 'wreckOxblood'] as const satisfies MaterialKey[];

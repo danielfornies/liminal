@@ -19,7 +19,7 @@ import { addAbstractForm, addGiantEgg, addMonolith, addStatue } from '../../cons
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides, type ZoneId } from '../../types/world';
+import { oppositeSide, type Side, sides, type ZoneId } from '../../types/world';
 import { solidForms, stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
@@ -250,13 +250,11 @@ const raiseColumns = (
 /** A podium on its spot: its top, how it is stepped, and the side it stands against, if any. */
 type Site = { top: PodiumTop; steps: PodiumOptions; against?: Side };
 
-const opposite = { n: 's', s: 'n', w: 'e', e: 'w' } as const satisfies Record<Side, Side>;
-
 /** A terrace across the hall against the wall at `side`, stepped along its front, or round three sides if `inset`. */
 const terraceAt = (context: ChunkContext, side: Side, steps: PodiumOptions, depth: number, inset: number): Site => {
     const { size } = context;
     const rect = wallFrame(side).rect([inset, size - inset], [-0.1, depth]);
-    const open = inset ? sides.filter((each) => each !== side) : [opposite[side]];
+    const open = inset ? sides.filter((each) => each !== side) : [oppositeSide[side]];
     return { top: { kind: 'square', rect, open }, steps, against: side };
 };
 
@@ -339,7 +337,7 @@ const islandColumns = (top: PodiumTop, column: StepStyle['column']): { spots: Ve
 /** What stands either side at the foot of a podium's steps, on the side `towards` which its front looks. */
 const flankSteps = (context: ChunkContext, flank: Setting, ground: Rect, towards: Side): void => {
     const [cx, cz] = rectCenter(ground);
-    const { heading, alongAngle } = wallFrame(opposite[towards]);
+    const { heading, alongAngle } = wallFrame(oppositeSide[towards]);
     const deep = towards === 'n' || towards === 's' ? ground.z1 - ground.z0 : ground.x1 - ground.x0;
     const foot = polar([cx, cz], heading, deep / 2 + 0.7);
     for (const reach of [-3.6, 3.6]) {
@@ -358,12 +356,12 @@ const buildSteppedHall =
         const ground = podiumGround(top, steps);
         const floor = addPodium(context, top, steps);
         const over = top.kind === 'square' ? top.rect : rectAround(top.center, top.radius * 0.7);
-        const front = against ? opposite[against] : random.pick(sides);
+        const front = against ? oppositeSide[against] : random.pick(sides);
         const depth = against === 'n' || against === 's' ? over.z1 - over.z0 : over.x1 - over.x0;
         const columns = against ? terraceColumns(against, over, depth - 0.1) : islandColumns(top, style.column);
         raiseColumns(context, style, { ...columns, floor });
 
-        const { heading } = wallFrame(opposite[front]);
+        const { heading } = wallFrame(oppositeSide[front]);
         const middle = against
             ? wallFrame(against).point(context.size / 2, style.backdrop ? 2.3 : 1.5)
             : rectCenter(over);

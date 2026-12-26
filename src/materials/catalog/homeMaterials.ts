@@ -117,5 +117,20 @@ export const homeMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [0.9, 1.2],
     },
+    /** The papers of the empty houses, one household's after another: sprigs in rose and in blue, faded and browned by the damp. */
+    paperRose: {
+        kind: 'standard',
+        textures: textures.chintz,
+        color: '#e6d8c2',
+        patches: { cover: 0.3, meters: 1.5, amount: 0.6, color: '#7a6038' },
+        repeatMeters: [0.34, 0.45],
+    },
+    paperBlue: {
+        kind: 'standard',
+        textures: textures.chintzBlue,
+        color: '#dfdccb',
+        patches: { cover: 0.25, meters: 1.7, amount: 0.55, color: '#6b5a3a' },
+        repeatMeters: [0.34, 0.45],
+    },
     cork: { kind: 'standard', textures: textures.cork, repeatMeters: [0.6, 0.6] },
 } as const satisfies Record<string, MaterialSpec>;

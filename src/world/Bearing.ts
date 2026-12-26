@@ -1,6 +1,6 @@
 import type { Reaction } from '../design/reactions';
 import { uneaseConfig } from '../design/unease';
-import { dampFactor } from '../shared/math';
+import { dampFactor, turnTo } from '../shared/math';
 
 /** Something the player's body did against how it had been moving, and for how long it already has. */
 export type Sign = { kind: Exclude<Reaction, 'ignored'>; heldSeconds: number };
@@ -9,9 +9,6 @@ export type Sign = { kind: Exclude<Reaction, 'ignored'>; heldSeconds: number };
 export type Motion = { deltaSeconds: number; moving: boolean; running: boolean; yaw: number };
 
 const signsConfig = uneaseConfig.reactions.signs;
-
-/** The short way round from one heading to another, in radians. */
-const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** The difference between two headings, in radians from 0 to pi. */
 export const turnBetween = (a: number, b: number): number => Math.abs(turnTo(a, b));

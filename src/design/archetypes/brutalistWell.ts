@@ -3,7 +3,7 @@ import { addDescendingShaft } from '../../construction/elements/descent';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addCeilingBeams } from '../../construction/elements/vaults';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -69,12 +69,7 @@ export const abyss: Archetype = {
             stair,
         });
         addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        const rim: Vec2[] = [
-            [pit.x0, pit.z0],
-            [pit.x1, pit.z0],
-            [pit.x1, pit.z1],
-            [pit.x0, pit.z1],
-        ];
+        const rim: Vec2[] = rectCorners(pit);
         addPathGuard(context, rim, 0, { closed: true, ...guard, gaps: [wellStairEntry(pit, firstWall, stair.width)] });
         const middle: Vec2 = [size / 2, size / 2];
         hangBlock(context, middle, -depth + block.clearance);

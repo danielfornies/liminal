@@ -103,7 +103,7 @@ dragging (`dragging.ts`).
   through a machine once it is close. Everything in it is a recording slowed until it is nobody's (`voices` in `beastVoice.ts`):
   - far off it screeches, iron on iron, every so often, with the halls round it (`screams.every`);
   - it cries out at each turn of its hunt (`cries`): its motor turning over and failing as it gets up, a roar once it stands,
-    another as it is thrown forward, iron falling as it breaks down;
+    another as it is thrown forward, a clang as it misses a stair, iron falling as it breaks down;
   - one foot stamps on plate and the other drags iron after it (`feetFallen` in `rendering/machineGait.ts`). Of several, only
     the first is heard to run, and all of them to walk.
 

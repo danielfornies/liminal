@@ -10,7 +10,7 @@ export type QualityPreset = {
     msaaSamples: number;
     /** Reflection resolution as a fraction of the screen's. */
     reflectionScale: number;
-    /** Point lights following the nearest fixtures. Changing it recompiles every material. */
+    /** Point lights following the nearest fixtures, `lampCount` at most. Applies after a reload. */
     pointLights: number;
     /**
      * Scales the segments of curved geometry (chair legs, pipes, lamps) and the fineness of sculpted forms.

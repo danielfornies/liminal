@@ -23,6 +23,7 @@ import {
 } from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
+import { anyBetween } from '../shared/random';
 import type { Beast } from '../types/chunk';
 import type { DarkAdvance } from '../types/followingDark';
 import type { Vec2 } from '../types/geometry';
@@ -159,10 +160,9 @@ const trial = { settle: 6, cooldown: [28, 32] as [number, number] };
 /** The moments that come only to someone on the move. */
 const setOffWalking: readonly UneaseKind[] = ['follower', 'dark'];
 
-const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** How a sound beside the player is changed from the usual. */
 const changeOf = ({ far, slow, extra }: Variation) => ({ far, slow, extra });
-const eitherSide = (low: number, high: number) => (Math.random() < 0.5 ? -1 : 1) * between(low, high);
+const eitherSide = (low: number, high: number) => (Math.random() < 0.5 ? -1 : 1) * anyBetween(low, high);
 
 /**
  * The director of uneasy moments: after the player has settled in, and once in a while after that, the
@@ -244,7 +244,7 @@ export class Unease {
         this.reading = undefined;
         this.episode = creepingDark(this.stage, dark, 1);
         this.last = 'dark';
-        this.nextAllowed = this.played + between(...uneaseConfig.cooldown);
+        this.nextAllowed = this.played + anyBetween(...uneaseConfig.cooldown);
     }
 
     /** Has the goat be the moment: `near` once whatever plays is over, and at once where it has `caught` them. */
@@ -256,7 +256,7 @@ export class Unease {
         this.episode = hunted(this.stage, 'goat');
         this.last = 'goat';
         this.wary = 0;
-        this.nextAllowed = this.played + between(...uneaseConfig.cooldown);
+        this.nextAllowed = this.played + anyBetween(...uneaseConfig.cooldown);
     }
 
     update(state: UneaseState): UneaseEffects {
@@ -379,7 +379,7 @@ export class Unease {
         this.wary = 0;
         if (!episode.unnoticed) this.count(kind);
         const [low, high] = this.only ? trial.cooldown : uneaseConfig.cooldown;
-        this.nextAllowed = this.played + between(low, high);
+        this.nextAllowed = this.played + anyBetween(low, high);
         return true;
     }
 
@@ -490,7 +490,7 @@ export class Unease {
             case 'goat':
                 return undefined;
             default:
-                stage.sound({ kind, pan: variation.side * between(0.45, 0.85), change: changeOf(variation) });
+                stage.sound({ kind, pan: variation.side * anyBetween(0.45, 0.85), change: changeOf(variation) });
                 return lingering(kind, 7, 0.35);
         }
     }
@@ -559,9 +559,9 @@ const glimpsed = (stage: Stage, variation: Variation): Episode | undefined => {
  * stops, one more lands, or a few; when they turn round, there is nothing, and silence.
  */
 const follower = (stage: Stage, startYaw: number, { side, far, slow, extra }: Variation): Episode => {
-    const length = between(14, 24);
-    const lag = between(0.28, 0.42) * slow;
-    const pan = side * between(0.05, 0.25);
+    const length = anyBetween(14, 24);
+    const lag = anyBetween(0.28, 0.42) * slow;
+    const pan = side * anyBetween(0.05, 0.25);
     const level = 0.55 * (1.3 - 0.6 * far);
     const last = Math.max(1, 1 + extra);
     let stillFor = 0;
@@ -576,7 +576,7 @@ const follower = (stage: Stage, startYaw: number, { side, far, slow, extra }: Va
             if (turnBetween(state.yaw, startYaw) > 2.3) episode.done = true;
             if (stillFor > 0.5 || episode.seconds > length) {
                 for (let step = 0; lastStep && stillFor > 0.5 && step < last; step++) {
-                    const delay = between(0.3, 0.7) + 0.6 * slow * step;
+                    const delay = anyBetween(0.3, 0.7) + 0.6 * slow * step;
                     stage.step(lastStep.surface, lastStep.intensity, { delay, pan, level });
                 }
                 episode.done = true;
@@ -585,7 +585,7 @@ const follower = (stage: Stage, startYaw: number, { side, far, slow, extra }: Va
         heardStep: (surface, intensity) => {
             lastStep = { surface, intensity };
             const swell = clamp(episode.seconds / 6, 0.25, 1);
-            stage.step(surface, intensity, { delay: lag + between(-0.03, 0.03), pan, level: level * swell });
+            stage.step(surface, intensity, { delay: lag + anyBetween(-0.03, 0.03), pan, level: level * swell });
         },
         finish: () => {},
         done: false,
@@ -615,7 +615,7 @@ const running = (stage: Stage): Episode => {
  * with a breath or a knock in the dark, before they stutter back.
  */
 const brownout = (stage: Stage, variation: Variation): Episode => {
-    const length = between(4.5, 8) * variation.slow;
+    const length = anyBetween(4.5, 8) * variation.slow;
     const something = Math.random() < 0.55;
     let heard = false;
     stage.hush(0.35, 0.8);
@@ -624,7 +624,7 @@ const brownout = (stage: Stage, variation: Variation): Episode => {
     let held = { until: -1, level: 1 };
     const stutter = (t: number) => {
         if (t >= held.until)
-            held = { until: t + between(0.06, 0.16), level: Math.random() < 0.5 ? 0.05 : between(0.6, 1) };
+            held = { until: t + anyBetween(0.06, 0.16), level: Math.random() < 0.5 ? 0.05 : anyBetween(0.6, 1) };
         return held.level;
     };
     const episode: Episode = {
@@ -639,7 +639,7 @@ const brownout = (stage: Stage, variation: Variation): Episode => {
                 heard = true;
                 stage.sound({
                     kind: Math.random() < 0.5 ? 'breath' : 'knock',
-                    pan: variation.side * between(0.4, 0.8),
+                    pan: variation.side * anyBetween(0.4, 0.8),
                     change: changeOf(variation),
                 });
             }
@@ -657,7 +657,7 @@ const brownout = (stage: Stage, variation: Variation): Episode => {
  */
 const silence = (stage: Stage, variation: Variation): Episode => {
     const { side, far, slow } = variation;
-    const length = between(7, 11) * slow;
+    const length = anyBetween(7, 11) * slow;
     stage.hush(0.03, 2.5);
     stage.sound({ kind: 'ringing', seconds: length - 0.5 });
     let broken = false;
@@ -671,8 +671,12 @@ const silence = (stage: Stage, variation: Variation): Episode => {
             if (!broken && t > length) {
                 broken = true;
                 if (Math.random() < 0.6)
-                    stage.sound({ kind: 'slam', pan: side * between(0.2, 0.8), near: between(0.9 - far, 1.5 - far) });
-                else stage.sound({ kind: 'knock', pan: side * between(0.5, 0.9), change: changeOf(variation) });
+                    stage.sound({
+                        kind: 'slam',
+                        pan: side * anyBetween(0.2, 0.8),
+                        near: anyBetween(0.9 - far, 1.5 - far),
+                    });
+                else stage.sound({ kind: 'knock', pan: side * anyBetween(0.5, 0.9), change: changeOf(variation) });
             }
             if (t > length + 0.6) episode.done = true;
         },
@@ -687,7 +691,7 @@ const silence = (stage: Stage, variation: Variation): Episode => {
  * coming; then it cuts off dead, into total silence, and nothing has happened.
  */
 const swelling = (stage: Stage): Episode => {
-    const length = between(7, 10);
+    const length = anyBetween(7, 10);
     stage.sound({ kind: 'swell', seconds: length });
     stage.hush(0.35, length);
     let cut = false;

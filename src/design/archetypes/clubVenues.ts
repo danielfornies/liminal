@@ -35,14 +35,15 @@ import {
 } from '../../construction/props/clubStageProps';
 import { addPalm } from '../../construction/props/desertProps';
 import { addChain } from '../../construction/props/hellProps';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { yawTo } from '../../shared/geometry';
+import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling } from './cityRecipes';
-import { dancersIn, headingTo, pressIn } from './clubCrowd';
+import { dancersIn, pressIn } from './clubCrowd';
 import { atHeight, boothAtEnd, hangTruss, laneAcross, raiseHall, rigDrop } from './clubRigging';
-import { type AxisFrame, axisFrame, claimAgainstRoomWall, preferredAxis, solidSides } from './recipes';
+import { type AxisFrame, axisFrame, hugWall, preferredAxis, solidSides } from './recipes';
 
 /**
  * The club's great rooms, each after a kind of club there really is: a superclub's hall of podiums, an island
@@ -53,9 +54,6 @@ import { type AxisFrame, axisFrame, claimAgainstRoomWall, preferredAxis, solidSi
 /** Takes `rect` for something standing in the room, true if it was free of furniture, stairs and doorways. */
 const claimRoom = (context: ChunkContext, rect: Rect): boolean =>
     context.clearOfStairs(rect) && context.placement.claim(rect);
-
-/** The whole chunk as a room, for standing things against its edge walls. */
-const wholeRoom = ({ size }: ChunkContext): Rect => rectOf(0, 0, size, size);
 
 /**
  * The podium hall: a great drum in the middle with three dancing on it under rings of light hung one inside
@@ -86,7 +84,7 @@ const podiums: Archetype = {
             const at = frame.point(along, across);
             if (!claimRoom(context, rectAround(at, 0.95))) continue;
 
-            const yaw = headingTo(at, middle);
+            const yaw = yawTo(at, middle);
             const height = random.range(0.9, 1.7);
             addDancerPodium(context, at, { radius: 0.75, height, shift: index + 1, poleTop, yaw });
             addMovingHead(context, [at[0], poleTop - 0.2, at[1]], [at[0], height, at[1]], { shift: index * 2 });
@@ -164,7 +162,7 @@ const cornerPalms = (context: ChunkContext): void => {
 
         addPalm(context, { position: at, turns: 0, decay: 'whole' }, 3.9);
         context.addCircleCollider(at, 0.3);
-        const inward = headingTo(at, [size / 2, size / 2]);
+        const inward = yawTo(at, [size / 2, size / 2]);
         context.addLight([at[0] + Math.sin(inward) * 0.6, 0.5, at[1] + Math.cos(inward) * 0.6], {
             color: [0xff3fa8, 0xff8a3a, 0x30d8ff, 0xa050ff][index % 4],
             candela: 13,
@@ -218,7 +216,7 @@ const island: Archetype = {
         const cushions = random.pick(['magentaCloth', 'velvet'] as const);
         for (const side of random.shuffle([...sides]))
             for (const offset of [-3.2, 0, 3.2]) {
-                const cabana = claimAgainstRoomWall(context, wholeRoom(context), side, [2.3, 2], 1.05, offset);
+                const cabana = hugWall(context, side, [2.3, 2], 1.05, offset);
                 if (cabana && context.isClear(rectAround(cabana.position, 1))) addCabana(context, cabana, cushions);
             }
         const strung = context.ceilingHeight - 0.5;
@@ -278,7 +276,7 @@ const mirrorRoom: Archetype = {
         for (const side of random.shuffle([...sides]))
             for (const offset of [-3.4, 0, 3.4]) {
                 const [width, deep] = banquetteSize;
-                const booth = claimAgainstRoomWall(context, wholeRoom(context), side, [width, deep], 1.25, offset);
+                const booth = hugWall(context, side, [width, deep], 1.25, offset);
                 if (booth) addBanquette(context, booth, velvet);
             }
         for (let lamp = 0; lamp < 4; lamp++) {
@@ -317,7 +315,7 @@ const pensAlongWalls = (context: ChunkContext, frame: AxisFrame): void => {
         for (const offset of [-4.7, -1.6, 1.5, 4.6]) {
             if (pens === 8) break;
 
-            const at = claimAgainstRoomWall(context, wholeRoom(context), side, [pen.width, pen.depth], 1.05, offset);
+            const at = hugWall(context, side, [pen.width, pen.depth], 1.05, offset);
             if (!at || !context.clearOfStairs(rectAround(at.position, pen.width / 2))) continue;
 
             const light = random.chance(0.3) ? ({ kind: 'flicker' } as const) : ({ kind: 'buzz' } as const);
@@ -408,7 +406,7 @@ const shutteredWindow = (context: ChunkContext, side: Side, along: number, heigh
 /** A cluster of loudspeakers hung on chains over `[x, z]`, its foot at `bottom`, facing `target`. */
 const hungSpeakers = (context: ChunkContext, position: Vec2, bottom: number, target: Vec2): void => {
     const tiers = 3;
-    const yaw = headingTo(position, target);
+    const yaw = yawTo(position, target);
     addSpeakerStack(context, { position, turns: 0, elevation: bottom, pose: { yaw }, decay: 'whole' }, tiers, 1.3);
     const top = bottom + tiers * 0.75;
     for (const side of [-0.45, 0.45]) {
@@ -478,7 +476,7 @@ const powerStation: Archetype = {
             material: random.pick(laserMaterials),
             beams: 9,
             spread: 1.5,
-            heading: headingTo(frame.point(size - 2.6, size / 2), frame.point(0, size / 2)),
+            heading: yawTo(frame.point(size - 2.6, size / 2), frame.point(0, size / 2)),
             tilt: 0.06,
             plane: 'horizontal',
             periodSeconds: 2.6,

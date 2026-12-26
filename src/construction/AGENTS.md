@@ -27,6 +27,7 @@ directory holds the pieces it is made from.
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`), and the waves, paths and brooks of the downs (`design/downland.ts`), and the mud and water of the swamps (`design/mire.ts`) |
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `joinedUp.ts` | Lays a room out again where its stairs leave a doorway cut off from the others |
+| `chunkWalls.ts` | What a chunk's walls let the eye past, for the view to leave out what it cannot see |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
@@ -46,9 +47,9 @@ triangles lie, and lays a strip of it over itself, so a saddle cloth or a strap 
 leaping horse (`props/leapingHorse.ts`) is the scanned rearing horse cut from its plinth and tipped forward. The
 carousels draw its coarse surface on a ride and its fine one alone on a pole, and the rocking horse sets it on bows.
 
-**A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the classroom
-skeleton (`props/modelSkeleton.ts`), the scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are
-solids meshed once and drawn wherever they are wanted. One drawn by the dozen is meshed fine and then thinned where it
+**A body is sculpted, never put together from balls and sticks.** The skulls (`props/skulls.ts`), the
+scarecrow (`props/scarecrow.ts`) and the screaming face of the fun house are solids meshed once and drawn wherever
+they are wanted. One drawn by the dozen is meshed fine and then thinned where it
 is smooth (`sculpt/simplify.ts`), which keeps its features for fewer triangles than a coarser mesh.
 
 ## Rules for building
@@ -160,6 +161,21 @@ The ring merges the stand-ins of each square four chunks a side into one mesh (`
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
 the floor's mirror reaches no farther than the next room or two.
 
+## Only what the eye can see
+
+The view draws only the chunks some sight from the eye reaches (`world/sightLines.ts`), which is less than half of those
+built around a room indoors. The sight runs through the openings between rooms and over everything in the open air. It
+goes by what each chunk says of its walls (`chunkWalls.ts`):
+
+- **A wall is taken for solid** but for its opening. An archetype that leaves one out, or stands something with holes in
+  its place, says so with `builtOver`, `cragged` or `hollowThrough`, or whatever lies past it vanishes.
+- **A roof is taken for hidden** by the outdoor walls before it, which rise past it, unless the eye stands higher than they
+  do. A room with a hole in its ceiling looks out over its walls, and its own roof always shows.
+- **Nothing reaches into the next chunk** from behind a wall, since it goes when its own chunk does.
+
+The sun's shadows, the mirrors and the sheens still draw everything. To check a new kind of wall, draw the same frozen
+frame through `ChunkStreamer.drawInSight` and without it, from many places: not a pixel may differ.
+
 ## Architecture beyond the box
 
 Every room's shell is softened as its zone's `form` asks (`softening.ts`):
@@ -237,6 +253,9 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   half-painted glass in a beam, and `addFloorGrate` lays a grating, dark or with fire far under it.
 - `props/plantBlocks.ts`: `addPlantBlock` fills a block of any size and height with one kind of plant (gears, rams, a boiler,
   manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
+- `props/tenementProps.ts`: what a block of flats shares: the lift in its cage, letter boxes, a pram, the corner shop's shelves,
+  chillers, counter and strip curtain, a drum of washing still turning, and the sash windows of the light court.
+- `props/houseProps.ts`: what only the empty houses have: a stone sink on brick piers.
 - `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
   `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
 - `props/junkProps.ts`: what heaps of scrap are made of, each thing told apart: washing machines, engines, crushed
@@ -323,9 +342,31 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
+  slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
+
+- `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
+  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table. Two
+  have no windowed wall (`yardFronts.ts`): a multi-storey car park, its decks standing 0.95 m out from the wall overhead
+  and as high as `deck.levels` whatever the wall behind does, and the blind brick back of a club. The car park's helix
+  is `carHelix.ts`, with nothing on it to walk on.
+  The garden department and the storm channel have walls of their own as well (`groundFronts.ts`).
+
+- `lodge`, `cabin`, `temple`, `store` and `office`: buildings that stand in a wild place (`design/fronts.ts`), as high as that table says. No
+  crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same
+  building, or ends in a hip or a gable where it stops (`FacadeSite.endOf`):
+  - a great hotel in the snow, stone under a steep roof with dormers, and a bath house of logs (`lodgeFacades.ts`);
+  - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from;
+  - a furniture store and a block of offices in the farmland (`boxFacades.ts`).
+  - From too far off to be built, such a building is one plain box in its `facing` (`standIn.ts`).
+
+A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
+never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs
+running round an arcade's, a height bar and an arrow down at a car park's, a chair drawn in one line at a furniture
+store's, a lit fanlight over the door of the flats, by night and in the waste ground. A new kind of building among them (`design/precincts.ts`) gets one sign of its own there, with one lamp.
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on
@@ -369,9 +410,9 @@ levels:
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
 - `stairForms.ts`: the signature forms, each built by one kind of place only: strata, vertebrae and hovering
-  slabs in the megastructure, drawers in the furniture store, bones in the catacombs, toothed racks in the works
-  and patches of scrap in the burning yards. They are drawn in
-  `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
+  slabs in the megastructure, drawers in the furniture store, bones in the catacombs, toothed racks in the works,
+  patches of scrap in the burning yards, steps whitened at both ends in the flats and painted steps worn to
+  the wood in the empty houses. They are drawn in `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
   what is seen: every flight keeps the plain treads a player walks on, and its trimmings reach no more than
   `formReach` past its sides.
 - `spiralClimb.ts`: a spiral up to a raised opening, before a balcony along its wall or beside its end,

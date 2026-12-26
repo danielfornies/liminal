@@ -1,4 +1,5 @@
 import { clamp, lerp, smoothstep } from '../shared/math';
+import { anyBetween } from '../shared/random';
 import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
 import { noiseBurst, type Output, type Voice } from './soundEvents';
 
@@ -7,8 +8,6 @@ import { noiseBurst, type Output, type Voice } from './soundEvents';
  * that rises as it shrinks (Minnaert resonance, after van den Doel's bubble model), and water pushed aside,
  * a hiss that gurgles because it breaks up and closes back at random. Every voice here is built from those.
  */
-
-export const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** `seconds` of `buffer` from a random point, starting at audio time `at`. */
 export const noiseAt = (context: BaseAudioContext, buffer: AudioBuffer, at: number, seconds: number) => {
@@ -47,7 +46,7 @@ export const bubble = (
     const seconds = 0.018 + 30 / sound.frequency;
     const oscillator = context.createOscillator();
     oscillator.frequency.setValueAtTime(sound.frequency, at);
-    oscillator.frequency.exponentialRampToValueAtTime(sound.frequency * between(1.4, 2.3), at + seconds);
+    oscillator.frequency.exponentialRampToValueAtTime(sound.frequency * anyBetween(1.4, 2.3), at + seconds);
     const level = envelope(context, at, 0.0015, seconds, sound.level);
     oscillator.connect(level);
     output(level, sound.reverb ?? 1, sound.pan);
@@ -91,7 +90,7 @@ export const wadeStep = (
     const intensity = hardness * loudness;
     const deep = clamp(depth / 0.9, 0, 1);
     const shallow = 1 - deep;
-    const pan = between(-0.15, 0.15);
+    const pan = anyBetween(-0.15, 0.15);
     // The sole smacking the surface, sharpest where the water is shallowest.
     if (shallow > 0.3)
         rush(
@@ -132,14 +131,14 @@ export const wadeStep = (
     const bubbles = Math.round((3 + 6 * intensity) * (0.5 + 0.5 * shallow));
     for (let i = 0; i < bubbles; i++) {
         bubble(context, output, now + 0.03 + Math.random() ** 1.6 * (0.25 + 0.3 * deep), {
-            frequency: between(550, 2400) * (1 - 0.3 * deep),
-            level: between(0.02, 0.065) * intensity,
-            pan: pan + between(-0.3, 0.3),
+            frequency: anyBetween(550, 2400) * (1 - 0.3 * deep),
+            level: anyBetween(0.02, 0.065) * intensity,
+            pan: pan + anyBetween(-0.3, 0.3),
             reverb: 1.3,
         });
     }
     if (deep < 0.65)
-        pourOff(context, output, noise, { at: now + between(0.22, 0.32), amount: intensity * (1 - deep), pan });
+        pourOff(context, output, noise, { at: now + anyBetween(0.22, 0.32), amount: intensity * (1 - deep), pan });
 };
 
 /** Water streaming off a foot lifted clear of the surface, and the drops it sheds plinking back in. */
@@ -160,9 +159,9 @@ const pourOff = (
     const drops = Math.round(2 + 3 * amount);
     for (let i = 0; i < drops; i++) {
         bubble(context, output, at + 0.05 + Math.random() * seconds * 1.3, {
-            frequency: between(1100, 2800),
-            level: between(0.012, 0.035) * amount,
-            pan: pan + between(-0.2, 0.2),
+            frequency: anyBetween(1100, 2800),
+            level: anyBetween(0.012, 0.035) * amount,
+            pan: pan + anyBetween(-0.2, 0.2),
             reverb: 1.3,
         });
     }
@@ -207,10 +206,10 @@ const wetSole = (context: AudioContext, output: Output, noise: NoiseBank, step: 
     rush(context, output, noise, squelch, { reverb, pan });
     if (!soft) return;
     for (let i = 0; i < 1 + Math.round(3 * wetness); i++) {
-        bubble(context, output, at + between(0.02, 0.15), {
-            frequency: between(350, 800),
-            level: between(0.008, 0.02) * amount,
-            pan: pan + between(-0.1, 0.1),
+        bubble(context, output, at + anyBetween(0.02, 0.15), {
+            frequency: anyBetween(350, 800),
+            level: anyBetween(0.008, 0.02) * amount,
+            pan: pan + anyBetween(-0.1, 0.1),
             reverb: reverb * 0.6,
         });
     }
@@ -222,9 +221,9 @@ const puddleDrops = (context: AudioContext, output: Output, step: WetStep, at: n
     const thrown = step.puddle * step.level * (0.4 + 0.8 * intensity);
     for (let i = 0; i < Math.round(2 + 3 * intensity); i++) {
         bubble(context, output, at + 0.04 + Math.random() ** 1.5 * 0.3, {
-            frequency: between(1200, 3200),
-            level: between(0.01, 0.03) * thrown,
-            pan: pan + between(-0.3, 0.3),
+            frequency: anyBetween(1200, 3200),
+            level: anyBetween(0.01, 0.03) * thrown,
+            pan: pan + anyBetween(-0.3, 0.3),
             reverb: 1.1,
         });
     }
@@ -239,12 +238,12 @@ export const wetStep = (context: AudioContext, output: Output, noise: NoiseBank,
     wetSole(context, output, noise, step, at);
     for (let i = 0; i < Math.round(Math.random() * 3 * step.wetness); i++) {
         noiseBurst(context, output, noise, {
-            frequency: between(3000, 6500),
+            frequency: anyBetween(3000, 6500),
             q: 3,
             seconds: 0.008 + Math.random() * 0.01,
-            level: between(0.008, 0.025) * step.wetness * step.level,
+            level: anyBetween(0.008, 0.025) * step.wetness * step.level,
             reverb: step.reverb * 1.2,
-            pan: step.pan + between(-0.25, 0.25),
+            pan: step.pan + anyBetween(-0.25, 0.25),
             delay: step.delay + step.lift + Math.random() * 0.35,
         });
     }
@@ -271,19 +270,19 @@ export const splash = (context: BaseAudioContext, output: Output, noise: NoiseBa
     const bubbles = Math.round(10 + 14 * strength);
     for (let i = 0; i < bubbles; i++) {
         bubble(context, output, now + 0.02 + Math.random() ** 1.3 * 0.5, {
-            frequency: between(350, 1800),
-            level: between(0.025, 0.07) * strength,
-            pan: between(-0.5, 0.5),
+            frequency: anyBetween(350, 1800),
+            level: anyBetween(0.025, 0.07) * strength,
+            pan: anyBetween(-0.5, 0.5),
             reverb: 1.4,
         });
     }
     // Spray raining back down: small, high drops a little later.
     const drops = Math.round(6 + 10 * strength);
     for (let i = 0; i < drops; i++) {
-        bubble(context, output, now + between(0.25, 1.1), {
-            frequency: between(1400, 3600),
-            level: between(0.008, 0.025) * strength,
-            pan: between(-0.7, 0.7),
+        bubble(context, output, now + anyBetween(0.25, 1.1), {
+            frequency: anyBetween(1400, 3600),
+            level: anyBetween(0.008, 0.025) * strength,
+            pan: anyBetween(-0.7, 0.7),
             reverb: 1.6,
         });
     }
@@ -304,9 +303,9 @@ export const runoff = (context: BaseAudioContext, output: Output, noise: NoiseBa
     const drops = Math.round(6 + 16 * amount);
     for (let i = 0; i < drops; i++) {
         bubble(context, output, now + Math.random() ** 1.8 * (1.5 + 1.5 * amount), {
-            frequency: between(900, 2600),
-            level: between(0.01, 0.03),
-            pan: between(-0.4, 0.4),
+            frequency: anyBetween(900, 2600),
+            level: anyBetween(0.01, 0.03),
+            pan: anyBetween(-0.4, 0.4),
             reverb: 1.6,
         });
     }
@@ -315,16 +314,16 @@ export const runoff = (context: BaseAudioContext, output: Output, noise: NoiseBa
 /** A drop falling into still water somewhere in the hall: one bright, rising plink. */
 export const drip: Voice = (context, output) =>
     bubble(context, output, context.currentTime, {
-        frequency: between(900, 1900),
-        level: between(0.06, 0.11),
-        pan: between(-0.8, 0.8),
+        frequency: anyBetween(900, 1900),
+        level: anyBetween(0.06, 0.11),
+        pan: anyBetween(-0.8, 0.8),
         reverb: 2.5,
     });
 
 /** Water slapping softly against a pool's edge and gurgling down its overflow. */
 export const lap: Voice = (context, output, noise) => {
     const now = context.currentTime;
-    const seconds = between(0.5, 1.1);
+    const seconds = anyBetween(0.5, 1.1);
     rush(
         context,
         output,
@@ -333,19 +332,19 @@ export const lap: Voice = (context, output, noise) => {
             at: now,
             seconds,
             attack: seconds * 0.35,
-            from: between(500, 800),
+            from: anyBetween(500, 800),
             to: 260,
             q: 1.1,
-            level: between(0.1, 0.18),
+            level: anyBetween(0.1, 0.18),
         },
-        { reverb: 1.5, pan: between(-0.8, 0.8) },
+        { reverb: 1.5, pan: anyBetween(-0.8, 0.8) },
     );
     if (Math.random() < 0.6) {
         for (let i = 0; i < 3; i++) {
-            bubble(context, output, now + seconds * between(0.3, 0.8), {
-                frequency: between(400, 900),
-                level: between(0.008, 0.02),
-                pan: between(-0.8, 0.8),
+            bubble(context, output, now + seconds * anyBetween(0.3, 0.8), {
+                frequency: anyBetween(400, 900),
+                level: anyBetween(0.008, 0.02),
+                pan: anyBetween(-0.8, 0.8),
                 reverb: 2,
             });
         }
@@ -358,13 +357,13 @@ export const lap: Voice = (context, output, noise) => {
  */
 export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBank, level: number): void => {
     const start = context.currentTime;
-    const root = between(58, 76);
+    const root = anyBetween(58, 76);
     for (const [late, share] of [
         [0, 1],
-        [between(3.4, 5), 0.3],
+        [anyBetween(3.4, 5), 0.3],
     ]) {
         const at = start + late;
-        const seconds = between(4.5, 7);
+        const seconds = anyBetween(4.5, 7);
         const throat = filter(context, 'lowpass', 210, 2.2);
         throat.frequency.setValueAtTime(130, at);
         throat.frequency.linearRampToValueAtTime(240, at + seconds * 0.35);
@@ -390,7 +389,7 @@ export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBan
         swell.gain.linearRampToValueAtTime(0.09 * level * share, at + seconds * 0.4);
         swell.gain.linearRampToValueAtTime(0, at + seconds);
         throat.connect(swell);
-        output(swell, 0, between(-0.5, 0.5));
+        output(swell, 0, anyBetween(-0.5, 0.5));
     }
 };
 
@@ -547,19 +546,19 @@ export class WadingSound {
         }
         if (underwater && now >= this.nextBubble) {
             bubble(context, this.clear, now, {
-                frequency: between(250, 700),
-                level: between(0.03, 0.08),
-                pan: between(-0.6, 0.6),
+                frequency: anyBetween(250, 700),
+                level: anyBetween(0.03, 0.08),
+                pan: anyBetween(-0.6, 0.6),
             });
-            this.nextBubble = now + (between(0.15, 1.4) * (1 + 5 * down)) / left;
+            this.nextBubble = now + (anyBetween(0.15, 1.4) * (1 + 5 * down)) / left;
         }
-        if (!underwater || down < 0.25) this.nextGroan = now + between(...deepWater.groans);
+        if (!underwater || down < 0.25) this.nextGroan = now + anyBetween(...deepWater.groans);
         else if (now >= this.nextGroan) this.groan(0.35 * down * left);
     }
 
     /** Lets something far down be heard, unless it was a moment ago. */
     groan(level: number): void {
-        this.nextGroan = this.context.currentTime + between(...deepWater.groans);
+        this.nextGroan = this.context.currentTime + anyBetween(...deepWater.groans);
         groan(this.context, this.clear, this.noise, level);
     }
 
@@ -569,9 +568,9 @@ export class WadingSound {
         const now = context.currentTime;
         for (let i = 0; i < 18; i++) {
             bubble(context, this.clear, now + Math.random() ** 1.4 * 0.7, {
-                frequency: between(220, 900),
-                level: between(0.03, 0.09),
-                pan: between(-0.7, 0.7),
+                frequency: anyBetween(220, 900),
+                level: anyBetween(0.03, 0.09),
+                pan: anyBetween(-0.7, 0.7),
             });
         }
     }

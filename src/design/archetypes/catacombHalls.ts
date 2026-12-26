@@ -17,7 +17,7 @@ import {
 } from '../../construction/props/catacombProps';
 import { reposes } from '../../construction/props/recumbent';
 import { addFloatingCandle } from '../../construction/props/sacredProps';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { wingRandom } from '../moods';
 import { stairLookFor, stairOf } from '../stairLooks';
@@ -256,23 +256,11 @@ const boneWell: Archetype = {
             stair,
         });
         addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        addPathGuard(
-            context,
-            [
-                [pit.x0, pit.z0],
-                [pit.x1, pit.z0],
-                [pit.x1, pit.z1],
-                [pit.x0, pit.z1],
-            ],
-            0,
-            {
-                closed: true,
-                style: 'railing',
-                material: 'metalDark',
-                height: 0.95,
-                gaps: [wellStairEntry(pit, firstWall, stairWidth)],
-            },
-        );
+        addPathGuard(context, rectCorners(pit), 0, {
+            ...stair.guard,
+            closed: true,
+            gaps: [wellStairEntry(pit, firstWall, stairWidth)],
+        });
         shaftLedges(context, pit, depth);
         addBoneChandelier(context, [size / 2, size / 2], {
             top: context.ceilingHeight,

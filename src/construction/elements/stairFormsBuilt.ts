@@ -585,6 +585,35 @@ const nightForms = {
         flight: (context, frame) =>
             onBothSides(context, frame.trim, alongNosings(frame, -0.3, -0.02), [frame.half - 0.012, frame.half]),
     },
+    /** A tenement's: both ends of every step whitened by hand each week, and the stone bare up the middle, where feet go. */
+    whitened: {
+        body: 'solid',
+        step: (context, { half, trim, tread, rise }, place) => {
+            const reach = Math.min(0.2, half * 0.3) + place.roll('brush') * 0.015;
+            for (const sign of ends) {
+                const x: Vec2 = sign > 0 ? [half - reach, half - 0.005] : [-half + 0.005, -half + reach];
+                if (place.marked) onTread(context, trim, place, x, [0, tread]);
+                onRiser(context, trim, place, x, [0, Math.abs(rise)], 0.004);
+            }
+        },
+    },
+    /** An empty house's: painted steps worn to the wood up the middle, and the brass eyes of carpet rods the carpet is gone from. */
+    uncarpeted: {
+        body: 'solid',
+        step: (context, { half, trim, tread, rise }, place) => {
+            const carpet = Math.max(0.3, half * 0.68);
+            const reach = carpet * (0.62 + place.roll('wear') * 0.3);
+            const aside = (place.roll('aside') - 0.5) * 0.1;
+            const x: Vec2 = [aside - reach, aside + reach];
+            if (place.marked) onTread(context, trim, place, x, [0, tread]);
+            onRiser(context, trim, place, [x[0] * 0.7, x[1] * 0.7], [0, Math.abs(rise) * 0.5], 0.004);
+            if (!place.marked) return;
+
+            const { foot, edge, out } = place;
+            for (const sign of ends)
+                context.mesh.sphere('brass', [sign * (carpet + 0.05), foot + 0.022, edge + out * 0.01], 0.016, 5);
+        },
+    },
     /** A stage's stair: steel plate on lattice girders. */
     trussed: { body: 'skeletal', flight: (context, frame) => addTruss(context, frame, 0.5) },
     /** A conservatory's cast iron: each tread carried on a scroll at either end, between two slim strings. */

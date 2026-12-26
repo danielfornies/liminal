@@ -2,7 +2,7 @@ import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas, type TextureSet } from './TexelCanvas';
+import { TexelCanvas, type TextureOptions, type TextureSet } from './TexelCanvas';
 
 /** Woven checks: broad bands crossing at right angles over a twill, as on a blanket or a shirt. */
 export const tartanTexture = ({
@@ -98,7 +98,7 @@ export const kilimTexture = ({
 };
 
 /** Cork board: pale flecks and dark pits in a warm brown. */
-export const corkTexture = ({ seed, color, size = 256 }: { seed: number; color: Rgb; size?: number }): TextureSet => {
+export const corkTexture = ({ seed, color, size = 256 }: TextureOptions): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {

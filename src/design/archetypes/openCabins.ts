@@ -5,7 +5,7 @@ import { addStump } from '../../construction/props/forestProps';
 import { addRowBoat } from '../../construction/props/rockProps';
 import { addForestSignpost, addMushroomRing, addWoodpile } from '../../construction/props/woodlandProps';
 import { clamp } from '../../shared/math';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { freeSpot, scatterTrees } from './openLand';
@@ -19,12 +19,7 @@ import { anyWay, footprintOf, layTrails, randomTurns, type Trail, turnsToward } 
 /** Ways from every opening to `hub` that go round `block` rather than through it: along the ground outside its corners. */
 export const layRound = (context: ChunkContext, hub: Vec2, block: Rect): Trail[] => {
     const { size, placement } = context;
-    const corners: Vec2[] = [
-        [block.x0, block.z0],
-        [block.x1, block.z0],
-        [block.x1, block.z1],
-        [block.x0, block.z1],
-    ];
+    const corners: Vec2[] = rectCorners(block);
     const trails = layTrails(context, hub, 0.5);
     // A ring just outside the walls is kept free, so that whichever way a trail meets the cabin it gets round.
     corners.forEach((from, index) => {
