@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, no way through
+
+This applies to every dream with the works in it, including the one you are in.
+
+- A room between the machines with no way into it was only half put up. It is now finished, although there is still no way into it.
+
 ## 26 December 2026, no line in the sky
 
 This applies to every dream, including the one you are in.
