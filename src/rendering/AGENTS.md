@@ -640,7 +640,8 @@ that picks the lamps and captures: any patch of the view that changes brightness
 
 **A surface's shader is priced by the most it ever holds at once**, at every pixel, even in a branch no pixel takes. So
 work out what needs much, such as the spots, before the results of the rest pile up, and write what is done several
-times over once, in a loop. Leave a part out and time the scene to find what crosses the line.
+times over once, in a loop. Leave a part out and time the scene to find what crosses the line. The smog of the
+works costs a forest without any a tenth of its view, most of it for the length of the code in a branch nothing takes.
 
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 

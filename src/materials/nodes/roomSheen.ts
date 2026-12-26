@@ -19,6 +19,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import { roomSlotsAcross, type SharedUniforms } from '../sharedUniforms';
+import { namedLoop } from './namedLoop';
 
 /** Copies of each capture in its strip of the atlas, each half the size of the one before and softer. */
 export const roomLevels = 4;
@@ -142,16 +143,15 @@ export const roomSheenAt = (
         const shareAlong = (each: Node<'float'>) => smoothstep(-seam, seam, each.negate());
         const share = vec2(shareAlong(gap.x), shareAlong(gap.y)).toVar();
         const total = vec4(0).toVar();
-        const add = (offset: Node<'vec2'>, weight: Node<'float'>): void => {
-            const amount = weight.toVar();
+        // The surface's own room, then the one across each seam and the one across both.
+        namedLoop('sheenRoom', { start: 0, end: 4 }, (index) => {
+            const across = vec2(index.mod(2).toFloat(), index.div(2).toFloat()).toVar();
+            const shares = mix(share.oneMinus(), share, across).toVar();
+            const amount = shares.x.mul(shares.y).toVar();
             If(amount.greaterThan(0.001), () => {
-                const sheen = sheenOf(shared, chunk.add(offset), position, ray, roughness).toVar();
+                const sheen = sheenOf(shared, chunk.add(side.mul(across)), position, ray, roughness).toVar();
                 total.addAssign(vec4(sheen.rgb.mul(sheen.a), sheen.a).mul(amount));
             });
-        };
-        add(vec2(0, 0), share.x.oneMinus().mul(share.y.oneMinus()));
-        add(vec2(side.x, 0), share.x.mul(share.y.oneMinus()));
-        add(vec2(0, side.y), share.x.oneMinus().mul(share.y));
-        add(side, share.x.mul(share.y));
+        });
         return vec4(total.rgb.div(max(total.a, 0.0001)), total.a);
     })();

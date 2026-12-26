@@ -1,7 +1,24 @@
-import { abs, cameraPosition, clamp, exp, Fn, float, If, length, max, mix, sin, smoothstep, vec3 } from 'three/tsl';
+import {
+    abs,
+    cameraPosition,
+    clamp,
+    exp,
+    Fn,
+    float,
+    If,
+    length,
+    max,
+    mix,
+    select,
+    sin,
+    smoothstep,
+    vec3,
+    vec4,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../sharedUniforms';
 import { dustNoise } from '../volumeMaterial';
+import { namedLoop } from './namedLoop';
 
 /**
  * The smog every chimney of the works pours into: a ceiling of filth over the yards, thickening from `from` metres
@@ -56,10 +73,26 @@ export const throughSmog = (
             const at = vec3(meets.x, 0, meets.z)
                 .div(billow)
                 .add(vec3(churn.mul(0.8), churn.mul(0.35), churn.mul(0.45)));
-            const broad = dustNoise(at).toVar();
-            const fine = dustNoise(at.mul(2.9).add(vec3(broad.mul(1.3), churn, 7.1))).toVar();
-            const wisps = dustNoise(at.mul(8.3).add(vec3(fine.mul(1.6), churn.mul(2.2), 3.7)));
-            const bellies = broad.mul(0.55).add(fine.mul(0.3)).add(wisps.mul(0.15)).toVar();
+            const fires = vec3(meets.x, 40, meets.z).div(billow * 1.7);
+            const bellies = float(0).toVar();
+            const patch = float(0).toVar();
+            namedLoop('smogReading', { start: 0, end: 4 }, (index) => {
+                const isFires = index.equal(3);
+                const {
+                    x: finer,
+                    y: bends,
+                    z: rises,
+                    w: starts,
+                } = select(
+                    index.equal(0),
+                    vec4(1, 0, 0, 0),
+                    select(index.equal(1), vec4(2.9, 1.3, 1, 7.1), vec4(8.3, 1.6, 2.2, 3.7)),
+                ).toVar();
+                const billows = at.mul(finer).add(vec3(patch.mul(bends), churn.mul(rises), starts));
+                patch.assign(dustNoise(select(isFires, fires, billows)));
+                const weight = select(index.equal(0), 0.55, select(index.equal(1), 0.3, 0.15));
+                bellies.addAssign(select(isFires, 0, patch.mul(weight)));
+            });
             const floor = land
                 .add(from)
                 .sub(smoothstep(0.35, 0.8, bellies).mul(hangs))
@@ -70,7 +103,6 @@ export const throughSmog = (
             const depth = crossed.div(climbs).mul(length(ray)).mul(perMeter).mul(strength).mul(lies());
             const veil = exp(max(depth, 0).negate()).oneMinus();
             // The fires below light its belly in patches, each flaring and dying back in its own time.
-            const patch = dustNoise(vec3(meets.x, 40, meets.z).div(billow * 1.7));
             const flares = sin(shared.u_time.mul(beats).add(patch.mul(40)))
                 .mul(0.35)
                 .add(0.65);
