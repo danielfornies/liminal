@@ -99,6 +99,8 @@ export class Ocean {
     readonly tide: Tide;
     /** How much of the great wave is felt where the eye is, from 0 inland and under the sea to 1 on the shore. */
     private felt = 0;
+    /** How far off the surf breaks from where the eye is, in metres; none where no sea is near. */
+    surfOff?: number;
     private readonly snow: MarineSnow;
     private readonly lures: Lures;
     private readonly glow: AbyssGlow;
@@ -238,6 +240,7 @@ export class Ocean {
         this.shared.u_seaOutward.value.w = this.lock?.shut ?? 0;
         this.felt = 0;
         this.under = undefined;
+        this.surfOff = undefined;
         this.tide.update(deltaSeconds, this.chart.level === undefined ? undefined : waveEbb(this.tsunami.near));
         const sea = this.shared.u_sea.value;
         if (this.chart.level === undefined) {
@@ -254,6 +257,7 @@ export class Ocean {
 
         this.shedLight(deltaSeconds, air, whole);
         if (this.lock?.level !== undefined) {
+            this.surfOff = 0;
             this.keepOut(this.chart.level, this.lock.level);
             return;
         }
@@ -276,6 +280,7 @@ export class Ocean {
             outward.y += (here.outward[1] - outward.y) * turn;
             outward.z = here.out + this.tide.out;
         }
+        if (here) this.surfOff = sea.z > 0 ? 0 : Math.hypot(Math.min(0, here.out + this.tide.out), y - level);
         if (here && sea.z > 0) {
             this.under = here.out;
             this.lures.update(deltaSeconds, this.eye, here, this.lip);

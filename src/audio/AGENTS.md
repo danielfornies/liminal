@@ -13,6 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
+| `surfHeard.ts` | How the surf carries inland |
 | `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
@@ -28,10 +29,10 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 
 ## Sound
 
-Each zone's `soundscape` mixes fourteen looping beds at its own levels, and crossfades as you walk between
+Each zone's `soundscape` mixes thirteen looping beds at its own levels, and crossfades as you walk between
 zones. **Nothing between 500 and 2000 Hz may hold on
 without a break**: steady noise there is a hairdryer, however quiet. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
-`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). The great wave is felt as a slow weight in the air, and its crest is heard falling as it comes near (`FarWave` in `water.ts`). How it sounds is its bay's mood's (`waveManners` in `design/greatWave.ts`): a lonely one hums a low note, and an eerie one takes the surf's sound away as well as its own. **A sound that comes from something is heard from somewhere**, never
+`clock`, `techno` and `machines`, the presses and engines of the works (`soundBeds.ts`). The great wave is felt as a slow weight in the air, and its crest is heard falling as it comes near (`FarWave` in `water.ts`). How it sounds is its bay's mood's (`waveManners` in `design/greatWave.ts`): a lonely one hums a low note, and an eerie one takes the surf's sound away as well as its own. **A sound that comes from something is heard from somewhere**, never
 evenly in both ears (`heard` in `bedVoices`):
 
 - the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the
@@ -40,6 +41,15 @@ evenly in both ears (`heard` in `bedVoices`):
   world while it lasts, so turning the head towards it brings it in front (`PassingSounds`);
 - only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
   spread around the head.
+
+**The surf is heard before the sea is seen** (`surfHeard.ts`). It is a bed no zone mixes: `Ocean.surfOff` says how far off the
+water is, in any place, and that sets how much of it carries (`hearSurf`):
+
+- on the beach it is all round. Further in it comes from where the sea lies, so an ear can find the way;
+- a bay is faint from the middle of the walk, its waves about as loud as the place itself in the open, and there is nothing
+  between one bay and the next. It loses its hiss sooner than its weight;
+- through walls it is a dull weight, below the pitch of a hairdryer;
+- at home and over the clouds there is none.
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and what lives down there.

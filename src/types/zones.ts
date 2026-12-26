@@ -46,6 +46,9 @@ export const soundBeds = [
 /** A looping ambience. Zones mix several at their own levels. */
 export type SoundBed = (typeof soundBeds)[number];
 
+/** The beds a zone mixes itself: all but the surf, which is heard by how far off the water is (`audio/surfHeard.ts`). */
+export type ZoneBed = Exclude<SoundBed, 'surf'>;
+
 /** How a zone is lit, fogged and graded. The player's surroundings blend between zones' atmospheres. */
 export type Atmosphere = {
     fog: { color: string; densityPerMeter: number };
@@ -152,7 +155,7 @@ export type Weather = { wind?: number; heat?: number; mist?: number };
  * `rain` bed is its level in a downpour, heard only as hard as the weather rains.
  */
 export type Soundscape = {
-    beds: Partial<Record<SoundBed, number>>;
+    beds: Partial<Record<ZoneBed, number>>;
     reverb: number;
     /** Distant unexplained sounds per minute. */
     eventsPerMinute: number;
