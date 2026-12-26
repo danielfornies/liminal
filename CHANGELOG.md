@@ -9,6 +9,16 @@ This applies to every dream, including the one you are in.
 - Whenever there was water anywhere ahead of you, everything stopped for a moment, sixty times a second, to see what was under it. It did this even when the water was behind a hill, or a house. It now waits until some of the water can be seen. If you come round the hill quickly, please give it a moment.
 - Beams of light, flames and neon were each being put up twice, once from behind. Once has turned out to be enough.
 
+## 27 December 2026, the sea has been told where to stay
+
+This applies to dreams you begin from now on. The last part applies to every dream.
+
+- The sea used to be wherever it was convenient. You could look down at it, go two floors further down, and look down at it again. There is now one of it, at one height. If you go below it, you are below it.
+- The ground has been informed. It comes down to the water everywhere, so the way to the sea is downhill and the way home is not. No field lies under it any more, which the fields had not noticed.
+- Halls beside a beach now come to the beach. Before, the beach came to them.
+- Caves, sewers and other deep places may come out on the sand. It is the only place they come out without a climb.
+- There is now always something at the end of a blind way. In one dream there was nothing, and somebody walked all that way.
+
 ## 27 December 2026, leaves last
 
 This applies to every dream, including the one you are in.

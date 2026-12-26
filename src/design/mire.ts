@@ -2,6 +2,7 @@ import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { landHeight } from './elevation';
+import { landKey } from './landForm';
 
 /**
  * The lie of the swamps (`ZoneDefinition.terrain.mire`): mud as far as anyone can see, sunk everywhere into sheets of
@@ -29,7 +30,7 @@ const flats = new Map<string, Flat>();
 
 /** The flat of a cell of the grid the flats are strewn on. */
 const flatOf = (seed: number, column: number, row: number): Flat => {
-    const key = `${seed},${column},${row}`;
+    const key = `${landKey(seed)},${column},${row}`;
     const known = flats.get(key);
     if (known) return known;
 

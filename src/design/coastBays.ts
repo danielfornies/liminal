@@ -1,6 +1,7 @@
 import { lerp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
+import type { LandsEnd } from './coastLand';
 
 /**
  * How the bays of a walk lie: where the first may begin, past the bedroom, how long they are and how far apart, how
@@ -119,6 +120,15 @@ export type Bay = { from: number; to: number };
  * - `open`, the same with nothing across it.
  */
 export type BayKind = 'glimpsed' | 'clifftop' | 'cove' | 'cutOff' | 'open';
+
+/** How the land meets the sea in each kind of bay. */
+export const landsEndOf = {
+    glimpsed: 'bank',
+    clifftop: 'cliff',
+    cove: 'beach',
+    cutOff: 'beach',
+    open: 'beach',
+} as const satisfies Record<BayKind, LandsEnd>;
 
 /** Which of the ways bays can lie a walk has. */
 export type BayLieId = keyof typeof bayConfig.lies;
