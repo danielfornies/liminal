@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the far side of the graveyard
+
+This applies to every dream, including the one you are in.
+
+- The hill behind the graves was bare. There are yews on it now, and a few dead trees. They have the look of having been there first.
+- Far off in the north and in the forest, the rocks were cut off straight at the sides, like scenery. They now come down to the ground, and in the north there is snow on their shoulders.
+
 ## 26 December 2026, as far as you can see
 
 This applies to every dream, including the one you are in.

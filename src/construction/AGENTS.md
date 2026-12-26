@@ -169,7 +169,8 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **a wall that is the land itself**, of rock, of mud or a hedge, has a crest that rises and falls (`landCrest.ts`) and a
   face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
-- **where edges close on rock** (`form.crags`) their ridges stand before it;
+- **where edges close on rock** (`form.crags`) their ridges stand before it, leaning back at the shoulder, where snow lies in
+  the north, and running down to the ground on either side of a way through;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
 - **the wall against the sea** breaks off at one height and another, and ends in spikes (`elements/seawall.ts`);
@@ -182,7 +183,7 @@ Past the built chunks the houses of a front are plain faces with windows and gab
 Japanese garden's wall is plastered as high up as the real one.
 
 **Woods go on to the horizon** (`elements/farTrees.ts`): spruces, birches, dead trees, the wrung trunks of the swamps, the
-maples and bamboo of the gardens, one simple shape for each kind. How many of each stand in a room is counted from what its
+old yews of the graveyards, the maples and bamboo of the gardens, one simple shape for each kind. How many of each stand in a room is counted from what its
 recipe really plants. A new room of a wooded zone takes what its zone has in `wooded`. If it grows something else it needs
 its line in `planted`, and a new garden always does, in `gardens`.
 

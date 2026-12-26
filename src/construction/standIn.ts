@@ -43,40 +43,65 @@ export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset
 /** How finely the face of a wall that is the land itself is drawn from afar. */
 const landGrain: FaceGrain = { column: 2, row: 2.6, proud: 0.03 - standInConfig.wallInset, isHollow: true };
 
-/** How a ridge of crags is drawn from afar: the peaks along an edge, and how far its foot reaches into the chunk. */
-const ridgeConfig = { peaks: 8, foot: 1.7, crest: 0.25 } as const;
+/**
+ * How a ridge of crags is drawn from afar, in metres: the pieces along an edge, how far its foot and its shoulder reach into
+ * the chunk, and the share of its height at which the shoulder leans back. It runs down over `end` where it stops.
+ */
+const ridgeConfig = { peaks: 6, foot: 1.7, shoulder: 1.05, crest: -0.35, leansAt: 0.8, end: 3.4 } as const;
 
-/** A jagged ridge along a closed edge, as high as the crag that stands there, broken where a way goes through it. */
+/** A jagged ridge along a closed edge, as high as the crag that stands there, coming down to the ground where a way goes through. */
 const drawRidge = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const { info, size } = owner;
     const { key, shape, neighbor } = info.edges[side];
     const span = openSpanOf(shape);
     const height = ridgeHeightOf(info.worldSeed, key, [info.record, neighbor]);
     const seed = hash(info.worldSeed, 'ridge from afar');
-    const { peaks, foot, crest } = ridgeConfig;
-    const crestAt = (along: number): number => {
+    const { peaks, foot, shoulder, crest, leansAt, end } = ridgeConfig;
+    const crestAt = (along: number, [start, stop]: Vec2): number => {
         const [x, , z] = wallFacePoint(side, along, 0, 0);
         const [wx, wz] = [info.coordinates.x * size + x, info.coordinates.z * size + z];
-        const ends = clamp(Math.min(along, size - along) / 5, 0, 1);
-        return height * (0.5 + 0.4 * ends + 0.5 * valueNoise(wx * 0.31, wz * 0.31, seed));
+        const inward = clamp(Math.min(along - start, stop - along) / Math.min(end, (stop - start) / 2), 0, 1);
+        return height * (0.9 + 0.5 * valueNoise(wx * 0.31, wz * 0.31, seed)) * Math.sqrt(inward * (2 - inward));
     };
-    const step = size / peaks;
-    for (let peak = 0; peak < peaks; peak++) {
-        const [from, to] = [peak * step, (peak + 1) * step];
-        if (span && to > span[0] && from < span[1]) continue;
+    const { wallLower, floor } = info.zone.materials;
+    const lying = info.record.zone === 'winter' ? floor : wallLower;
+    const [nx, , nz] = wallFaceNormal(side);
+    const point = (along: number, up: number, inset: number): Vec3 => wallFacePoint(side, along, up, inset);
+    const stretches: Vec2[] = span
+        ? [
+              [0, span[0]],
+              [span[1], size],
+          ]
+        : [[0, size]];
+    for (const stretch of stretches) {
+        const [start, stop] = stretch;
+        if (stop - start < 0.8) continue;
 
-        const corner = (along: number, up: number, inset: number): Vec3 => wallFacePoint(side, along, up, inset);
-        const [nx, , nz] = wallFaceNormal(side);
-        mesh.quad(
-            info.zone.materials.wallLower,
-            [
-                corner(from, -1.5, foot),
-                corner(to, -1.5, foot),
-                corner(to, crestAt(to), crest),
-                corner(from, crestAt(from), crest),
-            ],
-            [nx * 0.99, 0.14, nz * 0.99],
-        );
+        const count = Math.max(2, Math.round(((stop - start) / size) * peaks));
+        for (let peak = 0; peak < count; peak++) {
+            const [from, to] = [peak, peak + 1].map((at) => start + ((stop - start) * at) / count);
+            const [high, next] = [crestAt(from, stretch), crestAt(to, stretch)];
+            mesh.quad(
+                wallLower,
+                [
+                    point(from, -1.5, foot),
+                    point(to, -1.5, foot),
+                    point(to, next * leansAt, shoulder),
+                    point(from, high * leansAt, shoulder),
+                ],
+                [nx * 0.99, 0.14, nz * 0.99],
+            );
+            mesh.quad(
+                lying,
+                [
+                    point(from, high * leansAt, shoulder),
+                    point(to, next * leansAt, shoulder),
+                    point(to, next, crest),
+                    point(from, high, crest),
+                ],
+                [nx * 0.7, 0.7, nz * 0.7],
+            );
+        }
     }
 };
 

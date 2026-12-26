@@ -37,6 +37,14 @@ const crowded: readonly Vec2[] = [
     [0.4, 0.8],
 ];
 
+/** A heap of boughs with a blunt top, as a yew grows once nobody clips it. */
+const shaggy: readonly Vec2[] = [
+    [-0.8, 0.7],
+    [-0.25, 1],
+    [0.4, 0.86],
+    [0.84, 0.46],
+];
+
 /** A spire, widest at its foot: a spruce, or a clipped yew. */
 const spire: readonly Vec2[] = [[-0.86, 1]];
 
@@ -139,6 +147,15 @@ const farTrees = {
         around: 5,
         rings: spire,
     },
+    greatYew: {
+        leaves: 'yewHedge',
+        stem: 'bark',
+        tall: [4.5, 6.5],
+        wide: [1.7, 2.3],
+        crown: 0.82,
+        around: 6,
+        rings: shaggy,
+    },
     dead: { stem: 'deadwood', tall: [4.5, 11], wide: [0.9, 1.9], limbs: 4, crooked: 0.07 },
     bareBirch: { stem: 'fairCream', tall: [5, 12], wide: [0.8, 1.5], limbs: 4, crooked: 0.04 },
     twisted: { stem: 'mireBark', tall: [4.5, 9], wide: [1.4, 2.7], limbs: 5, crooked: 0.16 },
@@ -156,6 +173,7 @@ const wooded: Partial<Record<ZoneId, Planting>> = {
     winter: { dead: 3, spruce: 1, bareBirch: 1 },
     swamp: { twisted: 2 },
     ghostPark: { birch: 3, aspen: 1, bareBirch: 1 },
+    cemetery: { greatYew: 2, dead: 1 },
 };
 
 /** The Japanese gardens, each its own. */
@@ -187,8 +205,8 @@ const planted: Partial<Record<ArchetypeId, Planting>> = {
     boulderField: { spruce: 6 },
     bog: { willow: 2, birch: 2, dead: 2, spruce: 2 },
     snowySpruces: { spruce: 9, dead: 3 },
-    winterBirches: { bareBirch: 14, dead: 2 },
-    deadWood: { dead: 13, bareBirch: 3 },
+    winterBirches: { bareBirch: 13, dead: 2 },
+    deadWood: { dead: 12, bareBirch: 3 },
     frozenCanyon: { dead: 8, bareBirch: 2 },
     iceDen: { dead: 8, bareBirch: 2 },
     icefall: { dead: 7, bareBirch: 2 },
@@ -205,6 +223,10 @@ const planted: Partial<Record<ArchetypeId, Planting>> = {
     gatehouse: { yew: 6 },
     lychGate: { yew: 2 },
     tombCircle: { ancient: 1 },
+    graveRows: { yew: 1, dead: 1 },
+    familyPlots: {},
+    mausoleumRow: {},
+    whiteStones: {},
     loneTree: { ancient: 1 },
 };
 
