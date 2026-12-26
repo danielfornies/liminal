@@ -370,9 +370,11 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   manifolds and shutters stand at a body's height. Over them decks carry vessels, ducts, hoppers and tanks, tier on
   tier, up to `plantHeightAt`, the same from both sides of an edge, and chimneys go up out of the top. Some of them rise
   in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
-  stand-in draws the same heap's outline (`plantSteps`). Over `nearHeight` it is drawn coarser and without rails.
+  stand-in draws the same heap's outline (`plantSteps`), clad in the plant's own dark colours from the ground up: the bare wall
+  behind would stand as a pale slab before the chimneys past it. Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
   (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).
+  Where the works come down to the sea, they show this face to the beach in place of the shore's own wall (`design/fronts.ts`).
 
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
