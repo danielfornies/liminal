@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, held outside
+
+This applies to dreams you have not started yet.
+
+- The school is holding the exam out on the field. Nobody has turned up, and one candidate has already left.
+- The office's paperwork has come down into the courtyard. One window is still lit. Someone up there is still working on it.
+- There are houses standing in the corn. The corn goes right up to the back door, and you may go in at it.
+
 ## 26 December 2026, out for some air
 
 This applies to dreams you have not started yet.
