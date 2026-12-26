@@ -10,7 +10,8 @@ This applies to dreams you have not started yet.
 - You may walk through a stranger's flat, front door to back. The television is on. Do not wait for them.
 - The corner shop is open, in the sense that its shutter is only half down. Somebody has left a wash on at the launderette. It has been on for some time.
 - There are houses between the back gardens. You go in at the kitchen door and out at the next kitchen door. One of them is laid for dinner, for rather a lot of people.
-- In one house the lawn has moved into the living room. In another it is the sky, and the fireplaces have stayed where they were, one above the other.
+- In one house the lawn has moved into the living room. In another it is the sky, and the bed upstairs is still made.
+- One house has had its floors taken out. The wallpaper stayed, and the doors, and the fireplaces, one above another. Somebody has lit the one on the third floor.
 - The concrete halls have a lake in the middle. It has been put on a shelf. You walk through it at the bottom, dry, and there is a boat next to your head.
 - The white tiles go outside now, for a bit. The water comes up to the knee. There is a ladder to get out, and it is a very long one.
 - There is a glasshouse in the forest, with the evening left on in it. The trees outside have come up to the glass to look at the trees inside.

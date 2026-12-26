@@ -378,8 +378,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **Front rooms** (`frontRooms`): front room after front room in a line, each the same armchair turned to the same television under the paper
     of another decade. In one of them the chair has turned round.
   - **All their kitchens** (`longKitchen`): a row of the same stone sink, each under its own window, and all the tables pushed end to end and laid.
-  - The stair hall is the connector, and the way down goes to a brick cellar, never more than three storeys, since any deeper its
-    last flight has no headroom.
+  - **The house with its floors out** (`guttedHouse.ts`): the connector. Every floor has been taken out, and the walls still have its
+    rooms on them, four to a floor in papers of their own, with sawn joists where the boards were, a door shut on each landing that
+    is gone, and one chimney with a fireplace for every floor. One of the fires, out of reach, is lit. In a low house the
+    lamp hangs from the top.
+  - The way down goes to a brick cellar, never more than three storeys, since any deeper its last flight has no headroom.
   - A garden window (`addGardenWindow`) goes only in a wall that gives on a garden (`gardenSides`). A front room that can take none
     has a weak bulb, or it would be black.
 - **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
