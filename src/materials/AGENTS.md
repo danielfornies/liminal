@@ -46,7 +46,7 @@ generator or helper they use empties it on the next load, in development too.
 | `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `fallsMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, light volumes, beams, and the air lit by a stained window |
-| `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth |
+| `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth, and the smoke seen far off over the roofs |
 | `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
 

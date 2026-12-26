@@ -29,6 +29,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
+| `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
@@ -582,7 +583,8 @@ place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
   CPU knows it too (`fogWallAt`), for what fades by the haze round the eye;
 - over a place with `smog`, as the industry has, a ceiling of it hangs from about 19 m over the land there (`smogConfig`
   in `materials/nodes/smog.ts`). It thickens with height until the tallest chimneys are swallowed, and rolls on the wind.
-  Surfaces, smoke and the sky are all seen through it, so a chimney fades into it with no edge;
+  Surfaces, smoke and the sky are all seen through it, so a chimney fades into it with no edge. The yards
+  round the eye say how thick it is, and the halls between them hardly (`gatherNearby`), so it clears over an open yard;
 - rain falls only as hard as the weather rains: a zone's `particles.rain` is how thick it falls in a
   downpour, and blown sand and veils of dust, and torn leaves, thicken with the weather (`follows` on a look);
 - each weather blows harder or softer (`wind`) and swings wider or narrower between lull and gust
@@ -684,6 +686,30 @@ All of it is cheap:
 A new kind takes a channel of the atmosphere vector, which grows its GPU layers as needed
 (`particleChannels` in `atmosphere/atmosphereBlend.ts`). The shaders read rain through `rainAt`, never a
 fixed layer.
+
+## The skyline of the works
+
+Two things stand over the works, and neither belongs to a chunk. Both are drawn with the pieces in `skylinePlant.ts`:
+
+- **The organs on the roofs** (`Skyline.ts`, `design/roofChimneys.ts`) stand as far out as the stand-ins do, over rooms built
+  and rooms stood in for alike, so nothing about them changes as one gives way to the other. They are six draws: storeys,
+  chimneys and ranks of pipes, all instanced, one for the smoke and two for the fires, which leap to two different times.
+- **The cathedrals past them** (`ChimneyCathedrals.ts`, `design/chimneyCathedrals.ts`) belong to the sky. They stay as far off
+  however long the walk, and come out of the sky over a few seconds as the works begin. They are seven draws, and cost about
+  1.5 ms at 1080p, all of it in their pixels.
+
+How they are seen:
+
+- **Through the air of the open sky** they stand against (`throughOpenAir`), never that of the dark halls under them. The
+  haze thins with height, so they stand dark against the clouds. **The cathedrals keep more of it than the roofs do**
+  (`haze`): whatever is further off must be the paler, or the plain stand-ins before it show as white slabs.
+- **The clouds take their tops** raggedly (`belowClouds`), and drift across them. What is gone is discarded, so that it hides
+  nothing behind it.
+- **The cathedrals lie past the far plane**, so each corner keeps its place on the screen but is drawn as deep as if it lay
+  just short of it (`drawnFarOff`). Two faces of theirs less than two metres apart may flicker.
+- **What burns in them glows by its albedo** (`glows`), as they are lit by the sky alone.
+- **Shaders compile off the frame** before anything shows (`Unveiler`), and the cathedrals are laid a step to a frame.
+- **Only the main camera draws them.** Nothing of them collides, lights a room or throws a shadow.
 
 ## Measuring
 

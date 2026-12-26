@@ -1,6 +1,7 @@
 import {
     attribute,
     cameraPosition,
+    Discard,
     dot,
     Fn,
     floor,
@@ -33,6 +34,19 @@ const bayer2 = (cell: Node<'vec2'>): Node<'float'> => {
 /** A 4×4 ordered dither threshold in [0, 1). */
 const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
 
+/** What the air between the eye and `position` makes of `color` there. */
+export type ThroughAir = (color: Node<'vec3'>, position: Node<'vec3'>) => Node<'vec3'>;
+
+/**
+ * How the things on the skyline are seen: the air before them, how much of what stands at a point is left there, from 0 to
+ * 1, and where on the screen their corners go, for what lies past the far plane.
+ */
+export type SkylineLook = {
+    throughAir: ThroughAir;
+    remains: (position: Node<'vec3'>) => Node<'float'>;
+    corners?: Node<'vec4'>;
+};
+
 /**
  * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
@@ -40,14 +54,18 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * is its colour from far off, and `a_light` the share of its place's fill that reaches it, whether the sun does, and
  * whether it is the outside of a building.
  */
-export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
+export const createStandInMaterial = (shared: SharedUniforms, skyline?: SkylineLook): MeshBasicNodeMaterial => {
     const environmentFill = uniform(standInLight.environmentFill);
     const albedo = attribute<'vec3'>('a_albedo', 'vec3');
     const light = attribute<'vec3'>('a_light', 'vec3');
     const presence = attribute<'float'>('a_presence', 'float');
-    const material = new MeshBasicNodeMaterial({ fog: false });
+    const material = new MeshBasicNodeMaterial({ fog: false, transparent: !!skyline });
+    if (skyline?.corners) material.vertexNode = skyline.corners;
     // Inside an `Fn`, since the march through the haze needs a shader's statements to stand in.
     material.colorNode = Fn(() => {
+        const remains = skyline?.remains(positionWorld).toVar();
+        // What the clouds have taken hides nothing behind it, and is not worked out.
+        if (remains) Discard(remains.lessThan(0.004));
         const normal = normalize(normalWorld).toVar();
         // The air of the place this surface faces, or the eye's for the outside of a building, as the surface material
         // reads it.
@@ -64,7 +82,9 @@ export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMate
                 .mul(1 / Math.PI)
                 .add(environment),
         );
-        return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }), 1);
+        if (!skyline || !remains) return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }), 1);
+
+        return vec4(skyline.throughAir(color, positionWorld), remains);
     })();
     material.maskNode = presence.greaterThanEqual(1).or(bayer(screenCoordinate.xy).lessThan(presence));
     return material;

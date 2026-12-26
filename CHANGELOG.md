@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the organ
+
+The first two of these apply to every dream, including the one you are in, the last to dreams you begin from now on.
+
+- The chimneys of the works have been climbing on one another. Seen from the yards they are now a cathedral, or several, with the pipes of an organ up every tower. The tops are in the smog and have not been inspected.
+- Some of the pipes smoke and some of them burn. Nobody has been found at the keys. It is not playing yet.
+- Some of the yards have been cleared from one side to the other, so that you can stand in the middle and look up. There is nothing there but ash. You may take as long as you like.
+
 ## 26 December 2026, two things about the wave
 
 This applies to the last shores of every dream, including the one you are in.

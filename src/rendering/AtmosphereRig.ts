@@ -307,7 +307,7 @@ export class AtmosphereRig {
         this.nearbyAge = 0;
         this.nearby.fill(0);
         this.snowNear = 0;
-        const smog = { gathered: 0, points: 0 };
+        const smog = { gathered: 0, weight: 0 };
         for (const radius of [...nearbyRings, ...snowRings]) {
             const points = radius === 0 ? 1 : 8;
             for (let point = 0; point < points; point++) {
@@ -316,8 +316,10 @@ export class AtmosphereRig {
                 this.snowNear = Math.max(this.snowNear, this.sample[channels.snowCover]);
                 if (radius > nearbyRings[nearbyRings.length - 1]) continue;
 
-                smog.gathered += this.sample[channels.smog];
-                smog.points++;
+                // The yards themselves say how thick it is, and the halls between them hardly.
+                const weight = this.sample[channels.open] + 0.05;
+                smog.gathered += this.sample[channels.smog] * weight;
+                smog.weight += weight;
 
                 particleKinds.forEach((kind, index) => {
                     this.nearby[index] = Math.max(this.nearby[index], this.sample[particleChannels[kind]]);
@@ -325,7 +327,7 @@ export class AtmosphereRig {
             }
         }
         // Half of what lies round about being the works' is enough for all of the sky over them.
-        this.smogAround = clamp((2 * smog.gathered) / smog.points, 0, 1);
+        this.smogAround = clamp((2 * smog.gathered) / smog.weight, 0, 1);
     }
 
     /**

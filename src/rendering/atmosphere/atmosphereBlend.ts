@@ -1,5 +1,7 @@
 import { Color } from 'three';
+import type { ArchetypeId } from '../../design/archetypes';
 import { finishedZone } from '../../design/finishes';
+import { zoneUnderSky } from '../../design/openYards';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { lerp, smoothstep } from '../../shared/math';
@@ -100,10 +102,10 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
     return [color.r * scale, color.g * scale, color.b * scale];
 };
 
-/** A zone's atmosphere, in the wing done out in `finish`, flattened into numbers that blend linearly. */
-export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
+/** A zone's atmosphere, in the wing done out in `finish` and over a room of `archetype`, flattened into numbers that blend linearly. */
+export const atmosphereVector = (zone: ZoneId, finish = 0, archetype?: ArchetypeId): Float32Array => {
+    const { atmosphere, enclosure, aloft } = definitionOf({ zone, finish, archetype });
     const vector = new Float32Array(vectorLength);
-    const { atmosphere, enclosure, aloft } = finishedZone(zones[zone], finish);
     const { hemisphere } = atmosphere;
     vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
     vector[channels.environment] = atmosphere.environment.intensity;
@@ -141,10 +143,12 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
 };
 
 /**
- * Whose air a chunk holds: its zone, and the finish its wing is done out in. A shore is `litBy` the place it lies below,
+ * Whose air a chunk holds: its zone, the finish its wing is done out in, and its room, since some lie under a sky of
+ * their own (`zoneUnderSky`). A shore is `litBy` the place it lies below,
  * by some `share`, from 0 to 1.
  */
-export type Place = Pick<ChunkRecord, 'zone' | 'finish'> & { litBy?: { zone: ZoneId; share: number } };
+export type Place = Pick<ChunkRecord, 'zone' | 'finish'> &
+    Partial<Pick<ChunkRecord, 'archetype'>> & { litBy?: { zone: ZoneId; share: number } };
 
 /** What a place lends of its air to the shore below it: its light, its sky and the hour it keeps, but not its haze or its wind. */
 const lentChannels: readonly number[] = [
@@ -165,10 +169,15 @@ const lentChannels: readonly number[] = [
     channels.gold,
 ];
 
+const definitionOf = ({ zone, finish, archetype }: Omit<Place, 'litBy'>): ZoneDefinition => {
+    const finished = finishedZone(zones[zone], finish);
+    return archetype ? zoneUnderSky(finished, archetype) : finished;
+};
+
 const placeVectors = new Map<ZoneDefinition, Float32Array>();
 
-const vectorOf = ({ zone, finish, litBy }: Place): Float32Array => {
-    const own = ownVectorOf({ zone, finish });
+const vectorOf = ({ zone, finish, archetype, litBy }: Place): Float32Array => {
+    const own = ownVectorOf({ zone, finish, archetype });
     if (!litBy?.share) return own;
 
     const lender = ownVectorOf({ zone: litBy.zone });
@@ -177,11 +186,11 @@ const vectorOf = ({ zone, finish, litBy }: Place): Float32Array => {
     return vector;
 };
 
-const ownVectorOf = ({ zone, finish = 0 }: Place): Float32Array => {
-    const definition = finishedZone(zones[zone], finish);
+const ownVectorOf = ({ zone, finish = 0, archetype }: Place): Float32Array => {
+    const definition = definitionOf({ zone, finish, archetype });
     let vector = placeVectors.get(definition);
     if (!vector) {
-        vector = atmosphereVector(zone, finish);
+        vector = atmosphereVector(zone, finish, archetype);
         placeVectors.set(definition, vector);
     }
     return vector;

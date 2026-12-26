@@ -135,6 +135,7 @@ import { officeRingArchetypes } from './officeRings';
 import { officeStepArchetypes } from './officeSteps';
 import { openCabinArchetypes } from './openCabins';
 import { openHouseArchetypes } from './openHouse';
+import { openYardArchetypes } from './openYards';
 import { organWalkArchetypes } from './organWalk';
 import { orreryArchetypes } from './orrery';
 import { palaceArchetypes } from './palace';
@@ -440,6 +441,7 @@ export const archetypes = dressed({
     ...cutGroundArchetypes,
     ...lightSeamArchetypes,
     ...leftGroundArchetypes,
+    ...openYardArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

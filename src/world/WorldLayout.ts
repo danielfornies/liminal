@@ -71,6 +71,7 @@ import {
     sameWing,
     wingMood,
 } from '../design/moods';
+import { zoneUnderSky } from '../design/openYards';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
@@ -1155,7 +1156,7 @@ export class WorldLayout {
         return {
             coordinates,
             record,
-            zone: finishedZone(zones[record.zone], record.finish),
+            zone: zoneUnderSky(finishedZone(zones[record.zone], record.finish), record.archetype),
             edges: this.edgesOf(coordinates),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
