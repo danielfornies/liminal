@@ -353,48 +353,6 @@ export const lap: Voice = (context, output, noise) => {
 };
 
 /**
- * Something very large a long way down, heard through the water: a low note that sags and catches, its breath under it,
- * and the same again fainter from further off. `level` is about 1 for one going by.
- */
-export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBank, level: number): void => {
-    const start = context.currentTime;
-    const root = anyBetween(58, 76);
-    for (const [late, share] of [
-        [0, 1],
-        [anyBetween(3.4, 5), 0.3],
-    ]) {
-        const at = start + late;
-        const seconds = anyBetween(4.5, 7);
-        const throat = filter(context, 'lowpass', 210, 2.2);
-        throat.frequency.setValueAtTime(130, at);
-        throat.frequency.linearRampToValueAtTime(240, at + seconds * 0.35);
-        throat.frequency.linearRampToValueAtTime(95, at + seconds);
-        for (const [detune, voice] of [
-            [0, 1],
-            [9, 0.6],
-            [-1190, 0.8],
-        ]) {
-            const note = context.createOscillator();
-            note.type = 'sawtooth';
-            note.detune.value = detune;
-            note.frequency.setValueAtTime(root * 0.86, at);
-            note.frequency.linearRampToValueAtTime(root * 1.12, at + seconds * 0.3);
-            note.frequency.exponentialRampToValueAtTime(root * 0.55, at + seconds);
-            note.connect(gain(context, voice)).connect(throat);
-            note.start(at);
-            note.stop(at + seconds + 0.1);
-        }
-        noiseAt(context, noise.brown, at, seconds).connect(gain(context, 0.5)).connect(throat);
-        const swell = gain(context, 0);
-        swell.gain.setValueAtTime(0, at);
-        swell.gain.linearRampToValueAtTime(0.09 * level * share, at + seconds * 0.4);
-        swell.gain.linearRampToValueAtTime(0, at + seconds);
-        throat.connect(swell);
-        output(swell, 0, anyBetween(-0.5, 0.5));
-    }
-};
-
-/**
  * How loud the great wave is at its nearest, how long it takes to be noticed, in seconds, and the least change heard. Its
  * `crest` is heard falling the plainer the nearer it is, from a level far off to one close by. The `note` some of them hum is a
  * few tones, each with its level, so close together that they beat.
@@ -484,7 +442,6 @@ const deepWater = {
     to: 15,
     cutoff: [280, 70],
     pressure: [0.14, 0.26],
-    groans: [28, 80],
     hush: [68, 79],
 } as const;
 
@@ -513,7 +470,6 @@ export class WadingSound {
     private readonly underwaterBed: GainNode;
     private wasUnderwater = false;
     private nextBubble = 0;
-    private nextGroan = 0;
 
     /**
      * `muffle` sits between the mix and the speakers; `clear` goes straight to the speakers, for what is heard
@@ -589,14 +545,6 @@ export class WadingSound {
             });
             this.nextBubble = now + (anyBetween(0.15, 1.4) * (1 + 5 * down)) / left;
         }
-        if (!underwater || down < 0.25) this.nextGroan = now + anyBetween(...deepWater.groans);
-        else if (now >= this.nextGroan) this.groan(0.35 * down * left);
-    }
-
-    /** Lets something far down be heard, unless it was a moment ago. */
-    groan(level: number): void {
-        this.nextGroan = this.context.currentTime + anyBetween(...deepWater.groans);
-        groan(this.context, this.clear, this.noise, level);
     }
 
     /** The head going under: a dull gulp and a rush of bubbles past the ears. */

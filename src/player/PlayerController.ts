@@ -8,7 +8,17 @@ import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { type Effort, Stamina } from './Stamina';
 import { WetFeet } from './WetFeet';
-import { abyssPace, dragDepth, holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
+import {
+    abyssDraw,
+    abyssPace,
+    dragDepth,
+    heldPace,
+    holdOfWater,
+    sinkingSpeed,
+    wadingAcceleration,
+    wadingPace,
+    wadingSurge,
+} from './wading';
 
 const movement = {
     walkSpeed: 1.45,
@@ -101,6 +111,8 @@ export class PlayerController {
     pitch = 0;
     /** How far the ground under it shakes the eye now, along x, y and z, in metres (`tremor.ts`). */
     readonly tremor = new Vector3();
+    /** The way out over the abyss, a unit vector along `x` and `z`, once the water there has let go of the body and it falls. */
+    drawnOut?: Vec2;
     onFootstep?: (event: FootstepEvent) => void;
     onWaterCrossing?: (event: WaterCrossing) => void;
     /** The strength to run: tired, the body runs slower, and spent, it stands until it has caught its breath. */
@@ -117,6 +129,8 @@ export class PlayerController {
     /** How far the body stoops, out of strength, from 0 to 1. */
     private stoop = 0;
     private standingInWater = false;
+    /** Whether the body pushes on into the abyss and the water holds it back. */
+    private heldAtLip = false;
     private readonly wetFeet = new WetFeet();
     /** How far down the body is, from 0 (upright) to 1 (crouched). */
     private duck = 0;
@@ -152,6 +166,11 @@ export class PlayerController {
 
     get inWater(): boolean {
         return this.standingInWater;
+    }
+
+    /** Whether the player pushes on over the lip of the abyss, against the water that holds them there. */
+    get pushesAtLip(): boolean {
+        return this.heldAtLip;
     }
 
     /** How far the feet are below the water's surface, 0 out of the water. */
@@ -208,6 +227,7 @@ export class PlayerController {
         this.fallSpeed = 0;
         this.plunge = undefined;
         this.climb = undefined;
+        this.drawnOut = undefined;
         this.updateCamera(0);
     }
 
@@ -286,20 +306,34 @@ export class PlayerController {
             -cos * intent.forward - sin * intent.strafe,
         );
         if (wish.lengthSq() > 1) wish.normalize();
+        if (this.drawnOut) {
+            this.fallFrom(this.drawnOut, wish, deltaSeconds);
+            return;
+        }
         if (moving && this.takeHoldOfEdge(wish.clone().normalize())) return;
 
         const depth = this.waterDepth;
         const onSteps = depth > 0 && moving && this.isOnPoolSteps(wish);
         const { x, y, z } = this.position;
         const drag = dragDepth(depth, this.surfaceAt([x, z], y) === 'mud');
-        const pace =
-            wadingPace(drag, onSteps) *
-            wadingSurge(drag, this.stridePhase) *
-            (depth > 0 ? abyssPace(depth, this.depthAhead(wish), this.physics.brink) : 1);
+        const left = depth > 0 ? abyssPace(depth, this.depthAhead(wish), this.physics.brink) : 1;
+        this.heldAtLip = moving && left < heldPace;
+        const pace = wadingPace(drag, onSteps) * wadingSurge(drag, this.stridePhase) * left;
         const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
         if (this.slope) this.slideDown(this.slope, deltaSeconds);
         else if (this.plunge !== 'airborne')
             this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(wadingAcceleration(drag, onSteps), deltaSeconds));
+        this.advance(deltaSeconds);
+    }
+
+    /** Drawn out over the abyss, the body goes where the water takes it, and hardly where it is asked to. */
+    private fallFrom([x, z]: Vec2, wish: Vector2, deltaSeconds: number): void {
+        const { outward, steers, gathers } = abyssDraw;
+        this.heldAtLip = false;
+        this.velocity.lerp(
+            wish.multiplyScalar(steers).add(new Vector2(x, z).multiplyScalar(outward)),
+            dampFactor(gathers, deltaSeconds),
+        );
         this.advance(deltaSeconds);
     }
 
@@ -453,7 +487,13 @@ export class PlayerController {
             this.fallSpeed = 0;
             this.position.y = floor.height;
         } else if (drop > 0) {
-            this.fallSpeed = sinkingSpeed(this.fallSpeed, this.waterDepth, movement.gravity, deltaSeconds);
+            this.fallSpeed = sinkingSpeed(
+                this.fallSpeed,
+                this.waterDepth,
+                movement.gravity,
+                deltaSeconds,
+                !!this.drawnOut,
+            );
             impact = this.fallSpeed;
             this.position.y = Math.max(floor.height, this.position.y - this.fallSpeed * deltaSeconds);
         } else {
@@ -491,8 +531,8 @@ export class PlayerController {
     }
 
     private updateCamera(deltaSeconds: number): void {
-        // Sliding, or on the way into a pool, the feet are still.
-        const afoot = !this.slope && !this.plunge && !this.climb;
+        // Sliding, falling or on the way into a pool, the feet are still.
+        const afoot = !this.slope && !this.plunge && !this.climb && !this.drawnOut;
         const speed = afoot ? this.pace : 0;
         const wading = holdOfWater(this.waterDepth);
         const strideMeters = movement.strideMeters * (1 + (movement.wadingStride - 1) * wading);

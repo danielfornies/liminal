@@ -377,14 +377,28 @@ export const lidsMoving = (pose: EyePose, parting: boolean): EyeSequence =>
               ],
     );
 
+/** The eyes shut at a stroke, and kept shut for `seconds`. */
+export const allDark = (pose: EyePose, seconds: number): EyeSequence =>
+    new EyeSequence(
+        [
+            { at: 0, pose },
+            { at: seconds, pose },
+        ],
+        [
+            [0, 0],
+            [seconds, 0],
+        ],
+    );
+
 /** Seconds in the dark while someone is dragged off, before their eyes open. */
 export const draggedSeconds = 4.6;
 
 /**
  * Coming round on the floor at `feet` after being dragged there in the dark: on one side, the eyes parting on a tilted
- * floor and falling shut again, then up on the hands, onto the knees, and standing, facing `yaw`.
+ * floor and falling shut again, then up on the hands, onto the knees, and standing, facing `yaw`. The dark lasts `lead`
+ * seconds.
  */
-export const comingRound = (feet: Vec3, yaw: number): EyeSequence => {
+export const comingRound = (feet: Vec3, yaw: number, lead: number = draggedSeconds): EyeSequence => {
     const [x, y, z] = feet;
     const forward: Vec2 = [-Math.sin(yaw), -Math.cos(yaw)];
     const pose = (height: number, ahead: number, pitch: number, roll: number, turned = 0): EyePose => ({
@@ -394,7 +408,6 @@ export const comingRound = (feet: Vec3, yaw: number): EyeSequence => {
         roll,
     });
     const lying = pose(0.17, -0.12, 0.05, 1.25, 0.35);
-    const lead = draggedSeconds;
     return new EyeSequence(
         [
             { at: 0, pose: lying },

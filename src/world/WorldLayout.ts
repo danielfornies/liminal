@@ -311,6 +311,9 @@ const landsEndOf = { glimpsed: 'bank', clifftop: 'cliff', open: 'beach' } as con
 /** The chunks round one that lies near enough to the ways over the clouds to be seen from them. */
 const underSkyOffsets = offsetsWithin(1, 8);
 
+/** The chunks round one out over the abyss, nearest first, where the beach it lies off may be. */
+const beachOffsets = offsetsWithin(0, 30);
+
 /** How far off another shore lies at the least, in chunks: too far to be seen from the door that leads there. */
 const otherShoreFrom = 11;
 
@@ -1936,6 +1939,15 @@ export class WorldLayout {
         return Math.abs(this.seaAt(bed, this.seaLevelBy(chunk)).depth - depth) < shoreConfig.asDeep
             ? { position: bed, outward }
             : undefined;
+    }
+
+    /** The beach nearest a chunk of the sea, and the way out to sea there; none where it lies off no beach. */
+    beachNear({ x, z }: ChunkCoordinates): { position: Vec2; outward: Vec2 } | undefined {
+        for (const [dx, dz] of beachOffsets) {
+            const beach = this.beachIn({ x: x + dx, z: z + dz });
+            if (beach) return beach;
+        }
+        return undefined;
     }
 
     /** The dry middle of the beach nearest the middle of a chunk, and the way out to sea there; none without a beach. */

@@ -361,6 +361,29 @@ describe('the coast', () => {
     });
 });
 
+describe('washed up on the shore', () => {
+    test('wherever the bed ends, a dry beach lies within reach', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, emptySave());
+            const lips = seaAlong(layout, 30).filter((chunk) => {
+                const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
+                const { out } = layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0);
+                return Math.abs(out - seaProfiles[layout.seaProfile].lip) < size;
+            });
+            expect(lips.length).toBeGreaterThan(5);
+            for (const lip of lips.filter((_, index) => index % 7 === 0)) {
+                const beach = layout.beachNear(lip);
+                if (!beach) throw new Error(`no beach from ${lip.x},${lip.z} in ${seed}`);
+
+                const [x, z] = beach.position;
+                const shore = { x: Math.floor(x / size), z: Math.floor(z / size) };
+                expect(layout.seaAt(beach.position, layout.seaLevelNear(shore) ?? 0).out).toBeLessThan(0);
+                expect(Math.hypot(...beach.outward)).toBeCloseTo(1);
+            }
+        }
+    });
+});
+
 /** The rooms of a world's walk that have their front on the sea, each with the side it is on. */
 const frontsAlong = (layout: WorldLayout): { chunk: ChunkCoordinates; side: Side }[] =>
     [...(layout.journey?.places.keys() ?? [])].flatMap((key) => {
