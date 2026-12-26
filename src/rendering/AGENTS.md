@@ -503,6 +503,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
 - **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
   stands on the beach.
+- **It takes after its bay's mood** (`WaveManner` in `design/greatWave.ts`): how fast its water climbs, how dark, glassy, foaming
+  and ragged it is, how grey, and how plainly it stands out of the haze. Each is a uniform (`look` in `materials/tsunamiMaterial.ts`),
+  1 being the usual, so all of them are one shader. It changes from one to another only while nobody sees it, as it comes nearer.
+  However plainly it stands, its foot keeps its mist: a dark wave meets a bright sea along a cut without it.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.

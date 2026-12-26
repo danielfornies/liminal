@@ -1,8 +1,10 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
-import { greatWaveConfig, waveStance } from '../../design/greatWave';
+import { greatWaveConfig, type WaveManner, waveMannerOf, waveManners, waveStance } from '../../design/greatWave';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { createTsunamiMaterial, createTsunamiState, lostIn, waveShape } from '../../materials/tsunamiMaterial';
+import { typedEntries } from '../../shared/objects';
 import type { Vec2 } from '../../types/geometry';
+import type { Mood } from '../../types/moods';
 
 /**
  * The wave on the horizon, right across it, that is always about to come. It keeps as far off however anyone walks, and its
@@ -79,6 +81,8 @@ const sheetGeometry = (): BufferGeometry => {
  */
 export class Tsunami {
     readonly mesh: Mesh;
+    /** What it is like off this bay. It changes only while nobody sees it. */
+    manner: WaveManner = waveManners.glassy;
     private readonly state = createTsunamiState();
     /** Seconds on a shore, and seconds since the sea was last in sight. */
     private ashore = 0;
@@ -117,8 +121,12 @@ export class Tsunami {
         this.isWatched = false;
     }
 
-    /** Stands it out to sea from the eye at `level`, no nearer than the `span` of the bay the eye is by lets it come. */
-    update(deltaSeconds: number, camera: Camera, level: number, [least, most]: Vec2): void {
+    /**
+     * Stands it out to sea from the eye at `level`, no nearer than the `span` of the bay the eye is by lets it come, and as
+     * the `mood` of that bay has it.
+     */
+    update(deltaSeconds: number, camera: Camera, level: number, { span, mood }: { span: Vec2; mood: Mood }): void {
+        const [least, most] = span;
         const { unseen, after, turnedAway, shipAside } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
         const { u_sea } = this.shared;
@@ -132,7 +140,10 @@ export class Tsunami {
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
         walked.value = camera.position.z * x - camera.position.x * z;
         const { hasRisen } = this;
-        if (isUnseen || !this.isWatched) this.near = Math.max(this.near, least);
+        if (isUnseen || !this.isWatched) {
+            this.near = Math.max(this.near, least);
+            this.manner = waveManners[waveMannerOf[mood]];
+        }
         this.unseen = isUnseen ? this.unseen + deltaSeconds : 0;
         if (!isUnseen) {
             this.hasCome = false;
@@ -159,7 +170,8 @@ export class Tsunami {
         const stance = waveStance(this.near);
         if (!stance) return;
 
-        const { height, away, apron, leans, veiled } = this.state;
+        const { height, away, apron, leans, veiled, look } = this.state;
+        for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
         height.value = stance.height;
         away.value = stance.away;
         apron.value = stance.apron;

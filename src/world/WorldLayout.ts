@@ -61,7 +61,16 @@ import {
     useJourneyEdition,
 } from '../design/journey';
 import { metOdds } from '../design/meetings';
-import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
+import {
+    bayMood,
+    dreamtWingMood,
+    leanedRoomOdds,
+    moodConfig,
+    moodedOdds,
+    roomMood,
+    sameWing,
+    wingMood,
+} from '../design/moods';
 import { waysBetween } from '../design/precincts';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { quarterEdgeOdds, quarterOdds } from '../design/quarters';
@@ -79,7 +88,7 @@ import {
     slideCrosses,
     waysThrough,
 } from '../design/skySlides';
-import { chunkStrangeness } from '../design/strangeness';
+import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
@@ -1712,10 +1721,15 @@ export class WorldLayout {
         return !isAloft;
     }
 
-    /** How near the great wave may come off the bay a chunk is nearest (`waveSpan`): all the way in a preview of the sea. */
-    waveSpanBy(chunk: ChunkCoordinates): Vec2 {
+    /**
+     * The great wave off the bay a chunk is nearest: how near it may come (`waveSpan`), all the way in a preview of the sea,
+     * and the mood it takes after, which is the bay's from now on.
+     */
+    waveBy(chunk: ChunkCoordinates): { span: Vec2; mood: Mood } {
         const { coast, journey } = this;
-        return coast && journey?.bays ? waveSpan(journey.bays, coast.bayOf(chunk)) : [0, 1];
+        this.settleBayMood(chunk);
+        const span: Vec2 = coast && journey?.bays ? waveSpan(journey.bays, coast.bayOf(chunk)) : [0, 1];
+        return { span, mood: this.bayMoodBy(chunk) };
     }
 
     /** Whether the walk comes by the sea anywhere. */
@@ -1991,6 +2005,42 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /** The one mood of the bay a chunk is nearest: what the save keeps of it, or what it would be if settled now. */
+    private bayMoodBy(chunk: ChunkCoordinates): Mood {
+        if (this.overrides.mood) return this.overrides.mood;
+
+        const { bays } = this.journey?.bays ?? {};
+        const bay = this.coast?.bayOf(chunk) ?? 0;
+        const settled = this.save.bayMoods ?? {};
+        if (settled[bay]) return settled[bay];
+
+        const { from, to } = bays?.[bay] ?? { from: 0, to: 0 };
+        const heart = this.journey?.spine.find(({ along }) => along >= (from + to) / 2) ?? { x: 0, z: 0 };
+        const strangeness = strangenessAt(this.seed, [
+            heart.x * worldConfig.chunkSize,
+            heart.z * worldConfig.chunkSize,
+        ]);
+        const on = bays && bays.length > 1 ? bay / (bays.length - 1) : 0;
+        return bayMood(
+            this.seed,
+            { bay, on, strangeness },
+            leaningOf(this.save.dreamer ?? freshDreamer()),
+            [settled[bay - 1], settled[bay + 1]].filter((mood) => mood !== undefined),
+        );
+    }
+
+    /** Saves the mood of the bay a chunk is nearest, as anyone first comes near it. */
+    private settleBayMood(chunk: ChunkCoordinates): void {
+        const { coast } = this;
+        if (!coast || !this.journey?.bays || this.overrides.mood) return;
+
+        const bay = coast.bayOf(chunk);
+        if (this.save.bayMoods?.[bay]) return;
+
+        this.save.bayMoods = { ...this.save.bayMoods, [bay]: this.bayMoodBy(chunk) };
+        this.dirty = true;
+    }
+
     /** What the edge between the sea and a neighbour is; undefined where neither side of it is the sea's. */
     private shoreEdge(key: string): EdgeShape | undefined {
         const [a, b] = chunksOfEdge(key);
@@ -2046,7 +2096,7 @@ export class WorldLayout {
         const random = new SeededRandom(hash(this.seed, x, z, 'archetype'));
         const ruled = random.weighted(odds) as ArchetypeId;
         const archetype = this.lockRoomOf(coordinates) ? 'seaHatch' : ruled;
-        const mood = this.overrides.mood ?? roomMood(archetype, wingMood(this.seed, coordinates, 'sea', false));
+        const mood = this.overrides.mood ?? roomMood(archetype, this.bayMoodBy(coordinates));
         return { zone: 'sea', archetype, variant: 0, elevation, finish, mood };
     }
 
@@ -2084,7 +2134,10 @@ export class WorldLayout {
             const key = chunkKey(chunk);
             if (this.save.chunks[key]) continue;
 
-            if (this.isSea(chunk)) this.settleSea(chunk);
+            if (this.isSea(chunk)) {
+                this.settleSea(chunk);
+                this.settleBayMood(chunk);
+            }
             this.settleSlides(chunk);
             const ruled = this.proceduralChunk(chunk);
             this.save.chunks[key] = ruled;

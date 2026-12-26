@@ -1,6 +1,18 @@
 import { describe, expect, test } from 'vitest';
+import type { Mood } from '../../types/moods';
 import { layBays } from '../coastBays';
-import { greatWaveConfig, underWave, waveEbb, waveOmen, waveSpan, waveStance } from '../greatWave';
+import { freshDreamer, leaningOf } from '../dreamer';
+import {
+    greatWaveConfig,
+    underWave,
+    waveEbb,
+    waveMannerOf,
+    waveManners,
+    waveOmen,
+    waveSpan,
+    waveStance,
+} from '../greatWave';
+import { bayMood } from '../moods';
 import { weatherConfig } from '../weather';
 
 const steps = Array.from({ length: 101 }, (_, index) => index / 100);
@@ -36,10 +48,31 @@ describe('the great wave', () => {
     test('is felt on the shore only once it is near', () => {
         const { clear } = weatherConfig.states;
         expect(waveOmen(greatWaveConfig.stances[1].at)).toBe(0);
-        expect(underWave(clear, 0)).toBe(clear);
-        const under = underWave(clear, waveOmen(1));
-        expect(under.sun).toBeLessThan(clear.sun);
-        expect(under.wind).toBeGreaterThan(clear.wind);
+        for (const { shore } of Object.values(waveManners)) {
+            const under = underWave(clear, waveOmen(1), shore);
+            expect(under.sun).toBeLessThan(clear.sun);
+            expect(under.wind).toBeCloseTo(shore.wind);
+        }
         expect(waveEbb(1)).toBeGreaterThan(waveEbb(0));
+    });
+
+    test('is never alike off two bays running, and darkens towards the last', () => {
+        const leaning = leaningOf(freshDreamer());
+        const met = { first: new Map<string, number>(), last: new Map<string, number>() };
+        const count = (tally: Map<string, number>, mood: Mood) =>
+            tally.set(waveMannerOf[mood], (tally.get(waveMannerOf[mood]) ?? 0) + 1);
+        for (let seed = 1; seed <= 400; seed++) {
+            const moods: Mood[] = [];
+            for (let bay = 0; bay < 5; bay++) {
+                const strangeness = 0.2 + bay * 0.15;
+                const mood = bayMood(seed, { bay, on: bay / 4, strangeness }, leaning, moods.slice(-1));
+                if (bay) expect(waveMannerOf[mood]).not.toBe(waveMannerOf[moods[bay - 1]]);
+                moods.push(mood);
+            }
+            count(met.first, moods[0]);
+            count(met.last, moods[4]);
+        }
+        for (const manner of Object.keys(waveManners)) expect(met.last.get(manner)).toBeGreaterThan(40);
+        expect(met.last.get('black')).toBeGreaterThan((met.first.get('black') ?? 0) * 1.5);
     });
 });

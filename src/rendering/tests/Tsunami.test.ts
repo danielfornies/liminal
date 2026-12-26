@@ -1,8 +1,9 @@
 import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, test } from 'vitest';
-import { greatWaveConfig } from '../../design/greatWave';
+import { greatWaveConfig, waveManners } from '../../design/greatWave';
 import { createSharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2 } from '../../types/geometry';
+import type { Mood } from '../../types/moods';
 import { Tsunami, tsunamiConfig } from '../sea/Tsunami';
 
 const frame = 0.1;
@@ -14,10 +15,10 @@ const shore = (near = 0) => {
     shared.u_seaOutward.value.set(0, 1, 0, 0);
     const wave = new Tsunami(new Scene(), shared, 0, [0, 1], near);
     const camera = new PerspectiveCamera();
-    const look = (seconds: number, way: 'out' | 'inland', span: Vec2 = [0, 1]) => {
+    const look = (seconds: number, way: 'out' | 'inland', span: Vec2 = [0, 1], mood: Mood = 'serene') => {
         camera.lookAt(0, 0, way === 'out' ? 1 : -1);
         camera.updateMatrixWorld();
-        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, span);
+        for (let at = 0; at < seconds; at += frame) wave.update(frame, camera, 0, { span, mood });
     };
     /** Looks away and back so many times. */
     const turn = (times: number, span?: Vec2) => {
@@ -79,6 +80,16 @@ describe('the wave that never arrives', () => {
         wave.hide();
         look(0.1, 'out', [0.6, 0.8]);
         expect(wave.near).toBeCloseTo(0.6);
+    });
+
+    test('takes after the next bay only once nobody is looking at it', () => {
+        const { wave, look } = shore(0.6);
+        look(1, 'out', [0.4, 0.6], 'dreamy');
+        expect(wave.manner).toBe(waveManners.glassy);
+        look(5, 'out', [0.4, 0.6], 'menacing');
+        expect(wave.manner).toBe(waveManners.glassy);
+        look(0.2, 'inland', [0.4, 0.6], 'menacing');
+        expect(wave.manner).toBe(waveManners.black);
     });
 
     test('is where it was left as a world is opened again', () => {
