@@ -1,11 +1,11 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp, smoothstep } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
+import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-import { cross, lerp3, minus, plus, times, unit } from '../props/figures';
 
 /**
  * Stone grown rather than laid, after Gaudí's Sagrada Família: trunks whose flutes twist both ways at once, knots

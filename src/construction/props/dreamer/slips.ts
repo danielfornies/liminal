@@ -1,10 +1,10 @@
 import { clamp } from '../../../shared/math';
+import { dot, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
-import { minus, plus, times, unit } from '../figures';
 import { headFrame, type TrunkFrame, trunkFrame } from './frames';
 import type { DreamerPiece } from './pieces';
 import type { DreamerBody } from './poses';
-import { dot, type Plane, type Slip } from './stone';
+import { type Plane, type Slip } from './stone';
 
 /**
  * How the statue has come apart along clean cuts, its pieces slid out of line, as one person seen at several moments at

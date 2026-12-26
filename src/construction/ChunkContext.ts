@@ -10,7 +10,7 @@ import { slamBeat } from '../shared/drives';
 import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
+import { offsetRect, rectArea, rectCenter, rectContains, rectCorners, rectsOverlap } from '../shared/rect';
 import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal, LockPlace, Refuge, StandingBeast } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -945,12 +945,7 @@ export class ChunkContext {
         // A prop turned well off the grid stops bodies at its own outline, not at the square round it, which
         // would close a walk past a bench set on a diagonal.
         if ((bounds.x1 - bounds.x0) * (bounds.z1 - bounds.z0) > area * 1.2 + 1e-6) {
-            const corners: Vec2[] = [
-                [rect.x0, rect.z0],
-                [rect.x1, rect.z0],
-                [rect.x1, rect.z1],
-                [rect.x0, rect.z1],
-            ];
+            const corners: Vec2[] = rectCorners(rect);
             this.addPolygonCollider(corners, span);
             return;
         }

@@ -58,10 +58,10 @@ export const faceQuad = (
     context.mesh.quad(material, corners, wallFaceNormal(face.side));
 };
 
-/** The tint a sign glows with, among the holographic adverts' own. */
-export type HoloColor = 'holoCyan' | 'holoMagenta' | 'holoAmber';
+/** The tints a sign glows with, among the holographic adverts' own. */
+export const holoColors = ['holoCyan', 'holoMagenta', 'holoAmber'] as const satisfies readonly MaterialKey[];
 
-const holoColors = ['holoCyan', 'holoMagenta', 'holoAmber'] as const satisfies readonly HoloColor[];
+export type HoloColor = (typeof holoColors)[number];
 
 /**
  * A slab block's front up `face` over `along`: an arcade at its foot where `ground` is given, then storeys

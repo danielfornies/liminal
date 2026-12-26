@@ -4,6 +4,7 @@ import { addLockedDoor, hangRoomDoor, leftDoor } from '../../construction/elemen
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
 import { type RaisedOpening, raisedOpenings } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
+import { endsOf } from '../../construction/elements/skyGallery';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
@@ -152,9 +153,6 @@ const hangGuestDoors = (context: ChunkContext, plan: FloorPlan): void => {
     });
 };
 
-/** The two walls of a room either side of the line from its door to its back wall. */
-const sideWallsOf = (back: Side): [Side, Side] => (back === 'n' || back === 's' ? ['w', 'e'] : ['n', 's']);
-
 const hotelCorridor: Archetype = {
     zone: 'hotel',
     label: 'Guest corridor',
@@ -193,7 +191,7 @@ const hotelCorridor: Archetype = {
                 const chair = claimAgainstRoomWall(
                     context,
                     room.rect,
-                    random.pick(sideWallsOf(back)),
+                    random.pick(endsOf(back)),
                     [0.9, 0.9],
                     0.5,
                     random.range(-0.6, 0.6),
@@ -227,7 +225,7 @@ const hotelCorridor: Archetype = {
                     context,
                     random,
                     room.rect,
-                    random.pick(sideWallsOf(back)),
+                    random.pick(endsOf(back)),
                     'guestRoom',
                     random.range(-0.6, 0.6),
                 );
@@ -299,7 +297,7 @@ const managerOffice = (context: ChunkContext, room: PlanRoom): void => {
     const back = backWallOf(room);
     const desk = claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2, random.range(-0.4, 0.4));
     if (desk) addDesk(context, desk);
-    const side = random.pick(sideWallsOf(back));
+    const side = random.pick(endsOf(back));
     furnishAgainstWall(context, random, room.rect, side, 'guestRoom', random.range(-0.6, 0.6));
 };
 
@@ -551,7 +549,7 @@ const guestPlan: PlanStyle = {
 const furnishOtherGuestRoom = (context: ChunkContext, room: PlanRoom, back: Side): boolean => {
     const { random } = context;
     const kind = random.weighted({ bunk: 1, suite: 1.4, study: 0.9, twin: 1.2 });
-    const [left, right] = sideWallsOf(back);
+    const [left, right] = endsOf(back);
     if (kind === 'bunk') {
         const bunk = claimAgainstRoomWall(context, room.rect, left, [1.2, 2.2], 1.1, random.range(-0.5, 0.5));
         const other = claimAgainstRoomWall(context, room.rect, right, [1.2, 2.2], 1.1, random.range(-0.5, 0.5));
@@ -628,7 +626,7 @@ const furnishGuestRoom = (
         const seat = claimAgainstRoomWall(
             context,
             room.rect,
-            random.pick(sideWallsOf(back)),
+            random.pick(endsOf(back)),
             [0.9, 0.9],
             0.5,
             random.range(-0.8, 0.8),
@@ -656,14 +654,7 @@ const furnishGuestRoom = (
         if (tray) addRoomTray(context, nudged(random, tray, 0.5));
     }
     if (random.chance(0.7))
-        furnishAgainstWall(
-            context,
-            random,
-            room.rect,
-            random.pick(sideWallsOf(back)),
-            'guestRoom',
-            random.range(-0.8, 0.8),
-        );
+        furnishAgainstWall(context, random, room.rect, random.pick(endsOf(back)), 'guestRoom', random.range(-0.8, 0.8));
     if (random.chance(0.45)) {
         const subject = random.pick(paintingSubjects);
         const width = random.range(0.7, 1.1);

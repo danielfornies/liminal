@@ -7,9 +7,9 @@ import {
     addBrokenPier,
     addFallenDrum,
     addIvy,
-    addLedgerStone,
     addNavePew,
     addRubbleHeap,
+    layLedgers,
 } from '../../construction/props/sacredProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
@@ -98,11 +98,7 @@ const ruinedNave: Archetype = {
                 random.range(0.3, 0.7),
                 'grassTuft',
             );
-        for (let slab = random.integer(2, 4); slab > 0; slab--)
-            addLedgerStone(context, {
-                position: [random.range(2, size - 2), random.range(2, size - 2)],
-                turns: random.pick([0, 1] as const),
-            });
+        layLedgers(context, random.integer(2, 4));
     },
 };
 

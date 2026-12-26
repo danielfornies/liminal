@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
+import { cross, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -593,29 +594,6 @@ export const figureHeight: Record<FigurePose, number> = {
     screaming: 1.6,
     clawingUp: 1.9,
     hauling: 1.52,
-};
-
-export const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-];
-
-export const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-
-export const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-
-export const times = (a: Vec3, factor: number): Vec3 => [a[0] * factor, a[1] * factor, a[2] * factor];
-
-export const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-];
-
-export const unit = (v: Vec3): Vec3 => {
-    const length = Math.hypot(...v) || 1;
-    return [v[0] / length, v[1] / length, v[2] / length];
 };
 
 /**

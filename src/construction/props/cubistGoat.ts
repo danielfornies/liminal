@@ -1,10 +1,10 @@
 import { Quaternion } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
+import { cross, dot, lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import { type BarEnd, bar } from './dreamer/frames';
-import { dot, movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
-import { cross, lerp3, minus, plus, times, unit } from './figures';
+import { movedStone, type Part, type Stone, slipped, stoneOf } from './dreamer/stone';
 import { bent, fromPiece, hanging, leaning, type PieceStance, xAxis, yAxis, zAxis } from './jointed';
 
 /**

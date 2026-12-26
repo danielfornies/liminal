@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
+import { cross, plus, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { blossomTrees, drawPaths, flowerBeds, layPaths } from './heavenFields';
@@ -13,14 +14,6 @@ const cloths: readonly (readonly [MaterialKey, MaterialKey])[] = [
     ['magentaCloth', 'fairYellow'],
     ['fairYellow', 'fairTeal'],
     ['fairCream', 'fairRed'],
-];
-
-const plus = (a: Vec3, b: Vec3, by = 1): Vec3 => [a[0] + b[0] * by, a[1] + b[1] * by, a[2] + b[2] * by];
-const unit = (v: Vec3): Vec3 => v.map((part) => part / Math.hypot(...v)) as Vec3;
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
 ];
 
 /** A kite `half` a metre and more across at `at`, leaning on the wind that blows along `wind`, its tail streaming from it. */

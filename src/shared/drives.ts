@@ -1,5 +1,6 @@
 import type { Vec3 } from '../types/geometry';
 import type { Drive, DriveKind } from '../types/machinery';
+import { times } from './vectors';
 
 /** The order the shaders know the drives by. */
 export const driveKinds = [
@@ -36,19 +37,17 @@ export const armReach = {
 /** When in its turn a press falls, lands, lifts and is back up: see `slam`. */
 export const slamBeat = { falls: 0.45, lands: 0.52, lifts: 0.64, returned: 0.94 } as const;
 
-const scaled = ([x, y, z]: Vec3, by: number): Vec3 => [x * by, y * by, z * by];
-
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
 const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
     switch (drive.kind) {
         case 'turn':
             return [drive.pivot, drive.axis];
         case 'rock':
-            return [drive.pivot, scaled(drive.axis, drive.angle)];
+            return [drive.pivot, times(drive.axis, drive.angle)];
         case 'piston':
-            return [[0, 0, 0], scaled(drive.up, drive.radius)];
+            return [[0, 0, 0], times(drive.up, drive.radius)];
         case 'rod':
-            return [drive.pivot, scaled(drive.axis, drive.radius)];
+            return [drive.pivot, times(drive.axis, drive.radius)];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];
         default:

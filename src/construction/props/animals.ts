@@ -1,6 +1,7 @@
 import { type Scan, type ScanId, scanIds, scans } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
+import { lerp3, minus, plus, times, unit } from '../../shared/vectors';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
@@ -21,7 +22,7 @@ import {
     valueNoise,
     warp,
 } from '../sculpt/sdf';
-import { drawHumanHead, lerp3, minus, plus, times, unit } from './figures';
+import { drawHumanHead } from './figures';
 
 /**
  * Animals for plinths, pools and plazas: smooth, faceless beasts and birds, fish and whales, built as

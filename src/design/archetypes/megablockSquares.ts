@@ -2,13 +2,14 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addGlow, glowColorOf } from '../../construction/elements/lighting';
 import { addPuddle } from '../../construction/elements/puddles';
 import { neonColors } from '../../construction/props/cityProps';
+import { holoColors } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { plazaAt } from '../blockPlan';
 import type { Archetype } from './archetype';
-import { bladeSigns, holoColors, scatterSigns, wallElevations, wetStreet } from './megablockKit';
+import { bladeSigns, scatterSigns, wallElevations, wetStreet } from './megablockKit';
 import { type Quarter, quarterOf, runsOn } from './megablockPlaza';
 import { guardRim } from './megastructureParts';
 

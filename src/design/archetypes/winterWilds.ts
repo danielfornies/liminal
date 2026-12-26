@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { type Crags, type CrownPlanting, plantCrags, raiseCrags, type Stack } from '../../construction/elements/crags';
 import { addFrozenRiver, addIcefall, addIcicles } from '../../construction/elements/ice';
+import { polar } from '../../construction/elements/organic';
 import {
     banksAlong,
     type Landform,
@@ -10,7 +11,7 @@ import {
     sunkAlong,
 } from '../../construction/elements/relief';
 import { addFissure, discKeepout, trailKeepouts } from '../../construction/elements/rock';
-import { addFallenLog, addHangingLantern } from '../../construction/props/forestProps';
+import { addHangingLantern } from '../../construction/props/forestProps';
 import { addCutWolf } from '../../construction/props/frozenBeasts';
 import { addBonePile, addFirePit } from '../../construction/props/hellProps';
 import { addMineRails, addMineTimber, addPlankBridge } from '../../construction/props/rockProps';
@@ -23,12 +24,11 @@ import { edgeKey } from '../../world/chunkKeys';
 import type { Archetype } from './archetype';
 import { clearestAngle } from './canyon';
 import { crackPlace, waysToBridge } from './cave';
-import { besideTrail } from './forest';
-import { caveInto } from './forestWilds';
+import { caveInto, fellAcross } from './forestWilds';
 import { leaveLoneLight } from './loneLights';
 import { scatterTrees } from './openLand';
 
-import { askew, crossingOf, layTrails, nearMiddle, type Trail } from './recipes';
+import { besideTrail, crossingOf, layTrails, nearMiddle, type Trail } from './recipes';
 
 import { bootPrints, windfall } from './winter';
 
@@ -36,11 +36,6 @@ import { bootPrints, windfall } from './winter';
 
 const rimWood = { trees: 12, height: [4.5, 9] } satisfies CrownPlanting;
 const thinWood = { trees: 5, height: [3.5, 7] } satisfies CrownPlanting;
-
-const polar = ([x, z]: Vec2, angle: number, reach: number): Vec2 => [
-    x + Math.cos(angle) * reach,
-    z + Math.sin(angle) * reach,
-];
 
 /** The rooms a frozen river runs through, from one to the next. */
 const riverRooms: ReadonlySet<string> = new Set(['frozenCanyon', 'icefall']);
@@ -354,19 +349,7 @@ const crevasse: Archetype = {
             });
         }
         const crags = raiseCrags(context);
-        if (random.chance(0.5)) {
-            const along = bridgeAt + (bridgeAt < size / 2 ? 1 : -1) * random.range(3, 4.2);
-            addFallenLog(
-                context,
-                {
-                    position: frame.point(along, across + width / 2),
-                    turns: frame.facingAcross(1),
-                    pose: askew(random, 0.3),
-                },
-                width + 1.6,
-                0.24,
-            );
-        }
+        if (random.chance(0.5)) fellAcross(context, frame, { across, width, bridgeAt });
         scatterTrees(context, {
             attempts: 40,
             kinds: { dead: 3, conifer: 1.5, birch: 1 },

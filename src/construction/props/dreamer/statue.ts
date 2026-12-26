@@ -1,8 +1,8 @@
 import type { MaterialKey } from '../../../materials/materialCatalog';
+import { plus, times } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import { MeshBatcher } from '../../MeshBatcher';
 import { type WeldedGeometry, welded } from '../../weld';
-import { plus, times } from '../figures';
 import { sweatshirtFront, sweatshirtStones, trouserStones } from './clothes';
 import { coatStones } from './coat';
 import { footSolid } from './foot';

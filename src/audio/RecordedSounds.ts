@@ -9,7 +9,7 @@ import {
 } from '../design/samples';
 import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
-import { randomSeed, SeededRandom } from '../shared/random';
+import { anyBetween, randomSeed, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import {
     type Blows,
@@ -70,8 +70,6 @@ const heldKinds: readonly SampleKind[] = sampleConfig.heldUnderMusic;
 
 /** Whether a sample of `kind` waits while a piece of music plays. */
 const heldUnderMusic = (kind: SampleKind): boolean => heldKinds.includes(kind);
-
-const between = (low: number, high: number): number => lerp(low, high, Math.random());
 
 const anyOf = <T>(choices: readonly T[]): T => choices[Math.floor(Math.random() * choices.length)];
 
@@ -280,7 +278,7 @@ export class RecordedSounds {
         const speed = 1 - sampleConfig.warp.slowest * warp;
         source.playbackRate.value = speed;
         const wobble = context.createOscillator();
-        wobble.frequency.value = between(0.3, 0.7);
+        wobble.frequency.value = anyBetween(0.3, 0.7);
         wobble.connect(gain(context, speed * sampleConfig.warp.waver * warp)).connect(source.playbackRate);
         wobble.start();
         const stop = () => {
@@ -315,7 +313,7 @@ export class RecordedSounds {
             stop = played.stop;
         } else {
             const [soonest, latest] = sampleConfig.repertoire.first;
-            const due = context.currentTime + between(soonest, latest);
+            const due = context.currentTime + anyBetween(soonest, latest);
             repertoire = { kind: programme.kind, bus, due, playing: false, faint: false };
             for (const id of samplesFor(programme.kind, this.mood)) this.buffer(id);
             stop = () => bus.disconnect();
@@ -367,7 +365,7 @@ export class RecordedSounds {
         const { context } = this;
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = between(0.88, 0.96);
+        source.playbackRate.value = anyBetween(0.88, 0.96);
         source.connect(striker.bus);
         source.start();
         const { weight }: EmitterTuning = sampleConfig.emitters[kind];
@@ -395,7 +393,7 @@ export class RecordedSounds {
         source.onended = () => {
             const [soonest, latest] = sampleConfig.repertoire.rest;
             repertoire.playing = false;
-            repertoire.due = this.context.currentTime + between(soonest, latest);
+            repertoire.due = this.context.currentTime + anyBetween(soonest, latest);
         };
         source.start();
         repertoire.last = id;
@@ -416,7 +414,7 @@ export class RecordedSounds {
         const now = this.context.currentTime;
         let held = this.swells.get(kind);
         if (!held || now >= held.until) {
-            held = { share: anyOf(swell.levels), until: now + between(swell.seconds[0], swell.seconds[1]) };
+            held = { share: anyOf(swell.levels), until: now + anyBetween(swell.seconds[0], swell.seconds[1]) };
             this.swells.set(kind, held);
         }
         return held.share;
@@ -431,20 +429,20 @@ export class RecordedSounds {
         const { context } = this;
         const now = context.currentTime;
         const { level, seconds, distance } = sampleConfig.whisper;
-        const length = Math.min(buffer.duration - 2 * loopPadding, between(seconds[0], seconds[1]));
+        const length = Math.min(buffer.duration - 2 * loopPadding, anyBetween(seconds[0], seconds[1]));
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.playbackRate.value = 1 - sampleConfig.warp.slowest * sampleConfig.moods[mood].warp * Math.random();
-        const away = between(distance[0], distance[1]);
+        const away = anyBetween(distance[0], distance[1]);
         const envelope = gain(context, 0);
         envelope.gain.setTargetAtTime(level / (1 + away * 0.3), now, length / 6);
         envelope.gain.setTargetAtTime(0, now + length * 0.65, length / 8);
         source
             .connect(filter(context, 'lowpass', 7000 / (1 + away * 0.25)))
             .connect(envelope)
-            .connect(this.passing.place(between(-Math.PI, Math.PI), between(-0.1, 0.25), length + 0.5))
+            .connect(this.passing.place(anyBetween(-Math.PI, Math.PI), anyBetween(-0.1, 0.25), length + 0.5))
             .connect(this.room);
-        source.start(now, between(loopPadding, buffer.duration - length - loopPadding), length + 0.5);
+        source.start(now, anyBetween(loopPadding, buffer.duration - length - loopPadding), length + 0.5);
         this.whisperEnds = Math.max(this.whisperEnds, now + length);
     }
 
@@ -547,12 +545,12 @@ export class RecordedSounds {
         const away = Math.random();
         const source = context.createBufferSource();
         source.buffer = buffer;
-        const speed = between(0.95, 1.04);
+        const speed = anyBetween(0.95, 1.04);
         source.playbackRate.value = speed;
         source
             .connect(filter(context, 'lowpass', lerp(hertz[0], hertz[1], away)))
             .connect(gain(context, level * lerp(1, faintest, away)))
-            .connect(this.passing.place(between(-Math.PI, Math.PI), between(0, 0.2), buffer.duration / speed))
+            .connect(this.passing.place(anyBetween(-Math.PI, Math.PI), anyBetween(0, 0.2), buffer.duration / speed))
             .connect(this.calls);
         source.start();
         return buffer.duration / speed;

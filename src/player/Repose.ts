@@ -1,5 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
-import { clamp, lerp, smoothFraction } from '../shared/math';
+import { clamp, lerp, smoothFraction, turnTo } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 import type { Rest, RestKind } from '../world/restingPlaces';
 import { curveThrough, wander } from './motion';
@@ -96,9 +96,6 @@ const shapes = {
 /** How the head, settled, is never quite still: how far it sways in metres and turns in radians. */
 const settledSway = { sway: 0.004, turn: 0.006, inSeconds: 4 };
 
-/** The short way round from one angle to another. */
-const angleBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
 /**
  * Sitting down, lying back, leaning on a rail or taking a hand held out, and getting up again: the body turns, bows and sinks into
  * the rest (`shapes`), stays there breathing, never quite still, while they look about as far as the body
@@ -186,7 +183,7 @@ export class Repose {
         const h = curveThrough(across, t);
         const lean = curveThrough(bowing, t) * bow;
         const drop = start.position[1] - rest.eye[1];
-        const turning = angleBetween(start.yaw, rest.yaw + this.turned);
+        const turning = turnTo(start.yaw, rest.yaw + this.turned);
         const sway = this.sway;
         return {
             position: [

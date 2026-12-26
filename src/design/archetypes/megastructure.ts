@@ -10,7 +10,7 @@ import { addSlabPile } from '../../construction/props/outdoorProps';
 import { addCableDrum } from '../../construction/props/sculptureProps';
 import { addServiceDrum } from '../../construction/props/serviceProps';
 import { clamp } from '../../shared/math';
-import { rectAround } from '../../shared/rect';
+import { rectAround, rectCorners } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { wingRandom } from '../moods';
@@ -24,7 +24,6 @@ import { megastructureHalls } from './megastructureHalls';
 import {
     cellWalls,
     coldBulb,
-    cornersOf,
     guard,
     hangingCables,
     openingRandom,
@@ -83,7 +82,7 @@ const crossBridges = (context: ChunkContext, pit: Rect, half: number): void => {
         { x0: pit.x0 - overhang, z0: middle - half, x1: middle - half, z1: middle + half },
         { x0: middle + half, z0: middle - half, x1: pit.x1 + overhang, z1: middle + half },
     ];
-    for (const bridge of bridges) addSlab(context, cornersOf(bridge), 0.02, deck);
+    for (const bridge of bridges) addSlab(context, rectCorners(bridge), 0.02, deck);
     for (const sign of [-1, 1]) {
         const edge = middle + sign * (half - 0.05);
         for (const [from, to] of [
@@ -180,7 +179,7 @@ const voidCrossing: Archetype = {
         const bridgeGaps = [0, 1, 2, 3].map(
             (index): Vec2 => [index * span + span / 2 - half, index * span + span / 2 + half],
         );
-        addPathGuard(context, cornersOf(pit), 0, {
+        addPathGuard(context, rectCorners(pit), 0, {
             closed: true,
             ...guard,
             gaps: [...bridgeGaps, wellStairEntry(pit, firstWall, stairWidth)],
@@ -211,7 +210,7 @@ const voidCrossing: Archetype = {
  * A landing `height` up, from `along[0]` (where a flight `width` wide arrives in the middle of its edge)
  * to `along[1]`, `half` either side of `middle` across, guarded all round but where the flight meets it.
  */
-/** The edge of a rect's outline (as {@link cornersOf} gives it) facing each side. */
+/** The edge of a rect's outline (as {@link rectCorners} gives it) facing each side. */
 const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
 
 const addLanding = (
@@ -226,7 +225,7 @@ const addLanding = (
     }: { along: Vec2; across: Vec2; middle: number; width: number; height: number },
 ): void => {
     const landing = frame.rect(along, across);
-    addSlab(context, cornersOf(landing), height, {
+    addSlab(context, rectCorners(landing), height, {
         thickness: 0.8,
         material: 'megaFloor',
         sideMaterial: 'megaConcrete',

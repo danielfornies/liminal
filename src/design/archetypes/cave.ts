@@ -60,7 +60,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rockPictureCells } from '../../materials/wallSheets';
 import { boundsOf, distanceBetween } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -589,14 +589,6 @@ const caveCrawlway: Archetype = {
     },
 };
 
-/** The edges of a rect, going round from its north-west corner, as a closed outline. */
-export const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
-
 /** What a sinkhole's room is dressed with once its shaft is built and its rock is carved. */
 export type SinkholeParts = { cave: Cave; shaft: WindingShaft; trails: Trail[]; reach: number; roof: number };
 
@@ -748,7 +740,7 @@ export const buildRockfall = (
         });
         const arrival = start + flight.length;
         const landing = frame.rect([arrival, size - worldConfig.wallHalfThickness], across);
-        addSlab(context, outlineOf(landing), height, {
+        addSlab(context, rectCorners(landing), height, {
             thickness: 0.8,
             material: dryOf(context),
             sideMaterial: wetOf(context),

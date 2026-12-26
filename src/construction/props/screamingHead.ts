@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
+import { cross, minus, plus, times, unit } from '../../shared/vectors';
 import type { Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addCarving } from '../elements/carving';
@@ -9,7 +10,6 @@ import { inPlanes } from '../sculpt/planes';
 import { scanSolid } from '../sculpt/scans';
 import { clipped, ellipsoid, type Solid, smoothUnion, subtract } from '../sculpt/sdf';
 import { meshSolid, type SculptedMesh } from '../sculpt/surfaceNets';
-import { cross, minus, plus, times, unit } from './figures';
 
 /**
  * A human face in agony, twice as tall as whoever stands before it: a real man's life mask, its jaw hauled down as far

@@ -32,7 +32,7 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
 import { hash } from '../../shared/random';
-import { expandRect, rectAround, subtractRects } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, subtractRects } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { wingRandom } from '../moods';
@@ -182,18 +182,11 @@ const sandRuins: Archetype = {
     },
 };
 
-const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
-    [x0, z0],
-    [x1, z0],
-    [x1, z1],
-    [x0, z1],
-];
-
 /** One drop of a stepwell: the wall round `rim` from `floor` up to `top`, stopping those below from walking through it. */
 const stepwellWall = (context: ChunkContext, rim: Rect, [floor, top]: Vec2): void => {
-    const outline = outlineOf(rim);
+    const outline = rectCorners(rim);
     context.mesh.wall('sandstone', outline, [floor, top], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-    const inner = outlineOf(expandRect(rim, -0.06));
+    const inner = rectCorners(expandRect(rim, -0.06));
     for (let i = 0; i < 4; i++)
         context.addSegmentCollider(inner[i], inner[(i + 1) % 4], 0.06, { bottom: floor - 1, top: top - 0.02 });
 };
@@ -203,7 +196,7 @@ const stepwellWall = (context: ChunkContext, rim: Rect, [floor, top]: Vec2): voi
  * to meet it, so the cut never shows; underfoot the rim stays at the plane.
  */
 const stepwellLip = (context: ChunkContext, rim: Rect, center: Vec2): void => {
-    const corners = outlineOf(rim);
+    const corners = rectCorners(rim);
     const steps = 8;
     corners.forEach(([x0, z0], index) => {
         const [x1, z1] = corners[(index + 1) % 4];
@@ -259,7 +252,7 @@ const stepwell: Archetype = {
             const [top, floor] = [-level * drop, -(level + 1) * drop];
             stepwellWall(context, rim, [floor, top]);
             const inner = rims[level + 1];
-            context.mesh.polygon('sandstone', outlineOf(rim), floor, 'up', inner ? [outlineOf(inner)] : []);
+            context.mesh.polygon('sandstone', rectCorners(rim), floor, 'up', inner ? [rectCorners(inner)] : []);
             for (const rect of inner ? subtractRects(rim, [inner]) : [rim]) context.addFloorRegion(rect, floor);
             const side = (firstSide + level) % 4;
             const heading = (side * Math.PI) / 2 + Math.PI / 2;

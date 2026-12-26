@@ -1,6 +1,7 @@
 import type { BeastCry } from '../design/huntingBeasts';
 import type { SampleId } from '../design/sampleLibrary';
 import { clamp, lerp } from '../shared/math';
+import { anyWithin } from '../shared/random';
 import type { Beast } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import { filter, gain, type NoiseBank, recordedLoop } from './soundBeds';
@@ -215,8 +216,6 @@ export type HeardBeast = {
     carried: { at: Heard; metres: number; far: number };
 };
 
-const between = ([from, to]: Vec2): number => lerp(from, to, Math.random());
-
 /** A steady tone into `into`. */
 const hum = (context: AudioContext, hertz: number, into: AudioNode): OscillatorNode => {
     const tone = context.createOscillator();
@@ -276,13 +275,13 @@ export class BeastVoice {
         turnAround(sounding.panner, at.bearing);
         const { mutters, pressure, screams } = voice;
         if (screams?.every && now >= sounding.nextScream && carried.metres > shared.scream.nearest) {
-            sounding.nextScream = now + between(screams.every);
+            sounding.nextScream = now + anyWithin(screams.every);
             this.scream(carried.at, carried.far);
         }
         sounding.pressing?.gain.setTargetAtTime((pressure?.level ?? 0) * nearness, now, follow);
         if (!mutters || nearness < mutters.from || now < sounding.nextMutter) return;
 
-        sounding.nextMutter = now + between(mutters.every);
+        sounding.nextMutter = now + anyWithin(mutters.every);
         for (const layer of mutters.layers) this.utter(mutters.id, layer, sounding.muttering, at.level);
     }
 
@@ -397,7 +396,7 @@ export class BeastVoice {
 
         const source = context.createBufferSource();
         source.buffer = buffer;
-        const pitch = rate * between([0.95, 1.05]);
+        const pitch = rate * anyWithin([0.95, 1.05]);
         source.playbackRate.setValueAtTime(pitch, context.currentTime);
         source.playbackRate.linearRampToValueAtTime(pitch * sinking, context.currentTime + buffer.duration / pitch);
         source.connect(gain(context, level * loud)).connect(into);
@@ -440,7 +439,7 @@ export class BeastVoice {
         if (pressing) this.output(pressing, 0);
         const humming = pressing ? (voice.pressure?.hertz ?? []).map((hertz) => hum(context, hertz, pressing)) : [];
         const nextMutter = context.currentTime + 1;
-        const nextScream = context.currentTime + between(voice.screams?.every ?? [0, 0]);
+        const nextScream = context.currentTime + anyWithin(voice.screams?.every ?? [0, 0]);
         const placed = { level, grinding, muttering, dull, panner };
         return { ...placed, keeping, grind, pressing, humming, nextMutter, nextScream };
     }

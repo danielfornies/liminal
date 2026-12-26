@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { minus, times } from '../../shared/vectors';
 import { headFrame } from '../props/dreamer/frames';
 import { faceStone, headStones } from '../props/dreamer/head';
 import { dreamerPieces } from '../props/dreamer/pieces';
@@ -6,7 +7,6 @@ import { type DreamerPose, dreamerBody, dreamerPoses } from '../props/dreamer/po
 import { type DreamerState, driftOf, slipsOf, wearStep } from '../props/dreamer/slips';
 import { dreamerEyes, dreamerName, dreamerStatue, dreamerStone } from '../props/dreamer/statue';
 import { meshStones, reachThrough, type Stone, slipped, stoneOf } from '../props/dreamer/stone';
-import { minus, times } from '../props/figures';
 import type { WeldedGeometry } from '../weld';
 
 /** The most triangles the statue may take: about a quarter of what a whole chunk may. */

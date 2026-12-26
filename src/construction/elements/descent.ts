@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectCorners } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -121,12 +122,7 @@ const addPassage = (
     context.mesh.level(options.floor, rect, bottom);
     context.mesh.level(options.wall, rect, top, 'down');
     context.addFloorRegion(rect, bottom);
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     const inward = signedArea(corners) > 0 ? 1 : -1;
     // The walls along the passage's length: east and west for one running north–south, else north and south.
     const lengthwise = options.side === 'n' || options.side === 's' ? [1, 3] : [0, 2];

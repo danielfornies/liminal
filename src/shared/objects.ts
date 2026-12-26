@@ -8,3 +8,6 @@ export const recordOf = <K extends string, V>(keys: readonly K[], valueOf: (key:
 
 /** `Object.keys` keeping the key type. */
 export const typedKeys = <K extends string>(record: Record<K, unknown>) => Object.keys(record) as K[];
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;

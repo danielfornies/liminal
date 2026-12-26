@@ -45,6 +45,7 @@ import {
     solidSides,
     turnsToward,
     twinsIn,
+    wholeRoom,
 } from './recipes';
 
 /** The glasses a bath hall lets the day through: block, reeds, milk and frosted panes. */
@@ -226,9 +227,6 @@ export const loungerRow = (
         along = spots[spots.length - 1] + random.range(1.5, 2.4);
     }
 };
-
-/** The whole chunk as one room, for fitting things against its walls. */
-export const wholeRoom = (context: ChunkContext): Rect => rectOf(0, 0, context.size, context.size);
 
 /** Fits `place` against `side` of the whole chunk with a footprint of `size`, where the wall is free. */
 export const againstWall = (

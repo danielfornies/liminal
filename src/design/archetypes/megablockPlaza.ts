@@ -9,6 +9,7 @@ import {
     addSteamVent,
     addWindowRows,
     faceQuad,
+    holoColors,
 } from '../../construction/props/sprawlProps';
 import { rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -22,7 +23,6 @@ import {
     bladeSigns,
     type Elevation,
     faceOfRect,
-    holoColors,
     layDecks,
     neonLine,
     plainWindows,

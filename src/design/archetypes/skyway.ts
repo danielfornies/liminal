@@ -29,7 +29,7 @@ import {
 import { addBlossomTree } from '../../construction/props/sacredProps';
 import { buildLandBelow, landBelowAt } from '../../construction/shell';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf, closestOnSegment, distanceBetween, pointInPolygon } from '../../shared/geometry';
+import { boundsOf, closestOnSegment, distanceBetween, headingTo, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectContains, rectsOverlap } from '../../shared/rect';
@@ -244,8 +244,6 @@ const stripRect = (context: ChunkContext, side: Side, along: number, half: numbe
             return { x0: size - depth, x1: size, z0: a0, z1: a1 };
     }
 };
-
-const toward = (from: Vec2, to: Vec2): number => Math.atan2(to[1] - from[1], to[0] - from[0]);
 
 /** Where the way from `mouth` crosses the border, heading out. */
 const mouthEnd = (context: ChunkContext, { side, along, half, heading }: Mouth): WayEnd => {
@@ -571,7 +569,7 @@ const endOf = (end: WayEnd, bend: number) => ({
 const wayOut = (start: Vec2, end: WayEnd): Ribbon => {
     const bend = distanceBetween(start, end.point) * 0.45;
     const { inside, beyond, cuts } = endOf(end, bend);
-    const leaving = polar(start, toward(start, inside), bend * 0.5);
+    const leaving = polar(start, headingTo(start, inside), bend * 0.5);
     // A way in by a narrow door widens as it comes to the terrace.
     const halves: Vec2 = [Math.max(end.half, wayHalf), end.half];
     return { path: [...bezier(start, leaving, inside, end.point), ...beyond], halves, cuts };
@@ -590,7 +588,7 @@ const wayAcross = (a: WayEnd, b: WayEnd): Ribbon => {
 
 /** The point on the ring round `tower` facing `target`, where a way meets it. */
 const ringPoint = (tower: Tower, target: Vec2): Vec2 =>
-    polar(tower.center, toward(tower.center, target), tower.reach + padRing / 2);
+    polar(tower.center, headingTo(tower.center, target), tower.reach + padRing / 2);
 
 /**
  * The ways joining every end and every tower: to the round terrace or the tower at `main`, or with
@@ -1128,12 +1126,12 @@ const addChuteTower = (context: ChunkContext, center: Vec2, depth: number, side:
 
 /** A gap in the rail of a landing round `corner` where a slide meets it on its way to or from `other`. */
 const chuteGap = (corner: Vec2, other: Vec2): Rect =>
-    rectAround(polar(corner, toward(corner, other), chuteLook.pad), chuteLook.width / 2 + 0.04);
+    rectAround(polar(corner, headingTo(corner, other), chuteLook.pad), chuteLook.width / 2 + 0.04);
 
 /** One straight slide from the landing at `from` to the one at `to`, its rims lined with light. */
 const addChuteSlide = (context: ChunkContext, [from, to]: [Vec2, Vec2], [high, low]: Vec2): void => {
     const glow = glowOf(context).material;
-    const heading = toward(from, to);
+    const heading = headingTo(from, to);
     const { pad, width } = chuteLook;
     const [top, foot] = [polar(from, heading, pad - 0.02), polar(to, heading, -pad + 0.02)];
     addSlide(context, {
@@ -1233,10 +1231,10 @@ const planChute = (context: ChunkContext, ways: Ways, { center }: Disc): Chute |
     const { corners, fall } = chuteRun(context, descent.depth);
     const [first, second] = corners;
     const path: Vec2[] = [center, first];
-    const stairTop = toward(center, first) + Math.PI;
+    const stairTop = headingTo(center, first) + Math.PI;
     return {
         floor: unionOf([padField(first), ribbonField({ path, halves: [wayHalf, wayHalf], cuts: [] })]),
-        path: [polar(center, toward(center, first), well + 0.6), first],
+        path: [polar(center, headingTo(center, first), well + 0.6), first],
         // The well, but for a landing before the stair's top step.
         well: [center, ...arcPath(center, well, stairTop, stairTop + Math.PI * 2 - landingSweep, 28)],
         gaps: [

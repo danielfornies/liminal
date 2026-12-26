@@ -9,7 +9,7 @@ import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addCrateStack, addWheelieBin } from '../../construction/props/cityProps';
 import { addGrating, addPumpUnit, addValveWheel, addWorkLamp } from '../../construction/props/sprawlProps';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCorners, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { wingRandom } from '../moods';
@@ -273,12 +273,7 @@ const sewerChannel: Archetype = {
 
 /** A rail round `rect`, `margin` out from it, running unbroken. */
 const railAround = (context: ChunkContext, rect: Rect): void => {
-    const corners: Vec2[] = [
-        [rect.x0, rect.z0],
-        [rect.x1, rect.z0],
-        [rect.x1, rect.z1],
-        [rect.x0, rect.z1],
-    ];
+    const corners: Vec2[] = rectCorners(rect);
     for (let corner = 0; corner < 4; corner++)
         addRailing(context, corners[corner], corners[(corner + 1) % 4], 0, {
             material: 'metalRust',

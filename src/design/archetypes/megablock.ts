@@ -22,6 +22,7 @@ import {
     addWindowRows,
     type Face,
     faceBox,
+    holoColors,
 } from '../../construction/props/sprawlProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf, rectsOverlap } from '../../shared/rect';
@@ -39,7 +40,6 @@ import {
     canyonElevations,
     type Elevation,
     foodStall,
-    holoColors,
     overhead,
     scatterSigns,
     services,

@@ -28,8 +28,9 @@ import {
     addReredos,
     addVotiveRack,
     addWell,
+    layLedgers,
 } from '../../construction/props/sacredProps';
-import { rectAround, rectOf, subtractRects } from '../../shared/rect';
+import { rectAround, rectCorners, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { churchGlassOf } from '../churchGlass';
@@ -377,12 +378,7 @@ const cloister: Archetype = {
         const { ceiling, wallLower } = context.info.zone.materials;
         for (const strip of subtractRects(rectOf(0, 0, size, size), [court]))
             mesh.box(ceiling, [strip.x0, soffit, strip.z0], [strip.x1, soffit + 0.35, strip.z1]);
-        const corners: Vec2[] = [
-            [court.x0, court.z0],
-            [court.x1, court.z0],
-            [court.x1, court.z1],
-            [court.x0, court.z1],
-        ];
+        const corners: Vec2[] = rectCorners(court);
         for (const [index, from] of corners.entries()) {
             const to = corners[(index + 1) % 4];
             const ordered: [Vec2, Vec2] = from[0] + from[1] < to[0] + to[1] ? [from, to] : [to, from];
@@ -436,7 +432,7 @@ const crypt: Archetype = {
     // The low vault would cut through a stair tower.
     takesStairs: false,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const { materials } = context.info.zone;
         const { piers } = addCrossVaults(context, {
             spring: 2.7,
@@ -456,11 +452,7 @@ const crypt: Archetype = {
         );
         rankOf(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
         rankOf(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);
-        for (let slab = random.integer(3, 6); slab > 0; slab--)
-            addLedgerStone(context, {
-                position: [random.range(2, size - 2), random.range(2, size - 2)],
-                turns: random.pick([0, 1] as const),
-            });
+        layLedgers(context, random.integer(3, 6));
     },
 };
 

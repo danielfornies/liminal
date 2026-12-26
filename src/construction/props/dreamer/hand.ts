@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Vector3 } from 'three';
+import { cross, minus, plus, times, unit } from '../../../shared/vectors';
 import type { Vec3 } from '../../../types/geometry';
 import { ellipsoid, placed, roundBox, roundCone, type Solid, smoothUnion } from '../../sculpt/sdf';
-import { cross, minus, plus, times, unit } from '../figures';
 
 /** What a hand says: hanging at rest, pointing, held up to stop someone, asking them nearer, and so on. */
 const gestures = [

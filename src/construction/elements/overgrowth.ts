@@ -1,9 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
+import { cross, plus, times, unit } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { DrawnPart } from '../MeshBatcher';
-import { cross, drawFigure, type FigurePose, plus, times, unit } from '../props/figures';
+import { drawFigure, type FigurePose } from '../props/figures';
 import type { Decay } from '../sculpt/degenerate';
 import type { PropDecay, Soup } from '../sculpt/propDecay';
 import { addLimb, addLump } from './nature';
