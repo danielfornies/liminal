@@ -14,6 +14,13 @@ This applies to new dreams only.
 - Caves, sewers, catacombs and hell are now under the ground. You go down to them, and if you leave, you leave by going up.
 - Streets, gardens and anything else with a sky over it have been put back on the ground. Some of them had been forty metres below it, and still had weather.
 
+## 26 December 2026, over the wall
+
+This applies to every dream, including the one you are in.
+
+- The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
+- From far away the walls had no plaster on them. They were given it when they thought you were close enough to see.
+
 ## 26 December 2026, the wave in the weather
 
 This applies to every dream, including the one you are in.
