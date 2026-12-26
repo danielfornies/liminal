@@ -13,7 +13,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
  * down there, and is seen `down` radians under the way out to sea, or under someone who falls. `strength` is under 1,
  * since the eyes are wide open there, and `behind` how bright it stands behind the great thing as that comes.
  */
-const glowConfig = { far: 126, down: 0.3, falling: 0.95, strength: 0.15, behind: 2.2 } as const;
+const glowConfig = { far: 126, down: 0.3, falling: 0.95, strength: 0.12, behind: 2.2 } as const;
 
 /** The colour of light that living water gives where something stirs it. */
 export const stirredWater: Vec3 = [0.1, 0.62, 0.72];

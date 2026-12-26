@@ -8,6 +8,37 @@ This applies to every dream, including the one you are in.
 
 - Mirrors and polished floors now share one fog too, as the rest of the room already does. It is the same fog. Everything runs a little faster again.
 
+## 26 December 2026, the far side of the houses
+
+This applies to every dream, including the one you are in.
+
+- From far off, a row of houses had a roof like the edge of a saw. It has roofs now, and chimneys.
+- The houses round the back gardens had no windows on the side that faces the fields. They have some now. A few are lit. They could not see you before.
+
+## 26 December 2026, the halls in the dunes
+
+This applies to every dream, including the one you are in.
+
+- The halls out in the dunes were large brown boxes until you were nearly at the door. They climb in steps now, near and far, and look a good deal older. There is no way up. There does not seem to be anything in there either.
+
+## 26 December 2026, something with too many edges
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The very old thing where the sea floor ends no longer swims past to be looked at. You will see its shadow. If you see more than its shadow, that is a separate matter.
+- It was mistaken for a dinosaur. It has taken this badly, and is now mostly edges.
+- It was also mistaken for a whale. It no longer sings.
+- The light far below it is a little dimmer. Its eyes make up the difference, but only once it no longer helps.
+- Some large bones in the deep had been hanging in the water in a tidy row. They have been reminded of the floor.
+
+## 26 December 2026, the long way round
+
+This applies to dreams begun from now on.
+
+- The first beach you can walk on is a small one. There is one way down to it, and it is also the way up. We are told this is called a cove.
+- Further on, some beaches have a great heap of rock across them, and the rest of the beach is on the other side, looking very nice. You may go back inside and around. You may also go in up to your neck, and then somewhat further.
+- Other beaches have nothing across them at all, and are longer than they used to be. The last one is always open. It would not do to miss what is there.
+
 ## 26 December 2026, under the roots
 
 This applies to every dream, including the one you are in.

@@ -45,13 +45,28 @@ type Thing = {
     lay: (context: ChunkContext, at: Vec2, depth: number) => void;
 };
 
-/** Set down any way round, tipped by up to `tilt` radians and sunk by up to `sink` metres, as the sea left it. */
-const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: number): PropPlacement => ({
-    position,
-    turns: randomTurns(context.random),
-    elevation: context.groundHeight(position) - context.random.range(0.2, 1) * sink,
-    pose: askew(context.random, Math.PI, tilt),
-});
+/**
+ * Set down any way round, tipped by up to `tilt` radians and sunk by up to `sink` metres, as the sea left it. A thing
+ * `long` metres from end to end lies along the slope of the bed.
+ */
+const settled = (context: ChunkContext, position: Vec2, tilt: number, sink: number, long = 0): PropPlacement => {
+    const turns = randomTurns(context.random);
+    const depth = context.random.range(0.2, 1) * sink;
+    const pose = askew(context.random, Math.PI, tilt);
+    const heading = (turns * Math.PI) / 2 + (pose.yaw ?? 0);
+    const [stern, bow] = [-1, 1].map((end) =>
+        context.groundHeight([
+            position[0] + (Math.sin(heading) * end * long) / 2,
+            position[1] + (Math.cos(heading) * end * long) / 2,
+        ]),
+    );
+    return {
+        position,
+        turns,
+        elevation: Math.min(context.groundHeight(position), (stern + bow) / 2) - depth,
+        pose: { ...pose, pitch: (pose.pitch ?? 0) + (long ? Math.atan2(stern - bow, long) : 0) },
+    };
+};
 
 /** A number from 0 to 1 that every room of a stretch of the bed, some 130 m across, has in common. */
 const hashByStretch = ({ info: { coordinates, worldSeed } }: ChunkContext, what: string): number =>
@@ -148,14 +163,14 @@ const shipRibs = (depth: Vec2, odds: number): Thing => ({
     radius: 5.6,
     depth,
     odds,
-    lay: (context, at) => addShipRibs(context, settled(context, at, 0.05, 0.3), context.random.range(9.5, 11.2)),
+    lay: (context, at) => addShipRibs(context, settled(context, at, 0.05, 0.3, 9), context.random.range(9.5, 11.2)),
 });
 
 const ironWreck: Thing = {
     radius: 5.9,
     depth: [2, 78],
     odds: 1.1,
-    lay: (context, at) => addIronWreck(context, settled(context, at, 0.05, 0.4), context.random.range(9, 11.5)),
+    lay: (context, at) => addIronWreck(context, settled(context, at, 0.05, 0.4, 9), context.random.range(9, 11.5)),
 };
 
 const wrack: Thing = {

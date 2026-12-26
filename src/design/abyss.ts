@@ -2,17 +2,15 @@ import { clamp, smoothstep } from '../shared/math';
 
 /**
  * What waits where the bed of the sea ends. It is heard a long way up the slope, and seen only by someone who stands at the
- * lip. They see its shadow far down, then it goes by them, and whoever is still there a while later it comes for. Someone
- * who keeps pushing on at the lip is let go by the water, and it finds them on the way down. Either way they are washed up
- * on the shore. Played out by `world/Abyss.ts`, drawn by `rendering/sea/GreatThing.ts` and `rendering/sea/AbyssGlow.ts`.
+ * lip, as shadows far down before a cold light. Whoever is still there a while later it comes for. Someone who keeps
+ * pushing on at the lip is let go by the water, and it finds them on the way down. Either way they are washed up on the
+ * shore. Played out by `world/Abyss.ts`, drawn by `rendering/sea/GreatThing.ts` and `rendering/sea/AbyssGlow.ts`.
  *
  * All lengths in metres and all times in seconds.
  */
 export const abyssConfig = {
     /** At the lip: from this far short of it, until this far back up the bed. */
     lip: { from: 15, until: 27 },
-    /** Whoever has stood there so long sees it go by. */
-    passes: 10,
     /** It comes for someone who stays this long, drawn afresh each time. */
     comes: [70, 100],
     /** Before it comes there is no more of its voice, and the lamps round them fail. */

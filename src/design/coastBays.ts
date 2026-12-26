@@ -8,7 +8,7 @@ import type { Vec2 } from '../types/geometry';
  * a bay has a `shoulder`, it cuts into the band until no more than that lies between the band's middle and the shore.
  * The headlands hold the sea `bayConfig.reach` off the band, or `reach` where a lie has one of its own.
  * One that `unveils` the sea comes to it little by little (`BayKind`), and its first bays may have lengths and gaps of
- * their own (`firsts`).
+ * their own (`firsts`). One that also `encloses` it shuts some of the shores that can be walked, by headlands and rock.
  */
 type BayLie = {
     from: Vec2;
@@ -18,7 +18,7 @@ type BayLie = {
     over: number;
     shoulder?: number;
     reach?: number;
-    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[] };
+    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[]; encloses?: true };
 };
 
 /**
@@ -65,9 +65,41 @@ export const bayConfig = {
             reach: 2.5,
             unveils: { firsts: [] },
         },
+        /** As the unveiled ones, and the first shore to be walked on a cove, before longer ones than there were. */
+        driftEnclosed: {
+            from: [7, 11],
+            length: [17, 25],
+            gap: [15, 25],
+            before: 8,
+            over: 3.2,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: {
+                firsts: [
+                    { length: [10, 12], gap: [8, 11] },
+                    { length: [13, 17], gap: [10, 14] },
+                    { length: [9, 11], gap: [13, 20] },
+                ],
+                encloses: true,
+            },
+        },
+        customEnclosed: {
+            from: [2, 3.5],
+            length: [9, 14],
+            gap: [6, 10],
+            before: 2,
+            over: 1.8,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: { firsts: [], encloses: true },
+        },
     } satisfies Record<string, BayLie>,
     /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
     withheld: [3, 4],
+    /** Where along a cove the one way down to it would best be, as a share of its length, and how far either side it opens. */
+    cove: { way: [0.4, 0.6], either: 1.6 },
+    /** Where along a bay that is cut off the spur of rock lies across it, as a share of its length. */
+    spur: [0.46, 0.64],
     /** How far a headland holds the sea off the band. */
     reach: 8,
     /** Within a bay the beach deepens here and there by up to this, in coves this long. */
@@ -82,9 +114,11 @@ export type Bay = { from: number; to: number };
  *
  * - `glimpsed`, a strip of far water through the gaps in a bank or a wall, and the sound of it;
  * - a `clifftop`, the whole of it seen from above, the beach at its foot out of reach;
- * - `open`, a beach with ways down to it all along.
+ * - a `cove`, a short beach shut in between headlands, with one way down to it, which is the way back up;
+ * - `cutOff`, a beach with ways down to it all along, and a spur of rock across it, to be passed inland or along the bed;
+ * - `open`, the same with nothing across it.
  */
-export type BayKind = 'glimpsed' | 'clifftop' | 'open';
+export type BayKind = 'glimpsed' | 'clifftop' | 'cove' | 'cutOff' | 'open';
 
 /** Which of the ways bays can lie a walk has. */
 export type BayLieId = keyof typeof bayConfig.lies;
@@ -102,13 +136,22 @@ export type Bays = {
     aloft: readonly Bay[];
 };
 
-/** What the bays of a walk that unveils the sea are, in order, as long as enough of them follow that can be come down to. */
+/** What the first bays of a walk that unveils the sea are, as long as enough of them follow that can be come down to. */
 const unveiled: readonly BayKind[] = ['glimpsed', 'clifftop'];
 
-const kindsOf = (count: number, { unveils }: BayLie): BayKind[] =>
-    Array.from({ length: count }, (_, bay) =>
-        unveils && count >= (bayConfig.withheld[bay] ?? Number.POSITIVE_INFINITY) ? unveiled[bay] : 'open',
-    );
+/** What the bays of a walk are, in order. The last can always be walked, for the great wave is there. */
+const kindsOf = (seed: number, count: number, { unveils }: BayLie): BayKind[] => {
+    const withheld = unveils
+        ? unveiled.filter((_, bay) => count >= (bayConfig.withheld[bay] ?? Number.POSITIVE_INFINITY))
+        : [];
+    const walked = Array.from({ length: count - withheld.length }, (): BayKind => 'open');
+    if (unveils?.encloses && walked.length > 1) {
+        walked[0] = 'cove';
+        const first = hashUnit(seed, 'coast', 'cut off') < 0.5 ? 1 : 2;
+        for (let bay = first; bay < walked.length - 1; bay += 2) walked[bay] = 'cutOff';
+    }
+    return [...withheld, ...walked];
+};
 
 /** The bays of a walk `length` long. */
 export const layBays = (seed: number, length: number, lie: BayLieId, aloft: readonly Bay[] = []): Bays => {
@@ -126,7 +169,7 @@ export const layBays = (seed: number, length: number, lie: BayLieId, aloft: read
     return {
         side: hashUnit(seed, 'coast', 'side') < 0.5 ? 1 : -1,
         bays,
-        kinds: kindsOf(bays.length, laid),
+        kinds: kindsOf(seed, bays.length, laid),
         lie,
         aloft,
     };
@@ -158,6 +201,22 @@ export const seawardWidthAt = (bays: Bays, along: number, half: number): number 
 
     const fromSky = Math.min(over, ...bays.aloft.map(({ from, to }) => Math.max(from - along, along - to, 0)));
     return lerp(half, Math.min(half, shoulder), opennessAt(bays, along) * smoothstep(0, over, fromSky));
+};
+
+/** How far along the band the one way down to a cove would best be, in chunks; none for a bay with ways down all along. */
+export const wayDownBy = (seed: number, { bays, kinds }: Bays, bay: number): number | undefined => {
+    if (kinds[bay] !== 'cove') return undefined;
+
+    const { from, to } = bays[bay];
+    return lerp(from, to, lerp(...bayConfig.cove.way, hashUnit(seed, 'coast', bay, 'way down')));
+};
+
+/** How far along the band the spur of rock lies that cuts a bay off, in chunks; none in any other. */
+export const spurBy = (seed: number, { bays, kinds }: Bays, bay: number): number | undefined => {
+    if (kinds[bay] !== 'cutOff') return undefined;
+
+    const { from, to } = bays[bay];
+    return lerp(from, to, lerp(...bayConfig.spur, hashUnit(seed, 'coast', bay, 'spur')));
 };
 
 /** The bay nearest a point `along` the band, by its place in the list; none where the walk has no bay. */

@@ -122,24 +122,22 @@ export const addWrack = (context: ChunkContext, placement: PropPlacement, length
         }
     });
 
-/** The skeleton of a whale `length` metres long, its ribs standing up either side like the piers of a nave. */
+/**
+ * The skeleton of a whale `length` metres long, its ribs standing up either side like the piers of a nave, each of its
+ * bones on the ground under it.
+ */
 export const addWhaleBones = (context: ChunkContext, placement: PropPlacement, length: number): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const bone: MaterialKey = 'seaBone';
         const [ribs, chest] = [Math.round(length * 0.75), length * 0.52];
         const wide = length * 0.13;
+        const bed = (z: number): number => context.groundInFrame([0, z]);
         for (let knuckle = 0; knuckle < length * 1.6; knuckle++) {
             const t = knuckle / (length * 1.6);
             const thick = 0.24 * (1 - t * 0.75) * (length / 12);
-            mesh.ellipsoid(
-                bone,
-                [0, thick * 0.6 + 0.02, -length * 0.3 + t * length],
-                [thick, thick * 0.9, 0.2],
-                [0, 1, 0],
-                0,
-                6,
-            );
+            const z = -length * 0.3 + t * length;
+            mesh.ellipsoid(bone, [0, bed(z) + thick * 0.6 + 0.02, z], [thick, thick * 0.9, 0.2], [0, 1, 0], 0, 6);
         }
         for (let rib = 0; rib < ribs; rib++) {
             const along = (rib + 0.5) / ribs;
@@ -154,7 +152,7 @@ export const addWhaleBones = (context: ChunkContext, placement: PropPlacement, l
                     const at = t * whole;
                     return [
                         side * wide * swell * Math.sin(at * Math.PI * 0.8) * 1.35,
-                        0.15 + wide * swell * 2 * Math.sin(at * Math.PI * 0.52),
+                        bed(z) + 0.15 + wide * swell * 2 * Math.sin(at * Math.PI * 0.52),
                         z - at * 0.35,
                     ];
                 });
@@ -173,9 +171,10 @@ export const addWhaleBones = (context: ChunkContext, placement: PropPlacement, l
         }
         // The skull: a long wedge, its two jaws lying open before it.
         const front = -length * 0.3;
+        const [nape, snout] = [front - length * 0.05, front - length * 0.29].map(bed);
         mesh.ellipsoid(
             bone,
-            [0, wide * 0.45, front - length * 0.06],
+            [0, nape + wide * 0.45, front - length * 0.06],
             [wide * 0.62, wide * 0.42, length * 0.09],
             [0, 1, 0],
             0,
@@ -183,16 +182,16 @@ export const addWhaleBones = (context: ChunkContext, placement: PropPlacement, l
         );
         mesh.taperedTube(
             bone,
-            [0, wide * 0.42, front - length * 0.1],
-            [0, 0.2, front - length * 0.28],
+            [0, nape + wide * 0.42, front - length * 0.1],
+            [0, snout + 0.2, front - length * 0.28],
             [wide * 0.34, 0.1],
             8,
         );
         for (const side of [-1, 1])
             mesh.taperedTube(
                 bone,
-                [side * wide * 0.62, 0.14, front - length * 0.05],
-                [side * 0.18, 0.1, front - length * 0.29],
+                [side * wide * 0.62, nape + 0.14, front - length * 0.05],
+                [side * 0.18, snout + 0.1, front - length * 0.29],
                 [0.13, 0.05],
                 6,
             );

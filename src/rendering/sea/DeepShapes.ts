@@ -23,8 +23,10 @@ import {
     positionLocal,
     positionWorld,
     pow,
+    sign,
     sin,
     smoothstep,
+    step,
     uniform,
     varying,
     varyingProperty,
@@ -104,6 +106,11 @@ export const deepConfig = {
     fades: 14,
     /** Before the glow of the abyss: how far off half of that shows through a thing, and between where and where all of it. */
     glow: { clears: 62, lost: [92, 122] },
+    /**
+     * The light in the eyes of the great thing: how far off half of it is lost in the water, and between where and where it
+     * dies down again to `least` as they come right up to the player.
+     */
+    eyes: { color: [0.72, 0.92, 0.28], fades: 15, dims: [7, 30], least: 0.35 },
 } as const;
 
 /** What the sea tells whoever swims in it of a point; undefined off the chart. */
@@ -280,7 +287,15 @@ const shapeIn = (shared: SharedUniforms, { normal, pale, place, alone }: Skin): 
             const stops = exp2(distance.div(-clears))
                 .mul(smoothstep(...lost, distance).oneMinus())
                 .mul(faded.oneMinus());
-            return dark.add(vec3(...stirredWater).mul(edged)).add(glow.lightAlong(look).mul(stops.oneMinus()));
+            const { color, fades, dims, least } = deepConfig.eyes;
+            const shining = vec3(...color)
+                .mul(step(1.5, pale))
+                .mul(exp2(distance.div(-fades)))
+                .mul(mix(least, 1, smoothstep(...dims, distance)));
+            return dark
+                .add(shining)
+                .add(vec3(...stirredWater).mul(edged))
+                .add(glow.lightAlong(look).mul(stops.oneMinus()));
         },
         () => shared.u_seaLight.mul(0.08),
     );
@@ -318,8 +333,10 @@ const swimmingMaterial = (shared: SharedUniforms, glow: AbyssGlow): MeshBasicNod
         .mul(upright)
         .mul(rear.pow(2))
         .add(stroke.mul(max(skinAttribute.y, 0)));
+    // Its halves part as they drop.
+    const parted = sign(x).mul(jaw).mul(sin(alight.x)).mul(0.55);
     material.positionNode = vec3(
-        x.add(across),
+        x.add(across).add(parted),
         y.add(over).sub(jaw.mul(sin(alight.x))),
         along.sub(jaw.mul(cos(alight.x).oneMinus())),
     );
