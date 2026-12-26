@@ -10,7 +10,6 @@ import {
     inGlassLayer,
     mirrorLayer,
     reflectiveLayer,
-    shelterLayer,
     standInLayer,
     weatherLayer,
 } from './construction/buildChunk';
@@ -79,6 +78,7 @@ import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
 import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/DoorwayLight';
+import { drawOrder } from './rendering/drawOrder';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { farWayLook } from './rendering/farWayLook';
@@ -543,7 +543,7 @@ export class App {
             this.library,
             preset.geometryDetail,
             options.oddity,
-            (group, wanted) => this.shaders.warm(group, wanted),
+            (group, wanted, away) => this.shaders.warm(group, wanted, away),
         );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.farWays = this.createFarWays(preset.farWayRadius);
@@ -591,7 +591,7 @@ export class App {
             this.shared,
             weatherLayer,
             preset.particles,
-            shelterLayer,
+            [0, reflectiveLayer],
             this.renderer,
             this.cloudNoise,
         );
@@ -747,7 +747,8 @@ export class App {
             isPastFarPlane: true,
             // Over the sky, and under whatever else is seen through, as the glass of the ways underfoot.
             renderOrder: -5,
-            warm: (mesh) => this.shaders.warm(mesh),
+            // After every room on the way: the far ways can come late, and the next room cannot.
+            warm: (mesh) => this.shaders.warm(mesh, undefined, () => Number.MAX_VALUE),
         });
     }
 
@@ -1449,6 +1450,7 @@ export class App {
         renderer.outputColorSpace = SRGBColorSpace;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;
+        renderer.setOpaqueSort(drawOrder);
         this.root.append(renderer.domElement);
         const environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04);
         this.scene.environment = environment.texture;
@@ -1479,15 +1481,16 @@ export class App {
         this.rollSea(0, 1, true);
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
-        // A walk that starts far from any sea has its shaders ready by the time it comes to one.
+        // A walk that starts far from any sea has its shaders ready by the time it comes to one, after every room on the way.
         if (this.layout.hasSea)
             for (const mesh of [...this.ocean.meshes, ...this.lockWater.meshes, ...this.lockSigns.meshes])
-                if (!mesh.visible) void this.shaders.warm(mesh);
+                if (!mesh.visible) void this.shaders.warm(mesh, undefined, () => Number.MAX_VALUE);
         // Nor does the first rain, or the first of anything else in the air, freeze the frame it comes in.
         for (const mesh of this.weather.meshes) if (!mesh.visible) void this.shaders.warm(mesh);
         // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
         this.simulate(0);
         this.draw();
+        await this.shaders.caughtUp();
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         if (this.layout.save.wentOut) this.showLastCard();

@@ -6,7 +6,7 @@ import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { swellAt } from '../shared/swell';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
-import { type Side, sides } from '../types/world';
+import { oppositeSide, type Side, sides } from '../types/world';
 import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
@@ -17,10 +17,10 @@ import { drawFarSlides, drawFarWays, farWayConfig } from './elements/farWays';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
-import { plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
+import { plantCladding, plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { landWallOn } from './landCrest';
-import { type BatchedGeometry, MeshBatcher } from './MeshBatcher';
+import { type BatchedGeometry, type BoxFace, MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow, buildLandOver } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import {
@@ -163,9 +163,73 @@ const showsPlant = (owner: EdgeOwner, side: Side): boolean => {
     return style === 'plant' && shape.kind !== 'open' && !borderOf(owner, side);
 };
 
+/** One step of the heap of plant along `side`, as it is drawn from afar: how wide it is, and what it is clad in. */
+type PlantStep = { mesh: MeshBatcher; side: Side; random: SeededRandom; cladding: MaterialKey; span: Vec2 };
+
+/** A block of a step, over `span` and up `heights`, standing `out` from the wall. */
+const drawPlantBlock = (
+    { mesh, side }: PlantStep,
+    material: MaterialKey,
+    [from, to]: Vec2,
+    [low, high]: Vec2,
+    out: number,
+    hidden: BoxFace[],
+): void => mesh.box(material, wallFacePoint(side, from, low), wallFacePoint(side, to, high, out), [side, ...hidden]);
+
+/** Tiers one on another up `heights`, each standing out further or less far than the last, and a flue up all of them. */
+const heapPlantAfar = (step: PlantStep, [bottom, top]: Vec2): void => {
+    const { random, cladding, span } = step;
+    const { tiers, foot, front, flue, inset, rusted } = plantOutline;
+    let out: number = foot.front;
+    for (let low = bottom; low < top; ) {
+        const next = low + random.range(...tiers);
+        const high = next > top - 2 ? top : next;
+        const further = random.range(...front);
+        const hidden: BoxFace[] = [];
+        if (high < top) hidden.push('top');
+        if (further <= out + 0.5) hidden.push('bottom');
+        const drawnIn = random.range(...inset);
+        const across: Vec2 = [span[0] + drawnIn, span[1] - drawnIn];
+        drawPlantBlock(step, random.chance(rusted) ? 'rustDeep' : cladding, across, [low, high], further, hidden);
+        [low, out] = [high, further];
+    }
+    if (!random.chance(flue.odds)) return;
+
+    const half = random.range(...flue.wide) / 2;
+    const at = random.range(span[0] + 0.5, span[1] - 0.5);
+    drawPlantBlock(step, 'sootyIron', [at - half, at + half], [bottom, top], front[1] + 0.3, ['top', 'bottom']);
+};
+
+/** The chimneys out of the top of a step, `foot` metres up: a cathedral of them where it is a `spire`, or else one. */
+const raiseChimneysAfar = ({ mesh, side, random, cladding, span }: PlantStep, foot: number, isSpire: boolean): void => {
+    const { chimney, spire } = plantOutline;
+    const middle = (span[0] + span[1]) / 2;
+    const raise = (along: number, radius: number, top: number, hasLip = true): void => {
+        const [x, , z] = wallFacePoint(side, along, 0, random.range(...chimney.out));
+        const [lip, segments] = [radius * chimney.taper, hasLip ? chimney.sides : spire.sidesBeside];
+        const body = random.chance(0.5) ? cladding : 'rustDeep';
+        mesh.cylinder(body, [x, z], radius, [foot - 0.5, top], { topRadius: lip, segments, capped: false });
+        if (hasLip) mesh.cylinder('sootyIron', [x, z], lip + 0.14, [top - 0.5, top + 0.1], { segments, capped: false });
+    };
+    if (!isSpire) {
+        raise(
+            middle + random.range(-0.8, 0.8),
+            random.range(...chimney.radius),
+            foot + random.range(...chimney.height),
+        );
+        return;
+    }
+    raise(middle, random.range(...spire.radius), random.range(...spires.nave));
+    for (const way of [-1, 1])
+        for (const [index, tops] of [spires.aisle, spires.porch].entries()) {
+            const top = Math.max(random.range(tops[0], tops[1]), foot + 5);
+            raise(middle + way * spire.apart * (index + 1), spire.beside[index], top, false);
+        }
+};
+
 /**
- * The heap of plant along a yard's closed edge: tiers of it one on another up from the ground, no two steps of them as high
- * or clad alike, with chimneys out of the top. No bare wall shows, or it would stand pale against the dark plant past it.
+ * The heap of plant along a yard's closed edge: tiers of it up from the ground, in the cladding the real one has, with
+ * chimneys out of the top. No bare wall shows, or it would stand pale against the dark plant past it.
  */
 const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const { info, size } = owner;
@@ -174,45 +238,35 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
         const [x, , z] = wallFacePoint(side, along, 0, 0);
         return [info.coordinates.x * size + x, info.coordinates.z * size + z];
     };
-    const face = (material: MaterialKey, [from, to]: Vec2, [low, high]: Vec2): void =>
-        mesh.quad(
-            material,
-            [
-                wallFacePoint(side, from, low, 0.6),
-                wallFacePoint(side, to, low, 0.6),
-                wallFacePoint(side, to, high, 0.6),
-                wallFacePoint(side, from, high, 0.6),
-            ],
-            wallFaceNormal(side),
-        );
-    const { steps, tiers, claddings, clutter, chimney: tall, spire: great } = plantOutline;
+    const { steps, foot, clutter, decks } = plantOutline;
+    const cladding = plantCladding(info);
     const width = size / steps;
-    const span = openSpanOf(info.edges[side].shape);
+    const opening = openSpanOf(info.edges[side].shape);
     const overOpening = edgeOpeningLevel(owner, side) + edgeOpeningHeight(owner, side);
     const heap = plantSteps(info.worldSeed, world(0), world(size), plantLimitOf(info, side, wall));
-    for (const [step, { height: heaped, chimney, spire }] of heap.entries()) {
-        const from = step * width;
-        const isPassage = span && from < span[1] && from + width > span[0];
-        const random = new SeededRandom(hash(info.worldSeed, ...world(from), 'plant tiers from afar'));
-        const height = Math.max(wall + random.range(...clutter), heaped);
-        for (let low = isPassage ? overOpening : edgeWallBottom(owner, side); low < height; ) {
-            const next = low + random.range(...tiers);
-            const high = next > height - 1 ? height : next;
-            face(random.pick(claddings), [from, from + width], [low, high]);
-            low = high;
-        }
-        const middle = from + width / 2;
-        const stack = (at: number, wide: number, top: number): void =>
-            face('worksBrick', [at - wide / 2, at + wide / 2], [height, top]);
-        if (spire) {
-            stack(middle, great.width, spires.nave[0]);
-            for (const [index, top] of [spires.aisle[0], spires.porch[1], spires.aisle[1], spires.porch[0]].entries())
-                stack(
-                    middle + (index < 2 ? -1 : 1) * (1 + (index % 2)) * 0.95,
-                    great.beside,
-                    Math.max(top, height + 3),
-                );
-        } else if (chimney) stack(middle, tall.width, height + tall.height);
+    for (const [index, { height, chimney, spire }] of heap.entries()) {
+        const span: Vec2 = [index * width, (index + 1) * width];
+        const random = new SeededRandom(hash(info.worldSeed, ...world(span[0]), 'plant tiers from afar'));
+        const step: PlantStep = { mesh, side, random, cladding, span };
+        const top = Math.max(wall + random.range(...clutter), height);
+        const isPassage = opening && span[0] < opening[1] && span[1] > opening[0];
+        const deck = isPassage ? overOpening : foot.high + random.range(...foot.uneven);
+        // Under the first deck are furnace mouths and pipes, in its shade.
+        if (!isPassage)
+            drawPlantBlock(step, 'sootyIron', span, [edgeWallBottom(owner, side), deck], foot.front, [
+                ...sides.filter((face) => face !== oppositeSide[side]),
+                'top',
+                'bottom',
+            ]);
+        heapPlantAfar(step, [deck, top]);
+        if (chimney) raiseChimneysAfar(step, top, spire);
+    }
+    for (const share of decks.shares) {
+        const under = wall * share;
+        if (under < overOpening) continue;
+
+        const [from, to] = [wallFacePoint(side, 0, under), wallFacePoint(side, size, under + decks.thick, decks.front)];
+        mesh.box('sootyIron', from, to, [...sides.filter((face) => face !== oppositeSide[side]), 'top']);
     }
 };
 

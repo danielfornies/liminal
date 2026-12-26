@@ -69,6 +69,9 @@ export type Rise = {
  */
 export type LockRoom = { room: ChunkCoordinates; opens: Side };
 
+/** The way out of a cove along the bed: the chunks of the sea it leads from and to. */
+export type WayOut = { shore: ChunkCoordinates; bed: ChunkCoordinates };
+
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
 export type WorldSave = {
     chunks: Record<string, ChunkRecord>;
@@ -107,6 +110,11 @@ export type WorldSave = {
     wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
+    /**
+     * The other way out of each cove, by its bay's place along the walk: from the chunk of its `shore` below the way down to
+     * the lock on its `bed`; null where none leads on ahead.
+     */
+    waysOut?: Record<string, WayOut | null>;
     /** The slide out of the sky to each room at its foot, by that room's key; null where the way down is by the stair alone. */
     slides?: Record<string, SkySlide | null>;
     /**
@@ -460,6 +468,10 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
 const isLockRoom = (value: unknown): value is LockRoom =>
     isRecord(value) && parseCoordinates(value.room) !== undefined && sides.some((side) => side === value.opens);
 
+const isWayOutOrNone = (value: unknown): value is WayOut | null =>
+    value === null ||
+    (isRecord(value) && parseCoordinates(value.shore) !== undefined && parseCoordinates(value.bed) !== undefined);
+
 const isPlace = (value: unknown, axes: number): boolean =>
     Array.isArray(value) && value.length === axes && value.every((at) => Number.isFinite(at));
 
@@ -552,6 +564,7 @@ const readSave = (value: unknown): WorldSave => {
         ...(isLevel(value.highWaterFrom) ? { highWaterFrom: value.highWaterFrom } : {}),
         ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
+        ...(isRecord(value.waysOut) ? { waysOut: validEntries(value.waysOut, isWayOutOrNone) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),
         stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,

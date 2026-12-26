@@ -57,32 +57,39 @@ const tubes = ({ outer, inner }: NeonLetter, layers: readonly Layer[]): string =
         })
         .join('');
 
-/** A letter's light, whole, and over it the glass drawn twice, each drawing cut down to the half that is left of it. */
-const brokenLetter = (letter: NeonLetter, order: number): string => {
+/** Whether a sign's letters are each broken across, or still in one piece. */
+type NeonState = 'broken' | 'whole';
+
+/**
+ * A letter's light, and over it the glass: once if the letter is whole, or drawn twice, each drawing cut down to
+ * the half that is left of it.
+ */
+const letterMarkup = (letter: NeonLetter, order: number, state: NeonState): string => {
     const { width, cut } = letter;
     const box = `${-margin} ${-margin} ${width + 2 * margin} ${100 + 2 * margin}`;
     const drawing = (className: string, layers: readonly Layer[]): string =>
         `<svg class="${className}" viewBox="${box}">${tubes(letter, layers)}</svg>`;
-    const halves = ['upper', 'lower'].map((half) => drawing(half, ['glass', 'gas'])).join('');
+    const pieces = state === 'whole' ? ['uncut'] : ['upper', 'lower'];
+    const glass = pieces.map((piece) => drawing(piece, ['glass', 'gas'])).join('');
     const style = `--width:${width};--cut:${cut};--slip:${slips[order % slips.length]};--order:${order}`;
-    return `<span class="letter" style="${style}">${drawing('light', ['halo'])}${halves}</span>`;
+    return `<span class="letter ${state}" style="${style}">${drawing('light', ['halo'])}${glass}</span>`;
 };
 
-/** The inside of an element of class `neon` (`neon.css`): the words of a sign, every letter broken across. */
-export const neonMarkup = (words: readonly NeonWord[]): string => {
+/** The inside of an element of class `neon` (`neon.css`): the words of a sign. */
+export const neonMarkup = (words: readonly NeonWord[], state: NeonState): string => {
     let order = 0;
     return words
-        .map(
-            (word) =>
-                `<span class="word">${word.map((glyph) => brokenLetter(letters[glyph], order++)).join('')}</span>`,
-        )
+        .map((word) => {
+            const drawn = word.map((glyph) => letterMarkup(letters[glyph], order++, state)).join('');
+            return `<span class="word">${drawn}</span>`;
+        })
         .join('');
 };
 
 /** A card's title as a neon sign. */
-export const neonTitle = (words: readonly NeonWord[]): HTMLHeadingElement => {
+export const neonTitle = (words: readonly NeonWord[], state: NeonState): HTMLHeadingElement => {
     const label = words.map((word) => word.join('')).join(' ');
     const sign = element('span', { className: 'neon', attributes: { role: 'img', 'aria-label': label } });
-    sign.innerHTML = neonMarkup(words);
+    sign.innerHTML = neonMarkup(words, state);
     return element('h1', {}, [sign]);
 };
