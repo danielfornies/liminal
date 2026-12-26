@@ -13,6 +13,7 @@ import {
 } from './atmosphereBlend';
 import { atmosphereMapConfig, atmosphereTexels } from './atmosphereMapConfig';
 import { fogNoiseLayer, fogNoiseTexels } from './fogNoise';
+import { shareOfSky, soften } from './skyMap';
 
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
@@ -27,12 +28,14 @@ const skyChannels = [
     [channels.aurora, channels.polarAurora, channels.cityBeyond, channels.open],
 ] as const;
 const skyLayers = skyChannels.length;
+/** The first of them are the sky's own colours, which only places under it have a say in (`shareOfSky`). */
+const colourLayers = 3;
 /** The layers of the map itself: those of the air, and one of how the fog lies in it (`fogNoise.ts`). */
 const mapLayers = textureLayers + 1;
 /** Where in the sky's map the world height of the land lies, read from the land under each cell. */
 const landComponent = { layer: 3, component: 2 } as const;
 
-type Job = { grid: AtmosphereGrid; data: Uint16Array; sky: Float32Array; row: number };
+type Job = { grid: AtmosphereGrid; data: Uint16Array; sky: Float32Array; shares: Float32Array; row: number };
 
 /** Plan reads kept before the memo starts over, after a long walk. */
 const memoLimit = 20_000;
@@ -120,6 +123,7 @@ export class AtmosphereMap {
                 grid: new AtmosphereGrid(this.world, center, atmosphereMapConfig.radiusChunks),
                 data: this.newData(),
                 sky: new Float32Array(this.skyTexels * this.skyTexels * skyLayers * 4),
+                shares: new Float32Array(this.skyTexels * this.skyTexels),
                 row: 0,
             };
         }
@@ -170,11 +174,15 @@ export class AtmosphereMap {
                 for (let component = 0; component < 4; component++)
                     job.data[index + component] = DataUtils.toHalfFloat(scratch[layer * 4 + component]);
             }
-            const skyBase = (skyRow * skyTexels + Math.floor(column / skyTexelsPerCell)) * 4;
+            const skyCell = skyRow * skyTexels + Math.floor(column / skyTexelsPerCell);
+            const skyBase = skyCell * 4;
+            const share = shareOfSky(scratch);
+            job.shares[skyCell] += share;
             for (let layer = 0; layer < skyLayers; layer++) {
                 const index = skyBase + layer * skyLayerStride;
+                const counted = layer < colourLayers ? share : 1;
                 skyChannels[layer].forEach((channel, component) => {
-                    if (channel !== undefined) job.sky[index + component] += scratch[channel];
+                    if (channel !== undefined) job.sky[index + component] += scratch[channel] * counted;
                 });
             }
             // The land is read once a cell, at its corner, and counted for every fine texel in the cell.
@@ -193,32 +201,29 @@ export class AtmosphereMap {
     }
 
     /**
-     * The sky's map, finished: each cell the mean of the fine texels in it, blurred so that a far wall
-     * between unlike places shows as a gradient across the sky rather than an edge.
+     * The sky's map, finished: each cell the mean of the fine texels in it, softened so that a far border between unlike
+     * places shows as a gradient across the sky rather than an edge.
      */
-    private blurSky(job: Job): Uint16Array {
+    private blurSky({ sky, shares }: Job): Uint16Array {
         const { skyTexels } = this;
-        const { skyBlurPasses } = atmosphereMapConfig;
-        const counts = Array.from({ length: skyTexels }, (_, cell) => this.cellTexels(cell));
-        const values = job.sky;
-        const stride = skyTexels * skyTexels * 4;
+        const { skyBlend, skyTexelsPerCell, texelMeters } = atmosphereMapConfig;
+        const cellMeters = skyTexelsPerCell * texelMeters;
+        const cells = skyTexels * skyTexels;
+        const weights = shares.slice();
+        soften(weights, skyTexels, 1, skyBlend.colour / cellMeters);
         for (let layer = 0; layer < skyLayers; layer++) {
-            for (let row = 0; row < skyTexels; row++) {
-                for (let column = 0; column < skyTexels; column++) {
-                    const index = layer * stride + (row * skyTexels + column) * 4;
-                    const count = counts[row] * counts[column];
-                    for (let component = 0; component < 4; component++) values[index + component] /= count;
+            const values = sky.subarray(layer * cells * 4, (layer + 1) * cells * 4);
+            const isColour = layer < colourLayers;
+            if (!isColour)
+                for (let cell = 0; cell < cells; cell++) {
+                    const count = this.cellTexels(Math.floor(cell / skyTexels)) * this.cellTexels(cell % skyTexels);
+                    for (let component = 0; component < 4; component++) values[cell * 4 + component] /= count;
                 }
-            }
+            soften(values, skyTexels, 4, (isColour ? skyBlend.colour : skyBlend.rest) / cellMeters);
+            if (isColour)
+                for (let index = 0; index < values.length; index++) values[index] /= weights[Math.floor(index / 4)];
         }
-        const swap = new Float32Array(values.length);
-        for (let pass = 0; pass < skyBlurPasses; pass++) {
-            blurAxis(values, swap, skyTexels, 1, 0);
-            blurAxis(swap, values, skyTexels, 0, 1);
-        }
-        const data = new Uint16Array(values.length);
-        for (let index = 0; index < values.length; index++) data[index] = DataUtils.toHalfFloat(values[index]);
-        return data;
+        return Uint16Array.from(sky, (value) => DataUtils.toHalfFloat(value));
     }
 
     /** The most of a sea of cloud anywhere in the sky's map, so the eye skips it where there is none. */
@@ -264,29 +269,4 @@ const halfFloatArray = (data: Uint16Array, size: number, layers: number): DataAr
         needsUpdate: true,
     });
     return texture;
-};
-
-/**
- * One [1 2 1] blur of every layer of a square RGBA stack along `(dx, dy)`, from `source` into `target`.
- * At the border the edge texel stands in for the one beyond, as the texture clamps.
- */
-const blurAxis = (source: Float32Array, target: Float32Array, size: number, dx: number, dy: number): void => {
-    const layers = source.length / (size * size * 4);
-    for (let layer = 0; layer < layers; layer++) {
-        const offset = layer * size * size * 4;
-        for (let row = 0; row < size; row++) {
-            for (let column = 0; column < size; column++) {
-                const at = (c: number, r: number) =>
-                    offset + (Math.min(size - 1, Math.max(0, r)) * size + Math.min(size - 1, Math.max(0, c))) * 4;
-                const before = at(column - dx, row - dy);
-                const here = at(column, row);
-                const after = at(column + dx, row + dy);
-                for (let component = 0; component < 4; component++)
-                    target[here + component] =
-                        0.25 * source[before + component] +
-                        0.5 * source[here + component] +
-                        0.25 * source[after + component];
-            }
-        }
-    }
 };

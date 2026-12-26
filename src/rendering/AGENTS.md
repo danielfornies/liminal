@@ -106,6 +106,11 @@ through (`fogSteps` in `materials/nodes/air.ts`). **Under a roof a step tests on
 skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
+**The sky reads a soft copy of that map** (`atmosphere/skyMap.ts`), in which only places under it have a say in its colour:
+a cave or a room counts for next to nothing beside open air (`shareOfSky`), or it stands in the sky as a dark column. Unlike
+skies run into one another over `skyBlend.colour` metres. Rooms far from any open air keep the sky of their own place, for
+their skylights.
+
 **The sun and the moon move every frame, and their shadows follow in steps** too small to see (`shadowStep` in
 `DayClock.ts`), one to three a second, as each redraw costs a few milliseconds. The shadows keep the light they were drawn
 under until the next. Where the light has to come from elsewhere altogether, as on the way from a desert at night into a

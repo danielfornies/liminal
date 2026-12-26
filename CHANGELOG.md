@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, one sky
+
+This applies to every dream, including the one you are in.
+
+- Where two places met, the sky was hung in strips, one for each. A cave a hundred metres off could darken a whole strip of a clear day, although it is a cave. There is now one sky, and it changes slowly from one place to the next. We are sorry if you had a favourite strip.
+
 ## 26 December 2026, where the mud begins
 
 This applies to every dream, including the one you are in.
