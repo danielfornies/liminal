@@ -134,7 +134,8 @@ Over the neon rain (`Atmosphere.cityBeyond`) a city goes on up, laid over the sk
   in the street do;
 - its lowest tier hangs 46 m over the land, clear of every block that is built. Past the last of those its towers reach the ground;
 - it covers only what it stands in, so clouds and lightning show between its towers;
-- it is there from outside too, over the district it belongs to, and fades out over its border.
+- it is there from outside too, over the district it belongs to, and fades out over its border, but never from over a sea
+  of cloud, where nothing of the ground shows.
 
 Like the structure, it costs only the pixels where the sky would show. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.

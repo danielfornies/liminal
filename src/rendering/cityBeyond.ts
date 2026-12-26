@@ -548,8 +548,8 @@ export const cityBeyond = (shared: SharedUniforms, direction: Node<'vec3'>): Nod
                 .greaterThan(0.01)
                 .and(direction.y.greaterThan(-0.03)),
             () => {
-                const land = skyAir(shared, cameraPosition.xz, 3).b;
-                const origin = cameraPosition.sub(vec3(0, land.add(foot), 0)).toVar();
+                const below = skyAir(shared, cameraPosition.xz, 3).toVar();
+                const origin = cameraPosition.sub(vec3(0, below.b.add(foot), 0)).toVar();
                 // Nothing of the city hangs lower than its foot nearer than `near`, so a ray may set out from there.
                 const begin = clamp(origin.y.negate().div(max(direction.y, 1e-4)), 0, near).toVar();
                 const at = crossLots(origin, direction.add(1e-6), begin);
@@ -572,7 +572,8 @@ export const cityBeyond = (shared: SharedUniforms, direction: Node<'vec3'>): Nod
                     const { shade, glow, aura } = faceAt(shared, at, place, point.xz, seen);
                     const body = haze.rgb.mul(shade).add(aura.mul(0.02));
                     const lights = glow.add(aura.mul(veiled).mul(passing.aura)).mul(carried);
-                    result.assign(vec4(body.mul(clear).add(lights), clear).mul(stands));
+                    // From over a sea of cloud nothing of what lies beneath it shows.
+                    result.assign(vec4(body.mul(clear).add(lights), clear).mul(stands).mul(below.g.oneMinus()));
                 });
             },
         );
