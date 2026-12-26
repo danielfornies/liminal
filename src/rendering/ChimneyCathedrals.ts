@@ -1,6 +1,5 @@
 import { BufferGeometry, Matrix4, Mesh, type Scene, Vector3 } from 'three';
 import { cameraPosition, float, length, max, uniform } from 'three/tsl';
-import { InstancedMesh } from 'three/webgpu';
 import { drawPlume } from '../construction/elements/plumes';
 import { type BatchSlot, MeshBatcher } from '../construction/MeshBatcher';
 import { type Cathedral, chimneyCathedrals } from '../design/chimneyCathedrals';
@@ -15,6 +14,7 @@ import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey } from '../world/chunkKeys';
+import { PlantInstances } from './PlantInstances';
 import {
     belowClouds,
     chimneyTaper,
@@ -26,7 +26,6 @@ import {
     drawPipeRankAfar,
     fireBursts,
     instancedGeometry,
-    layInstances,
     mergedGeometry,
     placeRank,
     throughOpenAir,
@@ -69,7 +68,7 @@ type Plume = 'smoke' | 'fire';
  * they stay as far off however long the walk, and come and go with the works. Each kind of part is one draw for all of them.
  */
 export class ChimneyCathedrals {
-    private readonly parts: Record<PartKind, InstancedMesh>;
+    private readonly parts: Record<PartKind, PlantInstances>;
     private readonly plumes: Record<Plume, Mesh>;
     /** How far they have come out of the sky, from 0 to 1. */
     private readonly presence = uniform(0);
@@ -100,7 +99,7 @@ export class ChimneyCathedrals {
             corners: drawnFarOff(stands, drawnWithin),
         };
         const plant = createStandInMaterial(shared, look);
-        const standing = (kind: PartKind) => new InstancedMesh(new BufferGeometry(), plant, most[kind]);
+        const standing = (kind: PartKind) => new PlantInstances(plant, most[kind]);
         this.parts = {
             bays: standing('bays'),
             chimneys: standing('chimneys'),
@@ -197,7 +196,7 @@ export class ChimneyCathedrals {
         });
         const away = ({ elements }: Matrix4): number => Math.hypot(elements[12], elements[14]);
         laid.sort((one, other) => away(one) - away(other));
-        layInstances(this.parts[kind], (put) => {
+        this.parts[kind].lay((put) => {
             for (const matrix of laid) put(matrix, 1);
         });
     }
@@ -213,9 +212,8 @@ export class ChimneyCathedrals {
                 }
         }
         for (const kind of ['smoke', 'fire'] as const) {
-            const mesh = this.plumes[kind];
-            mesh.geometry.dispose();
-            mesh.geometry = mergedGeometry(batchers[kind].entries());
+            const batches = batchers[kind].entries();
+            if (batches.length) this.plumes[kind].geometry = mergedGeometry(batches);
         }
     }
 }

@@ -15,8 +15,10 @@ import {
     vec3,
     vec4,
 } from 'three/tsl';
-import type { InstancedMesh, Node } from 'three/webgpu';
+import type { Node } from 'three/webgpu';
 import { type BatchedGeometry, type BatchSlot, MeshBatcher } from '../construction/MeshBatcher';
+import { type DrawnMesh, joinedMesh } from '../construction/merge';
+import { welded } from '../construction/weld';
 import type { PipeRank } from '../design/roofChimneys';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -326,12 +328,15 @@ export const instancedGeometry = (
     if (!library.prepare(batches.map(({ slot }) => slot.material))) return undefined;
 
     const fill = ambientFactor(true, 0, plantConfig.lamplight, 1, defaultDarkness(true));
-    const geometry = mergedGeometry(batches);
+    // Nothing of the plant is laid with a texture, so no corner is kept apart from another over where it lies on one.
+    const bare = batches.map((batch) => ({ ...batch, uvs: new Float32Array(batch.uvs.length) }));
+    const { geometry, parts } = drawnTogether(bare);
+    geometry.deleteAttribute('uv');
     const each = (values: (slot: BatchSlot) => readonly number[]): Float32Array =>
         new Float32Array(
-            batches.flatMap(({ slot, positions }) => {
+            parts.flatMap(({ slot, from, to }) => {
                 const own = values(slot);
-                return Array.from({ length: positions.length / 3 }, () => own).flat();
+                return Array.from({ length: to - from }, () => own).flat();
             }),
         );
     const albedoOf = ({ material }: BatchSlot): readonly number[] => {
@@ -346,48 +351,25 @@ export const instancedGeometry = (
             3,
         ),
     );
+    geometry.computeBoundingBox();
     geometry.setAttribute('a_presence', new InstancedBufferAttribute(new Float32Array(most), 1));
     return geometry;
 };
 
-const joined = (arrays: readonly Float32Array[]): Float32Array<ArrayBuffer> => {
-    const whole = new Float32Array(arrays.reduce((sum, { length }) => sum + length, 0));
-    let offset = 0;
-    for (const array of arrays) {
-        whole.set(array, offset);
-        offset += array.length;
-    }
-    return whole;
-};
-
-export const mergedGeometry = (batches: readonly BatchedGeometry[]): BufferGeometry => {
+/** The batches as one geometry, corners alike told once, and which of its corners are whose. */
+const drawnTogether = (
+    batches: readonly BatchedGeometry[],
+): { geometry: BufferGeometry; parts: DrawnMesh['parts'] } => {
+    const [{ indices, corners, parts }] = joinedMesh(batches.map(welded));
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(joined(batches.map(({ positions }) => positions)), 3));
-    geometry.setAttribute('normal', new BufferAttribute(joined(batches.map(({ normals }) => normals)), 3));
-    geometry.setAttribute('uv', new BufferAttribute(joined(batches.map(({ uvs }) => uvs)), 2));
-    return geometry;
+    geometry.setIndex(new BufferAttribute(indices, 1));
+    geometry.setAttribute('position', new BufferAttribute(corners.positions, 3));
+    geometry.setAttribute('normal', new BufferAttribute(corners.normals, 3));
+    geometry.setAttribute('uv', new BufferAttribute(corners.uvs, 2));
+    return { geometry, parts };
 };
 
-/** Lays the instances of `mesh` out again, as many as `lay` puts down and there is room for. Says whether there are any. */
-export const layInstances = (
-    mesh: InstancedMesh,
-    lay: (put: (matrix: Matrix4, presence: number) => void) => void,
-): boolean => {
-    const presences = mesh.geometry.getAttribute('a_presence');
-    let count = 0;
-    lay((matrix, presence) => {
-        if (count >= presences.count) return;
-
-        mesh.setMatrixAt(count, matrix);
-        presences.setX(count++, presence);
-    });
-    mesh.count = count;
-    if (!count) return false;
-
-    mesh.instanceMatrix.needsUpdate = true;
-    presences.needsUpdate = true;
-    return true;
-};
+export const mergedGeometry = (batches: readonly BatchedGeometry[]): BufferGeometry => drawnTogether(batches).geometry;
 
 /**
  * Shows meshes and hides them. One wanted for the first time waits out of sight until `warm` has compiled its shaders off
