@@ -42,6 +42,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
+| `landsEnd` | How the land meets the sea by a room of the sea that belongs only there: down a `beach`, off a `cliff`, or off one behind a `bank`. |
 | `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing`, `square` or `lot` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
@@ -971,6 +972,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and
   for each of the two seas (`design/AGENTS.md` § The sea), so the coast is always walked in order:
   - a beach with what the tide left on it; the shallows, rocks standing out of the water;
+  - where the land breaks off instead (`landsEnd`), the clifftop with its railing, or the bank or wall that hides all but
+    a strip of the water (`seaCliff.ts`);
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
     black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a

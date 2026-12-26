@@ -129,6 +129,8 @@ type JourneyShape = {
      * custom dream, however short, to have one (`driftInlets` and `customInlets` in `coastBays.ts`).
      */
     inlets?: true;
+    /** Whether the sea is come to little by little, each bay of the walk another kind of place (`BayKind` in `coastBays.ts`). */
+    unveils?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -699,6 +701,37 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twenty-eighth, the sea only glimpsed at the first bay of a walk, and only looked down at from the second (`coastBays.ts`). */
+    29: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -827,7 +860,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 28;
+export const latestJourney: JourneyEdition = 29;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -1226,7 +1259,15 @@ const growDeadEnds = (
 type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances' | 'bays'>;
 
 const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
-    const { length: span, stepLength, start, blindWays, coast, inlets }: JourneyShape = journeyEditions[edition];
+    const {
+        length: span,
+        stepLength,
+        start,
+        blindWays,
+        coast,
+        inlets,
+        unveils,
+    }: JourneyShape = journeyEditions[edition];
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
@@ -1236,7 +1277,9 @@ const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
     const aloft = (dream.kind === 'custom' ? dream.steps : []).flatMap(({ zone }, step) =>
         zones[zone].aloft ? [{ from: step * stepLength, to: (step + 1) * stepLength }] : [],
     );
-    const bays = coast ? layBays(seed, length, inlets ? `${walk}Inlets` : walk, aloft) : undefined;
+    const bays = coast
+        ? layBays(seed, length, unveils ? `${walk}Unveiled` : inlets ? `${walk}Inlets` : walk, aloft)
+        : undefined;
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + blindWays.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
     const zs = spine.map(({ z }) => z);

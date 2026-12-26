@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { ZoneId } from '../../types/world';
 import type { BlockPlace } from '../blockPlan';
-import type { SeaProfile } from '../coastLand';
+import type { LandsEnd, SeaProfile } from '../coastLand';
 import type { JourneyEdition } from '../journey';
 import type { ShoreStyle } from '../shores';
 
@@ -73,6 +73,8 @@ export type Archetype = {
      */
     offshore?: Partial<Record<SeaProfile, readonly [number, number]>>;
     shores?: readonly ShoreStyle[];
+    /** How the land meets the sea where such a room lies: whichever way it does, left out. */
+    landsEnd?: LandsEnd;
     /**
      * True for a room with its front on the sea, a wall of glass it raises itself (`seafrontKit.ts`). It comes up only
      * where its zone's rooms meet a beach (`WorldLayout.seafrontRoom`), so its `weight` is 0.

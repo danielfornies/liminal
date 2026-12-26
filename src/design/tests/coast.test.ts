@@ -95,6 +95,19 @@ describe('the coast', () => {
         }
     });
 
+    test('a walk that unveils the sea glimpses it first, looks down at it next, and is let down to it after', () => {
+        for (let seed = 0; seed < 40; seed++) {
+            const { kinds, bays } = layBays(seed, 230, 'driftUnveiled');
+            expect(kinds.length).toBe(bays.length);
+            expect(kinds.slice(0, 2)).toEqual(['glimpsed', 'clifftop']);
+            expect(new Set(kinds.slice(2))).toEqual(new Set(['open']));
+            // The first beach to be walked on is no more than about a third of the way.
+            expect(bays[2].from).toBeLessThan(75);
+        }
+        // A short dream, whose sea is come to but once or twice, is let down to it at once.
+        expect(new Set(layBays(7, 24, 'customUnveiled').kinds)).toEqual(new Set(['open']));
+    });
+
     test('a bay cuts into the band on its seaward side, but only in walks planned since it did', () => {
         const inlets = layBays(7, 120, 'driftInlets');
         const before = layBays(7, 120, 'drift');
@@ -118,7 +131,11 @@ describe('the coast', () => {
         const { lip } = seaProfiles[profile];
         const at = (out: number) => {
             const offshore = waterlineOf(coastConfig.backshore, 0) + out;
-            return coastLand(3, { offshore, wild: 0, level: 0, shores: [['strand', 1]], profile }, [40, 40]);
+            return coastLand(
+                3,
+                { offshore, wild: 0, level: 0, shores: [['strand', 1]], profile, end: 'beach', outward: [0, 1] },
+                [40, 40],
+            );
         };
         expect(at(-8)).toBeGreaterThan(0.5);
         expect(at(4)).toBeLessThan(0);
@@ -140,7 +157,19 @@ describe('the coast', () => {
         (profile, style) => {
             const waterline = waterlineOf(coastConfig.backshore, 0);
             const heightAt = (x: number, out: number) =>
-                coastLand(3, { offshore: waterline + out, wild: 0, level: 0, shores: [[style, 1]], profile }, [x, out]);
+                coastLand(
+                    3,
+                    {
+                        offshore: waterline + out,
+                        wild: 0,
+                        level: 0,
+                        shores: [[style, 1]],
+                        profile,
+                        end: 'beach',
+                        outward: [0, 1],
+                    },
+                    [x, out],
+                );
             const stride = 0.2;
             const across = 300;
             // Everywhere on the way down that can be stepped to from the beach, a stride at a time.
@@ -181,10 +210,19 @@ describe('the coast', () => {
             expect(share).toBeLessThan(1);
             const whole = paved.filter((x) => valueNoise(x / 37, 40 / 37, 5211) < 0.6);
             for (const x of whole) {
-                const height = coastLand(3, { offshore, wild: 0, level: 0, shores: [[style, 1]], profile: 'deep' }, [
-                    x,
-                    40,
-                ]);
+                const height = coastLand(
+                    3,
+                    {
+                        offshore,
+                        wild: 0,
+                        level: 0,
+                        shores: [[style, 1]],
+                        profile: 'deep',
+                        end: 'beach',
+                        outward: [0, 1],
+                    },
+                    [x, 40],
+                );
                 expect(Math.abs(height - over)).toBeLessThanOrEqual(dips + 0.01);
             }
         }
@@ -300,6 +338,8 @@ describe('the coast', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const from = seaAlong(layout).find((chunk) => {
+                if (layout.landsEndBy(chunk) !== 'beach') return false;
+
                 const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
                 return layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0).depth > 15;
             });
@@ -322,10 +362,12 @@ describe('the coast', () => {
 });
 
 describe('washed up on the shore', () => {
-    test('wherever the bed ends, a dry beach lies within reach', () => {
+    test('wherever the bed ends off a shore that can be walked, a dry beach lies within reach', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const lips = seaAlong(layout, 30).filter((chunk) => {
+                if (layout.landsEndBy(chunk) !== 'beach') return false;
+
                 const middle: Vec2 = [(chunk.x + 0.5) * size, (chunk.z + 0.5) * size];
                 const { out } = layout.seaAt(middle, layout.seaLevelNear(chunk) ?? 0);
                 return Math.abs(out - seaProfiles[layout.seaProfile].lip) < size;
@@ -362,8 +404,8 @@ describe('rooms with their front on the sea', () => {
         return { seed, layout, fronts: frontsAlong(layout) };
     });
 
-    test('stand along most walks, one to a stretch of the shore', () => {
-        expect(walks.filter(({ fronts }) => fronts.length > 0).length).toBeGreaterThan(walks.length / 2);
+    test('stand along every other walk or more, one to a stretch of the shore', () => {
+        expect(walks.filter(({ fronts }) => fronts.length > 0).length).toBeGreaterThanOrEqual(walks.length / 2);
         for (const { fronts } of walks) {
             for (const [index, { chunk }] of fronts.entries())
                 for (const { chunk: other } of fronts.slice(index + 1))
