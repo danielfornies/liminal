@@ -192,11 +192,19 @@ export class WeatherSpells {
             return;
         }
         const fits = this.isFollowed || (this.odds[this.to.state] ?? 0) > 0;
+        if (this.isFollowed && this.shareOf(this.to.state, this.odds) < weatherConfig.follows.rare)
+            this.left = Math.min(this.left, weatherConfig.follows.seconds);
         if (!fits && !this.outOfPlace) this.left = Math.min(this.left, weatherConfig.outOfPlaceSeconds);
 
         this.outOfPlace = !fits;
         this.left -= deltaSeconds * this.pace;
         if (this.left <= 0) this.turn(this.odds);
+    }
+
+    /** How much of `odds` is the one weather's, from 0 to 1. */
+    private shareOf(state: WeatherState, odds: WeatherOdds): number {
+        const total = Object.values(odds).reduce((sum, weight) => sum + (weight ?? 0), 0);
+        return total > 0 ? (odds[state] ?? 0) / total : 0;
     }
 
     private begin(place: WeatherPlace): void {

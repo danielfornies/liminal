@@ -9,6 +9,15 @@ This applies to every dream, including the one you are in.
 - Where two places met, the sky was hung in strips, one for each. A cave a hundred metres off could darken a whole strip of a clear day, although it is a cave. There is now one sky, and it changes slowly from one place to the next. We are sorry if you had a favourite strip.
 - In the swamps, a few of the great walls far off had no feet and hung over the mist. They have been put back down.
 
+## 26 December 2026, a strip of sea
+
+This applies to dreams begun from now on. A dream you are already in keeps the coast it has.
+
+- The sea no longer throws itself at you. The first time, you will hear it, behind a bank or a wall, and there will be a gap here and there. The gaps are not wide.
+- The second time you may see all of it, from the top of a cliff. There is a railing. There is no way down, and we have looked.
+- After that there are beaches again, about as far into the dream as the first one used to be. By then you may have been thinking about it for some time.
+- The headlands between the bays are shorter, so from up there you can see where they end.
+
 ## 26 December 2026, where the mud begins
 
 This applies to every dream, including the one you are in.

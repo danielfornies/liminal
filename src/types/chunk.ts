@@ -1,4 +1,4 @@
-import type { SeaProfile } from '../design/coastLand';
+import type { LandsEnd, SeaProfile } from '../design/coastLand';
 import type { ShoreStyle } from '../design/shores';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { WindowLight } from '../shared/windowDesign';
@@ -83,10 +83,13 @@ export type GroundInfo = {
  * The coast round a chunk (`design/coastLand.ts`): how far `offshore` the points of the coast's lattice lie, in
  * metres, from a chunk before it to a chunk past it, row by row from the north-west; how `wild` the land is at the
  * corners of those chunks, from 0 beside buildings to 1 beside open land, and which of the `shores` each corner is on,
- * that of the chunk south-east of it; the `level` of the sea, and which sea it is by its bed (`profile`).
+ * that of the chunk south-east of it; the `level` of the sea, which sea it is by its bed (`profile`), how the land
+ * meets it there, and the way `outward` to the open of it.
  */
 export type CoastGround = {
     profile: SeaProfile;
+    end: LandsEnd;
+    outward: Vec2;
     level: number;
     offshore: readonly number[];
     wild: readonly number[];

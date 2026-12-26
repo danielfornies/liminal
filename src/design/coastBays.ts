@@ -6,8 +6,20 @@ import type { Vec2 } from '../types/geometry';
  * How the bays of a walk lie: where the first may begin, past the bedroom, how long they are and how far apart, how
  * close to the far end none reaches, and `over` what length at a bay's ends the shore runs out to its headlands. Where
  * a bay has a `shoulder`, it cuts into the band until no more than that lies between the band's middle and the shore.
+ * The headlands hold the sea `bayConfig.reach` off the band, or `reach` where a lie has one of its own.
+ * One that `unveils` the sea comes to it little by little (`BayKind`), and its first bays may have lengths and gaps of
+ * their own (`firsts`).
  */
-type BayLie = { from: Vec2; length: Vec2; gap: Vec2; before: number; over: number; shoulder?: number };
+type BayLie = {
+    from: Vec2;
+    length: Vec2;
+    gap: Vec2;
+    before: number;
+    over: number;
+    shoulder?: number;
+    reach?: number;
+    unveils?: { firsts: readonly { length: Vec2; gap: Vec2 }[] };
+};
 
 /**
  * Where the sea runs along the walk. One side of the band, the same all its length, is the coast: in bays the
@@ -23,7 +35,39 @@ export const bayConfig = {
         driftInlets: { from: [12, 20], length: [15, 22], gap: [16, 28], before: 8, over: 3.2, shoulder: 2.6 },
         /** Such inlets in a custom dream, fit for even the shortest: a few rooms from the bedroom, and again soon after. */
         customInlets: { from: [2, 3.5], length: [9, 14], gap: [6, 10], before: 2, over: 1.8, shoulder: 2.6 },
+        /**
+         * As the drift's inlets, but the sea out of reach at the first two bays: they come sooner, and are shorter, so
+         * that the first beach to be walked on lies no further into the dream. Seen from a clifftop its headlands have
+         * tips, with open sea past them: any longer and they would end beyond the chart (`rendering/sea/SeaChart.ts`).
+         */
+        driftUnveiled: {
+            from: [7, 11],
+            length: [15, 22],
+            gap: [16, 28],
+            before: 8,
+            over: 3.2,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: {
+                firsts: [
+                    { length: [10, 12], gap: [8, 11] },
+                    { length: [13, 17], gap: [12, 17] },
+                ],
+            },
+        },
+        customUnveiled: {
+            from: [2, 3.5],
+            length: [9, 14],
+            gap: [6, 10],
+            before: 2,
+            over: 1.8,
+            shoulder: 2.6,
+            reach: 2.5,
+            unveils: { firsts: [] },
+        },
     } satisfies Record<string, BayLie>,
+    /** How many bays a walk that unveils the sea has at the least for the first, then the first two, to be out of reach. */
+    withheld: [3, 4],
     /** How far a headland holds the sea off the band. */
     reach: 8,
     /** Within a bay the beach deepens here and there by up to this, in coves this long. */
@@ -33,27 +77,59 @@ export const bayConfig = {
 /** A stretch of the band, in chunks along it, that the sea lies beside. */
 export type Bay = { from: number; to: number };
 
+/**
+ * What a bay is to the walk beside it:
+ *
+ * - `glimpsed`, a strip of far water through the gaps in a bank or a wall, and the sound of it;
+ * - a `clifftop`, the whole of it seen from above, the beach at its foot out of reach;
+ * - `open`, a beach with ways down to it all along.
+ */
+export type BayKind = 'glimpsed' | 'clifftop' | 'open';
+
 /** Which of the ways bays can lie a walk has. */
 export type BayLieId = keyof typeof bayConfig.lies;
 
 /**
  * Which side of the band the sea lies on, as the sign of the way there across its line, and its bays in order. Beside
- * the stretches `aloft`, over the clouds, no way leads down to a beach, so there no bay cuts into the band.
+ * the stretches `aloft`, over the clouds, no way leads down to a beach, so there no bay cuts into the band. What each
+ * bay is comes in the same order (`kinds`).
  */
-export type Bays = { side: 1 | -1; bays: readonly Bay[]; lie: BayLieId; aloft: readonly Bay[] };
+export type Bays = {
+    side: 1 | -1;
+    bays: readonly Bay[];
+    kinds: readonly BayKind[];
+    lie: BayLieId;
+    aloft: readonly Bay[];
+};
+
+/** What the bays of a walk that unveils the sea are, in order, as long as enough of them follow that can be come down to. */
+const unveiled: readonly BayKind[] = ['glimpsed', 'clifftop'];
+
+const kindsOf = (count: number, { unveils }: BayLie): BayKind[] =>
+    Array.from({ length: count }, (_, bay) =>
+        unveils && count >= (bayConfig.withheld[bay] ?? Number.POSITIVE_INFINITY) ? unveiled[bay] : 'open',
+    );
 
 /** The bays of a walk `length` long. */
 export const layBays = (seed: number, length: number, lie: BayLieId, aloft: readonly Bay[] = []): Bays => {
     const random = new SeededRandom(hash(seed, 'coast', 'bays'));
-    const { from: first, length: span, gap, before } = bayConfig.lies[lie];
+    const laid: BayLie = bayConfig.lies[lie];
+    const { from: first, before } = laid;
     const bays: Bay[] = [];
     const end = length - before;
-    for (let from = random.range(...first); from < end - span[0] / 2; ) {
+    for (let from = random.range(...first); from < end - laid.length[0] / 2; ) {
+        const { length: span, gap } = laid.unveils?.firsts[bays.length] ?? laid;
         const to = Math.min(end, from + random.range(...span));
         bays.push({ from, to });
         from = to + random.range(...gap);
     }
-    return { side: hashUnit(seed, 'coast', 'side') < 0.5 ? 1 : -1, bays, lie, aloft };
+    return {
+        side: hashUnit(seed, 'coast', 'side') < 0.5 ? 1 : -1,
+        bays,
+        kinds: kindsOf(bays.length, laid),
+        lie,
+        aloft,
+    };
 };
 
 /** How far a bay has opened at `along`, from 0 off any bay to 1 well within one. */
@@ -70,8 +146,9 @@ const opennessAt = ({ bays, lie }: Bays, along: number): number => {
 export const standoffAt = (seed: number, bays: Bays, along: number): number => {
     const open = opennessAt(bays, along);
     const { depth, wavelength } = bayConfig.coves;
+    const { reach = bayConfig.reach }: BayLie = bayConfig.lies[bays.lie];
     const cove = Math.max(0, valueNoise(along / wavelength, 0.5, hash(seed, 'coast', 'coves'))) * depth;
-    return bayConfig.reach * (1 - open) + cove * open;
+    return reach * (1 - open) + cove * open;
 };
 
 /** How wide the band is at `along` from its middle to its seaward side, in chunks, where it is `half` wide elsewhere. */

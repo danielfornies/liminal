@@ -47,6 +47,7 @@ export const fernHouse: Archetype = {
     label: 'Fern house',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         context.finishIn({ floor: 'moss' });
@@ -257,6 +258,7 @@ export const figHouse: Archetype = {
     label: 'The fig that filled its house',
     weight: 1.6,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         const heading = alongHeading(axisFrame(preferredAxis(context)));

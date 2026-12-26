@@ -390,6 +390,7 @@ const shoreCabin: Archetype = {
     relief: 0.2,
     shores: ['ice', 'wood', 'strand'],
     offshore: { shelf: [-70, -30], deep: [-70, -30] },
+    landsEnd: 'beach',
     build: (context) => {
         const { random } = context;
         standCabin(context, random.weighted({ kept: 5, empty: 1, lost: 1 }));
@@ -459,6 +460,7 @@ const seaStairs: Archetype = {
     relief: 0.2,
     shores: ['seawall'],
     offshore: { shelf: [-3, 10], deep: [-3, 10] },
+    landsEnd: 'beach',
     build: (context) => {
         const { size, info } = context;
         const middle = size / 2;
