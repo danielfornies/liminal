@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, down to the ground
+
+This applies to every dream, including the one you are in.
+
+- Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
+
 ## 26 December 2026, no line in the sky
 
 This applies to every dream, including the one you are in.

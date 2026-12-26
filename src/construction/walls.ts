@@ -7,6 +7,7 @@ import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/
 import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side, ZoneId } from '../types/world';
+import { standsOverLand } from './borderOf';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addDoorCasing, type CasedDoorway } from './elements/casings';
@@ -620,14 +621,20 @@ export const edgeCrest = (
 export const edgeWallHeight = (context: EdgeOwner, side: Side): number =>
     edgeCrest(context, side)?.lowest ?? leastWallHeight(context, side);
 
+/** How far under the floor plane of lower land a wall that stands over it goes, in metres: further than that land rolls there. */
+const intoLand = 2.5;
+
 /**
  * Where this chunk's half of the wall on `side` stands from: below the lowest open ground along it, so
- * none of the ground's slope shows under the wall, or the floor plane.
+ * none of the ground's slope shows under the wall, or the floor plane. Over lower land that raises no wall of its own it
+ * goes down to that, or the building hangs in the air.
  */
 export const edgeWallFoot = (context: EdgeOwner, side: Side): number => {
-    if (!context.info.ground) return 0;
+    const { rise } = context.info.edges[side];
+    const land = rise < 0 && !context.info.zone.aloft && standsOverLand(context, side) ? rise - intoLand : 0;
+    if (!context.info.ground) return land;
 
-    let lowest = 0;
+    let lowest = land;
     for (let along = 0; along <= context.size + 1e-6; along += 0.5) {
         const [x, , z] = wallFacePoint(side, along, 0, -worldConfig.wallHalfThickness);
         lowest = Math.min(lowest, context.groundHeight([clamp(x, 0, context.size), clamp(z, 0, context.size)]));
