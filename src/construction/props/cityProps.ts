@@ -7,7 +7,13 @@ import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import { addLightCone } from '../elements/lightVolumes';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
-export type StreetLampOptions = { height?: number; state?: FixtureState; material?: MaterialKey };
+/** `head` is its bent arm or its globe, one in four a globe when left out. */
+export type StreetLampOptions = {
+    height?: number;
+    state?: FixtureState;
+    material?: MaterialKey;
+    head?: 'arm' | 'globe';
+};
 
 /** The pole's base door and bolts, a cable gland and a clamped collar under the head, whatever its head. */
 const addLampPostFittings = (context: ChunkContext, pole: MaterialKey, height: number): void => {
@@ -44,7 +50,8 @@ export const addStreetLamp = (context: ChunkContext, placement: PropPlacement, o
         const state = options.state ?? 'lit';
         const reach = 1.2;
         const bend = 0.45;
-        const globe = random.chance(0.25);
+        const mayBeGlobe = random.chance(0.25);
+        const globe = options.head ? options.head === 'globe' : mayBeGlobe;
         const pole = random.pick(['metalDark', 'metalDark', 'metalPaint', 'metalRust'] as const);
         mesh.lathe(
             pole,

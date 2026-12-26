@@ -14,6 +14,7 @@ export const driveKinds = [
     'arm',
     'labour',
     'strung',
+    'hawser',
 ] as const satisfies readonly DriveKind[];
 
 /** Numbers a corner carries to be driven: the pivot, the kind and phase, then the axis or the travel, and the rate. */
@@ -48,7 +49,7 @@ export const labourBeat = { starts: 0.1, held: 0.74, drops: 0.9, hitches: 7 } as
 /**
  * How a slung cable moves. The wind leans it by its speed squared times `drag`, to `steepest` radians at most, and buffets
  * it by a share of that; in still air it stirs by `draught`. A blow throws it `jolt` radians out and it dies away,
- * `fades` a second, trembling at `trembles` radians a second.
+ * `fades` a second, trembling at `trembles` radians a second. A `hawser` goes `hawserGive` as far in all of it.
  */
 export const strungConfig = {
     drag: 0.012,
@@ -58,6 +59,7 @@ export const strungConfig = {
     jolt: 0.3,
     fades: 2.6,
     trembles: 27,
+    hawserGive: 0.5,
 } as const;
 
 /** A drive's pivot and its axis or travel, scaled by whatever else its kind says; `yaw` is the way an arm's frame faces. */
@@ -72,6 +74,7 @@ const vectorsOf = (drive: Drive, yaw: number): [Vec3, Vec3] => {
         case 'rod':
             return [drive.pivot, times(drive.axis, drive.radius)];
         case 'strung':
+        case 'hawser':
             return [drive.pivot, times(drive.axis, drive.sag)];
         case 'arm':
             return [drive.pivot, [drive.scale, yaw, drive.link]];

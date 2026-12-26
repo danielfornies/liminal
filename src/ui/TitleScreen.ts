@@ -175,10 +175,13 @@ export class TitleScreen {
         this.loadButton.addEventListener('click', () => void this.kept.loadCopy());
         this.root = dreamOverlay('', this.stamp, [
             element('div', { className: 'card' }, [
-                neonTitle([
-                    ['W', 'A', 'K', 'E'],
-                    ['U', 'P'],
-                ]),
+                neonTitle(
+                    [
+                        ['W', 'A', 'K', 'E'],
+                        ['U', 'P'],
+                    ],
+                    'broken',
+                ),
                 this.worldText,
                 this.status,
                 this.progress,

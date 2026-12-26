@@ -115,12 +115,17 @@ const hangTorn = (context: ChunkContext, gap: number): void => {
         const from: Vec3 = [random.range(-gap * 0.42, gap * 0.42), random.range(5, 6), random.range(-0.6, 0.6)];
         const long = random.range(0.8, 2.3);
         const sway = random.range(-0.2, 0.2);
-        dangling(mesh, from, long, () =>
-            drawTornCable(
-                mesh,
-                [from, [from[0] + sway, from[1] - long * 0.5, from[2]], [from[0], from[1] - long, from[2] + sway]],
-                0.035,
-            ),
+        dangling(
+            mesh,
+            from,
+            long,
+            () =>
+                drawTornCable(
+                    mesh,
+                    [from, [from[0] + sway, from[1] - long * 0.5, from[2]], [from[0], from[1] - long, from[2] + sway]],
+                    0.035,
+                ),
+            'hawser',
         );
     }
 };

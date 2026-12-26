@@ -1,13 +1,16 @@
 import { parseSteps } from '../../design/dreamSteps';
 import { zones } from '../../design/zones';
-import { zoneIds } from '../../types/world';
+import { type ZoneId, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { MeshBatcher } from '../MeshBatcher';
 import { drawStandIn } from '../standIn';
 
-/** About 140 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. */
-const mostTriangles = 600;
+/**
+ * About 140 stand-ins fill the ring at full quality, so each must stay a few hundred triangles. A yard is heaped with plant
+ * along as many as four sides, and few are.
+ */
+const mostTriangles = (zone: ZoneId): number => (zone === 'gasworks' ? 1200 : 600);
 const chunks = Array.from({ length: 12 }, (_, index) => ({ x: index * 3 - 18, z: (index * 7) % 11 }));
 
 const drawn = (layout: WorldLayout, coordinates: { x: number; z: number }): MeshBatcher => {
@@ -26,7 +29,7 @@ describe('stand-ins', () => {
             const triangles = trianglesOf(drawn(layout, coordinates));
             // A chunk in the air may have nothing under it in reach: its land has fallen far out of sight.
             if (!zones[zone].aloft) expect(triangles).toBeGreaterThan(0);
-            expect(triangles).toBeLessThanOrEqual(mostTriangles);
+            expect(triangles).toBeLessThanOrEqual(mostTriangles(zone));
         }
     });
 

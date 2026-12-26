@@ -86,7 +86,7 @@ const neonSignature = (): Plugin => ({
     name: 'neon-signature',
     transformIndexHtml: {
         order: 'pre',
-        handler: (html) => html.replace('<!-- letters -->', neonMarkup([['D', 'A', 'F', 'O']])),
+        handler: (html) => html.replace('<!-- letters -->', neonMarkup([['D', 'A', 'F', 'O']], 'broken')),
     },
 });
 
