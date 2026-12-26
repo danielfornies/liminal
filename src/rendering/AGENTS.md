@@ -519,8 +519,11 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
     itself, so the water between closes over it with distance. One flat colour makes a paper cut-out of it.
   - Past `lost` it is discarded: beyond the sphere it would have the glow both on it and before it.
   - Keep the shapes few, unlike in size and mostly under the edge of the bed. Two are enough.
+  - **Its shape** (`leviathan.ts`) is a shark's gone wrong, put together from flat shards. Keep it all blades: smooth rounds
+    and paddles make a dinosaur of it, horns a dragon, and plates all alike a machine.
   - As it strikes, its head is thrown back by half of what its jaws are open, so one goes over the eye and one under.
-    Vertices with a negative `skin.y` are its lower jaw, by how far they lie from its hinge.
+    Vertices with a negative `skin.y` are its lower jaw, by how far they lie from its hinge. Its two halves part as they drop.
+  - Its eyes shine by themselves (`eyeshine`), so little that they are seen only as it comes (`eyes` in `deepConfig`).
 - **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
   shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
 - **The wave that never arrives** (`Tsunami.ts`) stands across the whole horizon, as near as the walk has brought it

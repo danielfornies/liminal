@@ -974,11 +974,13 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - a beach with what the tide left on it; the shallows, rocks standing out of the water;
   - where the land breaks off instead (`landsEnd`), the clifftop with its railing, or the bank or wall that hides all but
     a strip of the water (`seaCliff.ts`);
+  - where a beach is cut off, the spur of rock across it (`seaSpur.ts`), which the layout lays by hand;
   - the bed, with kelp, wrecks, whales' bones and drowned statues; the dim, where less and less stands;
   - in the deep, the slope, a single file of lamps going down some of it, and the floor below. Among their mud and rock are
     black smokers (`addSmoker`), people of drowned stone going down together, one of whom has turned round, the bow of a
     ship with lamps lit behind her portholes, jaws to walk in by with a lure hung in them (`addGreatJaws`), and an empty
-    diving bell on its cable (`addDivingBell`). **No daylight reaches there, so whatever is to be seen needs a light by
+    diving bell on its cable (`addDivingBell`). The bed slopes, so what lies in pieces has each of them on the ground under
+    it (`groundInFrame`), and a wreck lies along the slope (`settled`). **No daylight reaches there, so whatever is to be seen needs a light by
     it.** Most of that is what grows there: meadows of stalks with glowing tips, one colour to a stretch (`growGlow`);
   - Now and then a door stands down there with the light on behind it (`seaDoor`). It comes out on a dry beach, of another
     kind of place where one is near enough (`setWayToShore`, `WorldLayout.otherShore`).

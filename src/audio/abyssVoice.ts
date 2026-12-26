@@ -11,38 +11,46 @@ type Layer = { id: SampleId; rate: number; level: number; late?: number };
  * What lives in the abyss, as it is heard through the water. All of it is recorded, and slowed until it belongs to
  * something that size.
  *
- * - `song` is how it calls from far off, and `roar` what is in that call as well by the time they stand at the lip.
+ * - `cry` is how it is heard from far off: something torn, falling, and then a slow ticking in the quiet after it. `roar`
+ *   is what is in that cry as well by the time they stand at the lip.
  * - `throat` clicks close by, once, and then there is nothing.
- * - `comes` is heard as it does, cut off by its jaws, and `carries` after that, in the dark.
+ * - `comes` is heard as it does, bones and all as its jaws part, cut off as they shut. `carries` comes after that, in the
+ *   dark.
  */
 const abyssSounds = {
-    song: [
-        { id: 'whalesong-low', rate: 0.5, level: 1.1 },
-        { id: 'roar-sea', rate: 0.3, level: 0.55, late: 1.5 },
+    cry: [
+        { id: 'shriek-falling', rate: 0.6, level: 1.3 },
+        { id: 'roar-sea', rate: 0.42, level: 0.7, late: 0.6 },
+        { id: 'chitter-backwards', rate: 0.27, level: 0.8, late: 12.5 },
     ],
     roar: [
-        { id: 'roar-sea', rate: 0.46, level: 1.15 },
-        { id: 'roar-howling', rate: 0.42, level: 0.75, late: 0.7 },
+        { id: 'squeal-pig', rate: 0.42, level: 1.2 },
+        { id: 'roar-sea', rate: 0.6, level: 1.1 },
+        { id: 'squeal-pig', rate: 0.27, level: 1.1, late: 7.4 },
     ],
     throat: [
         { id: 'clicks-throat', rate: 0.55, level: 1 },
-        { id: 'clicks-throat', rate: 0.36, level: 0.7, late: 0.9 },
+        { id: 'chitter-backwards', rate: 0.4, level: 0.9, late: 1.2 },
     ],
     comes: [
-        { id: 'roar-sea', rate: 0.8, level: 1.5 },
-        { id: 'roar-howling', rate: 0.95, level: 1.2 },
-        { id: 'roar-sea', rate: 0.4, level: 1.2 },
+        { id: 'roar-sea', rate: 0.8, level: 1.3 },
+        { id: 'squeal-pig', rate: 0.6, level: 1.1 },
+        { id: 'shriek-falling', rate: 0.9, level: 0.9, late: 0.8 },
+        { id: 'cracks-sinew', rate: 0.75, level: 1.9, late: 1.6 },
     ],
     carries: [
         { id: 'undertow-rush', rate: 0.8, level: 0.9 },
         { id: 'undertow-rush', rate: 0.5, level: 0.8, late: 1.1 },
         { id: 'roar-sea', rate: 0.27, level: 0.6, late: 0.8 },
+        { id: 'cracks-sinew', rate: 0.5, level: 1, late: 0.6 },
     ],
     /** The band left of it by the water, in hertz, at the lip and where it is first heard, and how much of it is echo. */
     hertz: [3200, 440],
     echo: [0.3, 1.1],
     /** How loud its call is where it is first heard, against at the lip. */
-    faintest: 0.42,
+    faintest: 0.3,
+    /** How much of a recording is left by its end: each breaks out, and dies away. */
+    dies: 0.12,
     /** The longest any of it lasts, in seconds. */
     longest: 32,
 } as const satisfies Record<string, unknown>;
@@ -73,15 +81,15 @@ export class AbyssVoice {
 
     /** Asks for all it is heard by, so that none of it is late. */
     prepare(): void {
-        const { song, roar, throat, carries } = abyssSounds;
-        for (const { id } of [...song, ...roar, ...throat, ...carries]) this.recording(id);
+        const { cry, roar, throat, comes, carries } = abyssSounds;
+        for (const { id } of [...cry, ...roar, ...throat, ...comes, ...carries]) this.recording(id);
     }
 
     /** It calls from `bearing`, `far` off from 0 at the lip to 1 where it is first heard. */
     call(bearing: number, far: number): void {
         const into = this.from(bearing, far);
         const loud = lerp(1, abyssSounds.faintest, far);
-        for (const layer of abyssSounds.song) this.play(layer, into, loud);
+        for (const layer of abyssSounds.cry) this.play(layer, into, loud);
         // The nearer it is, the more throat there is in it.
         const bared = Math.max(0, 1 - far * 2.2);
         if (bared > 0) for (const layer of abyssSounds.roar) this.play(layer, into, bared);
@@ -147,7 +155,10 @@ export class AbyssVoice {
         const at = context.currentTime + late;
         source.playbackRate.setValueAtTime(pitch, at);
         source.playbackRate.linearRampToValueAtTime(pitch * 0.86, at + buffer.duration / pitch);
-        source.connect(gain(context, level * loud)).connect(into);
+        const breath = gain(context, level * loud);
+        breath.gain.setValueAtTime(level * loud, at + (buffer.duration / pitch) * 0.2);
+        breath.gain.exponentialRampToValueAtTime(level * loud * abyssSounds.dies, at + buffer.duration / pitch);
+        source.connect(breath).connect(into);
         source.start(at);
     }
 }
