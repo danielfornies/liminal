@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, a little further
+
+This applies to every dream, including the one you are in.
+
+- Your eyes hold things clear to about twice as far as they did. What is really far away is still not ready to be seen.
+
 ## 26 December 2026, coming down
 
 This applies to dreams you have not started yet.
