@@ -131,7 +131,16 @@ import {
     zoneIds,
 } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
-import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf, offsetsWithin, sideToward } from './chunkKeys';
+import {
+    chunkAt,
+    chunkKey,
+    chunkOfKey,
+    chunksOfEdge,
+    edgeKey,
+    neighborOf,
+    offsetsWithin,
+    sideToward,
+} from './chunkKeys';
 import { pocketsOf } from './pockets';
 import { type LockRoom, planVersion, type Rise, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
@@ -269,8 +278,14 @@ const lockAhead = offsetsWithin(5, 6);
 /** The chunks past its neighbours whose open ground a built floor on the band steps towards. */
 const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
-/** The chunks round a built floor on the band whose rooms kept under the ground it steps down towards: as far off as places drift apart. */
-const deepRampOffsets = offsetsWithin(1, 8);
+/** How far off, in chunks, a built floor on the band begins to step down to a room kept under the ground: as far as places drift apart. */
+const deepRamp = 8;
+
+/** The levels a built floor may have to meet `ground` in one climb, with `slack` more either way. */
+const reachOf = (ground: number, slack: number): [number, number] => {
+    const { maximumRise, groundReach } = elevationConfig;
+    return [ground - maximumRise + 1 - slack, ground + groundReach - 0.5 + slack];
+};
 
 /**
  * The stretch of the band planning reaches through: from the room `from`, among the places between `least`
@@ -342,7 +357,10 @@ export class WorldLayout {
     private readonly slides = new Map<string, SkySlide | null>();
     /** Whether each chunk is seen from the ways over the clouds, once asked for, by key. */
     private readonly underSky = new Map<string, boolean>();
-    private readonly besideDeep = new Map<string, number>();
+    /** The rooms on the band kept under the ground below the ways over the clouds, once asked for. */
+    private underLand?: (ChunkCoordinates & { most: number })[];
+    /** What the ground further off leaves each built room asked about, by key. */
+    private readonly groundPulls = new Map<string, [number, number][]>();
     private isLayingSlide = false;
     /** Where the sea lies, once asked for; null where the world has none. */
     private laidCoast?: Coast | null;
@@ -2940,38 +2958,46 @@ export class WorldLayout {
         const underSky = this.levelUnderSky(coordinates, zone);
         if (underSky !== undefined) return underSky;
 
-        const { maximumRise, groundReach, storey } = elevationConfig;
-        const window = (ground: number, slack: number): [number, number] => [
-            ground - maximumRise + 1 - slack,
-            ground + groundReach - 0.5 + slack,
-        ];
+        const { storey } = elevationConfig;
         const beside = this.meet(
             sides.flatMap((side) => {
                 const neighbor = neighborOf(coordinates, side);
                 if (this.sealed(edgeKey(coordinates, side)) || !isLand(this.zoneOf(neighbor))) return [];
                 const [from, to] = edgeSegment(coordinates, neighbor);
-                return [window(landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), 0)];
+                return [reachOf(landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), 0)];
             }),
         );
-        const further = landRampOffsets.flatMap(([dx, dz]): [number, number][] => {
-            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
-            const rooms = Math.abs(dx) + Math.abs(dz);
-            const foot = this.comesToGround && isSkyway(this.zoneOf(chunk)) ? this.footAt(chunk) : undefined;
-            if (foot?.leadsOff) {
-                const [lowest, highest] = window(foot.level, (rooms - 1) * (maximumRise - storey));
-                // What lies under the ground stays there.
-                return [[lowest, foot.crater ? foot.level : highest]];
-            }
-            if (!this.isLandOnBand(plan, chunk)) return [];
-            const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
-            return [window(landHeight(this.seed, center), (rooms - 1) * (maximumRise - storey))];
-        });
+        const further = this.pullsOfGround(plan, coordinates);
         const [lowest, highest] = this.meet([beside, ...further]) ??
             beside ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
         if (level < lowest) return Math.ceil(lowest / storey) * storey;
         const reached = level > highest ? Math.floor(highest / storey) * storey : level;
         const sunk = Math.floor(this.mostBesideDeep(coordinates) / storey) * storey;
         return Math.min(reached, Math.max(sunk, Math.ceil(lowest / storey) * storey));
+    }
+
+    /** The levels the open ground and the feet of the sky further off leave a built room on the band, for each of them. */
+    private pullsOfGround(plan: JourneyPlan, coordinates: ChunkCoordinates): [number, number][] {
+        const key = chunkKey(coordinates);
+        const known = this.groundPulls.get(key);
+        if (known) return known;
+
+        const { maximumRise, storey } = elevationConfig;
+        const pulls = landRampOffsets.flatMap(([dx, dz]): [number, number][] => {
+            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
+            const rooms = Math.abs(dx) + Math.abs(dz);
+            const foot = this.comesToGround && isSkyway(this.zoneOf(chunk)) ? this.footAt(chunk) : undefined;
+            if (foot?.leadsOff) {
+                const [lowest, highest] = reachOf(foot.level, (rooms - 1) * (maximumRise - storey));
+                // What lies under the ground stays there.
+                return [[lowest, foot.crater ? foot.level : highest]];
+            }
+            if (!this.isLandOnBand(plan, chunk)) return [];
+            const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
+            return [reachOf(landHeight(this.seed, center), (rooms - 1) * (maximumRise - storey))];
+        });
+        this.groundPulls.set(key, pulls);
+        return pulls;
     }
 
     /** The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. */
@@ -3003,24 +3029,23 @@ export class WorldLayout {
     private mostBesideDeep(coordinates: ChunkCoordinates): number {
         if (!this.comesToGround) return Number.POSITIVE_INFINITY;
 
-        const key = chunkKey(coordinates);
-        const known = this.besideDeep.get(key);
-        if (known !== undefined) return known;
-
         const { maximumRise, storey } = elevationConfig;
-        let most = this.mostUnderLand(coordinates, this.zoneOf(coordinates));
-        for (const [dx, dz] of deepRampOffsets) {
-            const room = { x: coordinates.x + dx, z: coordinates.z + dz };
-            const zone = this.zoneOf(room);
-            if ((zone !== 'courtyard' && !deepPlaces.includes(zone)) || !this.onBand(room)) continue;
-
-            most = Math.min(
-                most,
-                this.mostUnderLand(room, zone) + (Math.abs(dx) + Math.abs(dz)) * (maximumRise - storey),
-            );
+        let least = this.mostUnderLand(coordinates, this.zoneOf(coordinates));
+        for (const { x, z, most } of this.roomsUnderLand()) {
+            const [dx, dz] = [Math.abs(x - coordinates.x), Math.abs(z - coordinates.z)];
+            if (Math.hypot(dx, dz) <= deepRamp) least = Math.min(least, most + (dx + dz) * (maximumRise - storey));
         }
-        this.besideDeep.set(key, most);
-        return most;
+        return least;
+    }
+
+    /** Every room on the band that is kept under the ground, and the most it may rise to. */
+    private roomsUnderLand(): (ChunkCoordinates & { most: number })[] {
+        this.underLand ??= [...(this.journey?.places ?? [])]
+            .filter(([, { deadEnd }]) => deadEnd === undefined)
+            .map(([key]) => chunkOfKey(key))
+            .map((room) => ({ ...room, most: this.mostUnderLand(room, this.zoneOf(room)) }))
+            .filter(({ most }) => Number.isFinite(most));
+        return this.underLand;
     }
 
     /**
@@ -3426,7 +3451,8 @@ export class WorldLayout {
         this.feet.clear();
         this.slides.clear();
         this.underSky.clear();
-        this.besideDeep.clear();
+        this.underLand = undefined;
+        this.groundPulls.clear();
         this.skyStarts.clear();
         this.seaLevels.clear();
         this.wildness.clear();
