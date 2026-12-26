@@ -24,6 +24,7 @@ import {
 } from 'three/tsl';
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
 import { turnedDisc } from '../materials/nodes/turnedDisc';
+import type { Arrivals } from './Arrivals';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
 import type { openWaterIn } from './sea/openWater';
 
@@ -167,7 +168,7 @@ const printed = (colour: Node<'vec3'>, seconds: Node<'float'>, texel: Node<'floa
 
 /**
  * The film grade over the tone-mapped `view`: soft focus, fringes, heat shimmer, what is out of
- * focus as `blurred` shows it (see `lensBlur`), glow, the place's tint and shade, dread, a faded print, grain and a
+ * focus as `blurred` shows it (see `lensBlur`), what is new far off coming in slowly, glow, the place's tint and shade, dread, a faded print, grain and a
  * dithered posterise.
  */
 export const filmGrade = (
@@ -177,6 +178,7 @@ export const filmGrade = (
     focus: Node<'float'>,
     camera: PerspectiveCamera,
     waterIn: ReturnType<typeof openWaterIn>,
+    arrivals: Arrivals,
     settings: GradeUniforms,
 ): Node<'vec4'> =>
     Fn(() => {
@@ -194,7 +196,8 @@ export const filmGrade = (
         // What is out of focus gives way to the lens's own picture of it, wholly but for the thinnest rim, so no
         // sharp ghost shows through. Near things out of focus spread over sharp ones as well.
         const lens = blurred.sample(at).level(float(0)).toVar();
-        const spread = spreadOf(depth.sample(at).level(float(0)).r, focus, camera, (metres) => waterIn(at, metres));
+        const own = depth.sample(at).level(float(0)).r.toVar();
+        const spread = spreadOf(own, focus, camera, (metres) => waterIn(at, metres));
         const share = blurredShare(abs(spread).mul(lensConfig.widest).mul(screenSize.y));
         const unfocused = mix(share, 1, lens.a).toVar();
         const colour = lens.rgb.toVar();
@@ -211,6 +214,7 @@ export const filmGrade = (
             colour.assign(mix(seen, lens.rgb, unfocused));
             blur.assign(mix(soft, lens.rgb, unfocused));
         });
+        arrivals.over([colour, blur], own, at);
 
         // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air
         // around them in a warm halo.

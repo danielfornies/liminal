@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, nothing arrives
+
+This applies to every dream, including the one you are in.
+
+- Far off, trees and houses used to appear all at once, as if they had been waiting for you to look. They now come in slowly. They were still not there before.
+
 ## 26 December 2026, under everything else
 
 This applies to every dream, including the one you are in.

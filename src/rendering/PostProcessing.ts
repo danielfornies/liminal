@@ -27,6 +27,7 @@ import { nodeOf } from '../materials/nodes/nodeOf';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
 import { ambientOcclusion, kept } from './AmbientOcclusion';
+import { Arrivals } from './Arrivals';
 import { glareRound } from './bloom';
 import type { CloudNoise } from './CloudNoise';
 import { CloudSea } from './CloudSea';
@@ -51,6 +52,8 @@ export type GradeSettings = {
     heat: number;
     dread?: number;
     blackout?: number;
+    /** Counts every room built or taken down since the walk began (see `Arrivals`). */
+    changes: number;
 };
 
 /**
@@ -84,6 +87,7 @@ export class PostProcessing {
     private readonly pipeline: RenderPipeline;
     private readonly eye = new EyeAdaptation();
     private readonly grade = createGradeUniforms();
+    private readonly arrivals: Arrivals;
     private readonly scenePass: ReturnType<typeof pass>;
     private readonly seenDepth: TextureNode;
     private occlusion: boolean;
@@ -106,6 +110,7 @@ export class PostProcessing {
         const isSampledOften = quality.msaaSamples > 1 && 'isWebGPUBackend' in renderer.backend;
         this.seenDepth = isSampledOften ? firstSampleOf(depth) : depth;
         this.occlusion = quality.ambientOcclusion;
+        this.arrivals = new Arrivals(renderer, camera);
         this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
         this.pipeline = new RenderPipeline(renderer);
@@ -130,14 +135,20 @@ export class PostProcessing {
                 SRGBColorSpace,
             ),
         );
+        const { arrivals, grade } = this;
         const waterIn = openWaterIn(this.shared, this.camera);
-        const blurred = lensBlur(this.renderer, display, depth, this.camera, this.eye.nearness, waterIn);
-        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, waterIn, this.grade);
+        const blurred = lensBlur(this.renderer, display, depth, this.camera, this.eye.nearness, waterIn, arrivals);
+        return filmGrade(display, depth, blurred, this.eye.nearness, this.camera, waterIn, arrivals, grade);
     }
 
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
     get scene(): ScenePass {
         return { target: this.scenePass.renderTarget, camera: this.camera };
+    }
+
+    /** Whether what comes and goes at a stroke far off is seen to do so slowly (see `Arrivals`). */
+    get isEasing(): boolean {
+        return this.arrivals.isEasing;
     }
 
     /** The depth of the frame last drawn, for whatever reads it after the frame (see `ContactShadows`). */
@@ -156,6 +167,7 @@ export class PostProcessing {
     render(settings: GradeSettings): void {
         const deltaTime = this.lastSeconds === null ? 0 : settings.seconds - this.lastSeconds;
         this.lastSeconds = settings.seconds;
+        this.arrivals.update(settings.changes, deltaTime);
         this.eye.update(this.renderer, this.scenePass.getTexture('output'), this.depth, this.camera, deltaTime);
         this.clouds.update();
         this.shafts.update();

@@ -9,6 +9,7 @@ import { materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { createStandInMaterial } from '../materials/standInMaterial';
+import { arrivalConfig } from '../rendering/Arrivals';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import type { ChunkInfo } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -18,7 +19,7 @@ import { chunkAt, chunkKey } from './chunkKeys';
 /**
  * How the ring of stand-ins behaves. A stand-in dissolves away over `dissolveSeconds` once its chunk is
  * built, and in over as long when it comes into the ring's far rim; nearer in, where a built chunk has just
- * been taken down, it is there at once. `lamplight` is how brightly a stand-in's rooms seem lit by their
+ * been taken down, it is there at once. Far off, where the eye eases the change itself, it comes and goes at once. `lamplight` is how brightly a stand-in's rooms seem lit by their
  * lamps, as the light field's luminance, and `sink` how far it sits below its chunk's floor plane, both
  * matched by eye against the chunks they stand in for.
  */
@@ -57,11 +58,22 @@ type Sector = {
     dissolving: boolean;
 };
 
-/** What the ring needs of the world: each chunk's plan, whether it is built for real, and whether nothing is left there. */
+/**
+ * What the ring needs of the world: each chunk's plan, whether it is built for real, whether nothing is left there, and
+ * whether the eye sees what comes or goes at a stroke far off do so slowly (see `rendering/Arrivals.ts`).
+ */
 export type StandInWorld = {
     plannedInfo: (coordinates: ChunkCoordinates) => ChunkInfo;
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
     isGone: (coordinates: ChunkCoordinates) => boolean;
+    isEased: () => boolean;
+};
+
+/** How many metres the nearest of a chunk is from a point on the floor plane. */
+const metresTo = ([x, z]: Vec2, chunk: ChunkCoordinates): number => {
+    const size = worldConfig.chunkSize;
+    const beside = (at: number, from: number) => Math.max(from - at, 0, at - from - size);
+    return Math.hypot(beside(x, chunk.x * size), beside(z, chunk.z * size));
 };
 
 /** A stand-in drawn and waiting on the textures it takes its colours from. */
@@ -81,6 +93,8 @@ export class StandInRing {
     /** Stand-ins drawn and waiting on their textures, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
     private readonly material: MeshBasicNodeMaterial;
+    /** Counts every stand-in there at once, so others can tell when the scene changed at a stroke. */
+    private strokes = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -91,6 +105,10 @@ export class StandInRing {
         private readonly radius: number,
     ) {
         this.material = createStandInMaterial(shared, { reachMeters: radius * worldConfig.chunkSize });
+    }
+
+    get version(): number {
+        return this.strokes;
     }
 
     /**
@@ -113,24 +131,32 @@ export class StandInRing {
             }
         }
         const distance = ({ x, z }: ChunkCoordinates) => Math.hypot(x - center.x, z - center.z);
-        this.dissolve(deltaSeconds, (coordinates) => distance(coordinates) > radius + 1.5);
+        const isEased = this.world.isEased();
+        const atStroke = (coordinates: ChunkCoordinates) =>
+            isEased && metresTo(position, coordinates) >= arrivalConfig.far[1];
+        this.dissolve(deltaSeconds, atStroke, (coordinates) => distance(coordinates) > radius + 1.5);
         missing.sort((a, b) => distance(a) - distance(b));
         const instant = !Number.isFinite(budgetMilliseconds);
         const deadline = performance.now() + budgetMilliseconds;
         for (const coordinates of missing) {
             if (performance.now() > deadline) break;
 
-            const presence = instant || distance(coordinates) <= worldConfig.loadRadius + 2 ? 1 : 0;
+            const isNear = distance(coordinates) <= worldConfig.loadRadius + 2;
+            const presence = instant || isNear || atStroke(coordinates) ? 1 : 0;
             this.add(coordinates, presence);
         }
         this.release(missing);
         for (const sector of this.sectors.values()) this.redraw(sector);
     }
 
-    /** Dissolves each stand-in a step in or out, and drops those gone or `beyondReach`. */
-    private dissolve(deltaSeconds: number, beyondReach: (coordinates: ChunkCoordinates) => boolean): void {
-        const step = deltaSeconds / standInRingConfig.dissolveSeconds;
+    /** Dissolves each stand-in a step in or out, or all of it `atStroke`, and drops those gone or `beyondReach`. */
+    private dissolve(
+        deltaSeconds: number,
+        atStroke: (coordinates: ChunkCoordinates) => boolean,
+        beyondReach: (coordinates: ChunkCoordinates) => boolean,
+    ): void {
         for (const [key, standIn] of this.standIns) {
+            const step = atStroke(standIn.coordinates) ? 1 : deltaSeconds / standInRingConfig.dissolveSeconds;
             const presence = Math.min(1, Math.max(0, standIn.presence + (standIn.leaving ? -step : step)));
             if (presence !== standIn.presence) standIn.sector.dissolving = true;
             standIn.presence = presence;
@@ -164,6 +190,7 @@ export class StandInRing {
         const surfaces = standInSurfaces(info, batches, this.library, offset);
         const standIn: StandIn = { coordinates, sector, surfaces, presence, leaving: false };
         sector.members.add(standIn);
+        if (presence === 1) this.strokes++;
         sector.changed = true;
         this.standIns.set(key, standIn);
     }

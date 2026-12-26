@@ -22,6 +22,7 @@ import {
     type PixelFormat,
     RGBAFormat,
     StorageTexture,
+    type Texture,
     type TextureDataType,
     TextureNode,
     Vector2,
@@ -75,6 +76,28 @@ class Worked {
         this.step.dispatchSize = [Math.ceil(width / groupSide), Math.ceil(height / groupSide), 1];
     }
 }
+
+/** A pass worked out only when it is asked for, and the texture that holds it until then. */
+export type Aside = { texture: Texture; work: () => void };
+
+/** What `valueAt` gives for each texel of a texture `scale` times the view's size. WebGL has none. */
+export const asideOf = (
+    renderer: WebGPURenderer,
+    scale: number,
+    valueAt: (texel: Texel) => Node<'vec4'>,
+): Aside | undefined => {
+    if (!('isWebGPUBackend' in renderer.backend)) return undefined;
+
+    const worked = new Worked(scale, valueAt, {});
+    const view = new Vector2();
+    return {
+        texture: worked.texture,
+        work: () => {
+            worked.fit(renderer.getDrawingBufferSize(view));
+            renderer.compute(worked.step);
+        },
+    };
+};
 
 /** What the last of `chain` holds, which works them all out before the first thing in a frame that reads it. */
 class LastWorked extends TextureNode {

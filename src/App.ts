@@ -717,6 +717,7 @@ export class App {
                 plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
                 isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
                 isGone: (coordinates) => this.layout.isGone(coordinates),
+                isEased: () => this.post.isEasing,
             },
             this.library,
             this.shared,
@@ -2068,6 +2069,7 @@ export class App {
                 heat: this.atmosphere.heat,
                 dread: this.uneaseEffects.dread,
                 blackout: Math.max(this.uneaseEffects.blackout ?? 0, this.locks.lock.dark),
+                changes: this.streamer.version + this.standIns.version,
             });
         // The sun's shadows are drawn along with the view when they are due, and need every wall there is.
         if (this.atmosphere.areShadowsDue) drawView();
