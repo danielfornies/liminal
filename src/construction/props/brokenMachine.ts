@@ -659,11 +659,13 @@ export const heldAs = (pose: FigurePose): MachineHold => {
         const out = minus(joint, lerp3(from, to, 0.5));
         return Math.hypot(...out) > 0.02 ? out : otherwise;
     };
+    // It cannot lift a hand clear over its head: the cables it has for fingers trail far past the wrist.
+    const heldLow = ([x, y, z]: Vec3): Vec3 => [x, Math.min(y, neck[1] + 0.14), z];
     return {
         hips: pelvis,
         trunk: { lean: Math.atan2(ahead, up) + 0.24, roll: -Math.atan2(across, up) + 0.06 },
         head: { pitch: Math.atan2(crownZ, crownY), yaw: 0.12, roll: -Math.atan2(crownX, crownY) - 0.16 },
-        wrists: [arms[0][2], arms[1][2]],
+        wrists: [heldLow(arms[0][2]), heldLow(arms[1][2])],
         elbows: [outward(...arms[0], [-0.6, 0, -1]), outward(...arms[1], [0.6, 0, -1])],
         ankles: [legs[0][2], legs[1][2]],
         knees: [outward(...legs[0], [-0.1, 0, 1]), outward(...legs[1], [0.1, 0, 1])],
