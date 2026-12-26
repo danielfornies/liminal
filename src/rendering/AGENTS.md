@@ -139,6 +139,9 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
   below the ways turns to grain. The land's colour is worked out only where the cloud lets it through;
 - **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
   `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
+- **from up on the ways, no roofs show beside the sea** (`cloudSeaConfig.beside`). As the eye climbs, the cloud closes over
+  the places round the sea as well, and what still stands out of it pales into the haze with distance (`lostBeside`).
+  The ways and slides out in the sea are only veiled, so the way down stays in sight. On the ground nothing changes;
 - it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;
 - where the land has fallen away (`ZoneDefinition.aloft`), rays looking down past all that is drawn march a
   relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze

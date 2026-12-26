@@ -9,6 +9,13 @@ What changed in the game with each update of the live site, newest first.
 - The sand has settled differently in places you have already been. The buildings are where you left them. Some of the smaller things have wandered off.
 - In dreams you have not started yet, the great stone halls are further apart. You may cross the whole desert and not meet one. This is considered normal.
 
+## 26 December 2026, nothing down there
+
+This applies to every dream, including the one you are in.
+
+- From heaven, and from hell on earth, you could look down and see the roofs of offices and car parks. The clouds have closed over them. There is nothing down there until you go down there.
+- Some walls that hung in the sky, holding up nothing, have been taken away.
+
 ## 26 December 2026, someone turned it off
 
 This applies to every dream, including the one you are in. Rooms you have already seen may have been redecorated.

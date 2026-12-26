@@ -384,8 +384,9 @@ store's, a lit fanlight over the door of the flats, by night and in the waste gr
 
 The player's home has an outside only over the clouds, and draws it itself (`elements/skyGallery.ts`): a long low white
 gallery of blind arches under a pitched roof, a gable at each of its ends, and a hull tapering away under it. Over hell on
-earth it is of black rock and its arches are pointed. The sky beside it raises no wall there (`isAloftEdge`). It says
-nothing of the home inside, and must not come to look like a house: nobody is shown where the player lives.
+earth it is of black rock and its arches are pointed. The sky beside it raises no wall there (`isAloftEdge`), nor
+on a closed side whose neighbour lies far below, where the wall would hang in the air. The gallery says nothing of the
+home inside, and must not come to look like a house: nobody is shown where the player lives.
 
 The souk's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
