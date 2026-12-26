@@ -7,9 +7,10 @@
  *
  * Each becomes public/textures/<name>/ with its 1K colour, OpenGL normal and AO/roughness/metal maps, and
  * public/textures/CREDITS.md is written again to list every one. The site is nearly full (infra/AGENTS.md), so
- * the tools of `brew install jpeg-turbo` pack each image: a normal map with every pixel kept, the colour and the
- * AO/roughness/metal at quality 90, whose change is finer than the photographs' own grain. A photograph whose size on Poly Haven
- * differs from the metres the catalogue gives it is reported, for the catalogue to be put right.
+ * `cwebp` (brew install webp) keeps the colour and AO/roughness/metal maps as WebP, whose change is finer than
+ * the photographs' own grain, and `jpegtran` (brew install jpeg-turbo) packs the normal map with every pixel
+ * kept. A photograph whose size on Poly Haven differs from the metres the catalogue gives it is reported, for
+ * the catalogue to be put right.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -20,9 +21,9 @@ const texturesFolder = resolve(import.meta.dirname, '../../public/textures');
 
 /** The maps fetched, by the name Poly Haven gives each and the file it becomes. */
 const maps = [
-    ['Diffuse', 'color.jpg'],
+    ['Diffuse', 'color.webp'],
     ['nor_gl', 'normal.jpg'],
-    ['arm', 'arm.jpg'],
+    ['arm', 'arm.webp'],
 ] as const;
 
 type AssetFiles = Record<string, Record<string, Record<string, { url: string }>>>;
@@ -38,15 +39,14 @@ const fetchJson = async <Shape>(url: string): Promise<Shape> => {
 const run = (tool: string, options: string[], input: Buffer): Buffer =>
     execFileSync(tool, options, { input, maxBuffer: 16 * 1024 * 1024 });
 
-/** An image packed for the site, by the lossy way only where it comes out smaller. */
-const pack = (map: (typeof maps)[number][0], image: Buffer): Buffer => {
-    const whole = run('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], image);
-    if (map === 'nor_gl') return whole;
-
-    const pixels = run('djpeg', ['-ppm'], image);
-    const lossy = run('cjpeg', ['-quality', '90', '-optimize', '-progressive', '-sample', '2x2'], pixels);
-    return lossy.length < whole.length ? lossy : whole;
-};
+/**
+ * A map's image packed for the site. The normal map stays a JPEG: WebP halves its colour detail, which flattens
+ * the relief, that of snow the most.
+ */
+const pack = (map: (typeof maps)[number][0], image: Buffer): Buffer =>
+    map === 'nor_gl'
+        ? run('jpegtran', ['-copy', 'none', '-optimize', '-progressive'], image)
+        : run('cwebp', ['-quiet', '-m', '6', '-sharp_yuv', '-q', '85', '-o', '-', '--', '-'], image);
 
 const names = Object.keys(photoCatalog) as PhotoName[];
 const asked = process.argv.slice(2);
@@ -62,7 +62,7 @@ for (const name of names) {
     if (Math.abs(measured - meters) > 0.01) console.warn(`${name}: Poly Haven gives ${measured} m, not ${meters} m`);
 
     const folder = join(texturesFolder, name);
-    if (existsSync(join(folder, 'arm.jpg')) && !asked.includes(name)) continue;
+    if (existsSync(join(folder, 'arm.webp')) && !asked.includes(name)) continue;
 
     const files = await fetchJson<AssetFiles>(`https://api.polyhaven.com/files/${asset}`);
     mkdirSync(folder, { recursive: true });
@@ -79,8 +79,8 @@ writeFileSync(
     join(texturesFolder, 'CREDITS.md'),
     `# Credits
 
-Each folder holds the 1K colour (\`color.jpg\`), OpenGL normal (\`normal.jpg\`) and AO/roughness/metal
-(\`arm.jpg\`) maps of a texture from Poly Haven, released under CC0. \`scripts/photos/import.ts\` writes this
+Each folder holds the 1K colour (\`color.webp\`), OpenGL normal (\`normal.jpg\`) and AO/roughness/metal
+(\`arm.webp\`) maps of a texture from Poly Haven, released under CC0. \`scripts/photos/import.ts\` writes this
 list.
 
 ${credits.join('\n')}

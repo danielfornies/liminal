@@ -7,7 +7,7 @@ import { emptySave } from '../../world/worldSave';
 import { flood, openingCells } from '../walkGraph';
 import { build, walkGraph } from './archetypeChecks';
 
-/** The triangles and lights one chunk may cost, as `budget.test.ts` caps them. */
+/** The triangles and lights one chunk may cost, as `budgetChecks.ts` caps them. */
 const most = { triangles: 150_000, lights: 32 };
 
 type Room = { archetype: 'skyFoot' | 'fallenFoot' | 'hellChute' | 'skyChute'; zone: 'skyway' | 'fallenSky' };

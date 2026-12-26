@@ -1,7 +1,7 @@
 # Credits
 
-Each folder holds the 1K colour (`color.jpg`), OpenGL normal (`normal.jpg`) and AO/roughness/metal
-(`arm.jpg`) maps of a texture from Poly Haven, released under CC0. `scripts/photos/import.ts` writes this
+Each folder holds the 1K colour (`color.webp`), OpenGL normal (`normal.jpg`) and AO/roughness/metal
+(`arm.webp`) maps of a texture from Poly Haven, released under CC0. `scripts/photos/import.ts` writes this
 list.
 
 - `wear/`: "Concrete Floor Worn 001" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/concrete_floor_worn_001, 3 m across

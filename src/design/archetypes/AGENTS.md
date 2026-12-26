@@ -15,7 +15,7 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
 - **Keep every opening reachable from every other on foot.** Read the openings from
   `context.info.edges[side]`, and use `clearOfEdgeDoors` and `meetsEdgeDoor` to keep doorways free.
 - **Stay within budget**: at the highest quality, at most 100,000 triangles on average and 32 lights in a
-  chunk (`construction/tests/budget.test.ts`). Draw fine finishing parts in `context.withDetail`, so they
+  chunk (`construction/tests/budgetChecks.ts`). Draw fine finishing parts in `context.withDetail`, so they
   are left out at the lowest quality.
 
 **Every room's id is its own across all zones**, since two rooms of one id would leave only the later in the

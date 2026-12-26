@@ -199,7 +199,9 @@ loads a photograph the first time a generator asks for it (`photo(name)` throws 
 
 To add one, add its Poly Haven id and size to `photoCatalog.ts` and run `node scripts/photos/import.ts`. It
 fetches the 1K colour, normal and AO/roughness/metal maps into `public/textures/<name>/`, writes
-`public/textures/CREDITS.md` and warns where the catalogue's metres differ from Poly Haven's.
+`public/textures/CREDITS.md` and warns where the catalogue's metres differ from Poly Haven's. The colour and
+AO/roughness/metal maps are kept as WebP, about a third of Poly Haven's JPEG. The normal map stays a JPEG, since
+WebP flattens its relief.
 **Changing a photograph's files under the same name keeps the textures players have cached**: give it a new
 asset or name.
 

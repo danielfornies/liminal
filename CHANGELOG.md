@@ -10,6 +10,10 @@ This applies to dreams you have not started yet.
 - There is one slide. It is straight, and it is long. The stairs are still there if you would like to go back up and think about it.
 - The ground is also where you come out of hell on earth. If what you want is hell itself, or the caves, the catacombs or the sewers, those are below it. There is a hole.
 
+## 26 December 2026, a little lighter
+
+- The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.
+
 ## 26 December 2026, held outside
 
 This applies to dreams you have not started yet.
