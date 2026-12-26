@@ -854,10 +854,10 @@ const lotChairStyles = {
 } as const satisfies Record<string, { seat: readonly MaterialKey[]; legs: MaterialKey }>;
 
 /** One lot chair, nothing to sit on it: the seat's top is at 0.46, the back rising from its rear edge. */
-const drawLotChair = (context: ChunkContext, style: keyof typeof lotChairStyles): void => {
+const drawLotChair = (context: ChunkContext, style: keyof typeof lotChairStyles, paint?: MaterialKey): void => {
     const { mesh, random } = context;
     const { seat: seats, legs } = lotChairStyles[style];
-    const material: MaterialKey = random.pick(seats);
+    const material: MaterialKey = paint ?? random.pick(seats);
     const [width, depth] = [random.range(0.38, 0.46), random.range(0.38, 0.46)];
     const [hx, hz] = [width / 2, depth / 2];
     const back = random.range(0.42, 0.55);
@@ -930,6 +930,13 @@ export const addLotChair = (context: ChunkContext, placement: PropPlacement): vo
                 );
         }
         context.addCircleCollider([0, 0], fallen ? 0.45 : 0.3);
+    });
+
+/** One white plastic chair, upright, where somebody left it. */
+export const addWhiteChair = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        drawLotChair(context, 'shell', 'plasticWhite');
+        context.addCircleCollider([0, 0], 0.3);
     });
 
 /** An oil drum: upright with its lid on or off, a burnt-out fire in it, rolled on its side, or a short barrel. */
