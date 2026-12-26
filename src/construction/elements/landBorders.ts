@@ -1,4 +1,5 @@
 import { flowerAt } from '../../design/flowerFields';
+import { bankBetween } from '../../design/groundBanks';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
@@ -191,79 +192,93 @@ const drawRailings = (context: ChunkContext, side: Side, [from, to]: Vec2): void
     }
 };
 
-/** How high a bank of mud stands at a point of the world, from its foot at 0 to its crest at 1 of the way in. */
+/** How high a drawn bank of mud stands at a point of the world. */
 const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
     const { coordinates } = context.info;
     const [worldX, worldZ] = [coordinates.x * context.size + x, coordinates.z * context.size + z];
     return 1.45 + 0.5 * valueNoise(worldX / 3.1, worldZ / 3.1, 6101) + 0.2 * valueNoise(worldX, worldZ, 6102);
 };
 
+/** How long the pieces of a drawn bank of mud are, and how far from a way through it is down to the ground. */
+const mireBank = { every: 0.8, slumps: 1.6 } as const;
+
+/** The section of a drawn bank of mud, as how far in from the wall's face it stands and how much of its height it has. */
+const mireProfile: readonly Vec2[] = [
+    [1.25, -0.12],
+    [0.95, 0.16],
+    [0.72, 0.5],
+    [0.4, 0.86],
+    [0, 1],
+    // Over its crest and down behind, for whoever sees it from the other side.
+    [-wallHalfThickness, 0.94],
+    [-wallHalfThickness, -0.12],
+];
+
+/** Where a bank's slope lies, so many metres along its side and by how far up the bank from 0 to 1. */
+type Slope = (along: number, share: number) => Vec3;
+
 /**
- * A bank of loose `soil` from `from` to `to` along `side`, slumped at its foot. Says where a point of its face lies: so
- * many of its steps along, and so far in from the edge at a share of its height.
+ * A bank of mud from `from` to `to` along `side`, before land that is no swamp, where the ground cannot rise into one
+ * bank from both sides (`design/groundBanks.ts`). It slumps to nothing at a way through.
  */
-const drawBank = (
-    context: ChunkContext,
-    side: Side,
-    [from, to]: Vec2,
-    soil: MaterialKey,
-): { steps: number; point: (step: number, at: Vec2) => Vec3 } => {
-    const { mesh } = context;
-    const [ox, , oz] = wallFacePoint(side, 0, 0, 0);
-    const [ix, , iz] = wallFacePoint(side, 0, 0, 1);
-    /** The face, as how far in from the edge it stands and how much of its height it has reached. */
-    const profile: readonly Vec2[] = [
-        [1.25, -0.12],
-        [0.95, 0.16],
-        [0.72, 0.5],
-        [0.4, 0.86],
-        [0, 1],
-    ];
-    const steps = Math.max(1, Math.round((to - from) / 0.8));
-    const point = (step: number, [inset, share]: Vec2): Vec3 => {
-        const along = from + ((to - from) * step) / steps;
+const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): Slope => {
+    const { mesh, size } = context;
+    const [nx, , nz] = wallFaceNormal(side);
+    const steps = Math.max(1, Math.round((to - from) / mireBank.every));
+    const lieOf = (along: number, [inset, share]: Vec2): Vec3 => {
         const [x, , z] = wallFacePoint(side, along, 0, inset);
-        return [x, context.groundHeight([x, z]) + bankHeight(context, [x, z]) * share, z];
+        const toWay = Math.min(from > 0.1 ? along - from : size, to < size - 0.1 ? to - along : size);
+        const height = bankHeight(context, [x, z]) * smoothstep(0, mireBank.slumps, toWay);
+        return [x, context.groundHeight([x, z]) + (share > 0 ? height * share : share), z];
     };
+    const point = (step: number, at: Vec2): Vec3 => lieOf(from + ((to - from) * step) / steps, at);
     for (let step = 0; step < steps; step++)
-        for (let part = 0; part + 1 < profile.length; part++)
+        for (let part = 0; part + 1 < mireProfile.length; part++) {
+            const [low, high] = [mireProfile[part], mireProfile[part + 1]];
+            const into = part + 2 < mireProfile.length ? 0.8 : -1;
             mesh.quad(
-                soil,
-                [
-                    point(step, profile[part]),
-                    point(step + 1, profile[part]),
-                    point(step + 1, profile[part + 1]),
-                    point(step, profile[part + 1]),
-                ],
-                [(ix - ox) * 0.8, 0.6, (iz - oz) * 0.8],
+                'swampMud',
+                [point(step, low), point(step + 1, low), point(step + 1, high), point(step, high)],
+                [nx * into, into > 0 ? 0.6 : 0, nz * into],
             );
-    return { steps, point };
+        }
+    return (along, share) => lieOf(along, [0.5, share]);
 };
 
-/** A bank of mud from `from` to `to` along `side`, the roots of what stood on it hanging out of its face. */
-const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): void => {
+/** The slope of a bank of mud along `side` that is the ground itself. */
+const heapedSlope =
+    (context: ChunkContext, side: Side): Slope =>
+    (along, share) => {
+        const [x, , z] = wallFacePoint(side, along, 0, 0.3 + (1 - share) * 1.6);
+        return [x, context.groundHeight([x, z]), z];
+    };
+
+/** The roots of what stood on a bank of mud from `from` to `to` along `side`, hanging out of its `slope`. */
+const hangRoots = (context: ChunkContext, side: Side, [from, to]: Vec2, slope: Slope): void => {
     const { random } = context;
-    const { steps, point } = drawBank(context, side, [from, to], 'swampMud');
-    const [ox, , oz] = wallFacePoint(side, 0, 0, 0);
-    const [ix, , iz] = wallFacePoint(side, 0, 0, 1);
+    const [nx, , nz] = wallFaceNormal(side);
     for (let root = Math.round((to - from) / 1.6); root > 0; root--) {
-        const step = random.range(0.2, steps - 0.2);
-        const [sx, sy, sz] = point(step, [0.5, random.range(0.6, 0.95)]);
+        const [sx, sy, sz] = slope(random.range(from + 0.16, to - 0.16), random.range(0.6, 0.95));
         const out = random.range(0.3, 0.75);
         const slide = random.range(-0.9, 0.9);
-        const [ax, az] = [Math.abs(iz - oz), Math.abs(ix - ox)];
-        const [ex, ez] = [sx + (ix - ox) * out + ax * slide, sz + (iz - oz) * out + az * slide];
+        const [ex, ez] = [sx + nx * out + Math.abs(nz) * slide, sz + nz * out + Math.abs(nx) * slide];
         addLimb(
             context,
             'mireBark',
             [
-                [sx - (ix - ox) * 0.3, sy + 0.05, sz - (iz - oz) * 0.3],
+                [sx - nx * 0.25, sy - 0.25, sz - nz * 0.25],
                 [(sx + ex) / 2, sy + random.range(-0.05, 0.25), (sz + ez) / 2],
                 [ex, Math.max(sy - random.range(0.3, 1), context.groundHeight([ex, ez]) - 0.1), ez],
             ],
             { radii: [random.range(0.04, 0.09), 0.012], sides: 4, rings: 5, gnarl: 0.15 },
         );
     }
+};
+
+/** The bank of mud from `from` to `to` along `side`: the ground itself between two swamps, and one set down elsewhere. */
+const buildMireBank = (context: ChunkContext, side: Side, stretch: Vec2): void => {
+    const isHeaped = !!bankBetween(context.info.record, context.info.edges[side].neighbor);
+    hangRoots(context, side, stretch, isHeaped ? heapedSlope(context, side) : drawMireBank(context, side, stretch));
 };
 
 /**
@@ -280,14 +295,14 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
         const [bx, , bz] = wallFacePoint(side, to, 0, depth - wallHalfThickness);
         const rect = { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
         context.addWallCollider(rect, true);
-        // The rock of a canyon and the slag of the works are part of the ground itself.
+        // The rock of a canyon and the slag of the works are part of the ground itself, as mud is between two swamps.
         if (border === 'cliff' || border === 'slagbank') continue;
 
         context.mesh.withoutHolding(() => {
             if (border === 'hedgebank') drawHedgeBank(context, side, [from, to]);
             else if (border === 'flowerbank') drawFlowerBank(context, side, [from, to]);
             else if (border === 'railings') drawRailings(context, side, [from, to]);
-            else if (border === 'mire') drawMireBank(context, side, [from, to]);
+            else if (border === 'mire') buildMireBank(context, side, [from, to]);
             else {
                 const isLengthwise = side === 'n' || side === 's';
                 addCornBack(context, [ax, az], isLengthwise ? [bx, az] : [ax, bz]);
@@ -350,7 +365,7 @@ const drawFarBank = (
 /** A border seen from afar: low along the closed stretches, in the colour of what grows there. */
 export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const border = borderOf(owner, side);
-    if (border === 'cliff' || border === 'slagbank') return;
+    if (border === 'cliff' || bankBetween(owner.info.record, owner.info.edges[side].neighbor)) return;
 
     const corn = border === 'corn';
     // The rest of a corn field, seen over its edge: a level top of tassels.
