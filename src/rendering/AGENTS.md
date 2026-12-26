@@ -218,6 +218,11 @@ with `mirror` shows the room round the nearest mirror, seen from a point out in 
   pass for each glass would draw the room a second time and could not bend;
 - the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
   three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
+- each view is drawn into a target of its own, then copied into the cube. When the window changes size, the
+  floor's mirror and the lamps' small shadows are made anew, and three.js goes on drawing a still surface with
+  the old ones until it is drawn into a new target, or one of a new size. So `App.resize` calls `relink`, which
+  gives the captures a new target. **Whatever else draws the rooms into a target that keeps its size needs the
+  same**, or every room it sees after a resize comes out as one and the same picture;
 - the capture leaves the glass out, so mirrors facing each other show the wall behind the other;
 - a room with glass overhead, as the club's mirrored room has, is seen from one point in its middle for all its
   glass, so walking under pane after pane never has the capture drawn anew.

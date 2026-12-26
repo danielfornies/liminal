@@ -1428,6 +1428,9 @@ export class App {
         this.camera.updateProjectionMatrix();
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
         this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
+        // Both make their textures anew, and the captures, which never change size, would go on reading the old.
+        this.mirrors?.relink();
+        this.sheens?.relink();
     }
 
     private toggleMusic(): void {

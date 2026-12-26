@@ -4,11 +4,15 @@ import {
     HalfFloatType,
     LinearFilter,
     LinearMipmapLinearFilter,
+    NearestFilter,
     type PerspectiveCamera,
+    RenderTarget,
     type Scene,
+    Texture,
     Vector3,
 } from 'three';
-import { CubeRenderTarget, type WebGPURenderer } from 'three/webgpu';
+import { texture } from 'three/tsl';
+import { CubeRenderTarget, MeshBasicNodeMaterial, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import type { BuiltChunk } from '../construction/buildChunk';
 import { worldConfig } from '../design/worldConfig';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -54,11 +58,15 @@ export const roomBoxFrom = (start: Vector3, floor: number, ceiling: number, chun
 export class RoomCapture {
     readonly target: CubeRenderTarget;
     private readonly cubeCamera: CubeCamera;
+    /** One view as it is drawn, before it is copied into its face of the cube (see {@link relink}). */
+    private view: RenderTarget;
+    private readonly viewed = texture(new Texture());
+    private readonly quad: QuadMesh;
 
     constructor(
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
-        texels: number,
+        private readonly texels: number,
         /** Layers the capture shows besides the default: floors, water, the sky and glowing air. */
         layers: readonly number[],
     ) {
@@ -67,6 +75,7 @@ export class RoomCapture {
             generateMipmaps: true,
             minFilter: LinearMipmapLinearFilter,
             magFilter: LinearFilter,
+            depthBuffer: false,
         });
         // Drawn into before any shader binds it, it is made a target from the start: three.js remakes a sampled
         // texture drawn into later, under the shaders still bound to the old one.
@@ -77,11 +86,35 @@ export class RoomCapture {
         renderer.setRenderTarget(null);
         this.cubeCamera = new CubeCamera(0.05, farMeters, this.target);
         for (const layer of layers) this.cubeCamera.layers.enable(layer);
+        this.view = this.emptyView();
+        this.viewed.value = this.view.texture;
+        const material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
+        material.colorNode = this.viewed;
+        this.quad = new QuadMesh(material);
+    }
+
+    private emptyView(): RenderTarget {
+        return new RenderTarget(this.texels, this.texels, {
+            type: HalfFloatType,
+            minFilter: NearestFilter,
+            magFilter: NearestFilter,
+        });
+    }
+
+    /**
+     * Has the next view look up every texture anew, for when one the surfaces read was made again, as the floor's
+     * mirror and the lamps' small shadows are when the window changes size. Until a still surface is drawn into
+     * a new target, or one of a new size, three.js draws it with the textures it first met there, gone or not.
+     */
+    relink(): void {
+        this.view.dispose();
+        this.view = this.emptyView();
+        this.viewed.value = this.view.texture;
     }
 
     /** The capture's pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
     get pass(): ScenePass {
-        return { target: this.target, camera: this.faceCamera(0) };
+        return { target: this.view, camera: this.faceCamera(0) };
     }
 
     standAt(position: Vector3): void {
@@ -100,11 +133,13 @@ export class RoomCapture {
         for (const chunk of hidden) chunk.group.visible = false;
         const reflection = shared.u_reflectionIntensity.value;
         shared.u_reflectionIntensity.value = 0;
+        const previous = renderer.getRenderTarget();
+        renderer.setRenderTarget(this.view);
+        withoutSunShadows(scene, () => renderer.render(scene, this.faceCamera(face)));
         // Mipmaps once the last view is in.
         target.texture.mipmapsAutoUpdate = face === 5;
-        const previous = renderer.getRenderTarget();
         renderer.setRenderTarget(target, face);
-        withoutSunShadows(scene, () => renderer.render(scene, this.faceCamera(face)));
+        this.quad.render(renderer);
         renderer.setRenderTarget(previous);
         shared.u_reflectionIntensity.value = reflection;
         for (const chunk of hidden) chunk.group.visible = true;
