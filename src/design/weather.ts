@@ -535,13 +535,19 @@ export const weatherConfig = {
         snowySpruces: { snowfall: 1.6 },
         hotSpring: { snowfall: 1.5, northernLights: 1.5 },
         crowTree: { overcast: 1.6 },
+        // The first sight of the sea is what anyone comes out there for: whatever hides it lifts.
+        seaBank: { fog: 0.02, mist: 0.3 },
+        seaCliff: { fog: 0.02, mist: 0.3 },
     } satisfies Partial<Record<ArchetypeId, WeatherOdds>> as Partial<Record<ArchetypeId, WeatherOdds>>,
     /** The places under glass, and the open place each has the weather of: it is seen through the panes all the way. */
     underGlass: { winterGarden: 'japaneseGarden' } satisfies Partial<Record<ZoneId, ZoneId>> as Partial<
         Record<ZoneId, ZoneId>
     >,
-    /** The place any weather comes out over with the player, and the least seconds it holds there before it may turn. */
-    follows: { zone: 'sea', seconds: 75 } satisfies { zone: ZoneId; seconds: number },
+    /**
+     * The place any weather comes out over with the player, and the least seconds it holds there before it may turn. One
+     * whose share of the odds there is under `rare` holds no longer than that.
+     */
+    follows: { zone: 'sea', seconds: 75, rare: 0.03 } satisfies { zone: ZoneId; seconds: number; rare: number },
     /** Seconds a spell of weather holds, at the least and the most, before the mood's pace. */
     spellSeconds: [100, 260],
     /** Seconds one weather takes to turn into the next, before the mood's pace. */

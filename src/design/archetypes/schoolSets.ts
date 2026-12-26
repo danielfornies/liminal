@@ -164,6 +164,7 @@ const dinnerHall: Archetype = {
     label: 'Dinner hall',
     weight: 1.8,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         context.standAlone();
         const frame = axisFrame(preferredAxis(context));

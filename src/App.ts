@@ -78,6 +78,7 @@ import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/D
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
+import { hazeGridLimits } from './rendering/HazeGrid';
 import { LightField } from './rendering/lightField/LightField';
 import { MirrorProbe } from './rendering/MirrorProbe';
 import { PlanarReflection } from './rendering/PlanarReflection';
@@ -1375,7 +1376,9 @@ export class App {
     /** Builds the world in `root`, which it fills and takes away again when disposed of. */
     static async create(root: HTMLElement, options: AppOptions, host: AppHost): Promise<App> {
         // WebGPU where the browser has it, WebGL 2 where it does not; either way the same node materials.
-        const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+        const powerPreference = 'high-performance';
+        const requiredLimits = await hazeGridLimits(powerPreference);
+        const renderer = new WebGPURenderer({ antialias: false, powerPreference, requiredLimits });
         // The scanned sculptures load meanwhile: no chunk is built without them.
         await Promise.all([renderer.init(), fetchScans()]);
         const app = new App(root, options, renderer, host);

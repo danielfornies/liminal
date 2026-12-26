@@ -379,6 +379,7 @@ const openToSky: Archetype = {
     label: 'The house with no roof',
     weight: 1.2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size, random, placement, info } = context;
         context.standAlone();

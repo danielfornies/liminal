@@ -2,53 +2,18 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addCar } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addUtilityPole } from '../../construction/props/outdoorProps';
-import { outFrom, soilAt } from '../../construction/terrain';
+import { soilAt } from '../../construction/terrain';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { coastRoadConfig } from '../coastRoads';
 import { shoreOfRoom } from './seaGround';
+import { headingOut, middleOfRun, middleRun, type Run, shoreLine } from './shoreLines';
 
 /** What stands along the coast road (`design/coastRoads.ts`): its lines, its railing, its lamps, and what was left on it. */
 
-/** Where a line of the road crosses a cell of the room, from one end to the other. */
-type Run = { from: Vec2; to: Vec2 };
-
-/** Metres to a side of the cells a line is looked for in. */
-const cell = 1;
-
-/**
- * The line `aside` metres from the middle of the road, towards the sea, as it runs through the room: a piece to a cell,
- * each ending where the next begins, and meeting the neighbours' at the border.
- */
-const lineOf = (context: ChunkContext, aside: number): Run[] => {
-    const { size, terrain } = context;
-    const count = Math.round(size / cell);
-    const wanted = coastRoadConfig.out + aside;
-    const nodes = Array.from({ length: (count + 1) ** 2 }, (_, index) => {
-        const at: Vec2 = [(index % (count + 1)) * cell, Math.floor(index / (count + 1)) * cell];
-        return { at, over: (outFrom(terrain, at) ?? Number.NEGATIVE_INFINITY) - wanted };
-    });
-    const runs: Run[] = [];
-    for (let row = 0; row < count; row++)
-        for (let column = 0; column < count; column++) {
-            const first = row * (count + 1) + column;
-            const corners = [first, first + 1, first + count + 2, first + count + 1].map((index) => nodes[index]);
-            const crossed = corners.flatMap((corner, index): Vec2[] => {
-                const next = corners[(index + 1) % 4];
-                if (corner.over < 0 === next.over < 0 || !Number.isFinite(corner.over + next.over)) return [];
-
-                const t = corner.over / (corner.over - next.over);
-                return [
-                    [corner.at[0] + (next.at[0] - corner.at[0]) * t, corner.at[1] + (next.at[1] - corner.at[1]) * t],
-                ];
-            });
-            if (crossed.length === 2) runs.push({ from: crossed[0], to: crossed[1] });
-        }
-    return runs;
-};
-
-const middleOf = ({ from, to }: Run): Vec2 => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+/** The line `aside` metres from the middle of the road, towards the sea. */
+const lineOf = (context: ChunkContext, aside: number): Run[] => shoreLine(context, coastRoadConfig.out + aside);
 
 /** The way a run of the road goes, as a heading about the vertical. */
 const headingOf = ({ from, to }: Run): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
@@ -57,7 +22,7 @@ const isPaved = (context: ChunkContext, at: Vec2): boolean => soilAt(context.ter
 
 /** How far along the road a run lies, in metres, near enough the same from room to room. */
 const alongRoad = ({ origin }: ChunkContext, run: Run): number => {
-    const [x, z] = middleOf(run);
+    const [x, z] = middleOfRun(run);
     // Told by whichever way the road mostly goes.
     return Math.abs(run.to[0] - run.from[0]) > Math.abs(run.to[1] - run.from[1]) ? x + origin[0] : z + origin[1];
 };
@@ -84,14 +49,14 @@ const paint = (context: ChunkContext, { from, to }: Run, half: number): void => 
 /** The railing between the road and the beach: rusted, bent, and gone for a few metres in every room. */
 const addSeaRail = (context: ChunkContext, runs: readonly Run[]): void => {
     const { mesh, random } = context;
-    const whole = runs.filter((run) => isPaved(context, middleOf(run)));
+    const whole = runs.filter((run) => isPaved(context, middleOfRun(run)));
     if (whole.length < 3) return;
 
-    const [gapX, gapZ] = middleOf(random.pick(whole));
+    const [gapX, gapZ] = middleOfRun(random.pick(whole));
     const height = 1.05;
     const foot = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]), z];
     for (const run of whole) {
-        const [x, z] = middleOf(run);
+        const [x, z] = middleOfRun(run);
         if (Math.hypot(x - gapX, z - gapZ) < 2.1) continue;
 
         const [a, b] = [foot(run.from), foot(run.to)];
@@ -108,22 +73,15 @@ const addSeaRail = (context: ChunkContext, runs: readonly Run[]): void => {
     }
 };
 
-/** The run of a line nearest the middle of the room, if one lies clear of its edges. */
-const middleRun = ({ size }: ChunkContext, runs: readonly Run[]): Run | undefined => {
-    const off = (run: Run) => Math.hypot(...middleOf(run).map((at) => at - size / 2));
-    const clear = runs.filter((run) => middleOf(run).every((at) => at > 2.6 && at < size - 2.6));
-    return clear.reduce<Run | undefined>((best, run) => (!best || off(run) < off(best) ? run : best), undefined);
-};
-
 /** A car left on its own side of the road, its bonnet the way it was going. */
 const leaveCar = (context: ChunkContext): void => {
     const { random, size } = context;
     const side = random.pick([-1, 1]);
-    const lane = lineOf(context, side * 1.5).filter((run) => middleOf(run).every((at) => at > 3 && at < size - 3));
+    const lane = lineOf(context, side * 1.5).filter((run) => middleOfRun(run).every((at) => at > 3 && at < size - 3));
     if (!lane.length) return;
 
     const run = random.pick(lane);
-    const position = middleOf(run);
+    const position = middleOfRun(run);
     if (!isPaved(context, position) || !context.placement.claim(rectAround(position, 2.2))) return;
 
     addCar(
@@ -145,7 +103,7 @@ const leaveCar = (context: ChunkContext): void => {
 
 /** What stands on the road, by the sea and by the land, and its lines. */
 const furnishRoad = (context: ChunkContext, shore: 'city' | 'ice'): void => {
-    const { random, terrain } = context;
+    const { random } = context;
     const { half } = coastRoadConfig;
     for (const run of lineOf(context, 0)) if (inCycle(alongRoad(context, run), 6) < 3) paint(context, run, 0.07);
     for (const edge of [0.45 - half, half - 0.6])
@@ -153,11 +111,9 @@ const furnishRoad = (context: ChunkContext, shore: 'city' | 'ice'): void => {
     if (shore === 'city') addSeaRail(context, lineOf(context, half - 0.25));
 
     const post = middleRun(context, lineOf(context, 0.9 - half));
-    if (post && isPaved(context, middleOf(post)) && random.chance(shore === 'city' ? 0.6 : 1)) {
-        const position = middleOf(post);
-        const [x, z] = position;
-        const out = (at: Vec2) => outFrom(terrain, at) ?? 0;
-        const yaw = Math.atan2(out([x + 1, z]) - out([x - 1, z]), out([x, z + 1]) - out([x, z - 1]));
+    if (post && isPaved(context, middleOfRun(post)) && random.chance(shore === 'city' ? 0.6 : 1)) {
+        const position = middleOfRun(post);
+        const yaw = headingOut(context, position);
         const placement: PropPlacement = { position, turns: 0, elevation: context.groundHeight(position) - 0.05 };
         if (context.placement.claim(rectAround(position, 0.3))) {
             if (shore === 'city')
@@ -179,7 +135,7 @@ const furnishRoad = (context: ChunkContext, shore: 'city' | 'ice'): void => {
 export const layCoastRoad = (context: ChunkContext): boolean => {
     const shore = shoreOfRoom(context);
     if (shore !== 'city' && shore !== 'ice') return false;
-    if (!lineOf(context, 0).some((run) => isPaved(context, middleOf(run)))) return false;
+    if (!lineOf(context, 0).some((run) => isPaved(context, middleOfRun(run)))) return false;
 
     const { seed, origin } = context.terrain;
     context.withRandom(new SeededRandom(hash(seed, origin[0], origin[1], 'coast road')), () =>
