@@ -169,9 +169,12 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
 - **behind low fronts**, as those of a fair are, the flank of the building beyond shows, with a few windows lit
   (`elements/flanks.ts`).
 
-Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`).
+Past the built chunks the houses of a front are plain faces with windows and gables (`elements/farFronts.ts`), and a
+Japanese garden's wall is plaster no higher than the real one. **Its trees stand over that wall**
+(`elements/farTrees.ts`): maples, cherries, willows and bamboo, as many of each as its recipe plants. A new garden
+needs its line in `planted` there.
 
-It has no room, no props and no lamps: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
+A stand-in has no room, no lamps and no other props: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
 
