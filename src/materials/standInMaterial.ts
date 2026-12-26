@@ -14,13 +14,17 @@ import {
     normalWorld,
     positionWorld,
     screenCoordinate,
+    sin,
+    smoothstep,
     uniform,
+    varying,
     vec3,
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { clearThrough, skyAir } from '../rendering/skyAir';
+import { clearThrough, horizonAir, skyAir } from '../rendering/skyAir';
 import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
+import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
 
 /**
@@ -37,6 +41,14 @@ const bayer2 = (cell: Node<'vec2'>): Node<'float'> => {
 /** A 4×4 ordered dither threshold in [0, 1). */
 const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
 
+/**
+ * How the last of the land is lost in the air, so the world never ends in an edge against the sky: over which share of the
+ * way the ring of stand-ins reaches, and how high over the eye, as the sine of the angle, what stands there keeps its
+ * outline. A tower's foot is lost, and its top is not. The air takes it up to `uneven` metres sooner in some places than in
+ * others, in banks `banks` metres wide, or it would close in a ring round the eye.
+ */
+export const farAir = { from: 0.72, to: 0.97, keepsOutline: [0, 0.09], uneven: 20, banks: 13 } as const;
+
 /** What the air between the eye and `position` makes of `color` there. */
 export type ThroughAir = (color: Node<'vec3'>, position: Node<'vec3'>) => Node<'vec3'>;
 
@@ -50,6 +62,35 @@ export type SkylineLook = {
     corners?: Node<'vec4'>;
 };
 
+/** How far from the player the stand-ins go, in metres. */
+export type StandInReach = { reachMeters: number };
+
+/** `seen` at `positionWorld`, given over to the air of the horizon behind it towards the end of the land. */
+const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: number): Node<'vec3'> => {
+    const ray = positionWorld.sub(cameraPosition);
+    const { from, to, keepsOutline, uneven, banks } = farAir;
+    const [near, far] = [from * reachMeters, to * reachMeters];
+    const horizon = varying(
+        Fn(() => {
+            const air = vec4(0).toVar();
+            // Nearer by nothing is made of it, and it is read in several places.
+            If(length(ray.xz).greaterThan(near * 0.7), () => {
+                const at = positionWorld.xz.div(banks).toVar();
+                const bank = sin(at.x.add(sin(at.y.mul(0.7)).mul(1.3))).mul(sin(at.y.mul(1.1).add(at.x.mul(0.4))));
+                air.assign(vec4(horizonAir(shared, normalize(ray.xz)).rgb, bank.mul(0.5).add(0.5).mul(uneven)));
+            });
+            return air;
+        })(),
+        'v_standInHorizon',
+    );
+    const lost = smoothstep(near, far, length(ray.xz).add(horizon.w))
+        .mul(smoothstep(...keepsOutline, ray.y.div(length(ray))).oneMinus())
+        // In sight of the sea it is the water that lies behind, and the land beyond is drawn with it.
+        .mul(shared.u_sea.y.oneMinus())
+        .toVar();
+    return mix(seen, horizon.rgb.mul(leftByDark(shared, positionWorld.xz)), lost);
+};
+
 /**
  * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
@@ -57,7 +98,11 @@ export type SkylineLook = {
  * instead. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
  * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside.
  */
-export const createStandInMaterial = (shared: SharedUniforms, skyline?: SkylineLook): MeshBasicNodeMaterial => {
+export const createStandInMaterial = (
+    shared: SharedUniforms,
+    look: SkylineLook | StandInReach,
+): MeshBasicNodeMaterial => {
+    const skyline = 'reachMeters' in look ? undefined : look;
     const environmentFill = uniform(standInLight.environmentFill);
     const albedo = attribute<'vec3'>('a_albedo', 'vec3');
     const light = attribute<'vec3'>('a_light', 'vec3');
@@ -96,6 +141,7 @@ export const createStandInMaterial = (shared: SharedUniforms, skyline?: SkylineL
         }).Else(() => {
             seen.assign(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }));
         });
+        if ('reachMeters' in look) seen.assign(lostInFarAir(shared, seen, look.reachMeters));
         return vec4(seen, 1);
     })();
     material.maskNode = presence.greaterThanEqual(1).or(bayer(screenCoordinate.xy).lessThan(presence));
