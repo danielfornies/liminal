@@ -109,7 +109,7 @@ export class WeatherRig {
     private cloudRate: number = cloudConfig.calmDrift;
 
     /**
-     * `particleShare` of each kind's motes are drawn, as the quality allows; on `layer`. `coverLayers` hold
+     * `particleShare` of each kind's motes are drawn, as the quality allows; on `layer`. `shelterLayer` holds
      * what keeps the rain off. The storm clouds are made of `noise`.
      */
     constructor(
@@ -117,14 +117,14 @@ export class WeatherRig {
         private readonly shared: SharedUniforms,
         layer: number,
         particleShare: number,
-        coverLayers: number[],
+        shelterLayer: number,
         renderer: WebGPURenderer,
         noise: CloudNoise,
     ) {
         this.air = new AirParticles(scene, shared, layer, particleShare);
         this.mist = new PoolMist(scene, shared, layer);
         this.crows = new CrowFlight(scene, shared, layer);
-        this.cover = new CoverMap(shared, coverLayers);
+        this.cover = new CoverMap(shared, shelterLayer);
         this.splashes = new RainSplashes(scene, shared, layer, particleShare);
         this.thunderheads = new Thunderheads(renderer, shared, noise);
     }
