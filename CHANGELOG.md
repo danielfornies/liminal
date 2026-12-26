@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, hedges
+
+This applies to every dream, including the one you are in.
+
+- The hedges and banks along the horizon were level. They have been allowed to grow.
+
 ## 26 December 2026, the far end
 
 This applies to every dream, including the one you are in.
