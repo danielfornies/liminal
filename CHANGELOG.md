@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, more mud
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness come up against a graveyard, the mud on the bank looked as if it had been wiped with a cloth. Nobody has been cleaning there. It is ordinary mud again.
+
 ## 26 December 2026, unwell
 
 This applies to every dream, including the one you are in.
