@@ -32,6 +32,7 @@ export class PointReach {
     private readonly material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
     private readonly quad: QuadMesh;
     private readonly packed: Vector4[];
+    private readonly lit: { value: number };
     /** Each lamp as its tile was last drawn, and the map of walls then, by how often it had changed. */
     private readonly drawn = Array.from({ length: lampCount }, () => new Vector4());
     private drawnWalls?: number;
@@ -43,6 +44,7 @@ export class PointReach {
     ) {
         if (lamps.length > lampCount) throw new Error(`Surfaces read only ${lampCount} lamps`);
         this.packed = vectorsOf(shared.u_lamps);
+        this.lit = shared.u_lampsLit;
         const shut = Fn(() => {
             // Texels count from the top left, as the surfaces read them back.
             const texel = ivec2(screenCoordinate.xy).toVar();
@@ -64,8 +66,10 @@ export class PointReach {
     /** Hands over the lamps as they are now, `walls` being how often the map of walls has changed so far. */
     update(walls: number): void {
         let isStale = false;
+        this.lit.value = 0;
         this.lamps.forEach(({ position, color, intensity, distance }, index) => {
             const burns = intensity > 0 && distance > 0;
+            if (burns) this.lit.value = index + 1;
             const lamp = this.packed[index * 2].set(position.x, position.y, position.z, burns ? distance : 0);
             this.packed[index * 2 + 1].set(color.r * intensity, color.g * intensity, color.b * intensity, 0);
             // How high it hangs makes no difference to its tile, and nobody reads the tile of one that is out.

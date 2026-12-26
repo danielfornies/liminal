@@ -394,7 +394,7 @@ Point lights read that map once a texel, not once a pixel. `PointReach.ts` march
 lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every surface looks its
 light up there. It does so again only when a lamp moves or reaches further, or a chunk's walls enter the map, so anything
 new that changes either has to say so (`LightField.wallChanges`). It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
-shade in one loop. The sun is the scene's only three.js light, and **another added to the scene would be shaded as
+shade in one loop as far as the last that burns (`u_lampsLit`). The sun is the scene's only three.js light, and **another added to the scene would be shaded as
 a second sun**.
 
 Furniture casts small shadows of its own under the lamps that light the view (`ContactShadows.ts`): on the
@@ -741,6 +741,13 @@ work out what needs much, such as the spots, before the results of the rest pile
 times over once, in a loop. Leave a part out and time the scene to find what crosses the line. The smog of the
 works costs a forest without any a tenth of its view, most of it for the length of the code in a branch nothing takes.
 
+**A loop's empty turns are not free either.** Hand the shader how many there are to go through, as `u_lampsLit` does:
+going through every lamp with none lit took a tenth of the view outdoors.
+
+**three.js works a shared value out where it is first named.** When that is within an `If` or a loop, what comes after
+it reads nothing, or starts over at every turn, and the light this loses looks like speed. Name such a value before the
+branch, as `direct` in `surfaceMaterial.ts` does with the totals of the light, and compare the pictures.
+
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 
 A surface may read 16 textures, WebGPU's default limit, and the lit surfaces are close to it. A material that
@@ -755,7 +762,9 @@ busy machine swing by half, so count rather than time where you can:
 - **Find freezes with vsync on.** With it off the GPU's queue stays full, and uploads block for hundreds of
   milliseconds that a player never meets. Wrap the device's pipeline creation to see a shader compiled
   mid-frame.
-- **GPU timestamps mean nothing** in headless Chrome on this hardware: every pass reads the same.
+- **GPU timestamps mean nothing** of a whole frame in headless Chrome on this hardware: every pass reads the same. They do
+  tell for one pass recorded and played again by itself, with Dawn's `timestamp_quantization` off. Always time the same
+  build twice beside the others: what those two differ by is what the numbers are worth.
 - **Compare pictures as well as timings**: a surface that has lost a light is faster too. Give both builds the same
   weather, the same clock and the same seconds of game time to settle, not the same number of frames. Two pictures
   of one build then differ by almost nothing.

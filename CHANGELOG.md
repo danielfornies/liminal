@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, counting the lamps
+
+This applies to every dream, including the one you are in.
+
+- Every floor and wall used to ask each lamp in turn whether it was lit, including the ones that were not. They now stop asking after the last one that is, and rooms with no windows have stopped expecting the sun. Nothing looks any different, and it runs faster, most of all under an open sky.
+
+## 26 December 2026, the fire in hell
+
+This applies to every dream, including the one you are in.
+
+- Hell no longer crackles like a fireplace. It was starting to sound cosy.
+
 ## 26 December 2026, high water
 
 This applies to every dream, including the one you are in, wherever you have not been yet.
