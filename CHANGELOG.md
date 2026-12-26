@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, long slopes over the clouds
+
+This applies to every dream, including the one you are in.
+
+- There is no longer a fire crackling in the clouds of hell on earth. Nobody ever found the fire.
+
+This applies to new dreams only.
+
+- Some ways over the clouds, in heaven and in hell on earth, stopped in the air after a few hundred metres. They have been finished, or were never there.
+- The two ways run side by side and are joined by a bridge every few rooms. If you do not care for one, there is the other.
+- They now rise and sink a little as you go, very slowly. You may not notice until you look back.
+- A dream that begins in the clouds has one tower outside the front door. Its foot is somewhere below. We have not looked.
+
 ## 26 December 2026, how deep you are
 
 This applies to every dream, including the one you are in, wherever you have not been yet.
