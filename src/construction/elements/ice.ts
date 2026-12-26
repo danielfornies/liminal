@@ -115,12 +115,12 @@ export const addIcicles = (context: ChunkContext, from: Vec3, to: Vec3, length: 
 
 /**
  * An icefall down the face of the crag that stands behind `foot`, away from `out`, `width` metres across and as high
- * as the rock, up to `most`: columns run together, a skirt spread at the bottom, and a fringe of icicles in front.
+ * as the rock behind each part of it, up to `most`: columns run together, a skirt spread at the bottom, and a fringe of icicles in front.
  * Returns how high it came out, or nothing where no rock stands there to carry it.
  */
 export const addIcefall = (
     context: ChunkContext,
-    crags: Crags,
+    crags: Pick<Crags, 'topAt'>,
     { foot, out, width, most }: { foot: Vec2; out: Vec2; width: number; most: number },
 ): number | undefined => {
     const { random } = context;
@@ -143,25 +143,33 @@ export const addIcefall = (
     const height = Math.min(most, Math.max(...crests[2]) - 0.1);
     if (height < 2.5) return undefined;
 
-    /** How far back the rock's face stands `up` metres up, at a fifth of the way across. */
-    const faceOf = (probe: number, up: number): number => {
-        const found = crests[probe].findIndex((crest) => crest >= up);
-        return found < 0 ? (depths - 1) * stepIn : found * stepIn;
-    };
-    const face = (u: number, up: number): number => {
+    const tops = crests.map((crest) => Math.max(...crest));
+    /** What `valueOf` says at `u` across the fall, between the two probes either side of it. */
+    const between = (u: number, valueOf: (probe: number) => number): number => {
         const place = clamp((u + 1) * 2, 0, 3.999);
         const probe = Math.floor(place);
-        return lerp(faceOf(probe, up), faceOf(probe + 1, up), place - probe);
+        return lerp(valueOf(probe), valueOf(probe + 1), place - probe);
     };
+    /** How far back the rock's face stands `up` metres up. Over the rock it is its crest, so no ice comes out behind. */
+    const face = (u: number, up: number): number =>
+        between(u, (probe) => stepIn * crests[probe].findIndex((crest) => crest >= Math.min(up, tops[probe])));
     const [ribs, wave] = [random.range(2.2, 3.4) * width, random.range(0, 6)];
-    const lowerEdge = (u: number) => height * (1 - 0.22 * Math.abs(Math.sin(u * 3 + wave)) ** 2);
+    /** The top of the ice, which sinks to the ground where the rock behind it does. */
+    const topOf = (u: number) =>
+        Math.min(
+            height * (1 - 0.22 * Math.abs(Math.sin(u * 3 + wave)) ** 2),
+            Math.max(
+                0.2,
+                between(u, (probe) => tops[probe]),
+            ),
+        );
     const curtain = (material: MaterialKey, forward: number, phase: number): void => {
         const points: Vec3[] = [];
         for (let row = 0; row <= rows; row++) {
             const v = row / rows;
             for (let column = 0; column <= columns; column++) {
                 const u = (column / columns) * 2 - 1;
-                const up = lowerEdge(u) * (1 - v);
+                const up = topOf(u) * (1 - v);
                 const rib = Math.abs(Math.cos(u * ribs + phase + Math.sin(v * 5 + u * 3) * 0.35)) ** 0.6;
                 const bulge = 0.12 + rib * 0.42 + Math.sin(v * 9 + u * 7 + phase) * 0.07;
                 const skirt = 0.95 * smoothstep(0.72, 1, v) ** 2;
@@ -185,7 +193,7 @@ export const addIcefall = (
     context.outOfReach(() => {
         for (let hung = Math.round(width * 5); hung > 0; hung--) {
             const u = random.range(-0.9, 0.9);
-            const up = height * random.range(0.35, 0.92);
+            const up = topOf(u) * random.range(0.35, 0.92);
             const [x, z] = at(u, face(u, up) - 0.5);
             const drop = random.range(0.5, Math.min(2.6, up * 0.8));
             context.mesh.taperedTube(

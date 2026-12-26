@@ -17,3 +17,12 @@ export const borderOf = ({ info }: Pick<ChunkContext, 'info'>, side: Side): Land
 
     return border && zones[beyond].enclosure === 'outdoor' ? border : undefined;
 };
+
+/**
+ * Whether the wall on `side` stands alone over open land, which has only a border of its own there: whatever its other
+ * side is, nothing hides it.
+ */
+export const standsOverLand = ({ info }: Pick<ChunkContext, 'info'>, side: Side): boolean => {
+    const { form, enclosure } = zones[info.edges[side].neighbor.zone];
+    return info.zone.enclosure === 'outdoor' && enclosure === 'outdoor' && !!form?.border && form.border !== 'cliff';
+};
