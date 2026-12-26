@@ -29,7 +29,8 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 ## Sound
 
 Each zone's `soundscape` mixes fourteen looping beds at its own levels, and crossfades as you walk between
-zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
+zones. **Nothing between 500 and 2000 Hz may hold on
+without a break**: steady noise there is a hairdryer, however quiet. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
 `clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). The great wave on the horizon is felt as a slow weight in the air (`FarWave` in `water.ts`). **A sound that comes from something is heard from somewhere**, never
 evenly in both ears (`heard` in `bedVoices`):
 
@@ -74,7 +75,7 @@ The levels, spells and cutoffs are in `beatConfig`. A new style is an entry in `
 
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
 `eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is
-only a steady draught (`draught`), whatever blows outside. Outdoors the wind and rain beds follow the weather
+a dull draught that rises now and then and mostly rests (`draughtAt` in `draught.ts`), whatever blows outside. Outdoors the wind and rain beds follow the weather
 (`weather` in `AudioEngine.ts`), muffled in a refuge:
 
 - they swell as each gust front passes, and louder as hard as the weather blows;
@@ -202,7 +203,8 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   through the megastructure, a factory running and a slow pounding under the works and its yards, the office beyond the
   partitions, the fair beyond the dark rides, birds in the open and never indoors. Each comes from
   somewhere, as a zone's hum does. The fair's bed swells and sinks away over tens of seconds
-  (`distant.swells`). Now and then a call comes from somewhere around: a siren, a dog, a train's horn, a
+  (`distant.swells`), and the plant of a building
+  runs for a while and stops. Now and then a call comes from somewhere around: a siren, a dog, a train's horn, a
   lift arriving, a telephone ringing on another floor, a fairground organ, a band organ or a calliope
   somewhere across the fair, one at a time, iron groaning, screeching, struck, falling or craned about over the works, a clock
   striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock falling in

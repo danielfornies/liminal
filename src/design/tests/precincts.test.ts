@@ -219,6 +219,14 @@ describe('places that stand within another', () => {
         }
     });
 
+    test('are never old tenements among the neon rain from the twenty-third edition on, though the streets keep theirs', () => {
+        for (const edition of [19, 20, 21, 22] as const)
+            expect(precinctsOf('megablock', edition)).toBe(precincts.rainHomes);
+        expect(precinctsOf('megablock', 23)).toBe(precincts.rain);
+        expect(precinctsOf('street', 23)).toBe(precincts.streetHomes);
+        expect(precinctsOf('alley', 23)).toBe(precincts.alleyHomes);
+    });
+
     test('are flats in the waste ground and houses between the gardens, from the nineteenth edition on', () => {
         for (const [host, building, kind] of [
             ['field', 'flats', precincts.panelBlocks],

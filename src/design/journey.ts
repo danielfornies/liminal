@@ -89,6 +89,8 @@ type JourneyShape = {
     outposts?: true;
     /** Whether flats stand among the streets and houses between the back gardens, and what else came with them (`precincts.ts`). */
     homes?: true;
+    /** Whether the blocks of the neon rain hold none of those flats, only homes built as they are themselves. */
+    rainWithoutTenements?: true;
     /** Whether the plainest indoor places, car parks, clubs, stores and sewers, come out under the sky here and there (`precincts.ts`). */
     yards?: true;
     /** Whether houses stand in the corn (`precincts.ts`), and some great buildings have courts of more than one kind (`courts.ts`). */
@@ -512,6 +514,31 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twenty-second, with no old tenements among the blocks of the neon rain, whose own homes are built as it is. */
+    23: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -585,6 +612,12 @@ export const laysHomes = (edition: JourneyEdition): boolean => {
     return shape.homes === true;
 };
 
+/** Whether the blocks of the neon rain in worlds planned by `edition` have old flats in them, from another kind of city. */
+export const laysTenementsInTheRain = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.homes === true && shape.rainWithoutTenements !== true;
+};
+
 /** Whether the car parks, clubs, stores and sewers of worlds planned by `edition` come out under the sky here and there. */
 export const laysYards = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
@@ -604,7 +637,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 22;
+export const latestJourney: JourneyEdition = 23;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

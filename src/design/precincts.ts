@@ -11,6 +11,7 @@ import {
     laysHomes,
     laysMixedDistricts,
     laysOutposts,
+    laysTenementsInTheRain,
     laysYards,
 } from './journey';
 import type { EdgeOdds } from './worldConfig';
@@ -54,7 +55,7 @@ export type Precincts = {
     laidBy: (edition: JourneyEdition) => boolean;
 };
 
-/** What the blocks of the night city hold, before there are flats in them. */
+/** What the blocks of the night city hold where there are no flats in them. */
 const nightCity = {
     /** What stands behind the night streets: a building to a block, gone into from one street and out of on the next. */
     city: {
@@ -165,11 +166,11 @@ export const precincts = {
         blocks: { alley: { ...nightCity.alleys.blocks.alley, flats: 2 } },
         laidBy: laysHomes,
     },
-    /** Old flats nobody pulled down when the blocks of the neon rain went up round them; before, see `rain`. */
+    /** Old flats nobody pulled down when the blocks of the neon rain went up round them; before and since, see `rain`. */
     rainHomes: {
         ...nightCity.rain,
         blocks: { megablock: { ...nightCity.rain.blocks.megablock, flats: 1 } },
-        laidBy: laysHomes,
+        laidBy: laysTenementsInTheRain,
     },
     ...nightCity,
     /** Blocks of flats standing by themselves in the waste ground, the rest of their estate never built. */

@@ -14,6 +14,7 @@ import { ClubBeat } from './ClubBeat';
 import { DeepVoices } from './deepVoices';
 import { DoorSounds } from './doorSounds';
 import { dragging } from './dragging';
+import { draughtAt } from './draught';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, sigh, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { HomecomingMusic } from './HomecomingMusic';
@@ -72,14 +73,20 @@ export type HeardWeather = {
     sheltered: number;
 };
 
+/** The cutoff in hertz of a sound with nothing in its way. */
+const openAir = 20_000;
+
 /** How the weather moves the sound. */
 const weatherVoice = {
     /** The wind bed's level, scaled between a lull and the height of a gust, then by how hard the weather blows. */
     windBed: [0.5, 1.5],
     /** How much of the weather the walls of a cabin keep out, with its door shut. */
     keptOut: 0.78,
-    /** Indoors the wind bed is a steady draught at this much of its level, whatever blows outside. */
-    draught: 0.7,
+    /**
+     * Indoors the wind bed is a draught that comes and goes (`draughtAt`), whatever blows outside: at its height this much
+     * of the bed's level, and dulled above so many hertz by the halls it has come through.
+     */
+    draught: { level: 0.6, hertz: 340 },
     /** The loudest the weather makes the wind, against its usual. */
     gale: 1.8,
     /** The rain bed's level in a downpour; it falls silent as the rain stops. */
@@ -202,6 +209,8 @@ export class AudioEngine {
     spared = false;
     /** Each bed's level as the weather moves it, after the zone's own level. */
     private readonly bedScales = new Map<SoundBed, GainNode>();
+    /** The halls a draught passes through before it reaches the ears, and nothing at all outdoors. */
+    private windWalls?: BiquadFilterNode;
     /** The walls the club's beat passes through before it reaches the ears. */
     private beatWalls?: BiquadFilterNode;
     /** The clubs' DJ, with a new track for every spell of the beat. */
@@ -336,7 +345,9 @@ export class AudioEngine {
         const throughWalls = 1 - sheltered * weatherVoice.keptOut;
         const { windBed, draught, gale, rainBed, rush, rustle, follow } = weatherVoice;
         const blowing = Math.min(gale, Math.sqrt(wind));
-        const windLevel = indoors ? draught : (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing * throughWalls;
+        const outside = (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing * throughWalls;
+        const windLevel = indoors ? draught.level * draughtAt(now) : outside;
+        this.windWalls?.frequency.setTargetAtTime(indoors ? draught.hertz : openAir, now, follow * 3);
         this.bedScales.get('wind')?.gain.setTargetAtTime(windLevel, now, follow);
         this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain * throughWalls, now, follow * 3);
         gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing * throughWalls, now, follow);
@@ -677,7 +688,11 @@ export class AudioEngine {
         this.bedScales.set(bed, scale);
         const hush = gain(context, 1);
         this.hushes.push(hush);
-        makeBed(context, noise, bed).connect(scale);
+        const made = makeBed(context, noise, bed);
+        if (bed === 'wind') {
+            this.windWalls = filter(context, 'lowpass', openAir);
+            made.connect(this.windWalls).connect(scale);
+        } else made.connect(scale);
         scale.connect(hush).connect(level);
         if (heard === 'somewhere') {
             const somewhere = new Somewhere(context);
