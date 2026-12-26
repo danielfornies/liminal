@@ -20,6 +20,7 @@ import {
     select,
     sin,
     smoothstep,
+    varying,
     vec2,
     vec3,
     vec4,
@@ -139,6 +140,9 @@ type SkyView = {
     polarAurora: Node<'float'>;
 };
 
+/** How clear the air of a place is, from 0 in thick haze to 1. */
+const clearnessOf = (haze: Node<'vec4'>): Node<'float'> => smoothstep(0.012, 0.03, haze.a).oneMinus();
+
 const skyViewOf = (shared: SharedUniforms): SkyView => {
     const direction = normalize(positionLocal).toVar();
     const up = direction.y.toVar();
@@ -165,7 +169,7 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
         zenith: skyAir(shared, beneath, 1).toVar(),
         haze,
         cover: clamp(sunAndClouds.a, 0, 1).toVar(),
-        clearness: smoothstep(0.012, 0.03, haze.a).oneMinus().toVar(),
+        clearness: clearnessOf(haze).toVar(),
         sunLight: sunAndClouds.rgb.div(max(sunPower, 1e-4)).mul(sunStrength).toVar(),
         sunStrength,
         toSun: max(dot(direction, normalize(shared.u_sunDirection)), 0).toVar(),
@@ -402,15 +406,23 @@ const thunderheadsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3
 /**
  * The haze between the eye and the sky, marched through the places the ray crosses, thinning with height so the
  * zenith shows overhead. Under a cloud deck the haze lies low, as fog does beneath an overcast, so the clouds
- * above it still show; thin haze lies lower still.
+ * above it still show; thin haze lies lower still. How low goes by the air the eye is in, one way for the whole sky: read
+ * out along each ray, it changes within a few degrees where a clear place meets a dull one, and draws an edge up the sky.
  */
 const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec3'> => {
-    const { direction, cover, clearness, lightning } = view;
+    const { direction, lightning } = view;
     const stepLength = skyDistance / skyHazeSteps;
     const opticalDepth = float(0).toVar();
     const transmittance = float(1).toVar();
     const scattered = vec3(0).toVar();
-    const thinningRate = shared.u_atmosphereWindow.w.mul(cover.mul(1.8).add(1)).mul(clearness.mul(2.5).add(1)).toVar();
+    const thinningRate = varying(
+        Fn(() => {
+            const cover = clamp(skyAir(shared, cameraPosition.xz, 2).a, 0, 1);
+            const clearness = clearnessOf(skyAir(shared, cameraPosition.xz, 0));
+            return shared.u_atmosphereWindow.w.mul(cover.mul(1.8).add(1)).mul(clearness.mul(2.5).add(1));
+        })(),
+        'v_skyHazeThinning',
+    );
     namedLoop('hazeStep', { start: 0, end: skyHazeSteps }, (i) => {
         If(transmittance.lessThan(0.008), () => {
             Break();

@@ -1,5 +1,6 @@
 import { wingRandom } from '../../design/moods';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadeSite } from './facadeSite';
 import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
@@ -75,6 +76,9 @@ export type RoofPlan = {
     back: number;
 };
 
+/** How often a house has a chimney. */
+export const chimneyOdds = 0.6;
+
 /** The roof over a house `span` wide: a gable end or a slope of tiles, and often a chimney with its pots. */
 export const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, plan: RoofPlan): void => {
     const { mesh, random } = site;
@@ -120,7 +124,7 @@ export const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, plan: 
             ],
             [-back, 0.14],
         );
-    if (random.chance(0.6)) {
+    if (random.chance(chimneyOdds)) {
         const x = random.pick([x0 + 0.5, x1 - 1]);
         mesh.box(chimney, [x, eaves, -0.14], [x + 0.5, eaves + pitch + 0.55, 0.1]);
         for (const pot of [0.08, 0.28])
@@ -128,25 +132,28 @@ export const drawRoof = (site: FacadeSite, [x0, x1]: Vec2, eaves: number, plan: 
     }
 };
 
-/** What a terrace was built of, all in one go: two walls between its houses, one roof over them all and one paint on their doors. */
-const terraceOf = ({ context }: FacadeSite): { walls: MaterialKey[]; roof: MaterialKey; paint: MaterialKey } => {
-    const terrace = wingRandom(context.info, 'terrace');
+/** What the terrace in `info` was built of, all in one go: two walls between its houses, one roof over them all and one paint on their doors. */
+export const terraceOf = (info: ChunkInfo): { walls: MaterialKey[]; roof: MaterialKey; paint: MaterialKey } => {
+    const terrace = wingRandom(info, 'terrace');
     const first = terrace.integer(0, walls.length - 1);
     const second = (first + terrace.integer(1, walls.length - 1)) % walls.length;
     return { walls: [walls[first], walls[second]], roof: terrace.pick(roofs), paint: terrace.pick(doorPaints) };
 };
 
+/** How often a house of a terrace shows a gable end to the gardens, and what its chimney is built of. */
+export const terraceRoofs = { gables: 0.45, chimney: 'fieldBrick' } as const;
+
 const drawSuburbBay = (site: FacadeSite, bay: Bay): number => {
     const { mesh, random } = site;
     const [x0, x1] = bay.span;
     const width = x1 - x0;
-    const terrace = terraceOf(site);
+    const terrace = terraceOf(site.context.info);
     const wall = random.pick(terrace.walls);
     const { roof, paint } = terrace;
     const eaves = Math.max(3.4, site.top - random.range(0, 1.1));
     site.slab(wall, { span: bay.span, heights: [bay.base - 0.5, eaves] }, [0, 0.05]);
     mesh.box('plasticWhite', [x0, eaves - 0.12, 0], [x1, eaves, 0.2], ['n']);
-    drawRoof(site, bay.span, eaves, { wall, roof, chimney: 'fieldBrick', gables: 0.45, back: 0.14 });
+    drawRoof(site, bay.span, eaves, { wall, roof, ...terraceRoofs, back: 0.14 });
     const doorLeft = random.chance(0.5);
     const doorAt = doorLeft ? x0 + width * 0.27 : x1 - width * 0.27;
     const windowAt = doorLeft ? x1 - width * 0.3 : x0 + width * 0.3;

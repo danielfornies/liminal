@@ -1,0 +1,174 @@
+/*
+ * A neon sign, as `neon.ts` draws it, for the signature and the cards alike: pale tubes that strike one after
+ * another, each letter broken across, its two halves never quite meeting. An em is the height of its letters.
+ */
+:root {
+    /* The pale colours of the haze behind the cards: the outer tube of a letter, and the inner. */
+    --tube: #ffcfb0;
+    --tube-inner: #c3b5f2;
+}
+
+.neon {
+    display: flex;
+    gap: 0.78em;
+    line-height: 1;
+}
+
+.neon .word {
+    display: flex;
+    gap: 0.38em;
+}
+
+.neon .letter {
+    /* Where the break falls in a drawing, whose margins take 40 of its 180 above the letter and below. */
+    --break: calc((40 + var(--cut)) / 180 * 100%);
+    --late: calc(var(--order) * -2.3s);
+    position: relative;
+    width: calc(var(--width) * 0.01em);
+    height: 1em;
+    animation: neon-float 9s var(--late) ease-in-out infinite alternate;
+}
+
+/* The drawing holds the light around the letter too, so it reaches past the letter by as much. */
+.neon svg {
+    position: absolute;
+    top: -0.4em;
+    left: -0.4em;
+    height: 1.8em;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.neon .upper {
+    clip-path: polygon(0 0, 100% 0, 100% calc(var(--break) - 2.5%), 0 calc(var(--break) + 1.5%));
+    translate: calc(var(--slip) * 0.01em) 0;
+    animation: neon-slip 7s var(--late) ease-in-out infinite;
+}
+
+.neon .lower {
+    clip-path: polygon(0 calc(var(--break) + 3.5%), 100% calc(var(--break) - 0.5%), 100% 100%, 0 100%);
+    opacity: 0.8;
+}
+
+.neon .outer {
+    --glow: var(--tube);
+    animation: neon-strike 1.5s calc(0.5s + var(--order) * 0.13s) steps(1) backwards;
+}
+
+.neon .inner {
+    --glow: var(--tube-inner);
+    animation: neon-strike 1.1s calc(1.1s + var(--order) * 0.13s) steps(1) backwards;
+}
+
+/* One tube fails now and then, like a lamp about to go. */
+.neon .letter:nth-child(3) .inner {
+    animation:
+        neon-strike 1.1s 1.36s steps(1) backwards,
+        neon-fail var(--fails-every, 13s) 2.6s steps(1) infinite;
+}
+
+.neon .halo {
+    stroke: var(--glow);
+    stroke-width: 15;
+    opacity: 0.42;
+    filter: blur(11px);
+}
+
+.neon .glass {
+    stroke: var(--glow);
+    stroke-width: 4.6;
+}
+
+.neon .gas {
+    stroke: #fffaf3;
+    stroke-width: 1.9;
+}
+
+.neon .inner .halo {
+    stroke-width: 10;
+    opacity: 0.36;
+}
+
+.neon .inner .glass {
+    stroke-width: 3;
+}
+
+.neon .inner .gas {
+    stroke-width: 1.1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .neon * {
+        animation: none !important;
+    }
+}
+
+@keyframes neon-float {
+    from {
+        transform: translateY(-0.03em) rotate(-0.7deg);
+    }
+    to {
+        transform: translateY(0.04em) rotate(0.8deg);
+    }
+}
+
+@keyframes neon-slip {
+    0%,
+    58%,
+    100% {
+        transform: none;
+    }
+    64% {
+        transform: translateX(0.13em);
+    }
+    67% {
+        transform: translateX(-0.07em);
+    }
+    80% {
+        transform: translateX(0.04em);
+    }
+}
+
+/* A tube catching: dark, a first weak glow, a false start, then lit. */
+@keyframes neon-strike {
+    0% {
+        opacity: 0.08;
+    }
+    30% {
+        opacity: 0.55;
+    }
+    38% {
+        opacity: 0.14;
+    }
+    70% {
+        opacity: 0.8;
+    }
+    78% {
+        opacity: 0.4;
+    }
+    86%,
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes neon-fail {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    60% {
+        opacity: 0.2;
+    }
+    62% {
+        opacity: 0.75;
+    }
+    65% {
+        opacity: 0.12;
+    }
+    72% {
+        opacity: 1;
+    }
+}

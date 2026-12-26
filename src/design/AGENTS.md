@@ -417,6 +417,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   of one step was too short to hold any bay. **Never change a lie walks already have**: add another.
 - **It is unveiled little by little** (`unveils`, `BayKind`), in walks planned by edition 29 or later. Nobody can walk the
   whole dream along its beaches, and the first ones are only looked at:
+  - Before any of it is seen it is **heard**, faintly, from the side it lies on (`src/audio/AGENTS.md` § Sound).
   - The first bay is **glimpsed**: a bank, or by the streets a wall, stands between the walk and the sea, with the sound of
     surf over it. About every 21 m is a gap a few metres wide with a strip of far water in it (`bankWhole`). No room there
     has its front on the sea, which would give it away.
