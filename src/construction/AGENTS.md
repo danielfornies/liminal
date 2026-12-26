@@ -348,7 +348,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
 - `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
-  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table.
+  building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table. The
+  garden department and the storm channel have walls of their own instead of windows (`groundFronts.ts`).
 
 - `lodge`, `cabin`, `temple`, `store` and `office`: buildings that stand in a wild place (`design/fronts.ts`), as high as that table says. No
   crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same

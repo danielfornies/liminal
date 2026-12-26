@@ -119,7 +119,7 @@ const drawWayIn = (site: FacadeSite, { span, heights }: NonNullable<Bay['passage
 };
 
 /** What runs on from bay to bay: `span` drawn out to the end of the chunk, where the next stretch of the front takes over. */
-const runningOn = ({ span: [start, end] }: FacadeSite, [x0, x1]: Vec2): Vec2 => [
+export const runningOn = ({ span: [start, end] }: FacadeSite, [x0, x1]: Vec2): Vec2 => [
     x0 < start + 0.01 && start < 0.1 ? 0 : x0,
     x1 > end - 0.01 && end > worldConfig.chunkSize - 0.1 ? worldConfig.chunkSize : x1,
 ];

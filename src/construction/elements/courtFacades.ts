@@ -1,5 +1,6 @@
 import type { ArchetypeId } from '../../design/archetypes';
 import type { FacadeBuilder } from './facadeSite';
+import { drawChannelBay, drawDepartmentBay } from './groundFronts';
 import { drawWindowedBay, type WindowedFront } from './windowedFront';
 
 /**
@@ -97,8 +98,17 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
     },
 };
 
+/** The courts whose walls are not floors of windows. */
+const otherFronts: Partial<Record<ArchetypeId, FacadeBuilder['drawBay']>> = {
+    gardenDepartment: drawDepartmentBay,
+    stormChannel: drawChannelBay,
+};
+
 export const courtFacade: FacadeBuilder = {
     bayWidths: [2.9, 3.6],
     even: true,
-    drawBay: (site, bay) => drawWindowedBay(site, bay, fronts[site.context.info.record.archetype] ?? schoolFront),
+    drawBay: (site, bay) => {
+        const { archetype } = site.context.info.record;
+        return otherFronts[archetype]?.(site, bay) ?? drawWindowedBay(site, bay, fronts[archetype] ?? schoolFront);
+    },
 };

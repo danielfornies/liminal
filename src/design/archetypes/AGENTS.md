@@ -893,7 +893,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - one hot bath as wide as the court, in the middle of the baths, a black rock in it to hold on to;
   - in the concrete halls, a lake held up to the chest between walls, with the ways through it cut to the ground and a
     rowing boat afloat at eye level (`courtLake.ts`);
-  - in the white-tiled dream, knee-deep water from wall to wall and one pool ladder going up out of it into the sky.
+  - in the white-tiled dream, knee-deep water from wall to wall and one pool ladder going up out of it into the sky;
+  - in the furniture store, a lawn mown in stripes, one room set standing on it with its sign and lamp hung from the sky,
+    and the store's arrows going round it (`courtGrounds.ts`);
+  - in the sewers, a storm channel 3 m deep with walkable sides, a thread of water from mouth to mouth and one drowned
+    tree. The walk and aprons round the top stay level, so every door is met on the flat (`courtGrounds.ts`).
   Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and

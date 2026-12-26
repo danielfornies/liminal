@@ -24,6 +24,7 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     downs: { office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
     forest: { winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16 } },
+    courtyard: { furnitureStore: { facing: 'showroomWall' }, sewer: { facing: 'boardConcrete' } },
 };
 
 /** The front a building of `building` shows to open ground of `ground`, or undefined where it wears that place's own. */
