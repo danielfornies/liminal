@@ -428,8 +428,8 @@ const stripAlongGarden = (context: ChunkContext, deep: number): Strip => {
     };
 };
 
-/** How deep the front rooms are, how wide the doorways between them, and how many there are along the chunk. */
-const row = { deep: 5, doorway: 1.05, rooms: 4 } as const;
+/** How deep the front rooms are, how wide the doorways between them, how many there are along the chunk, and how far a wall stands back from a wide way in. */
+const row = { deep: 5, doorway: 1.05, rooms: 4, back: 1.5 } as const;
 
 /**
  * Front room after front room in a line, a doorway through all of them: in each the same armchair turned to the same
@@ -446,20 +446,23 @@ const frontRooms: Archetype = {
         context.standAlone();
         const plan = hollowHouse(context, [hall]);
         const spacing = size / row.rooms;
-        const walls = Array.from({ length: row.rooms - 1 }, (_, index) => (index + 1) * spacing).map((wanted) =>
-            [0, 0.5, -0.5, 1, -1].map((off) => wanted + off).find((at) => isBesideWay(context, garden, at, 0.4)),
-        );
+        // A wall that would come down in the middle of a wide way in from the garden keeps its place and stands back from it.
+        const walls = Array.from({ length: row.rooms - 1 }, (_, index) => {
+            const wanted = (index + 1) * spacing;
+            const beside = [0, 0.5, -0.5, 1, -1]
+                .map((off) => wanted + off)
+                .find((at) => isBesideWay(context, garden, at, 0.4));
+            return { at: beside ?? wanted, standsBack: beside === undefined };
+        });
         const decades = random.shuffle([...housePapers]);
         const across = axisFrame(otherAxis(frame.axis));
         const [window, back] = [out(0.1), out(row.deep - 0.07)].sort((a, b) => a - b);
         const isLow = out(0) === 0;
-        for (const [index, at] of walls.entries()) {
-            if (at === undefined) continue;
-
+        for (const [index, { at, standsBack }] of walls.entries()) {
             const doorway: Vec2 = isLow ? [back - row.doorway, back] : [window, window + row.doorway];
             buildHouseWall(context, across, {
                 at,
-                span: [window, back],
+                span: standsBack ? (isLow ? [out(row.back), back] : [window, out(row.back)]) : [window, back],
                 papers: [decades[index], decades[index + 1]],
                 ways: [{ kind: 'door', span: doorway }],
                 top: corridorSoffit,
@@ -468,8 +471,8 @@ const frontRooms: Archetype = {
         const turnedRound = random.integer(0, row.rooms - 1);
         const twin = twinsIn(context);
         for (let room = 0; room < row.rooms; room++) {
-            const from = room === 0 ? 0 : (walls[room - 1] ?? room * spacing);
-            const to = room === row.rooms - 1 ? size : (walls[room] ?? (room + 1) * spacing);
+            const from = room === 0 ? 0 : walls[room - 1].at;
+            const to = room === row.rooms - 1 ? size : walls[room].at;
             const paper = decades[room];
             paperEdge(context, garden, [from + 0.1, to - 0.1], paper, [0.13, corridorSoffit]);
             if (room === 0)
