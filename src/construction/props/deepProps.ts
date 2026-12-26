@@ -176,8 +176,8 @@ export const addDivingBell = (context: ChunkContext, placement: PropPlacement, c
 
 /**
  * The jaws of something that has no name, standing open on the bed as high as `height`: two great arcs of bone that
- * meet overhead, toothed all the way, wide enough to walk in by, and the first bones of a back behind them. From where
- * they meet hangs a lure, and it is still lit.
+ * meet overhead, toothed all the way, wide enough to walk in by, and the first bones of a back behind them, each half in the mud.
+ * From where they meet hangs a lure, and it is still lit.
  */
 export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, height: number): void =>
     context.withFrame(placement, () => {
@@ -186,10 +186,11 @@ export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, he
         const bone: MaterialKey = 'seaBone';
         const steps = 12;
         for (const side of [-1, 1]) {
+            const foot = context.groundInFrame([side * wide, 0]) - 0.5;
             /** A point of the jaw, from its foot in the mud at 0 to where it meets the other overhead at 1. */
             const at = (t: number): Vec3 => [
                 side * wide * Math.cos((t ** 1.15 * Math.PI) / 2) ** 0.75,
-                -0.5 + (height + 0.5) * Math.sin((t * Math.PI) / 2),
+                foot + (height - foot) * Math.sin((t * Math.PI) / 2),
                 -height * 0.2 * Math.sin(t * Math.PI * 0.9),
             ];
             const thick = (t: number) => height * (0.075 - 0.045 * t);
@@ -230,11 +231,16 @@ export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, he
             const along = -height * 0.42 - joint * height * 0.17;
             const large = height * (0.1 - joint * 0.008);
             const x = Math.sin(joint * 0.6) * height * 0.05;
+            const [before, after] = [-1, 1].map((end) => context.groundInFrame([x, along + end * large]));
             mesh.withFrame(
                 {
                     position: [x, along],
                     turns: 0,
-                    pose: { yaw: random.range(-0.2, 0.2), roll: random.range(-0.4, 0.4) },
+                    pose: {
+                        yaw: random.range(-0.2, 0.2),
+                        roll: random.range(-0.4, 0.4),
+                        pitch: Math.atan2(before - after, large * 2),
+                    },
                 },
                 () => {
                     mesh.tube(bone, [0, 0, -large * 0.55], [0, 0, large * 0.55], large * 0.72, 10, true);
@@ -248,7 +254,7 @@ export const addGreatJaws = (context: ChunkContext, placement: PropPlacement, he
                             6,
                         );
                 },
-                large * 0.4,
+                (before + after) / 2 + large * 0.4,
             );
             context.addCircleCollider([x, along], large);
         }
