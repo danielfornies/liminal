@@ -676,8 +676,11 @@ and showers come and go with it:
 - **Cover**: rain, snow and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
-  depth-only pass of the chunks (`shelterLayer`), and drawn again only where it rains, once the player has moved some way
+  depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
   or the chunks around have changed.
+  **What is narrower than three quarters of a metre or so, three texels, is no roof**: a second pass takes branches, beams, ropes and
+  roots out of the map (`withoutSlender`), and a roof keeps its very edges. Snow and rain fall past them, and no bare
+  square is left under one.
 - **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
   out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
   shows thicker looked at across the pool than from above. The pools' own lamps light it from beneath

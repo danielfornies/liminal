@@ -1,4 +1,5 @@
 import {
+    AlwaysDepth,
     DepthTexture,
     DoubleSide,
     type Object3D,
@@ -7,8 +8,24 @@ import {
     type Scene,
     UnsignedIntType,
 } from 'three';
-import { float, floor, fract, mix, select, step, vec2 } from 'three/tsl';
-import { MeshBasicNodeMaterial, type Node, type WebGPURenderer } from 'three/webgpu';
+import {
+    clamp,
+    Fn,
+    float,
+    floor,
+    fract,
+    ivec2,
+    max,
+    min,
+    mix,
+    screenCoordinate,
+    select,
+    step,
+    textureLoad,
+    vec2,
+} from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
+import { namedLoop } from '../../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 
 /** How the map of what stands over the ground around the player is kept. */
@@ -17,6 +34,11 @@ export const coverConfig = {
     size: 40,
     /** Texels across it: a quarter of a metre each. */
     texels: 160,
+    /**
+     * How many texels either side of its middle a thing must cover to shelter anything. What is narrower, such as a branch, a
+     * beam or a rope, is no roof, and would leave a bare square in the snow wherever a texel happened to catch it.
+     */
+    slender: 1,
     /** Metres the eye moves from the map's centre before it is drawn again, round the eye. */
     recenter: 6,
     /** Metres above the eye it looks down from, and how far down it sees. */
@@ -57,15 +79,50 @@ export const openSkyAt = (shared: SharedUniforms, position: Node<'vec3'>): Node<
 };
 
 /**
+ * TSL: the depth of the map `drawn` at a texel without whatever is too slender to be a roof: each patch of ground takes
+ * the highest of the squares round it, each as high as the lowest thing in it. A roof keeps its very edges so.
+ */
+const withoutSlender = (drawn: DepthTexture): Node<'float'> =>
+    Fn(() => {
+        const reach = { start: -coverConfig.slender, end: coverConfig.slender, inclusive: true };
+        const here = screenCoordinate.xy.floor().toVar();
+        const highest = float(1).toVar();
+        namedLoop('squareX', reach, (squareX) => {
+            namedLoop('squareY', reach, (squareY) => {
+                const lowest = float(0).toVar();
+                namedLoop('texelX', reach, (texelX) => {
+                    namedLoop('texelY', reach, (texelY) => {
+                        const at = here.add(vec2(squareX.add(texelX), squareY.add(texelY)));
+                        const inside = clamp(at, 0, coverConfig.texels - 1);
+                        lowest.assign(max(lowest, textureLoad(drawn, ivec2(inside)).r));
+                    });
+                });
+                highest.assign(min(highest, lowest));
+            });
+        });
+        return highest;
+    })();
+
+/** A target that keeps nothing but depth, as many texels across as the map. */
+const mapTarget = () => {
+    const depthTexture = new DepthTexture(coverConfig.texels, coverConfig.texels, UnsignedIntType);
+    return Object.assign(new RenderTarget(coverConfig.texels, coverConfig.texels, { depthTexture }), { depthTexture });
+};
+
+/** Where the middle of the map lies for an eye at `along`: on the grid its texels keep to, so none moves as it is drawn again. */
+const onGrid = (along: number): number => Math.round(along / coverTexelMeters) * coverTexelMeters;
+
+/**
  * A map, looked at from straight above, of the highest thing over each patch of ground around the player,
  * so rain stops under roofs, awnings and ceilings. Drawn only when it rains nearby, and then only when the
  * player has moved some way or the chunks around have changed: a depth-only pass of the chunks.
  */
 export class CoverMap {
-    private readonly depth = new DepthTexture(coverConfig.texels, coverConfig.texels, UnsignedIntType);
-    private readonly target = new RenderTarget(coverConfig.texels, coverConfig.texels, {
-        depthTexture: this.depth,
-    });
+    /** The map as it is drawn, slender things and all, and as it is read. */
+    private readonly drawn = mapTarget();
+    private readonly roofs = mapTarget();
+    private readonly sieve = new MeshBasicNodeMaterial({ colorWrite: false, depthFunc: AlwaysDepth });
+    private readonly quad = new QuadMesh(this.sieve);
     private readonly camera = new OrthographicCamera(
         -coverConfig.size / 2,
         coverConfig.size / 2,
@@ -81,12 +138,14 @@ export class CoverMap {
 
     constructor(
         private readonly shared: SharedUniforms,
-        /** The layer of what stops rain: the chunks' solid surfaces and their floors, but for what is too slender to. */
-        layer: number,
+        /** The layers of what stops rain: the chunks' solid surfaces and their floors. */
+        layers: number[],
     ) {
         this.camera.up.set(0, 0, -1);
-        this.camera.layers.set(layer);
-        shared.u_cover.value = this.depth;
+        this.camera.layers.disableAll();
+        for (const layer of layers) this.camera.layers.enable(layer);
+        this.sieve.depthNode = withoutSlender(this.drawn.depthTexture);
+        shared.u_cover.value = this.roofs.depthTexture;
         this.forget();
     }
 
@@ -108,7 +167,7 @@ export class CoverMap {
         const moved = !this.center || Math.hypot(eye.x - this.center[0], eye.z - this.center[1]) > coverConfig.recenter;
         if (!moved && version === this.drawnVersion) return;
 
-        const center: [number, number] = moved ? [eye.x, eye.z] : (this.center ?? [eye.x, eye.z]);
+        const center: [number, number] = (!moved && this.center) || [onGrid(eye.x), onGrid(eye.z)];
         this.draw(renderer, scene, center, eye.y + coverConfig.above, new Set(covers));
         this.center = center;
         this.drawnVersion = version;
@@ -146,8 +205,10 @@ export class CoverMap {
         scene.overrideMaterial = this.material;
         scene.background = null;
         try {
-            renderer.setRenderTarget(this.target);
+            renderer.setRenderTarget(this.drawn);
             renderer.render(scene, this.camera);
+            renderer.setRenderTarget(this.roofs);
+            this.quad.render(renderer);
         } finally {
             renderer.setRenderTarget(previous);
             scene.overrideMaterial = overrideMaterial;

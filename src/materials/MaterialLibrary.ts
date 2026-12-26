@@ -46,8 +46,6 @@ export type MaterialRole = {
     reflective: boolean;
     air: boolean;
     mirror: boolean;
-    /** Whether it keeps rain and snow off what lies under it. */
-    shelters: boolean;
     /** Drawn after the pools, which would otherwise be laid over what falls into them. */
     overWater?: true;
 };
@@ -219,27 +217,22 @@ export class MaterialLibrary {
                     reflective: !!spec.reflection,
                     air: false,
                     mirror: !!spec.mirror,
-                    shelters: !spec.mirror && (spec.shelters ?? true),
                 };
             case 'water':
-                return { castShadow: false, reflective: !spec.sky, air: false, mirror: false, shelters: true };
+                return { castShadow: false, reflective: !spec.sky, air: false, mirror: false };
             case 'glass':
-                return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false, shelters: true };
+                return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             case 'plume':
-                return { castShadow: false, reflective: false, air: true, mirror: false, shelters: false };
+                return { castShadow: false, reflective: false, air: true, mirror: false };
             case 'falls':
+                return { castShadow: false, reflective: false, air: false, mirror: false, overWater: true };
+            default:
                 return {
                     castShadow: false,
                     reflective: false,
-                    air: false,
+                    air: spec.kind === 'volume' || spec.kind === 'flame',
                     mirror: false,
-                    shelters: true,
-                    overWater: true,
                 };
-            default: {
-                const air = spec.kind === 'volume' || spec.kind === 'flame';
-                return { castShadow: false, reflective: false, air, mirror: false, shelters: !air };
-            }
         }
     }
 
