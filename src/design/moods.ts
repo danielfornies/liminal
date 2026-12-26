@@ -188,7 +188,6 @@ export const moodConfig = {
         serene: [
             'dewPond',
             'greenBowl',
-            'dryPlace',
             'lightSeam',
             'labyrinthFloor',
             'emberMound',
@@ -335,6 +334,7 @@ export const moodConfig = {
             'cutField',
             'barrow',
             'reedBed',
+            'dryPlace',
             'flatOverTheDrop',
             'slabSquare',
             'columbarium',
