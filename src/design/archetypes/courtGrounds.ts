@@ -157,7 +157,7 @@ const castBed = (context: ChunkContext, { place, at }: Reach): void => {
     const [a, b] = [place(apron, toe), place(size, size)];
     const bed = rectOf(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
     mesh.level('darkPaint', bed, -depth);
-    context.addFloorRegion(bed, -depth, true);
+    context.addFloorRegion(bed, -depth);
     mesh.level('mirrorPond', bed, water - depth);
 };
 
