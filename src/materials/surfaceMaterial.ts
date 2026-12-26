@@ -18,6 +18,7 @@ import {
     getDistanceAttenuation,
     getRoughness,
     If,
+    int,
     length,
     luminance,
     materialColor,
@@ -89,7 +90,7 @@ import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
 import type { PaintTable } from './PaintTable';
-import { lampCount, type SharedUniforms } from './sharedUniforms';
+import type { SharedUniforms } from './sharedUniforms';
 
 /** World height of the frame a surface was built in: its chunk's floor, which caustics and running water measure from. */
 const floorPlane = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
@@ -164,15 +165,16 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     }
 
     start(builder: NodeBuilder): void {
-        const point = (this.kind.outside ? cameraPosition.xz : positionWorld.xz.add(normalWorld.xz.mul(0.6))).toVar();
         const { surfaceNormal, rainGloss } = this.surfaceFinish;
+        // Gathered before anything else is worked out: their many shapes need the most room (see `rendering/AGENTS.md`, Measuring).
+        const spots = gatherSpots(this.shared, positionWorld, normalWorld, surfaceNormal, rainGloss);
+        const point = (this.kind.outside ? cameraPosition.xz : positionWorld.xz.add(normalWorld.xz.mul(0.6))).toVar();
         this.place = {
             point,
             open: openAt(this.shared, point).toVar(),
             storey: storeyOf(this.shared, positionWorld, normalWorld).toVar(),
             water: this.kind.bySea ? waterOver(this.shared) : null,
-            // Gathered before anything else is lit: their many shapes need the most room (see `rendering/AGENTS.md`, Measuring).
-            spots: gatherSpots(this.shared, positionWorld, normalWorld, surfaceNormal, rainGloss),
+            spots,
         };
         // three.js gathers every light from here.
         super.start(builder);
@@ -202,7 +204,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
     /** The light of the lamps near the player (`u_lamps`), in one loop, which keeps the shader short. */
     private shineLamps(input: LightingModelDirectInput, builder: NodeBuilder): void {
         const { shared } = this;
-        namedLoop('lamp', { start: 0, end: lampCount }, (index) => {
+        namedLoop('lamp', { start: 0, end: int(shared.u_lampsLit) }, (index) => {
             const lamp = shared.u_lamps.element(index.mul(2)).toVar();
             const toLamp = lamp.xyz.sub(positionWorld).toVar();
             // Nothing of a lamp that is out, or further off than it shines, reaches the surface.

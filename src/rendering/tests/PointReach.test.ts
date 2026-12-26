@@ -73,4 +73,18 @@ describe('PointReach', () => {
         reach.update(1);
         expect(shared.u_lamps.array[1]).toMatchObject({ x: 2, y: 1.8, z: 1.6 });
     });
+
+    test('has surfaces go through the lamps as far as the last that burns', () => {
+        const { lamps, shared, reach } = burning();
+        const litWith = (change: () => void) => {
+            change();
+            reach.update(1);
+            return shared.u_lampsLit.value;
+        };
+        expect(litWith(() => undefined)).toBe(2);
+        expect(litWith(() => Object.assign(lamps[5], { intensity: 2 }))).toBe(6);
+        expect(litWith(() => Object.assign(lamps[5], { distance: 0 }))).toBe(2);
+        for (const lamp of lamps) lamp.intensity = 0;
+        expect(litWith(() => undefined)).toBe(0);
+    });
 });
