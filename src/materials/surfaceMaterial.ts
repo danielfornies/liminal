@@ -3,6 +3,7 @@ import {
     abs,
     atan,
     BRDF_Lambert,
+    bool,
     cameraPosition,
     cameraViewMatrix,
     cameraWorldMatrix,
@@ -193,7 +194,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         ).toVar();
         const sunlight = vec3(0).toVar();
         // Its shadows are looked up only where any of it comes in.
-        If(airSun.greaterThan(0).any(), () => {
+        If(airSun.greaterThan(0).any().and(this.catches(input)), () => {
             sunlight.assign(colourOf(input).mul(airSun));
         });
         // three.js would set these to nothing where they are first named: within the `If`, or anew for each lamp.
@@ -204,6 +205,17 @@ class SurfaceLightingModel extends PhysicalLightingModel {
             this.shine({ ...input, lightColor: sunlight }, builder);
         });
         this.shineLamps(input, builder);
+    }
+
+    /**
+     * Whether a light can reach the side of the surface in view: one with its back to the light takes none, but
+     * for what soaks through it. A clear coat keeps a normal of its own, so it is never left out.
+     */
+    private catches(input: LightingModelDirectInput): Node<'bool'> {
+        if (this.clearcoat) return bool(true);
+
+        const facing = dot(normalView, nodeOf<'vec3'>(input.lightDirection, 'The light direction'));
+        return facing.greaterThan(this.translucency ? this.translucency.wrap.negate() : 0);
     }
 
     /** The light of the lamps near the player (`u_lamps`), in one loop, which keeps the shader short. */

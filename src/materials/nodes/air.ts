@@ -197,7 +197,7 @@ export const smogBefore = (shared: SharedUniforms, color: Node<'vec3'>, position
     });
 
 /**
- * The haze of the player's view: a picture `across` by `down`, in `deep` layers, closer together near by, out to `far` metres
+ * The haze of a view: a picture `across` by `down`, in `deep` layers, closer together near by, out to `far` metres
  * from where the haze begins, which is past the corners of the view.
  */
 export const hazeGridConfig = { across: 160, down: 90, deep: 56, far: 260 } as const;
@@ -272,7 +272,7 @@ const marchHaze = (shared: SharedUniforms, ray: Node<'vec3'>): Node<'vec4'> => {
     return vec4(air.scattered, air.transmittance);
 };
 
-/** The haze along `ray` from the eye as the grid of the player's view holds it. */
+/** The haze along `ray` from the eye as the grid of the view being drawn holds it. */
 const gatheredHaze = (
     shared: SharedUniforms,
     grid: NonNullable<SharedUniforms['u_hazeGrid']>,
@@ -295,14 +295,7 @@ const throughAir = (
     left: Node<'float'> | number,
 ): Node<'vec3'> => {
     const ray = position.sub(cameraPosition).toVar();
-    const haze = vec4(0, 0, 0, 1).toVar();
     const grid = shared.u_hazeGrid;
-    if (grid)
-        If(shared.u_hazeGathered.greaterThan(0), () => {
-            haze.assign(gatheredHaze(shared, grid, ray));
-        }).Else(() => {
-            haze.assign(marchHaze(shared, ray));
-        });
-    else haze.assign(marchHaze(shared, ray));
+    const haze = (grid ? gatheredHaze(shared, grid, ray) : marchHaze(shared, ray)).toVar();
     return smogBefore(shared, color, position).mul(haze.a).mul(left).add(haze.rgb);
 };

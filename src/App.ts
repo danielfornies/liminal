@@ -78,7 +78,7 @@ import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/D
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
-import { hazeGridLimits } from './rendering/HazeGrid';
+import { hazeGridLimits, hazeOf } from './rendering/HazeGrid';
 import { LightField } from './rendering/lightField/LightField';
 import { MirrorProbe } from './rendering/MirrorProbe';
 import { PlanarReflection } from './rendering/PlanarReflection';
@@ -598,7 +598,8 @@ export class App {
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lamps);
         this.contactShadows.enabled = preset.contactShadows;
-        this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, [
+        const haze = hazeOf(this.renderer, this.shared);
+        this.reflection = new PlanarReflection(this.renderer, this.shared, haze, preset.reflectionScale, 0, [
             airLayer,
             mirrorLayer,
         ]);
@@ -606,13 +607,14 @@ export class App {
             ? new MirrorProbe(
                   this.renderer,
                   this.shared,
+                  haze,
                   preset.mirrorTexels,
                   [reflectiveLayer, airLayer, inGlassLayer],
                   (key) => this.library.roleOf(key).mirror,
               )
             : undefined;
         this.sheens = preset.sheenTexels
-            ? new RoomSheens(this.renderer, this.shared, preset.sheenTexels, [reflectiveLayer, airLayer], {
+            ? new RoomSheens(this.renderer, this.shared, haze, preset.sheenTexels, [reflectiveLayer, airLayer], {
                   chunks: () => this.streamer.chunks,
                   isLit: (chunk) => this.lightField.isSettled(chunk),
                   ceilingOf: (chunk) => zones[this.layout.chunk(chunk.coordinates).zone].ceilingHeight,
@@ -621,7 +623,15 @@ export class App {
             : undefined;
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, this.shared, this.cloudNoise);
+        this.post = new PostProcessing(
+            this.renderer,
+            this.scene,
+            this.camera,
+            preset,
+            this.shared,
+            this.cloudNoise,
+            haze,
+        );
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [
             this.post.scene,
             this.reflection.pass,

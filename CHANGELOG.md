@@ -10,6 +10,25 @@ This applies to the title card, the last card and everything you choose from the
 - What you can choose is unlit until you point at it. This saves electricity.
 - You now point with a small piece of the same tubing. It brightens over anything that can be pressed. Please return it when you wake.
 
+## 26 December 2026, the fog in the mirror
+
+This applies to every dream, including the one you are in.
+
+- Mirrors and polished floors now share one fog too, as the rest of the room already does. It is the same fog. Everything runs a little faster again.
+
+## 26 December 2026, the far side of the houses
+
+This applies to every dream, including the one you are in.
+
+- From far off, a row of houses had a roof like the edge of a saw. It has roofs now, and chimneys.
+- The houses round the back gardens had no windows on the side that faces the fields. They have some now. A few are lit. They could not see you before.
+
+## 26 December 2026, the halls in the dunes
+
+This applies to every dream, including the one you are in.
+
+- The halls out in the dunes were large brown boxes until you were nearly at the door. They climb in steps now, near and far, and look a good deal older. There is no way up. There does not seem to be anything in there either.
+
 ## 26 December 2026, something with too many edges
 
 This applies to every dream with a sea in it, including the one you are in.

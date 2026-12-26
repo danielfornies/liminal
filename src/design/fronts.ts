@@ -37,7 +37,7 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     },
     downs: { cathedral: minster, office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
     forest: { cathedral: minster, winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
-    desert: { amberHalls: { style: 'temple', height: 16 } },
+    desert: { amberHalls: { style: 'temple', height: 16, ownStone: true } },
     // No sheet of concrete stands over the works: they come down to the beach in a face of their own plant.
     sea: {
         works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
