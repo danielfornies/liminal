@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 27 December 2026, the pond behind the hill
+
+This applies to every dream, including the one you are in.
+
+- Whenever there was water anywhere ahead of you, everything stopped for a moment, sixty times a second, to see what was under it. It did this even when the water was behind a hill, or a house. It now waits until some of the water can be seen. If you come round the hill quickly, please give it a moment.
+- Beams of light, flames and neon were each being put up twice, once from behind. Once has turned out to be enough.
+
 ## 27 December 2026, leaves last
 
 This applies to every dream, including the one you are in.
