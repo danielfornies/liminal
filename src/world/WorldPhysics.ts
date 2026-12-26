@@ -215,7 +215,10 @@ export class WorldPhysics {
         const there = nearTo(boundsOf([next]), this.stopping(next, floor, height));
         const eased = movedOut(next, radius, there);
         const tight = depthIn(eased, radius, there);
-        const fits = tight <= squeezeConfig.most && distanceBetween(next, eased) <= radius * squeezeConfig.aside;
+        // Eased out through the wall round a pit, it would stand where that pit has no floor.
+        const isFloored = this.floorAt(eased, floor).height <= floor + worldConfig.maximumStep + 1e-6;
+        const fits =
+            isFloored && tight <= squeezeConfig.most && distanceBetween(next, eased) <= radius * squeezeConfig.aside;
         // Whoever is stuck low down may always climb out.
         const climbsOut = floor > feet && depthIn(from, radius, colliders) > squeezeConfig.most;
         return fits || climbsOut ? next : from;

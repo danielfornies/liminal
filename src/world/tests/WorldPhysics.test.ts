@@ -136,6 +136,15 @@ describe('walking on', () => {
         expect(walk([underLedge, wallBeyond(1.4)], [0, 1.2, 0], [1, 0], 40, [ledge])[1]).toBe(1.2);
     });
 
+    test('never drops into the wall round a pit, which would put it out where the pit has no floor', () => {
+        const pit: FloorRegion = { x0: -4, z0: -4, x1: 1, z1: 4, height: -5, water: false };
+        const lining: Collider = { shape: 'box', x0: 0.9, z0: -4, x1: 1, z1: 4, bottom: -5, top: -0.1 };
+        const atRim = walk([lining], [2, 0, 0], [-1, 0], 60, [pit]);
+        expect(atRim[1]).toBe(0);
+        expect(walk([lining], atRim, [1, 0], 20, [pit])[0]).toBeGreaterThan(2);
+        expect(walk([], [2, 0, 0], [-1, 0], 60, [pit])[1]).toBe(-5);
+    });
+
     test('steps up under a ceiling it fits under, and never under one too low for it there', () => {
         const step: FloorRegion = { x0: 1, z0: -4, x1: 4, z1: 4, height: 0.3, water: false };
         const ceiling = (bottom: number): Collider => ({ shape: 'box', x0: -4, z0: -4, x1: 4, z1: 4, bottom, top: 4 });
