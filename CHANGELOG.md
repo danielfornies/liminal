@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the wave
+
+This applies to every dream, including the one you are in.
+
+- The great wave used to stand off a shore or two, and stay there. It has been given somewhere to be. At the first shore you come to there is only the sea, a little further out than it should be.
+- At each shore after that it is nearer. It has never been seen to move. You are welcome to watch it.
+- It does not go back. If you return to an earlier beach, it will be there too.
+- On the last beach the birds have stopped. There are plenty of free deckchairs.
+
 ## 26 December 2026, the size of the window
 
 This applies to every dream, including the one you are in.
