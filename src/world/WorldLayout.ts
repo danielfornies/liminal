@@ -313,14 +313,18 @@ const lockConfig = {
     most: 34,
     apart: 3,
     doorWidth: 1.3,
-    /** The most its two ends lie over or under one another, in metres, so that whoever comes out of it is as deep as they went in. */
-    level: 9,
-    /** How far under the ground the room it lets out into lies at the least. */
-    under: 4.5,
+    /**
+     * What it asks of the room it lets out into, so that whoever comes out is about as deep as they went in and stays indoors:
+     * the most its two ends lie over or under one another, how far under the ground the room lies at the least, in metres, and
+     * how much of the walk within `roofedWithin` chunks of it is under a roof. The second is for a bed where nothing meets the first.
+     */
+    fits: [
+        { level: 9, under: 4.5, roofed: 0.8 },
+        { level: 13.5, under: 0, roofed: 0.6 },
+    ],
+    roofedWithin: 3,
     /** The places it never lets out into, though they have a roof: homes, and houses of glass with the sky all round. */
     never: ['winterGarden', 'houses', 'flats'] as readonly ZoneId[],
-    /** How much of the walk within so many chunks of that room is under a roof, at the least. */
-    roofed: { within: 3, share: 0.8 },
     /**
      * The odds that a room of a deep place (`deepPlaces`) has the door of one beside it, and how far it keeps from any other.
      * Its far end lies `out` chunks out from a room of the walk, looked for in so many `tries`.
@@ -329,7 +333,10 @@ const lockConfig = {
 } as const;
 
 /** The chunks round the room a lock lets out into that are to be mostly under a roof. */
-const lockRoofOffsets = offsetsWithin(0, lockConfig.roofed.within);
+const lockRoofOffsets = offsetsWithin(0, lockConfig.roofedWithin);
+
+/** How well the room a lock lets out into suits the bed it is reached from (`lockConfig.fits`). */
+type LockFit = (typeof lockConfig.fits)[number];
 
 /**
  * How far ahead of what is being built the locks of deep places are settled: past everything already decided round it, and
@@ -656,14 +663,14 @@ export class WorldLayout {
 
         const shore = this.zoneOf(sea);
         const ashore = inland ? this.zoneOf(inland) : shore;
-        const found = this.memoised(() => {
+        const waysThatFit = (fit: LockFit) => {
             const ways = [...plan.places].flatMap(([key, { along, deadEnd }]) => {
                 const ahead = along - from;
                 if (deadEnd !== undefined || Math.abs(ahead) < lockConfig.least || Math.abs(ahead) > lockConfig.most)
                     return [];
 
                 const [x, z] = key.split(',').map(Number);
-                const way = this.isAsDeep({ x, z }, sea) && this.lockBeside({ x, z });
+                const way = this.isAsDeep({ x, z }, sea, fit) && this.lockBeside({ x, z }, fit);
                 if (!way) return [];
                 // Best on ahead, and best of all into another kind of place.
                 const isElsewhere = this.zoneOf({ x, z }) !== ashore;
@@ -671,6 +678,11 @@ export class WorldLayout {
             });
             const best = Math.max(...ways.map(({ rank }) => rank));
             return ways.filter(({ rank }) => rank === best).map(({ way }) => way);
+        };
+        const found = this.memoised(() => {
+            const [closest, looser] = lockConfig.fits;
+            const ways = waysThatFit(closest);
+            return ways.length ? ways : waysThatFit(looser);
         });
         if (!found.length) return;
 
@@ -691,17 +703,20 @@ export class WorldLayout {
             const random = new SeededRandom(hash(this.seed, room.x, room.z, 'lock below'));
             if (random.next() >= lockConfig.below.odds || !deepPlaces.includes(this.zoneOf(room))) continue;
 
-            const beside = this.lockBeside(room, lockConfig.below.apart);
-            const bed = beside && this.bedFor(room, random);
-            if (!bed) continue;
+            for (const fit of lockConfig.fits) {
+                const beside = this.lockBeside(room, fit, lockConfig.below.apart);
+                const bed = beside && this.bedFor(room, fit, random);
+                if (!bed) continue;
 
-            this.save.locks = { ...this.save.locks, [chunkKey(bed)]: beside };
-            this.dirty = true;
+                this.save.locks = { ...this.save.locks, [chunkKey(bed)]: beside };
+                this.dirty = true;
+                break;
+            }
         }
     }
 
     /** A chunk of the sea nobody has been near, as deep as a lock stands, for one beside `room` to let out in. */
-    private bedFor(room: ChunkCoordinates, random: SeededRandom): ChunkCoordinates | undefined {
+    private bedFor(room: ChunkCoordinates, fit: LockFit, random: SeededRandom): ChunkCoordinates | undefined {
         const plan = this.journey;
         const from = plan && placeOf(plan, room)?.along;
         const within = archetypes.seaHatch.offshore?.[this.seaProfile];
@@ -724,21 +739,18 @@ export class WorldLayout {
             const inland = this.coast?.inlandOf(bed);
             const deep = this.offshoreIn(bed);
             if (!inland || deepPlaces.includes(this.zoneOf(inland)) || deep < within[0] || deep >= within[1]) continue;
-            if (this.isAsDeep(room, bed)) return bed;
+            if (this.isAsDeep(room, bed, fit)) return bed;
         }
         return undefined;
     }
 
     /** Whether a room of the walk under a roof lies about as deep as the bed of the sea in `bed`, and under the ground. */
-    private isAsDeep(room: ChunkCoordinates, bed: ChunkCoordinates): boolean {
+    private isAsDeep(room: ChunkCoordinates, bed: ChunkCoordinates, { level: apart, under }: LockFit): boolean {
         const zone = this.zoneOf(room);
         if (zones[zone].enclosure !== 'indoor' || lockConfig.never.includes(zone)) return false;
 
         const level = this.levelAhead(room);
-        return (
-            Math.abs(level - this.elevation(bed)) <= lockConfig.level &&
-            landHeight(this.seed, middleOf(room)) - level >= lockConfig.under
-        );
+        return Math.abs(level - this.elevation(bed)) <= apart && landHeight(this.seed, middleOf(room)) - level >= under;
     }
 
     /** The level of a room of the walk nobody has been near, kept once worked out: every lock asks it of the same hundreds of them. */
@@ -749,13 +761,16 @@ export class WorldLayout {
         return level;
     }
 
-    /** Whether the walk round a room is mostly under a roof, so that nobody is out in the open again a door or two on from it. */
-    private isRoofedRound({ x, z }: ChunkCoordinates): boolean {
+    /** Whether the rooms beside a room are all under a roof, and the walk round it mostly, so that nobody is out in the open again a door on from it. */
+    private isRoofedRound(room: ChunkCoordinates, { roofed: share }: LockFit): boolean {
+        const isOpen = (chunk: ChunkCoordinates) =>
+            this.onBand(chunk) && zones[this.zoneOf(chunk)].enclosure !== 'indoor';
+        if (sides.some((side) => isOpen(neighborOf(room, side)))) return false;
+
         const round = lockRoofOffsets
-            .map(([dx, dz]) => ({ x: x + dx, z: z + dz }))
+            .map(([dx, dz]) => ({ x: room.x + dx, z: room.z + dz }))
             .filter((chunk) => this.onBand(chunk));
-        const roofed = round.filter((chunk) => zones[this.zoneOf(chunk)].enclosure === 'indoor');
-        return roofed.length >= round.length * lockConfig.roofed.share;
+        return round.filter((chunk) => !isOpen(chunk)).length >= round.length * share;
     }
 
     /** Whether what lies `along` the band may yet be laid otherwise, by the next choice of the dream. */
@@ -768,7 +783,7 @@ export class WorldLayout {
      * Where the room of a lock could stand outside the band against `room`, a built one nobody has been near, and `apart`
      * chunks from any other lock's, if anywhere.
      */
-    private lockBeside(room: ChunkCoordinates, apart: number = lockConfig.apart): LockRoom | undefined {
+    private lockBeside(room: ChunkCoordinates, fit: LockFit, apart: number = lockConfig.apart): LockRoom | undefined {
         const { journey } = this;
         const zone = this.zoneOf(room);
         if (!journey || zones[zone].enclosure !== 'indoor' || isLand(zone) || isSkyway(zone)) return undefined;
@@ -789,7 +804,7 @@ export class WorldLayout {
                 (lock) => Math.max(Math.abs(lock.room.x - beside.x), Math.abs(lock.room.z - beside.z)) >= apart,
             );
             if (isEmpty && isApart)
-                return this.isRoofedRound(room) ? { room: beside, opens: oppositeSide[side] } : undefined;
+                return this.isRoofedRound(room, fit) ? { room: beside, opens: oppositeSide[side] } : undefined;
         }
         return undefined;
     }

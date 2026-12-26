@@ -4,7 +4,7 @@ import { placeOf } from '../../design/journey';
 import { deepPlaces } from '../../design/seaLock';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
-import type { ChunkCoordinates } from '../../types/world';
+import { type ChunkCoordinates, sides } from '../../types/world';
 import { neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
@@ -64,19 +64,23 @@ describe('locks between the sea and the dry', () => {
             }
     });
 
-    it('are as deep at the one end as at the other, under the ground, with little but roofs round the room they let out into', () => {
+    it('are about as deep at the one end as at the other, never above the ground, with roofs next door and mostly round about', () => {
         for (const layout of dreams)
             for (const { sea, room, opens } of locksOf(layout)) {
                 const { x, z } = neighborOf(room, opens);
                 const level = layout.elevation({ x, z });
-                expect(Math.abs(level - layout.elevation(sea))).toBeLessThanOrEqual(9);
-                expect(level).toBeLessThan(landHeight(layout.seed, [(x + 0.5) * size, (z + 0.5) * size]) - 4);
+                expect(Math.abs(level - layout.elevation(sea))).toBeLessThanOrEqual(13.5);
+                expect(level).toBeLessThanOrEqual(landHeight(layout.seed, [(x + 0.5) * size, (z + 0.5) * size]));
                 const round = [-2, -1, 0, 1, 2].flatMap((dx) =>
                     [-2, -1, 0, 1, 2].map((dz) => ({ x: x + dx, z: z + dz })),
                 );
                 const walked = round.filter((chunk) => layout.journey && placeOf(layout.journey, chunk));
                 const roofed = walked.filter((chunk) => zones[layout.zoneOf(chunk)].enclosure === 'indoor');
-                expect(roofed.length / walked.length).toBeGreaterThan(0.6);
+                expect(roofed.length / walked.length).toBeGreaterThan(0.5);
+                for (const side of sides) {
+                    const beside = neighborOf({ x, z }, side);
+                    if (layout.journey && placeOf(layout.journey, beside)) expect(roofed).toContainEqual(beside);
+                }
             }
     });
 
