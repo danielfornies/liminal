@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, ash
+
+This applies to every dream, including the one you are in.
+
+- The banks of slag round the open yards of the works were two thin halves that never quite met, and you could see through the top. They are now part of the ground, and always were.
+- The ground there was flat and might have been sand. It is ash. The wind has been over it, and left ripples, and uncovered some of what is underneath.
+
 ## 26 December 2026, over the wall
 
 This applies to every dream, including the one you are in.
