@@ -9,6 +9,12 @@ This applies to every dream, including the one you are in.
 - Seen from the graves, the cathedral was a very tall hedge. It is now a cathedral: buttresses, pinnacles, gables, a spire or two. A few of its windows are lit. No service is scheduled.
 - The office on the downs was a blank sheet from a distance. It has floors now, and somebody is working late.
 
+## 26 December 2026, two breaths
+
+This applies to every dream, including the one you are in.
+
+- The glow round bright things, and the softness of what you are not looking at, are now worked out in two goes instead of fifteen. They are the same glow and the same softness, exactly. The dream runs three to seven parts in a hundred faster for it, and you are not expected to notice.
+
 ## 26 December 2026, the far side of the graveyard
 
 This applies to every dream, including the one you are in.
