@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, fewer questions
+
+This applies to every dream, including the one you are in.
+
+- The cathedral, the works and the other places with many lights now draw up to a quarter faster. Every floor used to ask every lamp whether it was shining on it. Now it asks only the ones that might be.
+- The answers have not changed. The lamps say it is quieter.
+
 ## 26 December 2026, less
 
 You will find these in places you have not been yet.
