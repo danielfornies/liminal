@@ -38,8 +38,13 @@ type BeastKind = {
      * through shut doors too.
      */
     pace?: number;
-    /** It wakes from nothing that stands or lies about, but sets out from far off (`stalkConfig`). */
-    isFromAfar?: true;
+    /**
+     * It sleeps where it stands or lies until the player has seen it from within `seen` metres, come within `passed` of
+     * it and left it out of view, `from` to `to` metres behind. With a `level`, only someone on its own floor, no more
+     * than that many metres higher or lower, passes it or wakes it. Without any of this it sets out from far off
+     * (`stalkConfig`).
+     */
+    wakes?: { seen: number; passed: number; from: number; to: number; level?: number };
     /**
      * It lies on the ground until it wakes, and takes `rises` seconds to get up. After `lasts` seconds on its feet it
      * breaks down where it is, in `falls` seconds, and lies there. It turns only by `turns` radians a second.
@@ -58,10 +63,10 @@ type BeastKind = {
      */
     stumbles?: { pace: number; slows: number; every: Vec2; falls: number; slopes: Vec2 };
     /**
-     * Others of its kind that lie about get up too once it is after the player: up to `most` of them, one every `every`
-     * seconds, from `from` to `to` metres off. Each keeps `apart` metres behind the one before it.
+     * Others of its kind that the player has passed get up too once it is after them: up to `most` of them, one every
+     * `every` seconds. Each keeps `apart` metres behind the one before it.
      */
-    joined?: { most: number; every: Vec2; from: number; to: number; apart: number };
+    joined?: { most: number; every: Vec2; apart: number };
 };
 
 export const beasts: Record<Beast, BeastKind> = {
@@ -73,6 +78,7 @@ export const beasts: Record<Beast, BeastKind> = {
         head: 0.6,
         leap: { stops: 1.4, height: 1.3 },
         glow: 7,
+        wakes: { seen: 9, passed: 9, from: 5, to: 20 },
     },
     goat: {
         zones: ['hell'],
@@ -87,7 +93,6 @@ export const beasts: Record<Beast, BeastKind> = {
         crawls: { under: 1.5, seconds: 0.9, ahead: 2.4, pace: 0.55, head: 0.6, aside: 0.45 },
         // A walk is 1.45 m/s: only someone who stops, or has to turn back, is caught.
         pace: 1.15,
-        isFromAfar: true,
     },
     wreck: {
         zones: ['works', 'gasworks'],
@@ -97,16 +102,21 @@ export const beasts: Record<Beast, BeastKind> = {
         head: 1.45,
         leap: { stops: 1.1, height: 1.5 },
         glow: 5,
+        // They have walked right by it, and are well on their way.
+        wakes: { seen: 9, passed: 4.5, from: 9, to: 20, level: 1.2 },
         // Slower than the goat: it is walked away from with ease, but not for good.
         pace: 0.95,
         wrecked: { rises: 4.2, lasts: 150, falls: 1.3, turns: 0.95 },
         catches: { every: [8, 15], seconds: 1.3, pace: 2.5, gathers: 4 },
         stumbles: { pace: 0.45, slows: 6, every: [2.5, 5], falls: 0.45, slopes: [0.12, 0.3] },
-        joined: { most: 2, every: [9, 16], from: 5, to: 28, apart: 1.3 },
+        joined: { most: 2, every: [9, 16], apart: 1.3 },
     },
 };
 
 const kinds = Object.keys(beasts) as Beast[];
+
+/** Whether `beast` wakes from nothing that stands or lies about, but sets out from far off. */
+export const isFromAfar = (beast: Beast): boolean => !beasts[beast].wakes;
 
 /** How many beasts are after the player at once, at most. */
 export const packSize = 1 + Math.max(...kinds.map((beast) => beasts[beast].joined?.most ?? 0));
@@ -118,7 +128,7 @@ export const beastOf = (stone: BeastStone): Beast =>
 /** `material` as the stone of a beast that wakes from its place in `zone`, if it is one. */
 export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefined =>
     kinds
-        .filter((beast) => !beasts[beast].isFromAfar && beasts[beast].zones.includes(zone))
+        .filter((beast) => !isFromAfar(beast) && beasts[beast].zones.includes(zone))
         .flatMap((beast) => beasts[beast].stones)
         .find((stone) => stone === material);
 
@@ -132,11 +142,11 @@ export const wakingStone = (material: string, zone: ZoneId): BeastStone | undefi
  */
 export const huntConfig = {
     /**
-     * A wolf sleeps until the player has seen it from within `met` metres and left it out of view, `from` to `to`
-     * metres behind. Then it wakes: always the first of its kind in a world, and by `chance` those after it, each asked once.
-     * None does in the first `settles` seconds of play, nor for `rests` seconds after a hunt.
+     * Once the player has walked past one (`BeastKind.wakes`) it wakes: always the first of its kind in a world, and by
+     * `chance` those after it, each asked once. None does in the first `settles` seconds of play, nor for `rests` seconds
+     * after a hunt.
      */
-    wakes: { met: 9, from: 5, to: 20, chance: 0.4, settles: 20, rests: 90 },
+    wakes: { chance: 0.4, settles: 20, rests: 90 },
     /** Metres within which its growl is heard. */
     heard: 16,
     /**

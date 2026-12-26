@@ -57,7 +57,7 @@ export type UneaseState = {
     /** Whether the place has a roof, and lamps to go out. */
     roofed: boolean;
     /** The stone wolves and the wrecks they have walked past that stand behind them, by key, nearest first (`StandingBeasts.ts`). */
-    beastsBehind: readonly PassedBeast[];
+    beastsBehind: readonly Pick<PassedBeast, 'key' | 'beast'>[];
     /** The goat, where it has come near them of itself, or has them (`Stalker.ts`). */
     stalked?: 'near' | 'caught';
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */

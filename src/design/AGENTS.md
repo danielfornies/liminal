@@ -191,7 +191,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **Factories in the yards.** From the twelfth edition, the burning yards and the works are cut up the same way. Most
   precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
   through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
-  at one level (`proceduralElevation`).
+  at one level (`proceduralElevation`). From the twenty-fifth edition every precinct of the works holds a yard of four rooms,
+  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`). Blocks in every
+  other place keep as far from the bedroom as pockets do (`pocketsFrom` in `world/zoneMap.ts`).
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
   `elevation.ts`), so most ways between them are level.
@@ -229,7 +231,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
-  - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
+  - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets. From the twenty-fifth
+    edition it holds whatever is part of the same place too (`partOf`, `stepStretch`), so a step through the works comes
+    out into whole districts of open yards.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
     must climb to a higher neighbour and that archetype cannot (`askedArchetype` in `world/zoneMap.ts`).
   - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
@@ -1154,8 +1158,8 @@ wrecks hunt together. What sets one apart from another is in `beasts`.
 
 **The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
-- **It sleeps** until they have seen it from near and left it out of view (`wakes`), so no stare harms or wakes one that
-  stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
+- **It sleeps** until they have seen it from near and left it out of view (`wakes` in `beasts`), so no stare harms or wakes
+  one that stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
 - **Its place stands empty** while it hunts (`world/StandingBeasts.ts`). Those that may wake are the wolves `addCutWolf`
   stands in the forest and the winter, a kill's among them, never one stopped in a leap
   (`ChunkContext.standBeast`).
@@ -1192,8 +1196,10 @@ a room far off some time after the player comes into hell, and always knows wher
   it has caught them it rests a while, and sets out again from far off.
 
 **A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
-move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
+move. One that is whole wakes as a wolf does, behind someone who has walked right by it (`wakes`):
 
+- **They must have passed it**, seen, within a few metres and on its own floor. One down on the hall floor sleeps on
+  under someone on a deck above. It waits until they are well on their way and cannot see it.
 - **It gets up**, onto its knees and then its feet, in `rises` seconds, its eye and its furnace lighting.
 - **It draws on the lamps round it** each time it cries out, so they sag and stutter as it gets up (`powerDrawn` in `App.ts`).
 - **It lurches after them**, stamping with one foot and scraping the other after it. No stare stops it. It is slower than
@@ -1204,8 +1210,8 @@ move. One that is whole wakes as a wolf does, behind someone who has seen it and
 - **It is no good on stairs**, up or down (`stumbles`). It goes there at less than half its pace, its motor never throws it
   forward, and thrown at the foot of one it trips over it. Every few seconds it misses its footing and goes down on its
   knees, so stairs are the way to get rid of it.
-- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
-  keep off one another's heels.
+- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, each only once they have
+  walked past it as they did the first. They keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
   works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
 

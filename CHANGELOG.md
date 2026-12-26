@@ -8,6 +8,14 @@ This applies to every dream, including the one you are in.
 
 - If you changed the size of your window, or the quality of the picture, every polished floor and wet street you came to afterwards reflected the same room. It was not a room you had been in. Each now reflects its own again.
 
+## 26 December 2026, fresh air at the works
+
+The first of these applies to dreams you begin from now on, the others to every dream, including the one you are in.
+
+- If you asked to dream of the works, you were kept indoors. This was an oversight. The yards now begin a few rooms from your bed, and some of them go on for a while. Please do not breathe in.
+- The machines that lie about in the works have been asked to be patient. One gets up only once you have walked right by it, on its own floor, and are well on your way.
+- The same goes for its friends. If you have not met them, they will not follow you.
+
 ## 26 December 2026, fewer questions
 
 This applies to every dream, including the one you are in.

@@ -233,16 +233,23 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     const { stretch, zone } = districtAt(seed, point);
     const pocket = pocketAt(seed, point, stretch.pockets);
     const own = fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
-    return distance > pocketsFrom ? (blockHeldAt(seed, coordinates, own) ?? own) : own;
+    return blockHeldAt(seed, coordinates, own, distance) ?? own;
 };
 
 /**
  * What stands over a chunk in place of its `own` zone, where its precinct puts a block there (see
  * `design/precincts.ts`). The whole block takes what its first chunk's district holds, and nothing where that
- * district holds none.
+ * district holds none, or too near the bedroom, `distance` chunks away.
  */
-const blockHeldAt = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): ZoneId | undefined => {
+const blockHeldAt = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    own: ZoneId,
+    distance: number,
+): ZoneId | undefined => {
     const precincts = precinctsOf(own, journeyEditionOf(seed));
+    if (distance <= (opensIntoSpa(seed) ? pocketsFrom : (precincts?.from ?? pocketsFrom))) return undefined;
+
     const block = precincts && blockAt(seed, coordinates, precincts);
     return block && heldIn(seed, block, districtAt(seed, warped(seed, block)).zone, precincts);
 };

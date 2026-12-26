@@ -22,7 +22,7 @@ import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, f
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
 import { type HourName, hourNames } from './design/hours';
-import { type BeastCry, beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
+import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
@@ -615,14 +615,14 @@ export class App {
             {
                 around: (position) => this.streamer.around(position, 2),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
-                sees: (standing) => this.offCentre(standing, 0.6, huntConfig.wakes.met) !== undefined,
+                sees: (standing, within) => this.offCentre(standing, 0.6, within) !== undefined,
             },
             passing ? [] : (save.wolvesGone ??= []),
         );
         this.beastHunt = new BeastPack(
             packSize,
             (index, place) => this.createBeastHunt(this.beastFigures[index], place),
-            (kind, feet) => this.standingBeasts.inPlace(kind, feet),
+            () => this.standingBeasts.behind,
         );
         this.stalker = this.createStalker(options.unease === 'goat');
         this.reactions = passing ? {} : (save.reactions ??= {});
@@ -831,7 +831,7 @@ export class App {
      */
     private hears(kind: Beast): boolean {
         const { x, z } = this.player.position;
-        return !beasts[kind].isFromAfar || this.huntsAt([x, z], kind);
+        return !isFromAfar(kind) || this.huntsAt([x, z], kind);
     }
 
     /** The shut door right before a beast of `kind` at `at` going `towards` somewhere, for it to break down. */
@@ -2498,7 +2498,7 @@ export class App {
     /** Whether the goat is near enough to be all that is going on, or has them. */
     private stalkedNow(): 'near' | 'caught' | undefined {
         const { now } = this.beastHunt;
-        if (!now || !beasts[now.kind].isFromAfar) return undefined;
+        if (!now || !isFromAfar(now.kind)) return undefined;
         if (now.hunt.state === 'caught') return 'caught';
         return now.distance <= huntConfig.heard ? 'near' : undefined;
     }
