@@ -1,4 +1,5 @@
 import type { LandsEnd, SeaProfile } from '../design/coastLand';
+import type { LampRow } from '../design/lampsOut';
 import type { LandForm } from '../design/landForm';
 import type { ShoreStyle } from '../design/shores';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -145,6 +146,8 @@ export type ChunkInfo = {
     seaLevel?: number;
     /** The kind of place the lock on the bed here lets out into, where it stands in a world that has one for it. */
     letsInto?: ZoneId;
+    /** The row of lamps from a cove to the lock out of it (`design/lampsOut.ts`), where it goes through or beside the chunk. */
+    lampsOut?: LampRow;
     /** True where the sea can wet or cover what stands here, or be looked out of at it: its own chunks and all those round them. */
     bySea?: true;
     worldSeed: number;

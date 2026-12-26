@@ -3,6 +3,7 @@ import { addCar } from '../../construction/props/car';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addUtilityPole } from '../../construction/props/outdoorProps';
 import { soilAt } from '../../construction/terrain';
+import { distanceBetween, distanceToSegment } from '../../shared/geometry';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -46,18 +47,20 @@ const paint = (context: ChunkContext, { from, to }: Run, half: number): void => 
     context.mesh.quad('roadPaint', [a, b, c, d], [0, 1, 0]);
 };
 
-/** The railing between the road and the beach: rusted, bent, and gone for a few metres in every room. */
+/** The railing between the road and the beach: rusted, bent, and gone for a few metres in every room and where lamps lead through it. */
 const addSeaRail = (context: ChunkContext, runs: readonly Run[]): void => {
-    const { mesh, random } = context;
+    const { info, mesh, random } = context;
+    const { lampsOut } = info;
     const whole = runs.filter((run) => isPaved(context, middleOfRun(run)));
     if (whole.length < 3) return;
 
-    const [gapX, gapZ] = middleOfRun(random.pick(whole));
+    const gap = middleOfRun(random.pick(whole));
     const height = 1.05;
     const foot = ([x, z]: Vec2): Vec3 => [x, context.groundHeight([x, z]), z];
     for (const run of whole) {
-        const [x, z] = middleOfRun(run);
-        if (Math.hypot(x - gapX, z - gapZ) < 2.1) continue;
+        const middle = middleOfRun(run);
+        if (distanceBetween(middle, gap) < 2.1) continue;
+        if (lampsOut && distanceToSegment(middle, lampsOut.from, lampsOut.to) < 2.1) continue;
 
         const [a, b] = [foot(run.from), foot(run.to)];
         mesh.tube('seaRust', [a[0], a[1] - 0.1, a[2]], [a[0], a[1] + height, a[2]], 0.035, 6);

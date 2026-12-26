@@ -426,6 +426,13 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - From the third on, the shore can be walked, and from edition 30 on (`encloses`) some of it shuts the walk in. The third
     is a **cove**: a short beach between two headlands with one way down, which is the way back up. The plan picks it where
     the walk meets the beach (`WorldLayout.wayDownTo`) and the save keeps it (`waysDown`).
+  - **The other way out of a cove is along the bed.** A row of lit street lamps (`lampsOut.ts`) goes from the foot of
+    the way down across the beach and on under the water, to a lock 54 to 112 m out that always lets out further on.
+    Nothing else stands on the beach there, and the way along them is kept clear: a coast road's railing breaks where
+    they go through. The dreamer chooses more of the way ahead by a cove (`choosing.byCove`), or there would be nothing
+    settled for it to lead to, and only then is it settled and saved (`WorldLayout.settleWayOut`, `waysOut`). A cove
+    where no lock fits, or none in a straight line clear of every wall (`isStraightWay`), has no lamps. It is worked out
+    as someone walks, so keep it to a few tens of milliseconds.
   - Of the bays after it, every other one is **cut off** by a spur of rock across the beach and 30 m out into the water
     (`onSpur`, `archetypes/seaSpur.ts`), the rest of the beach in sight past it. The way on is inland, or down on the bed and
     round its tip. No room of the walk leads out close beside it (`offSpur`), so nobody finds it at their door.
@@ -544,7 +551,8 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
   - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
-    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can. Little is
+    settled ahead of someone on the shore, so most lead back, but for a cove's own.
   - **Its two ends are about as deep as each other**, and it lets out indoors (`isAsDeep`, `isRoofedRound`). Whoever drains the
     sea off themselves is still deep down, and climbs out from there. `lockConfig.fits` holds what it asks: first a room within
     two storeys of the bed, under the ground, with little but roofs round it; and where there is none, one within three storeys,

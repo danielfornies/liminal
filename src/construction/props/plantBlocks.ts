@@ -250,7 +250,11 @@ export const addPlantBlock = (
                     const [a, b] = [loose.range(-x, x), loose.range(-x, x)];
                     const from: Vec3 = [a, loose.range(lintel + 0.2, height - 0.2), side * (z + 0.08)];
                     const to: Vec3 = [b, loose.range(lintel + 0.05, lintel + 1), side * (z + 0.08)];
-                    addSlackCable(mesh, from, to, { sag: loose.range(0.2, 0.6), radius: loose.range(0.012, 0.03) });
+                    addSlackCable(mesh, from, to, {
+                        sag: loose.range(0.2, 0.6),
+                        radius: loose.range(0.012, 0.03),
+                        line: 'hawser',
+                    });
                 }
             });
             for (const at of [-x * 0.7, x * 0.7]) anchors.push(mesh.toChunk([at, height - 0.3, side * (z + 0.05)]));

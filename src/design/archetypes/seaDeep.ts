@@ -17,7 +17,7 @@ import type { Archetype } from './archetype';
 import { freeSpot } from './openLand';
 import { askew } from './recipes';
 import { addSeaRock, depthAt, headingDown } from './seaGround';
-import { layLampsDown } from './seaTales';
+import { layLampsDown, layLampsOut } from './seaTales';
 import { layGreatThing } from './seaThings';
 
 /**
@@ -93,7 +93,7 @@ const seaSlope: Archetype = {
     relief: 1,
     offshore: { deep: [100, 192] },
     build: (context) => {
-        if (!layLampsDown(context)) layGreatThing(context, 0.35);
+        if (!layLampsOut(context) && !layLampsDown(context)) layGreatThing(context, 0.35);
         layDeepBed(context);
     },
 };
