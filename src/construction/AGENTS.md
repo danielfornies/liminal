@@ -406,8 +406,8 @@ levels:
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
 - `stairForms.ts`: the signature forms, each built by one kind of place only: strata, vertebrae and hovering
   slabs in the megastructure, drawers in the furniture store, bones in the catacombs, toothed racks in the works,
-  patches of scrap in the burning yards and steps whitened at both ends in the flats. They are drawn in
-  `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
+  patches of scrap in the burning yards, steps whitened at both ends in the flats and painted steps worn to
+  the wood in the empty houses. They are drawn in `stairFormsBuilt.ts` and `stairFormsOutdoors.ts` with the pieces of `stairFormKit.ts`. A form adds only to
   what is seen: every flight keeps the plain treads a player walks on, and its trimmings reach no more than
   `formReach` past its sides.
 - `spiralClimb.ts`: a spiral up to a raised opening, before a balcony along its wall or beside its end,

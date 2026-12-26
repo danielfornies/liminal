@@ -281,10 +281,10 @@ const looks: Partial<Record<ZoneId, StairLook[]>> = {
         made('skirted', 'floorboards', balusters('plasticWhite'), { side: 'plaster', trim: 'plasticWhite', raked }),
         made('skirted', 'teak', balusters('woodPanel'), { side: 'plaster', trim: 'creamPaint', raked }),
     ],
-    // A strip of worn carpet up the middle of the boards, or the paint worn through where it was.
+    // The paint worn through where the carpet was, or a strip of it still up the middle of the boards.
     houses: [
-        made('runner', 'floorboards', balusters('woodPanel'), { side: 'plaster', trim: 'chintz', raked }),
-        made('skirted', 'plankOld', balusters('creamPaint'), { side: 'plaster', trim: 'creamPaint', raked }),
+        made('uncarpeted', 'creamPaint', balusters('creamPaint'), { side: 'plaster', trim: 'plankOld', raked }),
+        made('uncarpeted', 'woodPanel', balusters('woodPanel'), { side: 'plaster', trim: 'plankOld', raked }),
         made('runner', 'plankOld', balusters('creamPaint'), { side: 'plaster', trim: 'greenRug', raked }),
     ],
     street: [
