@@ -30,9 +30,9 @@ const overWater = (
     sea: { color },
 });
 
-/** Sea sounds: the surf, the wind off the water, and `more` of the place's own. */
-const surf = (more: Soundscape['beds'] = {}): Soundscape => ({
-    beds: { surf: 1, wind: 0.5, rain: 0.7, ...more },
+/** Sounds of the shore besides the surf: the wind off the water, and `more` of the place's own. */
+const ashore = (more: Soundscape['beds'] = {}): Soundscape => ({
+    beds: { wind: 0.5, rain: 0.7, ...more },
     reverb: 0.08,
     eventsPerMinute: 0.7,
 });
@@ -66,7 +66,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             form: { edgeRadius: 0.1, crags: { height: [3, 9] } },
             footsteps: 'mud',
             atmosphere: overWater(swampZones.swamp.atmosphere, '#2c332c', 0.024),
-            soundscape: surf({ drone: 0.35 }),
+            soundscape: ashore({ drone: 0.35 }),
         },
     },
     dunes: {
@@ -77,7 +77,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
         place: {
             form: { cornerRadius: 1.2, edgeRadius: 0.11, crags: { height: [4, 13] } },
             atmosphere: overWater(outdoorZones.desert.atmosphere, '#2b5558', 0.0055),
-            soundscape: surf(),
+            soundscape: ashore(),
         },
     },
     wood: {
@@ -92,7 +92,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                 fog: { color: '#3d4a49', densityPerMeter: 0.012 },
                 sky: { zenithColor: '#26302f', stars: 0, clouds: 1 },
             }),
-            soundscape: surf({ drone: 0.2 }),
+            soundscape: ashore({ drone: 0.2 }),
         },
     },
     ice: {
@@ -104,7 +104,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             form: { edgeRadius: 0.1, crags: { height: [6, 19] } },
             footsteps: 'sand',
             atmosphere: overWater(northZones.winter.atmosphere, '#243f47', 0.0075),
-            soundscape: surf({ wind: 0.95, drone: 0.2 }),
+            soundscape: ashore({ wind: 0.95, drone: 0.2 }),
         },
     },
     city: {
@@ -117,7 +117,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             form: { edgeRadius: 0.03, facade: 'city' },
             footsteps: 'gravel',
             atmosphere: overWater(cityZones.street.atmosphere, '#35524f', 0.011),
-            soundscape: surf({ city: 0.4, rain: 0.7 }),
+            soundscape: ashore({ city: 0.4, rain: 0.7 }),
         },
     },
     seawall: {
@@ -148,7 +148,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                 sunBreaks: 0,
                 sea: { color: '#3c4a43' },
             },
-            soundscape: surf({ drone: 0.35 }),
+            soundscape: ashore({ drone: 0.35 }),
         },
     },
     resort: {
@@ -173,7 +173,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                     vignette: 0.45,
                 },
             },
-            soundscape: surf(),
+            soundscape: ashore(),
         },
     },
     pier: {
@@ -185,7 +185,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             ceilingHeight: 5,
             form: { cornerRadius: 1.4, crags: { height: [4, 11] } },
             atmosphere: overWater(fairZones.fair.atmosphere, '#2c4c4c', 0.008),
-            soundscape: surf(),
+            soundscape: ashore(),
         },
     },
     graves: {
@@ -199,7 +199,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
             atmosphere: overWater(sacredZones.cemetery.atmosphere, '#2f4a45', 0.013, {
                 fog: { color: '#6a737c', densityPerMeter: 0.013 },
             }),
-            soundscape: surf({ drone: 0.2 }),
+            soundscape: ashore({ drone: 0.2 }),
         },
     },
     black: {
@@ -214,7 +214,7 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
                 hemisphere: { skyColor: '#5a2a24', groundColor: '#180808', intensity: 0.28 },
                 exposure: 1.05,
             }),
-            soundscape: surf({ drone: 0.4 }),
+            soundscape: ashore({ drone: 0.4 }),
         },
     },
 };
@@ -236,7 +236,7 @@ export const seaZones = {
         terrain: { amplitude: 0.25 },
         edges: { open: 1 },
         footsteps: 'sand',
-        soundscape: surf(),
+        soundscape: ashore(),
         atmosphere: strandAir,
     },
 } as const satisfies Record<string, ZoneDefinition>;

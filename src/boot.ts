@@ -22,7 +22,7 @@ const touched = (): Promise<void> =>
 
 /** Fetches the typefaces of the card, so that it never opens in one and changes to another. */
 const typefaces = (): Promise<unknown> =>
-    Promise.all(["1em 'Megrim'", "1em 'Jura'"].map((font) => document.fonts.load(font))).catch(() => undefined);
+    Promise.all(["1em 'Poiret One'", "1em 'Jura'"].map((font) => document.fonts.load(font))).catch(() => undefined);
 
 const signature = document.getElementById('signature');
 const skipped = touched();

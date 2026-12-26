@@ -8,6 +8,21 @@ This applies to every dream, including the one you are in.
 
 - Where a clear place met a dull one, there was still an edge going straight up the sky, grey on one side and blue on the other. It had been missed. The grey now becomes the blue somewhere, and it is hard to say where.
 
+## 26 December 2026, somewhere to the left
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- You could stand one room away from the sea and not hear it. You now can. It is faint, and it comes from the side the sea is on, or through the wall if there is a wall. If you turn your head, it stays where it is.
+- Between one bay and the next there is nothing to hear. If you hear it there, it is something else.
+
+## 26 December 2026, a sign is lit
+
+This applies to the title card, the last card and everything you choose from them.
+
+- The title has been replaced with a neon sign in the palest colours we could find. It takes a moment to catch. One tube is not well, and we have been told to leave it.
+- What you can choose is unlit until you point at it. This saves electricity.
+- You now point with a small piece of the same tubing. It brightens over anything that can be pressed. Please return it when you wake.
+
 ## 26 December 2026, more windows
 
 This applies to every dream, including the one you are in.

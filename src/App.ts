@@ -38,6 +38,7 @@ import { stare } from './design/returning';
 import { roofChimneyConfig } from './design/roofChimneys';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
+import { isSkyway } from './design/skyLines';
 import { strangenessAt } from './design/strangeness';
 import { mayBeTaken, takenConfig } from './design/takenByDark';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
@@ -45,6 +46,7 @@ import { answerWays } from './design/wandering';
 import type { WeatherPlace } from './design/weather';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
+import { homeZones } from './design/zones/home';
 import { createLockSigns } from './materials/lockSignsMaterial';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
@@ -1378,6 +1380,10 @@ export class App {
         }
         const { near, manner } = this.ocean.tsunami;
         this.audio.farWave(this.ocean.dread, manner.sound);
+        // No sea is heard at home, nor from over the clouds.
+        const hasSurf = !(this.zone in homeZones) && !isSkyway(this.zone);
+        const [outX, outZ] = this.ocean.outward;
+        this.audio.hearSurf(hasSurf ? this.ocean.surfOff : undefined, this.player.yaw - Math.atan2(-outX, -outZ));
         if (near > 0 && this.options.wave === undefined) this.layout.save.wave = near;
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
