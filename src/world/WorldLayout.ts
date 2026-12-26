@@ -998,6 +998,10 @@ export class WorldLayout {
      * meet, and never open across a change of level indoors.
      */
     edge(key: string): EdgeShape {
+        return this.memoised(() => this.settledEdge(key));
+    }
+
+    private settledEdge(key: string): EdgeShape {
         const shape = this.save.edges[key] ?? this.proceduralEdge(key);
         if (shape.kind === 'wall') return shape;
 
