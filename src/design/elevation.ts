@@ -4,6 +4,7 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
 import { journeyEditionOf, keepsLevels, laysFactories, worldKey } from './journey';
+import { formedLand, type LandForm, landFormOf, landKey, layLandForm } from './landForm';
 import { blockAt, heldIn, type Precincts, precinctsHolding } from './precincts';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
@@ -214,22 +215,38 @@ export const valleyLine = (seed: number, x: number, z: number): number => {
     return fractal(x, z, wavelength, hash(seed, 'land', 'valley')) + bend * 0.5;
 };
 
-/** The land's relief at a world point, before the origin is levelled to 0. */
-const relief = (seed: number, x: number, z: number): number => {
-    const { tilt, hills, valleys, detail } = elevationConfig.land;
+/** The small swells of the land at a world point. */
+const ripples = (seed: number, x: number, z: number): number => {
+    const { amplitude, wavelength } = elevationConfig.land.detail;
+    return amplitude * fractal(x, z, wavelength, hash(seed, 'land', 'detail'));
+};
+
+/** The land's relief at a world point, before the origin is levelled to 0, with this `share` of its long tilt. */
+const relief = (seed: number, x: number, z: number, share = 1): number => {
+    const { tilt, hills, valleys } = elevationConfig.land;
     const valley = Math.abs(valleyLine(seed, x, z));
     return (
-        tilt.amplitude * fractal(x, z, tilt.wavelength, hash(seed, 'land', 'tilt')) +
+        share * tilt.amplitude * fractal(x, z, tilt.wavelength, hash(seed, 'land', 'tilt')) +
         hills.amplitude * fractal(x, z, hills.wavelength, hash(seed, 'land', 'hills')) -
         valleys.depth * (1 - smoothstep(0, 0.55, valley)) ** valleys.sharpness +
-        detail.amplitude * fractal(x, z, detail.wavelength, hash(seed, 'land', 'detail'))
+        ripples(seed, x, z)
     );
 };
+
+/** How much of the long tilt is left where the land comes down to one sea: the way down to it takes the rest. */
+const tiltToSea = 0.3;
+
+/** Lays the land of a world by `form` (`landForm.ts`), or as it lies by itself where that is undefined. */
+export const useLandForm = (seed: number, form: LandForm | undefined): void =>
+    layLandForm(seed, form, ([x, z]) => relief(seed, x, z, tiltToSea));
 
 const originReliefs = new Map<number, number>();
 
 /** The height of the land at a world point in metres, 0 at the middle of the origin hall. */
 export const landHeight = (seed: number, [x, z]: Vec2): number => {
+    const form = landFormOf(seed);
+    if (form) return formedLand(form, [x, z], relief(seed, x, z, tiltToSea), ripples(seed, x, z));
+
     let origin = originReliefs.get(seed);
     if (origin === undefined) {
         const middle = worldConfig.chunkSize / 2;
@@ -269,7 +286,7 @@ const wingLevels = new Map<string, number>();
 
 /** The level of a wing of built floors, whose point lies at `point` in chunk units. */
 const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: number; z: number }): number => {
-    const key = `${worldKey(seed)},${cell.x},${cell.z}`;
+    const key = `${worldKey(seed)}/${landKey(seed)},${cell.x},${cell.z}`;
     const known = wingLevels.get(key);
     if (known !== undefined) return known;
 

@@ -1,3 +1,4 @@
+import { useLandForm } from '../design/elevation';
 import type { OddityOptions } from '../design/oddities';
 import { servePool } from '../shared/WorkerPool';
 import type { BeastStone, ChunkInfo } from '../types/chunk';
@@ -45,5 +46,6 @@ servePool(async (request: DrawRequest): Promise<Drawing> => {
     if (request.kind === 'beast') return { kind: 'beast', beast: drawHuntingBeast(request.stone) };
 
     await scansLoaded;
+    useLandForm(request.info.worldSeed, request.info.landForm);
     return { kind: 'chunk', chunk: drawChunk(request.info, request.detail, request.oddities) };
 }, buffersIn);
