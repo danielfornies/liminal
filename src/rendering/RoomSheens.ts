@@ -146,6 +146,11 @@ export class RoomSheens {
         this.quad = new QuadMesh(material);
     }
 
+    /** See `RoomCapture.relink`. */
+    relink(): void {
+        this.capture.relink();
+    }
+
     /** Draws the next view of the next room to be seen, and brings in those that have been, at the time `seconds`. */
     update(scene: Scene, player: Vector3, seconds: number): void {
         this.fade(seconds);

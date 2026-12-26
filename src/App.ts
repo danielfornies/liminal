@@ -21,8 +21,9 @@ import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
+import { underWave } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
-import { type BeastCry, beasts, dragConfig, huntConfig, packSize } from './design/huntingBeasts';
+import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
 import { rememberStared } from './design/lookedAt';
 import { moodOf } from './design/moods';
@@ -230,6 +231,8 @@ export type AppOptions = {
     hour?: HourName;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
+    /** Holds the great wave this near, from 0 to 1, to look at it. */
+    wave?: number;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
     dreamer?: DreamerPresetId;
 };
@@ -615,14 +618,14 @@ export class App {
             {
                 around: (position) => this.streamer.around(position, 2),
                 couldBeSeen: (standing) => this.couldBeSeen(standing),
-                sees: (standing) => this.offCentre(standing, 0.6, huntConfig.wakes.met) !== undefined,
+                sees: (standing, within) => this.offCentre(standing, 0.6, within) !== undefined,
             },
             passing ? [] : (save.wolvesGone ??= []),
         );
         this.beastHunt = new BeastPack(
             packSize,
             (index, place) => this.createBeastHunt(this.beastFigures[index], place),
-            (kind, feet) => this.standingBeasts.inPlace(kind, feet),
+            () => this.standingBeasts.behind,
         );
         this.stalker = this.createStalker(options.unease === 'goat');
         this.reactions = passing ? {} : (save.reactions ??= {});
@@ -831,7 +834,7 @@ export class App {
      */
     private hears(kind: Beast): boolean {
         const { x, z } = this.player.position;
-        return !beasts[kind].isFromAfar || this.huntsAt([x, z], kind);
+        return !isFromAfar(kind) || this.huntsAt([x, z], kind);
     }
 
     /** The shut door right before a beast of `kind` at `at` going `towards` somewhere, for it to break down. */
@@ -1203,7 +1206,11 @@ export class App {
                 seaAt: (point, level) => this.layout.seaAt(point, level),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
-                hasWaveAt: ([x, z]) => this.layout.hasWaveBy(chunkAt(x, z, worldConfig.chunkSize)),
+                waveSpanAt: ([x, z]) =>
+                    this.options.wave === undefined
+                        ? this.layout.waveSpanBy(chunkAt(x, z, worldConfig.chunkSize))
+                        : [this.options.wave, this.options.wave],
+                waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },
             airLayer,
         );
@@ -1225,7 +1232,9 @@ export class App {
             this.camera.layers.enable(weatherLayer);
             this.camera.layers.enable(standInLayer);
         }
-        this.audio.farWave(this.ocean.tsunami.dread);
+        this.audio.farWave(this.ocean.dread);
+        const { near } = this.ocean.tsunami;
+        if (near > 0 && this.options.wave === undefined) this.layout.save.wave = near;
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
     }
@@ -1428,6 +1437,9 @@ export class App {
         this.camera.updateProjectionMatrix();
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
         this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
+        // Both make their textures anew, and the captures, which never change size, would go on reading the old.
+        this.mirrors?.relink();
+        this.sheens?.relink();
     }
 
     private toggleMusic(): void {
@@ -1551,7 +1563,7 @@ export class App {
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here));
+        const sky = this.skyByTheWave(this.weatherSpells.update(deltaSeconds, this.weatherPlaceAt(here)));
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus), this.seconds);
         this.takeShelter(deltaSeconds, focus);
@@ -1611,6 +1623,12 @@ export class App {
         if (showIndoors(chunks, position, openness)) this.indoorsShown++;
         showNearby(this.streamer.chunks, position);
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
+    }
+
+    /** The weather as the great wave leaves it on the shores it stands over: a wind off it, less light and no birds. */
+    private skyByTheWave(sky: WeatherNow): WeatherNow {
+        const { omen } = this.ocean;
+        return omen > 0 ? { ...sky, traits: underWave(sky.traits, omen), birdsong: sky.birdsong * (1 - omen) } : sky;
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */
@@ -2495,7 +2513,7 @@ export class App {
     /** Whether the goat is near enough to be all that is going on, or has them. */
     private stalkedNow(): 'near' | 'caught' | undefined {
         const { now } = this.beastHunt;
-        if (!now || !beasts[now.kind].isFromAfar) return undefined;
+        if (!now || !isFromAfar(now.kind)) return undefined;
         if (now.hunt.state === 'caught') return 'caught';
         return now.distance <= huntConfig.heard ? 'near' : undefined;
     }

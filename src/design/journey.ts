@@ -81,6 +81,11 @@ type JourneyShape = {
     fairHalls?: boolean;
     /** Whether factories stand in the burning yards, and yards open up in the works (`precincts.ts`). */
     factories?: true;
+    /**
+     * Whether those yards begin close by the bedroom and stand in every part of the works (`precincts.ts`), and a custom
+     * dream's step through the works holds the burning yards too.
+     */
+    openWorks?: true;
     /** Whether the streets, the rain, the megastructure, the churches, canyons and snow have places standing in them (`precincts.ts`). */
     mixedDistricts?: true;
     /** Whether the great buildings have courts open to the sky in the middle of them (`precincts.ts`). */
@@ -567,6 +572,33 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the twenty-fourth, the works coming out into their yards from close by the bedroom on, in custom dreams too. */
+    25: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -614,6 +646,12 @@ export const laysFairHalls = (edition: JourneyEdition): boolean => {
 export const laysFactories = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.factories === true;
+};
+
+/** Whether the works of worlds planned by `edition` have yards all through them, and a custom dream's works the burning yards too. */
+export const laysOpenWorks = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.openWorks === true;
 };
 
 /** Whether worlds planned by `edition` have buildings behind their streets, and the other places that stand in one another. */
@@ -671,7 +709,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 24;
+export const latestJourney: JourneyEdition = 25;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -910,13 +948,22 @@ export const homeFamily = (zone: ZoneId): FamilyId => {
     return typedKeys(regionConfig.families).reduce((best, id) => (share(id) > share(best) ? id : best));
 };
 
-/** A custom dream's step: that zone alone, and no pockets of anything else. */
-const stepStretch = ({ zone, archetype }: DreamStep): Stretch => ({
-    family: homeFamily(zone),
-    zones: { [zone]: 1 },
-    pockets: {},
-    ...(archetype ? { archetype } : {}),
-});
+/**
+ * A custom dream's step: its zone, with whatever else is part of the same place in worlds planned by an `edition` that
+ * has it whole, as much of each as their family holds, and no pockets of anything else.
+ */
+const stepStretch = ({ zone, archetype }: DreamStep, edition: JourneyEdition): Stretch => {
+    const family = homeFamily(zone);
+    if (archetype) return { family, zones: { [zone]: 1 }, pockets: {}, archetype };
+
+    const odds: ZoneOdds = regionConfig.families[family].zones;
+    const parts = laysOpenWorks(edition) ? typedEntries(odds).filter(([other]) => zones[other].partOf === zone) : [];
+    return {
+        family,
+        zones: parts.length ? { [zone]: odds[zone], ...Object.fromEntries(parts) } : { [zone]: 1 },
+        pockets: {},
+    };
+};
 
 /** The straight line the band winds about, out from the bedroom, of length 1. */
 export const bandHeading = (seed: number): Vec2 => {
@@ -1123,7 +1170,7 @@ const layJourney = (seed: number, edition: JourneyEdition, shape: JourneyShapeLa
         ...shape,
         stretches:
             dream.kind === 'custom'
-                ? dream.steps.map(stepStretch)
+                ? dream.steps.map((step) => stepStretch(step, edition))
                 : familiesOf(seed, edition).map((id, index) => familyStretch(id, dreamt[index - 1]?.themes)),
     };
 };

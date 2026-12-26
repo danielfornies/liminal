@@ -393,8 +393,11 @@ export const groan = (context: BaseAudioContext, output: Output, noise: NoiseBan
     }
 };
 
-/** How loud the great wave is at its tallest, how long it takes to be noticed, in seconds, and the least change heard. */
-const farWaveSound = { level: 0.34, seconds: 9, least: 0.004 } as const;
+/**
+ * How loud the great wave is at its nearest, how long it takes to be noticed, in seconds, and the least change heard. Its
+ * `crest` is heard falling the plainer the nearer it is, from a level far off to one close by.
+ */
+const farWaveSound = { level: 0.34, seconds: 9, least: 0.004, crest: [0.03, 0.14] } as const;
 
 /**
  * A wave hundreds of metres high, kilometres of it, always breaking and never here: less a sound than a weight in the
@@ -402,6 +405,7 @@ const farWaveSound = { level: 0.34, seconds: 9, least: 0.004 } as const;
  */
 export class FarWave {
     private readonly weight: GainNode;
+    private readonly crest: GainNode;
     private told = 0;
 
     constructor(
@@ -413,10 +417,10 @@ export class FarWave {
         const heave = gain(context, 0.75);
         const depth = filter(context, 'lowpass', 74, 0.9);
         loop(context, noise.brown).connect(depth).connect(heave).connect(this.weight);
-        const crest = gain(context, 0.045);
+        this.crest = gain(context, farWaveSound.crest[0]);
         stereoLoop(context, noise.brown)
             .connect(filter(context, 'bandpass', 240, 0.6))
-            .connect(crest)
+            .connect(this.crest)
             .connect(heave);
         sway(context, heave.gain, 0.047, 0.2);
         sway(context, heave.gain, 0.019, 0.12);
@@ -429,11 +433,10 @@ export class FarWave {
         if (Math.abs(dread - this.told) < farWaveSound.least && (dread > 0 || this.told === 0)) return;
 
         this.told = dread;
-        this.weight.gain.setTargetAtTime(
-            farWaveSound.level * dread ** 1.3,
-            this.context.currentTime,
-            farWaveSound.seconds / 3,
-        );
+        const { level, seconds, crest } = farWaveSound;
+        const now = this.context.currentTime;
+        this.weight.gain.setTargetAtTime(level * dread ** 1.3, now, seconds / 3);
+        this.crest.gain.setTargetAtTime(lerp(...crest, smoothstep(0.4, 1, dread)), now, seconds / 3);
     }
 }
 

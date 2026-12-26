@@ -4,7 +4,7 @@ import type { Beast } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
 import type { BeastHunt } from '../BeastHunt';
 import { BeastPack, type PackPlace } from '../BeastPack';
-import type { NearbyBeast } from '../StandingBeasts';
+import type { PassedBeast } from '../StandingBeasts';
 
 const usual = { side: 1 as const, far: 0.5, slow: 1, extra: 0 };
 const player: Vec3 = [0, 0, 0];
@@ -14,8 +14,8 @@ if (!joined) throw new Error('Wrecks hunt alone');
 /** A hunter that only stands where it is put, `distance` metres down +z from the player. */
 type Puppet = { now?: { kind: Beast; hunt: Hunt; distance: number; at: [number, number] } };
 
-/** A pack of puppets of `kind`, and what lies about them. */
-const pack = (kind: Beast, lying: NearbyBeast[]) => {
+/** A pack of puppets of `kind`, and what the player has walked past. */
+const pack = (kind: Beast, lying: PassedBeast[]) => {
     const puppets: Puppet[] = [];
     const places: PackPlace[] = [];
     const woken: string[] = [];
@@ -59,12 +59,12 @@ const pack = (kind: Beast, lying: NearbyBeast[]) => {
     };
     return { beastPack, puppets, places, woken, reaching, run };
 };
-const lyingAt = (...distances: number[]): NearbyBeast[] =>
-    distances.map((distance, index) => ({ key: `w${index}`, stone: 'rustDeep', distance }));
+const lyingAt = (...distances: number[]): PassedBeast[] =>
+    distances.map((distance, index) => ({ key: `w${index}`, beast: 'wreck', stone: 'rustDeep', distance }));
 
 describe('the beasts that hunt together', () => {
-    test('others that lie about get up one after another, and never more than there may be', () => {
-        const { beastPack, woken, run } = pack('wreck', lyingAt(2, 9, 14, 20, 26));
+    test('others they have walked past get up one after another, and never more than there may be', () => {
+        const { beastPack, woken, run } = pack('wreck', lyingAt(9, 12, 14, 18));
         run(60);
         expect(woken).toEqual([]);
         beastPack.begin(usual, 'first', player);
@@ -73,8 +73,7 @@ describe('the beasts that hunt together', () => {
         run(joined.every[1]);
         expect(woken.length).toBeGreaterThan(1);
         run(200);
-        // The one right beside them stays where it lies.
-        expect(woken).toEqual(['first', 'w1', 'w2']);
+        expect(woken).toEqual(['first', 'w0', 'w1']);
     });
 
     test('a wolf that hunts is never taken for the goat', () => {
@@ -85,11 +84,11 @@ describe('the beasts that hunt together', () => {
         expect(beastPack.nowOf('goat')).toBeUndefined();
     });
 
-    test('leave alone what lies too far off, and a wolf hunts alone', () => {
-        const far = pack('wreck', lyingAt(joined.to + 1));
-        far.beastPack.begin(usual, 'first', player);
-        far.run(100);
-        expect(far.woken).toEqual(['first']);
+    test('leave alone what is not of their kind, and a wolf hunts alone', () => {
+        const other = pack('wreck', [{ key: 'w0', beast: 'wolf', stone: 'basalt', distance: 9 }]);
+        other.beastPack.begin(usual, 'first', player);
+        other.run(100);
+        expect(other.woken).toEqual(['first']);
         const wolf = pack('wolf', lyingAt(9));
         wolf.beastPack.begin(usual, 'first', player);
         wolf.run(100);

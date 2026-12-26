@@ -218,6 +218,11 @@ with `mirror` shows the room round the nearest mirror, seen from a point out in 
   pass for each glass would draw the room a second time and could not bend;
 - the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
   three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
+- each view is drawn into a target of its own, then copied into the cube. When the window changes size, the
+  floor's mirror and the lamps' small shadows are made anew, and three.js goes on drawing a still surface with
+  the old ones until it is drawn into a new target, or one of a new size. So `App.resize` calls `relink`, which
+  gives the captures a new target. **Whatever else draws the rooms into a target that keeps its size needs the
+  same**, or every room it sees after a resize comes out as one and the same picture;
 - the capture leaves the glass out, so mirrors facing each other show the wall behind the other;
 - a room with glass overhead, as the club's mirrored room has, is seen from one point in its middle for all its
   glass, so walking under pane after pane never has the capture drawn anew.
@@ -491,23 +496,28 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   makes off as the great thing comes.
 - **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
   shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
-- **The wave that never comes** (`Tsunami.ts`) stands across the whole horizon, off the bays `hasWave` picks. It keeps as far
-  from the eye however anyone walks. **Nobody may see it rise**: it comes, and grows, only while the player looks away.
+- **The wave that never arrives** (`Tsunami.ts`) stands across the whole horizon, as near as the walk has brought it
+  (`design/greatWave.ts`). It keeps as far from the eye however anyone walks. **Nobody may see it come**: it comes nearer
+  only while the player looks away or the sea is out of sight, and by less than they could swear to while they watch.
   It lies square to `WorldLayout.outToSea`, one way for a whole walk. **Never turn it by `u_seaOutward`**: that follows each
   bend of the beach underfoot, and swings whatever stands on the horizon by 50° in ten metres of walking.
-- **It is always coming and never nearer.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
+- **It is always coming.** Its water climbs the face without a pause, faster the steeper it stands (`rush` in
   `materials/tsunamiMaterial.ts`), and swells swallowed at its foot climb with it and lift the crest as they arrive. The crest
   gives back what each lifts while the next is on its way up. Never send anything down the face: it stops the climb.
-- **It must look far off.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind haze, the
-  thickest along its foot. Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
+- **It must look as big as it is.** Keep what is drawn on it under a few hundred metres across, low in contrast and behind
+  haze, the thickest along its foot. The haze thins as it comes, and small ripples and threads show from `fineFrom` metres.
+  Close by, bend each pattern by its own share of noise: straight threads show as a comb, and the lace of foam as a leopard's coat.
+  Broad ropes and white shapes bring it near and make a drawing of it. It is the sea's own water stood
   on end: the same ripples, and the same sky mirrored in it (`skyIn`). A ship (`FarShip.ts`)
   lies on the sea before it, its bow to it, for the wave to be measured by. It floats in the water and never on the wave: the
   sea cuts its hull off and mirrors it, and the haze has it as it has the sea there (`seaVeil`). It lies past the far plane,
   so its material sets how deep it lies itself (`farOff` in `materials/shipMaterial.ts`).
+- **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
+  stands on the beach.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
-- **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks a few metres over about a minute and bares the
+- **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks by up to about 5 m, slowly, and bares the
   bed. The chart holds the sea at rest, so anything that asks how deep it is, or how far out, takes `u_seaTide` off.
 - **The water in a lock is its own** (`LockWater.ts`, `materials/lockWaterMaterial.ts`). Its door shut, the sea outside is put away
   (`Ocean.lock`): `u_sea.x` is then the level in the chamber, `u_seaOutward.w` shuts out the day, and nothing past its ends is

@@ -2,6 +2,37 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, where one thing ends
+
+This applies to every dream, including the one you are in.
+
+- The ground used to change along a line. Sand now thins out into the leaves, snow comes a little way into the street, and the tar has worn through to the bricks. Nobody can say any longer where one place stops and the next begins. This was requested.
+- Lamps at the bottom of the sea have been given round lights. The tall shapes that stood over the lit door have gone. The door has not.
+- The ship has come down off the wave and is on the water, where ships are kept. Its lights are on. It is facing the wrong way.
+
+## 26 December 2026, the wave
+
+This applies to every dream, including the one you are in.
+
+- The great wave used to stand off a shore or two, and stay there. It has been given somewhere to be. At the first shore you come to there is only the sea, a little further out than it should be.
+- At each shore after that it is nearer. It has never been seen to move. You are welcome to watch it.
+- It does not go back. If you return to an earlier beach, it will be there too.
+- On the last beach the birds have stopped. There are plenty of free deckchairs.
+
+## 26 December 2026, the size of the window
+
+This applies to every dream, including the one you are in.
+
+- If you changed the size of your window, or the quality of the picture, every polished floor and wet street you came to afterwards reflected the same room. It was not a room you had been in. Each now reflects its own again.
+
+## 26 December 2026, fresh air at the works
+
+The first of these applies to dreams you begin from now on, the others to every dream, including the one you are in.
+
+- If you asked to dream of the works, you were kept indoors. This was an oversight. The yards now begin a few rooms from your bed, and some of them go on for a while. Please do not breathe in.
+- The machines that lie about in the works have been asked to be patient. One gets up only once you have walked right by it, on its own floor, and are well on your way.
+- The same goes for its friends. If you have not met them, they will not follow you.
+
 ## 26 December 2026, fewer questions
 
 This applies to every dream, including the one you are in.

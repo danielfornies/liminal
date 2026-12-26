@@ -7,15 +7,15 @@ import { shipGeometry } from './shipGeometry';
 /**
  * A small ship on the sea before the great wave, its bow to it, there for the wave to be measured by.
  *
- * - It lies `out` metres off whoever first sees the wave and `aside` along the shore, and stays there: only for someone who
- *   comes `nearest` does it stand on out to sea.
+ * - It lies `out` metres off whoever first looks out from a shore and `aside` along the shore, and stays there: only for someone who
+ *   comes `nearest` does it stand on out to sea. The foot of the wave at its nearest is just beyond it.
  * - `heading` is how far its bow is turned from straight out, in radians, so it shows its side.
  * - It `heaves` up and down in metres, and pitches and rolls in radians, slowly, as a heavy thing does.
  */
 export const shipConfig = {
-    out: 330,
-    aside: 105,
-    nearest: 240,
+    out: 290,
+    aside: 92,
+    nearest: 220,
     heading: 0.95,
     heaves: 0.55,
     pitches: 0.03,

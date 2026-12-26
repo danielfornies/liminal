@@ -63,6 +63,11 @@ export class MirrorProbe {
         return this.capture.pass;
     }
 
+    /** See `RoomCapture.relink`. */
+    relink(): void {
+        this.capture.relink();
+    }
+
     /**
      * Draws the next view of the room round the mirror nearest the eye among the loaded `chunks`, if one is in
      * reach. `ceilingOf` is how high a chunk's rooms rise over its floor.

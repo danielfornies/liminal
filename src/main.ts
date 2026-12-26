@@ -59,6 +59,10 @@ const curated = parameters.get('world') === 'curated';
 const overgrowthParameter = parameters.has('overgrowth')
     ? Math.min(1, Math.max(0, Number(parameters.get('overgrowth')) || 0))
     : undefined;
+/** How near the great wave stands, from 0 to 1, to look at it. */
+const waveParameter = parameters.has('wave')
+    ? Math.min(1, Math.max(0, Number(parameters.get('wave')) || 0))
+    : undefined;
 const lastWorld = seedParameter || curated ? undefined : lastPlayedWorld();
 /**
  * The dream the URL names, the curated world before a custom dream before a preset, or else the last
@@ -102,6 +106,7 @@ export const openGame = (): void => {
             unease:
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
+            wave: waveParameter,
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
         },

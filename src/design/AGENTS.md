@@ -23,6 +23,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
+| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, and what the shore feels of it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -191,7 +192,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 - **Factories in the yards.** From the twelfth edition, the burning yards and the works are cut up the same way. Most
   precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
   through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
-  at one level (`proceduralElevation`).
+  at one level (`proceduralElevation`). From the twenty-fifth edition every precinct of the works holds a yard of four rooms,
+  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`). Blocks in every
+  other place keep as far from the bedroom as pockets do (`pocketsFrom` in `world/zoneMap.ts`).
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
   `elevation.ts`), so most ways between them are level.
@@ -229,7 +232,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - Where a set changes what an older one gives, it stands before it in the table under a later `laidBy`, and shares its streams.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
-  - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
+  - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets. From the twenty-fifth
+    edition it holds whatever is part of the same place too (`partOf`, `stepStretch`), so a step through the works comes
+    out into whole districts of open yards.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
     must climb to a higher neighbour and that archetype cannot (`askedArchetype` in `world/zoneMap.ts`).
   - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
@@ -401,9 +406,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
 - **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
   saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
-- **A great wave** stands off a bay or two of every walk, right across the horizon, always breaking and never here
-  (`hasWave` in `coastBays.ts`, `rendering/sea/Tsunami.ts`). It is a little taller each time the player turns back.
-  Before it shows, the tide draws far out and leaves the bed bare to walk on (`rendering/sea/Tide.ts`).
+- **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and never
+  arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
+  horizon, then it is a wave, and at the last it hangs over the beach.
+  - The bays of a walk share its coming out evenly (`waveSpan`). On the way to a bay it comes to the least of that bay's
+    share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
+    has all of it there.
+  - **It never draws back**, not even at a bay passed long ago. The save keeps how near it has come (`wave`).
+  - **It is never seen to jump.** Fog hides it, and it may be nearer as the fog lifts.
+  - The tide draws out before it, the further the nearer it is, and bares the bed to walk on (`rendering/sea/Tide.ts`).
+  - Once it is near, the shore tells (`omen`): the birds stop, the wind gets up and the light falls. It is heard some eight
+    rooms inland.
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
@@ -1156,8 +1169,8 @@ wrecks hunt together. What sets one apart from another is in `beasts`.
 
 **The wolf** wakes behind the back of a player who has walked past it (`huntConfig`):
 
-- **It sleeps** until they have seen it from near and left it out of view (`wakes`), so no stare harms or wakes one that
-  stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
+- **It sleeps** until they have seen it from near and left it out of view (`wakes` in `beasts`), so no stare harms or wakes
+  one that stands in its place. The first they pass in a world always wakes, and some of those after it. Any mood will do.
 - **Its place stands empty** while it hunts (`world/StandingBeasts.ts`). Those that may wake are the wolves `addCutWolf`
   stands in the forest and the winter, a kill's among them, never one stopped in a leap
   (`ChunkContext.standBeast`).
@@ -1194,8 +1207,10 @@ a room far off some time after the player comes into hell, and always knows wher
   it has caught them it rests a while, and sets out again from far off.
 
 **A wreck** lies on its face where it broke down (`layWreck` in `archetypes/industryKit.ts`). Those with their legs gone never
-move. One that is whole wakes as a wolf does, behind someone who has seen it and walked on:
+move. One that is whole wakes as a wolf does, behind someone who has walked right by it (`wakes`):
 
+- **They must have passed it**, seen, within a few metres and on its own floor. One down on the hall floor sleeps on
+  under someone on a deck above. It waits until they are well on their way and cannot see it.
 - **It gets up**, onto its knees and then its feet, in `rises` seconds, its eye and its furnace lighting.
 - **It draws on the lamps round it** each time it cries out, so they sag and stutter as it gets up (`powerDrawn` in `App.ts`).
 - **It lurches after them**, stamping with one foot and scraping the other after it. No stare stops it. It is slower than
@@ -1206,8 +1221,8 @@ move. One that is whole wakes as a wolf does, behind someone who has seen it and
 - **It is no good on stairs**, up or down (`stumbles`). It goes there at less than half its pace, its motor never throws it
   forward, and thrown at the foot of one it trips over it. Every few seconds it misses its footing and goes down on its
   knees, so stairs are the way to get rid of it.
-- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, in full view or not. They
-  keep off one another's heels.
+- **Others get up too** (`joined`, `world/BeastPack.ts`), one every so often and three at most, each only once they have
+  walked past it as they did the first. They keep off one another's heels.
 - **It breaks down again** after `lasts` seconds on its feet, once another of them has the player, or where they leave the
   works. Left behind, it is back where it lay. One that caught them is gone for good, as a wolf is.
 
