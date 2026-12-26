@@ -1,4 +1,4 @@
-import { LinearFilter, RedFormat, RenderTarget, UnsignedByteType, type Vector4 } from 'three';
+import { LinearFilter, RedFormat, RenderTarget, UnsignedByteType, Vector4 } from 'three';
 import { Fn, float, If, ivec2, screenCoordinate, vec2, vec4 } from 'three/tsl';
 import { MeshBasicNodeMaterial, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { wallsBetween } from '../materials/nodes/walls';
@@ -11,10 +11,10 @@ export const pointReachTile = 256;
 export const pointReachAcross = 4;
 
 /**
- * Hands the lamps to every surface (`u_lamps`), and how much of each the walls around it let through, drawn once a
- * frame into a tile per lamp centred on it and as wide as it reaches, so surfaces read it at a texel instead of
- * marching through the map of walls for every lamp at every pixel (see `pointReach` in the spots). Lamps never move,
- * and the map of walls only changes as the chunks around are baked, so a texel is as good as a pixel.
+ * Hands the lamps to every surface (`u_lamps`), and how much of each the walls around it let through, drawn into a
+ * tile per lamp centred on it and as wide as it reaches, so surfaces read it at a texel instead of marching through the
+ * map of walls for every lamp at every pixel (see `pointReach` in the spots). The tiles are drawn again only once a
+ * lamp that burns has another place or reach than its tile was drawn for, or the map of walls has changed.
  */
 export class PointReach {
     private readonly target = new RenderTarget(
@@ -32,6 +32,9 @@ export class PointReach {
     private readonly material = new MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
     private readonly quad: QuadMesh;
     private readonly packed: Vector4[];
+    /** Each lamp as its tile was last drawn, and the map of walls then, by how often it had changed. */
+    private readonly drawn = Array.from({ length: lampCount }, () => new Vector4());
+    private drawnWalls?: number;
 
     constructor(
         private readonly renderer: WebGPURenderer,
@@ -58,16 +61,21 @@ export class PointReach {
         shared.u_pointReach.value = this.target.texture;
     }
 
-    update(): void {
-        let lit = false;
+    /** Hands over the lamps as they are now, `walls` being how often the map of walls has changed so far. */
+    update(walls: number): void {
+        let isStale = false;
         this.lamps.forEach(({ position, color, intensity, distance }, index) => {
             const burns = intensity > 0 && distance > 0;
-            this.packed[index * 2].set(position.x, position.y, position.z, burns ? distance : 0);
+            const lamp = this.packed[index * 2].set(position.x, position.y, position.z, burns ? distance : 0);
             this.packed[index * 2 + 1].set(color.r * intensity, color.g * intensity, color.b * intensity, 0);
-            lit ||= burns;
+            // How high it hangs makes no difference to its tile, and nobody reads the tile of one that is out.
+            const { x, z, w } = this.drawn[index];
+            isStale ||= burns && (walls !== this.drawnWalls || lamp.x !== x || lamp.z !== z || lamp.w !== w);
         });
-        if (!lit) return;
+        if (!isStale) return;
 
+        for (const [index, lamp] of this.drawn.entries()) lamp.copy(this.packed[index * 2]);
+        this.drawnWalls = walls;
         const previous = this.renderer.getRenderTarget();
         this.renderer.setRenderTarget(this.target);
         this.quad.render(this.renderer);

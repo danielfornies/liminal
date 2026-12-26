@@ -19,7 +19,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `spotGround.ts` | Where on the ground each spot's light may fall, so a surface goes only through those that may reach it |
-| `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn once a frame into a tile around the lamp |
+| `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn into a tile around the lamp whenever a lamp or the walls change |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
 | `MirrorProbe.ts` | The room the looking-glasses show |
@@ -390,9 +390,10 @@ ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stan
 columns, stop the light, in the light field's bake as well (`castsLightShadow`). Furniture lets it past, so a
 bed or a desk never casts a room-sized shadow.
 
-Point lights read that map once a texel, not once a pixel. Each frame `PointReach.ts` marches it outward from
-each lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every
-surface looks its light up there. It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
+Point lights read that map once a texel, not once a pixel. `PointReach.ts` marches it outward from each
+lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every surface looks its
+light up there. It does so again only when a lamp moves or reaches further, or a chunk's walls enter the map, so anything
+new that changes either has to say so (`LightField.wallChanges`). It also packs the lamps into `u_lamps`, `lampCount` at most, which surfaces
 shade in one loop. The sun is the scene's only three.js light, and **another added to the scene would be shaded as
 a second sun**.
 

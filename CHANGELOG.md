@@ -2,6 +2,20 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the corner of your eye
+
+This applies to every dream, including the one you are in.
+
+- Floors and walls just outside your view were being drawn anyway, in case you looked. They now wait until you do, and rooms run a little faster.
+- How far each lamp reaches round the walls was worked out sixty times a second. The walls had not moved. It is now worked out once.
+
+## 26 December 2026, down to the water
+
+This applies to every dream, including the one you are in.
+
+- There was a very tall blank wall between the works and the sea. Nobody remembers asking for it. The works now go down to the beach themselves, with their furnaces lit.
+- From the yards, some of what stood in the distance was the colour of nothing in particular. It has been looked at more closely, and it was chimneys.
+
 ## 26 December 2026, hedges
 
 This applies to every dream, including the one you are in.
