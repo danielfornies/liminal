@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, under the roots
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness meet the snow, each root had a bare, dark patch behind it, cut off straight along the top. The snow had been treating a root as a roof. It has been corrected, and now lies there as it does everywhere else.
+
 ## 26 December 2026, one sky
 
 This applies to every dream, including the one you are in.
