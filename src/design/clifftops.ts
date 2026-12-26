@@ -25,5 +25,11 @@ export const clifftops = {
     mudflat: { top: 'forestFloor', rock: 'cragDark', guard: 'ropes' },
 } as const satisfies Record<ShoreStyle, Clifftop>;
 
+/** What a spur of rock across a shore is of: its cliffs' own rock, or the sea's where they are a wall somebody built. */
+export const spurRock = (style: ShoreStyle): MaterialKey => {
+    const { rock }: Clifftop = clifftops[style];
+    return rock === 'seaConcrete' ? 'seaRock' : rock;
+};
+
 /** Whether the ground itself is banked up on a shore where the sea is only glimpsed, and no wall is built. */
 export const isBanked = (style: ShoreStyle): boolean => !('wall' in clifftops[style]);

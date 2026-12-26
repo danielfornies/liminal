@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the long way round
+
+This applies to dreams begun from now on.
+
+- The first beach you can walk on is a small one. There is one way down to it, and it is also the way up. We are told this is called a cove.
+- Further on, some beaches have a great heap of rock across them, and the rest of the beach is on the other side, looking very nice. You may go back inside and around. You may also go in up to your neck, and then somewhat further.
+- Other beaches have nothing across them at all, and are longer than they used to be. The last one is always open. It would not do to miss what is there.
+
 ## 26 December 2026, a strip of sea
 
 This applies to dreams begun from now on. A dream you are already in keeps the coast it has.
