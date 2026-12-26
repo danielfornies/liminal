@@ -5,6 +5,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { type ArchetypeId, archetypes } from '../archetypes';
 import { plazaAt } from '../blockPlan';
+import { lotAt } from '../cityGrid';
 import { parseSteps } from '../dreamSteps';
 import { frontOn } from '../fronts';
 import { latestJourney } from '../journey';
@@ -94,6 +95,26 @@ describe('places that stand within another', () => {
                 for (const next of beside) expect(blockAt(seed, next, precincts.city) ?? building).toEqual(building);
             }
             expect(buildings.size).toBeGreaterThan(100);
+        }
+    });
+
+    test('leave a lot of one kind where nothing is built behind the street', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, { ...emptySave(), steps: parseSteps('street,street').steps });
+            const lots = new Map<string, Set<ArchetypeId>>();
+            for (const chunk of around) {
+                const lot = lotAt(seed, chunk);
+                if (!lot || layout.zoneOf(chunk) !== 'street') continue;
+
+                expect(blockAt(seed, chunk, precincts.city)).toBeUndefined();
+                const { archetype } = layout.chunk(chunk);
+                if (archetypes[archetype].streetPlace !== 'lot') continue;
+
+                const key = `${lot.x},${lot.z}`;
+                lots.set(key, (lots.get(key) ?? new Set()).add(archetype));
+            }
+            expect(lots.size).toBeGreaterThan(3);
+            for (const kinds of lots.values()) expect(kinds.size).toBe(1);
         }
     });
 

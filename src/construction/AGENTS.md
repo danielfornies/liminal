@@ -338,6 +338,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
+  slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.

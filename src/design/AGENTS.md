@@ -865,7 +865,10 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never
+  climbs to the one behind its block, however the two lie (`backOntoBlock`).
+- From the eighteenth edition the blocks with no building (`lotAt`) are empty lots. A lot is one thing from end to end,
+  open to the cross street at each end and beside each street either the side of the next house or the pavement (`lotOdds`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge

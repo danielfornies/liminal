@@ -161,6 +161,7 @@ export const facadeStyles = [
     'suburb',
     'farm',
     'garden',
+    'gable',
     'lodge',
     'cabin',
     'temple',

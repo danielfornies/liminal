@@ -167,6 +167,7 @@ import { stepLaneArchetypes } from './stepLane';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
+import { streetLotArchetypes } from './streetLots';
 import { surrealArchetypes } from './surreal';
 import { swampArchetypes } from './swamp';
 import { sweepArchetypes } from './sweeps';
@@ -413,6 +414,7 @@ export const archetypes = dressed({
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
     ...courtArchetypes,
+    ...streetLotArchetypes,
     ...megablockSquares,
 } satisfies Record<string, Archetype>);
 

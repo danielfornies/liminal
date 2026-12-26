@@ -43,7 +43,7 @@ before others changes the stairs of all of them, in places already visited too.
 | `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `seafront` | Its front stands on the sea. The layout lays it only where its zone meets a beach, and a custom dream cannot ask for it. Its `weight` is 0. |
-| `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
+| `streetPlace` | Where on a street grid it belongs: `way`, `crossing`, `square` or `lot` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 | `blockPlace` | Where among the neon rain's blocks it belongs: `plaza`, `lanes` or `stacked` (`design/blockPlan.ts`). It comes up nowhere else there, and a plaza takes only its own rooms. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
@@ -280,6 +280,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - on a crossing: crossroads and a roundabout, their pavement corners rounded to a 3 to 4 m kerb radius;
   - in a square: a square ruled into flags round a statue, a fountain, a column or a kiosk, with trees, benches and
     a café's tables under parasols; a market whose stalls are all one stall; and a pocket park.
+  - in an empty lot behind the street (`streetLots.ts`), one thing to a lot (`lotOf`), under one lamp to a room: a car park with
+    one car in it, its hazard lights going; a ball court in a cage; and the gap where a house was pulled down, its rooms
+    still on the side of the next one and the fire lit in the bottom one, a chair before it.
   - Nothing is left lying about. A stretch has **one thing along its kerbs** (`streetThingOf`), the same in every
     street of it: trees, benches, hollow telephone boxes, bicycles, scooters, hydrants, or only its lamps. A pavement
     reserves its whole floor, so `kerbRow` and `cornerThings` go down before it is laid.

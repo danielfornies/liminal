@@ -55,9 +55,9 @@ export type Archetype = {
     winds?: true;
     /**
      * Where on a street grid it belongs (see `design/streetGrid.ts`): a stretch of street between crossings,
-     * a crossing, or a square. A room of a gridded zone without one comes up only where the grid frays.
+     * a crossing, a square, or a lot where nothing is built. A room of a gridded zone without one comes up only where the grid frays.
      */
-    streetPlace?: 'way' | 'crossing' | 'square';
+    streetPlace?: 'way' | 'crossing' | 'square' | 'lot';
     /** Where among the blocks of the neon rain it belongs (see `design/blockPlan.ts`); it comes up nowhere else there. */
     blockPlace?: BlockPlace;
     /** For a court open to the sky, the buildings it is found in the middle of (see `design/courts.ts`). */

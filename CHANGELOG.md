@@ -10,6 +10,8 @@ This applies to dreams you have not started yet.
 - The bath house out there has a roof now. It used to be a door in a rock.
 - Somebody has built a temple in the desert, and then left the door the normal size.
 - The baths have a bath outside. It is hot, it is as wide as the building allows, and there is a rock in it. The rock is not hot.
+- Where nobody has built behind a night street, there is now a gap. One is a car park with one car in it, which has its hazard lights on. It has not said why.
+- One house has been pulled down and its fire is still lit. You can see all the wallpaper. There is a chair.
 
 ## 26 December 2026, in the middle of the building
 

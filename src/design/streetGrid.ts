@@ -1,16 +1,17 @@
 import { smoothstep } from '../shared/math';
 import { typedEntries } from '../shared/objects';
-import { hashUnit } from '../shared/random';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { type ArchetypeId, archetypes } from './archetypes';
 import type { Archetype } from './archetypes/archetype';
-import { cityGridOf, gridPosition, onCrossing, squareOf } from './cityGrid';
+import { cityGridOf, gridPosition, lotAt, onCrossing, squareOf } from './cityGrid';
+import { journeyEditionOf, laysOutposts } from './journey';
 import { chunkStrangeness } from './strangeness';
 import type { EdgeOdds } from './worldConfig';
 
 /**
  * Where a chunk of a gridded zone lies on its street grid: on a stretch of street between two crossings,
- * on a crossing, or in a square.
+ * on a crossing, in a square, or in a lot nobody has built on.
  */
 export type StreetPlace = NonNullable<Archetype['streetPlace']>;
 
@@ -23,6 +24,8 @@ export const streetGridConfig = {
     zones: ['street'] as readonly ZoneId[],
     /** Between two streets side by side: the backs of their blocks, now and then a passage through. */
     blockOdds: { wall: 0.86, door: 0.14 } satisfies EdgeOdds,
+    /** Between a street and an empty lot beside it: the side of the next house, or the lot lying open to the pavement. */
+    lotOdds: { wall: 0.6, open: 0.4 } satisfies EdgeOdds,
     /** Strangeness at which the grid begins to give way, and by which it has gone. */
     fraying: [0.4, 0.8],
     /** Where the grid has gone, how likely the rooms built for it still are, beside the rest of the zone's. */
@@ -37,22 +40,27 @@ const frayingAt = (seed: number, chunk: ChunkCoordinates): number =>
 
 export const isGridded = (zone: ZoneId): boolean => streetGridConfig.zones.includes(zone);
 
+/** Whether a chunk lies in an empty lot, in worlds that have them. */
+const isLot = (seed: number, chunk: ChunkCoordinates): boolean =>
+    laysOutposts(journeyEditionOf(seed)) && !!lotAt(seed, chunk);
+
 export const streetPlaceAt = (seed: number, chunk: ChunkCoordinates): StreetPlace => {
     const grid = cityGridOf(seed);
     if (onCrossing(grid, chunk)) return 'crossing';
-    return squareOf(seed, grid, chunk) ? 'square' : 'way';
+    if (squareOf(seed, grid, chunk)) return 'square';
+    return isLot(seed, chunk) ? 'lot' : 'way';
 };
 
 /**
  * What the grid makes of the edge between two neighbouring chunks of `zone`: the street running on (along
- * it, or across a crossing or a square), or the backs of two blocks between streets side by side.
+ * it, or across a crossing or a square), the backs of two blocks between streets side by side, or the side of a lot.
  * Undefined off the grid, and where the grid has frayed away at this edge.
  */
 const gridEdge = (
     seed: number,
     zone: ZoneId,
     [first, second]: [ChunkCoordinates, ChunkCoordinates],
-): 'street' | 'block' | undefined => {
+): 'street' | 'block' | 'lot' | undefined => {
     if (!isGridded(zone)) return undefined;
     // Either way round, the same edge rolls the same.
     const [a, b] = first.x + first.z <= second.x + second.z ? [first, second] : [second, first];
@@ -62,7 +70,8 @@ const gridEdge = (
     const grid = cityGridOf(seed);
     if (gridPosition(grid, a).along !== gridPosition(grid, b).along || onCrossing(grid, a)) return 'street';
     const square = squareOf(seed, grid, a);
-    return square && square === squareOf(seed, grid, b) ? 'street' : 'block';
+    if (square && square === squareOf(seed, grid, b)) return 'street';
+    return isLot(seed, a) !== isLot(seed, b) ? 'lot' : 'block';
 };
 
 /** The odds of an edge between two chunks of `zone` as its street grid lays it, or undefined where it does not. */
@@ -72,7 +81,9 @@ export const streetEdgeOdds = (
     chunks: [ChunkCoordinates, ChunkCoordinates],
 ): EdgeOdds | undefined => {
     const kind = gridEdge(seed, zone, chunks);
-    return kind && (kind === 'street' ? { open: 1 } : streetGridConfig.blockOdds);
+    if (!kind) return undefined;
+    if (kind === 'street') return { open: 1 };
+    return kind === 'lot' ? streetGridConfig.lotOdds : streetGridConfig.blockOdds;
 };
 
 /**
@@ -83,7 +94,20 @@ export const backOntoBlock = (
     seed: number,
     [zoneA, zoneB]: [ZoneId, ZoneId],
     chunks: [ChunkCoordinates, ChunkCoordinates],
-): boolean => zoneA === zoneB && gridEdge(seed, zoneA, chunks) === 'block';
+): boolean => zoneA === zoneB && ['block', 'lot'].includes(gridEdge(seed, zoneA, chunks) ?? '');
+
+/** One kind of lot to all the rooms of it. */
+const lotOdds = (
+    seed: number,
+    chunk: ChunkCoordinates,
+    odds: Partial<Record<ArchetypeId, number>>,
+): Partial<Record<ArchetypeId, number>> => {
+    const lots = Object.fromEntries(typedEntries(odds).filter(([id]) => archetypes[id].streetPlace === 'lot'));
+    const first = lotAt(seed, chunk);
+    if (!first || !typedEntries(lots).length) return odds;
+
+    return { [new SeededRandom(hash(seed, 'lot kind', first.x, first.z)).weighted(lots)]: 1 };
+};
 
 /**
  * `odds` for a new chunk of a gridded `zone`, leaning to the rooms built for its place on the grid. As the
@@ -99,6 +123,8 @@ export const streetOdds = (
     const { plausibleShare, frayedFavour } = streetGridConfig;
     const fraying = frayingAt(seed, chunk);
     const place = streetPlaceAt(seed, chunk);
+    if (place === 'lot') return lotOdds(seed, chunk, odds);
+
     const shaped = Object.fromEntries(
         typedEntries(odds).map(([id, weight = 0]) => {
             const own = archetypes[id].streetPlace;
