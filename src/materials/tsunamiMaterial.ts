@@ -1,4 +1,4 @@
-import { DoubleSide, Vector2 } from 'three';
+import { DoubleSide, Vector2, Vector4 } from 'three';
 import {
     abs,
     attribute,
@@ -66,6 +66,8 @@ const shipRides = 0.52;
 
 /** What the wave's shader is told of it. */
 export const createTsunamiState = () => ({
+    /** Its own seconds, which stand still as its water does. */
+    time: uniform(0),
     height: uniform(0),
     /** How it stands: see `WaveStance` in `design/greatWave.ts`. `veiled` is its crest and its foot. */
     away: uniform(5000),
@@ -91,6 +93,8 @@ export const createTsunamiState = () => ({
     walked: uniform(0),
     /** Where along it the ship is. */
     ship: uniform(0),
+    /** What swims in it: where along it and how far up, the way it swims, 1 or -1, and how plainly it shows. */
+    swimmer: uniform(new Vector4(0, 0, 1, 0)),
 });
 export type TsunamiState = ReturnType<typeof createTsunamiState>;
 
@@ -167,6 +171,41 @@ const shipAt = (at: Node<'vec2'>): Node<'vec2'> => {
     return vec2(body, lamps);
 };
 
+/**
+ * Something over half a kilometre long, side on, at a point `at` metres from its middle with its head along +x: how much of it
+ * there is. It drives itself with a slow wave down its back, and holds one long fin under it.
+ */
+const swimmerAt = (at: Node<'vec2'>, time: Node<'float'>): Node<'float'> => {
+    const long = at.div(280).toVar();
+    const behind = clamp(long.x.oneMinus().mul(0.5), 0, 1).toVar();
+    const beat = time.mul(0.36).toVar();
+    const spine = sin(long.x.mul(3.6).add(beat)).mul(behind.pow(1.3)).mul(0.1);
+    // Blunt before and drawn out behind, spreading a little into the flukes.
+    const thick = pow(clamp(long.x.oneMinus(), 0, 1), 0.5)
+        .mul(pow(clamp(long.x.add(1), 0, 1), 0.85))
+        .mul(0.085)
+        .add(
+            smoothstep(-0.8, -0.95, long.x)
+                .mul(smoothstep(-1.08, -0.97, long.x))
+                .mul(0.035),
+        )
+        .toVar();
+    const body = smoothstep(0.014, -0.016, abs(long.y.sub(spine)).sub(thick)).mul(smoothstep(0, 0.012, thick));
+    const swept = long.sub(vec2(0.5, -0.05)).toVar();
+    const angle = sin(beat.mul(0.6)).mul(0.22).add(0.75).toVar();
+    const down = swept.x
+        .mul(cos(angle))
+        .add(swept.y.mul(sin(angle)))
+        .negate()
+        .toVar();
+    const across = swept.x.mul(sin(angle)).sub(swept.y.mul(cos(angle)));
+    const wide = smoothstep(0.34, 0, down).mul(0.03).toVar();
+    const fin = smoothstep(0.012, -0.012, abs(across).sub(wide))
+        .mul(smoothstep(0, 0.008, wide))
+        .mul(smoothstep(-0.02, 0.05, down));
+    return max(body, fin.mul(0.8));
+};
+
 type Shaded = {
     shared: SharedUniforms;
     state: TsunamiState;
@@ -187,14 +226,14 @@ type Shaded = {
  * through under the crest. All of it climbs, and is drawn out longer the faster it goes.
  */
 const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Shaded) => {
-    const { u_time, u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
-    const { way, height, away, ship, look: manner } = state;
+    const { u_seaPattern, u_seaLight, u_sunDirection, u_hourSun } = shared;
+    const { time, way, height, away, ship, swimmer, look: manner } = state;
     const { crestAt, lipAt } = waveShape;
     const { rush, fineFrom } = waveLook;
     const face = clamp(up.div(crestAt), 0, 1).toVar();
-    const fallen = fallenAlong(along, u_time).toVar();
+    const fallen = fallenAlong(along, time).toVar();
     const flow = along.add(sin(along.mul(0.0019)).mul(70).mul(face.mul(face))).toVar();
-    const climbed = travelled.sub(u_time).mul(manner.pace.mul(rush)).toVar();
+    const climbed = travelled.sub(time).mul(manner.pace.mul(rush)).toVar();
     const read = (across: number, high: number, pace = 1) =>
         u_seaPattern.sample(vec2(flow.div(across), climbed.mul(pace).div(high))).toVar();
     const broad = read(1310, 590, 0.93);
@@ -203,7 +242,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     const grain = read(53, 37, 1.1);
     const fine = read(17, 13, 1.16);
     const near = smoothstep(fineFrom, 1000, away).toVar();
-    const swell = swellAt(along.add(broad.y.sub(0.5).mul(160)), travelled, u_time).toVar();
+    const swell = swellAt(along.add(broad.y.sub(0.5).mul(160)), travelled, time).toVar();
     const swellSlope = cos(swell.mul(Math.PI * 2)).mul(0.42);
     const slope = broad.zw
         .sub(0.5)
@@ -242,6 +281,18 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
         .mul(manner.shade)
         .toVar();
     const water = mix(body, sky, mirrored).toVar();
+    // What swims in it is behind the water: its foam lies over it, and its ripples bend it.
+    const from = vec2(along.sub(swimmer.x).mul(swimmer.z), up.sub(swimmer.y.mul(crestAt)).mul(height).mul(0.62)).add(
+        slope.mul(5),
+    );
+    const swimming = swimmerAt(from, time).mul(swimmer.w).toVar();
+    // Dark against the light in the water, or, where the water is black, pale in it.
+    const skin = mix(
+        body.mul(2.6).add(haze.rgb.mul(0.065)),
+        body.mul(manner.clear.min(1).mul(0.2)),
+        smoothstep(0.3, 0.65, manner.shade),
+    );
+    water.assign(mix(water, skin, swimming.mul(0.86)));
 
     // Foam lies in thin veins that the climb draws out, thicker where a swell is on its way up, in some stretches only.
     const patches = smoothstep(0.42, 0.75, broad.y.mul(0.6).add(waves.y.mul(0.4))).toVar();
@@ -274,7 +325,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
     const reach = fallen.mul(0.11).mul(broad.y).add(0.016).toVar();
     // Close by, the edge is seen to be in rags, with dark water between them. They are laid by the sheet's own length, since
     // what is laid by the climb is drawn out into a fringe where the crest curls over.
-    const over = up.mul(height).mul(2.2).sub(u_time.mul(manner.pace).mul(rush)).toVar();
+    const over = up.mul(height).mul(2.2).sub(time.mul(manner.pace).mul(rush)).toVar();
     const blots = (meters: number) =>
         u_seaPattern.sample(
             vec2(along, over)
@@ -299,8 +350,8 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
 
     // The wind takes the top of it back as smoke, the most where a swell has just come up.
     const thrown = liftOf(swell).mul(0.5).add(fallen.mul(0.5)).add(near.mul(0.35)).mul(manner.ragged).toVar();
-    const plume = u_seaPattern.sample(vec2(along.sub(u_time.mul(5)).div(390), up.mul(1.1).add(u_time.mul(0.016)))).y;
-    const puff = u_seaPattern.sample(vec2(along.add(u_time.mul(2)).div(113), up.mul(2.3).add(u_time.mul(0.031)))).y;
+    const plume = u_seaPattern.sample(vec2(along.sub(time.mul(5)).div(390), up.mul(1.1).add(time.mul(0.016)))).y;
+    const puff = u_seaPattern.sample(vec2(along.add(time.mul(2)).div(113), up.mul(2.3).add(time.mul(0.031)))).y;
     const blown = clamp(up.sub(lipAt).div(1 - lipAt), 0, 1).toVar();
     const smoke = smoothstep(blown.mul(0.4).add(0.12), blown.mul(0.4).add(0.6), plume.mul(0.6).add(puff.mul(0.45)))
         .mul(blown.oneMinus().pow(1.7))
@@ -317,14 +368,14 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
             .mul(height)
             .mul(0.62),
     );
-    const heel = sin(u_time.mul(0.23)).mul(0.05).add(0.2).toVar();
+    const heel = sin(time.mul(0.23)).mul(0.05).add(0.2).toVar();
     const seen = shipAt(
         vec2(
             rides.x.mul(cos(heel)).add(rides.y.mul(sin(heel))),
             rides.y
                 .mul(cos(heel))
                 .sub(rides.x.mul(sin(heel)))
-                .sub(sin(u_time.mul(0.31)).mul(3)),
+                .sub(sin(time.mul(0.31)).mul(3)),
         ),
     ).toVar();
     color.assign(mix(color, body.mul(0.16), seen.x));
@@ -334,7 +385,7 @@ const waterOf = ({ shared, state, along, up, turned, travelled, look, haze }: Sh
 
 /** The wave's material: laid by its `profile` (how far forward, how high, how long up, each to its height) and `turned`. */
 export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiState): MeshBasicNodeMaterial => {
-    const { height, away, apron, leans, veiled, shown, way, walked, look: manner } = state;
+    const { height, away, apron, leans, veiled, shown, way, walked, time, look: manner } = state;
     const climbs = manner.pace.mul(waveLook.rush);
     const hangs = leans.mul(manner.leans);
     const { aside, crestAt, lipAt } = waveShape;
@@ -362,9 +413,9 @@ export const createTsunamiMaterial = (shared: SharedUniforms, state: TsunamiStat
     material.positionNode = Fn(() => {
         const s = positionGeometry.y;
         const at = line.add(walked).toVar();
-        const lift = liftOf(swellAt(at, profile.z.mul(height).div(climbs), u_time)).toVar();
-        const tall = height.mul(crestAlong(at, lift, u_time, manner.ragged)).toVar();
-        const fallen = fallenAlong(at, u_time).toVar();
+        const lift = liftOf(swellAt(at, profile.z.mul(height).div(climbs), time)).toVar();
+        const tall = height.mul(crestAlong(at, lift, time, manner.ragged)).toVar();
+        const fallen = fallenAlong(at, time).toVar();
         const over = clamp(s.sub(crestAt).div(lipAt - crestAt), 0, 1).toVar();
         const blown = clamp(s.sub(lipAt).div(1 - lipAt), 0, 1).toVar();
         const forward = profile.x

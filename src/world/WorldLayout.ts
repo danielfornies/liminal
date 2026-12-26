@@ -26,7 +26,7 @@ import { elevationConfig, isLand, landHeight, proceduralElevation, roomsRoundCou
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
-import { waveSpan } from '../design/greatWave';
+import { type WaveAshore, waveSpan, waveWonder } from '../design/greatWave';
 import {
     type Hallway,
     type HallwayMouth,
@@ -1723,13 +1723,16 @@ export class WorldLayout {
 
     /**
      * The great wave off the bay a chunk is nearest: how near it may come (`waveSpan`), all the way in a preview of the sea,
-     * and the mood it takes after, which is the bay's from now on.
+     * the mood it takes after, which is the bay's from now on, and what is impossible about it.
      */
-    waveBy(chunk: ChunkCoordinates): { span: Vec2; mood: Mood } {
+    waveBy(chunk: ChunkCoordinates): WaveAshore {
         const { coast, journey } = this;
         this.settleBayMood(chunk);
-        const span: Vec2 = coast && journey?.bays ? waveSpan(journey.bays, coast.bayOf(chunk)) : [0, 1];
-        return { span, mood: this.bayMoodBy(chunk) };
+        const mood = this.bayMoodBy(chunk);
+        if (!coast || !journey?.bays) return { span: [0, 1], mood };
+
+        const bay = coast.bayOf(chunk);
+        return { span: waveSpan(journey.bays, bay), mood, wonder: waveWonder(this.seed, journey.bays, bay) };
     }
 
     /** Whether the walk comes by the sea anywhere. */

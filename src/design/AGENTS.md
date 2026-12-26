@@ -416,6 +416,10 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   - **What it is like is the mood's**, never how near it is or whether it is there (`waveManners`, `waveMannerOf`): glassy
     and full of light in a serene bay, grey and half lost in haze in a lonely one, climbing without a sound in an eerie one,
     and black with a torn crest and a roar in a menacing one.
+  - **Off each of the last two bays it does one impossible thing** (`waveWonder`), once it is near (`wonderFrom`). Off one its
+    water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
+    over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
+    first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.

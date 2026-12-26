@@ -135,7 +135,8 @@ export class Ocean {
 
     /** How near the great wave is heard to be from where the eye is, from 0 where there is none to 1. */
     get dread(): number {
-        return this.tsunami.hasRisen ? this.tsunami.near * this.felt : 0;
+        const { hasRisen, near, moves } = this.tsunami;
+        return hasRisen ? near * this.felt * moves : 0;
     }
 
     /** How far the shore the eye is on tells that the great wave is over it, from 0 to 1. */

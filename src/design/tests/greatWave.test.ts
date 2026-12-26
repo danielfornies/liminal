@@ -11,6 +11,8 @@ import {
     waveOmen,
     waveSpan,
     waveStance,
+    waveWonder,
+    waveWonders,
 } from '../greatWave';
 import { bayMood } from '../moods';
 import { weatherConfig } from '../weather';
@@ -54,6 +56,19 @@ describe('the great wave', () => {
             expect(under.wind).toBeCloseTo(shore.wind);
         }
         expect(waveEbb(1)).toBeGreaterThan(waveEbb(0));
+    });
+
+    test('does each impossible thing once, off the last bays of a walk and only once it is near', () => {
+        const orders = new Set<string>();
+        for (let seed = 1; seed <= 60; seed++) {
+            const bays = layBays(seed, 230, 'driftInlets');
+            const wonders = bays.bays.map((_, bay) => waveWonder(seed, bays, bay));
+            expect(wonders.slice(0, -2).every((wonder) => wonder === undefined)).toBe(true);
+            expect(new Set(wonders.slice(-2))).toEqual(new Set(waveWonders));
+            expect(waveSpan(bays, wonders.length - 2)[0]).toBeGreaterThan(greatWaveConfig.wonderFrom);
+            orders.add(wonders.slice(-2).join());
+        }
+        expect(orders.size).toBe(2);
     });
 
     test('is never alike off two bays running, and darkens towards the last', () => {

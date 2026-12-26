@@ -21,7 +21,7 @@ import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
-import { underWave } from './design/greatWave';
+import { underWave, type WaveWonder } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
@@ -233,6 +233,8 @@ export type AppOptions = {
     weather?: WeatherState;
     /** Holds the great wave this near, from 0 to 1, to look at it. */
     wave?: number;
+    /** Has the great wave do this impossible thing off every shore, to look at it. */
+    wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
     dreamer?: DreamerPresetId;
 };
@@ -1208,8 +1210,8 @@ export class App {
                 outToSea: this.layout.outToSea,
                 waveAt: ([x, z]) => {
                     const wave = this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize));
-                    const { wave: held } = this.options;
-                    return held === undefined ? wave : { ...wave, span: [held, held] };
+                    const { wave: held, wonder = wave.wonder } = this.options;
+                    return { ...wave, wonder, span: held === undefined ? wave.span : [held, held] };
                 },
                 waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },

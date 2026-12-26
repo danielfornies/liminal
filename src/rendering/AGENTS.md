@@ -503,6 +503,10 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   on end: the same ripples, and the same sky mirrored in it (`skyIn`). The ship on its way up is there to be measured by.
 - **Its foot runs out 1.5 times its height before it**, less the nearer it is (`apron`). Bring it nearer than that and it
   stands on the beach.
+- **It keeps its own time** (`time` in `createTsunamiState`), which stands still while it is stared at off the bay where it does
+  that. Everything drawn on it goes by that clock and never by `u_time`, but for the mist along its foot, which drifts on.
+- **What swims in it is drawn in its water**, under the foam and bent by the ripples, high on the face where the light comes
+  through, and dark against that light. Where the wave is black it is pale, or it could not be seen.
 - **It takes after its bay's mood** (`WaveManner` in `design/greatWave.ts`): how fast its water climbs, how dark, glassy, foaming
   and ragged it is, how grey, and how plainly it stands out of the haze. Each is a uniform (`look` in `materials/tsunamiMaterial.ts`),
   1 being the usual, so all of them are one shader. It changes from one to another only while nobody sees it, as it comes nearer.

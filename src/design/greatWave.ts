@@ -1,4 +1,5 @@
 import { clamp, lerp, smoothstep } from '../shared/math';
+import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import type { WeatherTraits } from '../types/weather';
@@ -28,6 +29,7 @@ export type WaveStance = {
  *   Before the first there is none.
  * - Each time it goes unseen on a shore it comes `comes` nearer, and while it is watched it `creeps` by so much a second.
  * - `ebbs` is how far the tide has drawn out before it, in metres, with no wave yet and with the wave at its nearest.
+ * - `wonderFrom` is how near it must be for anything impossible to be seen of it.
  * - `omen` is over which stretch of its coming the shore feels it (see `WaveManner`).
  */
 export const greatWaveConfig = {
@@ -41,6 +43,7 @@ export const greatWaveConfig = {
     comes: 0.045,
     creeps: 0.0003,
     ebbs: [0.7, 5.6],
+    wonderFrom: 0.5,
     omen: { from: 0.55, to: 0.95 },
 } as const;
 
@@ -113,11 +116,30 @@ export const waveMannerOf = {
     menacing: 'black',
 } as const satisfies Record<Mood, keyof typeof waveManners>;
 
+/**
+ * What is impossible about the wave off the last bays of a walk, one thing to a bay: `stops` is water that stands still while
+ * it is stared at, and `swims` something vast that crosses inside its face.
+ */
+export const waveWonders = ['stops', 'swims'] as const;
+export type WaveWonder = (typeof waveWonders)[number];
+
+/** The wonder off one bay of a walk. Each comes once, the seed says in which order, and never off the first shore of several. */
+export const waveWonder = (seed: number, { bays }: Pick<Bays, 'bays'>, bay: number): WaveWonder | undefined => {
+    const late = bay - (bays.length - waveWonders.length);
+    if (late < 0 || (bay === 0 && bays.length > 1)) return undefined;
+
+    const turned = hashUnit(seed, 'wave wonder') < 0.5 ? 1 : 0;
+    return waveWonders[(late + turned) % waveWonders.length];
+};
+
 /** How near the wave may come off one bay of a walk: from the least, on the way there, to the most, however long one stays. */
 export const waveSpan = ({ bays }: Pick<Bays, 'bays'>, bay: number): Vec2 => [
     bay / bays.length,
     (bay + 1) / bays.length,
 ];
+
+/** The wave as one bay has it: how near it may come (`waveSpan`), the mood it takes after, and its wonder where it has one. */
+export type WaveAshore = { span: Vec2; mood: Mood; wonder?: WaveWonder };
 
 /** How the wave stands once it has come so `near`; none where there is only the sea. */
 export const waveStance = (near: number): WaveStance | undefined => {
