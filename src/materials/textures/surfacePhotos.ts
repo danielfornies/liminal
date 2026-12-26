@@ -36,7 +36,11 @@ export const decodeImage = async (path: string): Promise<DecodedImage> => {
 
 /** The three images of a photographed surface: its colour, its OpenGL normal map and its AO/roughness/metal. */
 export const decodePhotoImages = (name: PhotoName): Promise<[DecodedImage, DecodedImage, DecodedImage]> =>
-    Promise.all([decodeImage(`${name}/color.jpg`), decodeImage(`${name}/normal.jpg`), decodeImage(`${name}/arm.jpg`)]);
+    Promise.all([
+        decodeImage(`${name}/color.webp`),
+        decodeImage(`${name}/normal.jpg`),
+        decodeImage(`${name}/arm.webp`),
+    ]);
 
 /**
  * What a photograph shows at a point: its sRGB `color`, the `tilt` of its relief as the slope of the normal

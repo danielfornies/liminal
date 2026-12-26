@@ -1013,6 +1013,41 @@ const chooseTerraceStairs = (ways: readonly TerraceStair[][]): TerraceStair[] =>
     );
 };
 
+/** How thick the wall is that holds up the ground beyond a raised opening. */
+const retaining = 0.25;
+
+/**
+ * Holds up the ground beyond a raised opening, and guards it wherever the floor laid `along` its wall stops short of
+ * it. The corner between two raised sides has no way out, so nobody may walk off the street above into it. Where the
+ * floor laid is no solid mass, `hollow` is how thick it is, and the wall goes on under it.
+ */
+export const guardPastFloor = (
+    context: ChunkContext,
+    { side, level, along }: Pick<Terrace, 'side' | 'level' | 'along'>,
+    { wall, guard }: Pick<TerraceStyle, 'wall' | 'guard'>,
+    hollow?: number,
+): void => {
+    const { shape } = context.info.edges[side];
+    const span = openSpanOf(shape);
+    if (!span) return;
+
+    const frame = wallFrame(side);
+    const raise = (stretch: Vec2, top: number) => {
+        const { x0, z0, x1, z1 } = frame.rect(stretch, [0, retaining]);
+        context.mesh.box(wall, [x0, 0, z0], [x1, top, z1], ['bottom', side]);
+        context.addBoxCollider({ x0, z0, x1, z1 }, { top: top - 0.02 });
+    };
+    if (shape.kind === 'open' && hollow !== undefined) raise(along, level - hollow);
+    for (const [start, end] of outsideOf(span, [along])) {
+        // The hand's breadth a terrace leaves at the end of its wall is too narrow to fall into.
+        if (end - start < 0.2) continue;
+
+        raise([start, end], level);
+        context.addFloorRegion(frame.rect([start, end], [0, retaining]), level);
+        addEdgeGuard(context, frame.point(start, retaining / 2), frame.point(end, retaining / 2), level, guard);
+    }
+};
+
 /**
  * Outdoors, raised openings are reached from terraces: a solid platform against the edge at the
  * opening's level, its face a retaining wall, guarded where it drops, with a railed flight of steps down to
@@ -1041,6 +1076,7 @@ export const addTerraces = (context: ChunkContext, style: TerraceStyle): void =>
         context.addFloorRegion(rect, level);
         context.flatten(rect);
         context.placement.reserve(rect);
+        guardPastFloor(context, way.terrace, style);
         const gap = way.build();
         for (const [a, b] of outsideOf(along, [gap]))
             addEdgeGuard(

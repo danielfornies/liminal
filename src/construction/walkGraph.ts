@@ -160,3 +160,14 @@ export const openingCells = (context: ChunkContext, graph: WalkGraph) =>
         }
         return [{ side, cells }];
     });
+
+/** Whether a body at any of an opening's `cells` stands on one of the `reached` surfaces, at the opening's own height. */
+export const isEntered = (
+    graph: WalkGraph,
+    reached: ReadonlySet<Surface>,
+    cells: readonly [number, number][],
+): boolean =>
+    cells.some(([cell, feet]) => {
+        const surface = graph.landing(cell, feet);
+        return reached.has(surface) && Math.abs(surface.height - feet) <= maximumStepMeters + 1e-6;
+    });

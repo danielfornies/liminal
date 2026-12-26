@@ -493,6 +493,19 @@ zone shows.
 Where two levels meet, the edge between them is walled, unless one room reaches the other on foot. How rooms
 climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms on more than one level.
 
+### Nobody is held
+
+The player never steps where their body does not fit, neither into a gap nor off an edge into a slot (`walkCircle` in
+`world/WorldPhysics.ts`), since there they would be pushed at from both sides and never get back out.
+
+Someone who still pushes on for a few seconds and gets nowhere may be wedged, or down a hole with no way out. `world/HeldFast.ts`
+then looks for a way they could go, crouched, off any edge and with every door open, a little each frame:
+
+- **Where there is a way**, nothing happens, and the next look waits longer.
+- **Where there is none**, their eyes fall shut, and open on the last place they came by that leads on.
+
+It is a net, and no excuse for a room with a hole in it: mend the room. How soon it looks is in `heldConfig`.
+
 ## Doors
 
 Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
@@ -919,7 +932,7 @@ far everywhere, to look at it.
 
 A turned tree costs two or three times its own triangles, so a room has an `allowance` for what nature's
 turning adds over what would stand there untouched. Once it is spent, the rest stays as it was. A body comes
-only while `bodyCost` of it is left, so a room holds one at most, and `budget.test.ts` allows the allowance on
+only while `bodyCost` of it is left, so a room holds one at most, and `budgetChecks.ts` allows the allowance on
 top of a leafy room's average.
 
 ## Finishes

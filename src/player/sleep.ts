@@ -358,6 +358,25 @@ export const goingOut = (from: EyePose, { position: [x, z], yaw }: Stance): EyeS
     );
 };
 
+/** The eyes of someone awake at `pose` falling shut, or, `parting`, opening on it: how someone is brought away from a place unseen. */
+export const lidsMoving = (pose: EyePose, parting: boolean): EyeSequence =>
+    new EyeSequence(
+        [
+            { at: 0, pose },
+            { at: 0.5, pose },
+        ],
+        parting
+            ? [
+                  [0, 0],
+                  [0.35, 0],
+                  [1.2, 1],
+              ]
+            : [
+                  [0, 1],
+                  [0.45, 0],
+              ],
+    );
+
 /** Seconds in the dark while someone is dragged off, before their eyes open. */
 export const draggedSeconds = 4.6;
 

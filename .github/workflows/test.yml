@@ -9,13 +9,19 @@ on:
 permissions:
   contents: read
 
+# A newer push to a branch stops the run of the one before, and frees its machines. On main every run finishes.
+concurrency:
+  group: test-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # The tests are dealt out over four machines, and each asks for a worker per core.
+  # The tests are dealt out over ten machines, evenly by how long each file takes (scripts/tests/evenShards.ts),
+  # and each asks for a worker per core.
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -26,4 +32,4 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test --shard=${{ matrix.shard }}/4 --maxWorkers=$(nproc)
+      - run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers=$(nproc)

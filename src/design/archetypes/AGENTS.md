@@ -15,7 +15,7 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
 - **Keep every opening reachable from every other on foot.** Read the openings from
   `context.info.edges[side]`, and use `clearOfEdgeDoors` and `meetsEdgeDoor` to keep doorways free.
 - **Stay within budget**: at the highest quality, at most 100,000 triangles on average and 32 lights in a
-  chunk (`construction/tests/budget.test.ts`). Draw fine finishing parts in `context.withDetail`, so they
+  chunk (`construction/tests/budgetChecks.ts`). Draw fine finishing parts in `context.withDetail`, so they
   are left out at the lowest quality.
 
 **Every room's id is its own across all zones**, since two rooms of one id would leave only the later in the
@@ -1484,6 +1484,13 @@ goes into the room later fits under its crown (`ChunkContext.liningCrown`).
 
     **A new form of climb belongs in a room built round it.** Many rooms that climb in place build lanes,
     pools and partitions over anything deeper than a wall tower, so a larger stair there is cut off.
+- **No doorway is ever cut off.** Two or three doorways raised to nearly one height leave no room for a stair to each, as
+  where caves meet rolling land. So a finished room with a raised doorway is walked before anyone sees it (`joinedUp` in
+  `construction/joinedUp.ts`):
+  - Where a doorway cannot be reached from the others, the room is laid out again, with one gallery round its walls
+    to all of them, or as few as will fit (`construction/elements/wallGallery.ts`). `context.climbsFailed` says how often that has happened.
+  - A room that joins up the first time is left exactly as it is.
+  - A room that sets something big down in its middle keeps it off the stairs, as the leviathan does (`offStairs`).
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** (`brutalistWell.ts`), a block as big as a house hung down its well on four cables with the only
