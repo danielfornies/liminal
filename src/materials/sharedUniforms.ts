@@ -276,10 +276,8 @@ export const createSharedUniforms = () => ({
      * their distance from the eye, as exponential-squared fog (see `fadeIntoHaze`).
      */
     u_fogDensity: sharedNumber(0.02),
-    /** The haze of the player's view, marched once for everything in it, where the GPU can: see `HazeGrid`. */
+    /** The haze of the view being drawn, marched once for everything in it, where the GPU can hold it: see `HazeGrid`. */
     u_hazeGrid: null as ReturnType<typeof texture3D> | null,
-    /** 1 while that view is being drawn, 0 while any other is. */
-    u_hazeGathered: sharedNumber(0),
     /** How many metres round the eye the haze is kept out of, in a cabin with the weather outside (see `world/Shelter.ts`). */
     u_shelteredReach: sharedNumber(0),
     /** World height the haze thins above: the floor the player has lately stood on, followed slowly. */

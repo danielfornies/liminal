@@ -13,7 +13,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `bloom.ts` | The halos round what is bright |
-| `HazeGrid.ts` | The haze of the player's view, marched once a frame for all that is drawn in it |
+| `HazeGrid.ts` | The haze of a view, marched once for all that is drawn in it |
 | `SmallPasses.ts` | A chain of small passes over the view, worked out in one compute pass on WebGPU |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
@@ -101,14 +101,15 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - rooms take in a little of the air beyond their doorways;
 - walls keep each side to itself.
 
-Every surface is lit by the air of its own place. **The haze of the player's view is marched once a frame** into a coarse
-grid of it (`HazeGrid.ts`), 160 by 90 rays in 56 layers, and every surface reads it once. It takes 0.1 ms, where a march at
-every pixel took a third of an open view. The layers begin where a cabin's shelter ends, so its edge stays sharp.
+Every surface is lit by the air of its own place. **The haze of a view is marched once** into a coarse grid of it
+(`HazeGrid.ts`), 160 by 90 rays in 56 layers, and every surface reads it once. It takes 0.1 ms, where a march at every pixel
+took a third of an open view. The layers begin where a cabin's shelter ends, so its edge stays sharp. **Whatever draws the
+scene draws it through `Haze.during`**, as the view, the floor's mirror and the rooms' captures do, or it shows another
+view's haze.
 
-The mirrors and the rooms' captures see from elsewhere, and WebGL and a GPU with room for no more than 16 textures have no
-grid. There each pixel marches through every place its view crosses, in a step for every few metres, so what is near costs
-little, and no further than fog lets anything through (`fogSteps` in `materials/nodes/air.ts`). Both take each step alike
-(`hazeOver`). **Under a roof a step tests once whether it is open to the sky** and
+WebGL, and a GPU with room for no more than 16 textures, have no grid. There each pixel marches through every place its view
+crosses, in a step for every few metres, so what is near costs little, and no further than fog lets anything through
+(`fogSteps` in `materials/nodes/air.ts`). Both take each step alike (`hazeOver`). **Under a roof a step tests once whether it is open to the sky** and
 skips all the weather: a second test there slowed every room by 4%. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
 every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
 
@@ -423,9 +424,10 @@ about a metre towards each of the three lamps that light the view most, through 
 
 A pixel a lamp does not reach, because it is out, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.shineLamps` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
-Where no sun comes in, its shadows are not looked up either. **The sun is still the first light shaded, and never within
-an `If`**: three.js works out there what every later light shares, so the lamps would go unlit wherever the sun does
-not shine.
+Where no sun comes in, or a surface has its back to it, its shadows are not looked up either (`catches`, in the same
+place). `sunShadowFilter` in `sunShadows.ts` reads them with one turn a pixel, where three.js turns each of its five
+reads. **The sun is still the first light shaded, and never within an `If`**: three.js works out there what every later
+light shares, so the lamps would go unlit wherever the sun does not shine.
 
 The dark that follows the player (`design/AGENTS.md` § The dark that follows) is a line across the world,
 `u_followingDark`, with nothing lit behind it. The dead lamps give no point light or spot (`App.suppliedAt`), and

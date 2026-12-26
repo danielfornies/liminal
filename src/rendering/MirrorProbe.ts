@@ -4,6 +4,8 @@ import type { BuiltChunk } from '../construction/buildChunk';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+
+import type { Haze } from './HazeGrid';
 import { chunkBeyond, RoomCapture, roomBoxFrom } from './RoomCapture';
 import type { ScenePass } from './ShaderWarmer';
 
@@ -48,12 +50,13 @@ export class MirrorProbe {
     constructor(
         renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
+        haze: Haze,
         texels: number,
         /** Layers the capture shows besides the default: floors, water, the sky and glowing air. */
         layers: readonly number[],
         private readonly isMirror: (key: MaterialKey) => boolean,
     ) {
-        this.capture = new RoomCapture(renderer, shared, texels, layers);
+        this.capture = new RoomCapture(renderer, shared, haze, texels, layers);
         // The shaders bind the capture as they compile, so it is set once, before any of them is.
         shared.u_mirrorMap.value = this.capture.target.texture;
     }

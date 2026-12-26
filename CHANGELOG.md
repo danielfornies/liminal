@@ -9,6 +9,12 @@ This applies to every dream with a sea in it, including the one you are in.
 - You could stand one room away from the sea and not hear it. You now can. It is faint, and it comes from the side the sea is on, or through the wall if there is a wall. If you turn your head, it stays where it is.
 - Between one bay and the next there is nothing to hear. If you hear it there, it is something else.
 
+## 26 December 2026, the fog in the mirror
+
+This applies to every dream, including the one you are in.
+
+- Mirrors and polished floors now share one fog too, as the rest of the room already does. It is the same fog. Everything runs a little faster again.
+
 ## 26 December 2026, the far side of the houses
 
 This applies to every dream, including the one you are in.
