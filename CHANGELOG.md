@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, where the mud begins
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness meet snow, woods or graves, there was a thin line along the foot of the bank, as if it had been set down there afterwards. The line has gone. It is no longer possible to say where the ground stops.
+
 ## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.
