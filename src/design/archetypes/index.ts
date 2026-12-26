@@ -108,12 +108,15 @@ import { lateSupperArchetypes } from './lateSupper';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
 import { megablockArchetypes } from './megablock';
+import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
 import { megablockLanes } from './megablockLanes';
 import { megablockPlaza } from './megablockPlaza';
 import { megablockSquares } from './megablockSquares';
 import { megablockStacks } from './megablockStacks';
 import { megastructureArchetypes } from './megastructure';
+import { megastructureHomes } from './megastructureHomes';
+import { megastructureStreets } from './megastructureStreets';
 import { modelVillageArchetypes } from './modelVillage';
 import { moltenWayArchetypes } from './moltenWay';
 import { nearMoonArchetypes } from './nearMoon';
@@ -167,6 +170,7 @@ import { stepLaneArchetypes } from './stepLane';
 import { strandedShipArchetypes } from './strandedShip';
 import { streetArchetypes } from './street';
 import { streetFrayingArchetypes } from './streetFraying';
+import { streetLotArchetypes } from './streetLots';
 import { surrealArchetypes } from './surreal';
 import { swampArchetypes } from './swamp';
 import { sweepArchetypes } from './sweeps';
@@ -413,7 +417,11 @@ export const archetypes = dressed({
     ...serviceStepArchetypes,
     ...heavenLandformArchetypes,
     ...courtArchetypes,
+    ...streetLotArchetypes,
     ...megablockSquares,
+    ...megastructureStreets,
+    ...megastructureHomes,
+    ...megablockCourt,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

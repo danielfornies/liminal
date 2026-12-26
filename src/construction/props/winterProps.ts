@@ -6,6 +6,7 @@ import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addIcicles } from '../elements/ice';
 import { addGlow } from '../elements/lighting';
+import { addLump } from '../elements/nature';
 import { addPropDoor, doorwayOnFace } from '../elements/paintedDoors';
 import { addSnowBlanket, addSnowdrift } from '../elements/snowpack';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -865,3 +866,27 @@ export const addSnowPerson = (
         }
         addSnowdrift(context, [0, 0.1], { width: 0.6, reach: 0.9, height: 0.22, yaw: random.range(0, 6) });
     });
+
+/** A rock standing out of the snow, `radius` across, of the stone of the crags here unless it is given one. */
+export const addFrostBoulder = (
+    context: ChunkContext,
+    position: Vec2,
+    radius: number,
+    stone: MaterialKey = context.info.zone.materials.wallLower,
+): void => {
+    const { random } = context;
+    const [x, z] = position;
+    const radii: Vec3 = [
+        radius * random.range(0.8, 1.15),
+        radius * random.range(0.55, 0.95),
+        radius * random.range(0.8, 1.1),
+    ];
+    addLump(context, stone, [x, context.groundHeight(position) + radii[1] * 0.35, z], {
+        radii,
+        facets: 7,
+        cut: 0.4,
+        roughness: 0.2,
+        spin: random.range(0, 6),
+    });
+    if (radius > 0.35) context.addCircleCollider(position, radius * 0.85);
+};

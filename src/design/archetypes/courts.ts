@@ -1,14 +1,17 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPool } from '../../construction/elements/pool';
 import { addArcade } from '../../construction/elements/vaults';
+import { signedArea } from '../../construction/MeshBatcher';
 import { addTree } from '../../construction/props/forestProps';
 import { addYew } from '../../construction/props/graveProps';
 import { addOfficeChair, addTypingDesk } from '../../construction/props/officeProps';
 import { addBench, addLounger } from '../../construction/props/spaProps';
+import { addFrostBoulder } from '../../construction/props/winterProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { type Court, courtOf } from './courtKit';
+import { type Court, courtOf, courtRunsOn } from './courtKit';
 import { addHugePiece } from './galleryPieces';
 import { turnsToward } from './recipes';
 
@@ -128,6 +131,7 @@ const cloisterGarth: Archetype = {
     build: (context) => {
         const { size, mesh } = context;
         context.finishIn({ floor: 'gothicFloor', wallLower: 'gothicStone', wallUpper: 'gothicStone' });
+        context.standFronts(15.5);
         context.standAlone();
         const court = courtOf(context);
         const { point, rect, first } = court;
@@ -166,6 +170,7 @@ const poolCourt: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'gardenFlags' });
+        context.standFronts(10.4);
         context.standAlone();
         const { rect, point, shared } = courtOf(context);
         const pool = rect([4.4, size - 1.7], [4.4, size - 1.7]);
@@ -213,6 +218,7 @@ const parterre: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'gravel' });
+        context.standFronts(10.8);
         context.standAlone();
         const court = courtOf(context);
         for (const [index, inset] of hedge.rings.entries()) plantRing(context, court, inset, index % 2 ? 'v' : 'u');
@@ -231,6 +237,7 @@ const courtPiece: Archetype = {
     build: (context) => {
         const { size } = context;
         context.finishIn({ floor: 'rakedGravelLoose', wallLower: 'galleryWhite', wallUpper: 'galleryWhite' });
+        context.standFronts(7.6);
         context.standAlone();
         const { first, point, inward } = courtOf(context);
         if (first) {
@@ -254,6 +261,7 @@ const deskCourt: Archetype = {
     build: (context) => {
         const { size, mesh } = context;
         context.finishIn({ floor: 'concrete' });
+        context.standFronts(14.4);
         context.standAlone();
         const { rect, point, first } = courtOf(context);
         const lawn = rect([4.2, size], [4.2, size]);
@@ -272,6 +280,99 @@ const deskCourt: Archetype = {
     },
 };
 
+/** The open-air bath: how far its bank lies from the walls, how deep it is, and how far the bank wanders. */
+const bath = { bank: 3.7, depth: 0.8, wander: 0.4 } as const;
+
+/** The bank of a quarter of the bath, whose water reaches as far as `ends`, from one of them round to the other. */
+const bankOf = ({ random }: ChunkContext, { point }: Court, [endU, endV]: Vec2): Vec2[] => {
+    const { bank, wander } = bath;
+    const round = 2.6;
+    const legs = 9;
+    const straight = (end: number) =>
+        Array.from({ length: legs }, (_, index) => end - (index * (end - bank - round)) / legs);
+    const turn = Array.from({ length: 7 }, (_, index) => (index / 6) * (Math.PI / 2));
+    const line: Vec2[] = [
+        ...straight(endU).map((u): Vec2 => [u, bank]),
+        ...turn.map((angle): Vec2 => [bank + round * (1 - Math.sin(angle)), bank + round * (1 - Math.cos(angle))]),
+        ...straight(endV)
+            .reverse()
+            .map((v): Vec2 => [bank, v]),
+    ];
+    // Its ends lie on the border, where the next quarter's bank takes over.
+    return line.map(([u, v], index) => {
+        const isEnd = index === 0 || index === line.length - 1;
+        const by = isEnd ? 0 : random.range(-wander, wander);
+        return point(u + by * 0.5, v + by);
+    });
+};
+
+/** A quarter of the bath, sunk in the flags: its bank, its bed, and its water, which runs on into the next quarters. */
+const layBath = (context: ChunkContext, { point, rect, inward }: Court, bank: readonly Vec2[], ends: Vec2): void => {
+    const { mesh } = context;
+    const { depth } = bath;
+    const [endU, endV] = ends;
+    const lip = bath.bank - 1.2;
+    const hole = rect([lip, endU], [lip, endV]);
+    context.floorHoles.push(hole);
+    context.placement.reserve(hole);
+    mesh.polygon('gardenFlags', [point(lip, lip), point(endU, lip), ...bank, point(lip, endV)], 0, 'up');
+
+    const outline = [...bank, point(endU, endV)];
+    const facing = signedArea(outline) > 0 ? 1 : -1;
+    mesh.wall('frostRockBlack', bank, [-depth, 0.04], facing, { smooth: true });
+    for (const [index, foot] of [bank[0], bank[bank.length - 1]].entries()) {
+        const side = inward[index];
+        if (courtRunsOn(context, side)) context.hollowThrough.add(side);
+        else {
+            const closed = index ? [foot, point(endU, endV)] : [point(endU, endV), foot];
+            mesh.wall('frostRockBlack', closed, [-depth, 0], facing);
+        }
+    }
+    mesh.polygon('gravel', outline, -depth, 'up');
+    mesh.polygon('hotSpringWater', outline, worldConfig.waterLevel, 'up');
+    context.addFloorPolygon(
+        outline.map(([x, z]): Vec3 => [x, -depth, z]),
+        true,
+    );
+};
+
+/**
+ * One hot bath the size of the whole court, black rock along its bank and its water smoking up past the lit windows, and a
+ * rock in the middle to hold on to.
+ */
+const springCourt: Archetype = {
+    zone: 'courtyard',
+    label: 'Bath under the sky',
+    weight: 1,
+    courtOf: ['spa', 'nightPools'],
+    build: (context) => {
+        const { size, random } = context;
+        context.finishIn({ floor: 'gardenFlags' });
+        context.standFronts(9.6);
+        context.standAlone();
+        const court = courtOf(context);
+        const { first, point, inward } = court;
+        const [endU, endV] = inward.map((side) => (courtRunsOn(context, side) ? size : size - bath.bank));
+        const bank = bankOf(context, court, [endU, endV]);
+        layBath(context, court, bank, [endU, endV]);
+        for (const [index, at] of bank.entries()) {
+            if (index % 4 === 1 || index === 0 || index === bank.length - 1) continue;
+
+            addFrostBoulder(context, at, random.range(0.2, 0.34), 'frostRockBlack');
+        }
+        if (!first) return;
+
+        const rock = point(endU - 2, endV - 2.4);
+        addFrostBoulder(context, rock, 1.35, 'frostRockBlack');
+        context.addLight([rock[0], 0.6, rock[1]], {
+            color: 0x58c8c0,
+            candela: 9,
+            behavior: { kind: 'pulse', periodSeconds: 11, minimum: 0.7 },
+        });
+        context.addSight(rock, 3, 'tender');
+    },
+};
+
 export const courtArchetypes = {
     schoolYard,
     cloisterGarth,
@@ -279,4 +380,5 @@ export const courtArchetypes = {
     parterre,
     courtPiece,
     deskCourt,
+    springCourt,
 } satisfies Record<string, Archetype>;

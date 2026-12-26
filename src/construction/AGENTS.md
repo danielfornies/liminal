@@ -338,12 +338,20 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   (`gardenFacades.ts`). Between two gardens it stands no higher than that (`edgeWallHeight`); before anything taller,
   bamboo shows over it. Wherever a glasshouse stands beside open ground, it shows its own front in place of the zone's
   (`addGlasshouseFront`), the evening in its panes.
+- `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
+  slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
   with gables and slate or iron roofs running back over it, hayloft doors under hoist beams, lean-tos and ivy.
   The downs build mostly in stone, the corn in boards. A side with a hedge bank or corn border gets no front.
 
 - `court` (the courts in the middle of buildings): every bay the same all the way round, in the brick, stone or glass of the
   building they belong to, some windows lit (`courtFacades.ts`). A new kind of court adds one front to its table.
+
+- `lodge`, `cabin` and `temple`: buildings that stand in a wild place (`design/fronts.ts`), as high as that table says. No
+  crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same
+  building, or ends in a hip or a gable where it stops (`FacadeSite.endOf`):
+  - a great hotel in the snow, stone under a steep roof with dormers, and a bath house of logs (`lodgeFacades.ts`);
+  - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from.
 
 A building to walk through that stands among the streets or in the neon rain says what it is over its way in, and
 never in words (`elements/entranceSigns.ts`): a hotel's canopy of bulbs, one red tube round a club's door, bulbs

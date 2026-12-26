@@ -2,6 +2,27 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, people live in the megastructure
+
+- There is a street inside the megastructure now, with cobbles, front doors and shut shops. The sky was not included.
+- One flat has lost its far wall. The kitchen is in good order, and the view is all the way down.
+- A well of front doors goes down further than the post does. One door has been left open, with the light on.
+- Some homes are bolted to a pillar. The neighbours are close, and everything else is not.
+- A square has one tree, or one street lamp, never both. The ceiling is a rumour.
+- The car park has room for four and no way to drive out. One car is still awake.
+- In the neon rain, a block can now be entered as far as its courtyard. Everyone has just gone in.
+
+## 26 December 2026, out in the open
+
+This applies to dreams you have not started yet.
+
+- There is a hotel in the snow. It is a long way from anything, and about half the lights are on. You have not booked, but it has been noted that you are coming.
+- The bath house out there has a roof now. It used to be a door in a rock.
+- Somebody has built a temple in the desert, and then left the door the normal size.
+- The baths have a bath outside. It is hot, it is as wide as the building allows, and there is a rock in it. The rock is not hot.
+- Where nobody has built behind a night street, there is now a gap. One is a car park with one car in it, which has its hazard lights on. It has not said why.
+- One house has been pulled down and its fire is still lit. You can see all the wallpaper. There is a chair.
+
 ## 26 December 2026, carried in once
 
 - The rooms used to be delivered twice, once for you and once for whoever puts them up. They now share. You will be asleep sooner.

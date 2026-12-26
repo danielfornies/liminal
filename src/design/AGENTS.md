@@ -28,6 +28,7 @@ the save, physics, doors and unease.
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `courts.ts` | Which kind of court stands in the middle of which building |
+| `fronts.ts` | The fronts of buildings that stand in a place with none of its own, and how high their walls are |
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
@@ -204,6 +205,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
     building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
     is climbed indoors.
+  - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
+    bath house stands in the snow, halls of amber stone among the dunes, and a spring open to the sky in the middle of
+    the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
@@ -861,7 +865,10 @@ The night streets are laid out as a city lays them (`streetGrid.ts`). Each world
 - A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
   deep opens into a square (`squareShare`).
 - Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
-  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+  (`blockOdds`), or from the sixteenth edition most often a building (`buildingAt` in `cityGrid.ts`). A street never
+  climbs to the one behind its block, however the two lie (`backOntoBlock`).
+- From the eighteenth edition the blocks with no building (`lotAt`) are empty lots. A lot is one thing from end to end,
+  open to the cross street at each end and beside each street either the side of the next house or the pavement (`lotOdds`).
 
 Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
@@ -938,7 +945,8 @@ side by side belongs together, and another part of the place begins round a corn
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
-  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next.
+  along it with gates in them, and never stand alone within a wing. Indoors a door leads from one quarter to the next,
+  except in the megastructure, which only goes on.
 - **Dead ends draw from the whole zone**, rarest first, so what waits at the end of one is a surprise.
 
 ## Moods

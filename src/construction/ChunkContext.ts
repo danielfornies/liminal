@@ -31,6 +31,7 @@ import {
     type Side,
     type Spawn,
 } from '../types/world';
+import type { FacadeStyle } from '../types/zones';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { stopAtWalls } from './beamWalls';
 import { borderOf } from './borderOf';
@@ -456,6 +457,14 @@ export class ChunkContext {
      */
     raiseCeiling(height: number): void {
         if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
+    }
+
+    /** What the fronts round this open ground are, where they are not its zone's own (`elements/facades.ts`). */
+    frontStyle?: FacadeStyle;
+
+    /** Has the fronts round this open ground stand `height` metres high, whatever they do elsewhere in its zone. */
+    standFronts(height: number): void {
+        this.raisedCeiling = height;
     }
 
     /**

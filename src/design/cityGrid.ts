@@ -12,6 +12,8 @@ export const cityGridConfig = {
     periods: [3, 4],
     /** The share of blocks opened into a square. */
     squareShare: 0.14,
+    /** The share of the blocks with a building on them behind the street; the rest are empty lots. */
+    buildingShare: 0.8,
 } as const;
 
 export type CityGrid = { axis: Axis; period: number; offset: number; rowOffset: number };
@@ -50,19 +52,36 @@ export const squareOf = (seed: number, grid: CityGrid, chunk: ChunkCoordinates):
     return hashUnit(seed, 'streetSquare', block, pair) < cityGridConfig.squareShare ? `${block}:${pair}` : undefined;
 };
 
-/**
- * The first chunk of the building behind the street that `chunk` lies in, with a street before it, another behind and a
- * cross street at each end. None on a street or a square, or where the block is one of those left as streets back to back.
- */
-export const buildingAt = (seed: number, chunk: ChunkCoordinates, share: number): ChunkCoordinates | undefined => {
+/** What lies behind a street: its first chunk, and whether anything is built on it. None on a street or a square. */
+const behindStreet = (
+    seed: number,
+    chunk: ChunkCoordinates,
+    share: number,
+): { first: ChunkCoordinates; isBuilt: boolean } | undefined => {
     const grid = cityGridOf(seed);
     const { across } = gridPosition(grid, chunk);
     const isBehind = modulo(across - grid.rowOffset, 2) === 1;
     if (!isBehind || onCrossing(grid, chunk) || squareOf(seed, grid, chunk)) return undefined;
 
     const { block, pair } = blockOf(grid, chunk);
-    if (hashUnit(seed, 'streetBuilding', block, pair) >= share) return undefined;
-
     const first = grid.offset + block * grid.period + 1;
-    return grid.axis === 'x' ? { x: first, z: across } : { x: across, z: first };
+    return {
+        first: grid.axis === 'x' ? { x: first, z: across } : { x: across, z: first },
+        isBuilt: hashUnit(seed, 'streetBuilding', block, pair) < share,
+    };
+};
+
+/**
+ * The first chunk of the building behind the street that `chunk` lies in, with a street before it, another behind and a
+ * cross street at each end; `share` of the blocks have one.
+ */
+export const buildingAt = (seed: number, chunk: ChunkCoordinates, share: number): ChunkCoordinates | undefined => {
+    const behind = behindStreet(seed, chunk, share);
+    return behind?.isBuilt ? behind.first : undefined;
+};
+
+/** The first chunk of the empty lot that `chunk` lies in, where nothing is built behind the street. */
+export const lotAt = (seed: number, chunk: ChunkCoordinates): ChunkCoordinates | undefined => {
+    const behind = behindStreet(seed, chunk, cityGridConfig.buildingShare);
+    return behind && !behind.isBuilt ? behind.first : undefined;
 };

@@ -910,6 +910,15 @@ const planWellStair = (rect: Rect, options: WellStairOptions): WellFlight[] => {
 };
 
 /**
+ * Where a well stair turns on a landing: the wall (0 north, 1 east, 2 south, 3 west) met there, its first `width` before the
+ * landing, and the landing's height. A stair that winds round its corners has none.
+ */
+export const wellStairTurns = (rect: Rect, options: WellStairOptions): { wall: number; height: number }[] =>
+    planWellStair(rect, options)
+        .filter(({ last, winders }) => !last && !winders)
+        .map(({ wall, to }) => ({ wall: (wall + 1) % 4, height: to }));
+
+/**
  * The wall (0 north, 1 east, 2 south, 3 west) a well stair in `rect` must start along for its last
  * flight to end against the wall `before`: the wall at its foot then has no flight low down.
  */

@@ -108,6 +108,33 @@ export class FacadeSite {
         drawInWallFrame(this.mesh, this.side, 0, drawing);
     }
 
+    /**
+     * How the front ends at x = 0 (`start`) or at the far side of the chunk (`end`): at a corner of the building, or against
+     * the next stretch of it, whose floors stand `over` metres above these.
+     */
+    endOf(end: 'start' | 'end'): { kind: 'corner' } | { kind: 'runsOn'; over: number } {
+        const { info } = this.context;
+        const [x, , z] = wallFacePoint(this.side, this.alongEdge(end === 'start' ? 0 : size), 0, 0);
+        const [cornerX, cornerZ] = [
+            Math.round(x / size) + info.coordinates.x,
+            Math.round(z / size) + info.coordinates.z,
+        ];
+        const isAlongX = this.side === 'n' || this.side === 's';
+        const building = info.edges[this.side].neighbor;
+        for (const { from, to, between } of info.ground?.corners ?? []) {
+            const meets = [from, to].some(
+                ([px, pz]) => Math.abs(px / size - cornerX) < 0.01 && Math.abs(pz / size - cornerZ) < 0.01,
+            );
+            if (!meets || Math.abs(from[1] - to[1]) < 0.1 !== isAlongX) continue;
+
+            const next = between.find(({ zone }) => zone === building.zone);
+            const isOnOpenGround = between.some(({ zone }) => zone === info.record.zone);
+            if (next && isOnOpenGround)
+                return { kind: 'runsOn', over: (next.elevation ?? 0) - (building.elevation ?? 0) };
+        }
+        return { kind: 'corner' };
+    }
+
     /** Metres along the edge, from its lower coordinate, of `x` along the façade. */
     private alongEdge(x: number): number {
         return sideFrames[this.side].mirrored ? size - x : x;
@@ -234,6 +261,8 @@ export type FacadeBuilder<Site extends FacadeSite = FacadeSite> = {
     gatewayReach?: number;
     drawBay: (site: Site, bay: Bay) => number;
     drawJoint?: (site: Site, x: number, bays: readonly [Bay, Bay], face: number) => void;
+    /** What the whole of the front carries over its bays, such as a roof. */
+    drawOver?: (site: Site) => void;
 };
 
 /** The kinds of arch over a door or a window. */

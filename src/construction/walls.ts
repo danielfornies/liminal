@@ -1,4 +1,5 @@
 import { isLand } from '../design/elevation';
+import { frontOn } from '../design/fronts';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { type MaterialKey, materialCatalog, repeatMetersOf } from '../materials/materialCatalog';
@@ -560,6 +561,9 @@ export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
     const beyond = zones[neighbor.zone];
+    const standing = frontOn(context.info.record.zone, neighbor.zone)?.height;
+    if (standing) return Math.max(rise + standing, openingTop + 0.6);
+
     // Between two gardens the wall is a garden wall, with the trees of the next one standing over it.
     if (context.info.zone.form?.facade === 'garden' && beyond.form?.facade === 'garden')
         return Math.max(gardenWallHeight, rise + gardenWallHeight, openingTop);

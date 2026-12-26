@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { typedKeys } from '../../shared/objects';
+import { typedEntries, typedKeys } from '../../shared/objects';
 import type { ChunkCoordinates } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { type ArchetypeId, archetypes } from '../archetypes';
 import { plazaAt } from '../blockPlan';
+import { lotAt } from '../cityGrid';
 import { parseSteps } from '../dreamSteps';
+import { frontOn } from '../fronts';
 import { latestJourney } from '../journey';
-import { blockAt, heldIn, precincts, precinctsHolding, precinctsOf } from '../precincts';
+import { blockAt, heldIn, type Precincts, precincts, precinctsHolding, precinctsOf } from '../precincts';
 import { streetPlaceAt } from '../streetGrid';
 
 const seeds = [3, 7, 11];
@@ -96,6 +98,26 @@ describe('places that stand within another', () => {
         }
     });
 
+    test('leave a lot of one kind where nothing is built behind the street', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, { ...emptySave(), steps: parseSteps('street,street').steps });
+            const lots = new Map<string, Set<ArchetypeId>>();
+            for (const chunk of around) {
+                const lot = lotAt(seed, chunk);
+                if (!lot || layout.zoneOf(chunk) !== 'street') continue;
+
+                expect(blockAt(seed, chunk, precincts.city)).toBeUndefined();
+                const { archetype } = layout.chunk(chunk);
+                if (archetypes[archetype].streetPlace !== 'lot') continue;
+
+                const key = `${lot.x},${lot.z}`;
+                lots.set(key, (lots.get(key) ?? new Set()).add(archetype));
+            }
+            expect(lots.size).toBeGreaterThan(3);
+            for (const kinds of lots.values()) expect(kinds.size).toBe(1);
+        }
+    });
+
     test('never cut into a plaza of the neon rain', () => {
         for (const seed of seeds)
             for (const chunk of around)
@@ -144,5 +166,14 @@ describe('places that stand within another', () => {
                 for (const other of others) expect(other).toEqual(first);
             }
         }
+    });
+
+    test('are a hotel seen from the snow and stone halls from the dunes, from the eighteenth edition on', () => {
+        expect(precinctsOf('desert', 17)).toBeUndefined();
+        expect(precinctsOf('winter', 17)).toBe(precincts.bathHouses);
+        expect(precinctsOf('winter', 18)).toBe(precincts.outposts);
+        const { blocks }: Precincts = precincts.outposts;
+        for (const [ground, buildings = {}] of typedEntries(blocks))
+            for (const [building] of typedEntries(buildings)) expect(frontOn(ground, building), building).toBeDefined();
     });
 });
