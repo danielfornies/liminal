@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
-import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import { addColumn, type ColumnOptions } from '../../construction/elements/structure';
 import type { PlacementOptions } from '../../construction/Placement';
 import { addPalm } from '../../construction/props/desertProps';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
@@ -184,16 +184,6 @@ export const columnGrid = (
         for (const z of centers) {
             const footprint = rectAround([x, z], 0.5);
             if (!avoid.some((rect) => rectsOverlap(rect, footprint))) addColumn(context, [x, z], options);
-        }
-    }
-};
-
-/** Square skylights on a grid, skipping cells that would cut through anything in `avoid`. */
-export const skylightGrid = (context: ChunkContext, spacing: number, halfSize: number, avoid: Rect[] = []): void => {
-    for (const x of gridCenters(context.size, spacing)) {
-        for (const z of gridCenters(context.size, spacing)) {
-            const rect = rectAround([x, z], halfSize);
-            if (!avoid.some((other) => rectsOverlap(other, rect))) addSkylight(context, rect);
         }
     }
 };

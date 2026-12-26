@@ -93,30 +93,6 @@ export const animalSpecies = Object.keys(animalPoses) as AnimalSpecies[];
 /** The animals that stand in water without drowning: a plinth under the surface, legs and all. */
 export const waterAnimals: readonly AnimalSpecies[] = ['heron', 'swan', 'carp', 'whale', 'tortoise', 'snake'];
 
-/** What a species is, for a sculptor choosing a size and a hand: its kind, and the place it belongs. */
-export type AnimalKind = 'beast' | 'bird' | 'water' | 'crawler';
-
-export const animalKind: Record<AnimalSpecies, AnimalKind> = {
-    horse: 'beast',
-    stag: 'beast',
-    dog: 'beast',
-    cat: 'beast',
-    lion: 'beast',
-    bear: 'beast',
-    bull: 'beast',
-    elephant: 'beast',
-    ram: 'beast',
-    wolf: 'beast',
-    hare: 'beast',
-    owl: 'bird',
-    heron: 'bird',
-    swan: 'bird',
-    carp: 'water',
-    whale: 'water',
-    tortoise: 'crawler',
-    snake: 'crawler',
-};
-
 // ---------------------------------------------------------------------------------------------------------
 // Building blocks
 
@@ -2021,28 +1997,6 @@ export const addAnimal = (
         reach: [(half[0] + 0.1) * scale + 0.8, (length + 0.1) * scale + 0.8],
         sense: 'bursting',
     });
-};
-
-/** A free-standing group helper for oddities: the room an animal takes, for claiming floor. */
-export const animalFootprint = (
-    species: AnimalSpecies,
-    pose: AnimalPose,
-    scale = 1,
-    style: AnimalStyle = 'natural',
-): { half: [number, number]; height: number } => {
-    const { half, height } = animalExtent(species, pose, style);
-    return { half: [(half[0] + 0.1) * scale, (half[1] + 0.1) * scale], height: height * scale };
-};
-
-/** A low dais for an animal staged by hand. */
-export const animalDais = (
-    mesh: MeshBatcher,
-    material: MaterialKey,
-    half: [number, number],
-    height: number,
-): number => {
-    mesh.roundedBox(material, [-half[0], 0, -half[1]], [half[0], height, half[1]], 0.03, 1);
-    return height;
 };
 
 /** The solid of an animal, life size, for tests and for sculptors who build on it. */

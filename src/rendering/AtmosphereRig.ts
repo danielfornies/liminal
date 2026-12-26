@@ -74,7 +74,7 @@ export class AtmosphereRig {
     private shadowStale = true;
 
     constructor(
-        private readonly scene: Scene,
+        scene: Scene,
         private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
         shadowMapSize: number,

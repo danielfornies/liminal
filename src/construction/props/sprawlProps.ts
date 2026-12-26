@@ -1005,32 +1005,6 @@ export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): vo
         context.addBoxCollider({ x0: -1.0, z0: -0.45, x1: 1.0, z1: 0.45 });
     });
 
-/** A sluice gate across a channel along x, `width` wide: iron frame and slab, with a threaded stem and wheel above it. */
-export const addSluiceGate = (context: ChunkContext, placement: PropPlacement, width = 3.2): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const half = width / 2;
-        const raised = random.range(0, 0.6);
-        for (const x of [-half, half]) mesh.box('metalRust', [x - 0.12, 0, -0.2], [x + 0.12, 3.2, 0.2]);
-        mesh.box('metalRust', [-half, 3.0, -0.2], [half, 3.3, 0.2]);
-        mesh.box('metalDark', [-half + 0.12, raised * 1.5 + 0.1, -0.06], [half - 0.12, raised * 1.5 + 2.2, 0.06]);
-        for (const x of [-half + 0.12, half - 0.12]) mesh.box('metalDark', [x - 0.02, 0.2, -0.1], [x + 0.02, 3.0, 0.1]);
-        for (let tooth = 0; tooth < 6; tooth++)
-            mesh.box(
-                'metalDark',
-                [-0.03, raised * 1.5 + 0.35 + tooth * 0.3, 0.06],
-                [0.03, raised * 1.5 + 0.45 + tooth * 0.3, 0.1],
-            );
-        for (const y of [raised * 1.5 + 0.7, raised * 1.5 + 1.5])
-            mesh.box('metalRust', [-half + 0.12, y, 0.06], [half - 0.12, y + 0.08, 0.1]);
-        mesh.box('metalDark', [-0.35, 3.3, -0.25], [0.35, 3.45, 0.25]);
-        mesh.tube('metalDark', [0, 3.45, 0], [0, 3.55, 0], 0.1, 8, true);
-        mesh.tube('chrome', [0, 2.3 + raised * 1.5, 0], [0, 3.6, 0], 0.03, 6);
-        mesh.torus('metalRust', [0, 3.6, 0], 0.28, 0.025, { axis: 'y' });
-        mesh.tube('metalRust', [-0.28, 3.6, 0], [0.28, 3.6, 0], 0.015, 4);
-        mesh.tube('metalRust', [0, 3.6, -0.28], [0, 3.6, 0.28], 0.015, 4);
-    });
-
 /** A roof ventilator on its curb: a squat chimney with a spinning cowl, rust bleeding down its side. */
 export const addRoofVent = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

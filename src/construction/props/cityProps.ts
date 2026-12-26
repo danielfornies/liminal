@@ -1208,34 +1208,6 @@ export const addHydrant = (context: ChunkContext, placement: PropPlacement): voi
         context.addCircleCollider([0, 0], 0.17);
     });
 
-/** A newspaper box facing +z: a coloured bin with a window and a coin slot, its top flat and its papers long gone. */
-export const addNewspaperBox = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        const paint = random.pick(['plasticRed', 'metalPaint', 'plasticYellow', 'paintGreen', 'darkPaint'] as const);
-        mesh.box(paint, [-0.23, 0.42, -0.2], [0.23, 1.0, 0.2], ['bottom']);
-        mesh.box('metalDark', [-0.2, 0, -0.17], [0.2, 0.42, 0.17], ['bottom']);
-        for (const [x, z] of [
-            [-0.18, -0.15],
-            [0.18, -0.15],
-            [-0.18, 0.15],
-            [0.18, 0.15],
-        ])
-            mesh.cylinder('metalDark', [x, z], 0.015, [0.38, 0.43], { segments: 5 });
-        mesh.box(random.chance(0.35) ? 'screen' : 'glass', [-0.17, 0.62, 0.2], [0.17, 0.92, 0.204]);
-        mesh.box('chrome', [0.12, 0.5, 0.2], [0.18, 0.56, 0.206]);
-        mesh.box('metalDark', [0.13, 0.52, 0.206], [0.17, 0.54, 0.209]);
-        mesh.box('chrome', [-0.18, 0.45, 0.2], [0.04, 0.5, 0.21]);
-        mesh.box('metalDark', [-0.2, 0.9, 0.2], [0.2, 0.96, 0.215]);
-        mesh.box(paint, [-0.19, 0.58, 0.2], [-0.17, 0.96, 0.208]);
-        mesh.box(paint, [0.17, 0.58, 0.2], [0.19, 0.96, 0.208]);
-        mesh.box('metalDark', [-0.04, 0.4, 0.2], [0.04, 0.44, 0.208]);
-        if (random.chance(0.4))
-            mesh.orientedBox('cardboard', [0, 0.77, 0.206], [0.18, 0.22, 0.004], [0, 0, random.range(-0.1, 0.1)]);
-        context.addSurface({ x0: -0.18, z0: -0.15, x1: 0.18, z1: 0.15 }, 1.0, 'table');
-        context.addBoxCollider({ x0: -0.24, z0: -0.21, x1: 0.24, z1: 0.21 });
-    });
-
 /** A round street bin on a post or a concrete drum, a flap in its side and a flat lid. */
 export const addStreetBin = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {

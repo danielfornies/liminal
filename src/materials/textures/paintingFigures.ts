@@ -433,8 +433,8 @@ export const drawHorse = (
     fillEllipse(context, p(0.22, 0.6), [S * 0.13, S * 0.2], barrel);
     fillEllipse(context, p(-0.24, 0.62), [S * 0.14, S * 0.18], barrel);
     // Neck and head.
-    const [withers, poll, muzzle]: [Point, Point, Point] =
-        pose === 'graze' ? [p(0.26, 0.72), p(0.5, 0.3), p(0.54, 0.1)] : [p(0.26, 0.72), p(0.48, 1.04), p(0.66, 0.88)];
+    const [poll, muzzle]: [Point, Point] =
+        pose === 'graze' ? [p(0.5, 0.3), p(0.54, 0.1)] : [p(0.48, 1.04), p(0.66, 0.88)];
     limb(context, p(0.2, 0.58), poll, pose === 'graze' ? S * 0.05 : -S * 0.04, S * 0.22, coat, 0.42);
     limb(context, poll, muzzle, 0, S * 0.1, shade(coat, 0.1), 0.55);
     fillPolygon(

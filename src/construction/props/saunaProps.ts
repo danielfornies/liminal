@@ -1,5 +1,4 @@
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { band, rivet } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
@@ -288,46 +287,6 @@ export const addBucket = (context: ChunkContext, placement: PropPlacement): void
             );
         });
         context.addCircleCollider([0, 0], 0.2);
-    });
-
-/** A warm bulb behind a slatted wooden shade, low on the wall at -z of its frame. */
-export const addSaunaLamp = (context: ChunkContext, placement: PropPlacement, height = 1.9): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('metalDark', [-0.06, height - 0.06, 0], [0.06, height + 0.06, 0.04], ['n']);
-        mesh.cylinder('metalDark', [0, 0.05], 0.025, [height - 0.04, height + 0.04], { segments: 8 });
-        addGlow(context, 'bulbWarm', { behavior: steadyLight, lightPosition: [0, height, 0.35], candela: 4 }, (slot) =>
-            mesh.sphere(slot, [0, height, 0.08], 0.05, 10),
-        );
-        context.withDetail(
-            'lampFittings',
-            () => {
-                mesh.cylinder('metalDark', [0, 0.06], 0.03, [height - 0.03, height + 0.03], {
-                    segments: 8,
-                    topRadius: 0.027,
-                });
-                mesh.tube('rubber', [0, height + 0.06, 0.02], [0, height + 0.55, 0.02], 0.005, 4);
-                for (const x of [-0.045, 0.045])
-                    for (const y of [-0.045, 0.045]) rivet(mesh, 'metalDark', [x, height + y, 0.042], 0.008);
-            },
-            true,
-        );
-        const wood = random.pick(['saunaWood', 'saunaWood', 'saunaBench', 'teak'] as const);
-        const shade = random.pick(['slats', 'slats', 'cage', 'bare'] as const);
-        const slats = random.integer(4, 6);
-        if (shade === 'slats') {
-            for (let slat = 0; slat < slats; slat++) {
-                const y = height - 0.2 + slat * ((0.4 - 0.055) / (slats - 1));
-                mesh.box(wood, [-0.19, y, 0.15], [0.19, y + 0.055, 0.18]);
-            }
-            for (const x of [-0.19, 0.15])
-                mesh.box(wood, [x, height - 0.23, 0], [x + 0.04, height + 0.25, 0.18], ['n']);
-        } else if (shade === 'cage') {
-            for (const x of [-0.12, 0, 0.12])
-                mesh.box('metalDark', [x - 0.006, height - 0.12, 0.13], [x + 0.006, height + 0.12, 0.15]);
-            for (const y of [-0.12, 0.12])
-                mesh.box('metalDark', [-0.12, height + y - 0.006, 0.13], [0.12, height + y + 0.006, 0.15]);
-        }
     });
 
 /** A bundle of birch twigs, leaves still on, bound at the handle: hung from a hook on the wall at -z, or laid down. */
