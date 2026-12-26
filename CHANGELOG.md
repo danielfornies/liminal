@@ -9,6 +9,16 @@ This applies to every dream with a sea in it, including the one you are in.
 - You could stand one room away from the sea and not hear it. You now can. It is faint, and it comes from the side the sea is on, or through the wall if there is a wall. If you turn your head, it stays where it is.
 - Between one bay and the next there is nothing to hear. If you hear it there, it is something else.
 
+## 26 December 2026, something with too many edges
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The very old thing where the sea floor ends no longer swims past to be looked at. You will see its shadow. If you see more than its shadow, that is a separate matter.
+- It was mistaken for a dinosaur. It has taken this badly, and is now mostly edges.
+- It was also mistaken for a whale. It no longer sings.
+- The light far below it is a little dimmer. Its eyes make up the difference, but only once it no longer helps.
+- Some large bones in the deep had been hanging in the water in a tidy row. They have been reminded of the floor.
+
 ## 26 December 2026, the long way round
 
 This applies to dreams begun from now on.

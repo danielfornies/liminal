@@ -1,6 +1,8 @@
 import { type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { fishGeometry, jaws, leviathanGeometry, sharkGeometry } from '../sea/swimmers';
+import { jaws, leviathanGeometry } from '../sea/leviathan';
+import { eyeshine } from '../sea/swimmerParts';
+import { fishGeometry, sharkGeometry } from '../sea/swimmers';
 import { humpbackGeometry, spermWhaleGeometry } from '../sea/whales';
 
 const swimmers = {
@@ -63,6 +65,19 @@ test('hundreds of fish cost less than a room, and one great thing far less', () 
     expect(trianglesOf(sharkGeometry())).toBeLessThan(16_000);
     for (const draw of [humpbackGeometry, spermWhaleGeometry, leviathanGeometry])
         expect(trianglesOf(draw())).toBeLessThan(20_000);
+});
+
+test('only the great thing has eyes that shine, the same on either side', () => {
+    const shiningIn = (geometry: BufferGeometry) => {
+        const { skin, position } = geometry.attributes;
+        return Array.from({ length: skin.count }, (_, index) => index)
+            .filter((index) => skin.getX(index) === eyeshine)
+            .map((index) => position.getX(index));
+    };
+    for (const draw of [sharkGeometry, humpbackGeometry, spermWhaleGeometry]) expect(shiningIn(draw())).toEqual([]);
+    const shining = shiningIn(leviathanGeometry());
+    expect(shining.filter((x) => x > 0).length).toBeGreaterThan(0);
+    expect(shining.filter((x) => x > 0).length).toBe(shining.filter((x) => x < 0).length);
 });
 
 test('only the great thing opens its jaws, the lower one, from its hinge to its tip', () => {

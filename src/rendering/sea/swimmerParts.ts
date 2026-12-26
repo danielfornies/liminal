@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { clamp, lerp } from '../../shared/math';
 import { lerp3 } from '../../shared/vectors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -20,10 +21,13 @@ type Cut = readonly [front: Vec3, back: Vec3, thick: number];
 /** A point round a body: how far along it, and how far up its side, from -1 under the belly to 1 along the back. */
 export type SkinAt = (along: number, up: number) => number;
 
+/** How pale a point is that shines of itself, as the eyes of the great thing do. */
+export const eyeshine = 2;
+
 export type Part = { points: Vec3[]; triangles: number[]; skins: Vec2[] };
 
 /** The smooth curve through `values` at `places`, which never swings past the values either side of it. */
-const curveThrough = (places: readonly number[], values: readonly number[]): ((place: number) => number) => {
+export const curveThrough = (places: readonly number[], values: readonly number[]): ((place: number) => number) => {
     const rises = places.slice(1).map((place, index) => (values[index + 1] - values[index]) / (place - places[index]));
     const slopes = places.map((_, index) => {
         const [before, after] = [rises[index - 1] ?? rises[index], rises[index] ?? rises[index - 1]];
@@ -173,14 +177,25 @@ export const finsThrough = (cuts: readonly Cut[], look: FinLook): Part[] => {
     ];
 };
 
-/** A tooth, or a spine: a cone of four sides from `foot` to `point`. */
-export const spike = (foot: Vec3, point: Vec3, thick: number, pale: number): Part => {
-    const ring = (at: Vec3, reach: number) =>
-        [0, 1, 2, 3].map((step): Vec3 => {
-            const turn = (step / 4) * Math.PI * 2;
-            return [at[0] + Math.cos(turn) * reach, at[1], at[2] + Math.sin(turn) * reach];
-        });
-    return skinOver([ring(foot, thick), ring(point, 0)], Array(8).fill([pale, 0]));
+/** The same part with every one of its sides flat, and sharp where it meets the next. */
+export const faceted = ({ points, triangles, skins }: Part): Part => ({
+    points: triangles.map((index) => points[index]),
+    triangles: triangles.map((_, corner) => corner),
+    skins: triangles.map((index) => skins[index]),
+});
+
+/** A piece of bone or blade: the block that `corners` enclose, flat on every side and sharp at every edge. */
+export const shard = (corners: readonly Vec3[], pale: number): Part => {
+    // Worked out large, as corners nearer to each other than a little are taken for one.
+    const large = 1000;
+    const hull = new ConvexGeometry(corners.map((corner) => new Vector3(...corner).multiplyScalar(large)));
+    const { position } = hull.attributes;
+    const points = Array.from({ length: position.count }, (_, index): Vec3 => {
+        const { x, y, z } = new Vector3().fromBufferAttribute(position, index).divideScalar(large);
+        return [x, y, z];
+    });
+    hull.dispose();
+    return { points, triangles: points.map((_, index) => index), skins: points.map((): Vec2 => [pale, 0]) };
 };
 
 /** An eye, black and bulging, on either side of a head. */

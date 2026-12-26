@@ -54,10 +54,12 @@ water is, in any place, and that sets how much of it carries (`hearSurf`):
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
 is only the press of the water, a bubble now and then, and what lives down there.
 
-**The great thing of the abyss** (`abyssVoice.ts`) is heard from far up the slope to the lip. All of it is recorded, a whale's
-song, voices that roar and click, and a rush of water, slowed until they belong to something that size:
+**The great thing of the abyss** (`abyssVoice.ts`) is heard from far up the slope to the lip. All of it is recorded, a
+shriek, a pig's squeal, a roar, clicks, cracking bones and a rush of water, slowed until they belong to something that size:
 
-- far off there is only the low song, dull and mostly echo. By the lip there is a throat in it, and the water takes less;
+- **nothing in it glides or sings.** A long clean note falling or rising makes a whale of it, so its recordings are rough;
+- each breaks out and dies away (`dies`), with a slow ticking in the quiet after it. Held level, it is only a noise;
+- far off there is only the shriek, dull and mostly echo. By the lip there are screams in it, and the water takes less;
 - its call comes some 14 dB louder at the lip than where it is first heard, and its roar as it strikes a little louder still.
   All of it goes through one press (`held`), so that nothing breaks up;
 - it never passes the muffling of the world above, since it is in the water with the player. Far off it keeps enough above
@@ -254,7 +256,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 139 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 141 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

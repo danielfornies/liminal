@@ -515,7 +515,7 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   someone who stands at the lip. Its times and distances are in `abyssConfig`:
   - **Its voice is far off** all the way down (`heard`, `abyssDistance`), and close only at the lip.
   - **At the lip a cold light wells up far down now and then** (`glow`), and shapes too big to make out whole pass before it.
-    After a few seconds the thing itself goes by (`passes`).
+    **They are never seen nearer than that**, until it comes: whole and close by, it frightens nobody.
   - **Whoever lingers is come for** (`comes`). Something clicks close by, its voice stops and the lamps fail (`hushed`), and
     then it is there. Going back up the slope in time is enough, though it remembers for a while (`forgets`).
   - **Whoever pushes on is let go** (`insists`). They plunge into the dark with hardly a say in where, and it finds them on
