@@ -47,6 +47,23 @@ const smogBelow = (height: Node<'float'>): Node<'float'> => {
 };
 
 /**
+ * TSL: how much of what lies far off one way from the eye the smog leaves, `direction` a unit vector: the sky's own smog,
+ * without its bellies. `hangs` is how low its underside hangs there, from 0 to 1.
+ */
+export const clearOfSmog = (
+    shared: SharedUniforms,
+    direction: Node<'vec3'>,
+    distance: number,
+    hangs: Node<'float'>,
+): Node<'float'> => {
+    const { x: strength, y: land } = shared.u_smog;
+    const climbs = max(direction.y.mul(distance), 0.05);
+    const over = cameraPosition.y.sub(land.add(smogConfig.from).sub(hangs.mul(smogConfig.hangs)));
+    const crossed = smogBelow(over.add(climbs)).sub(smogBelow(over));
+    return exp(crossed.div(climbs).mul(distance).mul(smogConfig.perMeter).mul(strength).negate());
+};
+
+/**
  * TSL: `color` at `position` as the smog between it and the eye leaves it: a chimney goes up into it and is gone. The
  * bellies are read once, where the look meets the ceiling, so it costs nothing in the many pixels that stay under it.
  * `lies` is how much of it hangs at the place looked at, from 0 to 1.

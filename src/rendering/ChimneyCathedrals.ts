@@ -1,5 +1,5 @@
 import { BufferGeometry, Matrix4, Mesh, type Scene, Vector3 } from 'three';
-import { cameraPosition, float, length, max, uniform } from 'three/tsl';
+import { cameraPosition, dot, float, length, max, smoothstep as smoothstepNode, uniform, vec2 } from 'three/tsl';
 import { InstancedMesh } from 'three/webgpu';
 import { drawPlume } from '../construction/elements/plumes';
 import { type BatchSlot, MeshBatcher } from '../construction/MeshBatcher';
@@ -43,6 +43,8 @@ const cathedralsConfig = {
     stands: [115, 900],
     /** How deep they are drawn: past every stand-in and short of the far plane. */
     drawnWithin: [122, 137],
+    /** None stands before the great wave: they go as they lie nearer the way out to it, by the cosine of the angle between. */
+    givesWay: [0, 0.3],
     /** How much nearer they seem in the haze than they are, and how much of it is left high up: paler than any plant before them. */
     haze: { nearer: 0.3, left: 0.55 },
     /**
@@ -89,13 +91,18 @@ export class ChimneyCathedrals {
         layer: number,
         private readonly unveiler: Unveiler,
     ) {
-        const { most, stands, drawnWithin, haze, clouds, cloudsAt, breadth } = cathedralsConfig;
+        const { most, stands, drawnWithin, givesWay, haze, clouds, cloudsAt, breadth } = cathedralsConfig;
         const below = belowClouds(shared, clouds);
         const look: SkylineLook = {
             throughAir: throughOpenAir(shared, haze.left, haze.nearer),
             remains: (position) => {
-                const nearer = float(cloudsAt).div(max(length(position.xz.sub(cameraPosition.xz)), 1));
-                return below(cameraPosition.add(position.sub(cameraPosition).mul(nearer))).mul(this.presence);
+                const ray = position.sub(cameraPosition).toVar();
+                const away = max(length(ray.xz), 1).toVar();
+                const { x, y, z: risen } = shared.u_greatWave;
+                const seaward = smoothstepNode(...givesWay, dot(ray.xz.div(away), vec2(x, y)));
+                return below(cameraPosition.add(ray.mul(float(cloudsAt).div(away))))
+                    .mul(this.presence)
+                    .mul(seaward.mul(risen).oneMinus());
             },
             corners: drawnFarOff(stands, drawnWithin),
         };
