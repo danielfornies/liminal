@@ -269,6 +269,9 @@ const lockAhead = offsetsWithin(5, 6);
 /** The chunks past its neighbours whose open ground a built floor on the band steps towards. */
 const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
+/** The chunks round a built floor on the band whose rooms kept under the ground it steps down towards: as far off as places drift apart. */
+const deepRampOffsets = offsetsWithin(1, 8);
+
 /**
  * The stretch of the band planning reaches through: from the room `from`, among the places between `least`
  * and `most` chunks along it.
@@ -339,6 +342,7 @@ export class WorldLayout {
     private readonly slides = new Map<string, SkySlide | null>();
     /** Whether each chunk is seen from the ways over the clouds, once asked for, by key. */
     private readonly underSky = new Map<string, boolean>();
+    private readonly besideDeep = new Map<string, number>();
     private isLayingSlide = false;
     /** Where the sea lies, once asked for; null where the world has none. */
     private laidCoast?: Coast | null;
@@ -2966,23 +2970,57 @@ export class WorldLayout {
             beside ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
         if (level < lowest) return Math.ceil(lowest / storey) * storey;
         const reached = level > highest ? Math.floor(highest / storey) * storey : level;
-        const sunk = Math.max(this.sunkUnderLand(coordinates, zone, reached), Math.ceil(lowest / storey) * storey);
-        return Math.min(reached, sunk);
+        const sunk = Math.floor(this.mostBesideDeep(coordinates) / storey) * storey;
+        return Math.min(reached, Math.max(sunk, Math.ceil(lowest / storey) * storey));
+    }
+
+    /** The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. */
+    private sunkUnderLand(coordinates: ChunkCoordinates, zone: ZoneId, level: number): number {
+        const { storey } = elevationConfig;
+        return Math.min(level, Math.floor(this.mostUnderLand(coordinates, zone) / storey) * storey);
     }
 
     /**
-     * The level of a room of a deep place: under the ground wherever the ways over the clouds look down on it. A court
-     * open to the sky in the middle of one goes down with the highest of the rooms round it.
+     * The most a room of a deep place may rise to under the ways over the clouds, no bound for any other room. A court
+     * open to the sky in the middle of such a place goes down with the highest of the rooms round it.
      */
-    private sunkUnderLand(coordinates: ChunkCoordinates, zone: ZoneId, level: number): number {
-        if (!this.comesToGround || (zone !== 'courtyard' && !deepPlaces.includes(zone))) return level;
+    private mostUnderLand(coordinates: ChunkCoordinates, zone: ZoneId): number {
+        if (!this.comesToGround || (zone !== 'courtyard' && !deepPlaces.includes(zone)))
+            return Number.POSITIVE_INFINITY;
 
         const rooms = zone === 'courtyard' ? roomsRoundCourtOf(this.seed, coordinates) : [coordinates];
-        const { storey } = elevationConfig;
         const deepest = rooms
             .filter((room) => deepPlaces.includes(this.zoneOf(room)) && this.isUnderSky(room))
             .map((room) => landHeight(this.seed, middleOf(room)) - skyLineConfig.crater);
-        return deepest.length ? Math.min(level, Math.floor(Math.max(...deepest) / storey) * storey) : level;
+        return deepest.length ? Math.max(...deepest) : Number.POSITIVE_INFINITY;
+    }
+
+    /**
+     * The most a built room on the band may rise to beside the rooms kept under the ground (`mostUnderLand`): a climb
+     * more for each room further off, less a storey, so the walk comes down to them and never meets a cliff that no move
+     * of the floors ahead could mend.
+     */
+    private mostBesideDeep(coordinates: ChunkCoordinates): number {
+        if (!this.comesToGround) return Number.POSITIVE_INFINITY;
+
+        const key = chunkKey(coordinates);
+        const known = this.besideDeep.get(key);
+        if (known !== undefined) return known;
+
+        const { maximumRise, storey } = elevationConfig;
+        let most = this.mostUnderLand(coordinates, this.zoneOf(coordinates));
+        for (const [dx, dz] of deepRampOffsets) {
+            const room = { x: coordinates.x + dx, z: coordinates.z + dz };
+            const zone = this.zoneOf(room);
+            if ((zone !== 'courtyard' && !deepPlaces.includes(zone)) || !this.onBand(room)) continue;
+
+            most = Math.min(
+                most,
+                this.mostUnderLand(room, zone) + (Math.abs(dx) + Math.abs(dz)) * (maximumRise - storey),
+            );
+        }
+        this.besideDeep.set(key, most);
+        return most;
     }
 
     /**
@@ -3388,6 +3426,7 @@ export class WorldLayout {
         this.feet.clear();
         this.slides.clear();
         this.underSky.clear();
+        this.besideDeep.clear();
         this.skyStarts.clear();
         this.seaLevels.clear();
         this.wildness.clear();

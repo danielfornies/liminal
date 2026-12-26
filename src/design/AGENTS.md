@@ -272,6 +272,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     wherever the ways look down on them (`landOver`), since their bare roofs would show. Near the ways every
     room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel counts
     as the sewers it stands in: it goes down with them, and stays open to the sky.
+  - **The walk steps down to rooms kept under the ground**, a climb at a time over the last eight rooms before them
+    (`mostBesideDeep`). No move of the floors ahead can lift them, so a cliff there would end the walk.
   - **The foot always leads on.** The rooms behind it are never walled off as a pocket, and may be left by a climb
     (`openPockets`).
   - **One straight slide goes all the way down** (`skySlides.ts`): from beside the way, up to seven rooms back, through the
