@@ -250,6 +250,20 @@ export const precincts = {
         ways: { door: 0.62, wide: 0.1, wall: 0.28 },
         laidBy: laysOutposts,
     },
+    /** A furniture store with nothing round it but corn, and a block of offices on a green hill. */
+    strays: {
+        blocks: { cornfield: { furnitureStore: 1 }, downs: { office: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 5,
+            share: 0.5,
+            shapes: { square: 2, wide: 1, deep: 1 },
+            streams: { row: 'strayRow', block: 'strayBlock', shape: 'strayShape' },
+        },
+        stream: 'strayKind',
+        ways: { door: 0.66, wide: 0.08, wall: 0.26 },
+        laidBy: laysHomes,
+    },
     /** A glasshouse by itself in the dark of the woods, still lit and warm. */
     hothouses: {
         blocks: { forest: { winterGarden: 1 } },

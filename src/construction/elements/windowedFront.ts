@@ -13,6 +13,8 @@ type FrontWindow = {
     head: ArchKind;
     panes: Vec2;
     frame: MaterialKey;
+    /** What the ones with no light in them are glazed with, where it is not the dark. */
+    pane?: MaterialKey;
     /** The share of them with a light on. */
     lit: number;
     /** What hangs in the ones that are lit, if anything. */
@@ -46,7 +48,7 @@ const drawWindow = (site: FacadeSite, [x0, x1]: Vec2, floor: number, front: Wind
     if (!site.isClearOfOpening({ span: [span[0] - 0.15, span[1] + 0.15], heights: [sill - 0.1, crown + 0.2] })) return;
 
     const isLit = random.chance(look.lit);
-    const pane = isLit ? 'litWindow' : 'darkWindow';
+    const pane = isLit ? 'litWindow' : (look.pane ?? 'darkWindow');
     if (look.head === 'flat') mesh.box(pane, [span[0], sill, 0.05], [span[1], springing, 0.066], ['n']);
     else {
         site.shape(pane, archOpening(look.head, span, [sill, springing], 8), [0.05, 0.066]);

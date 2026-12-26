@@ -8,6 +8,8 @@ This applies to dreams you have not started yet.
 
 - The concrete halls have a lake in the middle. It has been put on a shelf. You walk through it at the bottom, dry, and there is a boat next to your head.
 - There is a glasshouse in the forest, with the evening left on in it. The trees outside have come up to the glass to look at the trees inside.
+- A furniture store has opened in the middle of the corn. There is a chair on the roof, lit, so you can find it. Nobody has said where the car park is.
+- On the very green hill there is now an office. It is all windows and all of them are of the hill.
 
 ## 26 December 2026, people live in the megastructure
 

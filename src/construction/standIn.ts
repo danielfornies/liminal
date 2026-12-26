@@ -1,3 +1,4 @@
+import { frontOn } from '../design/fronts';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
@@ -82,7 +83,8 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     const height = edgeWallHeight(owner, side);
     const depth = -standInConfig.wallInset;
     const normal = wallFaceNormal(side);
-    const { wallLower, wallUpper } = zone.materials;
+    const facing = frontOn(owner.info.record.zone, edges[side].neighbor.zone)?.facing;
+    const { wallLower, wallUpper } = facing ? { wallLower: facing, wallUpper: facing } : zone.materials;
     for (const segment of wallSegments([0, owner.size], openings, height, edgeWallBottom(owner, side))) {
         const top = segment.top ?? height;
         for (const [material, bottom, upTo] of [
@@ -184,6 +186,8 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         } else if (borderOf(owner, side)) drawBorderOutline(owner, mesh, side);
         else drawEdgeWall(owner, mesh, side);
         if (zone.form?.facade === 'plant' && shape.kind !== 'open') drawPlantOutline(owner, mesh, side);
+        if (frontOn(info.record.zone, neighbor.zone)) continue;
+
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))
             drawFarmOutline(owner, mesh, side);
     }

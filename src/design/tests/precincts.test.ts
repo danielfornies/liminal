@@ -181,7 +181,11 @@ describe('places that stand within another', () => {
         expect(precinctsOf('winter', 18)).toBe(precincts.outposts);
         expect(precinctsOf('forest', 18)).toBeUndefined();
         expect(precinctsOf('forest', 19)).toBe(precincts.hothouses);
-        const wild: Precincts['blocks'] = { ...precincts.outposts.blocks, ...precincts.hothouses.blocks };
+        const wild: Precincts['blocks'] = {
+            ...precincts.outposts.blocks,
+            ...precincts.hothouses.blocks,
+            ...precincts.strays.blocks,
+        };
         for (const [ground, buildings = {}] of typedEntries(wild))
             for (const [building] of typedEntries(buildings)) expect(frontOn(ground, building), building).toBeDefined();
     });

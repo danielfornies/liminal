@@ -210,6 +210,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     the baths. What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
   - **glasshouses in the forest**, from the nineteenth edition (`hothouses`): a botanical house by itself among the trees,
     evening in all its windows, seen between the trunks from far off.
+  - **strays**, from the same edition: a furniture store alone in the corn with a chair alight on its roof, and a block of
+    offices all of glass on a green hill, the hill and the sky in its windows.
   - A set may bring ways of its own (`ways`) and stand at its host's level (`onItsHost`). Older worlds have none of these.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.

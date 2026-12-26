@@ -250,6 +250,8 @@ export const cityMaterials = {
     roadPaint: { ...plain('#d9d6cc', 0.55), puddles: true },
     darkWindow: plain('#14171c', 0.08, 0.3),
     litWindow: glow('#ffc98a', 1.6),
+    /** The glass of an office block by day, more sky than window. */
+    skylineGlass: plain('#8fbdea', 0.06, 0.75),
     paintYellow: plain('#d1a326', 0.6),
     curb: plain('#77746e', 0.85),
     /** Setts: the street of an older town than the one built over it. */
