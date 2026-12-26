@@ -27,6 +27,13 @@ import type { ZoneDefinition } from './zones';
 export type SkyCrossing = { along: number; heading: Vec2 };
 
 /**
+ * The one straight slide out of the sky (`design/skySlides.ts`), in world metres: the middle of its `top` edge and of the
+ * edge at its `foot`, the point of the way over the clouds its landing is reached `from`, and the look it keeps from end to
+ * end: that of the zone over the clouds it leads out of.
+ */
+export type SkySlide = { from: Vec2; top: Vec3; foot: Vec3; zone: 'skyway' | 'fallenSky' };
+
+/**
  * One side of a chunk as its builder sees it: what the edge is and what lies beyond. Heights are in the
  * chunk's own frame, metres above its floor plane: `rise` is how far the neighbour's floor plane stands
  * above this one (negative below), and `level` is where you walk through the opening, if there is one.
@@ -139,6 +146,12 @@ export type ChunkInfo = {
     echo?: DreamEcho;
     /** The house someone has come back to in the night: its lamps out, and its front door locked behind them. */
     returned?: true;
+    /** The slides out of the sky that cross the chunk; undefined in the worlds whose slides wind round a tower. */
+    skySlides?: readonly SkySlide[];
+    /** How far under the ground the floor lies, at the foot of the sky before a deep place: at the bottom of a crater. */
+    crater?: number;
+    /** Land lies over the room in place of a roof: a deep place, seen from the ways over the clouds. */
+    landOver?: true;
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
     hallway?: HallwayPart;
     /**

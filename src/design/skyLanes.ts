@@ -6,7 +6,7 @@ import { chunkKey } from '../world/chunkKeys';
 import type { ArchetypeId } from './archetypes';
 import { elevationConfig, landHeight } from './elevation';
 import { bandPointAt, headingAt, journeyPlan, middleAt } from './journey';
-import { skyLineConfig } from './skyLines';
+import { plainWays, skyLineConfig } from './skyLines';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -22,6 +22,8 @@ export const skyLaneConfig = {
     bridgeEvery: 9,
     /** Both lanes keep to one level for this long, then step up or down together. */
     levelFor: 9,
+    /** Where a walk begins over the clouds, level with the home, they climb this far, in metres, once every so many rooms. */
+    climbs: { by: 13.5, every: 1.5 },
     /** The least a lane keeps from the corners of the rooms it crosses, in metres. */
     clearOfCorners: 1.7,
     /** How much rarer a room with something standing where the ways meet comes up where a lane only runs through. */
@@ -38,15 +40,12 @@ export const laneChutes = { skyway: 'skyChute', fallenSky: 'stormChute' } as con
     Record<ZoneId, ArchetypeId>
 >;
 
-/** The rooms over the clouds that are nothing but the way running through them. */
-const plainWays: readonly ArchetypeId[] = ['cloudWalk', 'fallenWalk'];
-
 /** The odds of each room a lane only runs through: nearly always the plain way, seldom something standing in it. */
 export const alongTheWay = (odds: Partial<Record<ArchetypeId, number>>): Partial<Record<ArchetypeId, number>> =>
     Object.fromEntries(
         Object.entries(odds).map(([id, weight]) => [
             id,
-            plainWays.includes(id as ArchetypeId) ? weight : (weight ?? 0) * skyLaneConfig.alongTheWay,
+            Object.values<string>(plainWays).includes(id) ? weight : (weight ?? 0) * skyLaneConfig.alongTheWay,
         ]),
     );
 
@@ -115,4 +114,10 @@ export const laneLevel = (seed: number, along: number): number => {
     });
     const land = Math.max(...heights);
     return Math.round((land + skyLineConfig.altitude) / elevationConfig.storey) * elevationConfig.storey;
+};
+
+/** The most the level of the lanes may be so many rooms on from where a walk begins over the clouds. */
+export const climbedBy = (rooms: number): number => {
+    const { by, every } = skyLaneConfig.climbs;
+    return by * Math.max(0, Math.floor(rooms / every));
 };

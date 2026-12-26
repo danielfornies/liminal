@@ -85,6 +85,8 @@ const heavenWhite = {
 export const heavenMaterials = {
     heavenLawn: lawn,
     heavenLawnFringe: fringe(lawn, lawnSurface, 9607),
+    /** The same lawn where it lies over a deep place, whose own dark never reaches it. */
+    aloftLawn: { ...lawn, outside: true },
     heavenPath: { kind: 'standard', ...textures.heavenPath, footstep: 'gravel' },
     /** Smooth white render glazed like porcelain, as the walls that stand in the flowers. */
     heavenWhite,

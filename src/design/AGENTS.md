@@ -14,6 +14,7 @@ the save, physics, doors and unease.
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
 | `skyLanes.ts` | Where the two lanes over the clouds run, cross from room to room and join, and how high they lie |
+| `skySlides.ts` | Where the one straight slide out of the sky sets off, how steeply it falls and what it keeps clear of |
 | `transitions.ts` | How two zones meet, and what lies between two that are unrelated |
 | `meetings.ts` | Which rooms suit which neighbours, so the room at a border belongs between the two |
 | `minglings.ts`, `strays.ts` | What each place leaks through its doorways into the next, and the things of each place that turn up elsewhere |
@@ -262,6 +263,25 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     whole stretch over the clouds or none of it (`aloft` on a `Rise`), or it would break a lane in two. Only a step of
     more than a room climbs is eased where it stands, the lanes past it moving with it (`step` on a `Rise`).
   - Rooms with something standing in them come up where ways meet, and seldom along a lane (`alongTheWay`).
+- **Out of the sky, down to the ground.** From edition 22 on (`comesToGround`), whoever leaves heaven or hell on earth comes
+  down to the land itself, whatever lies past it:
+  - **The room a lane leaves the sky by stands on the ground** (`footAt` in `world/WorldLayout.ts`), and the place past it
+    begins at that level.
+  - **Hell, caves, catacombs and sewers (`deepPlaces`) begin under the ground.** That room is then a crater,
+    `skyLineConfig.crater` deep, its floor level with theirs and banks of land round it. Meadow lies over those places
+    wherever the ways look down on them (`landOver`), since their bare roofs would show. Near the ways every
+    room of theirs keeps that far under the ground, on the band and off it (`sunkUnderLand`). A storm channel counts
+    as the sewers it stands in: it goes down with them, and stays open to the sky.
+  - **The walk steps down to rooms kept under the ground**, a climb at a time over the last eight rooms before them
+    (`mostBesideDeep`). No move of the floors ahead can lift them, so a cliff there would end the walk.
+  - **The foot always leads on.** The rooms behind it are never walled off as a pocket, and may be left by a climb
+    (`openPockets`).
+  - **One straight slide goes all the way down** (`skySlides.ts`): from beside the way, up to seven rooms back, through the
+    open air to that room's floor. It is planned once, in world metres, clear of every way, terrace and hill, and each
+    room it crosses builds its own stretch. The save keeps it (`slides`) before any of those rooms is decided. Where none
+    fits, about one time in twenty, the tower's stair is the way down.
+  - **A walk that begins over the clouds climbs first** (`climbs` in `skyLanes.ts`). The home hangs level with the first
+    room, so its lanes rise from there to their height, or the way down would be a few metres.
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach

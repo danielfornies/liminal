@@ -305,6 +305,14 @@ const roomsRoundCourt = ({ x, z }: ChunkCoordinates): ChunkCoordinates[] =>
         { x: x + 2, z: z + along },
     ]);
 
+/** The rooms round the court a chunk of a courtyard lies in, or none where it stands in no block. */
+export const roomsRoundCourtOf = (seed: number, coordinates: ChunkCoordinates): ChunkCoordinates[] => {
+    const blocks = precinctsHolding('courtyard', journeyEditionOf(seed)).flatMap(
+        (precincts) => standsInBlock(seed, coordinates, 'courtyard', precincts) ?? [],
+    );
+    return blocks.slice(0, 1).flatMap(roomsRoundCourt);
+};
+
 /**
  * The world height of a chunk's floor plane by the rules alone. Open land stands at the height of the
  * land at its middle, its ground rolling above and below; built places take the level of their wing.

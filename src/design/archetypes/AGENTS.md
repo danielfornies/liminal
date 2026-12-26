@@ -603,8 +603,12 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     deck on a deep keel, or a colonnade. Over hell on earth it is a ribcage, black masts leaning away, a basalt
     viaduct, a knife of a keel, or a nave with its ribs broken. All of it stands outside the rails, under the deck or
     well overhead. A new kind crosses each border at one height, and says whether its deck is of glass and how it is railed.
-  - Where a lane comes to a built place far below, it ends in a tower (`skyChute`, `stormChute`): slides fall round it to
-    the door, and a stair inside climbs back up.
+  - **The way out is one long straight slide to the ground** (`buildStraightSlides`, planned by `design/skySlides.ts`). It sets off
+    from a landing beside the way, rooms before the end, and comes down at the foot of the sky (`skyFoot`), where the tower's
+    stair climbs back up. Before a deep place that foot is the floor of a crater. **It never bends**, and every
+    room it crosses keeps clear of it.
+  - In worlds planned before edition 22, a lane that comes to a built place far below ends in a tower instead (`skyChute`,
+    `stormChute`): slides fall round it to the door, and a stair inside climbs back up. Keep both for those worlds.
   - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
     neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
     (`swing`), so a way runs on through many rooms as one long curve.
@@ -616,9 +620,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - **They are climbed to from the ground in one great climb** at the foot of the sky (`skyFoot`), wherever a
     room over the clouds lies beside open land. The hill carries on under it (`standsOnLand`), and in the
     middle stands a round tower 36 m high or more (`planAscent`, `construction/elements/roundTower.ts`), a
-    stair winding up against the inside of its wall round a thread of light. From its head, straight slides fall
-    side after side round the tower, back down to the hill, leaving room under them for every way in
-    (`ascentCorners`).
+    stair winding up against the inside of its wall round a thread of light. In worlds planned
+    before edition 22, straight slides fall from its head side after side round the tower, back down to the hill, leaving
+    room under them for every way in (`ascentCorners`).
   - **Between the ways, a climb is a straight stair with a straight slide beside it** (`addSlide`). A long one
     slants across the room to fit (`tilts`), its foot kept clear of the borders and facing the way that comes to
     it. A round tower stands in the air only where no straight stair fits (`towersTo`).
@@ -647,7 +651,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     (`Atmosphere.aurora`, the hemisphere of the zone). A storm is nearly always rolling in the cloud below, flashing through
     the sea of cloud, its thunder coming from under your feet. Balls of fire fall far off, only once somebody has walked
     there for a while (`rendering/Fireballs.ts`).
-  - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): straight slides, their
+  - Its ways end as heaven's do, one straight slide going down to the ground, its rims lit red, or into a crater before hell.
+  - In worlds planned before edition 22, a way may end at the slide into hell (`hellChute`): straight slides, their
     rims lit red, fall side after side round a hollow black tower, from 13.5 m to 90 m into the earth, to a
     floor at the door to hell. A stair winds up inside the tower, so the way back is on foot.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in

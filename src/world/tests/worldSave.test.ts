@@ -278,6 +278,17 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), rises: [{ along: 'far', by: 9 }] }).rises).toBeUndefined();
     });
 
+    test('keeps the slide out of the sky to each room at its foot, or that none fits, less any it cannot read', () => {
+        const slide = { from: [8, 8], top: [10, 45, 8], foot: [60, 0, 8], zone: 'skyway' };
+        const slides = {
+            '3,0': slide,
+            '9,0': null,
+            '5,0': { ...slide, zone: 'hell' },
+            '7,0': { ...slide, top: [10, 45] },
+        };
+        expect(parseSave({ ...emptySave(), slides }).slides).toEqual({ '3,0': slide, '9,0': null });
+    });
+
     test('keeps when the player left and the picture of it, less one that is no JPEG', () => {
         const left = { at: 1_700_000_000_000, picture: 'data:image/jpeg;base64,AAAA' };
         expect(parseSave({ ...emptySave(), left }).left).toEqual(left);
