@@ -7,6 +7,7 @@ What changed in the game with each update of the live site, newest first.
 This applies to every dream, including the one you are in.
 
 - Where gardens stood high above a graveyard or a field, their houses stopped at the height of the gardens and hung over it. They now go all the way down. There are more floors than there were, and somebody is in on most of them.
+- Up in the snow, water that had frozen as it fell came out through the back of the rock in a flat blue sheet, like a door left standing. It now stays on the side it fell down.
 
 ## 26 December 2026, no way through
 
