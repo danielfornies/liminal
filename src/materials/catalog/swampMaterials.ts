@@ -3,6 +3,7 @@ import type { MaterialSpec, StandardSpec } from '../materialSpec';
 import { recipe } from '../materialSpec';
 import { photoGroundTexture, wetMudTexture } from '../textures/groundTextures';
 import { cragRockTexture } from '../textures/rockTextures';
+import { grassTuftTexture } from '../textures/wildTextures';
 import { fringe, hex, laidAt } from './helpers';
 
 /** The mud of the swamps, painted again for the ragged fringe it lays over the ground beside it. */
@@ -28,6 +29,7 @@ const textures = {
     mireStone: laidAt([2.2, 2.2], (meters) =>
         cragRockTexture({ seed: 9904, color: hex('#a3a398'), stain: hex('#4a4538'), wetness: 0.4, meters }),
     ),
+    reedTuft: recipe(() => grassTuftTexture({ seed: 9905, color: hex('#2f2a20'), tip: hex('#57503f'), size: 512 })),
 };
 
 const swampMud = {
@@ -56,5 +58,14 @@ export const swampMaterials = {
         ...textures.mireStone,
         patches: { cover: 0.34, meters: 0.55, amount: 0.62, color: '#3a3328', roughness: -0.12 },
         footstep: 'concrete',
+    },
+    /** Reeds and sedge that died standing in the mud, brown and wet through. */
+    reedTuft: {
+        kind: 'standard',
+        textures: textures.reedTuft,
+        repeatMeters: [1, 1],
+        cutout: true,
+        sway: 0.1,
+        castShadow: false,
     },
 } as const satisfies Record<string, MaterialSpec>;

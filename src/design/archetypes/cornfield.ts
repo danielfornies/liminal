@@ -16,7 +16,18 @@ import type { LightBehavior } from '../../types/lights';
 import { sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
-import { along, around, besideIn, gatesOf, isBeside, plantCorn, runsOn, waysTo, within } from './countryKit';
+import {
+    along,
+    around,
+    besideIn,
+    gatesOf,
+    isBeside,
+    layStubble,
+    plantCorn,
+    runsOn,
+    waysTo,
+    within,
+} from './countryKit';
 import { anyWay, askew, axisFrame, footprintOf, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 /**
@@ -201,7 +212,7 @@ const combineSwath: Archetype = {
     label: 'Combine in the corn',
     weight: 1.6,
     build: (context) => {
-        const { size, random, mesh } = context;
+        const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const across = random.range(6.2, size - 6.2);
         const stop = random.range(7, 10);
@@ -212,11 +223,7 @@ const combineSwath: Archetype = {
         context.placement.reserve(rectAround(frame.point(stop, across), 0.1));
         addCombine(context, { position: frame.point(stop, across), turns: frame.axis === 'x' ? 0 : 3, decay: 'whole' });
         // Stubble in rows where it has been, and the bales it dropped.
-        for (let line = across - 2.7; line <= across + 2.7; line += 0.6)
-            for (let at = 0.4; at < stop - 3.2; at += 0.42) {
-                const [x, z] = frame.point(at + random.range(-0.1, 0.1), line + random.range(-0.08, 0.08));
-                mesh.box('hay', [x - 0.03, 0, z - 0.03], [x + 0.03, random.range(0.08, 0.2), z + 0.03], ['bottom']);
-            }
+        layStubble(context, frame, [0.4, stop - 3.2], [across - 2.7, across + 2.7]);
         const bales = frame.point(random.range(2.4, 3.6), across + random.pick([-0.9, 0.9]));
         if (context.placement.claim(rectAround(bales, 1.9), { borderMargin: 0.3 }))
             addHayBales(context, { position: bales, turns: 0 });

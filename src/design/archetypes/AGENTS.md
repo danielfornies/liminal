@@ -120,6 +120,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A herd that was crossing in single file, the last of it rearing and only a muzzle left of the first; someone still
     hauling on the rope of a horse that stopped; a crowd half under, all of them turned to the one tree that stands.
   - A causeway of planks gone down in the mud; rows of posts, one for each of those it took; a tortoise as big as a hill.
+  - Three rooms where it is not all mud (`swampWilds.ts`): a bed of dead reeds taller than anyone with lanes of black water
+    through it, the one dry place in the swamp with nothing on it, and a farmhouse gone down to its eaves with a light still in
+    its gable. Reeds are drawn on two cards beside the water and on one behind that, since cards over cards are what they cost.
   - The people and the beasts are museum scans set into the mud at one of three depths (`sinkingPeople`,
     `sinkingBeasts`), with a coat of mud that has run down them. What each stands on stays under the mud.
 - **Cabins** (`elements/cabin.ts`, `elements/cabinKeepers.ts`) stand alone in open country: of logs in the winter and
@@ -162,6 +165,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   to stand inside, a scrapyard under its crane, a reactor still burning in its broken hall, tank farms, ponds that
   glow green and wells nodding at nothing. A mountain of plant stands in the open with a way through its foot
   between two furnaces, and a robot as tall as a house kneels in its own scrap.
+  - One yard has no plant in it at all (`slagRidges` in `leftGrounds.ts`): slag tipped in long ridges, all one way over the whole world.
   - Nowhere is it shut in by a wall: its sides are heaps of plant up to 38 m high, with chimneys over them
     (`construction/AGENTS.md`, façade `plant`).
   - `industryKit.ts` lays both. `layAisles` or `layRingWay` reserves the ways first, `standMachines` then stands the
@@ -234,6 +238,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - A brook along the floor of each valley, to wade, with a chalk path beside it.
   - Now and then another path, off over the hills.
   - One great tree by itself, very rarely (`loneTree`).
+  - Now and then a shape in the land itself (`downsLandforms.ts`): a long barrow, a ring bank with one way in, a chalk pit bitten
+    out of a hill, a round bowl deep enough to lose the horizon in, a dew pond, a maze cut in the turf. They are made of ground alone
+    (`shapeGround`, `context.fillHollow`, `context.bareGround`), and stand clear of every path and brook (`drySpot`).
   - No oddities (`keptEmpty` in `design/oddities.ts`), but at the end of a dead end. No art, beasts, furniture or flowers.
 - **Corn fields** (`cornfield.ts`, family `land`): corn at the end of its year, over head height, is the wall, under a dim
   grey-green dusk that is often fog. `plantCorn`
@@ -247,6 +254,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     Nothing stands in them.
   - **Lost in the corn** (`cornMaze`): a maze of narrow ways, most of them blind, with now and then a scarecrow at the end of
     one. It has wings of its own (`design/quarters.ts`), so only some of the fields are mazes.
+  - **The cut field** (`cutField` in `cutGrounds.ts`): stubble in rows (`layStubble`) with the corn in a wall round it, and in half of them
+    one dead tree. Cut fields side by side are one field.
 - **Back gardens** (`backyards.ts`, family `land`): boarded fences with gaps rotted through (`addPaling`), and between
   them narrow gardens, each with a path of slabs down to its shed. Every garden of a row holds the same one thing in the
   same place (`GardenKind`). Others are a pool gone green or drained with a party in it, every swing of the street in one
@@ -255,6 +264,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   An orchard grows at the bottom of some. **In most wings nobody came back** (`letGo` in `design/groundCover.ts`): long
   grass stands to the waist along the fences, the walls and the path, and thins out over the middle of the lawn. Whatever is
   still walked goes in `context.keptClear`, and the grass leaves it open.
+  Two gardens are made of nothing but how they are cut and fenced (`cutGrounds.ts`): one lawn still mown in stripes with nothing on
+  it, and a garden fenced round inside another, inside another, with a chair in the last.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
@@ -393,6 +404,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     rooms on them, four to a floor in papers of their own, with sawn joists where the boards were, a door shut on each landing that
     is gone, and one chimney with a fireplace for every floor. One of the fires, out of reach, is lit. In a low house the
     lamp hangs from the top.
+  - Three rooms hold nothing but how the houses were built (`bareHouses.ts`): one loft over the whole terrace, a chimney and a pane to each
+    house (`sharedLoft`); the stairs of every house side by side, each up to the same shut door (`everyStair`); and four empty
+    rooms with the paper still clean where the pictures and the wardrobe were (`whereTheyHung`).
   - The way down goes to a brick cellar, never more than three storeys, since any deeper its last flight has no headroom.
   - A garden window (`addGardenWindow`) goes only in a wall that gives on a garden (`gardenSides`). A front room that can take none
     has a weak bulb, or it would be black.
@@ -502,7 +516,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   The open places:
   - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
     decades ago in pale daylight, shut in by the blocks of the town it was built for, after Pripyat. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
-    roof, birches grown up through it all (`grownOver`).
+    roof, birches grown up through it all (`grownOver`). In one place the ride itself is gone (`whereARideStood` in
+    `leftGrounds.ts`), and nothing has grown on the round it stood on.
   - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): at
     dusk, almost every bulb dead. Its rooms: the midway and sideshow alley (a paved lane between stall rows),
     the carousel, tea cups, swing ride, helter-skelter and ring of horses, the big wheel, dodgems, ghost
@@ -533,6 +548,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
       under slats, and a walk at the height of the crowns, met only below a door a storey up.
     - In `climateHouses.ts`: a gully of ferns, one row of cacti each taller than the last, the same orchid two hundred times
       turned to look at the one empty pot, and a fig that has filled its house.
+    - In `leftGrounds.ts`: a house dug over in straight ridges from wall to wall, with nothing planted in it.
     - The lily house, the open cage and the glasshouse in a glasshouse are below, among the strange rooms.
   - **Japanese gardens** (`japaneseGarden.ts`, zone `japaneseGarden`): out of doors, each room one thing. A red bridge over a still
     pond, a hall on an island, a pavilion under willows, raked gravel with fifteen stones of which one is always hidden,
@@ -567,7 +583,7 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     while the crypt, the burnt chapel and the Passion have no window at all. Give a new room its own light there.
   - Two halls hold one thing each (`cathedralHalls.ts`): a drowned nave, its pews in their rows in still black water that
     has the whole floor, candles adrift down the aisle; and a labyrinth, a bare hall with a way of pale stone laid seven
-    times round its floor to one candle.
+    times round its floor to one candle (`shared/labyrinth.ts`, which the turf maze of the downs is cut to as well).
   - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família.
     - The forest of stone: columns that branch from glowing knots into a vault of folded stars, tiers of windows
       round it. Giants stand half in the rock, and bodies have grown into the feet of some trees. Where the world
@@ -592,6 +608,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     basin, in white walls without a window under a roof of sky.
   - The reliquary is made like the inside of its own casket: a round chamber gold to the point of its vault, with no
     window and no lamp but the little gold house in the middle.
+  - The seam of light (`lightSeam.ts`) is a bare white hall without a window, open along one thin straight line over its floor and up
+    its walls, with the gold behind it.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
   sky, gravel paths winding over their tops from every opening to a hub, and white arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).

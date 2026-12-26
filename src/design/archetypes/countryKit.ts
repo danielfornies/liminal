@@ -8,6 +8,7 @@ import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ArchetypeId } from '.';
+import type { AxisFrame } from './recipes';
 
 /** What the rooms of the open country share: ways in from every opening, corn carved round them. */
 
@@ -46,6 +47,30 @@ export const waysTo = (context: ChunkContext, hub: Vec2, wander = 2.6): Vec2[][]
         ];
         return [at, first, middle, hub];
     });
+};
+
+/** The stalks of stubble, in metres: from one row to the next, from one clump to the next along it, and between its stalks. */
+const stubble = { row: 0.6, clump: 0.42, stalk: 0.14, thick: 0.013 } as const;
+
+/** Stubble in rows where corn has been cut, over `along` and `across` of `frame`: thin stalks, each leaning its own way. */
+export const layStubble = (
+    { mesh, random }: ChunkContext,
+    frame: AxisFrame,
+    [from, to]: Vec2,
+    [low, high]: Vec2,
+): void => {
+    for (let line = low; line <= high; line += stubble.row)
+        for (let at = from; at < to; at += stubble.clump) {
+            const [along, across] = [at + random.range(-0.1, 0.1), line + random.range(-0.08, 0.08)];
+            const height = random.range(0.1, 0.24);
+            for (const stalk of [-1, 0, 1]) {
+                // Which way each leans follows from where it stands.
+                const lean = 0.05 * Math.sin((along + stalk) * 17 + across * 31);
+                const [x, z] = frame.point(along + stalk * stubble.stalk, across + lean * 0.6);
+                const top = height * (1 + lean * 7);
+                mesh.tube('hay', [x, -0.02, z], [x + lean, top, z - lean * 0.8], stubble.thick, 3);
+            }
+        }
 };
 
 /** How far apart the corn's grid of cells stands, in metres. */

@@ -32,7 +32,7 @@ export const quarterConfig = {
             ['pylonLine', 'emptyLot'],
         ],
         backyards: [
-            ['gardens', 'washingLines', 'backLane'],
+            ['gardens', 'washingLines', 'backLane', 'gardenInGarden'],
             ['gardens', 'greenPool', 'dryGardenPool'],
             ['orchard', 'treeHouse', 'playGarden'],
         ],
@@ -40,7 +40,7 @@ export const quarterConfig = {
             ['cornRows'],
             ['cornMaze'],
             ['cornWays', 'scarecrowField'],
-            ['cornWays', 'combineSwath', 'windPumpClearing', 'titheBarn', 'porchLight'],
+            ['cornWays', 'combineSwath', 'windPumpClearing', 'titheBarn', 'porchLight', 'cutField'],
         ],
         meadow: [['flowerHill', 'whiteArches'], ['bulbFields'], ['flowerHill', 'sunflowers', 'giantFlowers']],
         cemetery: [
@@ -69,7 +69,7 @@ export const quarterConfig = {
         ],
         swamp: [
             ['openMire', 'sinkingCrowd', 'sinkingHerd', 'lastHaul'],
-            ['drownedWood', 'openMire'],
+            ['drownedWood', 'openMire', 'reedBed'],
             ['openMire', 'sunkenCauseway', 'markedDead'],
         ],
         gasworks: [

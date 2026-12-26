@@ -26,6 +26,7 @@ import { arcadeArchetypes } from './arcade';
 import type { Archetype, Descender } from './archetype';
 import { backyardArchetypes } from './backyards';
 import { balloonFieldArchetypes } from './balloonField';
+import { bareHouseArchetypes } from './bareHouses';
 import { bedroomArchetypes } from './bedroom';
 import { bellWellArchetypes } from './bellWell';
 import { betweenLandArchetypes } from './betweenLands';
@@ -56,9 +57,11 @@ import { colossusFeetArchetypes } from './colossusFeet';
 import { cornAirlinerArchetypes } from './cornAirliner';
 import { cornfieldArchetypes } from './cornfield';
 import { courtArchetypes } from './courts';
+import { cutGroundArchetypes } from './cutGrounds';
 import { desertArchetypes } from './desert';
 import { divingWellArchetypes } from './divingTower';
 import { downsArchetypes } from './downs';
+import { downsLandformArchetypes } from './downsLandforms';
 import { drownedVillageArchetypes } from './drownedVillage';
 import { emberMoundArchetypes } from './emberMound';
 import { emptyHouseArchetypes } from './emptyHouses';
@@ -108,8 +111,10 @@ import { houseArchetypes } from './house';
 import { japaneseGardenArchetypes } from './japaneseGarden';
 import { kiteMeadowArchetypes } from './kiteMeadow';
 import { lateSupperArchetypes } from './lateSupper';
+import { leftGroundArchetypes } from './leftGrounds';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { leviathanArchetypes } from './leviathan';
+import { lightSeamArchetypes } from './lightSeam';
 import { megablockArchetypes } from './megablock';
 import { megablockCourt } from './megablockCourt';
 import { megablockHeights } from './megablockHeights';
@@ -176,6 +181,7 @@ import { streetFrayingArchetypes } from './streetFraying';
 import { streetLotArchetypes } from './streetLots';
 import { surrealArchetypes } from './surreal';
 import { swampArchetypes } from './swamp';
+import { swampWildArchetypes } from './swampWilds';
 import { sweepArchetypes } from './sweeps';
 import { thousandMouthsArchetypes } from './thousandMouths';
 import { tiledWaveArchetypes } from './tiledWave';
@@ -428,6 +434,12 @@ export const archetypes = dressed({
     ...flatArchetypes,
     ...flatShopArchetypes,
     ...emptyHouseArchetypes,
+    ...downsLandformArchetypes,
+    ...bareHouseArchetypes,
+    ...swampWildArchetypes,
+    ...cutGroundArchetypes,
+    ...lightSeamArchetypes,
+    ...leftGroundArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

@@ -90,6 +90,7 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     fairBoardsTeal: 'wood',
     minePlank: 'wood',
     pineWood: 'wood',
+    cabinBoards: 'wood',
     birchWood: 'wood',
     charWood: 'wood',
     oakBeam: 'wood',
