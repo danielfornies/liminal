@@ -5,6 +5,7 @@ import {
     NoBlending,
     type PerspectiveCamera,
     RenderTarget,
+    Texture,
     Vector3,
     Vector4,
 } from 'three';
@@ -29,7 +30,7 @@ import {
     vec2,
     vec4,
 } from 'three/tsl';
-import { DepthTexture, MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { contactShadowLights, type SharedUniforms } from '../materials/sharedUniforms';
 import { HeldSlots } from '../shared/heldSlots';
@@ -79,7 +80,7 @@ export class ContactShadows {
         blending: NoBlending,
     });
     private readonly quad: QuadMesh;
-    private readonly depth = texture(new DepthTexture(1, 1));
+    private readonly depth = texture(new Texture());
     private readonly projectionInverse = uniform(new Matrix4());
     private readonly cameraWorld = uniform(new Matrix4());
     private readonly near = uniform(0.1);
@@ -213,7 +214,7 @@ export class ContactShadows {
     }
 
     /** Finds the shadows in the frame just drawn into `depth` by `camera`, for the next frame's surfaces to read. */
-    update(depth: DepthTexture, camera: PerspectiveCamera, seconds: number): void {
+    update(depth: Texture, camera: PerspectiveCamera, seconds: number): void {
         if (!this.visible) return;
 
         // By daylight, or away from every lamp, there is nothing to find.

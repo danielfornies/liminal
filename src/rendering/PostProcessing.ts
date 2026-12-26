@@ -1,20 +1,36 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { all, clamp, convertToTexture, max, pass, renderOutput, select, toneMappingExposure, vec4 } from 'three/tsl';
 import {
-    type DepthTexture,
+    all,
+    clamp,
+    convertToTexture,
+    ivec2,
+    max,
+    pass,
+    renderOutput,
+    screenCoordinate,
+    select,
+    textureLoad,
+    toneMappingExposure,
+    vec4,
+} from 'three/tsl';
+import {
+    FloatType,
     HalfFloatType,
     type Node,
     type PerspectiveCamera,
+    RedFormat,
     RenderPipeline,
     type Scene,
     SRGBColorSpace,
+    type Texture,
+    type TextureNode,
     type UniformNode,
     type WebGPURenderer,
 } from 'three/webgpu';
 import { nodeOf } from '../materials/nodes/nodeOf';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { Vec3 } from '../types/geometry';
-import { ambientOcclusion } from './AmbientOcclusion';
+import { ambientOcclusion, kept } from './AmbientOcclusion';
 import type { CloudNoise } from './CloudNoise';
 import { CloudSea } from './CloudSea';
 import { EyeAdaptation } from './EyeAdaptation';
@@ -72,6 +88,17 @@ const glareOf = ({
 };
 
 /**
+ * The first of the samples `depth` holds for each pixel, in a texture of its own. Every pass after the scene reads the
+ * depth, some of them dozens of times a pixel, and among a pixel's four samples the numbers they want lie far apart.
+ */
+const firstSampleOf = (depth: TextureNode): TextureNode =>
+    kept(vec4(textureLoad(depth, ivec2(screenCoordinate.xy)).r, 0, 0, 1), {
+        type: FloatType,
+        format: RedFormat,
+        resolutionScale: 1,
+    });
+
+/**
  * HDR scene → ambient occlusion → the sea of cloud (`CloudSea`) → shafts of sun (`SunShafts`) → the eye stopping down against glare → bloom → tone mapping → the
  * lens blurring what is out of focus → film grade (soft focus, fringes, glow, fade, grain, dither).
  *
@@ -85,6 +112,7 @@ export class PostProcessing {
     private readonly eye = new EyeAdaptation();
     private readonly grade = createGradeUniforms();
     private readonly scenePass: ReturnType<typeof pass>;
+    private readonly seenDepth: TextureNode;
     private occlusion: boolean;
     private readonly clouds: CloudSea;
     private readonly shafts: SunShafts;
@@ -99,6 +127,10 @@ export class PostProcessing {
         noise: CloudNoise,
     ) {
         this.scenePass = pass(scene, camera, { samples: quality.msaaSamples, type: HalfFloatType });
+        const depth = this.scenePass.getTextureNode('depth');
+        // WebGL hands the depth over with one sample a pixel already.
+        const isSampledOften = quality.msaaSamples > 1 && 'isWebGPUBackend' in renderer.backend;
+        this.seenDepth = isSampledOften ? firstSampleOf(depth) : depth;
         this.occlusion = quality.ambientOcclusion;
         this.clouds = new CloudSea(shared, quality.cloudSteps, noise);
         this.shafts = new SunShafts(shared, quality.shaftSteps);
@@ -110,7 +142,7 @@ export class PostProcessing {
     private chain(): Node<'vec4'> {
         const drawn = this.scenePass.getTextureNode('output');
         const colour = finite(drawn);
-        const depth = this.scenePass.getTextureNode('depth');
+        const depth = this.seenDepth;
         const shaded = this.occlusion
             ? vec4(colour.rgb.mul(ambientOcclusion(depth, this.camera, this.shared)), colour.a)
             : colour;
@@ -133,10 +165,8 @@ export class PostProcessing {
     }
 
     /** The depth of the frame last drawn, for whatever reads it after the frame (see `ContactShadows`). */
-    get depth(): DepthTexture {
-        const { depthTexture } = this.scenePass.renderTarget;
-        if (!depthTexture) throw new Error('The scene pass draws no depth');
-        return depthTexture;
+    get depth(): Texture {
+        return this.seenDepth.value;
     }
 
     set ambientOcclusionVisible(visible: boolean) {

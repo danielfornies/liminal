@@ -210,7 +210,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     from the nineteenth edition (`lakes`).
   - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
     bath house stands in the snow, halls of amber stone among the dunes (`halls`), and a spring open to the sky in the
-    middle of the baths. From the twenty-third edition the halls in the desert stand a long way apart (`loneHalls`). What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
+    middle of the baths. From the twenty-fourth edition the halls in the desert stand a long way apart (`loneHalls`). What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
   - **glasshouses in the forest**, from the nineteenth edition (`hothouses`): a botanical house by itself among the trees,
     evening in all its windows, seen between the trunks from far off.
   - **strays**, from the same edition: a furniture store alone in the corn with a chair alight on its roof, and a block of
@@ -219,6 +219,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     (`streetHomes`, `alleyHomes`, `rainHomes`), more often than anything else there, and as panel blocks by themselves in the
     waste ground (`panelBlocks`). Rows of empty houses stand between the back gardens (`houseRows`), so a walk goes in at a
     kitchen door and out into the next garden. Neither is ever a district or a pocket of its own.
+    **Homes are built as the place round them is**: from the twenty-third edition the neon rain has no such flats
+    (`laysTenementsInTheRain`), only those of its own blocks, as the megastructure has its own cells.
   - **yards**, from the twentieth edition: the plainest indoor places come out under the sky, on the deck of a car park,
     behind a club or an arcade, in the garden department of a furniture store, or in a storm channel off the sewers.
   - **houses in the corn**, from the twenty-first edition (`farmhouses`): a terrace out of some town with nothing round it but

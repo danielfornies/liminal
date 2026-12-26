@@ -3,10 +3,10 @@ import { addBacklitCeiling, addBacklitPanel, letDaylightIn } from '../../constru
 import { wallFrame } from '../../construction/elements/levels';
 import { addCableAnchor, addPortalGantry, addRakingPier, pierSize } from '../../construction/elements/megaPieces';
 import { addPaintedDoor, doorwayOnWall } from '../../construction/elements/paintedDoors';
+import { addPlainChair } from '../../construction/elements/surreal';
 import { addCeilingBeams } from '../../construction/elements/vaults';
-import { addArmchair, addBed, addLampTable } from '../../construction/props/grandProps';
-import { addBookcase, addRockingChair, addSideTable, addTelevision } from '../../construction/props/homeProps';
-import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
+import { addCastBunk, addCastTable, bunkSize } from '../../construction/props/cellProps';
+import { addDesk } from '../../construction/props/officeProps';
 import { addCrateStack } from '../../construction/props/sculptureProps';
 import { addSmallThing } from '../../construction/props/smallThings';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
@@ -30,7 +30,6 @@ import {
 import { addBridge, addChasm } from './megastructureSpaces';
 import {
     anyWay,
-    askew,
     axisFrame,
     claimFreeSpot,
     footprintOf,
@@ -38,6 +37,7 @@ import {
     preferredAxis,
     randomTurns,
     solidSides,
+    turnsToward,
 } from './recipes';
 
 /** The glasses that let a pale, borrowed day into the structure. */
@@ -506,31 +506,32 @@ const catwalkGrid: Archetype = {
     },
 };
 
-/** What the little room inside the wall holds: a bed, a sitting room, or a desk left mid-work. */
-const furnishAlcove = (context: ChunkContext, rect: Rect, forced: boolean): void => {
+/** What the cell inside the wall holds, set against its back and facing `outward`: a bunk, a table laid for two, or a console left mid-work. */
+const furnishAlcove = (context: ChunkContext, rect: Rect, outward: Vec2, forced: boolean): void => {
     const { random } = context;
-    const [cx, cz] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const middle: Vec2 = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const deep = Math.abs(outward[0]) > 0 ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
     const decay = forced ? { decay: randomPropDecay(random) } : {};
-    const at = (position: Vec2, turns: PropPlacement['turns']): PropPlacement => ({ position, turns, ...decay });
-    const kind = random.weighted({ bedroom: 3, sitting: 2, study: 1.5 });
-    if (kind === 'bedroom') {
-        addBed(context, at([cx, rect.z0 + 1.1], 0), random.pick(['damask', 'velvet', 'fabric'] as const));
-        addLampTable(context, at([cx + 1.1, rect.z0 + 0.4], 0), random.chance(0.4));
-    } else if (kind === 'sitting') {
-        addArmchair(context, { ...at([cx - 0.6, cz], 1), pose: askew(random, 0.3) });
-        addSideTable(context, at([cx - 0.6, cz + 1], 0));
-        addTelevision(context, at([rect.x1 - 0.4, cz], 3), random.chance(0.6));
-    } else {
-        addDesk(context, at([cx, rect.z0 + 0.6], 0), 1.2);
-        addOfficeChair(context, { ...at([cx, rect.z0 + 1.4], 2), pose: { yaw: random.range(-0.8, 0.8) } });
-        if (random.chance(0.5)) addBookcase(context, at([rect.x1 - 0.35, cz + 0.4], 3));
+    const at = (fromBack: number, facing: 1 | -1 = 1): PropPlacement => {
+        const along = fromBack - deep / 2;
+        return {
+            position: [middle[0] + outward[0] * along, middle[1] + outward[1] * along],
+            turns: turnsToward([outward[0] * facing, outward[1] * facing]),
+            ...decay,
+        };
+    };
+    const kind = random.weighted({ bunk: 3, table: 2, console: 1.5 });
+    if (kind === 'bunk') addCastBunk(context, at(bunkSize.depth / 2));
+    else if (kind === 'table') addCastTable(context, at(deep / 2));
+    else {
+        addDesk(context, at(0.5), 1.2);
+        addPlainChair(context, { ...at(1.35, -1), pose: { yaw: random.range(-0.8, 0.8) } });
     }
-    if (random.chance(0.35)) addRockingChair(context, at([rect.x0 + 0.6, rect.z1 - 0.6], 1));
 };
 
 /**
  * A wall as thick as a building runs along one side of an enormous hall, and in the foot of it, as if it had
- * been forgotten when the concrete went in, a small furnished room with a pane of sun-lit glass in its back.
+ * been forgotten when the concrete went in, one cell to live in, with a pane of lit glass in its back.
  */
 const roomInTheWall: Archetype = {
     zone: 'megastructure',
@@ -572,20 +573,20 @@ const roomInTheWall: Archetype = {
         slab(r0, r1, 0, top, [0, depth - recess]);
         slab(r0, r1, 2.9, top, [depth - recess, depth]);
         const alcove = rect([r0, r1], [depth - recess, depth]);
-        mesh.level(random.pick(['hotelCarpet', 'carpet', 'woodPanel'] as const), alcove, 0.02);
-        mesh.level('plaster', alcove, 2.88, 'down');
+        mesh.level('megaPaleFloor', alcove, 0.02);
+        mesh.level('megaPaleConcrete', alcove, 2.88, 'down');
         const from = point(r0 + 0.8, depth - recess + 0.02);
         const length = room - 1.6;
         const heading: Vec2 = [-outward[1], outward[0]];
         addBacklitPanel(context, from, [from[0] + heading[0] * length, from[1] + heading[1] * length], [0.9, 2.3], {
-            glass: random.pick(['backlitPaper', 'backlitMilk', 'backlitLeaded'] as const),
-            frame: 'woodPanel',
+            glass: 'backlitMilk',
+            frame: 'metalDark',
             sill: 0.1,
             strength: 0.8,
         });
         context.placement.reserve(rect([3, size - 3], [0, depth + 0.4]));
         const inner = rect([r0 + 0.3, r1 - 0.3], [depth - recess + 0.3, depth - 0.3]);
-        furnishAlcove(context, inner, random.chance(0.3));
+        furnishAlcove(context, inner, outward, random.chance(0.3));
         highSlits(context, 0.8);
         leftBehind(context);
         cellWalls(context, 5);

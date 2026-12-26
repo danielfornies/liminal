@@ -2,6 +2,36 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the desert, tidied
+
+- Somebody has cleared the desert. The motels no longer stand next to one another, and neither do the temples. There is one of anything, and then there is sand.
+- The dunes are as tall as houses now. What you are looking for is behind the next one, or it isn't.
+- The sand has settled differently in places you have already been. The buildings are where you left them. Some of the smaller things have wandered off.
+- In dreams you have not started yet, the great stone halls are further apart. You may cross the whole desert and not meet one. This is considered normal.
+
+## 26 December 2026, someone turned it off
+
+This applies to every dream, including the one you are in. Rooms you have already seen may have been redecorated.
+
+- The megastructure no longer sounds as if someone, somewhere in it, is drying their hair. It rumbles now and then, and in between it is quiet.
+- Draughts under every other roof come and go as well. Most of the time there is none. That is not the same as nobody.
+- Whoever lives in the megastructure has given up the curtains, the wallpaper and the painted front door. They live in the concrete now, behind a hatch, and they left a light on.
+- The court inside the neon blocks has steel doors to match.
+- In dreams you have not started yet, the old tiled flats have moved out of the neon rain. You will still find them behind the night streets.
+
+## 26 December 2026, a lighter step
+
+This applies to every dream, including the one you are in.
+
+- Every room draws a little faster than it did. Nothing in it has moved. We counted.
+- This includes the rooms you are not looking at, which were never slow, and which we would rather you did not check.
+
+## 26 December 2026, a little further
+
+This applies to every dream, including the one you are in.
+
+- Your eyes hold things clear to about twice as far as they did. What is really far away is still not ready to be seen.
+
 ## 26 December 2026, the door at the end
 
 - When you open the last door of the hallway, what is behind it now comes in and lies down on the floor. It is only light. It leaves when you shut the door.

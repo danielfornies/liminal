@@ -268,6 +268,7 @@ The cathedral's windows and its rooms after Gaudí have pieces of their own:
   manifolds, cabinets or a blower), solid to the way beside it, to build a warren out of machines.
 - `props/tenementProps.ts`: what a block of flats shares: the lift in its cage, letter boxes, a pram, the corner shop's shelves,
   chillers, counter and strip curtain, a drum of washing still turning, and the sash windows of the light court.
+- `props/cellProps.ts`: what a cell of the megastructure is lived in with, cast in its concrete: a bunk, a counter, a table for two.
 - `props/houseProps.ts`: what only the empty houses have: a stone sink on brick piers.
 - `props/assemblyProps.ts`: `addAssemblyLine` runs unfinished machines along a belt between hoods and a press, and
   `addOverheadLine` carries more of them by overhead. `drawLineShafts` and `gearTrain` in `machineProps.ts` turn under a roof.
