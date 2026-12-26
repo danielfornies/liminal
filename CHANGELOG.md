@@ -13,6 +13,12 @@ You will find these in places you have not been yet.
 - Some of the corn has been harvested. A ride has gone from the overgrown park, and nothing has grown where it stood.
 - A white hall in the golden spires has come open along one line. This is considered normal. Do not try to close it.
 
+## 26 December 2026, no outlines
+
+This applies to every dream, including the one you are in.
+
+- From hell on earth, and from heaven, thin lines could be seen in the clouds, in the shape of roofs. There are no roofs. The lines have been told.
+
 ## 26 December 2026, further up
 
 This applies to every dream, including the one you are in. Streets you have already walked may have new tenants.
