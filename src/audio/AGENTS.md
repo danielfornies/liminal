@@ -13,7 +13,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
-| `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundBeds.ts`, `water.ts`, `lockSound.ts`, `deepVoices.ts`, `abyssVoice.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts`, `doorRecordings.ts` | Each kind of door's latch, hinges, rollers and slam, and its rattle when it is locked (§ Doors), and the sets they are recorded in |
@@ -42,7 +42,17 @@ evenly in both ears (`heard` in `bedVoices`):
   spread around the head.
 
 Under water the world above is dulled, the more the deeper (`deepWater` in `water.ts`), until at the lip of the abyss there
-is only the press of the water, a bubble now and then, and something groaning a long way down.
+is only the press of the water, a bubble now and then, and what lives down there.
+
+**The great thing of the abyss** (`abyssVoice.ts`) is heard from far up the slope to the lip. All of it is recorded, a whale's
+song, voices that roar and click, and a rush of water, slowed until they belong to something that size:
+
+- far off there is only the low song, dull and mostly echo. By the lip there is a throat in it, and the water takes less;
+- its call comes some 14 dB louder at the lip than where it is first heard, and its roar as it strikes a little louder still.
+  All of it goes through one press (`held`), so that nothing breaks up;
+- it never passes the muffling of the world above, since it is in the water with the player. Far off it keeps enough above
+  250 Hz for small speakers: duller than `hertz` has it, and a laptop plays nothing.
+
 In a lock at the bottom of the sea a buzzer sounds and the bolts go home, a pump labours, and the water pours in or runs out,
 until the drain sucks at the last of it and the pipes blow steam (`lockSound.ts`). All of it is recorded: small things, a door's lock and a bath's tap and plughole, slowed
 until they are as big as an iron drum. The bath's gurgle starts `gurglesUnder` metres from the bottom and lasts as long as the
@@ -234,7 +244,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 134 files and about 14 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 139 files and about 14 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 

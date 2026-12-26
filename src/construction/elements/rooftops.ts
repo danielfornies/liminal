@@ -61,6 +61,13 @@ const roofscapes: Partial<Record<FacadeStyle, Roofscape>> = {
         raised: [0.35, 2.4],
         odds: { raised: 0.7, crowned: 0 },
     },
+    // The plant of an office block, behind a screen here and there.
+    office: {
+        facings: ['metalDark', 'panelConcrete'],
+        stretch: [4, 7.5],
+        raised: [1, 3.2],
+        odds: { raised: 0.45, crowned: 0.4 },
+    },
     estate: {
         facings: ['panelConcrete', 'grimeConcrete'],
         stretch: [4, 7],
@@ -73,7 +80,7 @@ const roofscapes: Partial<Record<FacadeStyle, Roofscape>> = {
 const depths = { setBack: 0.1, over: 2.6 } as const;
 
 /** How far behind the face of the wall on `side` anything may stand: over a building's own roof, or no further than the wall. */
-const roomBehind = (owner: EdgeOwner, side: Side): number => {
+export const roomBehind = (owner: EdgeOwner, side: Side): number => {
     const { neighbor, rise } = owner.info.edges[side];
     const { enclosure, ceilingHeight } = zones[neighbor.zone];
     const isOverRoof = enclosure === 'indoor' && rise + ceilingHeight < edgeWallHeight(owner, side) - 0.3;

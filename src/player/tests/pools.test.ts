@@ -5,7 +5,7 @@ import type { Collider, FloorRegion } from '../../types/world';
 import { WorldPhysics } from '../../world/WorldPhysics';
 import { type FootstepEvent, PlayerController, type WaterCrossing } from '../PlayerController';
 import type { MovementIntent, PlayerInput } from '../PlayerInput';
-import { abyssPace, wadingPace } from '../wading';
+import { abyssPace, sinkingSpeed, wadingPace } from '../wading';
 
 const frame = 1 / 60;
 const depth = 1.3;
@@ -41,7 +41,7 @@ const dive = (colliders: Collider[] = [], floorRegions = pool) => {
         }
         return seconds;
     };
-    return { player, intent, crossings, footsteps, play };
+    return { player, physics, intent, crossings, footsteps, play };
 };
 
 const onDeck = ({ position }: PlayerController) => position.z > 0 && Math.abs(position.y) < 0.02;
@@ -164,6 +164,41 @@ describe('the lip of the abyss', () => {
         expect(abyssPace(15, 15.8, 16.1)).toBeLessThan(0.6);
         expect(abyssPace(16, 17.4, 16.1)).toBe(0);
         expect(abyssPace(16.5, 16.2, 16.1)).toBe(1);
+    });
+
+    test('the water that holds a body back says so only while it pushes on', () => {
+        // Two flats of a bed, the far one past the brink.
+        const { player, physics, intent, play } = dive([], [water(0, 12, -9), water(-12, 0, -14)]);
+        physics.brink = 10;
+        player.teleport([4, -9, 3], 0);
+        play(() => false, 1);
+        expect(player.pushesAtLip).toBe(false);
+        intent.forward = 1;
+        play(() => player.pushesAtLip);
+        expect(player.pushesAtLip).toBe(true);
+        expect(player.position.z).toBeGreaterThan(0);
+        intent.forward = 0;
+        play(() => false, 0.1);
+        expect(player.pushesAtLip).toBe(false);
+    });
+
+    test('once let go, the water draws a body out and down, faster than anyone sinks', () => {
+        const { player, play } = dive([], [water(-60, 12, -90)]);
+        player.teleport([4, -9, 3], 0);
+        player.drawnOut = [0, -1];
+        play(() => false, 4);
+        expect(player.position.z).toBeLessThan(-6);
+        expect(player.position.y).toBeLessThan(-25);
+        const falls = (drawn: boolean) => {
+            let speed = 0;
+            for (let step = 0; step < 600; step++) speed = sinkingSpeed(speed, 80, 9.8, frame, drawn);
+            return speed;
+        };
+        expect(falls(true)).toBeGreaterThan(falls(false) * 2);
+        // And no faster than a body can fall and still see where to.
+        expect(falls(true)).toBeLessThan(12);
+        player.teleport([4, -9, 3], 0);
+        expect(player.drawnOut).toBeUndefined();
     });
 
     test('a body right under water strides faster than one up to its chest', () => {

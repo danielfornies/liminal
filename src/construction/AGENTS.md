@@ -173,6 +173,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   the north, and running down to the ground on either side of a way through;
 - **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
+- **a cathedral** ends in gables, pinnacles and spires (`elements/minster.ts`);
 - **the wall against the sea** breaks off at one height and another, and ends in spikes (`elements/seawall.ts`);
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
@@ -425,6 +426,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `seawall` (the shore under a menacing sky): the great wall against the sea (`seawall.ts`). Blades of its own concrete grow
   out of it, starting over anyone's reach, some ending in a spike over the crest, with black slits between them. One function
   draws it built and from afar, as `rooftops.ts` does its broken crest.
+- `minster` (a cathedral standing in a wild place): the wall itself is of the cathedral's own stone (`Front.ownStone`), with
+  buttresses rising into pinnacles, pairs of lancets, a few of them lit, a steep gable over each bay and now and then a spire
+  (`minster.ts`). Its buttresses only reach their full depth over anyone's head (`tests/minster.test.ts`). One function draws
+  it built and from afar.
 - `gable`: the side of the next house where one has been pulled down (`gableFacades.ts`), wallpaper over wallpaper with the
   slant of the stairs. A room asks for it over its zone's own fronts (`context.frontStyle`).
 - `farm` (the downs and the corn): barns and cottages (`farmFacades.ts`), never lower than the wall behind them,
