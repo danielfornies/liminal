@@ -12,6 +12,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
+| `bloom.ts` | The halos round what is bright |
+| `SmallPasses.ts` | A chain of small passes over the view, worked out in one compute pass on WebGPU |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
 | `CloudNoise.ts`, `skyNoise.ts` | The noise the sea of cloud and the storm clouds are made of, baked a little a frame, and the flat noise the sky's own clouds, aurora and moon read |
 | `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
@@ -64,7 +66,7 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 5. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
 6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-7. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+7. bloom of the light above a soft knee (`bloom.ts`), gathered at half the picture's size, then tone mapping;
 8. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
@@ -743,6 +745,11 @@ works costs a forest without any a tenth of its view, most of it for the length 
 
 **A loop's empty turns are not free either.** Hand the shader how many there are to go through, as `u_lampsLit` does:
 going through every lamp with none lit took a tenth of the view outdoors.
+
+**A pass costs the GPU about 0.05 ms to begin, however little it draws**, and a tiny one more, since it keeps only a
+corner of the GPU busy: the lens's 64×36 tiles took 0.22 ms. So chain small passes in `SmallPasses.ts`, which works the
+same ones out, to the last bit, in one compute call. The bloom takes half the time there, and the lens a third. The
+ambient occlusion gains nothing by it, since its passes are long enough to be worth beginning.
 
 **three.js works a shared value out where it is first named.** When that is within an `If` or a loop, what comes after
 it reads nothing, or starts over at every turn, and the light this loses looks like speed. Name such a value before the

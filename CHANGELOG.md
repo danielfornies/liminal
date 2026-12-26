@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, one breath
+
+This applies to every dream, including the one you are in.
+
+- The glow round bright things, and the softness of what you are not looking at, are now worked out in two goes instead of fifteen. They are the same glow and the same softness, exactly. The dream runs three to seven parts in a hundred faster for it, and you are not expected to notice.
+
 ## 26 December 2026, unwell
 
 This applies to every dream, including the one you are in.
