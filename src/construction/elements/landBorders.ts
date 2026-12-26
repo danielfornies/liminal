@@ -9,7 +9,7 @@ import type { Side } from '../../types/world';
 import type { LandBorder } from '../../types/zones';
 import { borderOf } from '../borderOf';
 import type { ChunkContext } from '../ChunkContext';
-import { openSpanOf, wallFacePoint } from '../edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
 import { addGrassTuft } from '../props/groundCover';
 import { type EdgeOwner, wallSegments } from '../walls';
@@ -313,7 +313,50 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
     }
 };
 
-/** A border seen from afar: one low band along the closed stretches, in the colour of what grows there. */
+/**
+ * How the top of a bank or a hedge runs seen from afar: a piece of it every so many metres, how far its top rises and
+ * sinks as a share of its height, over how many metres, and how far it runs down to its ends.
+ */
+const farBank = { every: 2.7, uneven: 0.55, long: 5.5, ends: 2.5 } as const;
+
+/** A bank or a hedge of `material` as high as `high` or so, seen from afar along a stretch of the edge on `side`. */
+const drawFarBank = (
+    owner: EdgeOwner,
+    mesh: MeshBatcher,
+    side: Side,
+    [from, to]: Vec2,
+    material: MaterialKey,
+    high: number,
+): void => {
+    const { info, size } = owner;
+    const { every, uneven, long, ends } = farBank;
+    const seed = hash(info.worldSeed, 'far bank');
+    // Only an end within the edge runs down: at the edge's own the bank goes on past the chunk.
+    const isEnd = (at: number) => at > 0.1 && at < size - 0.1;
+    const edgeAt = (along: number): readonly [foot: Vec3, top: Vec3] => {
+        const [x, , z] = wallFacePoint(side, along, 0, 0.4);
+        const ground = owner.groundHeight([x, z]);
+        const [wx, wz] = [info.coordinates.x * size + x, info.coordinates.z * size + z];
+        const away = Math.min(
+            isEnd(from) ? along - from : Number.POSITIVE_INFINITY,
+            isEnd(to) ? to - along : Number.POSITIVE_INFINITY,
+        );
+        const swell = 1 + uneven * valueNoise(wx / long, wz / long, seed);
+        return [
+            [x, ground - 0.3, z],
+            [x, ground + high * swell * smoothstep(-0.5, ends, away), z],
+        ];
+    };
+    const [nx, , nz] = wallFaceNormal(side);
+    const pieces = Math.max(2, Math.round((to - from) / every));
+    const edges = Array.from({ length: pieces + 1 }, (_, at) => edgeAt(from + ((to - from) * at) / pieces));
+    for (let piece = 0; piece < pieces; piece++) {
+        const [[startFoot, startTop], [endFoot, endTop]] = [edges[piece], edges[piece + 1]];
+        mesh.quad(material, [startFoot, endFoot, endTop, startTop], [nx, 0, nz]);
+    }
+};
+
+/** A border seen from afar: low along the closed stretches, in the colour of what grows there. */
 export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const border = borderOf(owner, side);
     if (border === 'cliff') return;
@@ -348,13 +391,15 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
                       ]
                     : undefined,
             );
+        const bank = (material: MaterialKey, high: number) =>
+            drawFarBank(owner, mesh, side, [from, to], material, high);
         if (corn) {
             band('cornThicket', 0, cornStandSolid);
             band('cornStand', cornStandSolid, cornStandSize[1] - 0.01);
-        } else if (border === 'flowerbank') band('heavenLawn', -0.3, 1);
+        } else if (border === 'flowerbank') bank('heavenLawn', 1);
         else if (border === 'railings') band('graveStone', -0.3, railing.wall);
-        else if (border === 'mire') band('swampMud', -0.3, 1.5);
-        else if (border === 'slagbank') band(owner.info.zone.materials.floor, -0.3, 1.5);
-        else band('clippedHedge', -0.3, 1.2);
+        else if (border === 'mire') bank('swampMud', 1.5);
+        else if (border === 'slagbank') bank(owner.info.zone.materials.floor, 1.5);
+        else bank('clippedHedge', 1.2);
     }
 };

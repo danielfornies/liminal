@@ -162,6 +162,7 @@ and by its stand-in, so a place keeps its outline as it comes nearer:
   face with hollows in it (`elements/landFace.ts`). The face starts over the head of whoever walks by and over any way
   through (`tests/landWalls.test.ts`). It hides what stands behind it, and dips only where the same land goes on there;
 - **where edges close on rock** (`form.crags`) their ridges stand before it;
+- **a bank or a hedge between two fields** rises and sinks along its top (`drawFarBank` in `elements/landBorders.ts`);
 - **the roofs of a city or a town** carry parapets, storeys set back, chimneys, tanks and masts (`elements/rooftops.ts`);
 - **a building shows its outside** wherever it stands over the roof beside it, or over the front an open place gives it
   (`elements/outerWalls.ts`, a facing and windows for each kind of building). Its flat roof is `outerRoof`;
