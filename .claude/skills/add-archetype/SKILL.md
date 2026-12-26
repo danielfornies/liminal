@@ -36,7 +36,8 @@ export const serviceArchetypes = { …, coldStore } satisfies Record<string, Arc
 ```
 
 - `weight` is relative to the zone's other rooms, so read theirs before choosing. The last room of a dead end
-  favours a zone's rarer rooms, so a low weight still gets found.
+  favours a zone's rarer rooms, so a low weight still gets found. In the desert any weight over 0 only puts the room among
+  its landmarks, which are dealt out evenly (`design/desertland.ts`).
 - If the room suits a mood its zone's wings can have, list it in that mood's `suits` in `design/moods.ts`. If
   it carries a mood of its own whatever the wing's, as a crawl is creepy, put it in `rooms` there.
 - Set `takesStairs: false` if there is no wall to spare for a stair tower. Set `holdsOddities: false` if its

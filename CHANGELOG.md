@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the desert, tidied
+
+- Somebody has cleared the desert. The motels no longer stand next to one another, and neither do the temples. There is one of anything, and then there is sand.
+- The dunes are as tall as houses now. What you are looking for is behind the next one, or it isn't.
+- The sand has settled differently in places you have already been. The buildings are where you left them. Some of the smaller things have wandered off.
+- In dreams you have not started yet, the great stone halls are further apart. You may cross the whole desert and not meet one. This is considered normal.
+
 ## 26 December 2026, nothing down there
 
 This applies to every dream, including the one you are in.

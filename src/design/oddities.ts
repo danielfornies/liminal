@@ -1902,7 +1902,7 @@ const tryOddities = (
 const keptPlain: ReadonlySet<ArchetypeId> = new Set(['exitDoor', 'seaAbyss']);
 
 /** Places whose emptiness is what they are, or whose strangeness is all their own, but at the end of a dead end. */
-const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs', 'swamp']);
+const keptEmpty: ReadonlySet<ZoneId> = new Set(['sea', 'downs', 'swamp', 'desert']);
 
 /**
  * Lets something strange into a finished room, now and then: an object from another place, a door to

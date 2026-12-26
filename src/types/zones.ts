@@ -317,6 +317,8 @@ export type ZoneDefinition = {
         amplitude: number;
         /** Set where the ground lies in the long waves of the downs, with their brooks and paths (`design/downland.ts`). */
         wold?: true;
+        /** Set where great dunes stand on it, but for round the landmarks between them (`design/desertland.ts`). */
+        erg?: true;
         /** Set where the ground is swamp: mud and standing water to wade (`design/mire.ts`). */
         mire?: true;
     };

@@ -31,7 +31,7 @@ import { addReeds } from '../../construction/props/woodlandProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
 import { lerp } from '../../shared/math';
-import { hash } from '../../shared/random';
+import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectCorners, subtractRects } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -76,17 +76,24 @@ const sinkingRow = (context: ChunkContext, frame: AxisFrame, across: number): vo
     }
 };
 
-/** How often the road the sand has swallowed turns, in metres, and how many of its lamps are still lit. */
-const lostRoad = { wavelength: 210, lit: 0.18 } as const;
+/**
+ * How often the road the sand has swallowed turns, how long the stretches are that it shows in or lies buried for, both in
+ * metres, and how many of its lamps are still lit.
+ */
+const lostRoad = { wavelength: 210, stretch: 130, lit: 0.18 } as const;
 
 /**
- * The lamp of the lost road that stands in this chunk, if the road runs through it: one to a chunk, so they go off over
+ * The lamp of the lost road that stands in this chunk, if the road runs through it and is not buried here: one to a chunk, so they go off over
  * the dunes in a line, sunk to their knees.
  */
 const lampOfLostRoad = (context: ChunkContext): void => {
     const { random, origin, size, info } = context;
-    const road = wanderingLine(hash(info.worldSeed, 'lost road'), lostRoad.wavelength);
     const middle: Vec2 = [origin[0] + size / 2, origin[1] + size / 2];
+    const { stretch, wavelength, lit } = lostRoad;
+    const stream = hash(info.worldSeed, 'lost road');
+    if (valueNoise(middle[0] / stretch, middle[1] / stretch, stream + 2) < 0) return;
+
+    const road = wanderingLine(stream, wavelength);
     const at = nearestOnLine(road, middle, size / 2 - 1);
     if (!at) return;
 
@@ -101,11 +108,11 @@ const lampOfLostRoad = (context: ChunkContext): void => {
             elevation: context.groundHeight(position) - random.range(0.7, 1.5),
             pose: askew(random, 0.1, 0.08),
         },
-        random.chance(lostRoad.lit) ? {} : { state: 'dead' },
+        random.chance(lit) ? {} : { state: 'dead' },
     );
 };
 
-/** Bare dunes one behind another, and now and then a line of street lamps going over them, along a road the sand has swallowed. */
+/** Great bare dunes one behind another (`design/desertland.ts`), and now and then a line of street lamps going over them, along a road the sand has swallowed. */
 const dunes: Archetype = {
     zone: 'desert',
     label: 'Open dunes',

@@ -9,6 +9,7 @@ import {
     laysFairHalls,
     laysFarmhouses,
     laysHomes,
+    laysLoneHalls,
     laysMixedDistricts,
     laysOutposts,
     laysTenementsInTheRain,
@@ -54,6 +55,19 @@ export type Precincts = {
     /** Whether worlds planned by an edition have them. */
     laidBy: (edition: JourneyEdition) => boolean;
 };
+
+/** How great buildings stand by themselves in the wild, whatever they are. */
+const outposts = {
+    plan: {
+        kind: 'scattered',
+        precinct: 5,
+        share: 0.6,
+        shapes: { square: 2, wide: 1, deep: 1 },
+        streams: { row: 'outpostRow', block: 'outpostBlock', shape: 'outpostShape' },
+    },
+    stream: 'outpostKind',
+    ways: { door: 0.62, wide: 0.1, wall: 0.28 },
+} as const satisfies Partial<Precincts>;
 
 /** What the blocks of the night city hold where there are no flats in them. */
 const nightCity = {
@@ -329,19 +343,20 @@ export const precincts = {
         stream: 'hollowKind',
         laidBy: laysMixedDistricts,
     },
-    /** Great buildings by themselves in the wild: a hotel snowed in, a bath house, and halls of stone among the dunes. */
-    outposts: {
-        blocks: { winter: { hotel: 1, sauna: 0.7 }, desert: { amberHalls: 1 } },
-        plan: {
-            kind: 'scattered',
-            precinct: 5,
-            share: 0.6,
-            shapes: { square: 2, wide: 1, deep: 1 },
-            streams: { row: 'outpostRow', block: 'outpostBlock', shape: 'outpostShape' },
-        },
-        stream: 'outpostKind',
-        ways: { door: 0.62, wide: 0.1, wall: 0.28 },
-        laidBy: laysOutposts,
+    /** Great buildings by themselves in the snow: a hotel snowed in, or a bath house. */
+    outposts: { ...outposts, blocks: { winter: { hotel: 1, sauna: 0.7 } }, laidBy: laysOutposts },
+    /** Halls of stone among the dunes. */
+    halls: {
+        ...outposts,
+        blocks: { desert: { amberHalls: 1 } },
+        laidBy: (edition) => laysOutposts(edition) && !laysLoneHalls(edition),
+    },
+    /** As `halls`, a long way apart: one is come upon in a desert, seldom two. */
+    loneHalls: {
+        ...outposts,
+        blocks: { desert: { amberHalls: 1 } },
+        plan: { ...outposts.plan, precinct: 9, share: 0.7 },
+        laidBy: laysLoneHalls,
     },
     /** As `strays`, with a terrace of empty houses here and there in the corn: in at a door, through, and out into the rows again. */
     farmhouses: {

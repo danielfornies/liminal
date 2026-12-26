@@ -179,7 +179,7 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         ],
     },
     // Bare sand and a long view: at most one thing as big as a dune.
-    desert: { art: { chance: 0.1, scales: { colossal: 1 } } },
+    desert: { art: { chance: 0.02, scales: { colossal: 1 } } },
     forest: {
         art: { chance: 0.16, scales: { large: 2, colossal: 1.5 } },
         tableau: 0.05,
@@ -596,7 +596,6 @@ const beastOdds: Partial<Record<ZoneId, number>> = {
     field: 0.1,
     cornfield: 0.06,
     backyards: 0.04,
-    desert: 0.22,
     canyon: 0.24,
     winter: 0.2,
     gasworks: 0.06,

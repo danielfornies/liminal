@@ -1,5 +1,6 @@
 import { coastLand, outAt, readCoast } from '../design/coastLand';
 import { roadSoil } from '../design/coastRoads';
+import { desertlandLift } from '../design/desertland';
 import { downlandConfig, downlandLift, downlandSoil, inBrook } from '../design/downland';
 import { landHeight } from '../design/elevation';
 import { mireGround, mireWater } from '../design/mire';
@@ -286,18 +287,20 @@ const settledLand = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2
 
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets
- * (the further the floor is from the land, the longer the slope to it), with dunes, or the waves and brooks of
- * the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ * (the further the floor is from the land, the longer the slope to it), with dunes, the great dunes of the desert, or
+ * the waves and brooks of the downs, on top where nothing holds them down. Every chunk works it out alike, from the anchors around it.
  */
 export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
     const { height, free } = settledLand(seed, origin, ground, point);
     const amplitude = betweenCorners(ground.dunes, ...acrossChunk(origin, point));
     const wold = woldAt(origin, ground, point);
+    const erg = shareAt(origin, ground.erg, point);
     const mire = shareAt(origin, ground.mire, point) * free;
     const rolling =
         height +
         (amplitude > 0 ? amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain')) : 0) +
-        (wold > 0 ? wold * free * downlandLift(seed, point) : 0);
+        (wold > 0 ? wold * free * downlandLift(seed, point) : 0) +
+        (erg > 0 ? erg * free * desertlandLift(seed, point) : 0);
     return mire > 0 ? mireGround(seed, point, rolling, mire) : rolling;
 };
 
