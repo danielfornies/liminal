@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, no outlines
+
+This applies to every dream, including the one you are in.
+
+- From hell on earth, and from heaven, thin lines could be seen in the clouds, in the shape of roofs. There are no roofs. The lines have been told.
+
 ## 26 December 2026, further up
 
 This applies to every dream, including the one you are in. Streets you have already walked may have new tenants.

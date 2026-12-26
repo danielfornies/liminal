@@ -18,6 +18,7 @@ import {
     pow,
     rtt,
     screenCoordinate,
+    screenSize,
     select,
     smoothstep,
     sqrt,
@@ -239,10 +240,10 @@ export class CloudSea {
                     const before = this.march(eye, direction, span, cloudSeaConfig.stepsToGlass, start);
                     const beyond = max(cloud.sub(before.light), 0).add(hazeBehind.mul(clear)).mul(glass);
                     const through = before.light.add(reflected.mul(before.transmittance)).add(beyond);
-                    // Open water writes no depth, and hides far more of the sky than glass does: it lies down at the land.
-                    const down = eye.y.sub(skyAir(shared, eye.xz, 3).b).div(max(direction.y.negate(), 0.02));
-                    const water = distance.lessThanEqual(0).and(direction.y.lessThan(0)).and(glass.lessThan(0.5));
-                    const off = select(water, max(down, 0), distance).toVar();
+                    const off = distance.toVar();
+                    If(aloft.greaterThan(0).and(distance.lessThanEqual(0)), () => {
+                        off.assign(this.offWithoutDepth(ray, eye, direction, glass));
+                    });
                     // It is lost in the haze as all else beside the sea is.
                     const lost = this.lostBeside(eye, eye.add(direction.mul(off)), off, aloft);
                     result.assign(vec4(mix(through, cloud.add(hazeBehind.mul(clear)), lost), 1));
@@ -254,6 +255,33 @@ export class CloudSea {
             });
             return result;
         })();
+    }
+
+    /**
+     * How far off something lies that shows over the sky but writes no depth, or 0 where nothing says. The edge of a
+     * solid thing, half of it sky, lies where the solid pixels beside it do. Open water, which hides far more of the
+     * sky than glass does, lies down at the land.
+     */
+    private offWithoutDepth(
+        ray: ReturnType<typeof rayThrough>,
+        eye: Node<'vec3'>,
+        direction: Node<'vec3'>,
+        glass: Node<'float'>,
+    ): Node<'float'> {
+        const { reach } = cloudSeaConfig;
+        const beside = float(reach).toVar();
+        for (const [x, y] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+        ]) {
+            const { distance } = ray(uv().add(vec2(x, y).div(screenSize)));
+            beside.assign(min(beside, select(distance.greaterThan(0), distance, reach)));
+        }
+        const down = eye.y.sub(skyAir(this.shared, eye.xz, 3).b).div(max(direction.y.negate(), 0.02));
+        const water = direction.y.lessThan(0).and(glass.lessThan(0.5));
+        return select(beside.lessThan(reach), beside, select(water, max(down, 0), 0));
     }
 
     /**
