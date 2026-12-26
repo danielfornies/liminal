@@ -3506,7 +3506,7 @@ export class WorldLayout {
         const beside = this.meet(
             sides.flatMap((side) => {
                 const neighbor = neighborOf(coordinates, side);
-                const shore = this.shorePull(neighbor, 1, zone);
+                const shore = this.shorePull(neighbor, 1, coordinates, zone);
                 if (shore) return [shore];
                 if (this.sealed(edgeKey(coordinates, side))) return [];
                 const floor = this.openFloorPull(neighbor, 1, zone);
@@ -3545,7 +3545,7 @@ export class WorldLayout {
             }
             const floor = this.openFloorPull(chunk, rooms, zone);
             if (floor) return [floor];
-            const shore = this.shorePull(chunk, rooms, zone);
+            const shore = this.shorePull(chunk, rooms, coordinates, zone);
             if (shore) return [shore];
             if (!this.isLandOnBand(plan, chunk)) return [];
             const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
@@ -3581,16 +3581,22 @@ export class WorldLayout {
     }
 
     /**
-     * The levels a built room `rooms` rooms from `chunk` may have to meet the shore there, where every bay has the one sea:
+     * The levels a built `room` lying `rooms` rooms from `chunk` may have to meet the shore there, where every bay has the one sea:
      * beside it at the back of the beach or a storey over it, never under the water, and a climb off that for each room
-     * further in. A deep place comes up to a beach too, the one mouth it has at the foot of the land, but to no cliff.
+     * further in. A deep place comes up to a beach too, the one mouth it has at the foot of the land, but to no cliff,
+     * nor where the ways over the clouds look down on it.
      * Undefined where no shore is to be met.
      */
-    private shorePull(chunk: ChunkCoordinates, rooms: number, zone: ZoneId): [number, number] | undefined {
+    private shorePull(
+        chunk: ChunkCoordinates,
+        rooms: number,
+        room: ChunkCoordinates,
+        zone: ZoneId,
+    ): [number, number] | undefined {
         if (!this.landForm || !this.isSea(chunk)) return undefined;
 
         const end = this.landsEndBy(chunk);
-        if (end !== 'beach' && deepPlaces.includes(zone)) return undefined;
+        if (deepPlaces.includes(zone) && (end !== 'beach' || this.isUnderSky(room))) return undefined;
 
         const { maximumRise, storey } = elevationConfig;
         const shore = Math.round((this.seaLevelBy(chunk) + backshoreOf(end)) / storey) * storey;
