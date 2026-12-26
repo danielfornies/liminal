@@ -28,8 +28,6 @@ export const bayConfig = {
     reach: 8,
     /** Within a bay the beach deepens here and there by up to this, in coves this long. */
     coves: { depth: 0.9, wavelength: 5.5 },
-    /** The share of bays a great wave stands off, across the whole horizon, never coming (`rendering/sea/Tsunami.ts`). */
-    waves: 0.3,
 } as const;
 
 /** A stretch of the band, in chunks along it, that the sea lies beside. */
@@ -84,11 +82,6 @@ export const seawardWidthAt = (bays: Bays, along: number, half: number): number 
     const fromSky = Math.min(over, ...bays.aloft.map(({ from, to }) => Math.max(from - along, along - to, 0)));
     return lerp(half, Math.min(half, shoulder), opennessAt(bays, along) * smoothstep(0, over, fromSky));
 };
-
-/** Whether a great wave stands off a bay, by its place in the list: one has it in every walk, and perhaps another. */
-export const hasWave = (seed: number, { bays }: Bays, bay: number): boolean =>
-    bay === hash(seed, 'coast', 'the wave') % bays.length ||
-    hashUnit(seed, 'coast', 'waves', bay) < bayConfig.waves / 2;
 
 /** The bay nearest a point `along` the band, by its place in the list; none where the walk has no bay. */
 export const bayNear = ({ bays }: Bays, along: number): number | undefined => {

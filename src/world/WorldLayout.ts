@@ -15,7 +15,6 @@ import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { crossingAlong } from '../design/archetypes/recipes';
 import { blockEdgeOdds, blockOdds } from '../design/blockPlan';
 import { type Coast, layCoast, middleOf, previewCoast, previewSeafront } from '../design/coast';
-import { hasWave } from '../design/coastBays';
 import { coastConfig, coastLand, coastSpan, type SeaProfile, waterlineOf } from '../design/coastLand';
 import { courtOdds } from '../design/courts';
 import { curatedWorld } from '../design/curated';
@@ -27,6 +26,7 @@ import { elevationConfig, isLand, landHeight, proceduralElevation, roomsRoundCou
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
+import { waveSpan } from '../design/greatWave';
 import {
     type Hallway,
     type HallwayMouth,
@@ -1712,12 +1712,10 @@ export class WorldLayout {
         return !isAloft;
     }
 
-    /** Whether a great wave stands off the bay a chunk is nearest: always in a preview of the sea. */
-    hasWaveBy(chunk: ChunkCoordinates): boolean {
+    /** How near the great wave may come off the bay a chunk is nearest (`waveSpan`): all the way in a preview of the sea. */
+    waveSpanBy(chunk: ChunkCoordinates): Vec2 {
         const { coast, journey } = this;
-        if (!coast) return false;
-
-        return !journey?.bays || hasWave(this.seed, journey.bays, coast.bayOf(chunk));
+        return coast && journey?.bays ? waveSpan(journey.bays, coast.bayOf(chunk)) : [0, 1];
     }
 
     /** Whether the walk comes by the sea anywhere. */

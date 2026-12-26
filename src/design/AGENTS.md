@@ -23,6 +23,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
+| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, and what the shore feels of it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -405,9 +406,17 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
   The `shelf`, of edition 10, ends in the abyss at 17 m. **Never change a profile walks already have**: add another.
 - **Its level** belongs to each bay: where it meets the most of the floors along it. The first chunk built there
   saves it (`save.seas`). Two bays' waters never touch: a reef stands between them.
-- **A great wave** stands off a bay or two of every walk, right across the horizon, always breaking and never here
-  (`hasWave` in `coastBays.ts`, `rendering/sea/Tsunami.ts`). It is a little taller each time the player turns back.
-  Before it shows, the tide draws far out and leaves the bed bare to walk on (`rendering/sea/Tide.ts`).
+- **A great wave comes nearer the further the dream is walked** (`greatWave.ts`, `rendering/sea/Tsunami.ts`), and never
+  arrives. At the first bay there is only the sea, its tide a little too far out. At the next a dark line lies on the
+  horizon, then it is a wave, and at the last it hangs over the beach.
+  - The bays of a walk share its coming out evenly (`waveSpan`). On the way to a bay it comes to the least of that bay's
+    share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
+    has all of it there.
+  - **It never draws back**, not even at a bay passed long ago. The save keeps how near it has come (`wave`).
+  - **It is never seen to jump.** Fog hides it, and it may be nearer as the fog lifts.
+  - The tide draws out before it, the further the nearer it is, and bares the bed to walk on (`rendering/sea/Tide.ts`).
+  - Once it is near, the shore tells (`omen`): the birds stop, the wind gets up and the light falls. It is heard some eight
+    rooms inland.
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**

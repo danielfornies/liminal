@@ -1,24 +1,22 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, type Scene, Vector3 } from 'three';
+import { greatWaveConfig, waveStance } from '../../design/greatWave';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { createTsunamiMaterial, createTsunamiState, lostIn, waveShape } from '../../materials/tsunamiMaterial';
-import { dampFactor } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 
 /**
  * The wave on the horizon, right across it, that is always about to come. It keeps as far off however anyone walks, and its
  * water never stops climbing. It lies square to the way out to the open sea, whichever way the shore bends, so it never
- * swings round the horizon, and whoever walks along it passes it by. Lengths are in metres.
+ * swings round the horizon, and whoever walks along it passes it by. How near it has come, and how it then stands, is in
+ * `design/greatWave.ts`.
  *
- * - It is `least` high as it is first seen, and `grows` a little each time it goes unseen for `unseen` seconds, up to `most`.
- *   While it is watched it still rises, by `creeps` a second: less than anyone could swear to.
- * - It rises once someone has stood on the shore for `after` seconds, and only while they look elsewhere.
- * - A ship is on its way up it, `shipAside` along from whoever first sees it.
+ * - It comes nearer each time it goes unseen for `unseen` seconds. While it is watched it still creeps, by less than anyone
+ *   could swear to.
+ * - Where none has been seen yet, it is there once someone has stood on a shore for `after` seconds, and only as they turn
+ *   back from looking elsewhere.
+ * - A ship is on its way up it, `shipAside` metres along from whoever first sees it.
  */
 export const tsunamiConfig = {
-    least: 215,
-    most: 620,
-    grows: 47,
-    creeps: 0.2,
     unseen: 3.5,
     after: 26,
     /** How far round from straight out to sea a look must be turned for none of it to be seen, in radians. */
@@ -76,25 +74,27 @@ const sheetGeometry = (): BufferGeometry => {
 };
 
 /**
- * A wave hundreds of metres high across the whole horizon that never comes. Nobody sees it rise: it is there as they
- * turn back to the sea, and a little taller each time after.
+ * A wave hundreds of metres high across the whole horizon that never arrives. Nobody sees it come: it is there as they
+ * turn back to the sea, and a little nearer each time after.
  */
 export class Tsunami {
     readonly mesh: Mesh;
     private readonly state = createTsunamiState();
-    /** Seconds on the shore before it rose, and seconds since it was last in sight. */
+    /** Seconds on a shore, and seconds since the sea was last in sight. */
     private ashore = 0;
     private unseen = 0;
-    private isGrown = false;
-    private wanted = 0;
+    private hasCome = false;
+    /** Whether anyone has looked out to sea since it was last put away: until then it may stand anywhere. */
+    private isWatched = false;
     private readonly ahead = new Vector3();
 
-    /** `way` is the way out to the open sea, a unit vector. */
+    /** `way` is the way out to the open sea, a unit vector, and `near` how near the wave had come when last seen. */
     constructor(
         scene: Scene,
         private readonly shared: SharedUniforms,
         layer: number,
         private readonly way: Vec2,
+        public near: number,
     ) {
         this.state.way.value.set(...way);
         this.mesh = new Mesh(sheetGeometry(), createTsunamiMaterial(shared, this.state));
@@ -106,41 +106,64 @@ export class Tsunami {
         scene.add(this.mesh);
     }
 
-    /** How near it seems to be to coming, from 0 where there is none to 1 at its tallest. */
-    get dread(): number {
-        return this.mesh.visible ? this.wanted / tsunamiConfig.most : 0;
+    /** Whether there is a wave yet, in sight or not. */
+    get hasRisen(): boolean {
+        return this.near >= greatWaveConfig.stances[0].at;
     }
 
+    /** Puts it away where there is no sea in view. On the next shore it may have come on. */
     hide(): void {
         this.mesh.visible = false;
+        this.isWatched = false;
     }
 
-    /** Stands it out to sea from the eye at `level`, where `isDue`: the walk's one bay that has it. */
-    update(deltaSeconds: number, camera: Camera, level: number, isDue: boolean): void {
-        const { least, most, grows, creeps, unseen, after, turnedAway, shipAside } = tsunamiConfig;
+    /** Stands it out to sea from the eye at `level`, no nearer than the `span` of the bay the eye is by lets it come. */
+    update(deltaSeconds: number, camera: Camera, level: number, [least, most]: Vec2): void {
+        const { unseen, after, turnedAway, shipAside } = tsunamiConfig;
+        const { comes, creeps } = greatWaveConfig;
         const { u_sea } = this.shared;
-        const { height, shown, walked, ship } = this.state;
-        const isOut = isDue && u_sea.value.z === 0 && u_sea.value.y > 0.5;
-        if (isDue) this.ashore += deltaSeconds;
+        const { shown, walked, ship } = this.state;
+        const isOut = u_sea.value.z === 0 && u_sea.value.y > 0.5;
+        if (isOut) this.ashore += deltaSeconds;
         camera.getWorldDirection(this.ahead);
         const [x, z] = this.way;
         const facing = (this.ahead.x * x + this.ahead.z * z) / (Math.hypot(this.ahead.x, this.ahead.z) || 1);
         const isHidden = this.shared.u_weatherAir.value.w >= lostIn.to;
         const isUnseen = !isOut || isHidden || facing < Math.cos(turnedAway);
-        this.unseen = isUnseen ? this.unseen + deltaSeconds : 0;
-        if (!isUnseen) this.isGrown = false;
         walked.value = camera.position.z * x - camera.position.x * z;
-        if (this.ashore > after && this.unseen > unseen && !this.isGrown) {
-            if (!this.wanted) ship.value = walked.value + shipAside;
-            this.wanted = this.wanted ? Math.min(most, this.wanted + grows) : least;
-            height.value = this.wanted;
-            this.isGrown = true;
+        const { hasRisen } = this;
+        if (isUnseen || !this.isWatched) this.near = Math.max(this.near, least);
+        this.unseen = isUnseen ? this.unseen + deltaSeconds : 0;
+        if (!isUnseen) {
+            this.hasCome = false;
+            this.isWatched = true;
+            if (hasRisen) this.come(creeps * deltaSeconds, most);
+        } else if (this.ashore > after && this.unseen > unseen && !this.hasCome) {
+            this.come(comes, most);
+            this.hasCome = true;
         }
-        if (this.wanted && !isUnseen) this.wanted = Math.min(most, this.wanted + deltaSeconds * creeps);
-        height.value += (this.wanted - height.value) * dampFactor(0.5, deltaSeconds);
+        if (!hasRisen) ship.value = walked.value + shipAside;
+        this.stand();
         shown.value = u_sea.value.y;
-        this.mesh.visible = isOut && !isHidden && this.wanted > 0;
+        this.mesh.visible = isOut && !isHidden && this.hasRisen;
         this.mesh.position.set(camera.position.x, level, camera.position.z);
         this.mesh.updateMatrixWorld();
+    }
+
+    /** Brings it `by` nearer, but never past `most`, nor back to it. */
+    private come(by: number, most: number): void {
+        this.near = Math.max(this.near, Math.min(most, this.near + by));
+    }
+
+    private stand(): void {
+        const stance = waveStance(this.near);
+        if (!stance) return;
+
+        const { height, away, apron, leans, veiled } = this.state;
+        height.value = stance.height;
+        away.value = stance.away;
+        apron.value = stance.apron;
+        leans.value = stance.leans;
+        veiled.value.set(stance.veiled.crest, stance.veiled.foot);
     }
 }

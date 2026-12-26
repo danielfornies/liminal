@@ -14,8 +14,10 @@ export type SeaWorld = {
     seaAt: (point: Vec2, level: number) => { depth: number; out: number };
     /** The way out to the open sea from every bay, a unit vector. */
     outToSea: Vec2;
-    /** Whether the bay by a point is one a great wave stands off (`Tsunami.ts`). */
-    hasWaveAt: (point: Vec2) => boolean;
+    /** How near the great wave may come off the bay by a point, from the least to the most (`design/greatWave.ts`). */
+    waveSpanAt: (point: Vec2) => Vec2;
+    /** How near it had come when the world was last left. */
+    waveNear: number;
 };
 
 /**

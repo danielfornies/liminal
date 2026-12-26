@@ -92,6 +92,8 @@ export type WorldSave = {
     rises?: Rise[];
     /** The level of the sea in each bay of the coast, by its place along the walk, once any of it was built. */
     seas?: Record<string, number>;
+    /** How near the great wave has come, from 0 to 1 (`design/greatWave.ts`): it never draws back. */
+    wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
     locks?: Record<string, LockRoom>;
     /** The slide out of the sky to each room at its foot, by that room's key; null where the way down is by the stair alone. */
@@ -529,6 +531,7 @@ const readSave = (value: unknown): WorldSave => {
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
+        wave: finiteOrUndefined(value.wave),
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,

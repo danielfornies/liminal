@@ -6,7 +6,7 @@ import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave, parseSave } from '../../world/worldSave';
 import { archetypes } from '../archetypes';
 import { layCoast, middleOf } from '../coast';
-import { bayConfig, hasWave, layBays, seawardWidthAt, standoffAt } from '../coastBays';
+import { bayConfig, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
 import { parseSteps } from '../dreamSteps';
@@ -32,15 +32,6 @@ const seaAlong = (layout: WorldLayout, reach = 9): ChunkCoordinates[] => {
 };
 
 describe('the coast', () => {
-    test('has the great wave off a bay or two of every walk, and never off them all', () => {
-        for (let seed = 1; seed <= 200; seed++) {
-            const bays = layBays(seed, 220, 'drift');
-            const waves = bays.bays.filter((_, bay) => hasWave(seed, bays, bay)).length;
-            expect(waves).toBeGreaterThan(0);
-            expect(waves).toBeLessThan(bays.bays.length);
-        }
-    });
-
     test('the open sea lies the one way from every beach of a walk', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
