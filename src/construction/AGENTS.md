@@ -434,7 +434,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `seawall` (the shore under a menacing sky): the great wall against the sea (`seawall.ts`). Blades of its own concrete grow
   out of it, starting over anyone's reach, some ending in a spike over the crest, with black slits between them. One function
   draws it built and from afar, as `rooftops.ts` does its broken crest.
-- `minster` (a cathedral standing in a wild place): the wall itself is of the cathedral's own stone (`Front.ownStone`), with
+- `minster` (a cathedral standing in a wild place): the wall itself is of the cathedral's own stone (`wall: 'ownStone'` in `design/fronts.ts`), with
   buttresses rising into pinnacles, pairs of lancets, a few of them lit, a steep gable over each bay and now and then a spire
   (`minster.ts`). Its buttresses only reach their full depth over anyone's head (`tests/minster.test.ts`). One function draws
   it built and from afar.
