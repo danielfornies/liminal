@@ -486,6 +486,12 @@ The water itself (`materials/waterMaterial.ts`) shows the floor through it bent 
 the refracted ray down to the floor, red first. So the shallows show their floor plainly and the deep end goes
 dark and blue-green. Over that lie the room's mirror, by Fresnel, and the foam.
 
+To show what is under it, the view so far is copied before the first water is drawn, which stops the pass and starts it
+again: half a millisecond, whatever the water covers. While hills, walls or trees hide all the water in the frame, only
+one frame in eight is stopped (`ViewUnderWater` in `materials/nodes/viewUnderWater.ts`). The graphics card counts what
+shows of each water, and that is known a few frames later. **A water surface is never drawn twice in a frame**
+(`forceSinglePass`), or it asks for more counts than three.js keeps, and the whole frame is lost.
+
 ## The sea
 
 The sea is one disc of water about the eye out to the horizon (`sea/Ocean.ts`, `materials/oceanMaterial.ts`), and a

@@ -1,4 +1,3 @@
-import { AdditiveBlending, DoubleSide } from 'three';
 import {
     abs,
     cameraPosition,
@@ -20,6 +19,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import type { Motion } from '../types/machinery';
+import { addedLight } from './addedLight';
 import { movedPosition } from './movedPosition';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
@@ -87,11 +87,7 @@ export const createVolumeMaterial = (
         .mul(leftUnderTiredLamp(shared, positionWorld));
     const material = new MeshBasicNodeMaterial({
         name: 'volume',
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        side: DoubleSide,
-        fog: false,
+        ...addedLight,
     });
     material.colorNode = vec4(color, 1);
     material.positionNode = movedPosition(shared, motion);

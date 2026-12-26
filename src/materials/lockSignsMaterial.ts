@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide, Vector2 } from 'three';
+import { Color, Vector2 } from 'three';
 import {
     abs,
     attribute,
@@ -33,6 +33,7 @@ import {
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { seaLockGauge } from '../design/seaLock';
+import { addedLight } from './addedLight';
 import { chamberIn, intoChamber } from './lockWaterMaterial';
 import { lampsInSea, sampleLightField } from './nodes/air';
 import { isEyeUnderSea, throughSea } from './nodes/sea';
@@ -59,11 +60,7 @@ export type LockSignSettings = ReturnType<typeof createLockSigns>;
 const drawnOver = (name: string) =>
     new MeshBasicNodeMaterial({
         name,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        side: DoubleSide,
-        fog: false,
+        ...addedLight,
     });
 
 /** A light seen through whatever water lies before it. */

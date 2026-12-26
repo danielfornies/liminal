@@ -46,6 +46,7 @@ generator or helper they use empties it on the next load, in development too.
 | `flameMaterial.ts` | Fire: see Fire |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `fallsMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, falling water, light volumes, beams, and the air lit by a stained window |
+| `addedLight.ts` | How light hanging in the air is drawn: added to what is behind it, and both its sides at once |
 | `plumeMaterial.ts` | Smoke and fire, billowing up a tube open at its mouth, and the smoke seen far off over the roofs |
 | `movedPosition.ts` | What moves a batch in the shaders: nothing, the wind or a machine (`Motion`) |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
@@ -260,6 +261,8 @@ steps three.js builds a material in:
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
 
 - **Uniforms every surface reads live in `sharedUniforms.ts`**, one set shared by all materials.
+- **What is see-through and two-sided is drawn twice**, back and then front, with shaders for each, unless it sets
+  `forceSinglePass`. Light that is added comes out the same in any order, so it always sets it (`addedLight`).
 - **Materials alike share a shader.** three.js keys a shader by the material's type and the nodes set on
   it, never by what its setup methods add. So a material class that adds features there names them in
   `customProgramCacheKey`, as `programKeyOf` does, and reads its own values through `materialReference`
