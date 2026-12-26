@@ -7,7 +7,6 @@ import { addStreetLamp, addVendingMachine } from '../../construction/props/cityP
 import { addWires } from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
 import {
-    addAdvert,
     addAntennaMast,
     addCapsuleStack,
     addHydroponicRack,
@@ -35,6 +34,7 @@ import {
     addMass,
     adverts,
     bandRect,
+    bigScreen,
     binsPutOut,
     bladeSigns,
     canyonElevations,
@@ -43,6 +43,7 @@ import {
     overhead,
     scatterSigns,
     services,
+    streetBoards,
     wall,
     wallElevations,
     wetStreet,
@@ -74,6 +75,7 @@ const neonCanyon: Archetype = {
         const elevations = canyonElevations(context, frame);
         bladeSigns(context, elevations, random.integer(7, 11));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, random.integer(6, 9));
         adverts(context, elevations, random.integer(1, 3));
         services(context, elevations);
         foodStall(context, elevations);
@@ -249,17 +251,11 @@ export const blockPlaza: Archetype = {
         if (screen) {
             const [from, to] = screen.along;
             const bottom = random.range(5, 8);
-            addAdvert(
-                context,
-                screen.face,
-                [from + 0.3, to - 0.3],
-                [bottom, bottom + random.range(9, 13)],
-                random.pick(holoColors),
-                'lit',
-            );
+            bigScreen(context, screen.face, [from + 0.3, to - 0.3], [bottom, bottom + random.range(9, 13)]);
         }
         bladeSigns(context, elevations, random.integer(4, 7));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, 3);
         adverts(context, elevations, 1);
         services(context, elevations);
         plazaCentre(context);
@@ -449,6 +445,7 @@ const blockUnderpass: Archetype = {
         if (elevations.length) {
             bladeSigns(context, elevations, 4);
             scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+            streetBoards(context, elevations, 3);
             services(context, elevations);
         }
         bladeSigns(
@@ -518,6 +515,7 @@ const noodleRow: Archetype = {
         addSkyBridge(context, frame.axis === 'x' ? 'z' : 'x', random.range(5, size - 5), random.range(5.5, 7));
         bladeSigns(context, elevations, random.integer(5, 8));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, random.integer(4, 6));
         adverts(context, elevations, 1);
         services(context, elevations);
         wetStreet(context, 1, random.integer(4, 7));
@@ -564,6 +562,7 @@ const laundromatLane: Archetype = {
         if (change) addVendingMachine(context, change, 'plasticYellow');
         bladeSigns(context, elevations, random.integer(5, 8));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, random.integer(4, 6));
         services(context, elevations);
         foodStall(context, elevations);
         wetStreet(context, 1, random.integer(4, 8));
@@ -604,6 +603,7 @@ const capsuleWall: Archetype = {
         if (vend) addVendingMachine(context, vend, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
         bladeSigns(context, elevations, random.integer(5, 9));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, random.integer(4, 6));
         adverts(context, elevations, 1);
         services(context, elevations);
         wetStreet(context, 1, random.integer(3, 6));
@@ -718,6 +718,7 @@ const hydroponicStair: Archetype = {
         const elevations = canyonElevations(context, frame);
         bladeSigns(context, elevations, random.integer(4, 7));
         scatterSigns(context, elevations, random.integer(4, 7), [2.8, 12]);
+        streetBoards(context, elevations, random.integer(3, 5));
         services(context, elevations);
         wetStreet(context, 1, random.integer(3, 6));
         overhead(context, frame, 1);

@@ -10,22 +10,21 @@ import {
     floor,
     fract,
     If,
-    length,
     max,
     min,
     mix,
     screenSize,
     select,
-    sign,
     smoothstep,
     vec2,
     vec3,
     vec4,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { hash13 } from '../materials/volumeMaterial';
+import { band, boxHit, distanceOf, lumps, nearer, walkCells } from './rayStructure';
+import { type AirAt, clearThrough } from './skyAir';
 
 /**
  * The endless structure that stands where a place's sky would be, in metres. The world is cut into bays
@@ -101,54 +100,6 @@ const beaconLight = vec3(1, 0.12, 0.07);
 
 /** The light of a window or a lamp whose roll is `roll`: cold for most, lamplight for the rest. */
 const lightOf = (roll: Node<'float'>) => select(roll.lessThan(0.64), coldLight, lampLight);
-
-/** The length of the vector `x`, `y`. */
-const distanceOf = (x: Node<'float'>, y: Node<'float'>) => length(vec2(x, y));
-
-/** Smooth noise from 0 to 1 over `point`, a lump to a unit, a pattern of its own for each `salt`. */
-const lumps = (point: Node<'vec2'>, salt: number | Node<'float'>) => {
-    const cell = floor(point).toVar();
-    const within = fract(point).toVar();
-    const eased = within.mul(within).mul(within.mul(-2).add(3)).toVar();
-    const corner = (x: number, y: number) => hash13(vec3(cell.x.add(x), cell.y.add(y), salt));
-    return mix(mix(corner(0, 0), corner(1, 0), eased.x), mix(corner(0, 1), corner(1, 1), eased.x), eased.y);
-};
-
-/** Where a ray first meets a box: x the distance, from the ray's origin; yzw the face's normal. A miss is far off. */
-const boxHit = (origin: Node<'vec3'>, inverse: Node<'vec3'>, low: Node<'vec3'>, high: Node<'vec3'>) => {
-    const a = low.sub(origin).mul(inverse);
-    const b = high.sub(origin).mul(inverse);
-    const near = min(a, b).toVar();
-    const far = max(a, b);
-    const entry = max(max(near.x, near.y), near.z).toVar();
-    const exit = min(min(far.x, far.y), far.z);
-    const axis = vec3(
-        select(near.x.greaterThanEqual(entry), 1, 0),
-        select(near.y.greaterThanEqual(entry), 1, 0),
-        select(near.z.greaterThanEqual(entry), 1, 0),
-    );
-    const normal = axis.mul(sign(inverse)).negate();
-    return vec4(select(entry.lessThanEqual(exit).and(exit.greaterThanEqual(0)), entry, float(1e9)), normal);
-};
-
-/** The nearer of two hits, as {@link boxHit} gives them. */
-const nearer = (a: Node<'vec4'>, b: Node<'vec4'>) => select(a.x.lessThan(b.x), a, b);
-
-/**
- * How much of a pixel `footprint` metres across, centred at `coordinate`, falls between `from` and `to`: a
- * band seen sharp near by and averaged into a faint glimmer far off.
- */
-const band = (coordinate: Node<'float'>, from: number, to: number, footprint: Node<'float'>) => {
-    const width = max(footprint, 0.02);
-    const half = width.mul(0.5);
-    return clamp(
-        min(coordinate.add(half), to)
-            .sub(max(coordinate.sub(half), from))
-            .div(width),
-        0,
-        1,
-    );
-};
 
 /** What a ray met: the slab of a bay, a tower, or a spire. */
 const parts = { slab: 0, tower: 1, spire: 2 } as const;
@@ -303,17 +254,11 @@ const towerHit = (origin: Node<'vec3'>, inverse: Node<'vec3'>, bay: Node<'vec3'>
 const crossBays = (origin: Node<'vec3'>, ray: Node<'vec3'>): StructureHit => {
     const { span, storey, cells } = structureBeyondConfig;
     const size = vec3(span, storey, span);
-    const inverse = vec3(1).div(ray).toVar();
-    const stride = sign(ray).toVar();
-    const bay = floor(origin.div(size)).toVar();
-    const crossing = bay.add(max(stride, 0)).mul(size).sub(origin).mul(inverse).toVar();
-    const delta = abs(size.mul(inverse)).toVar();
     const hit = vec4(1e9, 0, 0, 0).toVar();
     const part = float(0).toVar();
     const hitBay = vec3(0).toVar();
     const cable = vec3(1e9, 0, 0).toVar();
-    namedLoop('bay', { start: 0, end: cells }, () => {
-        const corner = bay.mul(size).toVar();
+    walkCells({ origin, ray, size, cells }, (bay, corner, inverse, leaves) => {
         const tower = towerHit(origin, inverse, bay, corner).toVar();
         const { low, high } = slabIn(bay, corner);
         const slabHit = boxHit(origin, inverse, low, high).toVar();
@@ -328,7 +273,7 @@ const crossBays = (origin: Node<'vec3'>, ray: Node<'vec3'>): StructureHit => {
                 cable.assign(first);
             });
         });
-        If(nearest.x.lessThanEqual(min(min(crossing.x, crossing.y), crossing.z).add(0.01)), () => {
+        If(nearest.x.lessThanEqual(leaves.add(0.01)), () => {
             hit.assign(vec4(max(nearest.x, 0), nearest.yzw));
             part.assign(
                 select(
@@ -340,11 +285,6 @@ const crossBays = (origin: Node<'vec3'>, ray: Node<'vec3'>): StructureHit => {
             hitBay.assign(bay);
             Break();
         });
-        const alongX = crossing.x.lessThanEqual(crossing.y).and(crossing.x.lessThanEqual(crossing.z));
-        const alongY = alongX.not().and(crossing.y.lessThanEqual(crossing.z));
-        const choice = vec3(select(alongX, 1, 0), select(alongY, 1, 0), select(alongX.or(alongY), 0, 1));
-        bay.addAssign(choice.mul(stride));
-        crossing.addAssign(choice.mul(delta));
     });
     return { hit, part, bay: hitBay, cable };
 };
@@ -526,38 +466,6 @@ const skywardOf = (height: Node<'float'>) => {
         .add(1)
         .sub(clamp(over.negate(), 0, 1).mul(dark));
 };
-
-/**
- * How much of what lies `distance` along a ray from the eye to `height` shows through the haze, `density`
- * per metre. The haze thins above head height, as the sky's does, but never quite goes, so the storeys
- * overhead recede into it too.
- */
-const clearThrough = (
-    shared: SharedUniforms,
-    distance: Node<'float'>,
-    height: Node<'float'>,
-    density: Node<'float'>,
-) => {
-    const rate = shared.u_atmosphereWindow.w;
-    const low = min(cameraPosition.y, height);
-    const high = max(cameraPosition.y, height);
-    const rise = high.sub(low);
-    const below = select(rise.lessThan(0.01), select(low.lessThan(4), 1, 0), clamp(float(4).sub(low).div(rise), 0, 1));
-    const [from, to] = [max(low, 4).sub(4), max(high, 4).sub(4)];
-    const above = select(
-        to.sub(from).lessThan(0.5),
-        exp(from.add(to).mul(0.5).mul(rate).negate()),
-        exp(from.mul(rate).negate())
-            .sub(exp(to.mul(rate).negate()))
-            .div(rate.mul(to.sub(from))),
-    );
-    const thinning = mix(below.add(below.oneMinus().mul(above)), 1, 0.35);
-    const depth = density.mul(distance).mul(thinning);
-    return exp(depth.mul(depth).negate());
-};
-
-/** The sky's air at a world point, by layer: see `skyAir` in SkyDome.ts. */
-type AirAt = (position: Node<'vec2'>, layer: number) => Node<'vec4'>;
 
 /**
  * The endless structure one way from the eye, already hazed: rgb its colour, a how much of it shows. Its

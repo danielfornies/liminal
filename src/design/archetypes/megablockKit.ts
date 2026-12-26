@@ -3,11 +3,19 @@ import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addGlow } from '../../construction/elements/lighting';
 import { addSlab } from '../../construction/elements/organic';
 import { addPuddle } from '../../construction/elements/puddles';
+import { litPanes, slabReach } from '../../construction/elements/slabOrders';
 import { addWheelieBin, neonColors } from '../../construction/props/cityProps';
-import { addBanner, addChaser, addRoundel, addWallMotif, drawAdvertArt } from '../../construction/props/neonSigns';
+import {
+    addBanner,
+    addChaser,
+    addRoofSign,
+    addRoundel,
+    addStreetBoard,
+    addWallMotif,
+    drawAdvertArt,
+} from '../../construction/props/neonSigns';
 import { addShopRow, shopRowHeight } from '../../construction/props/shopFronts';
 import {
-    addAdvert,
     addAirConditioner,
     addBladeSign,
     addFoodStall,
@@ -20,7 +28,6 @@ import {
     faceBox,
     facePoint,
     faceQuad,
-    holoColors,
 } from '../../construction/props/sprawlProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { outsideOf } from '../../shared/geometry';
@@ -134,6 +141,13 @@ const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevatio
                 [along[0] + 0.4, along[1] - 0.4],
                 [4.6, top],
             );
+            if (random.chance(0.4) && along[1] - along[0] > 3.4)
+                addRoofSign(
+                    context,
+                    face,
+                    [(along[0] + along[1]) / 2, top],
+                    [along[1] - along[0] - 0.4, random.range(2.4, 3.6)],
+                );
             found.push({ face, along: [along[0] + 0.3, along[1] - 0.3], height: top });
         }
     }
@@ -163,26 +177,77 @@ export const bladeSigns = (context: ChunkContext, elevations: Elevation[], count
     }
 };
 
-/** Two or three big holographic adverts high on the elevations, in their own colours. */
+/** Enormous adverts high on the elevations: screens with a picture on them, and banners several storeys tall. */
 export const adverts = (context: ChunkContext, elevations: Elevation[], count: number): void => {
     const { random } = context;
     if (!elevations.length) return;
 
-    const colors = [...holoColors].sort(() => random.next() - 0.5);
     for (let index = 0; index < count; index++) {
         const elevation = random.pick(elevations);
         const [from, to] = elevation.along;
         if (to - from < 4.5 || elevation.height < 16) continue;
 
-        const width = Math.min(to - from - 1.6, random.range(3.2, 5.4));
+        const isBanner = random.chance(0.4);
+        const width = isBanner ? random.range(1.5, 2.2) : Math.min(to - from - 1.6, random.range(3.2, 5.4));
         const left = random.range(from + 0.8, to - 0.8 - width);
-        const bottom = random.range(8, Math.min(elevation.height - 9, 18));
-        const heights: Vec2 = [bottom, bottom + random.range(4.5, 7.5)];
+        const lowest = Math.max(8, (elevation.base ?? 0) + 1);
+        const tall = isBanner ? random.range(8, 13) : random.range(4.5, 8.5);
+        if (lowest + tall > elevation.height - 1) continue;
+
+        const bottom = random.range(lowest, Math.min(elevation.height - tall - 0.8, lowest + 12));
+        const heights: Vec2 = [bottom, bottom + tall];
         if (!takeSpot(context, elevation.face, [left - 0.2, left + width + 0.2], heights)) continue;
 
-        const state = fixtureState(random, { flickering: 0.25, dead: 0.05 });
-        if (random.chance(0.6)) bigScreen(context, elevation.face, [left, left + width], heights);
-        else addAdvert(context, elevation.face, [left, left + width], heights, colors[index % 3], state);
+        const face = clearOfFront(context, elevation.face, [left, left + width], heights);
+        if (isBanner) addBanner(context, face, left + width / 2, heights, width);
+        else bigScreen(context, face, [left, left + width], heights);
+    }
+};
+
+/**
+ * `face` brought out past whatever its front carries, with struts back to the front from the corners of the sign that is to
+ * hang there.
+ */
+const clearOfFront = (context: ChunkContext, face: Face, along: Vec2, heights: Vec2): Face => {
+    for (const x of [along[0] + 0.12, along[1] - 0.12])
+        for (const y of [heights[0] + 0.12, heights[1] - 0.12])
+            context.mesh.tube('metalDark', facePoint(face, x, y), facePoint(face, x, y, slabReach + 0.05), 0.03, 4);
+    return { ...face, depth: face.depth + slabReach + 0.03 };
+};
+
+/** How far off a front the boards over a street start and how far out they go, and the lowest their feet hang. */
+const boardReach = { from: 1.05, to: 4, lowest: 4.7 } as const;
+
+/**
+ * Boards hung out over the street, square to the fronts, at every height up to `highest`, so that a look down the street
+ * meets one behind another.
+ */
+export const streetBoards = (
+    context: ChunkContext,
+    elevations: readonly Elevation[],
+    count: number,
+    highest = 19,
+): void => {
+    const { random } = context;
+    if (!elevations.length) return;
+
+    let hung = 0;
+    for (let attempt = 0; attempt < count * 4 && hung < count; attempt++) {
+        const { face, along, height, base = 0 } = random.pick(elevations);
+        const isTall = random.chance(0.45);
+        const wide = isTall ? random.range(1, 1.5) : random.range(1.5, boardReach.to - boardReach.from);
+        const tall = isTall ? random.range(2.6, 5.2) : random.range(0.9, 1.5);
+        const lowest = Math.max(boardReach.lowest, base + 0.4);
+        const top = Math.min(highest, height - 1.4) - tall;
+        if (top <= lowest || along[1] - along[0] < 1) continue;
+
+        const at = random.range(along[0] + 0.4, along[1] - 0.4);
+        const foot = random.range(lowest, top);
+        if (!isBacked(context, face, at, 0.4)) continue;
+        if (!takeSpot(context, face, [at - 0.5, at + 0.5], [foot - 0.3, foot + tall + 0.3])) continue;
+
+        hung++;
+        addStreetBoard(context, face, at, [boardReach.from, boardReach.from + wide], [foot, foot + tall]);
     }
 };
 
@@ -349,19 +414,10 @@ export const shopsAlong = (context: ChunkContext, { face, along }: Elevation, fl
     addShopRow(context, face, along, floor);
 };
 
-const litColors = {
-    litWindow: 6,
-    shopAmber: 4,
-    paleWindow: 1.6,
-    shopTeal: 0.8,
-    shopViolet: 0.8,
-    shopRose: 0.8,
-} as const;
-
 /** A lit window: its pane, a glazing bar down it, and most often a blind part of the way down or a dark sill of things. */
 const litPane = (context: ChunkContext, face: Face, [from, to]: Vec2, [low, high]: Vec2): void => {
     const { random } = context;
-    faceQuad(context, random.weighted(litColors), face, [from, to], [low, high], 0.02);
+    faceQuad(context, random.weighted(litPanes), face, [from, to], [low, high], 0.02);
     const middle = (from + to) / 2;
     faceQuad(context, 'darkPaint', face, [middle - 0.03, middle + 0.03], [low, high], 0.03);
     const cover = random.weighted({ blind: 3, curtain: 2, sill: 2, none: 1 });
@@ -433,11 +489,14 @@ export const neonLine = (
 
 type SignKind = 'motif' | 'banner' | 'roundel' | 'chaser';
 
-/** One abstract sign of `kind` on `face`, `wide` by `tall` metres about `middle`. */
-const hangSign = (context: ChunkContext, kind: SignKind, face: Face, middle: Vec2, [wide, tall]: Vec2): void => {
+/** One abstract sign of `kind` on `front`, `wide` by `tall` metres about `middle`. */
+const hangSign = (context: ChunkContext, kind: SignKind, front: Face, middle: Vec2, [wide, tall]: Vec2): void => {
     const [along, height] = middle;
-    if (kind === 'banner') addBanner(context, face, along, [height - tall / 2, height + tall / 2], wide);
-    else if (kind === 'roundel') addRoundel(context, face, middle, tall * 0.3);
+    const [low, high] = [height - tall / 2, height + tall / 2];
+    const isOverShops = low > shopRowHeight + 0.6;
+    const face = isOverShops ? clearOfFront(context, front, [along - wide / 2, along + wide / 2], [low, high]) : front;
+    if (kind === 'banner') addBanner(context, face, along, [low, high], wide);
+    else if (kind === 'roundel') addRoundel(context, front, middle, tall * 0.3);
     else if (kind === 'chaser') addChaser(context, face, middle, tall * 0.7, context.random.pick([1, -1]));
     else addWallMotif(context, face, middle, tall);
 };
@@ -572,7 +631,7 @@ export const airBridge = (context: ChunkContext, from: Vec2, to: Vec2, height: n
         };
         pane('darkWindow', [0, length], 0.012);
         for (let along = 0.4; along < length - 1.4; along += 1.5)
-            if (random.chance(0.35)) pane(random.weighted(litColors), [along, along + 1.3], 0.02);
+            if (random.chance(0.35)) pane(random.weighted(litPanes), [along, along + 1.3], 0.02);
         const [a, b] = [at(0, sign * (half + 0.04)), at(length, sign * (half + 0.04))];
         addGlow(context, color, { behavior: { kind: 'steady' } }, (slot) =>
             mesh.tube(slot, [a[0], height + 0.05, a[1]], [b[0], height + 0.05, b[1]], 0.04, 4),

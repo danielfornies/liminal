@@ -322,6 +322,7 @@ export const cityZones = {
         atmosphere: {
             fog: { color: '#0f2129', densityPerMeter: 0.03 },
             sky: { zenithColor: '#020509', stars: 0, clouds: 1 },
+            cityBeyond: 1,
             hemisphere: { skyColor: '#1d4656', groundColor: '#0a0a10', intensity: 0.35 },
             sun: { intensity: 0.15, color: '#8fb4ff' },
             environment: { intensity: 0.05 },

@@ -4,13 +4,15 @@ import type { Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Bay, drainpipe, type FacadeBuilder, type FacadePatch, type FacadeSite } from './facadeSite';
-import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
+import { drawArcade } from './slabArcade';
+import { drawOrder, slabReach } from './slabOrders';
 
 /**
  * The megacity's slab blocks, after the tong lau and the walled blocks of Hong Kong: an arcade of pilotis
  * and roller shutters at the foot, then storeys 3.1 m apart, each marked by a slab edge. Every storey
  * has its grilled windows, caged balconies and grids of air-conditioning units, with laundry poles out of
- * the windows, a drainpipe down the joints and fronts that stand a little proud of their neighbours.
+ * the windows, a drainpipe down the joints and fronts that stand a little proud of their neighbours. More than half the
+ * fronts are built another way over the same arcade (`slabOrders.ts`).
  */
 
 /** Floor to floor of a slab's upper storeys, and the width of one window bay along it. */
@@ -84,7 +86,7 @@ const drawWindow = (surface: SlabSurface, x: number, floor: number, front: numbe
 
 /** The finer bars of a cage: a bar every quarter metre across its front, and its sides' rails and posts. */
 const drawCageBars = ({ mesh, context }: SlabSurface, x: number, floor: number, front: number): void => {
-    const [half, reach, high] = [0.95, 0.95, 2.2];
+    const [half, reach, high] = [0.95, slabReach - front, 2.2];
     context.withDetail(
         'slabCage',
         () => {
@@ -119,7 +121,7 @@ const drawCageBars = ({ mesh, context }: SlabSurface, x: number, floor: number, 
 /** A caged balcony: a slab out of the front, an iron cage round it to the ceiling, and washing hung inside. */
 const drawCage = (surface: SlabSurface, x: number, floor: number, front: number, lit: number): void => {
     const { mesh, random } = surface;
-    const [half, reach, high] = [0.95, 0.95, 2.2];
+    const [half, reach, high] = [0.95, slabReach - front, 2.2];
     mesh.box(
         random.chance(lit) ? 'litWindow' : 'darkWindow',
         [x - 0.55, floor + 0.2, front],
@@ -247,52 +249,6 @@ const drawStorey = (
     }
 };
 
-/** The arcade at a slab's foot: pilotis, and between them shops behind roller shutters, under a canopy. */
-const drawArcade = (surface: SlabSurface, [x0, x1]: Vec2, [bottom, head]: Vec2, front: number, lit: number): void => {
-    const { mesh, random, context } = surface;
-    const columns = Math.max(1, Math.floor((x1 - x0) / (columnPitch * 1.25)));
-    const pitch = (x1 - x0) / columns;
-    for (let column = 0; column < columns; column++) {
-        const [a, b] = [x0 + column * pitch, x0 + (column + 1) * pitch];
-        if (!surface.isClear({ span: [a, b], heights: [bottom, head] })) continue;
-
-        const shopHeight = head - bottom - 0.9;
-        const state = random.weighted({ shut: 3, half: 3, open: 2 });
-        const down = state === 'shut' ? 1 : state === 'half' ? random.range(0.35, 0.75) : 0;
-        mesh.box(
-            random.chance(lit * 2) ? 'litWindow' : 'darkWindow',
-            [a + 0.25, bottom, front],
-            [b - 0.25, bottom + shopHeight, front + 0.006],
-            ['n'],
-        );
-        if (down > 0) {
-            const shutter: Vec2 = [bottom + shopHeight * (1 - down), bottom + shopHeight];
-            const doorway = doorwayOnFace([a + 0.25, b - 0.25], shutter, front + 0.04);
-            addPaintedDoor(context, doorway, { style: 'metal', manner: 'shutter', motion: 'sink' }, () =>
-                mesh.box(
-                    'shutterSteel',
-                    [a + 0.25, shutter[0], front + 0.04],
-                    [b - 0.25, shutter[1], front + 0.1],
-                    ['n', 'bottom'],
-                ),
-            );
-        }
-        mesh.box(
-            'darkPaint',
-            [a + 0.2, bottom + shopHeight, front + 0.02],
-            [b - 0.2, head - 0.45, front + 0.12],
-            ['n'],
-        );
-    }
-    for (let column = 0; column <= columns; column++) {
-        const x = x0 + column * pitch;
-        if (!surface.isClear({ span: [x - 0.3, x + 0.3], heights: [bottom, head] })) continue;
-
-        mesh.box('concrete', [x - 0.24, bottom, front], [x + 0.24, head - 0.35, front + 0.45], ['bottom']);
-    }
-    mesh.box('concrete', [x0, head - 0.4, 0], [x1, head - 0.25, front + 0.95], ['n']);
-};
-
 /**
  * A slab front over `span`, its arcade from `heights[0]` to `ground` where there is one, its storeys from
  * `firstFloor` up to `heights[1]`, standing `front` out of the surface. `lit` is the share of its windows
@@ -306,10 +262,12 @@ export const drawSlabFront = (
     const { mesh, random } = surface;
     const { base, ground, firstFloor, top, front, lit } = options;
     if (ground !== null) drawArcade(surface, span, [base, ground], front, lit);
+    mesh.box('concrete', [span[0], top - 0.5, 0], [span[1], top - 0.1, front + 0.25], ['n']);
+    if (drawOrder(surface, random, { span, heights: [firstFloor, top - 0.5], front, lit })) return;
+
     const character = random.pick(['plain', 'caged', 'cooled'] as const);
     for (let floor = firstFloor; floor + 2.4 < top; floor += storey)
         drawStorey(surface, span, floor, front, random.chance(0.7) ? character : 'plain', lit);
-    mesh.box('concrete', [span[0], top - 0.5, 0], [span[1], top - 0.1, front + 0.25], ['n']);
 };
 
 const drawSlabBay = (site: FacadeSite, bay: Bay): number => {

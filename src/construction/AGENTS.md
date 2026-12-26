@@ -329,7 +329,11 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `slab` (the neon rain): the megacity's blocks (`slabFacades.ts`), after the tong lau of Hong Kong: an arcade
   of pilotis and roller shutters at the foot, then storeys 3.1 m apart, each marked by a slab edge, with
   grilled windows, caged balconies, grids of air-conditioning units and laundry poles. Bays stand a little
-  proud of one another and drainpipes run down the joints. `addWindowRows` draws the same front on the blocks
+  proud of one another and drainpipes run down the joints. Some blocks are of another order (`slabOrders.ts`, `orderOdds`):
+  capsules bolted on with a round window each, storeys that step out as they climb, or a front worn inside out, with
+  its lift, ducts and braces on the street. Whatever stands proud keeps within `slabReach`.
+  The arcade (`slabArcade.ts`) has open shops with their goods lit, stair doors with rows of bells, niches of vending
+  machines and shutters, a lit fascia over each, and bills, meters and lamps on its pilotis. `addWindowRows` draws the same front on the blocks
   the rooms build inside a chunk.
   The rooms of the neon rain put up blocks of their own as well (`archetypes/megablockKit.ts`), with small shops
   at their feet (`props/shopFronts.ts`). A room that covers a side with them adds it to `context.builtOver`, and

@@ -8,6 +8,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
+| `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
+| `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `LensBlur.ts` | What is out of focus blurring as through a lens: the far distance, what lies behind a near thing the eyes rest on, and what is close to the eye |
@@ -121,7 +123,21 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
 - it is darker than the haze, so it stands out of it near by and melts into it far off;
 - each ray walks its bays one at a time and stops at the first face, so it costs only where it shows.
 
-The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. Only what belongs to
+The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom.
+
+Over the neon rain (`Atmosphere.cityBeyond`) a city goes on up, laid over the sky before the structure (`cityBeyond.ts`):
+
+- towers stacked in tiers of 62 m, each tier a width of its own, half of them with no end, and skyways slung from one to the next;
+- over two districts in five, a megablock whose underside is the sky: ribs with neon along them, lit bays, red lamps beating
+  and pictures lying face down, with wells left open through it;
+- windows, neon at the edges, signs of characters and pictures as big as houses on its walls, which move and fail as those
+  in the street do;
+- its lowest tier hangs 46 m over the land, clear of every block that is built. Past the last of those its towers reach the ground;
+- it covers only what it stands in, so clouds and lightning show between its towers;
+- it is there from outside too, over the district it belongs to, and fades out over its border, but never from over a sea
+  of cloud, where nothing of the ground shows.
+
+Like the structure, it costs only the pixels where the sky would show. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
 Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land below (`CloudSea.ts`):

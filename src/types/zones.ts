@@ -86,6 +86,12 @@ export type Atmosphere = {
      */
     beyond?: number;
     /**
+     * How much of a city without end stands over the place's roofs, from 0 to 1: towers stacked storey on storey out of
+     * sight, and megablocks whose undersides roof whole districts, all hung with neon (`rendering/cityBeyond.ts`). The
+     * sky still shows between them. Left out, there is none.
+     */
+    cityBeyond?: number;
+    /**
      * How much of a sea of cloud lies over the land below, from 0 to 1: heaped cumulus with flat bases a
      * little above the land, drifting on the wind, the land showing far below through its gaps
      * (`rendering/CloudSea.ts`). Left out, there is none.

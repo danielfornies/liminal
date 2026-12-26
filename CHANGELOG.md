@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, further up
+
+This applies to every dream, including the one you are in. Streets you have already walked may have new tenants.
+
+- In the neon rain, the buildings used to stop. They have been asked to continue. Nobody has found the top, though somebody up there has left the lights on.
+- In some districts there is no sky, only the underside of something larger. It has windows. Please do not wave.
+- There are more signs, near and far. They still say nothing, but they now say it facing you.
+- A few shops have opened. You may look at the goods.
+
 ## 26 December 2026, seen from a plane
 
 This applies to every dream, including the one you are in.

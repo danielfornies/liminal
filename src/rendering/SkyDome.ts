@@ -33,6 +33,7 @@ import { throughSmog } from '../materials/nodes/smog';
 import { solidHash } from '../materials/nodes/solidPattern';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
+import { cityBeyond } from './cityBeyond';
 import { skyAir } from './skyAir';
 import { skyNoise } from './skyNoise';
 import { structureBeyond } from './structureBeyond';
@@ -478,6 +479,8 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         // A bolt close by burns through any haze.
         hazed.addAssign(lightningColor.mul(bolt).mul(shared.u_weatherFlash.z).mul(0.3));
         hazed.assign(frontOver(shared, view.direction, { haze: view.haze.rgb, zenith: view.zenith.rgb, bolt }, hazed));
+        const city = cityBeyond(shared, view.direction).toVar();
+        hazed.assign(hazed.mul(city.a.oneMinus()).add(city.rgb));
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();
@@ -489,7 +492,7 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
  * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,
  * storm clouds towering over the horizon, drifting cloud as heavy as the place's sky asks, stars where the night is
  * clear, and the haze of the places a ray crosses, settling into mist along the horizon. Where a place has one, an endless structure stands in it
- * (`structureBeyond.ts`). It reads the air's soft copy, so the borders between places never draw lines across
+ * (`structureBeyond.ts`), or a city without end stands before it (`cityBeyond.ts`). It reads the air's soft copy, so the borders between places never draw lines across
  * it. It is drawn after every solid surface, just inside the far plane, so only the pixels it shows in pay for it.
  */
 export class SkyDome {
