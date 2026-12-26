@@ -741,6 +741,10 @@ works costs a forest without any a tenth of its view, most of it for the length 
 **A loop's empty turns are not free either.** Hand the shader how many there are to go through, as `u_lampsLit` does:
 going through every lamp with none lit took a tenth of the view outdoors.
 
+**three.js works a shared value out where it is first named.** When that is within an `If` or a loop, what comes after
+it reads nothing, or starts over at every turn, and the light this loses looks like speed. Name such a value before the
+branch, as `direct` in `surfaceMaterial.ts` does with the totals of the light, and compare the pictures.
+
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 
 A surface may read 16 textures, WebGPU's default limit, and the lit surfaces are close to it. A material that

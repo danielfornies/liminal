@@ -196,8 +196,13 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         If(airSun.greaterThan(0).any(), () => {
             sunlight.assign(colourOf(input).mul(airSun));
         });
-        // Never within an `If`: the first light works out what three.js shares with all the others.
-        this.shine({ ...input, lightColor: sunlight }, builder);
+        // three.js would set these to nothing where they are first named: within the `If`, or anew for each lamp.
+        const { directDiffuse, directSpecular } = input.reflectedLight;
+        nodeOf<'vec3'>(directDiffuse, 'The direct diffuse light').assign(vec3(0));
+        nodeOf<'vec3'>(directSpecular, 'The direct specular light').assign(vec3(0));
+        If(sunlight.greaterThan(0).any(), () => {
+            this.shine({ ...input, lightColor: sunlight }, builder);
+        });
         this.shineLamps(input, builder);
     }
 
