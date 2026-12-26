@@ -198,7 +198,7 @@ export type ChunkContents = {
      * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.
      */
     exit?: ExitPortal & { from: 'dark' | 'light' };
-    /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
+    /** A doorway of the deep that comes out on the bed off another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
     toShore?: ExitPortal;
     /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */
     lock?: LockPlace;

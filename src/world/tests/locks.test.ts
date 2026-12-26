@@ -1,10 +1,15 @@
 import { drawChunk } from '../../construction/buildChunk';
-import { archetypes } from '../../design/archetypes';
+import { landHeight } from '../../design/elevation';
+import { placeOf } from '../../design/journey';
 import { deepPlaces } from '../../design/seaLock';
+import { worldConfig } from '../../design/worldConfig';
+import { zones } from '../../design/zones';
 import type { ChunkCoordinates } from '../../types/world';
 import { neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
+
+const size = worldConfig.chunkSize;
 
 /** A dream walked by the middle of its band as far as its locks are settled, or `rooms` rooms of it. */
 const walked = (seed: number, enough: (layout: WorldLayout) => boolean, rooms = 260) => {
@@ -59,6 +64,22 @@ describe('locks between the sea and the dry', () => {
             }
     });
 
+    it('are as deep at the one end as at the other, under the ground, with little but roofs round the room they let out into', () => {
+        for (const layout of dreams)
+            for (const { sea, room, opens } of locksOf(layout)) {
+                const { x, z } = neighborOf(room, opens);
+                const level = layout.elevation({ x, z });
+                expect(Math.abs(level - layout.elevation(sea))).toBeLessThanOrEqual(9);
+                expect(level).toBeLessThan(landHeight(layout.seed, [(x + 0.5) * size, (z + 0.5) * size]) - 4);
+                const round = [-2, -1, 0, 1, 2].flatMap((dx) =>
+                    [-2, -1, 0, 1, 2].map((dz) => ({ x: x + dx, z: z + dz })),
+                );
+                const walked = round.filter((chunk) => layout.journey && placeOf(layout.journey, chunk));
+                const roofed = walked.filter((chunk) => zones[layout.zoneOf(chunk)].enclosure === 'indoor');
+                expect(roofed.length / walked.length).toBeGreaterThan(0.6);
+            }
+    });
+
     it('show at the bottom of the sea the colour of the place they let out into', () => {
         for (const layout of dreams)
             for (const { sea, room, opens } of locksOf(layout))
@@ -93,31 +114,33 @@ describe('locks between the sea and the dry', () => {
             if (archetype === 'seaHatch') expect(layout.save.locks).toHaveProperty([key]);
     });
 
-    it('are settled for good once met from the sea, and read back from the save', () => {
-        const layout = walked(7, () => false, 60);
-        const { offshore } = archetypes.seaHatch;
-        expect(offshore?.deep).toBeDefined();
-        const rooms = [...(layout.journey?.places ?? [])].filter(([, { along }]) => along > 6 && along < 30);
-        const near = rooms.flatMap(([key]) => {
+    it('are settled for good once met, and read back from the save', () => {
+        for (const layout of dreams) {
+            const [{ sea, room }] = locksOf(layout);
+            layout.commitInfo(sea);
+            const saved = parseSave(JSON.parse(JSON.stringify(layout.save)));
+            expect(saved.locks).toEqual(layout.save.locks);
+
+            const again = new WorldLayout(layout.seed, saved);
+            expect(again.lockRoomOf(sea)).toEqual(room);
+            expect(again.commitInfo(room)).toEqual(layout.commitInfo(room));
+        }
+    });
+
+    it('are met from the sea too, by whoever walks down to one before they come to its other end', () => {
+        const steps = (['brutalist', 'cave', 'sewer', 'catacombs'] as const).map((zone) => ({ zone }));
+        const layout = new WorldLayout(5, { ...emptySave(), steps });
+        const [outX, outZ] = layout.outToSea;
+        const beds = [...(layout.journey?.places.keys() ?? [])].flatMap((key) => {
             const [x, z] = key.split(',').map(Number);
-            return [-9, -7, -5, 5, 7, 9].flatMap((d) => [
-                { x: x + d, z },
-                { x, z: z + d },
-            ]);
+            return [6, 9, 12].map((out) => ({ x: Math.round(x + outX * out), z: Math.round(z + outZ * out) }));
         });
-        const hatch = near.find((chunk) => layout.isSea(chunk) && layout.chunk(chunk).archetype === 'seaHatch');
-        expect(hatch).toBeDefined();
-        if (!hatch) return;
+        const met = beds.find((bed) => {
+            if (!layout.isSea(bed) || layout.chunk(bed).archetype !== 'seaHatch') return false;
 
-        layout.commitInfo(hatch);
-        const room = layout.lockRoomOf(hatch);
-        expect(room).toBeDefined();
-        const saved = parseSave(JSON.parse(JSON.stringify(layout.save)));
-        expect(saved.locks).toEqual(layout.save.locks);
-        if (!room) return;
-
-        const again = new WorldLayout(7, saved);
-        expect(again.lockRoomOf(hatch)).toEqual(room);
-        expect(again.commitInfo(room)).toEqual(layout.commitInfo(room));
+            layout.commitInfo(bed);
+            return layout.lockRoomOf(bed) !== undefined;
+        });
+        expect(met).toBeDefined();
     });
 });

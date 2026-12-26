@@ -216,7 +216,7 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     schools, hotels, palaces, galleries, offices and the cathedral (`cloisters`, `innerCourts`). A court belongs to the
     building round it (`courtOdds` in `courts.ts`), and lies at the level of the highest room beside it, so any stair to it
     is climbed indoors. The concrete halls and the white-tiled dream have theirs
-    from the nineteenth edition (`lakes`).
+    from the nineteenth edition (`lakes`). From the twenty-seventh, no court lies under the ground.
   - **outposts**, from the eighteenth edition: great buildings by themselves in the wild, seen from far off. A hotel or a
     bath house stands in the snow, halls of amber stone among the dunes (`halls`), and a spring open to the sky in the
     middle of the baths. From the twenty-fourth edition the halls in the desert stand a long way apart (`loneHalls`). What such a building looks like from outside is in `fronts.ts`, by the place it stands in and what it is.
@@ -295,9 +295,21 @@ the walk is, and how many families it holds, belong to the edition of the rules 
     room it crosses builds its own stretch. The save keeps it (`slides`) before any of those rooms is decided. Where none
     fits, about one time in twenty, the tower's stair is the way down.
   - **A walk that begins over the clouds climbs first** (`climbs` in `skyLanes.ts`). The home hangs level with the first
-    room, so its lanes rise from there to their height, or the way down would be a few metres. From edition 27 on one
+    room, so its lanes rise from there to their height, or the way down would be a few metres. From edition 28 on one
     tower outside the door climbs there instead.
-- **Long slopes over the clouds, and no way that ends in the air.** From edition 27 on (`skySwells`):
+- **Gone down to, and climbed out of.** From edition 27 on (`keepsLevels`), a walk that goes deep is never suddenly out in a
+  garden, nor the other way round. `groundConfig` in `elevation.ts` holds the figures:
+  - **Whatever is open to the sky lies on the ground**, wherever the walk comes from. Streets, corn, gardens and the blocks in
+    the rain are built floors (`isOpenFloor`), and each stands on a shelf of the land. No move of the floors ahead (`rises`)
+    lifts or sinks them.
+  - **A court lies on the ground, or higher where the building round it does**, and never under it (`courtLevel`). Only the
+    storm drains go down, with the sewers they are part of.
+  - **Deep places lie under the ground** by at least what `under` says, hell deepest. Next to open country their first room is
+    still a climb from it, and each room further in may lie a climb deeper. The rooms of other places come down to them in
+    the same way (`mostBesideDeep`). A cave through the wall of a canyon stays level with it (`standsInTheOpen`).
+  - **No deep place stands alone between two buildings** as the band that parts them, nor behind the blind door of a place that
+    is not deep.
+- **Long slopes over the clouds, and no way that ends in the air.** From edition 28 on (`skySwells`):
   - **Both lanes keep one level the whole stretch**, instead of stepping together. A step at a bend could come to more than any
     room climbs, and left a lane walled off in the air.
   - **The ways climb and fall a few metres every fifty or so** (`skySwells.ts`): two long waves along the walk, square across
@@ -317,7 +329,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - Where the far end is out of reach, it opens the walls nearest it that two rooms could cross.
   - Where none can be crossed, the floors too far apart for any room to climb, the place ahead starts at
     the height of the way in. Every built floor of the band from that room on moves up or down by the gap
-    (`raiseAhead`). So a door out of hell, deep down, can open straight into a cathedral just as deep.
+    (`raiseAhead`). So a door out of hell, deep down, can open straight into a cathedral just as deep, which then climbs
+    back to the ground before anything open to the sky.
     Rooms ahead keep their own rises and falls, and open ground never moves.
   - Only where nothing ahead can move does it level the next room alone (`bridgeCliff`).
   - It saves what it changed: the openings, and each move as a rise (`rises` in the save).
@@ -458,15 +471,18 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
-- **A way along the bottom.** A lit door on the bed of the deep comes out on another shore, a dozen rooms off or more, for
-  whoever has walked down that far (`WorldLayout.otherShore`). It goes one way.
+- **A way along the bottom.** A lit door on the bed of the deep comes out on the bed off another shore, a dozen rooms off or
+  more and as deep as they went in, for whoever has walked down that far (`WorldLayout.otherShore`). It goes one way, and the
+  climb to the beach is before them.
 - **The way in from the bottom.** Here and there on the bed stands an iron lock with its door open and a lamp over it, in the
   colour its place has on the map (`seaHatch`). It shuts and drains round whoever steps in, its lamps fail for a moment, and
   its other door opens on a pump room off the walk (`lockRoom`), some 7 to 34 rooms along from the shore above. Shut that
   door on yourself and it takes you back down. How it works is in `seaLock.ts`, `world/SeaLock.ts` and `world/LockPassage.ts`.
   - The layout settles where a lock lets out as its chunk is saved, and keeps it (`save.locks`): beside a room under a roof
-    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can. **Every lock
-    leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
+    that nobody has been near, on the outside of the band, on ahead and in another kind of place where it can.
+  - **Its two ends are as deep as each other**, to within `lockConfig.level`, and the room it lets out into is under the ground
+    with little but roofs round it (`isAsDeep`, `isRoofedRound`). Whoever drains the sea off themselves is still deep down, and
+    climbs out from there. **Every lock leads somewhere**: where no such room is left, another stretch of the bed is laid instead.
   - **Deep places have locks of their own** (`deepPlaces`: hell, caves, catacombs, sewers), which let out onto the bed off the
     shore of somewhere else. They are settled 5 or 6 chunks ahead of what is being built (`settleDeepLocks`), before anything
     round them is decided. A whole walk has up to about five.
