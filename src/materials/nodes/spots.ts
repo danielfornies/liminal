@@ -4,6 +4,7 @@ import {
     BRDF_GGX,
     Break,
     clamp,
+    countTrailingZeros,
     cross,
     dot,
     exp,
@@ -12,7 +13,9 @@ import {
     floor,
     fract,
     If,
+    int,
     inverseSqrt,
+    ivec2,
     length,
     max,
     min,
@@ -25,13 +28,14 @@ import {
     specularF90,
     sqrt,
     step,
+    uint,
     vec2,
     vec3,
     vec4,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { pointReachAcross, pointReachTile } from '../../rendering/PointReach';
-import { type SharedUniforms, spotCount } from '../sharedUniforms';
+import { type SharedUniforms, spotCount, spotGround } from '../sharedUniforms';
 import { lightFieldLevel, sampleLightField } from './air';
 import { causticPattern } from './caustics';
 import { fanOpening } from './fan';
@@ -304,7 +308,7 @@ const spotFlood = (
     })();
 
 /** How far out of its wall a window's light is followed, in metres: across its own room and no further. */
-const windowReach = 15.7;
+export const windowReach = 15.7;
 
 /**
  * The day through a great window (see `throughWindow` and `packWindow` for what its vectors hold): its lancets
@@ -382,6 +386,9 @@ const poolWallLamps = Fn(
     },
 );
 
+/** How far a pool's shimmer is thrown, in metres. */
+export const poolThrow = 14;
+
 /**
  * The least light worth throwing up from a pool. Looking up the walls between costs as much for the thousandth that the
  * bumps of level ground catch, or for the nothing a dark pond gives back at dusk, as for a wall that glows.
@@ -428,7 +435,7 @@ const spotPool = (
             const facing = max(dot(normal, toWater.div(range)), 0)
                 .mul(smoothstep(0, 0.6, position.y.sub(water).div(range)))
                 .toVar();
-            If(range.lessThanEqual(14).and(facing.greaterThan(0)), () => {
+            If(range.lessThanEqual(poolThrow).and(facing.greaterThan(0)), () => {
                 // The water glows like a panel: its lamps' light spread over its area, and the room's light
                 // given back. A surface sees that panel through its view factor, area / (area + pi range^2)
                 // for a disc, so a big pool lights the ceiling over it no brighter than a small one does,
@@ -465,7 +472,7 @@ const spotPool = (
                     // The network carries on average as much light as the blur far off; its brightest threads
                     // about twice that.
                     const shimmer = mix(0.7, caustic.mul(1.4).add(0.25), sharpness);
-                    const fade = smoothstep(9, 14, range).oneMinus();
+                    const fade = smoothstep(9, poolThrow, range).oneMinus();
                     result.assign(incoming.mul(shimmer).mul(facing).mul(fade));
                 });
             });
@@ -485,6 +492,27 @@ export type SpotLight = {
     glint: Node<'vec3'>;
 };
 
+/** The spots whose light may reach the square of the ground a surface at `position` stands over, a bit each. */
+const spotsOver = (shared: SharedUniforms, position: Node<'vec2'>): Node<'uint'> =>
+    Fn(() => {
+        const { across, cellMeters } = spotGround;
+        const spots = uint(shared.u_spotGround.z).toVar();
+        const square = ivec2(floor(position.sub(shared.u_spotGround.xy).div(cellMeters))).toVar();
+        const within = (at: Node<'int'>) => at.greaterThanEqual(0).and(at.lessThan(across));
+        If(spots.greaterThan(uint(0)).and(within(square.x)).and(within(square.y)), () => {
+            const index = square.y.mul(across).add(square.x).toVar();
+            const eight = shared.u_spotSquares.element(index.div(8)).toVar();
+            const place = index.div(2).mod(4).toVar();
+            const two = select(
+                place.lessThan(2),
+                select(place.equal(0), eight.x, eight.y),
+                select(place.equal(2), eight.z, eight.w),
+            );
+            spots.assign(two.shiftRight(uint(index.mod(2).mul(spotCount))).bitAnd(uint(2 ** spotCount - 1)));
+        });
+        return spots;
+    })();
+
 /**
  * The light of the spots near the player on a surface at world `position` facing world `normal`
  * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
@@ -502,13 +530,16 @@ export const gatherSpots = (
     const fanLight = vec3(0).toVar();
     const fanShade = float(1).toVar();
     const glint = vec3(0).toVar();
-    namedLoop('spot', { start: 0, end: spotCount }, (i) => {
-        const base = i.mul(4);
-        const light = shared.u_spots.element(base.add(2)).toVar();
-        // They are packed nearest first, so past the first empty place there are no more.
-        If(light.w.lessThan(0), () => {
+    const left = spotsOver(shared, position.xz).toVar();
+    namedLoop('spot', { start: 0, end: spotCount }, () => {
+        If(left.equal(uint(0)), () => {
             Break();
         });
+        const base = int(nodeOf<'uint'>(countTrailingZeros(left), 'The next spot'))
+            .mul(4)
+            .toVar();
+        left.bitAndAssign(left.sub(uint(1)));
+        const light = shared.u_spots.element(base.add(2)).toVar();
         const first = shared.u_spots.element(base).toVar();
         const second = shared.u_spots.element(base.add(1)).toVar();
         const third = shared.u_spots.element(base.add(3)).toVar();

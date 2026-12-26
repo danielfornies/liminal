@@ -16,6 +16,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `SunShafts.ts`, `halfView.ts` | Shafts of low sun hanging in the air, cut by what stands in its way, and how a veil drawn at half the view's size is laid back over it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
+| `spotGround.ts` | Where on the ground each spot's light may fall, so a surface goes only through those that may reach it |
 | `PointReach.ts` | The point lights as the surfaces read them, and how far each gets past the walls, drawn once a frame into a tile around the lamp |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
@@ -338,6 +339,12 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
   floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They
   turn up in the back-of-house, the car park, the megastructure, the concrete halls, the alleys and a few
   others.
+
+**A surface goes only through the spots that may light the ground it stands over.** A map of 2 m squares round the player
+(`spotGround`) holds a bit for each spot in every square its light may fall on. The footprints in `spotGround.ts` mirror the
+limits each kind has in `nodes/spots.ts`, so **a change to one changes the other**: a footprint too wide only costs time,
+and one too narrow cuts the light off along a straight line. `tests/spotGround.test.ts` holds them together. In a hall of the
+works or the cathedral this takes a fifth to a quarter off the drawing of the view.
 
 Lamps light only their own rooms. A top-down map of the walls around the player (`occlusionConfig` in
 `lightField/LightField.ts`, filled as each chunk's light is baked) stops every fixture's point light and

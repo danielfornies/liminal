@@ -1,11 +1,12 @@
 import { Color, type Vector3, type Vector4 } from 'three';
 import { packWindow } from '../materials/nodes/stainedLight';
-import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
+import { type SharedUniforms, spotCount, spotGround, vectorsOf } from '../materials/sharedUniforms';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { smoothstep } from '../shared/math';
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 import type { Spot } from '../types/lights';
 import type { SwingOf } from './FixtureLights';
+import { isBurning, type PackedSpot, spotKinds, squaresUnder } from './spotGround';
 import { swungPoint } from './weather/swing';
 
 /** A spot and the light seed of the chunk it belongs to, so it flickers in step with its lamp. */
@@ -14,7 +15,8 @@ export type SeededSpot = { spot: Spot; seed: number };
 /** Spots fade out between these distances from the eye, before they are swapped for nearer ones. */
 const fade = { from: 46, to: 30 };
 
-const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5 } as const;
+/** How many metres the player walks before the map of the ground round them moves on. */
+const mapStep = 8;
 
 /** How much of its heart's light a bare floodlight spills to every side of its beam. */
 const floodlightSpill = 0.05;
@@ -71,10 +73,14 @@ const coneApexOf = (spot: Extract<Spot, { kind: 'cone' }>, swing: SwingOf): Vec3
  */
 export class SpotLights {
     private readonly vectors: Vector4[];
+    private readonly squares: Vector4[];
+    /** The squares of the ground under each spot, from the corner of the map they were found for. */
+    private readonly found = new WeakMap<Spot, { corner: Vec2; squares: readonly number[] }>();
     private readonly color = new Color();
 
     constructor(private readonly shared: SharedUniforms) {
         this.vectors = vectorsOf(shared.u_spots);
+        this.squares = vectorsOf(shared.u_spotSquares);
     }
 
     /**
@@ -111,10 +117,52 @@ export class SpotLights {
                 );
             else this.vectors[index * 4 + 2].set(0, 0, 0, -1);
         }
+        this.lay(
+            eye,
+            ranked.map(({ entry }) => entry.spot),
+        );
+    }
+
+    /** Lays each of the packed `spots` on the map of the ground round `eye`, where any of its light may fall. */
+    private lay(eye: Vector3, spots: readonly Spot[]): void {
+        const { across, cellMeters } = spotGround;
+        const cornerAt = (at: number) => Math.floor(at / mapStep) * mapStep - (across * cellMeters) / 2;
+        const corner: Vec2 = [cornerAt(eye.x), cornerAt(eye.z)];
+        for (const eight of this.squares) eight.set(0, 0, 0, 0);
+        let all = 0;
+        spots.forEach((spot, index) => {
+            const packed = this.packedAt(index);
+            if (!isBurning(packed)) return;
+
+            all += 2 ** index;
+            for (const square of this.squaresOf(spot, packed, corner)) {
+                const eight = this.squares[square >> 3];
+                const place = (square >> 1) & 3;
+                const bit = 2 ** (index + (square & 1) * spotCount);
+                eight.setComponent(place, eight.getComponent(place) + bit);
+            }
+        });
+        this.shared.u_spotGround.value.set(corner[0], corner[1], all);
+    }
+
+    private packedAt(index: number): PackedSpot {
+        const [first, second, light, fourth] = this.vectors.slice(index * 4, index * 4 + 4);
+        return { first, second, light, fourth };
+    }
+
+    /** The squares under `spot`, found again only when the map has moved on or its lamp swings. */
+    private squaresOf(spot: Spot, packed: PackedSpot, corner: Vec2): readonly number[] {
+        const known = this.found.get(spot);
+        const swings = spot.kind === 'cone' && !!spot.hang;
+        if (known && !swings && known.corner[0] === corner[0] && known.corner[1] === corner[1]) return known.squares;
+
+        const squares = squaresUnder(packed, corner);
+        this.found.set(spot, { corner, squares });
+        return squares;
     }
 
     private pack(index: number, { spot, seed }: SeededSpot, weight: number, seconds: number, swing: SwingOf): void {
-        const [first, second, light, fourth] = this.vectors.slice(index * 4, index * 4 + 4);
+        const { first, second, light, fourth } = this.packedAt(index);
         const color = this.color;
         switch (spot.kind) {
             case 'shaft': {
@@ -174,6 +222,6 @@ export class SpotLights {
                 break;
             }
         }
-        light.set(color.r, color.g, color.b, kinds[spot.kind]);
+        light.set(color.r, color.g, color.b, spotKinds[spot.kind]);
     }
 }

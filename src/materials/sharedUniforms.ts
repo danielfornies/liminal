@@ -23,6 +23,12 @@ export const lightFieldSlotCount = 100;
 /** Spots lit at once around the player, four vectors each. */
 export const spotCount = 16;
 
+/**
+ * The map of which spots may light each square of the ground round the player, `across` squares of `cellMeters` a side:
+ * a surface goes through those of its square alone.
+ */
+export const spotGround = { across: 48, cellMeters: 2 } as const;
+
 /** The most lamps near the player that light surfaces at once: see `FixtureLights`. */
 export const lampCount = 8;
 
@@ -227,6 +233,13 @@ export const createSharedUniforms = () => ({
     u_contactStrength: sharedNumber(0),
     /** The spots nearest the player, four vectors each: see `SpotLights`. */
     u_spots: sharedArray(Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1))),
+    /** The map of {@link spotGround}: a bit for each spot in every square, two squares to a number. */
+    u_spotSquares: uniformArray<'uvec4'>(
+        Array.from({ length: spotGround.across ** 2 / 8 }, () => new Vector4(0, 0, 0, 0)),
+        'uvec4',
+    ).setGroup(renderGroup),
+    /** Where that map's corner stands, `x` and `z`, and in `z` the bits of every spot there is, for surfaces off the map. */
+    u_spotGround: sharedVector3(new Vector3()),
     /**
      * The dark that follows (see `nodes/followingDark.ts`): the way it comes on, `x`, `z`, how far along that its
      * front stands in the world, and how dark it is behind it, 0 while there is none.
