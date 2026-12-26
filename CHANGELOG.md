@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, a lighter step
+
+This applies to every dream, including the one you are in.
+
+- Every room draws a little faster than it did. Nothing in it has moved. We counted.
+- This includes the rooms you are not looking at, which were never slow, and which we would rather you did not check.
+
 ## 26 December 2026, no longer held
 
 This applies to every dream, including the one you are in.
