@@ -4,7 +4,6 @@ import {
     type WaveAshore,
     type WaveManner,
     type WaveWonder,
-    waveMannerOf,
     waveManners,
     waveStance,
 } from '../../design/greatWave';
@@ -153,9 +152,9 @@ export class Tsunami {
 
     /**
      * Stands it out to sea from the eye at `level`, no nearer than the `span` of the bay the eye is by lets it come, and as
-     * the `mood` of that bay has it.
+     * that bay has it.
      */
-    update(deltaSeconds: number, camera: Camera, level: number, { span, mood, wonder }: WaveAshore): void {
+    update(deltaSeconds: number, camera: Camera, level: number, { span, manner, wonder }: WaveAshore): void {
         const [least, most] = span;
         const { unseen, after, turnedAway } = tsunamiConfig;
         const { comes, creeps } = greatWaveConfig;
@@ -174,7 +173,7 @@ export class Tsunami {
         if (!hasRisen || !this.isWatched) this.ship.layOff(camera);
         if (isUnseen || !this.isWatched) {
             this.near = Math.max(this.near, least);
-            this.manner = waveManners[waveMannerOf[mood]];
+            this.manner = waveManners[manner];
             this.wonder = this.near >= greatWaveConfig.wonderFrom ? wonder : undefined;
         }
         this.unseen = isUnseen ? this.unseen + deltaSeconds : 0;
@@ -224,9 +223,9 @@ export class Tsunami {
 
         const { height, away, apron, leans, veiled, look } = this.state;
         for (const [name, uniform] of typedEntries(look)) if (uniform) uniform.value = this.manner.look[name];
-        height.value = stance.height;
+        height.value = stance.height * this.manner.tall;
         away.value = stance.away;
-        apron.value = stance.apron;
+        apron.value = stance.apron / this.manner.tall;
         leans.value = stance.leans;
         veiled.value.set(stance.veiled.crest, stance.veiled.foot);
     }

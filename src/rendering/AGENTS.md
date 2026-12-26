@@ -524,6 +524,9 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   and ragged it is, how grey, and how plainly it stands out of the haze. Each is a uniform (`look` in `materials/tsunamiMaterial.ts`),
   1 being the usual, so all of them are one shader. It changes from one to another only while nobody sees it, as it comes nearer.
   However plainly it stands, its foot keeps its mist: a dark wave meets a bright sea along a cut without it.
+- **Two of its manners are kept for the last shore** (`radiant` and `looming`, `design/waveAnswer.ts`). `sun` lets sunlight through
+  its upper half, gold at the crest and green below, as strong as the day is. `tall` makes it higher and steeper, and never
+  moves its foot.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
 - **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
   `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.

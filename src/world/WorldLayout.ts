@@ -26,7 +26,7 @@ import { elevationConfig, isLand, landHeight, proceduralElevation, roomsRoundCou
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
-import { type WaveAshore, waveSpan, waveWonder } from '../design/greatWave';
+import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
 import {
     type Hallway,
     type HallwayMouth,
@@ -94,6 +94,7 @@ import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { canTurn, turningAt } from '../design/turnedAway';
+import { answeringMood, type WaveAnswer, walkedAs, waveAnswerConfig } from '../design/waveAnswer';
 import { windingOdds } from '../design/winding';
 import {
     bedroomConfig,
@@ -1709,16 +1710,19 @@ export class WorldLayout {
 
     /**
      * The great wave off the bay a chunk is nearest: how near it may come (`waveSpan`), all the way in a preview of the sea,
-     * the mood it takes after, which is the bay's from now on, and what is impossible about it.
+     * what it is like, which is settled from now on, and what is impossible about it.
      */
     waveBy(chunk: ChunkCoordinates): WaveAshore {
         const { coast, journey } = this;
         this.settleBayMood(chunk);
-        const mood = this.bayMoodBy(chunk);
-        if (!coast || !journey?.bays) return { span: [0, 1], mood };
+        const answer = this.waveAnswerBy(chunk);
+        const manner = answer ? waveAnswerConfig.manners[answer] : waveMannerOf[this.bayMoodBy(chunk)];
+        if (!coast || !journey?.bays) return { span: [0, 1], manner };
 
         const bay = coast.bayOf(chunk);
-        return { span: waveSpan(journey.bays, bay), mood, wonder: waveWonder(this.seed, journey.bays, bay) };
+        const isLast = bay === journey.bays.bays.length - 1;
+        const span = waveSpan(journey.bays, bay, (isLast ? answer : this.walkedAs()) === 'fled');
+        return { span, manner, wonder: waveWonder(this.seed, journey.bays, bay) };
     }
 
     /** Whether the walk comes by the sea anywhere. */
@@ -1994,6 +1998,27 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /** Whether the dreamer has faced or fled what the dream put before them, so far. */
+    private walkedAs(): WaveAnswer | undefined {
+        return walkedAs(this.save.dreamer ?? freshDreamer(), this.save.statue ?? {});
+    }
+
+    /**
+     * How the bay a chunk is nearest answers the way the dream was walked: only the last of a walk does, or the one shore of a
+     * preview, and only as it was settled.
+     */
+    private waveAnswerBy(chunk: ChunkCoordinates): WaveAnswer | undefined {
+        if (this.overrides.mood) return undefined;
+
+        const { bays } = this.journey?.bays ?? {};
+        if (!this.coast || !bays) return this.walkedAs();
+
+        const bay = this.coast.bayOf(chunk);
+        if (bay !== bays.length - 1) return undefined;
+
+        return this.save.bayMoods?.[bay] ? this.save.waveAnswer : this.walkedAs();
+    }
+
     /** The one mood of the bay a chunk is nearest: what the save keeps of it, or what it would be if settled now. */
     private bayMoodBy(chunk: ChunkCoordinates): Mood {
         if (this.overrides.mood) return this.overrides.mood;
@@ -2002,6 +2027,9 @@ export class WorldLayout {
         const bay = this.coast?.bayOf(chunk) ?? 0;
         const settled = this.save.bayMoods ?? {};
         if (settled[bay]) return settled[bay];
+
+        const answer = this.waveAnswerBy(chunk);
+        if (answer) return answeringMood(this.seed, answer);
 
         const { from, to } = bays?.[bay] ?? { from: 0, to: 0 };
         const heart = this.journey?.spine.find(({ along }) => along >= (from + to) / 2) ?? { x: 0, z: 0 };
@@ -2018,7 +2046,7 @@ export class WorldLayout {
         );
     }
 
-    /** Saves the mood of the bay a chunk is nearest, as anyone first comes near it. */
+    /** Saves the mood of the bay a chunk is nearest, as anyone first comes near it, and how it answers them. */
     private settleBayMood(chunk: ChunkCoordinates): void {
         const { coast } = this;
         if (!coast || !this.journey?.bays || this.overrides.mood) return;
@@ -2026,7 +2054,9 @@ export class WorldLayout {
         const bay = coast.bayOf(chunk);
         if (this.save.bayMoods?.[bay]) return;
 
-        this.save.bayMoods = { ...this.save.bayMoods, [bay]: this.bayMoodBy(chunk) };
+        const [mood, answer] = [this.bayMoodBy(chunk), this.waveAnswerBy(chunk)];
+        this.save.bayMoods = { ...this.save.bayMoods, [bay]: mood };
+        if (answer) this.save.waveAnswer = answer;
         this.dirty = true;
     }
 

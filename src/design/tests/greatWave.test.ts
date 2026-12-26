@@ -52,7 +52,6 @@ describe('the great wave', () => {
         expect(waveOmen(greatWaveConfig.stances[1].at)).toBe(0);
         for (const { shore } of Object.values(waveManners)) {
             const under = underWave(clear, waveOmen(1), shore);
-            expect(under.sun).toBeLessThan(clear.sun);
             expect(under.wind).toBeCloseTo(shore.wind);
         }
         expect(waveEbb(1)).toBeGreaterThan(waveEbb(0));
@@ -87,7 +86,7 @@ describe('the great wave', () => {
             count(met.first, moods[0]);
             count(met.last, moods[4]);
         }
-        for (const manner of Object.keys(waveManners)) expect(met.last.get(manner)).toBeGreaterThan(40);
+        for (const manner of new Set(Object.values(waveMannerOf))) expect(met.last.get(manner)).toBeGreaterThan(40);
         expect(met.last.get('black')).toBeGreaterThan((met.first.get('black') ?? 0) * 1.5);
     });
 });

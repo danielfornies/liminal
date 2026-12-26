@@ -9,8 +9,9 @@ import { layCoast, middleOf } from '../coast';
 import { bayConfig, layBays, seawardWidthAt, standoffAt } from '../coastBays';
 import { bedDepth, coastConfig, coastLand, type SeaProfile, seaProfiles, waterlineOf } from '../coastLand';
 import { coastRoadConfig, roadSoil } from '../coastRoads';
-import { dreamerPresets } from '../dreamer';
+import { dreamerPresets, freshDreamer } from '../dreamer';
 import { parseSteps } from '../dreamSteps';
+import { waveMannerOf } from '../greatWave';
 import { journeyEditions, latestJourney, useJourneyEdition } from '../journey';
 import { bedSoil } from '../seaFloors';
 import { shoreStyles } from '../shores';
@@ -206,15 +207,32 @@ describe('the coast', () => {
     test.each(seeds)('seed %i: a whole bay has one mood, which the save keeps', (seed) => {
         const layout = new WorldLayout(seed, emptySave());
         const shore = seaAlong(layout);
-        const waves = shore.map((chunk) => layout.waveBy(chunk));
+        const waves = shore.map((chunk) => layout.waveBy(chunk).manner);
         const kept = parseSave(JSON.parse(JSON.stringify(layout.save)));
         const settled = Object.values(kept.bayMoods ?? {});
         expect(settled.length).toBe(layout.journey?.bays?.bays.length);
-        for (const { mood } of waves) expect(settled).toContain(mood);
+        expect(new Set(waves)).toEqual(new Set(settled.map((mood) => waveMannerOf[mood])));
 
         // Walked another way since, the dream leans elsewhere, but not where a mood is settled.
         const again = new WorldLayout(seed, { ...kept, dreamer: dreamerPresets.fleeing() });
-        expect(shore.map((chunk) => again.waveBy(chunk))).toEqual(waves);
+        expect(shore.map((chunk) => again.waveBy(chunk).manner)).toEqual(waves);
+    });
+
+    test.each([
+        ['facing', 'radiant'],
+        ['fleeing', 'looming'],
+    ] as const)('the last shore alone answers someone %s, and goes on doing so', (walked, manner) => {
+        const layout = new WorldLayout(7, { ...emptySave(), dreamer: dreamerPresets[walked]() });
+        const last = (layout.journey?.bays?.bays.length ?? 0) - 1;
+        const shore = seaAlong(layout);
+        const answering = shore.filter((chunk) => layout.waveBy(chunk).manner === manner);
+        expect(answering.length).toBeGreaterThan(0);
+        expect(answering.length).toBeLessThan(shore.length / 2);
+        expect(waveMannerOf[layout.save.bayMoods?.[last] ?? 'lonely']).toBe(walked === 'facing' ? 'glassy' : 'black');
+
+        const kept = parseSave(JSON.parse(JSON.stringify(layout.save)));
+        const again = new WorldLayout(7, { ...kept, dreamer: freshDreamer() });
+        for (const chunk of answering) expect(again.waveBy(chunk).manner).toBe(manner);
     });
 
     test('no sea lies beside the ways over the clouds, but where a walk already holds it', () => {
