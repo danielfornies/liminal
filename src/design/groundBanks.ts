@@ -2,33 +2,58 @@ import { openSpanOf } from '../construction/edgeFrame';
 import { closestOnSegment, distanceBetween } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, valueNoise } from '../shared/random';
-import type { CornerEdge, SlagCrest } from '../types/chunk';
+import type { BankCrest, BankKind, CornerEdge } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkRecord } from '../types/world';
 import { isOpenYard } from './openYards';
 import { worldConfig } from './worldConfig';
+import { zones } from './zones';
 
 /**
- * The banks of slag round the open yards of the works, and the clinker that shows through the ash. A bank is no thing set
- * down on the ground but the ground itself, heaped along the closed edges between two yards, so both chunks beside one,
- * their stand-ins and the feet on it all find the same slope.
+ * The banks of slag round the open yards of the works, with the clinker that shows through the ash, and the banks of mud
+ * between two rooms of the swamps. A bank is no thing set down on the ground but the ground itself, heaped along a closed
+ * edge, so both chunks beside one, their stand-ins and the feet on it all find the same slope.
  */
 
 /** How a bank is heaped, in metres. */
-const bank = {
+type BankForm = {
     /** How high its crest stands, how far that rises and sinks along it, and over how many metres. */
-    height: 1.5,
-    uneven: { broad: 0.45, broadWavelength: 6.5, fine: 0.16, fineWavelength: 1.9 },
+    height: number;
+    uneven: { broad: number; broadWavelength: number; fine: number; fineWavelength: number };
     /** How far it runs out to its foot, and how far that wanders. */
-    run: { from: 2.2, wander: 0.45, wavelength: 3.1 },
+    run: { from: number; wander: number; wavelength: number };
     /** How far its crest strays from the straight line of the edge. */
-    stray: { reach: 0.4, wavelength: 4.3 },
+    stray: { reach: number; wavelength: number };
     /** How much of the way out the crest is rounded, and how the slope eases out at its foot. */
-    crown: 0.2,
-    toe: 1.25,
+    crown: number;
+    toe: number;
     /** How far short of a way through it the crest ends, for the end to slump into it. */
-    short: 0.9,
-} as const;
+    short: number;
+};
+
+const bankForms = {
+    slag: {
+        height: 1.5,
+        uneven: { broad: 0.45, broadWavelength: 6.5, fine: 0.16, fineWavelength: 1.9 },
+        run: { from: 2.2, wander: 0.45, wavelength: 3.1 },
+        stray: { reach: 0.4, wavelength: 4.3 },
+        crown: 0.2,
+        toe: 1.25,
+        short: 0.9,
+    },
+    // Wet mud slumps: broader over its crest than slag, and running out flatter at its foot.
+    mire: {
+        height: 1.5,
+        uneven: { broad: 0.5, broadWavelength: 5.2, fine: 0.2, fineWavelength: 1.6 },
+        run: { from: 2.1, wander: 0.5, wavelength: 2.7 },
+        stray: { reach: 0.45, wavelength: 3.7 },
+        crown: 0.4,
+        toe: 1.4,
+        short: 0.9,
+    },
+} as const satisfies Record<BankKind, BankForm>;
+
+const bankKinds = Object.keys(bankForms) as BankKind[];
 
 /**
  * Where the wind has left the clinker bare: how much of a bank's height it shows from on the side the wind comes from, where
@@ -36,9 +61,18 @@ const bank = {
  */
 const bared = { windward: 0.72, lee: 0.2, open: 0.42, spill: [2, 7], wavelength: 11, raggedWavelength: 3.4 } as const;
 
-/** Whether the closed edge between two chunks is a bank of slag: both are yards of the works and one lies open, so that it is seen into and out of. */
-export const isSlagEdge = (a: Pick<ChunkRecord, 'zone' | 'archetype'>, b: Pick<ChunkRecord, 'zone' | 'archetype'>) =>
-    a.zone === b.zone && [a.archetype, b.archetype].some(isOpenYard);
+type Place = Pick<ChunkRecord, 'zone' | 'archetype'>;
+
+/**
+ * The bank the closed edge between two chunks is heaped into: of slag where both are yards of the works and one lies open,
+ * so that it is seen into and out of, and of mud between two rooms of the swamps.
+ */
+export const bankBetween = (a: Place, b: Place): BankKind | undefined => {
+    if (a.zone !== b.zone) return undefined;
+    if ([a.archetype, b.archetype].some(isOpenYard)) return 'slag';
+
+    return zones[a.zone].form?.border === 'mire' ? 'mire' : undefined;
+};
 
 /** The stretches of an edge that stand closed, in metres along it. */
 const closedAlong = ({ shape }: CornerEdge): Vec2[] => {
@@ -50,8 +84,8 @@ const closedAlong = ({ shape }: CornerEdge): Vec2[] => {
 };
 
 /** The crests of the banks along `edges`: a chunk's own and those that end at its corners. */
-export const slagCrests = (edges: readonly CornerEdge[]): SlagCrest[] => {
-    if (!edges.some(({ between }) => isSlagEdge(...between))) return [];
+export const bankCrests = (edges: readonly CornerEdge[]): BankCrest[] => {
+    if (!edges.some(({ between }) => bankBetween(...between))) return [];
 
     const size = worldConfig.chunkSize;
     const stretches = edges.flatMap((edge) =>
@@ -64,16 +98,18 @@ export const slagCrests = (edges: readonly CornerEdge[]): SlagCrest[] => {
         }),
     );
     return stretches.flatMap(({ edge, start, end, at }) => {
-        if (!isSlagEdge(...edge.between)) return [];
+        const kind = bankBetween(...edge.between);
+        if (!kind) return [];
 
         // An end that meets another bank or a wall runs on into it.
         const isMet = (point: Vec2) =>
             stretches.some(
                 (other) => other.edge !== edge && other.ends.some((met) => distanceBetween(met, point) < 0.05),
             );
-        const short = Math.min(bank.short, (end - start) / 2);
+        const short = Math.min(bankForms[kind].short, (end - start) / 2);
         return [
             {
+                kind,
                 from: isMet(at(start)) ? at(start) : at(start + short),
                 to: isMet(at(end)) ? at(end) : at(end - short),
             },
@@ -81,21 +117,27 @@ export const slagCrests = (edges: readonly CornerEdge[]): SlagCrest[] => {
     });
 };
 
-/** How far up a bank a world point lies, from 0 at its foot to 1 at its crest, and which way and how far `off` the crest is. */
+/** The noise of one world's banks of a kind, a stream to each of their shapes. */
+const seedOf = (worldSeed: number, kind: BankKind): number => hash(worldSeed, `${kind} bank`);
+
+/** How far up a bank of a `kind` a world point lies, from 0 at its foot to 1 at its crest, and which way and how far `off` the crest is. */
 const upBank = (
     seed: number,
-    crests: readonly SlagCrest[],
+    kind: BankKind,
+    crests: readonly BankCrest[],
     [x, z]: Vec2,
 ): { share: number; toCrest: Vec2; off: number } => {
-    const { run, stray, crown, toe } = bank;
+    const { run, stray, crown, toe } = bankForms[kind];
     const strayed: Vec2 = [
         x + stray.reach * valueNoise(x / stray.wavelength, z / stray.wavelength, seed + 1),
         z + stray.reach * valueNoise(x / stray.wavelength, z / stray.wavelength, seed + 2),
     ];
     let off = Number.POSITIVE_INFINITY;
     let toCrest: Vec2 = [0, 0];
-    for (const { from, to } of crests) {
-        const nearest = closestOnSegment(strayed, from, to);
+    for (const crest of crests) {
+        if (crest.kind !== kind) continue;
+
+        const nearest = closestOnSegment(strayed, crest.from, crest.to);
         const distance = distanceBetween(nearest, strayed);
         if (distance >= off) continue;
 
@@ -109,28 +151,37 @@ const upBank = (
     return { share: clamp(slope, 0, 1) ** toe, toCrest, off };
 };
 
-/** How far the banks of slag lift the ground at a world point, in metres. */
-export const slagLift = (worldSeed: number, crests: readonly SlagCrest[], point: Vec2): number => {
-    if (!crests.length) return 0;
-
-    const seed = hash(worldSeed, 'slag bank');
-    const { share } = upBank(seed, crests, point);
+/** How far the banks of one `kind` lift the ground at a world point, in metres. */
+const liftOf = (worldSeed: number, kind: BankKind, crests: readonly BankCrest[], point: Vec2): number => {
+    const seed = seedOf(worldSeed, kind);
+    const { share } = upBank(seed, kind, crests, point);
     if (share <= 0) return 0;
 
-    const { broad, broadWavelength, fine, fineWavelength } = bank.uneven;
+    const { height, uneven: unevenness } = bankForms[kind];
+    const { broad, broadWavelength, fine, fineWavelength } = unevenness;
     const [x, z] = point;
     const uneven =
         broad * valueNoise(x / broadWavelength, z / broadWavelength, seed + 4) +
         fine * valueNoise(x / fineWavelength, z / fineWavelength, seed + 5);
-    return share * (bank.height + uneven);
+    return share * (height + uneven);
+};
+
+/** How far the banks along `crests` lift the ground at a world point, in metres. */
+export const bankLift = (worldSeed: number, crests: readonly BankCrest[], point: Vec2): number => {
+    let lift = 0;
+    if (!crests.length) return lift;
+
+    for (const kind of bankKinds)
+        if (crests.some((crest) => crest.kind === kind)) lift = Math.max(lift, liftOf(worldSeed, kind, crests, point));
+    return lift;
 };
 
 /** Whether the ash at a world point has been blown off the clinker under it: up the banks, most on their lee, and in patches at their feet. */
-export const isBlownBare = (worldSeed: number, crests: readonly SlagCrest[], point: Vec2): boolean => {
+export const isBlownBare = (worldSeed: number, crests: readonly BankCrest[], point: Vec2): boolean => {
     if (!crests.length) return false;
 
-    const seed = hash(worldSeed, 'slag bank');
-    const { share, toCrest, off } = upBank(seed, crests, point);
+    const seed = seedOf(worldSeed, 'slag');
+    const { share, toCrest, off } = upBank(seed, 'slag', crests, point);
     if (off > bared.spill[1]) return false;
 
     const [x, z] = point;

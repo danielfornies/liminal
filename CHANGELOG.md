@@ -14,6 +14,13 @@ This applies to every dream, including the one you are in.
 - When something heavy comes down near by you may feel it in the floor, and see it in the cables. If you have asked your computer for less movement, the floor stays still.
 - Cables, wires, bunting and washing now move in the wind, nearly everywhere. They were being polite.
 
+## 26 December 2026, mud
+
+This applies to every dream, including the one you are in.
+
+- The banks in the Swamps of Sadness stopped as if they had been cut with a knife, and there was nothing inside. They are mud all the way through now, and where a way goes past they slump into the water like everything else there.
+- Reeds no longer grow to their full height on top of them. They had nothing to stand in.
+
 ## 26 December 2026, counting the lamps
 
 This applies to every dream, including the one you are in.

@@ -36,6 +36,7 @@ import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import { firstRooms } from '../design/firstRooms';
 import { type WaveAshore, waveMannerOf, waveSpan, waveWonder } from '../design/greatWave';
+import { bankCrests } from '../design/groundBanks';
 import {
     type Hallway,
     type HallwayMouth,
@@ -111,7 +112,6 @@ import {
     waysThrough,
 } from '../design/skySlides';
 import { layoutSwell, swellHeight, swellReach } from '../design/skySwells';
-import { slagCrests } from '../design/slagBanks';
 import { runsOver } from '../design/soils';
 import { chunkStrangeness, strangenessAt } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -1521,7 +1521,7 @@ export class WorldLayout {
             mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
             corners,
-            slag: slagCrests([...sides.map((side) => this.edgeAt(coordinates, side)), ...corners]),
+            banks: bankCrests([...sides.map((side) => this.edgeAt(coordinates, side)), ...corners]),
             ...this.coastGround(coordinates),
         };
     }
