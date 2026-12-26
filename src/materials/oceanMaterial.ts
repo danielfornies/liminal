@@ -58,7 +58,12 @@ export const seaVeil = (distance: Node<'float'>, thick: Node<'float'>): Node<'fl
 const chartAt = (shared: SharedUniforms, at: Node<'vec2'>): SeaPoint => {
     const { u_seaWindow, u_seaChart, u_seaTide } = shared;
     const texel = u_seaChart.sample(at.sub(u_seaWindow.xy).mul(u_seaWindow.z)).level(float(0)).toVar();
-    return { depth: texel.x.sub(u_seaTide.x), out: texel.y.sub(u_seaTide.y), outward: texel.zw };
+    return {
+        depth: texel.x.sub(u_seaTide.x),
+        out: texel.y.sub(u_seaTide.y),
+        atRest: texel.y,
+        outward: texel.zw,
+    };
 };
 
 /** The sky one way from the sea, plainly: its haze low down, its zenith overhead, its cloud over both, and its sun. */
@@ -247,7 +252,12 @@ export const createOceanMaterial = (shared: SharedUniforms): MeshBasicNodeMateri
     material.outputNode = Fn(() => {
         const ray = positionWorld.sub(cameraPosition).toVar();
         const chart = chartAt(shared, rest);
-        const point: SeaPoint = { depth: chart.depth.toVar(), out: chart.out.toVar(), outward: chart.outward.toVar() };
+        const point: SeaPoint = {
+            depth: chart.depth.toVar(),
+            out: chart.out.toVar(),
+            atRest: chart.atRest.toVar(),
+            outward: chart.outward.toVar(),
+        };
         const isLand = point.depth.lessThan(-0.45).toVar();
         // Close by the land itself is there, and to an eye lower than the sea it would hang in the sky.
         const isNear = length(ray.xz).lessThan(farLand.from).or(ray.y.greaterThan(0));
