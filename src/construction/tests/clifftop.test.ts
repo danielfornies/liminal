@@ -30,6 +30,19 @@ const clifftopOf = (seed: number, bay: number) => {
     return { layout, kind: bays?.kinds[bay], ways, rooms: [...rooms.values()] };
 };
 
+/** The bed of the sea straight out from rooms by it, as far as any lock stands. */
+const bedsOff = (layout: WorldLayout, rooms: readonly ChunkCoordinates[]): ChunkCoordinates[] => {
+    const [outX, outZ] = layout.outToSea;
+    return rooms
+        .flatMap(({ x, z }) =>
+            Array.from({ length: 14 }, (_, index) => ({
+                x: Math.round(x + outX * (index + 4)),
+                z: Math.round(z + outZ * (index + 4)),
+            })),
+        )
+        .filter((bed) => layout.isSea(bed));
+};
+
 describe('the first two bays of a drift', () => {
     const bays = [
         { bay: 0, kind: 'glimpsed', end: 'bank' },
@@ -41,12 +54,7 @@ describe('the first two bays of a drift', () => {
             const { layout, kind: laid, ways, rooms } = clifftopOf(seed, bay);
             expect(laid).toBe(kind);
             expect(ways).toBeGreaterThan(2);
-            const [outX, outZ] = layout.outToSea;
-            for (const { x, z } of rooms)
-                for (let out = 4; out < 18; out++) {
-                    const bed = { x: Math.round(x + outX * out), z: Math.round(z + outZ * out) };
-                    if (layout.isSea(bed)) expect(layout.chunk(bed).archetype).not.toBe('seaHatch');
-                }
+            expect(bedsOff(layout, rooms).map((bed) => layout.chunk(bed).archetype)).not.toContain('seaHatch');
             let railed = 0;
             for (const chunk of rooms.slice(0, 6)) {
                 const context = build(layout.commitInfo(chunk));

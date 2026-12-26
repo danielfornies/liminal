@@ -258,6 +258,7 @@ const sewerChannel: Archetype = {
     label: 'Channel tunnel',
     weight: 2.4,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size } = context;
         const { frame, lanes } = layChannel(context, { depth: 1.4, cunette: true });

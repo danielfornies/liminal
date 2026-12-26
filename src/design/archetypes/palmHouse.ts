@@ -37,6 +37,7 @@ export const palmHouse: Archetype = {
     label: 'Palm house',
     weight: 2.6,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size, random } = context;
         context.finishIn({ floor: 'plotSoil' });
@@ -106,6 +107,7 @@ export const shadeHouse: Archetype = {
     label: 'Shade house',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { size, random, mesh, ceilingHeight, placement } = context;
         context.finishIn({ floor: 'plotSoil' });

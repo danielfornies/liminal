@@ -168,11 +168,13 @@ const rockShares = (context: ChunkContext, at: Vec2, share: number): Partial<Rec
     return shares;
 };
 
-/** Rock in ledges and hollows over the steep ground, that every room draws its own stretch of. */
-const drawFace = (context: ChunkContext, own: MaterialKey): void => {
-    const { mesh, origin, info } = context;
-    const { cliff, beach } = coastConfig;
-    const middle = -beach - cliff.face / 2;
+/** How far out from the waterline the middle of a face runs. */
+const faceMiddle = -coastConfig.beach - coastConfig.cliff.face / 2;
+
+/** Where the rock of a face lies by a point of its line, `share` of the way up it, and which way it faces there. */
+const rockAt = (context: ChunkContext) => {
+    const { origin, info } = context;
+    const { cliff } = coastConfig;
     const point = (at: Vec2, share: number): Vec3 => {
         const heading = headingOut(context, at);
         const [ox, oz] = [Math.sin(heading), Math.cos(heading)];
@@ -183,7 +185,7 @@ const drawFace = (context: ChunkContext, own: MaterialKey): void => {
         const up = y + info.elevation;
         // Where the ground behind it is as high, as `coastLand` runs it down.
         const down = 0.5 - Math.sin(Math.asin(clamp(1 - 2 * (1 - share), -1, 1)) / 3);
-        const ground = cliffFoot([x, z]) - cliff.face * (1 - down) - middle;
+        const ground = cliffFoot([x, z]) - cliff.face * (1 - down) - faceMiddle;
         const ledges =
             face.broad * (0.5 + 0.5 * valueNoise(x / 4.2 + up / 9, z / 4.2 + up / 3.1, 6121)) +
             face.fine * (0.5 + 0.5 * valueNoise(x / 1.3 + up, z / 1.3 - up / 1.7, 6122));
@@ -202,13 +204,20 @@ const drawFace = (context: ChunkContext, own: MaterialKey): void => {
         const length = (Math.hypot(...normal) || 1) * outward;
         return [normal[0] / length, normal[1] / length, normal[2] / length];
     };
+    return { point, facing };
+};
+
+/** Rock in ledges and hollows over the steep ground, that every room draws its own stretch of. */
+const drawFace = (context: ChunkContext, own: MaterialKey): void => {
+    const { mesh, origin, info } = context;
+    const { point, facing } = rockAt(context);
     const laidOn = (rock: MaterialKey, [x, y, z]: Vec3, way: number): Vec2 => {
         const [repeatU, repeatV] = repeatMetersOf(rock);
         const [wx, wz, up] = [x + origin[0], z + origin[1], y + info.elevation];
         const bent = valueNoise((wx + wz) / 5, up / 4, 6124) * 1.4;
         return [(wx * Math.cos(way) - wz * Math.sin(way) + bent) / repeatU, (up + bent * 0.8) / repeatV];
     };
-    for (const { from, to } of shoreLine(context, middle)) {
+    for (const { from, to } of shoreLine(context, faceMiddle)) {
         // Laid flat along the face, by whichever of eight ways it runs there.
         const way = (Math.round(headingOut(context, middleOfRun({ from, to })) / (Math.PI / 4)) * Math.PI) / 4;
         for (let row = 0; row < face.rows; row++) {
