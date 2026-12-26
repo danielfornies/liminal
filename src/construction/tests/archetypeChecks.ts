@@ -15,9 +15,9 @@ import { type EdgeShape, type Seat, sides, type ZoneId, zoneIds } from '../../ty
 import { sunkDoor, WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
-import { maximumStepMeters } from '../elements/platforms';
+import { joinedUp } from '../joinedUp';
 import { buildShell } from '../shell';
-import { buildWalkGraph, cellMeters, flood, openingCells, type WalkGraph } from '../walkGraph';
+import { buildWalkGraph, cellMeters, flood, isEntered, openingCells, type WalkGraph } from '../walkGraph';
 import { roomsUnderTest, someRoomsOnly, testedAt } from './roomsUnderTest';
 
 const seeds = [3, 41, 977];
@@ -33,17 +33,18 @@ const samples = (id: ArchetypeId): ChunkInfo[] =>
     });
 
 /**
- * Builds a chunk as the game does, but with an oddity in every room (only `oddity`, when given), so none
+ * Builds a chunk as the game does, its doorways joined up, but with an oddity in every room (only `oddity`, when given), so none
  * of them ever blocks the way.
  */
-export const build = (info: ChunkInfo, oddity?: OddityId) => {
-    const context = new ChunkContext(info);
-    archetypes[info.record.archetype].build(context);
-    const oddities = addOddities(context, { always: true, only: oddity });
-    placedOddities.set(context, oddities);
-    buildShell(context);
-    return context;
-};
+export const build = (info: ChunkInfo, oddity?: OddityId) =>
+    joinedUp(info, (climbsFailed) => {
+        const context = new ChunkContext(info, 1, climbsFailed);
+        archetypes[info.record.archetype].build(context);
+        const oddities = addOddities(context, { always: true, only: oddity });
+        placedOddities.set(context, oddities);
+        buildShell(context);
+        return context;
+    });
 
 const graphs = new WeakMap<ChunkContext, WalkGraph>();
 
@@ -222,20 +223,50 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
             if (openings.length < 2) continue;
 
             const reached = flood(graph, openings[0].cells);
-            const reachedCell = ([cell, feet]: [number, number]) => {
-                const surface = graph.landing(cell, feet);
-                return reached.has(surface) && Math.abs(surface.height - feet) <= maximumStepMeters + 1e-6;
-            };
             for (const opening of openings.slice(1)) {
                 const edges = JSON.stringify(Object.fromEntries(sides.map((side) => [side, info.edges[side].shape])));
                 const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} ${edges}`;
                 expect(
-                    opening.cells.some(reachedCell),
+                    isEntered(graph, reached, opening.cells),
                     `${where}: ${opening.side} cut off from ${openings[0].side}`,
                 ).toBe(true);
             }
         }
     });
+};
+
+/** The zones a climbing room is checked in: several for those shared between zones, else its own. */
+const climbedIn = (id: ArchetypeId): ZoneId[] => {
+    if (zones[archetypes[id].zone].enclosure === 'outdoor') return ['street', 'alley'];
+    if (id !== 'stairHall' && id !== 'spiralHall') return [archetypes[id].zone];
+
+    return ['service', 'office', 'sauna', 'palace', 'brutalist', 'nightPools', 'parking', 'spa', 'megastructure'];
+};
+
+/** The room of `info` built in `zone`, at `most` so many of its openings raised to one of `levels`, the rest at the floor. */
+const raisedIn = (
+    info: ChunkInfo,
+    zone: ZoneId,
+    random: SeededRandom,
+    climbOf: (outdoor: boolean) => { most: number; levels: readonly number[] },
+): ChunkInfo => {
+    const outdoor = zones[archetypes[info.record.archetype].zone].enclosure === 'outdoor';
+    const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
+    // A front on the sea always meets the beach on the level.
+    const climbed = random.shuffle(open.filter((side) => info.edges[side].neighbor.zone !== 'sea'));
+    const { most, levels } = climbOf(outdoor);
+    const raised = climbed.slice(0, Math.min(open.length - 1, most));
+    const edges = Object.fromEntries(
+        sides.map((side) => {
+            const edge = info.edges[side];
+            if (!raised.includes(side)) return [side, { ...edge, rise: 0, level: 0 }];
+            const level = random.pick(levels);
+            const shape: EdgeShape =
+                edge.shape.kind === 'open' && !outdoor ? { kind: 'wide', start: 5, end: 11 } : edge.shape;
+            return [side, { ...edge, shape, rise: level, level }];
+        }),
+    ) as ChunkInfo['edges'];
+    return { ...info, zone: zones[zone], record: { ...info.record, zone }, edges };
 };
 
 /**
@@ -244,38 +275,38 @@ export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
  * the floor.
  */
 export const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
-    const outdoor = zones[archetypes[id].zone].enclosure === 'outdoor';
-    const zoneChoices: ZoneId[] = outdoor
-        ? ['street', 'alley']
-        : id === 'stairHall' || id === 'spiralHall'
-          ? ['service', 'office', 'sauna', 'palace', 'brutalist', 'nightPools', 'parking', 'spa', 'megastructure']
-          : [archetypes[id].zone];
+    const zoneChoices = climbedIn(id);
     return seeds.flatMap((seed) =>
         zoneChoices.flatMap((zone, zoneIndex) => {
             const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
             return [0, 1].map((index) => {
                 const info = layout.commitInfo(testedAt(id, { x: 2 + zoneIndex * 2, z: 7 + index * 3 }));
                 const random = new SeededRandom(hash(seed, zoneIndex, index, 'climb'));
-                const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
-                // A front on the sea always meets the beach on the level.
-                const climbed = open.filter((side) => info.edges[side].neighbor.zone !== 'sea');
-                const raised = random.shuffle(climbed).slice(0, Math.min(open.length - 1, random.integer(1, 2)));
-                const levels = outdoor ? [1.5, 3, 4.5, 9] : [4.5, 9, 13.5];
-                const edges = Object.fromEntries(
-                    sides.map((side) => {
-                        const edge = info.edges[side];
-                        if (!raised.includes(side)) return [side, { ...edge, rise: 0, level: 0 }];
-                        const level = random.pick(levels);
-                        const shape: EdgeShape =
-                            edge.shape.kind === 'open' && !outdoor ? { kind: 'wide', start: 5, end: 11 } : edge.shape;
-                        return [side, { ...edge, shape, rise: level, level }];
-                    }),
-                ) as ChunkInfo['edges'];
-                return { ...info, zone: zones[zone], record: { ...info.record, zone }, edges };
+                return raisedIn(info, zone, random, (outdoor) => ({
+                    most: random.integer(1, 2),
+                    levels: outdoor ? [1.5, 3, 4.5, 9] : [4.5, 9, 13.5],
+                }));
             });
         }),
     );
 };
+
+/**
+ * Rooms with up to three doorways raised to nearly one height, at no storey of their own, as where caves meet rolling
+ * land. A stair to each would run through the next, so these are the rooms whose doorways are likeliest cut off.
+ */
+const nearlyLevelSamples = (id: ArchetypeId): ChunkInfo[] =>
+    seeds.map((seed, seedIndex) => {
+        const zoneChoices = climbedIn(id);
+        const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
+        const info = layout.commitInfo(testedAt(id, { x: 4, z: 7 }));
+        const random = new SeededRandom(hash(seed, 'nearlyLevel'));
+        const lowest = random.integer(4, 30) / 2;
+        return raisedIn(info, zoneChoices[seedIndex % zoneChoices.length], random, () => ({
+            most: 3,
+            levels: [0, 0.5, 1, 1.5, 2].map((above) => lowest + above),
+        }));
+    });
 
 /**
  * Rooms that descend, as the layout hands them out above a lower neighbour: one opening a door at the
@@ -380,7 +411,8 @@ const roomGroups: { title: string; check: () => void }[] = [
         .filter((id) => climbsIn(id, archetypes[id].zone))
         .map((id) => ({
             title: `climbing ${id}`,
-            check: () => checkRooms(`climbing ${id}`, () => buildEach(climbingSamples(id))),
+            check: () =>
+                checkRooms(`climbing ${id}`, () => buildEach([...climbingSamples(id), ...nearlyLevelSamples(id)])),
         })),
     ...roomsUnderTest
         .filter((id) => archetypes[id].descender)

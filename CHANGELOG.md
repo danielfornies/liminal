@@ -7,6 +7,16 @@ What changed in the game with each update of the live site, newest first.
 - When you open the last door of the hallway, what is behind it now comes in and lies down on the floor. It is only light. It leaves when you shut the door.
 - Thunder no longer visits you at home. It waits until you open the door to it.
 
+## 26 December 2026, no longer held
+
+This applies to every dream, including the one you are in.
+
+- Some stairs in the caves led down to a place with no way out of it. They have been spoken to. So have the stairs everywhere else.
+- Where several doorways sat at nearly the same height, their stairs ran into one another. They now share a ledge round the walls, and take turns.
+- You can no longer squeeze into a gap that would not have let you out again.
+- If you are held somewhere all the same, keep walking. Your eyes will close, and open again a little way back.
+- A few rooms you have already been in may have moved their stairs. This was for your own good.
+
 ## 26 December 2026, a little lighter
 
 - The ground, the bark and the stone weigh less than they did, and arrive sooner. You should not be able to tell. If you can, look at something else for a while.

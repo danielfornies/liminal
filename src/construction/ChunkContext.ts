@@ -390,7 +390,12 @@ export class ChunkContext {
     /** What the chunk is, done out as its room asks (see {@link finishIn}). */
     private room: ChunkInfo;
 
-    constructor(info: ChunkInfo, detail = 1) {
+    constructor(
+        info: ChunkInfo,
+        detail = 1,
+        /** How many times its stairs have been laid already and left a doorway cut off (see `joinedUp.ts`). */
+        readonly climbsFailed = 0,
+    ) {
         this.room = info;
         const { coordinates, record, worldSeed } = info;
         this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius);

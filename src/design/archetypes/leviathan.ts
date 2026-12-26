@@ -3,8 +3,9 @@ import { wallFaceNormal } from '../../construction/edgeFrame';
 import { addCarving, mirrored, splinter } from '../../construction/elements/carving';
 import { polar } from '../../construction/elements/organic';
 import { type Keepout, rectKeepout } from '../../construction/elements/rock';
-import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
-import { sides } from '../../types/world';
+import { rectAround, rectsOverlap } from '../../shared/rect';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { chamberWithPassages, clearings, hollow, hubOf, lightTheWay, mossOn } from './cave';
 import { layTrails, type Trail, turnsToward } from './recipes';
@@ -206,12 +207,42 @@ const skull = (context: ChunkContext, x: number): void => {
     ]);
 };
 
-/** The turns that lay the creature with its nose to a side nobody comes in by, where there is one. */
-const lookingAtAWall = (context: ChunkContext): QuarterTurns => {
-    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
-    const [x, , z] = wallFaceNormal(context.random.pick(walls.length > 0 ? walls : sides));
+/** The turns that point the creature's nose at the wall on `side`. */
+const noseTo = (side: Side): QuarterTurns => {
+    const [x, , z] = wallFaceNormal(side);
     // Its nose points along its own +x, a quarter turn from the front a prop has.
     return ((turnsToward([-x, -z]) + 3) % 4) as QuarterTurns;
+};
+
+/** Where the creature lies, turned so: across the middle of the room, by the hub of its ways. */
+const lyingAt = ({ size }: ChunkContext, hub: Vec2, turns: QuarterTurns): Vec2 =>
+    turns % 2 === 0 ? [size / 2, hub[1]] : [hub[0], size / 2];
+
+/** Whether `rect`, in the creature's frame, keeps off the stairs up to the room's raised doorways and their feet. */
+const offStairs = (context: ChunkContext, rect: Rect): boolean => {
+    const taken = context.mesh.toChunkRect(rect);
+    return context.clearOfStairs(taken) && !context.keptClear.some((kept) => rectsOverlap(kept, taken));
+};
+
+/** The ground its skull takes, in its own frame. */
+const skullGround: Rect = { x0: beast.half - 3.7, z0: -1.4, x1: beast.half + 1.6, z1: 1.4 };
+
+/**
+ * The turns that lay the creature with its nose to a side nobody comes in by, where there is one, or to another
+ * where a stair stands in the way of its skull.
+ */
+const lookingAtAWall = (context: ChunkContext, hub: Vec2): QuarterTurns => {
+    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    const wanted = context.random.pick(walls.length > 0 ? walls : sides);
+    const lies = (side: Side) => {
+        const turns = noseTo(side);
+        let isClear = false;
+        context.withFrame({ position: lyingAt(context, hub, turns), turns, elevation: 0, decay: 'whole' }, () => {
+            isClear = offStairs(context, skullGround);
+        });
+        return isClear;
+    };
+    return noseTo([wanted, ...sides].find(lies) ?? wanted);
 };
 
 /**
@@ -223,13 +254,13 @@ const leviathan: Archetype = {
     label: 'Bones of the leviathan',
     weight: 1.7,
     build: (context) => {
-        const { random, mesh, placement, size } = context;
+        const { random, mesh, placement } = context;
         context.raiseCeiling(9.6);
         const hub = hubOf(context, 0.8);
         const trails = layTrails(context, hub, 0.9);
-        const turns = lookingAtAWall(context);
+        const turns = lookingAtAWall(context, hub);
         const alongX = turns % 2 === 0;
-        const middle: Vec2 = alongX ? [size / 2, hub[1]] : [hub[0], size / 2];
+        const middle = lyingAt(context, hub, turns);
         const reach: Vec2 = alongX ? [6.6, 3.4] : [3.4, 6.6];
         const room: Keepout = rectKeepout(
             {
@@ -257,11 +288,15 @@ const leviathan: Archetype = {
                 before = spine;
                 for (const side of [-1, 1] as const) {
                     // Broken off over the ways through, and at the neck, where the way goes round the skull.
-                    const inTheWay = t > 0.6 || onATrail(footOf(context, x, girth, side), trails);
+                    const [ribX, , ribZ] = ribAt(x, girth, side, ribSegments - 1);
+                    const inTheWay =
+                        t > 0.6 ||
+                        onATrail(footOf(context, x, girth, side), trails) ||
+                        !offStairs(context, rectAround([ribX, ribZ], 0.9));
                     rib(context, index, x, girth, side, random.chance(0.12) || inTheWay);
                 }
             }
-            skull(context, beast.half - 2.4);
+            if (offStairs(context, skullGround)) skull(context, beast.half - 2.4);
             context.addLight([-0.5, 1.7, 0], {
                 color: 0x9fe8c8,
                 candela: 9,
