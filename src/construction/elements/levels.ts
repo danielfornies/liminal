@@ -23,7 +23,7 @@ import { addFlight, addSwitchback, type StairFinish, type Switchback } from './s
 export type RaisedOpening = { side: Side; level: number; span: Vec2 };
 
 /** The openings of a chunk that stand above its floor, highest first. */
-export const raisedOpenings = (context: ChunkContext): RaisedOpening[] =>
+export const raisedOpenings = (context: Pick<ChunkContext, 'info'>): RaisedOpening[] =>
     sides
         .flatMap((side) => {
             const edge = context.info.edges[side];

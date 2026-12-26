@@ -238,8 +238,10 @@ export class CloudSea {
                     const span = this.spanThroughDeck(eye, direction, distance);
                     const start = interleavedGradientNoise(screenCoordinate.xy);
                     const before = this.march(eye, direction, span, cloudSeaConfig.stepsToGlass, start);
-                    const beyond = max(cloud.sub(before.light), 0).add(hazeBehind.mul(clear)).mul(glass);
-                    const through = before.light.add(reflected.mul(before.transmittance)).add(beyond);
+                    // Its few steps may find more light this side than the finer march finds along the whole ray.
+                    const lightBefore = min(before.light, cloud).toVar();
+                    const beyond = cloud.sub(lightBefore).add(hazeBehind.mul(clear)).mul(glass);
+                    const through = lightBefore.add(reflected.mul(before.transmittance)).add(beyond);
                     const off = distance.toVar();
                     If(aloft.greaterThan(0).and(distance.lessThanEqual(0)), () => {
                         off.assign(this.offWithoutDepth(ray, eye, direction, glass));

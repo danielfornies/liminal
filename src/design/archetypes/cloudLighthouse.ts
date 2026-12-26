@@ -1,9 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { polar } from '../../construction/elements/organic';
+import { slabThickness } from '../../construction/elements/skyPaths';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { furnishWays, layWays, slabThickness } from './skyway';
+import { furnishWays, layWays } from './skyway';
 
 const light = { radius: 1.3, top: 0.86, height: 10.5 };
 /** Turns a second of the lamp. */

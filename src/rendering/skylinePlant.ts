@@ -8,6 +8,7 @@ import {
     float,
     If,
     length,
+    min,
     mix,
     normalize,
     positionWorld,
@@ -104,17 +105,9 @@ export const belowClouds =
 export const drawnFarOff = ([from, to]: Readonly<Vec2>, within: Readonly<Vec2>): Node<'vec4'> =>
     Fn(() => {
         const ray = positionWorld.sub(cameraPosition).toVar();
-        const pressed = mix(
-            float(within[0]),
-            within[1],
-            clamp(
-                length(ray)
-                    .sub(from)
-                    .div(to - from),
-                0,
-                1,
-            ),
-        );
+        const away = length(ray).toVar();
+        // Whatever is nearer than that keeps its own depth.
+        const pressed = min(away, mix(float(within[0]), within[1], clamp(away.sub(from).div(to - from), 0, 1)));
         const seen = cameraProjectionMatrix.mul(cameraViewMatrix);
         const clip = seen.mul(vec4(positionWorld, 1)).toVar();
         const nearer = seen.mul(vec4(cameraPosition.add(normalize(ray).mul(pressed)), 1)).toVar();

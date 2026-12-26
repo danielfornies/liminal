@@ -204,6 +204,20 @@ The ring merges the stand-ins of each square four chunks a side into one mesh (`
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
 the floor's mirror reaches no farther than the next room or two.
 
+### The ways over the clouds go on further
+
+Nothing hides a way over the clouds, so the eye follows it much further than land. A second ring draws the ways alone, out to
+`farWayRadius` in the quality preset, wherever `WorldLayout.carriesWay` says one runs (`elements/farWays.ts`):
+
+- **a way keeps its line.** The room and the far view lay it by the same rules, in `elements/skyPaths.ts`. Change a way there, and
+  never in one of the two alone;
+- **a bridge keeps its outline.** The far view calls the bridge's own builder with `isFar`, which takes long steps and leaves out
+  what is too fine to see. A new kind of bridge steps along with `run.steps` and bends through `run.bend`;
+- **a way never ends in the air.** It pales into the haze and thins away before the last room drawn (`rendering/farWayLook.ts`);
+- **its slope lifts it corner by corner**, so draw it in short pieces.
+
+A room of either ring comes in over several frames, planned, then drawn, then set in its mesh, or a runner would feel each one.
+
 ## Land under and over the ways in the sky
 
 The land under a chunk in the air (`buildLandBelow` in `shell.ts`) is one surface, so each chunk works it out from the world

@@ -89,39 +89,36 @@ export const addArrowSign = (
     }
 };
 
-/**
- * A wall of glossy white with one round-headed arch through it, `width` across and `height` to its top:
- * the arch `opening` wide, springing at `spring`. It stands across its frame's z axis, `thickness` deep.
- */
-export const addArchway = (
-    context: ChunkContext,
-    placement: PropPlacement,
-    {
-        width,
-        height,
-        opening,
-        spring,
-        thickness,
-    }: { width: number; height: number; opening: number; spring: number; thickness: number },
-): void =>
+/** How wide and tall a white arch is, its opening `opening` wide and springing at `spring`, and how deep it stands. */
+export type ArchwaySize = { width: number; height: number; opening: number; spring: number; thickness: number };
+
+/** Draws a wall of glossy white with one round-headed arch through it, for looking at only: see {@link addArchway}. */
+export const drawArchway = (mesh: MeshBatcher, { width, height, opening, spring, thickness }: ArchwaySize): void => {
+    const [half, open] = [width / 2, opening / 2];
+    const arc = Array.from({ length: 13 }, (_, index): Vec2 => {
+        const angle = Math.PI - (index / 12) * Math.PI;
+        return [Math.cos(angle) * open, spring + Math.sin(angle) * open];
+    });
+    const outline: Vec2[] = [
+        [-half, -0.4],
+        [-open, -0.4],
+        [-open, spring],
+        ...arc.slice(1, -1),
+        [open, spring],
+        [open, -0.4],
+        [half, -0.4],
+        [half, height],
+        [-half, height],
+    ];
+    mesh.extrudeSide('heavenWhite', outline, [-thickness / 2, thickness / 2]);
+};
+
+/** A wall of glossy white with one round-headed arch through it, across its frame's z axis. */
+export const addArchway = (context: ChunkContext, placement: PropPlacement, size: ArchwaySize): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
+        const { width, opening, spring, thickness } = size;
         const [half, open] = [width / 2, opening / 2];
-        const arc = Array.from({ length: 13 }, (_, index): Vec2 => {
-            const angle = Math.PI - (index / 12) * Math.PI;
-            return [Math.cos(angle) * open, spring + Math.sin(angle) * open];
-        });
-        const outline: Vec2[] = [
-            [-half, -0.4],
-            [-open, -0.4],
-            [-open, spring],
-            ...arc.slice(1, -1),
-            [open, spring],
-            [open, -0.4],
-            [half, -0.4],
-            [half, height],
-            [-half, height],
-        ];
-        context.mesh.extrudeSide('heavenWhite', outline, [-thickness / 2, thickness / 2]);
+        drawArchway(context.mesh, size);
         context.addSegmentCollider([0, -half], [0, -open], thickness / 2);
         context.addSegmentCollider([0, open], [0, half], thickness / 2);
         // Above the opening, for anyone standing on something under it.

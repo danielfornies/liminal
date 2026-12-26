@@ -11,6 +11,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `cityBeyond.ts` | The city without end that stands over the neon rain's roofs |
 | `rayStructure.ts` | What both walk their rays with: cells, boxes and softened bands |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, the eye's focus, glare, bloom, grade, heat shimmer and the dark of dread |
+| `farWayLook.ts` | How the ways over the clouds pale, sink into the cloud and thin away in the distance |
 | `AmbientOcclusion.ts` | How corners and the feet of things darken, found from the view's depth |
 | `bloom.ts` | The halos round what is bright |
 | `HazeGrid.ts` | The haze of a view, marched once for all that is drawn in it |
