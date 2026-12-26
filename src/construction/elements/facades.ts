@@ -20,6 +20,7 @@ import { addGlasshouseFront } from './glasshouse';
 import { cabinFacade, lodgeFacade } from './lodgeFacades';
 import { plantFacade } from './plantFacades';
 import { drawRooftops } from './rooftops';
+import { drawSeawall, seawallFacade } from './seawall';
 import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
@@ -43,6 +44,7 @@ const facadeBuilders = {
     temple: templeFacade,
     store: storeFacade,
     office: officeFacade,
+    seawall: seawallFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
@@ -138,5 +140,6 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
     context.mesh.withoutHolding(() => {
         drawFlank(context, context.mesh, side, style);
         drawRooftops(context, context.mesh, side, style);
+        drawSeawall(context, context.mesh, side, style);
     });
 };

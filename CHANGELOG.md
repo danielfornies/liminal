@@ -2,6 +2,33 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, two breaths
+
+This applies to every dream, including the one you are in.
+
+- The glow round bright things, and the softness of what you are not looking at, are now worked out in two goes instead of fifteen. They are the same glow and the same softness, exactly. The dream runs three to seven parts in a hundred faster for it, and you are not expected to notice.
+
+## 26 December 2026, the far side of the graveyard
+
+This applies to every dream, including the one you are in.
+
+- The hill behind the graves was bare. There are yews on it now, and a few dead trees. They have the look of having been there first.
+- Far off in the north and in the forest, the rocks were cut off straight at the sides, like scenery. They now come down to the ground, and in the north there is snow on their shoulders.
+
+## 26 December 2026, as far as you can see
+
+This applies to every dream, including the one you are in.
+
+- The forest stopped a short walk away and was a bare black hill after that. It now goes on. So do the drowned woods of the swamps, the dead trees of the north and the birches in the abandoned park.
+- The world ended in an edge, about a hundred metres off, and from anywhere high up you could count its corners. It now ends in mist, like most things.
+- On some shores there is a very high wall against the sea. It was flat, and its top was level. It has since grown spikes. Nobody could say on which side.
+
+## 26 December 2026, more mud
+
+This applies to every dream, including the one you are in.
+
+- Where the Swamps of Sadness come up against a graveyard, the mud on the bank looked as if it had been wiped with a cloth. Nobody has been cleaning there. It is ordinary mud again.
+
 ## 26 December 2026, unwell
 
 This applies to every dream, including the one you are in.

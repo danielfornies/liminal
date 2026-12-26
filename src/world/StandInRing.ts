@@ -90,7 +90,7 @@ export class StandInRing {
         /** Chunks from the player the ring reaches, from the quality preset. */
         private readonly radius: number,
     ) {
-        this.material = createStandInMaterial(shared);
+        this.material = createStandInMaterial(shared, { reachMeters: radius * worldConfig.chunkSize });
     }
 
     /**

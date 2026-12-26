@@ -10,19 +10,17 @@ import {
     min,
     perspectiveDepthToViewZ,
     reference,
-    rtt,
-    screenSize,
     select,
     smoothstep,
     sqrt,
     step,
-    uv,
     vec2,
     vec4,
 } from 'three/tsl';
-import type { Node, PerspectiveCamera, TextureNode } from 'three/webgpu';
+import type { Node, PerspectiveCamera, TextureNode, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import { SmallPasses, type Texel } from './SmallPasses';
 import type { openWaterIn } from './sea/openWater';
 
 /**
@@ -106,15 +104,19 @@ const toScreen = (light: Node<'vec3'>): Node<'vec3'> =>
     sqrt(light.mul(1.04).div(max(light.r, max(light.g, light.b)).add(1)));
 
 /** The view at a third of its size as light, and in alpha how wide each point spreads (see {@link spreadOf}). */
-const reducedView = (view: TextureNode, spreadAt: (at: Node<'vec2'>) => Node<'float'>): Node<'vec4'> =>
+const reducedView = (
+    view: TextureNode,
+    spreadAt: (at: Node<'vec2'>) => Node<'float'>,
+    { at: middle, size }: Texel,
+): Node<'vec4'> =>
     Fn(() => {
-        const texel = vec2(1 / reduction).div(screenSize);
+        const texel = vec2(1 / reduction).div(size);
         const sum = vec4(0).toVar();
         const furthest = float(-1).toVar();
         const nearest = float(1).toVar();
         // Four bilinear taps read all of the 3×3 pixels a texel stands for, or the smallest lamps would flicker.
         for (const corner of [vec2(-0.75, -0.75), vec2(0.75, -0.75), vec2(-0.75, 0.75), vec2(0.75, 0.75)]) {
-            const at = uv().add(corner.mul(texel)).toVar();
+            const at = middle.add(corner.mul(texel)).toVar();
             const spread = spreadAt(at).toVar();
             // Sharp points hardly count beside blurred ones, so a sharp thing's edge never smears.
             const weight = abs(spread).add(1e-3).toVar();
@@ -127,9 +129,9 @@ const reducedView = (view: TextureNode, spreadAt: (at: Node<'vec2'>) => Node<'fl
     })();
 
 /** The widest any near thing spreads in each tile and those round it, whose near things may spread into it. */
-const nearRoundTile = (reduced: TextureNode): Node<'vec4'> =>
+const nearRoundTile = (reduced: TextureNode, { at, size }: Texel): Node<'vec4'> =>
     Fn(() => {
-        const texel = vec2(1 / tile).div(screenSize);
+        const texel = vec2(1 / tile).div(size);
         const widest = float(0).toVar();
         // A grid of 8×8 over three tiles by three, slanted so that no upright or level edge slips between its taps.
         const apart = (3 * tile) / 8;
@@ -137,31 +139,37 @@ const nearRoundTile = (reduced: TextureNode): Node<'vec4'> =>
             namedLoop('column', { start: 0, end: 8 }, (i) => {
                 const slant = vec2(float(j), float(i).negate()).sub(vec2(3.5, -3.5)).div(8);
                 const offset = vec2(float(i), float(j)).sub(3.5).add(slant).mul(apart);
-                const seen = reduced.sample(uv().add(offset.mul(texel))).level(float(0));
+                const seen = reduced.sample(at.add(offset.mul(texel))).level(float(0));
                 widest.assign(max(widest, seen.a.negate()));
             });
         });
         return vec4(widest, 0, 0, 1);
     })();
 
-/** What each of the lens's passes reads: the reduced view, and how far round a point it looks, in its texels. */
-type Lens = { reduced: TextureNode; texelsOf: (spread: Node<'float'>) => Node<'float'>; near: TextureNode };
+/** What the lens's later passes read: the reduced view, and how wide the near things round each tile of it spread. */
+type Lens = { reduced: TextureNode; near: TextureNode };
 
-const reachAt = ({ texelsOf, near }: Lens, spread: Node<'float'>): Node<'float'> =>
-    texelsOf(max(abs(spread), near.sample(uv()).level(float(0)).r));
+/** How many texels of a view `size` texels across and down a point spreads over. */
+const texelsOf = (spread: Node<'float'>, size: Node<'vec2'>): Node<'float'> =>
+    spread.mul(lensConfig.widest).mul(size.y);
+
+/** How far round `at` to look, in texels, for what may spread into it. */
+const reachAt = ({ near }: Lens, { at, size }: Texel, spread: Node<'float'>): Node<'float'> =>
+    texelsOf(max(abs(spread), near.sample(at).level(float(0)).r), size);
 
 /**
  * Each point gathered from the disc round it, in two layers: what lies past the focus takes in only what is as
  * blurred as itself, so a sharp thing never bleeds into the room behind it, and near things spread over
  * whatever is behind them. In alpha is how much of the point they cover.
  */
-const gathered = (lens: Lens): Node<'vec4'> =>
+const gathered = (lens: Lens, texel: Texel): Node<'vec4'> =>
     Fn(() => {
-        const { reduced, texelsOf } = lens;
+        const { reduced } = lens;
+        const { at, size } = texel;
         const { taps } = lensConfig;
-        const own = reduced.sample(uv()).level(float(0)).toVar();
-        const ownTexels = texelsOf(own.a).toVar();
-        const reach = reachAt(lens, own.a).toVar();
+        const own = reduced.sample(at).level(float(0)).toVar();
+        const ownTexels = texelsOf(own.a, size).toVar();
+        const reach = reachAt(lens, texel, own.a).toVar();
         const result = vec4(toScreen(own.rgb), 0).toVar();
         If(reach.greaterThan(0.5), () => {
             const count = clamp(reach.mul(taps.perTexel), taps.fewest, taps.most).floor().toVar();
@@ -172,11 +180,11 @@ const gathered = (lens: Lens): Node<'vec4'> =>
             namedLoop('tap', { start: 0, end: int(count) }, (i) => {
                 const distance = sqrt(float(i).add(0.5).div(count)).mul(reach).toVar();
                 const seen = reduced
-                    .sample(uv().add(way.mul(distance).div(screenSize)))
+                    .sample(at.add(way.mul(distance).div(size)))
                     .level(float(0))
                     .toVar();
                 way.assign(vec2(dot(way, vec2(turn.x, -turn.y)), dot(way, vec2(turn.y, turn.x))));
-                const seenTexels = texelsOf(seen.a).toVar();
+                const seenTexels = texelsOf(seen.a, size).toVar();
                 // A point much sharper than this one, or on the edge of a sharp thing, does not blur into it.
                 const alike = clamp(seenTexels.mul(2.5).div(max(ownTexels, 1e-3)).sub(1), 0, 1);
                 const shared = clamp(min(ownTexels, seenTexels).sub(distance).add(0.5), 0, 1).mul(alike);
@@ -200,21 +208,20 @@ const gathered = (lens: Lens): Node<'vec4'> =>
     })();
 
 /** The gaps between the points the gathering looked up, filled from the texels round each one. */
-const filled = (lens: Lens, rough: TextureNode): Node<'vec4'> =>
+const filled = (lens: Lens, rough: TextureNode, texel: Texel): Node<'vec4'> =>
     Fn(() => {
-        const own = rough.sample(uv()).level(float(0)).toVar();
-        const reach = reachAt(lens, lens.reduced.sample(uv()).level(float(0)).a).toVar();
+        const { at: middle, size } = texel;
+        const own = rough.sample(middle).level(float(0)).toVar();
+        const reach = reachAt(lens, texel, lens.reduced.sample(middle).level(float(0)).a).toVar();
         If(reach.greaterThan(1), () => {
             const gap = max(reach.mul(0.12), 1).toVar();
             const sum = vec4(own.rgb, 1).mul(1e-3).toVar();
             const cover = float(0).toVar();
             namedLoop('row', { start: -1, end: 2 }, (j) => {
                 namedLoop('column', { start: -1, end: 2 }, (i) => {
-                    const at = uv()
-                        .add(vec2(float(i), float(j)).mul(gap).div(screenSize))
-                        .toVar();
+                    const at = middle.add(vec2(float(i), float(j)).mul(gap).div(size)).toVar();
                     const seen = rough.sample(at).level(float(0)).toVar();
-                    const texels = lens.texelsOf(abs(lens.reduced.sample(at).level(float(0)).a));
+                    const texels = texelsOf(abs(lens.reduced.sample(at).level(float(0)).a), size);
                     // A sharp point holds only its own colour, which must not smear into the blur beside it.
                     sum.addAssign(vec4(seen.rgb, 1).mul(max(min(texels, 1), seen.a)));
                     cover.addAssign(seen.a);
@@ -233,19 +240,20 @@ const filled = (lens: Lens, rough: TextureNode): Node<'vec4'> =>
  * what blurs there, and a sharp view costs next to nothing.
  */
 export const lensBlur = (
+    renderer: WebGPURenderer,
     view: TextureNode,
     depth: TextureNode,
     camera: PerspectiveCamera,
     focus: Node<'float'>,
     waterIn: ReturnType<typeof openWaterIn>,
 ): TextureNode => {
-    const at = (resolutionScale: number, node: Node<'vec4'>) => rtt(node, null, null, { resolutionScale });
+    const passes = new SmallPasses(renderer);
     const scale = 1 / reduction;
     const spreadAt = (point: Node<'vec2'>) =>
         spreadOf(depth.sample(point).level(float(0)).r, focus, camera, (metres) => waterIn(point, metres));
-    const reduced = at(scale, reducedView(view, spreadAt));
-    const near = at(scale / tile, nearRoundTile(reduced));
-    const texelsOf = (spread: Node<'float'>) => spread.mul(lensConfig.widest).mul(screenSize.y);
-    const lens = { reduced, near, texelsOf };
-    return at(scale, filled(lens, at(scale, gathered(lens))));
+    const reduced = passes.add(scale, (texel) => reducedView(view, spreadAt, texel));
+    const near = passes.add(scale / tile, (texel) => nearRoundTile(reduced, texel));
+    const lens = { reduced, near };
+    const rough = passes.add(scale, (texel) => gathered(lens, texel));
+    return passes.end(scale, (texel) => filled(lens, rough, texel));
 };

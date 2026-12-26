@@ -9,6 +9,7 @@ import type { MeshBatcher } from '../MeshBatcher';
 import { type EdgeOwner, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from '../walls';
 import { drawFlank, flankFoot } from './flanks';
 import { drawRooftops } from './rooftops';
+import { drawSeawall } from './seawall';
 
 /**
  * How the fronts of an outdoor place are drawn on a chunk too far off to build: house by house, each in a facing of its
@@ -146,6 +147,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     const style = styleOn(owner, side);
     drawFlank(owner, mesh, side, style, inset);
     drawRooftops(owner, mesh, side, style, inset);
+    drawSeawall(owner, mesh, side, style, inset);
     const front = style && farFronts[style];
     if (!front) return;
 
