@@ -132,6 +132,8 @@ export const oddityConfig = {
     deadEnd: 2,
     /** How many times the last room of a dead end goes through every oddity there is before it gives up. */
     deadEndRounds: 6,
+    /** How many times it does while it still has none at all. */
+    emptyRounds: 16,
 } as const;
 
 /** Where things belong. An object is strange anywhere but its home; the only house is the bedroom. */
@@ -1940,9 +1942,10 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     });
     const count = deadEnd ? oddityConfig.deadEnd : fullness.seconds && random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
-    const rounds = deadEnd ? oddityConfig.deadEndRounds : 1;
+    const { deadEndRounds, emptyRounds } = oddityConfig;
+    const roundsLeft = (round: number) => round < (deadEnd ? (placed.length ? deadEndRounds : emptyRounds) : 1);
     context.underLining(() => {
-        for (let round = 0; placed.length < count && round < rounds; round++)
+        for (let round = 0; placed.length < count && roundsLeft(round); round++)
             tryOddities(context, random, odds, placed, { count, attempts: deadEnd ? oddityIds.length : 4 });
     });
     return placed;
