@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, down to the water
+
+This applies to every dream, including the one you are in.
+
+- There was a very tall blank wall between the works and the sea. Nobody remembers asking for it. The works now go down to the beach themselves, with their furnaces lit.
+- From the yards, some of what stood in the distance was the colour of nothing in particular. It has been looked at more closely, and it was chimneys.
+
 ## 26 December 2026, behind you
 
 This applies to every dream, including the one you are in.
