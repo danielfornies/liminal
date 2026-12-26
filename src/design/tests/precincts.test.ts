@@ -60,6 +60,22 @@ describe('places that stand within another', () => {
         expect(heldIn(7, block, 'forest', factories)).toBeUndefined();
     });
 
+    test('are yards all through the works, and close by the bedroom, from the twenty-fifth edition on', () => {
+        expect(precinctsOf('works', 24)).toBe(factories);
+        expect(precinctsOf('works', 25)).toBe(precincts.worksYards);
+        expect(precinctsOf('gasworks', 24)).toBe(factories);
+        expect(precinctsOf('gasworks', 25)).toBe(precincts.yardFactories);
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, { ...emptySave(), steps: parseSteps('works').steps });
+            const near = around.filter(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) <= 7);
+            const zones = near.map((chunk) => layout.zoneOf(chunk));
+            const yards = zones.filter((zone) => zone === 'gasworks').length;
+            const halls = zones.filter((zone) => zone === 'works').length;
+            expect(yards / (yards + halls)).toBeGreaterThan(0.3);
+            expect(yards / (yards + halls)).toBeLessThan(0.75);
+        }
+    });
+
     test('are walked into and out of again on the way through industry', () => {
         expect(latestJourney).toBeGreaterThanOrEqual(12);
         const layout = new WorldLayout(3, emptySave());

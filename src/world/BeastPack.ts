@@ -6,7 +6,7 @@ import type { Beast, BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import type { BeastHunt, Hunted } from './BeastHunt';
-import type { NearbyBeast } from './StandingBeasts';
+import type { PassedBeast } from './StandingBeasts';
 
 /** What one of a pack asks of the rest of it. */
 export type PackPlace = {
@@ -29,8 +29,8 @@ const foremost = (out: readonly HuntNow[]): HuntNow | undefined => {
 };
 
 /**
- * The beasts that hunt together: the one that woke, and those of its kind lying about that get up after it
- * (`BeastKind.joined`), in sight of the player or not. Once one of them has the player, the others break down.
+ * The beasts that hunt together: the one that woke, and those of its kind the player has walked past too, which get up
+ * after it (`BeastKind.joined`). Once one of them has the player, the others break down.
  */
 export class BeastPack {
     private readonly hunters: readonly BeastHunt[];
@@ -38,12 +38,12 @@ export class BeastPack {
 
     /**
      * @param hunterOf Makes one of them, given its place among the others.
-     * @param inPlace The beasts of a kind that still lie in their places near the player, nearest first.
+     * @param behind The beasts the player has walked past that still lie in their places behind them, nearest first.
      */
     constructor(
         size: number,
         hunterOf: (index: number, place: PackPlace) => BeastHunt,
-        private readonly inPlace: (kind: Beast, feet: Vec3) => readonly NearbyBeast[],
+        private readonly behind: () => readonly PassedBeast[],
     ) {
         this.hunters = Array.from({ length: size }, (_, index) =>
             hunterOf(index, { hasRoom: (at) => this.hasRoom(index, at), isHeard: () => this.isHeard(index) }),
@@ -103,7 +103,7 @@ export class BeastPack {
         this.callUp(player);
     }
 
-    /** Has another that lies about get up, once it is time for one. */
+    /** Has another they have walked past get up, once it is time for one. */
     private callUp({ deltaSeconds, feet }: Hunted): void {
         const { now } = this;
         const joined = now?.hunt.state === 'hunting' ? beasts[now.kind].joined : undefined;
@@ -111,9 +111,9 @@ export class BeastPack {
 
         const others = this.hunters.slice(1, joined.most + 1);
         const idle = others.find((hunter) => !hunter.now);
-        const next = this.inPlace(now.kind, feet).find(({ distance }) => distance >= joined.from);
+        const next = this.behind().find(({ beast }) => beast === now.kind);
         this.untilNext -= deltaSeconds;
-        if (!idle || !next || next.distance > joined.to || !idle.isReady(next.stone) || this.untilNext > 0) return;
+        if (!idle || !next || !idle.isReady(next.stone) || this.untilNext > 0) return;
 
         const slow = anyWithin([1.05, 1.3]);
         const wakes = idle.begin({ side: 1, far: 0.5, slow, extra: 0 }, next.key, feet);

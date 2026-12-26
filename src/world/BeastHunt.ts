@@ -8,6 +8,7 @@ import {
     type Hunt,
     huntBegun,
     huntConfig,
+    isFromAfar,
     overAfter,
     stalkConfig,
 } from '../design/huntingBeasts';
@@ -303,7 +304,7 @@ export class BeastHunt {
     /** Calls the hunt off, as when the moment is cut short: a wolf is stone and a wreck lies down from here on. Nothing calls off the goat. */
     abandon(): void {
         const { beast } = this;
-        if (beast && beasts[beast.kind].isFromAfar) return;
+        if (beast && isFromAfar(beast.kind)) return;
         if (beast?.hunt.state === 'caught') this.leave();
         if (beast?.hunt.state !== 'hunting') return;
 

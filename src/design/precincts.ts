@@ -11,6 +11,7 @@ import {
     laysHomes,
     laysLoneHalls,
     laysMixedDistricts,
+    laysOpenWorks,
     laysOutposts,
     laysTenementsInTheRain,
     laysYards,
@@ -52,6 +53,8 @@ export type Precincts = {
     ways?: EdgeOdds;
     /** Whether a block stands at the level of whatever is round it, rather than on the land. */
     onItsHost?: true;
+    /** How many chunks from the bedroom the first may stand, where they may come closer to it than a pocket does. */
+    from?: number;
     /** Whether worlds planned by an edition have them. */
     laidBy: (edition: JourneyEdition) => boolean;
 };
@@ -108,6 +111,19 @@ const nightCity = {
 
 /** Sets that a later one is made from. */
 const earlier = {
+    /** Factories standing in the burning yards, and yards open to the smoke in the middle of the works. */
+    factories: {
+        blocks: { gasworks: { works: 1 }, works: { gasworks: 1 } },
+        plan: {
+            kind: 'scattered',
+            precinct: 3,
+            share: 0.92,
+            shapes: { square: 3, wide: 1, deep: 1 },
+            streams: { row: 'plantRow', block: 'plantBlock', shape: 'plantShape' },
+        },
+        stream: 'plantKind',
+        laidBy: laysFactories,
+    },
     /** A furniture store with nothing round it but corn, and a block of offices on a green hill. */
     strays: {
         blocks: { cornfield: { furnitureStore: 1 }, downs: { office: 1 } },
@@ -155,19 +171,22 @@ export const precincts = {
         stream: 'gardenKind',
         laidBy: () => true,
     },
-    /** Factories standing in the burning yards, and yards open to the smoke in the middle of the works. */
-    factories: {
-        blocks: { gasworks: { works: 1 }, works: { gasworks: 1 } },
-        plan: {
-            kind: 'scattered',
-            precinct: 3,
-            share: 0.92,
-            shapes: { square: 3, wide: 1, deep: 1 },
-            streams: { row: 'plantRow', block: 'plantBlock', shape: 'plantShape' },
-        },
-        stream: 'plantKind',
-        laidBy: laysFactories,
+    /** Yards open to the smoke in every part of the works, from close by the bedroom on; before that, see `factories`. */
+    worksYards: {
+        ...earlier.factories,
+        blocks: { works: { gasworks: 1 } },
+        plan: { ...earlier.factories.plan, share: 1, shapes: { square: 1, wide: 0, deep: 0 } },
+        from: 3,
+        laidBy: laysOpenWorks,
     },
+    /** Factories in the burning yards, likewise from close by the bedroom on. */
+    yardFactories: {
+        ...earlier.factories,
+        blocks: { gasworks: { works: 1 } },
+        from: 3,
+        laidBy: laysOpenWorks,
+    },
+    factories: earlier.factories,
     /** Flats behind the night streets, in most of the blocks; before there were any, see `city`. */
     streetHomes: {
         ...nightCity.city,

@@ -1,23 +1,27 @@
 import { describe, expect, test } from 'vitest';
 import type { BuiltBeast } from '../../construction/buildChunk';
-import { huntConfig } from '../../design/huntingBeasts';
+import { beasts } from '../../design/huntingBeasts';
+import type { BeastStone } from '../../types/chunk';
 import type { Vec3 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 import { StandingBeasts } from '../StandingBeasts';
 
 const collider: Collider = { shape: 'circle', center: [0, 0], radius: 0.3 };
 const key = '0,0:0';
-const near: Vec3 = [0, 0, huntConfig.wakes.met - 1];
-const past: Vec3 = [0, 0, huntConfig.wakes.from + 1];
+const { wakes } = beasts.wolf;
+const { wakes: wreckWakes } = beasts.wreck;
+if (!wakes || !wreckWakes) throw new Error('Neither wakes from its place');
+const near: Vec3 = [0, 0, wakes.passed - 1];
+const past: Vec3 = [0, 0, wakes.from + 1];
 
-/** One wolf at the origin, in a chunk that can be built again, and a player who sees it or not. */
-const one = (gone: string[] = []) => {
+/** One wolf at the origin, or whatever is cut from `stone`, in a chunk that can be built again, and a player who sees it or not. */
+const one = (gone: string[] = [], stone: BeastStone = 'basalt') => {
     const view = { sees: true, shown: true };
     const built = () => {
         const wolf: BuiltBeast = {
             feet: [0, 0, 0],
             turn: 0,
-            stone: 'basalt',
+            stone,
             collider,
             show: (isThere) => {
                 view.shown = isThere;
@@ -48,12 +52,12 @@ describe('the wolves that stand in the wild', () => {
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
         pass();
-        expect(wolves.behind).toEqual([{ key, beast: 'wolf' }]);
+        expect(wolves.behind).toEqual([{ key, beast: 'wolf', stone: 'basalt', distance: past[2] }]);
         view.sees = true;
         wolves.update(past);
         expect(wolves.behind).toEqual([]);
         view.sees = false;
-        wolves.update([0, 0, huntConfig.wakes.to + 1]);
+        wolves.update([0, 0, wakes.to + 1]);
         expect(wolves.behind).toEqual([]);
     });
 
@@ -92,16 +96,41 @@ describe('the wolves that stand in the wild', () => {
         expect(later.wolves.behind).toEqual([]);
     });
 
-    test('put back at once where one could not come after them, and are found lying about', () => {
-        const { wolves, view } = one();
-        const at: Vec3 = [0, 0, 6];
-        expect(wolves.inPlace('wolf', at)).toEqual([{ key, stone: 'basalt', distance: 6 }]);
-        expect(wolves.inPlace('wreck', at)).toEqual([]);
-        wolves.take(key, at);
+    test('put back at once where one could not come after them', () => {
+        const { wolves, view, pass } = one();
+        pass();
+        wolves.take(key, past);
+        wolves.update(past);
         expect(view.shown).toBe(false);
-        expect(wolves.inPlace('wolf', at)).toEqual([]);
+        expect(wolves.behind).toEqual([]);
         wolves.restore();
+        wolves.update(past);
         expect(view.shown).toBe(true);
-        expect(wolves.inPlace('wolf', at)).toHaveLength(1);
+        expect(wolves.behind).toHaveLength(1);
+    });
+});
+
+describe('the wrecks that lie in the works', () => {
+    const { seen, passed, from, level = 0 } = wreckWakes;
+    /** Whether one wakes behind someone who saw it from `least` metres at the nearest, `height` over it, and is now `left` metres on. */
+    const wakesAfter = (least: number, height = 0, left = from + 1): boolean => {
+        const { wolves, view } = one([], 'rustDeep');
+        wolves.update([0, height, seen - 0.5]);
+        wolves.update([0, height, least]);
+        view.sees = false;
+        wolves.update([0, height, -left]);
+        return wolves.behind.length > 0;
+    };
+
+    test('wake only behind someone who has walked right by them, and is well on their way', () => {
+        expect(wakesAfter(passed - 0.5)).toBe(true);
+        expect(wakesAfter(passed + 0.5)).toBe(false);
+        expect(wakesAfter(passed - 0.5, 0, from - 1)).toBe(false);
+    });
+
+    test('sleep on under someone who passes on a deck above, or looks up from the floor below', () => {
+        expect(wakesAfter(1, level - 0.2)).toBe(true);
+        expect(wakesAfter(1, level + 0.5)).toBe(false);
+        expect(wakesAfter(1, -level - 0.5)).toBe(false);
     });
 });
