@@ -22,6 +22,8 @@ const shadowBox = { halfExtent: 48, reach: 400 } as const;
 const sunEyeMetres = 200;
 /** How far, roughly, the player walks before the sun's shadow box follows (see `followFocus`). */
 const shadowStepMetres = 2;
+/** The share of the sun's light that what it falls on scatters back into the air round it. */
+const scatteredSun = 0.3;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
 const adaptationRate = 0.9;
 
@@ -130,6 +132,25 @@ export class AtmosphereRig {
         return this.probe[channels.wind];
     }
 
+    /**
+     * The daylight or moonlight that fills the air at world point `[x, z]` at this hour under `weather`, as a linear
+     * colour: its sky, and the share of its sun that the ground and walls there scatter on.
+     */
+    daylightAt([x, z]: Vec2, weather: WeatherTraits): Vec3 {
+        this.probe.fill(0);
+        this.map.sampleAt(x, z, this.probe);
+        const { probe } = this;
+        const open = probe[channels.open];
+        const sky = lerp(1, weather.fill, open);
+        const sun = lerp(1, weather.sun, open) * open * scatteredSun;
+        const { light } = this.clock;
+        return [0, 1, 2].map(
+            (index) =>
+                probe[channels.sky + index] * lerp(1, light.fill[index], open) * sky +
+                probe[channels.sun + index] * light.sun[index] * sun,
+        ) as Vec3;
+    }
+
     /** How open to the sky the places in view are, from 0 under a roof to 1 out in the weather. */
     get open(): number {
         return this.adapted[channels.open];
@@ -159,7 +180,8 @@ export class AtmosphereRig {
         return {
             color: near > 0.08 ? [water[0] / near, water[1] / near, water[2] / near] : undefined,
             daylight: [0, 1, 2].map(
-                (index) => sky[index] * this.clock.light.fill[index] + sun[index] * this.clock.light.sun[index] * 0.3,
+                (index) =>
+                    sky[index] * this.clock.light.fill[index] + sun[index] * this.clock.light.sun[index] * scatteredSun,
             ) as Vec3,
         };
     }
