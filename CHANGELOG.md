@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, a sign is lit
+
+This applies to the title card, the last card and everything you choose from them.
+
+- The title has been replaced with a neon sign in the palest colours we could find. It takes a moment to catch. One tube is not well, and we have been told to leave it.
+- What you can choose is unlit until you point at it. This saves electricity.
+- You now point with a small piece of the same tubing. It brightens over anything that can be pressed. Please return it when you wake.
+
 ## 26 December 2026, something with too many edges
 
 This applies to every dream with a sea in it, including the one you are in.
