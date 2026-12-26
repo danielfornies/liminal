@@ -30,6 +30,10 @@ export const rectsOverlap = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && 
 
 export const rectContains = (rect: Rect, [x, z]: Vec2) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1;
 
+/** How far a point lies from a rect: 0 inside it. */
+export const distanceToRect = ([x, z]: Vec2, rect: Rect): number =>
+    Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
+
 export const rectCenter = (rect: Rect): Vec2 => [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
 
 export const rectSize = (rect: Rect): Vec2 => [rect.x1 - rect.x0, rect.z1 - rect.z0];

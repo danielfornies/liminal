@@ -233,8 +233,9 @@ describe('the exit', () => {
     }, 180_000);
 
     test('meets a cliff no room can climb by moving the way ahead to the height of the way in, and keeps the move', () => {
+        // Worlds that keep streets and gardens on the ground (`keepsLevels`) seldom meet one: this is the last before them.
         const seed = 4;
-        const save = emptySave();
+        const save = { ...emptySave(), journey: 26 as const };
         const layout = new WorldLayout(seed, save);
         const exit = layout.exit;
         if (!exit) throw new Error('no exit');

@@ -3,6 +3,7 @@ import {
     bandRoomBeside,
     drawTheme,
     journeyEditionOf,
+    keepsLevels,
     laysKindredBands,
     type Stretch,
     skyLinesOf,
@@ -12,10 +13,12 @@ import {
 import { wingMood } from '../design/moods';
 import { blockAt, heldIn, precinctsOf } from '../design/precincts';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
+import { deepPlaces } from '../design/seaLock';
 import { chunkStrangeness } from '../design/strangeness';
 import { bandOdds, kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig, type ZoneOdds } from '../design/worldConfig';
 import { zones } from '../design/zones';
+import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 
@@ -305,14 +308,19 @@ const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): bo
 
 /**
  * The relative that would stand on a border chunk between unrelated places, kin to every indoor place round it, or
- * the back-of-house. The draw is shared over a stretch of the border, so the band runs on as one place.
+ * the back-of-house. The draw is shared over a stretch of the border, so the band runs on as one place. Where the world keeps
+ * to the ground, a deep place only stands beside another: nobody goes down into a sewer and up again between two offices.
  */
 const kindredBand = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId => {
     const { bandStretch, buffer } = transitionConfig;
     const around = ringOffsets
         .map(([dx, dz]) => settledZone(seed, { x: coordinates.x + dx, z: coordinates.z + dz }))
         .filter((other) => zones[other].enclosure === 'indoor' && other !== buffer);
-    const odds = bandOdds([...new Set([zone, ...around])]);
+    const places = [...new Set([zone, ...around])];
+    const mayBeDeep = !keepsLevels(journeyEditionOf(seed)) || places.some((place) => deepPlaces.includes(place));
+    const odds: Partial<Record<ZoneId, number>> = Object.fromEntries(
+        typedEntries(bandOdds(places)).filter(([band]) => mayBeDeep || !deepPlaces.includes(band)),
+    );
     const { x, z } = nearestCell(coordinates.x + 0.5, coordinates.z + 0.5, bandStretch, hash(seed, 'band'));
     return new SeededRandom(hash(seed, 'band', x, z)).weighted({ [buffer]: 1, ...odds });
 };

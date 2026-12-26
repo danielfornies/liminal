@@ -10,7 +10,10 @@ import { build, walkGraph } from './archetypeChecks';
 /** The triangles and lights one chunk may cost, as `budgetChecks.ts` caps them. */
 const most = { triangles: 150_000, lights: 32 };
 
-type Room = { archetype: 'skyFoot' | 'fallenFoot' | 'hellChute' | 'skyChute'; zone: 'skyway' | 'fallenSky' };
+type Room = {
+    archetype: 'skyFoot' | 'fallenFoot' | 'cloudTower' | 'stormTower' | 'hellChute' | 'skyChute';
+    zone: 'skyway' | 'fallenSky';
+};
 
 /** A room with one opening `level` above its floor, or below it, on each side in turn, and the rest at the floor. */
 const roomsAt = ({ archetype, zone }: Room, level: number) =>
@@ -47,6 +50,8 @@ describe('the great climbs of the sky', () => {
         [{ archetype: 'skyFoot', zone: 'skyway' }, 36],
         [{ archetype: 'skyFoot', zone: 'skyway' }, 58.5],
         [{ archetype: 'fallenFoot', zone: 'fallenSky' }, 45],
+        [{ archetype: 'cloudTower', zone: 'skyway' }, 40.5],
+        [{ archetype: 'stormTower', zone: 'fallenSky' }, 58.5],
         [{ archetype: 'hellChute', zone: 'fallenSky' }, -45],
         [{ archetype: 'hellChute', zone: 'fallenSky' }, -90],
         [{ archetype: 'skyChute', zone: 'skyway' }, -13.5],

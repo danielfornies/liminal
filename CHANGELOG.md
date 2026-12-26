@@ -2,6 +2,48 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, long slopes over the clouds
+
+This applies to every dream, including the one you are in.
+
+- There is no longer a fire crackling in the clouds of hell on earth. Nobody ever found the fire.
+
+This applies to new dreams only.
+
+- Some ways over the clouds, in heaven and in hell on earth, stopped in the air after a few hundred metres. They have been finished, or were never there.
+- The two ways run side by side and are joined by a bridge every few rooms. If you do not care for one, there is the other.
+- They now rise and sink a little as you go, very slowly. You may not notice until you look back.
+- A dream that begins in the clouds has one tower outside the front door. Its foot is somewhere below. We have not looked.
+
+## 26 December 2026, how deep you are
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- The chambers under the sea used to drain and let you out somewhere else entirely, now and then into a garden in full sun. They now let you out about as deep as you went in, nearly always under a roof. Some hatches had nowhere suitable to go, and are no longer there.
+- The lit door on the sea bed now comes out on the sea bed. You will have to walk up out of the water yourself.
+
+This applies to new dreams only.
+
+- Caves, sewers, catacombs and hell are now under the ground. You go down to them, and if you leave, you leave by going up.
+- Streets, gardens and anything else with a sky over it have been put back on the ground. Some of them had been forty metres below it, and still had weather.
+
+## 26 December 2026, over the wall
+
+This applies to every dream, including the one you are in.
+
+- The Japanese gardens in the distance were walls with nothing behind them. The maples, the cherries, the willows and the bamboo can now be seen over the top, as many as you will find when you get there.
+- From far away the walls had no plaster on them. They were given it when they thought you were close enough to see.
+
+## 26 December 2026, the wave in the weather
+
+This applies to every dream, including the one you are in.
+
+- The great wave stood perfectly clear in air that had already taken the buildings in front of it, so there were buildings missing from it. It now fades with the haze like anything else that far away.
+- Under heavy cloud its crest goes up into the cloud. In rain there is only an outline. In fog there is nothing there, as far as you can tell.
+- The chimneys of the works no longer stand out at sea in front of it.
+- When you came within sight of the sea, the wave used to arrive all at once. It now takes a moment to be noticed.
+- A bank of fog now hides the water as well as the rocks. The foam was showing through.
+
 ## 26 December 2026, the corner of your eye
 
 This applies to every dream, including the one you are in.

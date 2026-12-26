@@ -658,6 +658,9 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
     neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
     (`swing`), so a way runs on through many rooms as one long curve.
+  - **The ways climb and fall in long gentle slopes** (`design/skySwells.ts`). Build them level: the slope lifts whatever a
+    room holds once it is built. Anything that must stay where it is drawn, as the land below or a slide through several
+    rooms, goes in `context.steadily`.
   - The ways are one distance field, and one slab is traced round it and railed along its sides
     (`traceField` in `construction/elements/sweep.ts`). A line of the field that lies exactly on the tracing
     grid breaks the outline, so keep cuts off it.
@@ -669,6 +672,8 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
     stair winding up against the inside of its wall round a thread of light. In worlds planned
     before edition 22, straight slides fall from its head side after side round the tower, back down to the hill, leaving
     room under them for every way in (`ascentCorners`).
+  - **Outside the door of a home that hangs among the clouds** the same tower rises with no land under it (`cloudTower`,
+    `stormTower`). Never bring a hill up to that door: whoever leaves the house steps out into nothing but clouds.
   - **Between the ways, a climb is a straight stair with a straight slide beside it** (`addSlide`). A long one
     slants across the room to fit (`tilts`), its foot kept clear of the borders and facing the way that comes to
     it. A round tower stands in the air only where no straight stair fits (`towersTo`).

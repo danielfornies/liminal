@@ -19,6 +19,7 @@ import type {
     Seat,
     Side,
     Spawn,
+    Swell,
     ZoneId,
 } from './world';
 import type { ZoneDefinition } from './zones';
@@ -152,6 +153,8 @@ export type ChunkInfo = {
     skySlides?: readonly SkySlide[];
     /** How far under the ground the floor lies, at the foot of the sky before a deep place: at the bottom of a crater. */
     crater?: number;
+    /** The long gentle slopes the ways over the clouds climb and fall by here (`design/skySwells.ts`), in the chunk's own coordinates. */
+    swell?: Swell;
     /** Land lies over the room in place of a roof: a deep place, seen from the ways over the clouds. */
     landOver?: true;
     /** Which part of which hallway it is, for a room of one (see `design/hallways.ts`). */
@@ -195,7 +198,7 @@ export type ChunkContents = {
      * out of the dark behind their own front door or out of the `light` of a doorway standing by itself.
      */
     exit?: ExitPortal & { from: 'dark' | 'light' };
-    /** A doorway of the deep that comes out on another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
+    /** A doorway of the deep that comes out on the bed off another shore, if this chunk holds one (see `WorldLayout.otherShore`). */
     toShore?: ExitPortal;
     /** The lock this chunk holds, at the bottom of the sea or at the end of the walk it lets out onto. */
     lock?: LockPlace;
