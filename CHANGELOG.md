@@ -9,6 +9,12 @@ This applies to every dream, including the one you are in.
 - Every room draws a little faster than it did. Nothing in it has moved. We counted.
 - This includes the rooms you are not looking at, which were never slow, and which we would rather you did not check.
 
+## 26 December 2026, a little further
+
+This applies to every dream, including the one you are in.
+
+- Your eyes hold things clear to about twice as far as they did. What is really far away is still not ready to be seen.
+
 ## 26 December 2026, the door at the end
 
 - When you open the last door of the hallway, what is behind it now comes in and lies down on the floor. It is only light. It leaves when you shut the door.

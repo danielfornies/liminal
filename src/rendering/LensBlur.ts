@@ -37,7 +37,7 @@ export const lensConfig = {
      * sky stays sharp, so the stars keep their points. `end` lies just past the rim of the built chunks, so a
      * room built there, and the stand-in giving way to it, come in already soft rather than all at once.
      */
-    distance: { start: 10, end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize, radius: 0.011 },
+    distance: { start: 20, end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize, radius: 0.011 },
     /**
      * What lies past the focus. It stays sharp to twice as far off as the focus and a little more (`slack`), and
      * is at its widest `full` after that, both in one over metres. Eyes on anything more than 5 m off blur nothing.
