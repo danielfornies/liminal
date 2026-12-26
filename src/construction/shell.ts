@@ -1,6 +1,7 @@
 import { landHeight } from '../design/elevation';
 import { craterBank, landFall, standsOnLand } from '../design/skyLines';
 import { slideCleft } from '../design/skySlides';
+import { isLoose } from '../design/soils';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
@@ -20,7 +21,8 @@ import type { MeshBatcher } from './MeshBatcher';
 import { sweepRound } from './perimeter';
 import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
-import { groundHeight, isFlat, isMire, landWater, soilAt, soilBeside, type TerrainShape } from './terrain';
+import { creepingSoils, soilLayers } from './soilLayers';
+import { groundHeight, isFlat, isMire, landWater, soilAt, type TerrainShape } from './terrain';
 import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from './walls';
 
 const terrainCellMeters = 0.5;
@@ -80,174 +82,30 @@ const buildSkirts = (mesh: MeshBatcher, terrain: TerrainShape, floor: MaterialKe
     }
 };
 
-/** Halvings that find where one ground gives way to another along a cell edge: to within a centimetre. */
-const soilSearchSteps = 6;
+/** Cover less than this shows nowhere, however its border breaks up (`materials/nodes/laidCover.ts`), and as much short of 1 hides all. */
+const leastCover = 0.04;
+
+/** How much each of the layers of a piece of ground covers what is under it at the piece's corners. */
+type Covering = { soil: MaterialKey; covers: readonly number[] };
 
 /**
- * Where what lies on the ground changes between two points of a cell edge, found from the lower end, so
- * the cells on either side of the edge cut it at the same point.
+ * A piece of ground in each of the grounds that lie on it: the uppermost that hides all the rest as it is, and those over
+ * it laid on, thinning out as their `covers` say. They lie level with it, or each `raised` over the last.
  */
-const crossingOf = <Kind>(kindOf: (point: Vec2) => Kind, p: Vec2, q: Vec2): Vec2 => {
-    const [from, to] = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]) ? [p, q] : [q, p];
-    const start = kindOf(from);
-    let [low, high] = [0, 1];
-    for (let step = 0; step < soilSearchSteps; step++) {
-        const middle = (low + high) / 2;
-        const point: Vec2 = [from[0] + (to[0] - from[0]) * middle, from[1] + (to[1] - from[1]) * middle];
-        if (kindOf(point) === start) low = middle;
-        else high = middle;
-    }
-    const t = (low + high) / 2;
-    return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+const layPiece = (mesh: MeshBatcher, layers: readonly Covering[], corners: Quad, normals: Quad, raised = 0): void => {
+    const whole = layers.findLastIndex(({ covers }) => covers.every((cover) => cover > 1 - leastCover));
+    // Under grounds that all thin out somewhere, the undermost there is lies whole.
+    const base = whole >= 0 ? whole : layers.findIndex(({ covers }) => covers.some((cover) => cover > 0));
+    mesh.smoothQuad(layers[base].soil, corners, normals);
+    layOnto(mesh, layers.slice(base + 1), corners, normals, raised);
 };
 
-/**
- * The pieces of a cell whose corners stand on different grounds (or under different fringes), cut along
- * where each gives way to the next, as `[kind, outline]` pairs. Corners run round the cell in order.
- */
-const splitCell = <Kind>(
-    kindOf: (point: Vec2) => Kind,
-    corners: readonly Vec2[],
-    cornerKinds: readonly Kind[],
-): [Kind, Vec2[]][] => {
-    const kinds = [...new Set(cornerKinds)];
-    if (kinds.length > 2) {
-        // Three grounds meeting in half a metre: each corner keeps the quarter of the cell round it.
-        const [cx, cz] = [(corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2];
-        return corners.map((corner, index) => {
-            const next = corners[(index + 1) % 4];
-            const previous = corners[(index + 3) % 4];
-            const half = (other: Vec2): Vec2 => [(corner[0] + other[0]) / 2, (corner[1] + other[1]) / 2];
-            return [cornerKinds[index], [corner, half(next), [cx, cz], half(previous)]];
-        });
-    }
-    const crossings = corners.map((corner, index) => {
-        const next = (index + 1) % 4;
-        return cornerKinds[index] === cornerKinds[next] ? undefined : crossingOf(kindOf, corner, corners[next]);
-    });
-    const outline = (kind: Kind): Vec2[] =>
-        corners.flatMap((corner, index) => {
-            const crossing = crossings[index];
-            return [...(cornerKinds[index] === kind ? [corner] : []), ...(crossing ? [crossing] : [])];
-        });
-    const [first, second] = kinds;
-    const saddle = cornerKinds[0] === cornerKinds[2] && cornerKinds[1] === cornerKinds[3];
-    if (!saddle)
-        return [
-            [first, outline(first)],
-            [second, outline(second)],
-        ];
-
-    // Grounds meeting corner to corner: the first (at corners 0 and 2) runs through the middle, the second
-    // keeps a corner each side of it.
-    const corner = (index: number): Vec2[] => {
-        const before = crossings[(index + 3) % 4];
-        const after = crossings[index];
-        return before && after ? [before, corners[index], after] : [];
-    };
-    return [
-        [first, outline(first)],
-        [second, corner(1)],
-        [second, corner(3)],
-    ];
-};
-
-/** The ragged fringe each open ground lays over the ground beside it, where the two run into each other. */
-const fringes = {
-    sand: 'sandFringe',
-    downsTurf: 'downsTurfFringe',
-    grass: 'grassFringe',
-    forestFloor: 'forestFloorFringe',
-    fairGround: 'fairGroundFringe',
-    parkGround: 'parkGroundFringe',
-    canyonSand: 'canyonSandFringe',
-    winterSnow: 'winterSnowFringe',
-    slagGround: 'slagGroundFringe',
-    beachSand: 'beachSandFringe',
-    blackSand: 'blackSandFringe',
-    seaShingle: 'seaShingleFringe',
-    seaRipples: 'seaRipplesFringe',
-    seaSilt: 'seaSiltFringe',
-    abyssSilt: 'abyssSiltFringe',
-} as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
-
-type FringedSoil = keyof typeof fringes;
-type Fringe = (typeof fringes)[FringedSoil];
-
-const isFringed = (soil: MaterialKey | undefined): soil is FringedSoil => soil !== undefined && soil in fringes;
-
-/** The grounds of the coast that the water carries, the coarsest first: each settles over those before it. */
-const carried: readonly MaterialKey[] = [
-    'seaShingle',
-    'blackSand',
-    'beachSand',
-    'sand',
-    'seaRipples',
-    'seaSilt',
-    'abyssSilt',
-];
-
-/** Whether the water lays `soil` over `under`, and not the other way about: what it never carries is always under. */
-const settlesOver = (soil: MaterialKey, under: MaterialKey | undefined): boolean =>
-    carried.indexOf(soil) > (under ? carried.indexOf(under) : -1);
-
-/**
- * The layers of a fringe, widest first, so its patches gather thicker towards the line between the
- * grounds: how far past the line each reaches, in metres; how high it lies over the ground, so no layer
- * flickers through the one under it; and how far along its texture it is cut from, so the patches of one
- * layer fall between those of the next.
- */
-const fringeLayers: readonly { reach: number; lift: number; shift: Vec2 }[] = [
-    { reach: 1.8, lift: 0.012, shift: [0, 0] },
-    { reach: 1, lift: 0.024, shift: [0.37, 0.61] },
-    { reach: 0.45, lift: 0.036, shift: [0.71, 0.23] },
-];
-
-/**
- * A piece of ground cut out of a cell, as a fan of triangles over `outline`: lying `lift` over the ground,
- * its texture shifted `shift` along itself.
- */
-const addGroundPiece = (
-    mesh: MeshBatcher,
-    heightOf: Heights,
-    material: MaterialKey,
-    outline: readonly Vec2[],
-    { lift = 0, shift = [0, 0] }: { lift?: number; shift?: Vec2 } = {},
-): void => {
-    const normals = outline.map((point) => groundNormal(heightOf, point));
-    const corners = outline.map((point): Vec3 => [point[0], heightOf(point) + lift, point[1]]);
-    const uvs = corners.map((corner): Vec2 => {
-        const [u, v] = mesh.planarUvOf(material, corner, [0, 1, 0]);
-        return [u + shift[0], v + shift[1]];
-    });
-    for (let k = 1; k + 1 < outline.length; k++)
-        mesh.smoothTriangle(
-            material,
-            [corners[0], corners[k], corners[k + 1]],
-            [normals[0], normals[k], normals[k + 1]],
-            [0, 1, 0],
-            [uvs[0], uvs[k], uvs[k + 1]],
-        );
-};
-
-/**
- * What is left of `cell` round the holes cut in it, at `heightAt`: leaning as the whole cell would, so it
- * meets the cells beside it edge to edge however the ground slopes there.
- */
-const addCutCell = (
-    mesh: MeshBatcher,
-    heightOf: Heights,
-    cell: Rect,
-    holes: readonly Rect[],
-    heightAt: (point: Vec2) => number,
-    soilOf: (point: Vec2) => MaterialKey,
-): void => {
-    for (const piece of subtractRects(cell, holes)) {
-        const outline: Vec2[] = rectCorners(piece);
-        const [a, b, c, d] = outline.map((point): Vec3 => [point[0], heightAt(point), point[1]]);
-        const [na, nb, nc, nd] = outline.map((point) => groundNormal(heightOf, point));
-        const middle: Vec2 = [(piece.x0 + piece.x1) / 2, (piece.z0 + piece.z1) / 2];
-        mesh.smoothQuad(soilOf(middle), [a, b, c, d], [na, nb, nc, nd]);
+/** Lays grounds over what is already drawn at a piece of ground, each over the last. */
+const layOnto = (mesh: MeshBatcher, layers: readonly Covering[], corners: Quad, normals: Quad, raised = 0): void => {
+    const shown = layers.filter(({ covers }) => covers.some((cover) => cover > leastCover));
+    for (const [index, { soil, covers }] of shown.entries()) {
+        const lifted = corners.map(([x, y, z]): Vec3 => [x, y + raised * (index + 1), z]) as Quad;
+        mesh.laidQuad(soil, lifted, normals, covers);
     }
 };
 
@@ -315,51 +173,6 @@ const addHoleBanks = (
             ],
             [ox * facing, 0, oz * facing],
         );
-    }
-};
-
-/** The open ground of a chunk on its grid of cells, as `buildGround` lays it out. */
-type GroundGrid = {
-    count: number;
-    pointOf: (index: number) => Vec2;
-    /** The indices of the corners of the cell at `[i, j]`, in order round it. */
-    cornersOf: (i: number, j: number) => number[];
-    /** Whether a hole cuts the cell at `[i, j]`. */
-    isCut: (i: number, j: number) => boolean;
-};
-
-/**
- * Ragged patches of each ground laid over the next where the two run into each other, thicker towards
- * the line, so one gives way to the other over a couple of metres instead of along a cut.
- */
-const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, heightOf: Heights, grid: GroundGrid): void => {
-    const { count, pointOf, cornersOf, isCut } = grid;
-    const vertices = (count + 1) ** 2;
-    // On the coast one ground gives way to another everywhere, and the murk hides most of it: one layer will do.
-    const layers = terrain.ground?.coast ? fringeLayers.slice(1, 2) : fringeLayers;
-    for (const { reach, lift, shift } of layers) {
-        const kindOf = (point: Vec2): Fringe | undefined => {
-            const other = soilBeside(terrain, point, reach);
-            if (!isFringed(other) || (terrain.ground?.coast && !settlesOver(other, soilAt(terrain, point))))
-                return undefined;
-
-            return fringes[other];
-        };
-        const kinds = Array.from({ length: vertices }, (_, index) => kindOf(pointOf(index)));
-        for (let j = 0; j < count; j++) {
-            for (let i = 0; i < count; i++) {
-                const indices = cornersOf(i, j);
-                const cornerKinds = indices.map((index) => kinds[index]);
-                if (cornerKinds.every((kind) => !kind) || isCut(i, j)) continue;
-
-                const points = indices.map(pointOf);
-                const pieces = cornerKinds.every((kind) => kind === cornerKinds[0])
-                    ? [[cornerKinds[0], points] as const]
-                    : splitCell(kindOf, points, cornerKinds);
-                for (const [fringe, outline] of pieces)
-                    if (fringe && outline.length >= 3) addGroundPiece(mesh, heightOf, fringe, outline, { lift, shift });
-            }
-        }
     }
 };
 
@@ -521,68 +334,108 @@ const buildLandWater = (mesh: MeshBatcher, terrain: TerrainShape, cellMeters: nu
         }
 };
 
+/** The square cells `count` a side that the ground of a chunk is drawn in, and what is told of the points between them. */
+const groundGrid = (count: number) => {
+    const step = worldConfig.chunkSize / count;
+    const at = (i: number, j: number) => j * (count + 1) + i;
+    const cornersOf = (i: number, j: number): [number, number, number, number] => [
+        at(i, j),
+        at(i + 1, j),
+        at(i + 1, j + 1),
+        at(i, j + 1),
+    ];
+    return {
+        step,
+        points: Array.from(
+            { length: (count + 1) ** 2 },
+            (_, index): Vec2 => [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step],
+        ),
+        cells: Array.from({ length: count * count }, (_, index) => {
+            const [i, j] = [index % count, Math.floor(index / count)];
+            const rect: Rect = { x0: i * step, z0: j * step, x1: (i + 1) * step, z1: (j + 1) * step };
+            return { rect, corners: cornersOf(i, j) };
+        }),
+        /** What `values` of the points come to anywhere, as a cell leans between its corners. */
+        between: (values: ArrayLike<number>, [x, z]: Vec2): number => {
+            const [i, j] = [clamp(Math.floor(x / step), 0, count - 1), clamp(Math.floor(z / step), 0, count - 1)];
+            const [s, t] = [x / step - i, z / step - j];
+            const [v00, v10, v11, v01] = cornersOf(i, j).map((index) => values[index]);
+            return (v00 * (1 - s) + v10 * s) * (1 - t) + (v01 * (1 - s) + v11 * s) * t;
+        },
+    };
+};
+
 /**
  * Rolling ground as a smooth grid of cells about `cellMeters` across, cut round the holes in it and
- * banked down to the floor plane at their edges, and skirts round its border. Where the ground runs into a neighbour's (`soilAt`), cells are cut along the
- * line where one gives way to the other, and with `fringed`, each lays ragged patches over the other.
+ * banked down to the floor plane at their edges, and skirts round its border. Where the ground runs into a neighbour's
+ * (`soilAt`), the looser of the two lies over the other and thins out across it (`soilLayers`), level with it or `raised` over it.
  */
 export const buildGround = (
     mesh: MeshBatcher,
     terrain: TerrainShape,
     floor: MaterialKey,
     cellMeters: number,
-    { holes = [], fringed = false }: { holes?: readonly Rect[]; fringed?: boolean } = {},
+    { holes = [], raised = 0 }: { holes?: readonly Rect[]; raised?: number } = {},
 ): void => {
-    const size = worldConfig.chunkSize;
-    const count = Math.round(size / cellMeters);
-    const step = size / count;
-    const vertices = (count + 1) ** 2;
-    const pointOf = (index: number): Vec2 => [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step];
+    const count = Math.round(worldConfig.chunkSize / cellMeters);
+    const { step, points, cells, between } = groundGrid(count);
     const heightOf = heightsOf(terrain);
-    const heights = Array.from({ length: vertices }, (_, index) => heightOf(pointOf(index)));
-    const soilOf = (point: Vec2): MaterialKey => soilAt(terrain, point) ?? floor;
-    const soils = Array.from({ length: vertices }, (_, index) => soilOf(pointOf(index)));
-    const at = (i: number, j: number) => j * (count + 1) + i;
-    const cornersOf = (i: number, j: number) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-    const cellOf = (i: number, j: number): Rect => ({
-        x0: i * step,
-        z0: j * step,
-        x1: (i + 1) * step,
-        z1: (j + 1) * step,
-    });
-    const isCut = (i: number, j: number) => holes.some((hole) => rectsOverlap(hole, cellOf(i, j)));
-    // Height anywhere as the grid's cells lean between their corners, so what is cut from a cell meets it.
-    const heightAt = ([x, z]: Vec2): number => {
-        const [i, j] = [clamp(Math.floor(x / step), 0, count - 1), clamp(Math.floor(z / step), 0, count - 1)];
-        const [s, t] = [x / step - i, z / step - j];
-        const [h00, h10, h11, h01] = cornersOf(i, j).map((index) => heights[index]);
-        return (h00 * (1 - s) + h10 * s) * (1 - t) + (h01 * (1 - s) + h11 * s) * t;
-    };
-    for (let j = 0; j < count; j++) {
-        for (let i = 0; i < count; i++) {
-            const indices = cornersOf(i, j);
-            const cornerSoils = indices.map((index) => soils[index]);
-            if (isCut(i, j)) {
-                addCutCell(mesh, heightOf, cellOf(i, j), holes, heightAt, soilOf);
-                continue;
-            }
-            const points = indices.map(pointOf);
-            if (cornerSoils.every((soil) => soil === cornerSoils[0])) {
-                const [a, b, c, d] = indices.map(
-                    (index, corner): Vec3 => [points[corner][0], heights[index], points[corner][1]],
-                );
-                const [na, nb, nc, nd] = points.map((point) => groundNormal(heightOf, point));
-                mesh.smoothQuad(cornerSoils[0], [a, b, c, d], [na, nb, nc, nd]);
-                continue;
-            }
-            for (const [soil, outline] of splitCell(soilOf, points, cornerSoils))
-                if (outline.length >= 3) addGroundPiece(mesh, heightOf, soil, outline);
+    const heights = points.map(heightOf);
+    const layers = soilLayers(terrain, floor, count);
+    const heightAt = (point: Vec2): number => between(heights, point);
+    for (const { rect, corners } of cells) {
+        if (!holes.some((hole) => rectsOverlap(hole, rect))) {
+            const outline = corners.map((index): Vec3 => [points[index][0], heights[index], points[index][1]]) as Quad;
+            const normals = corners.map((index) => groundNormal(heightOf, points[index])) as Quad;
+            const covering = layers.map(({ soil, covers }) => ({
+                soil,
+                covers: corners.map((index) => covers[index]),
+            }));
+            layPiece(mesh, covering, outline, normals, raised);
+            continue;
+        }
+        // Leaning as the whole cell would, a piece meets the cells beside it edge to edge however the ground slopes.
+        for (const piece of subtractRects(rect, holes)) {
+            const round: Vec2[] = rectCorners(piece);
+            const outline = round.map((point): Vec3 => [point[0], heightAt(point), point[1]]) as Quad;
+            const normals = round.map((point) => groundNormal(heightOf, point)) as Quad;
+            const covering = layers.map(({ soil, covers }) => ({
+                soil,
+                covers: round.map((point) => between(covers, point)),
+            }));
+            layPiece(mesh, covering, outline, normals, raised);
         }
     }
-    addHoleBanks(mesh, holes, step, heightAt, soilOf);
-    if (fringed) buildFringes(mesh, terrain, heightOf, { count, pointOf, cornersOf, isCut });
+    addHoleBanks(mesh, holes, step, heightAt, (point) => soilAt(terrain, point) ?? floor);
     buildLandWater(mesh, terrain, Math.max(1, cellMeters), heightOf);
     buildSkirts(mesh, terrain, floor, count);
+};
+
+/** The grounds beside a level floor in the open, creeping in over it from its edges round the holes in it. */
+const buildCreep = (context: ChunkContext): void => {
+    const { info, terrain, mesh, floorHoles: holes } = context;
+    const { floor } = info.zone.materials;
+    const count = Math.round(worldConfig.chunkSize / terrainCellMeters);
+    // Loose ground runs into its neighbours' whichever lies level; what is paved is only crept over.
+    const layers = isLoose(floor)
+        ? soilLayers(terrain, floor, count, true).filter(({ soil }) => soil !== floor)
+        : creepingSoils(info, terrain, count);
+    if (!layers.length) return;
+
+    const { cells, between } = groundGrid(count);
+    const up: Vec3 = [0, 1, 0];
+    for (const { rect, corners } of cells) {
+        if (!layers.some(({ covers }) => corners.some((index) => covers[index] > leastCover))) continue;
+
+        for (const piece of holes.some((hole) => rectsOverlap(hole, rect)) ? subtractRects(rect, holes) : [rect]) {
+            const round: Vec2[] = rectCorners(piece);
+            const covering = layers.map(({ soil, covers }) => ({
+                soil,
+                covers: round.map((point) => between(covers, point)),
+            }));
+            layOnto(mesh, covering, round.map(([x, z]): Vec3 => [x, 0, z]) as Quad, [up, up, up, up]);
+        }
+    }
 };
 
 /**
@@ -597,8 +450,9 @@ export const buildShell = (context: ChunkContext): void => {
     const area = { x0: 0, z0: 0, x1: size, z1: size };
     if (isFlat(context.terrain)) {
         for (const rect of subtractRects(area, context.floorHoles)) mesh.level(floor, rect, 0);
+        if (context.info.soils && !context.info.zone.aloft) buildCreep(context);
     } else {
-        buildGround(mesh, context.terrain, floor, terrainCellMeters, { holes: context.floorHoles, fringed: true });
+        buildGround(mesh, context.terrain, floor, terrainCellMeters, { holes: context.floorHoles });
     }
     if (!context.isOutdoor) {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');

@@ -31,9 +31,9 @@ import {
  * How a stand-in is drawn. Its ground is a grid of `groundCellMeters` cells, and the land far below a chunk
  * in the air one of `landCellMeters`. Its walls stand `wallInset`
  * metres behind the faces of the chunk's real walls, so the two never flicker into each other while one
- * gives way to the other.
+ * gives way to the other. A ground that runs out over another lies `laidLift` over it, as far off as it is seen from.
  */
-export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06 } as const;
+export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06, laidLift: 0.08 } as const;
 
 /** How a ridge of crags is drawn from afar: the peaks along an edge, and how far its foot reaches into the chunk. */
 const ridgeConfig = { peaks: 8, foot: 1.7, crest: 0.25 } as const;
@@ -156,6 +156,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     const size = worldConfig.chunkSize;
     const terrain: TerrainShape = {
         ...(info.ground ? { ground: info.ground } : {}),
+        ...(info.soils ? { soils: info.soils } : {}),
         seed: info.worldSeed,
         origin: [info.coordinates.x * size, info.coordinates.z * size],
         elevation: info.elevation,
@@ -172,7 +173,7 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters, 0.6);
     else if (isFlat(terrain)) mesh.level(floor, area, 0);
-    else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters);
+    else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters, { raised: standInConfig.laidLift });
     if (!owner.isOutdoor) {
         mesh.level(ceiling, area, zone.ceilingHeight, 'down');
         if (info.landOver) buildLandOver(mesh, info, zone.ceilingHeight);

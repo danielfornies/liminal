@@ -1,6 +1,7 @@
 import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace } from 'three';
 import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow, vec4 } from 'three/tsl';
 import type { BatchSlot } from '../construction/MeshBatcher';
+import { layingOrder } from '../design/soils';
 import { isAnimated } from '../shared/lightBehavior';
 import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
@@ -12,6 +13,7 @@ import { createFallsMaterial } from './fallsMaterial';
 import { createFlameMaterial } from './flameMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, FlameSpec, GlassSpec, MaterialSpec, StandardSpec, VolumeSpec } from './materialSpec';
+import { laidCover } from './nodes/laidCover';
 import { type Paint, PaintTable } from './PaintTable';
 import type { PaintKind } from './paints';
 import { createFireMaterial, createSmokeMaterial } from './plumeMaterial';
@@ -71,6 +73,19 @@ const paintOf = (spec: MaterialSpec): Paint => {
         default:
             throw new Error(`A ${spec.kind} is no paint`);
     }
+};
+
+/** Has a surface show what lies under it wherever its geometry says it thins out (`MeshBatcher.laidQuad`). */
+const layOver = (
+    material: SurfaceMaterial | PhysicalSurfaceMaterial,
+    key: MaterialKey,
+    shared: SharedUniforms,
+): void => {
+    material.opacityNode = laidCover(shared);
+    material.alphaToCoverage = true;
+    // Laid level with what it lies on, with no step at its edge, it is drawn a hair nearer, and the looser the nearer.
+    material.polygonOffset = true;
+    material.polygonOffsetUnits = -8 - 2 * layingOrder(key);
 };
 
 /** The grain's and the wear's bakes, among the materials' in {@link MaterialLibrary.baking}. */
@@ -157,15 +172,16 @@ export class MaterialLibrary {
 
     /**
      * The material for `key`, shared; its `motion` says what moves the geometry it draws, and `bySea` whether the sea
-     * reaches it. Only surfaces look any different there, so everything else is the same material everywhere.
+     * reaches it. Only surfaces look any different there, so everything else is the same material everywhere. One `laid`
+     * over another ground shows it through wherever its geometry says.
      */
-    get(key: MaterialKey, motion: Motion = 'still', bySea = false): Material {
+    get(key: MaterialKey, motion: Motion = 'still', bySea = false, laid = false): Material {
         const { kind } = materialCatalog[key];
         const drawnBySea = bySea && (kind === 'standard' || kind === 'glass' || kind === 'plume');
-        const name = `${key}:${motion}:${drawnBySea}`;
+        const name = `${key}:${motion}:${drawnBySea}:${laid}`;
         let material = this.materials.get(name);
         if (!material) {
-            material = this.create(key, motion, drawnBySea);
+            material = this.create(key, motion, drawnBySea, laid);
             this.materials.set(name, material);
         }
         return material;
@@ -232,7 +248,7 @@ export class MaterialLibrary {
     ): { material: Material; animated?: AnimatedGlow } {
         const behavior = slot.animation;
         const spec: MaterialSpec = materialCatalog[slot.material];
-        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, motion, bySea) };
+        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, motion, bySea, slot.laid) };
 
         if (spec.kind === 'emissive') {
             const material = this.createEmissive(slot.material, spec, motion);
@@ -311,11 +327,11 @@ export class MaterialLibrary {
             : createWindowBeamMaterial(spec, this.shared, beam, origin);
     }
 
-    private create(key: MaterialKey, motion: Motion, bySea: boolean): Material {
+    private create(key: MaterialKey, motion: Motion, bySea: boolean, laid: boolean): Material {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return this.createStandard(key, spec, motion, bySea);
+                return this.createStandard(key, spec, { motion, bySea, laid });
             case 'emissive':
                 return this.registerDaylight(spec, this.createEmissive(key, spec, motion));
             case 'glass':
@@ -416,14 +432,14 @@ export class MaterialLibrary {
     private createStandard(
         key: MaterialKey,
         spec: StandardSpec,
-        motion: Motion,
-        bySea: boolean,
+        { motion, bySea, laid }: { motion: Motion; bySea: boolean; laid: boolean },
     ): SurfaceMaterial | PhysicalSurfaceMaterial {
         const { clearcoat, iridescence } = spec;
         const material =
             clearcoat || iridescence
                 ? new PhysicalSurfaceMaterial(spec, this.shared, motion, bySea)
                 : new SurfaceMaterial(spec, this.shared, motion, bySea);
+        if (laid) layOver(material, key, this.shared);
         material.color.set(spec.color ?? 0xffffff);
         material.roughness = spec.roughness ?? 1;
         material.metalness = spec.metalness ?? 0;

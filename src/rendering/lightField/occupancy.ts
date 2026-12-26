@@ -15,7 +15,8 @@ const blockRadius = 0.3;
  * Whether a collider stops light reaching what lies beyond it, in the light field's bake and for the spots
  * and point lights (see `occlusionConfig`): a room's walls, and solids known to stand from the floor to
  * above head height, such as columns. Furniture, whose height is not known, lets light past, and so do
- * railings. Heights are from `floor`, the world height of the floor plane of the chunk being lit.
+ * railings. Heights are from `floor`, the world height of the floor plane the collider stands on: judged by any other, a
+ * low rock up a slope would stop the light of the chunk below and not of its own, and their light part along a line.
  */
 export const castsLightShadow = (collider: Collider, floor = 0): boolean =>
     (collider.bottom ?? Number.NEGATIVE_INFINITY) <= floor + 0.6 &&
@@ -54,7 +55,7 @@ export const colliderDistance = (collider: Collider, point: Vec2): number => {
 };
 
 /**
- * Rasterises the light-blocking colliders over `size` metres from `origin`. A cell is
+ * Rasterises the solids that stop light (see {@link castsLightShadow}) over `size` metres from `origin`. A cell is
  * blocked where a solid comes within `radius` of its centre: just over half a cell, so no wall slips between cells.
  */
 export const buildOccupancy = (
@@ -62,15 +63,12 @@ export const buildOccupancy = (
     origin: Vec2,
     size: Vec2,
     cell = 0.5,
-    floor = 0,
     radius = blockRadius,
 ): Occupancy => {
     const columns = Math.ceil(size[0] / cell);
     const rows = Math.ceil(size[1] / cell);
     const blocked = new Uint8Array(columns * rows);
     for (const collider of colliders) {
-        if (!castsLightShadow(collider, floor)) continue;
-
         const { x0, z0, x1, z1 } = colliderBounds(collider);
         const first = (value: number, start: number) => Math.max(0, Math.floor((value - radius - start) / cell));
         const last = (value: number, start: number, count: number) =>

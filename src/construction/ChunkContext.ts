@@ -408,6 +408,7 @@ export class ChunkContext {
         for (const corner of cornerReservations(info)) this.placement.reserveCorner(corner);
         this.terrain = {
             ...(info.ground ? { ground: info.ground } : {}),
+            ...(info.soils ? { soils: info.soils } : {}),
             seed: worldSeed,
             origin: this.origin,
             elevation: info.elevation,

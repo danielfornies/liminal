@@ -205,6 +205,20 @@ WebP flattens its relief.
 **Changing a photograph's files under the same name keeps the textures players have cached**: give it a new
 asset or name.
 
+## One ground laid over another
+
+Where a ground gives way to the next, the upper one is the same material with holes in it (`get` with `laid`).
+`nodes/laidCover.ts` works out how much of it is there at each pixel, from the cover at its corners and three readings of
+the shared grain. No texture has ragged edges painted into it, so any ground can be laid over any other.
+
+- It is **solid, and never blended**. It takes some of a pixel's four samples and leaves the rest to what lies under it
+  (`alphaToCoverage`). Drawn before that and nearer, it spares the light of all it hides. Blended instead, both grounds
+  are lit all along the border, and a view full of it draws a sixth slower.
+- It lies **level with what is under it**, drawn a hair nearer by `polygonOffset`, the looser the nearer. A step between
+  the two shows as a hairline wherever the upper one ends.
+- Only the border is drawn twice: nothing is laid in a cell that one ground hides whole (`leastCover` in
+  `construction/shell.ts`).
+
 ## Grain
 
 Close to, every lit surface shows a grain: a fine relief and speckle, and a mottling a few metres across.

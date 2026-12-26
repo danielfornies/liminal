@@ -79,6 +79,7 @@ import {
     slideCrosses,
     waysThrough,
 } from '../design/skySlides';
+import { runsOver } from '../design/soils';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
@@ -1148,6 +1149,7 @@ export class WorldLayout {
             edges: this.edgesOf(coordinates),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
+            ...(zones[record.zone].enclosure === 'outdoor' ? { soils: this.soilsAround(coordinates) } : {}),
             ...(record.zone === 'sea' ? { seaLevel: this.seaLevelBy(coordinates) } : {}),
             ...this.lockInfo(coordinates),
             ...this.slideInfo(coordinates),
@@ -1410,7 +1412,6 @@ export class WorldLayout {
             ),
             mire: this.leastAtCorners(coordinates, ({ mire }) => (mire ? 1 : 0)),
             anchors,
-            soils: this.soilsAround(coordinates),
             corners: this.cornerEdges(coordinates),
             ...this.coastGround(coordinates),
         };
@@ -1433,33 +1434,17 @@ export class WorldLayout {
     }
 
     /**
-     * The grounds of a chunk of land and its eight neighbours that run on into one another: beside it,
-     * across an edge with no wall; round a corner, through a neighbour of land on either side.
+     * The grounds of a chunk in the open and its eight neighbours, wherever they are loose or run over its own, whatever
+     * stands between them: every chunk then finds the same ground at a point of the world, so no line shows where two meet.
      */
-    private soilsAround(coordinates: ChunkCoordinates): Soils {
-        const joined = (from: ChunkCoordinates, side: Side): boolean => {
-            const to = neighborOf(from, side);
-            return isLand(this.zoneOf(to)) && this.edge(edgeKey(from, side)).kind !== 'wall';
-        };
-        const reachedBy = (steps: Side[]): boolean => {
-            let at = coordinates;
-            for (const side of steps) {
-                if (!joined(at, side)) return false;
-
-                at = neighborOf(at, side);
-            }
-            return true;
-        };
-        const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
-        return offsets.map(([dx, dz]) => {
-            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
-            const steps: Side[] = [
-                ...(dx < 0 ? ['w' as const] : dx > 0 ? ['e' as const] : []),
-                ...(dz < 0 ? ['n' as const] : dz > 0 ? ['s' as const] : []),
-            ];
-            const reached = reachedBy(steps) || reachedBy([...steps].reverse());
-            return reached ? this.placeAt(chunk).materials.floor : undefined;
-        });
+    private soilsAround({ x, z }: ChunkCoordinates): Soils {
+        const own = this.placeAt({ x, z }).materials.floor;
+        return [-1, 0, 1].flatMap((dz) =>
+            [-1, 0, 1].map((dx) => {
+                const { enclosure, materials } = this.placeAt({ x: x + dx, z: z + dz });
+                return enclosure === 'outdoor' && runsOver(materials.floor, own) ? materials.floor : undefined;
+            }),
+        );
     }
 
     // ── architect edits ───────────────────────────────────────────────────────
@@ -2063,12 +2048,11 @@ export class WorldLayout {
         return (this.coast?.offshoreAt(middle) ?? 0) - waterlineOf(land, level);
     }
 
-    /** What a chunk's place is like, in the finish of its shore if it is the sea's. */
+    /** What a chunk's place is like, in the finish of its wing, or of its shore if it is the sea's. */
     private placeAt(chunk: ChunkCoordinates): ZoneDefinition {
         const zone = this.zoneOf(chunk);
-        if (zone !== 'sea') return zones[zone];
-
-        return finishedZone(zones.sea, this.save.chunks[chunkKey(chunk)]?.finish ?? this.shoreFinish(chunk));
+        const planned = () => (zone === 'sea' ? this.shoreFinish(chunk) : this.ruledFinish(chunk, zone));
+        return finishedZone(zones[zone], this.save.chunks[chunkKey(chunk)]?.finish ?? planned());
     }
 
     // ── rules ─────────────────────────────────────────────────────────────────

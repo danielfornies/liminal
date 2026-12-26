@@ -33,6 +33,8 @@ type StandInSurfaces = {
     normals: Float32Array;
     albedos: Float32Array;
     lights: Float32Array;
+    /** How much of what lies under it each vertex hides, which is all but where one ground thins out over another. */
+    covers: Float32Array;
 };
 
 type StandIn = {
@@ -257,14 +259,16 @@ const standInSurfaces = (
         normals: new Float32Array(count * 3),
         albedos: new Float32Array(count * 3),
         lights: new Float32Array(count * 3),
+        covers: new Float32Array(count).fill(1),
     };
-    const { positions, normals, albedos, lights } = surfaces;
+    const { positions, normals, albedos, lights, covers } = surfaces;
     let vertex = 0;
     for (const entry of batches) {
         const color = library.distantColor(entry.slot.material);
         const spec: MaterialSpec = materialCatalog[entry.slot.material];
         const outside = spec.kind === 'standard' && !!spec.outside;
         normals.set(entry.normals, vertex * 3);
+        if (entry.covers) covers.set(entry.covers, vertex);
         for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
             const height = entry.positions[index + 1];
             for (let axis = 0; axis < 3; axis++)
@@ -308,16 +312,14 @@ const mergedGeometry = (sector: Sector): BufferGeometry => {
     return geometry;
 };
 
-/** Writes each stand-in's presence into its vertices, in the order the sector merged them. */
+/** Writes each stand-in's presence, as far as each vertex covers, into its vertices, in the order the sector merged them. */
 const writePresence = (sector: Sector, attribute: BufferAttribute | InterleavedBufferAttribute): void => {
     if (!(attribute instanceof BufferAttribute)) return;
 
     const values = attribute.array;
     let vertex = 0;
     for (const { surfaces, presence } of sector.members) {
-        const count = surfaces.positions.length / 3;
-        values.fill(presence, vertex, vertex + count);
-        vertex += count;
+        for (const cover of surfaces.covers) values[vertex++] = presence * cover;
     }
     attribute.needsUpdate = true;
 };

@@ -32,7 +32,7 @@ import { throughSmog } from './smog';
 
 export const luminance = vec3(0.2126, 0.7152, 0.0722);
 
-/** The floor plane of the chunk whose cells hold `position`: each chunk is baked from its own floor up. */
+/** The floor plane of the chunk whose cells hold `position`: each chunk is baked for the heights about its own floor. */
 export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
     const { slots } = lightFieldConfig;
     const chunk = shared.u_lightFieldSpan.x.div(slots);
@@ -44,11 +44,10 @@ export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>):
 /** The light field at a world position: fixture light in rgb, the factor on the ambient fill in a. */
 export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec4'> => {
     const span = shared.u_lightFieldSpan;
-    const coordinates = vec3(
-        position.x.div(span.x),
-        position.y.sub(lightFieldLevel(shared, position.xz)).sub(span.y).div(span.z),
-        position.z.div(span.x),
-    );
+    // Layers lie by the height of the world and wrap round, so those of chunks on different levels blend height for height.
+    const lowest = floor(lightFieldLevel(shared, position.xz)).add(span.y).toVar();
+    const height = clamp(position.y, lowest.add(0.5), lowest.add(span.z).sub(0.5));
+    const coordinates = vec3(position.x.div(span.x), height.div(span.z), position.z.div(span.x));
     const texel = shared.u_lightField.sample(coordinates).level(float(0)).toVar();
     return vec4(texel.rgb.mul(texel.rgb).mul(span.w).mul(shared.u_lightFieldStrength), texel.a.mul(2));
 };

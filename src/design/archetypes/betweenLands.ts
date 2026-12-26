@@ -22,9 +22,9 @@ import { addGymBench } from '../../construction/props/schoolProps';
 import { addChangingCabin } from '../../construction/props/serviceProps';
 import { addPoolToy } from '../../construction/props/spaProps';
 import type { Quad } from '../../construction/quads';
-import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
-import { clamp } from '../../shared/math';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { clamp, smoothstep } from '../../shared/math';
+import { expandRect, rectAround, rectCorners, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
@@ -197,20 +197,14 @@ const playingField: Archetype = {
     },
 };
 
-/** What a burnt hill turns to, from where the grass first dries to where no more than ash shows. */
-const ashLayers: readonly { ground: MaterialKey; reach: number; lift: number; shift: Vec2 }[] = [
-    { ground: 'forestFloorFringe', reach: 8.8, lift: 0.012, shift: [0, 0] },
-    { ground: 'forestFloorFringe', reach: 7.8, lift: 0.02, shift: [0.37, 0.61] },
-    { ground: 'forestFloorFringe', reach: 6.9, lift: 0.028, shift: [0.71, 0.23] },
-    { ground: 'hellAshFringe', reach: 6.3, lift: 0.036, shift: [0, 0] },
-    { ground: 'hellAshFringe', reach: 5.3, lift: 0.044, shift: [0.37, 0.61] },
-    { ground: 'hellAshFringe', reach: 4.3, lift: 0.052, shift: [0.71, 0.23] },
-    { ground: 'hellAshFringe', reach: 3.4, lift: 0.06, shift: [0.17, 0.83] },
+/** What a burnt hill turns to: the grounds that lie over its grass, and how far out each begins and lies whole. */
+const ashLayers: readonly { soil: MaterialKey; reach: number; whole: number }[] = [
+    { soil: 'forestFloor', reach: 9.4, whole: 6 },
+    { soil: 'hellAsh', reach: 7, whole: 2.6 },
 ];
 
 /**
- * Ash over rolling ground round `center`: torn patches of it lying one over another, so it thins out into the grass
- * the way a fire leaves it. Returns how burnt a point is, from 0 to 1.
+ * Ash over rolling ground round `center`, thinning out into the grass the way a fire leaves it. Returns how burnt a point is, from 0 to 1.
  */
 const layAsh = (context: ChunkContext, center: Vec2): ((point: Vec2) => number) => {
     const { mesh, random, size } = context;
@@ -223,33 +217,20 @@ const layAsh = (context: ChunkContext, center: Vec2): ((point: Vec2) => number) 
         return Math.hypot(x - center[0], z - center[1]) / Math.max(0.4, swell) + Math.max(0, 3 - toEdge) * 2.4;
     };
     const step = 0.8;
-    for (const { ground, reach, lift, shift } of ashLayers) {
-        const repeat = repeatMetersOf(ground)[0] * 0.7;
-        for (let x = 0; x < size; x += step)
-            for (let z = 0; z < size; z += step) {
-                if (away([x + step / 2, z + step / 2]) > reach) continue;
+    const cells = Math.round(size / step);
+    for (const [layer, { soil, reach, whole }] of ashLayers.entries())
+        for (let cell = 0; cell < cells ** 2; cell++) {
+            const [x, z] = [(cell % cells) * step, Math.floor(cell / cells) * step];
+            const corners = rectCorners({ x0: x, z0: z, x1: x + step, z1: z + step });
+            const covers = corners.map((corner) => smoothstep(reach, whole, away(corner)));
+            if (covers.every((cover) => cover <= 0)) continue;
 
-                const corners = (
-                    [
-                        [x, z],
-                        [x + step, z],
-                        [x + step, z + step],
-                        [x, z + step],
-                    ] satisfies Vec2[]
-                ).map(([cx, cz]): Vec2 => [Math.min(cx, size), Math.min(cz, size)]);
-                mesh.quad(
-                    ground,
-                    corners.map(([cx, cz]): Vec3 => [cx, context.groundHeight([cx, cz]) + lift, cz]) as Quad,
-                    [0, 1, 0],
-                    corners.map(([cx, cz]): Vec2 => [cx / repeat + shift[0], cz / repeat + shift[1]]) as [
-                        Vec2,
-                        Vec2,
-                        Vec2,
-                        Vec2,
-                    ],
-                );
-            }
-    }
+            const lifted = corners.map(
+                ([cx, cz]): Vec3 => [cx, context.groundHeight([cx, cz]) + 0.03 + layer * 0.01, cz],
+            );
+            const up: Vec3 = [0, 1, 0];
+            mesh.laidQuad(soil, lifted as Quad, [up, up, up, up], covers);
+        }
     return (point) => clamp(1 - away(point) / ashLayers[0].reach, 0, 1);
 };
 

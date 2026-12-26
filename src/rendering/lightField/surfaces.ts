@@ -99,11 +99,13 @@ const addTriangle = (sums: Sums, material: number, positions: Float32Array, norm
     }
 };
 
-/** Sums every face of a chunk into patches, by material (see {@link SurfaceSums}). */
+/** Sums every face of a chunk into patches, by material (see {@link SurfaceSums}). What is laid over a ground is no face of its own. */
 export const surfaceSums = (batches: readonly BatchedGeometry[]): SurfaceSums => {
     const materials: MaterialKey[] = [];
     const sums: Sums = new Map();
     for (const { slot, positions, normals } of batches) {
+        if (slot.laid) continue;
+
         let material = materials.indexOf(slot.material);
         if (material < 0) material = materials.push(slot.material) - 1;
         for (let i = 0; i < positions.length; i += 9) addTriangle(sums, material, positions, normals, i);

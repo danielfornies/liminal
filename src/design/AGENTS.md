@@ -497,12 +497,14 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   Water lies level and land does not, so the swamp goes down the land in broad flats, each holding its water behind a
   lip of mud, at most about a metre deep. Where it meets other land, each corner of a chunk says how much of the ground
   is swamp (`GroundInfo.mire`), and no water lies until nearly all of it is.
-- **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
-  between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
-  chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
-  Over the last couple of metres either side, each lays ragged patches of itself over the other, thicker
-  towards the line, so one gives way to the next instead of along a cut (`buildFringes` in
-  `construction/shell.ts`, a `…Fringe` material beside each ground). Then the ground grows what it grows
+- **Grounds run into one another, and nowhere along a line.** Where the sand of the desert meets the leaf litter of a
+  wood, the border between them wanders a few metres either side of the chunk's own, and the two chunks agree on it
+  whether or not a wall stands there (`soilAt` in `construction/terrain.ts`). The looser of the two lies over the other
+  and thins out across it, in tongues, crumbs and single grains (`construction/soilLayers.ts`). `soils.ts` says which
+  grounds are loose, and which lies over which: a new ground takes its place in that list.
+- **Loose ground creeps in over what is built.** Sand, soil or snow beside a street, a square or a car park runs a couple
+  of metres in over it through every opening that is level with it (`creepingSoils`). One paving wears over another in the
+  same way, tar over bricks and bricks over cobbles, in the order `pavings` has them. Then the ground grows what it grows
   (`groundCover.ts`):
   - grass in drifts a few metres across, laid out over the whole world so they run on across chunk
     borders (`driftAt`), and thick at the edge of a wood where the light gets in. In a drift, tussocks of

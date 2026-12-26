@@ -431,7 +431,7 @@ const floorSurface = (context: ChunkContext, center: Vec2): Surface | undefined 
     const [cx, , cz] = mesh.toChunk([center[0], 0, center[1]]);
     if (context.floorHoles.some((hole) => rectContains(hole, [cx, cz]))) return undefined;
 
-    const soil = soilAt(context.terrain, [cx, cz]);
+    const soil = context.terrain.ground && soilAt(context.terrain, [cx, cz]);
     const face = soil ?? context.info.zone.materials.floor;
     const give: Give = looseGrounds.includes(face) ? 'sand' : !soil || crustedGrounds.includes(soil) ? 'slabs' : 'sods';
     const margin = 0.15;

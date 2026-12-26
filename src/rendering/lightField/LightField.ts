@@ -1,6 +1,5 @@
 import {
     Box3,
-    ClampToEdgeWrapping,
     type Color,
     Data3DTexture,
     DataTexture,
@@ -18,22 +17,24 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp, smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
-import type { ChunkCoordinates } from '../../types/world';
+import type { ChunkCoordinates, Collider } from '../../types/world';
 import type { LoadedChunk } from '../../world/ChunkStreamer';
 import { AtmosphereGrid, type AtmosphereWorld, channels, vectorLength } from '../atmosphere/atmosphereBlend';
 import {
     type BakeSource,
     type BounceColumn,
     bakeRow,
+    blockIndex,
     blockLength,
     fillNeutral,
     gatherBounce,
     lightFieldConfig,
+    lowestLayer,
     patchesNear,
     toFieldFixture,
 } from './bake';
 import { ComputeBake } from './ComputeBake';
-import { buildOccupancy } from './occupancy';
+import { buildOccupancy, castsLightShadow } from './occupancy';
 import { patchesOf } from './surfaces';
 
 /**
@@ -105,6 +106,18 @@ const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates, or
     return darkness;
 };
 
+/** A chunk's block of cells with its layers moved round to where the texture holds them, the lowest at `first`. */
+const turnedLayers = (block: Uint8Array, first: number): Uint8Array => {
+    const { cellsPerChunk, layers } = lightFieldConfig;
+    const out = new Uint8Array(block.length);
+    for (let z = 0; z < cellsPerChunk; z++)
+        for (let layer = 0; layer < layers; layer++) {
+            const from = blockIndex(0, layer, z);
+            out.set(block.subarray(from, from + cellsPerChunk * 4), blockIndex(0, (layer + first) % layers, z));
+        }
+    return out;
+};
+
 const concatenate = (arrays: Float32Array[]): Float32Array => {
     const out = new Float32Array(arrays.reduce((sum, array) => sum + array.length, 0));
     let offset = 0;
@@ -164,7 +177,7 @@ export class LightField {
             minFilter: LinearFilter,
             magFilter: LinearFilter,
             wrapS: RepeatWrapping,
-            wrapT: ClampToEdgeWrapping,
+            wrapT: RepeatWrapping,
             wrapR: RepeatWrapping,
             generateMipmaps: false,
         });
@@ -252,7 +265,7 @@ export class LightField {
         const before = this.eased.get(job.chunk);
         if (!job.bounce && this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) {
             this.eased.set(job.chunk, before === undefined ? 1 : 0);
-            if (before === undefined) this.compute.ease(corner, 1);
+            if (before === undefined) this.compute.ease(corner, lowestLayer(source.floor), 1);
             return true;
         }
 
@@ -265,7 +278,7 @@ export class LightField {
         job.row++;
         if (job.row < lightFieldConfig.cellsPerChunk) return false;
 
-        this.upload(job.chunk.coordinates, job.data);
+        this.upload(job.chunk.coordinates, turnedLayers(job.data, lowestLayer(source.floor)));
         this.eased.delete(job.chunk);
         return true;
     }
@@ -280,7 +293,11 @@ export class LightField {
 
             const eased = Math.min(1, before + step);
             this.eased.set(chunk, eased);
-            this.compute?.ease(slotCorner(slotOf(chunk.coordinates)), smoothstep(0, 1, eased));
+            this.compute?.ease(
+                slotCorner(slotOf(chunk.coordinates)),
+                lowestLayer(chunk.elevation),
+                smoothstep(0, 1, eased),
+            );
         }
     }
 
@@ -340,6 +357,15 @@ export class LightField {
         return { chunk, neighbors, row: 0 };
     }
 
+    /**
+     * What stops light in a chunk, the same for every chunk beside it. The field knows no heights, so a rock's shadow
+     * stands as tall as the water over it, which would show in the open sea: there only walls stop any.
+     */
+    private lightStoppersOf({ colliders, elevation, coordinates, bySea }: LoadedChunk): Collider[] {
+        const isSea = bySea && this.world.isOutdoor(coordinates);
+        return colliders.filter((collider) => (isSea ? collider.wall === true : castsLightShadow(collider, elevation)));
+    }
+
     private surfacesOf(chunk: LoadedChunk): Float32Array {
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
@@ -361,11 +387,10 @@ export class LightField {
                 chunk.elevation,
             ),
             occupancy: buildOccupancy(
-                present.flatMap((neighbor) => neighbor.colliders),
+                present.flatMap((neighbor) => this.lightStoppersOf(neighbor)),
                 [origin[0] - size, origin[1] - size],
                 [size * 3, size * 3],
                 0.5,
-                chunk.elevation,
             ),
             outdoor,
             darkness: darknessAround(this.world.plan, chunk.coordinates, origin),
@@ -377,13 +402,11 @@ export class LightField {
     /** Rasterises the walls standing in a chunk, its neighbours' too where they reach into it, into the occlusion map. */
     private uploadOcclusion(chunk: LoadedChunk, neighbors: Neighborhood): void {
         const size = worldConfig.chunkSize;
-        const colliders = neighbors.flatMap((neighbor) => neighbor?.colliders ?? []);
         const occupancy = buildOccupancy(
-            colliders,
+            neighbors.flatMap((neighbor) => (neighbor ? this.lightStoppersOf(neighbor) : [])),
             [chunk.coordinates.x * size, chunk.coordinates.z * size],
             [size, size],
             1 / occlusionConfig.cellsPerMetre,
-            chunk.elevation,
             occlusionConfig.radius,
         );
         const data = occupancy.blocked;

@@ -2,7 +2,7 @@ import type { ChunkContext } from '../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../construction/edgeFrame';
 import { type LaidCrossing, layCrossings } from '../construction/elements/crossings';
 import { addCreepingRoots, addMouldRings } from '../construction/elements/overgrowth';
-import { addPuddle } from '../construction/elements/puddles';
+import { addDrift, addPuddle } from '../construction/elements/puddles';
 import { placementOn, takeSpot, type WallFaces, type WallSpot, wallFacesOf } from '../construction/elements/wallFace';
 import { markWall, type Papering, putUpPapers } from '../construction/elements/wallWorks';
 import { addGrassTuft, addMossCushion } from '../construction/props/groundCover';
@@ -182,7 +182,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     // Cinders blown in over the sill, tyres, drums and black rain.
     gasworks: [
-        { ...drifted('slagGroundFringe', 'charredWood', 'metalRust'), odds: 3 },
+        { ...drifted('slagGround', 'charredWood', 'metalRust'), odds: 3 },
         dusty('hellAsh'),
         { by: 'puddles', odds: 1.4 },
         { by: 'cracks' },
@@ -273,26 +273,26 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         left('oilDrum', 'rubble'),
     ],
     field: [
-        drifted('grassFringe'),
+        drifted('grass'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1.4 },
         dusty('peat'),
         { by: 'roots', odds: 0.6 },
         left('stones'),
     ],
-    downs: [drifted('downsTurfFringe'), { by: 'tufts', tuft: 'grassTuft', odds: 1.6 }, { by: 'roots', odds: 0.3 }],
+    downs: [drifted('downsTurf'), { by: 'tufts', tuft: 'grassTuft', odds: 1.6 }, { by: 'roots', odds: 0.3 }],
     cornfield: [dusty('peat'), { by: 'tufts', tuft: 'dryTuft', odds: 1.6 }],
     // Nothing gets into a court: each is one thing between four walls.
     courtyard: [{ by: 'moss' }],
     backyards: [
-        drifted('grassFringe'),
+        drifted('grass'),
         { by: 'tufts', tuft: 'grassTuft', odds: 1 },
         { by: 'puddles', odds: 0.6 },
         { by: 'moss' },
         left('lotChair', 'wheelbarrow'),
     ],
-    desert: [{ ...drifted('sandFringe'), odds: 4 }, dusty('sand'), { by: 'tufts', tuft: 'dryTuft' }, left('stones')],
+    desert: [{ ...drifted('sand'), odds: 4 }, dusty('sand'), { by: 'tufts', tuft: 'dryTuft' }, left('stones')],
     forest: [
-        drifted('forestFloorFringe', 'autumnLeaf', 'birchLeaf', 'leafOlive'),
+        drifted('forestFloor', 'autumnLeaf', 'birchLeaf', 'leafOlive'),
         { by: 'roots', odds: 1.6 },
         { by: 'moss' },
         { by: 'tufts', tuft: 'grassTuft', odds: 0.6 },
@@ -300,14 +300,14 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     // Sand on the wind, and wet.
     sea: [
-        { ...drifted('beachSandFringe'), odds: 4 },
+        { ...drifted('beachSand'), odds: 4 },
         { by: 'tracks', print: 'beachSand', odds: 2 },
         { by: 'puddles', odds: 3 },
         left('stones', 'log'),
     ],
     // Snow blown in over the sill and trodden further, frost still lying on it.
     winter: [
-        { ...drifted('winterSnowFringe'), odds: 4.5 },
+        { ...drifted('winterSnow'), odds: 4.5 },
         { by: 'tracks', print: 'winterSnow', odds: 2.5 },
         { by: 'puddles', odds: 1.2 },
         { by: 'bits', bits: ['winterSnow', 'fallIce'], odds: 0.8 },
@@ -316,13 +316,13 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     // Mud trodden in, and what drips off whoever trod it.
     swamp: [
-        { ...drifted('swampMudFringe'), odds: 4 },
+        { ...drifted('swampMud'), odds: 4 },
         { by: 'tracks', print: 'swampMud', odds: 3 },
         { by: 'puddles', odds: 2 },
         { by: 'roots' },
     ],
     canyon: [
-        { ...drifted('canyonSandFringe'), odds: 3 },
+        { ...drifted('canyonSand'), odds: 3 },
         dusty('canyonSand'),
         { by: 'tufts', tuft: 'dryTuft' },
         left('stones', 'rockPile'),
@@ -335,7 +335,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         left('rockPile', 'stones', 'toadstools'),
     ],
     fair: [
-        drifted('fairGroundFringe', 'fairRed', 'fairYellow', 'fairCream'),
+        drifted('fairGround', 'fairRed', 'fairYellow', 'fairCream'),
         { by: 'papers', papers: townPapers },
         { by: 'tufts', tuft: 'grassTuft', odds: 0.7 },
         dusty('peat'),
@@ -343,7 +343,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dropped('plush', 'puppet', 'apple'),
     ],
     ghostPark: [
-        drifted('parkGroundFringe', 'birchLeaf', 'autumnLeaf', 'birchShade'),
+        drifted('parkGround', 'birchLeaf', 'autumnLeaf', 'birchShade'),
         { by: 'roots' },
         { by: 'moss' },
         { by: 'tufts', tuft: 'grassTuft' },
@@ -352,7 +352,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     nightFair: [
         { by: 'bits', bits: ['fairRed', 'fairYellow', 'fairTeal', 'fairCream'], odds: 2 },
-        drifted('fairGroundFringe'),
+        drifted('fairGround'),
         { by: 'papers', papers: townPapers },
         { by: 'puddles', odds: 0.6 },
         left('popcornCart', 'beachBall', 'crates', 'arcadeStool'),
@@ -366,13 +366,13 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dropped('plush', 'mask', 'takeawayCup'),
     ],
     japaneseGarden: [
-        drifted('forestFloorFringe', 'leafAutumn'),
+        drifted('forestFloor', 'leafAutumn'),
         { by: 'moss', odds: 1.8 },
         { by: 'bits', bits: ['petalPale', 'blossomPink'], odds: 0.8 },
         left('fern', 'stones'),
     ],
     winterGarden: [
-        drifted('forestFloorFringe', 'leafOlive'),
+        drifted('forestFloor', 'leafOlive'),
         { by: 'puddles', odds: 1.2 },
         { by: 'roots' },
         { by: 'moss', odds: 1.6 },
@@ -394,7 +394,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
     ],
     meadow: [
         { by: 'tufts', tuft: 'flowerTuft', odds: 2 },
-        drifted('heavenLawnFringe', 'petalPale', 'blossomPink', 'petalBlue'),
+        drifted('heavenLawn', 'petalPale', 'blossomPink', 'petalBlue'),
         { by: 'bits', bits: ['petalPale', 'blossomPink'], odds: 1.4 },
         left('sunflower', 'stones'),
     ],
@@ -408,7 +408,7 @@ const leaks: Record<ZoneId, readonly Leak[]> = {
         dado,
     ],
     cemetery: [
-        drifted('grassFringe', 'autumnLeaf', 'yewHedge'),
+        drifted('grass', 'autumnLeaf', 'yewHedge'),
         { by: 'moss' },
         { by: 'roots' },
         dusty('peat'),
@@ -558,6 +558,9 @@ const strew = (site: Site, bits: readonly MaterialKey[], count: number): boolean
     return lying > 0;
 };
 
+/** How much wider than its heap a patch of ground runs out before the last of it is gone. */
+const driftSpread = 1.7;
+
 /** Ground blown or trodden in: heaped at the sill in ragged patches that thin out across the floor. */
 const driftIn = (site: Site, { lies, bits }: Drift): boolean => {
     const { context, way, random } = site;
@@ -570,11 +573,7 @@ const driftIn = (site: Site, { lies, bits }: Drift): boolean => {
         const at = inside(site, 0.1 + further * way.reach);
         if (!context.isClear(rectAround(at, radius * 1.7))) continue;
 
-        // Each lies a hair over the last, so that where two meet neither flickers.
-        addPuddle(context, at, [radius, radius * random.range(0.5, 1)], {
-            material: lies,
-            height: 0.012 + patch * 0.0004,
-        });
+        addDrift(context, at, [radius * driftSpread, radius * random.range(0.5, 1) * driftSpread], lies, 0.012);
         lying++;
     }
     if (bits) strew(site, bits, random.integer(20, 50));

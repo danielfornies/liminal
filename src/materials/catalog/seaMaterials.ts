@@ -4,7 +4,7 @@ import { photoGroundTexture, rippledSandTexture } from '../textures/groundTextur
 import type { PhotoName } from '../textures/photoCatalog';
 import { cragRockTexture } from '../textures/rockTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
-import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** A shore's ground, painted again for the ragged fringe it lays over the ground beside it. */
 const shoreGround = (seed: number, color: `#${string}`, ground: PhotoName, meters: Vec2, contrast = 0.8) => {
@@ -72,17 +72,12 @@ const frond = { kind: 'standard', roughness: 0.7, sway: 0.9, thin: true, castSha
 /** The coast: its beaches, what the sea has eaten at, and what lies under it. */
 export const seaMaterials = {
     beachSand,
-    beachSandFringe: fringe(beachSand, beach.surface, 12211),
     blackSand,
-    blackSandFringe: fringe(blackSand, black.surface, 12212),
     seaShingle,
-    seaShingleFringe: fringe(seaShingle, shingle.surface, 12213),
     /** Sand under the sea, combed into ripples. */
     seaRipples,
-    seaRipplesFringe: fringe(seaRipples, ripplesSurface, 12216),
     /** The mud that settles over everything down there. */
     seaSilt,
-    seaSiltFringe: fringe(seaSilt, silt.surface, 12217),
     /** The road of a street the sea came up, its stones furred over. */
     drownedAsphalt: {
         kind: 'standard',
@@ -203,7 +198,6 @@ export const seaMaterials = {
     /** Bone, long scoured. */
     seaBone: plain('#b8b4a2', 0.85),
     abyssSilt,
-    abyssSiltFringe: fringe(abyssSilt, ooze.surface, 12222),
     /** The rock the mud slides off down there, black and sharp. */
     abyssRock: {
         kind: 'standard',
