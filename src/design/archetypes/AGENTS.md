@@ -897,6 +897,11 @@ as a ghost train or a big top, is set in the middle first. The trails end at it,
   - in the car parks, the open deck (`courtYards.ts`): painted bays with nothing in them, the building's decks going up
     all round with their lamps on, and the round ramp in one corner, overhead from its first turn;
   - behind the clubs and arcades, every string of bulbs still lit, run down from the walls to one hoop over one white chair.
+  - in the furniture store, a lawn mown in stripes, one room set standing on it with its sign and lamp hung from the sky,
+    and the store's arrows going round it (`courtGrounds.ts`);
+  - in the sewers, a storm channel 3 m deep with walkable sides, a skin of water on its bed with the sky in it, and a flood
+    line on its walls, over the doors and over anyone's head. The walk and aprons round the top stay level, so every door is
+    met on the flat (`courtGrounds.ts`).
   Each court has fronts of its own height (`context.standFronts`), from a blank 7.6 m to 15.5 m of church.
 
 - **The sea** (`seaBed.ts`, `seaDeep.ts`, `seaRooms.ts`): each room lies as far out from the waterline as its `offshore` says, in metres and

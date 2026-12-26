@@ -24,11 +24,13 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     downs: { office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
     forest: { winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16 } },
-    // The yards inside buildings draw their own fronts (`construction/elements/yardFronts.ts`).
+    // The yards inside buildings draw their own fronts (`yardFronts.ts` and `groundFronts.ts` in `construction/elements/`).
     courtyard: {
         parking: { height: 16.1, facing: 'garageConcrete' },
         club: { height: 12, facing: 'brickDark' },
         arcade: { height: 12, facing: 'brickDark' },
+        furnitureStore: { facing: 'showroomWall' },
+        sewer: { facing: 'boardConcrete' },
     },
 };
 

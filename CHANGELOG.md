@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, out for some air
+
+This applies to dreams you have not started yet.
+
+- The car park now continues upwards for four floors. Every light is on and nobody has parked.
+- The club has a back yard for people who needed air. One chair has been provided.
+- The furniture store has a garden department. The lamp is on, the price tickets are out, and whatever the sign is hanging from has not been found.
+- The sewers come up for air into a storm channel. The water is ankle-deep. The line it left on the wall last time is over the door.
+
 ## 26 December 2026, at home
 
 This applies to dreams you have not started yet.

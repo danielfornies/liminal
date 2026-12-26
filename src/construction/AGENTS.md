@@ -352,6 +352,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   have no windowed wall (`yardFronts.ts`): a multi-storey car park, its decks standing 0.95 m out from the wall overhead
   and as high as `deck.levels` whatever the wall behind does, and the blind brick back of a club. The car park's helix
   is `carHelix.ts`, with nothing on it to walk on.
+  The garden department and the storm channel have walls of their own as well (`groundFronts.ts`).
 
 - `lodge`, `cabin`, `temple`, `store` and `office`: buildings that stand in a wild place (`design/fronts.ts`), as high as that table says. No
   crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same

@@ -1,5 +1,6 @@
 import type { ArchetypeId } from '../../design/archetypes';
-import type { Bay, FacadeBuilder, FacadeSite } from './facadeSite';
+import type { FacadeBuilder } from './facadeSite';
+import { drawChannelBay, drawDepartmentBay } from './groundFronts';
 import { drawWindowedBay, type WindowedFront } from './windowedFront';
 import { drawBackBay, drawDeckBay } from './yardFronts';
 
@@ -99,9 +100,11 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
 };
 
 /** The courts whose fronts are no windowed wall. */
-const builtFronts: Partial<Record<ArchetypeId, (site: FacadeSite, bay: Bay) => number>> = {
+const builtFronts: Partial<Record<ArchetypeId, FacadeBuilder['drawBay']>> = {
     openDeck: drawDeckBay,
     clubYard: drawBackBay,
+    gardenDepartment: drawDepartmentBay,
+    stormChannel: drawChannelBay,
 };
 
 export const courtFacade: FacadeBuilder = {
