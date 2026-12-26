@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the corner of your eye
+
+This applies to every dream, including the one you are in.
+
+- Floors and walls just outside your view were being drawn anyway, in case you looked. They now wait until you do, and rooms run a little faster.
+
 ## 26 December 2026, hedges
 
 This applies to every dream, including the one you are in.
