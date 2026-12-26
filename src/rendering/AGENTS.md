@@ -252,7 +252,9 @@ What is out of focus blurs as through a lens (`LensBlur.ts`). Each point spreads
 further it is out of focus, so a lamp far behind what you look at becomes a bright disc rather than a haze
 (`lensConfig`):
 
-- the far distance is always a little soft, but for the sky, so the stars keep their points;
+- the far distance is always a little soft, but for the sky, so the stars keep their points, and the open sea. Water
+  writes no depth, so the lens would go by the bed under it: the sea would be smeared as far as its bed is built, and
+  sharp from a line on (`sea/openWater.ts`);
 - eyes resting on something near see what lies well past it blurred, the sky as well;
 - things close to the eye blur while it rests on something further off, and spread over the sharp things behind
   them.

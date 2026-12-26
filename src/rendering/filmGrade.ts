@@ -26,6 +26,7 @@ import {
 import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { blurredShare, lensConfig, spreadOf, viewDistanceOf } from './LensBlur';
+import type { openWaterIn } from './sea/openWater';
 
 /**
  * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
@@ -177,6 +178,7 @@ export const filmGrade = (
     blurred: TextureNode,
     focus: Node<'float'>,
     camera: PerspectiveCamera,
+    waterIn: ReturnType<typeof openWaterIn>,
     settings: GradeUniforms,
 ): Node<'vec4'> =>
     Fn(() => {
@@ -194,7 +196,7 @@ export const filmGrade = (
         // What is out of focus gives way to the lens's own picture of it, wholly but for the thinnest rim, so no
         // sharp ghost shows through. Near things out of focus spread over sharp ones as well.
         const lens = blurred.sample(at).level(float(0)).toVar();
-        const spread = spreadOf(depth.sample(at).level(float(0)).r, focus, camera);
+        const spread = spreadOf(depth.sample(at).level(float(0)).r, focus, camera, (metres) => waterIn(at, metres));
         const share = blurredShare(abs(spread).mul(lensConfig.widest).mul(screenSize.y));
         const unfocused = mix(share, 1, lens.a).toVar();
         const colour = lens.rgb.toVar();
