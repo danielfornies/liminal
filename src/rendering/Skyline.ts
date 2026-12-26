@@ -1,5 +1,4 @@
 import { BufferGeometry, Matrix4, Mesh, type Scene } from 'three';
-import { InstancedMesh } from 'three/webgpu';
 import { drawPlume } from '../construction/elements/plumes';
 import { type BatchedGeometry, type BatchSlot, MeshBatcher } from '../construction/MeshBatcher';
 import { type Roofscape, roofscapeOf } from '../design/roofChimneys';
@@ -13,6 +12,7 @@ import { lightColor, lightLevel } from '../shared/lightBehavior';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey, chunkOfKey } from '../world/chunkKeys';
+import { PlantInstances } from './PlantInstances';
 import {
     belowClouds,
     chimneyTaper,
@@ -21,7 +21,6 @@ import {
     drawStorey,
     fireBursts,
     instancedGeometry,
-    layInstances,
     mergedGeometry,
     placeRank,
     throughOpenAir,
@@ -86,9 +85,9 @@ export class Skyline {
     /** The roofs in reach, by chunk key: undefined where nothing stands. */
     private readonly roofs = new Map<string, Roof | undefined>();
     private readonly plumes: { mesh: Mesh; slot: BatchSlot; animated?: AnimatedGlow }[];
-    private readonly storeys: InstancedMesh;
-    private readonly chimneys: InstancedMesh;
-    private readonly ranks: InstancedMesh;
+    private readonly storeys: PlantInstances;
+    private readonly chimneys: PlantInstances;
+    private readonly ranks: PlantInstances;
     /** Whether the roofs in reach wait for the textures the plant takes its colours from. */
     private isWaiting = false;
     private center?: ChunkCoordinates;
@@ -109,10 +108,9 @@ export class Skyline {
             remains: belowClouds(shared, skylineConfig.clouds),
         };
         const material = createStandInMaterial(shared, look);
-        const standing = (name: string, most: number): InstancedMesh => {
-            const mesh = new InstancedMesh(new BufferGeometry(), material, most);
+        const standing = (name: string, most: number): PlantInstances => {
+            const mesh = new PlantInstances(material, most);
             mesh.name = name;
-            mesh.count = 0;
             // They fade into the sky, so they are drawn after it, and before the smoke that drifts past them.
             mesh.renderOrder = -1;
             return mesh;
@@ -255,7 +253,7 @@ export class Skyline {
         const chunk = worldConfig.chunkSize;
         const matrix = new Matrix4();
         const quarter = new Matrix4();
-        const hasStoreys = layInstances(this.storeys, (put) => {
+        const hasStoreys = this.storeys.lay((put) => {
             for (const { coordinates, planned, height, scape, presence } of standing)
                 for (const { at, size, from, to, turns } of scape.storeys) {
                     // A roof built higher than the plan had it takes the place of the storeys it reaches.
@@ -269,7 +267,7 @@ export class Skyline {
                 }
         });
         this.unveiler.show(this.storeys, hasStoreys, instant);
-        const hasChimneys = layInstances(this.chimneys, (put) => {
+        const hasChimneys = this.chimneys.lay((put) => {
             for (const { coordinates, planned, height, scape, presence } of standing)
                 for (const { at, radius, foot, top } of scape.chimneys) {
                     const low = Math.max(planned + foot, height) - sunk;
@@ -280,7 +278,7 @@ export class Skyline {
                 }
         });
         this.unveiler.show(this.chimneys, hasChimneys, instant);
-        const hasRanks = layInstances(this.ranks, (put) => {
+        const hasRanks = this.ranks.lay((put) => {
             for (const { coordinates, planned, height, scape, presence } of standing)
                 for (const rank of scape.ranks) {
                     // A roof built higher than the plan had it leaves less of them to see.

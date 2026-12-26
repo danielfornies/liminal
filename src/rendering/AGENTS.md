@@ -29,7 +29,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `sea/` | The sea out to the horizon: its swell and breakers, the chart of its shore, what swims far off in it and what sifts down through it |
 | `DayClock.ts` | Moves the sun and the moon through the dream's hours and hands the light of each to every shader (`design/AGENTS.md` § The hours) |
 | `weather/` | Wind, the weather laid over the air, storm clouds, lightning and its bolts, particles, the cover map, rain splashes, pool mist, swinging lamps |
-| `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
+| `Skyline.ts`, `ChimneyCathedrals.ts`, `skylinePlant.ts`, `PlantInstances.ts` | The organs of chimneys on the roofs of the works, the cathedrals of them past those, and what both are drawn with |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
@@ -721,6 +721,10 @@ How they are seen:
   just short of it (`drawnFarOff`). Two faces of theirs less than two metres apart may flicker.
 - **What burns in them glows by its albedo** (`glows`), as they are lit by the sky alone.
 - **Shaders compile off the frame** before anything shows (`Unveiler`), and the cathedrals are laid a step to a frame.
+- **Only what is in view is drawn** (`PlantInstances.ts`). They stand all round the eye, some 1.8 million triangles, so each
+  piece is tested against the four sides of the view before every draw. Never test how far off it is, since the cathedrals lie past the
+  far plane, and keep the pieces in order, since the clouds make some of them half seen through.
+- **Corners alike are told once** (`welded`), as in the rooms. Without either, their corners alone cost the works 1.6 ms.
 - **Only the main camera draws them.** Nothing of them collides, lights a room or throws a shadow.
 
 ## Measuring

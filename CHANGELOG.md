@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, hedges
+
+This applies to every dream, including the one you are in.
+
+- The hedges and banks along the horizon were level. They have been allowed to grow.
+
+## 26 December 2026, behind you
+
+This applies to every dream, including the one you are in.
+
+- The chimneys of the works are now drawn only where you are looking, and the works run a little faster for it. The ones behind you are there again whenever you turn round. We have checked.
+
 ## 26 December 2026, the far end
 
 This applies to every dream, including the one you are in.
