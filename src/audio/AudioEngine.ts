@@ -1,6 +1,8 @@
+import type { WaveManner } from '../design/greatWave';
 import type { BeastCry } from '../design/huntingBeasts';
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
+import { lerp, smoothstep } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { Beast } from '../types/chunk';
 import type { Door, DoorDeed } from '../types/doors';
@@ -41,7 +43,7 @@ import {
 } from './soundEvents';
 import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder, thunderBelow } from './thunder';
-import { drip, FarWave, lap, runoff, splash, WadingSound, type WadingState } from './water';
+import { drip, FarWave, farWaveSound, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
@@ -462,9 +464,14 @@ export class AudioEngine {
         this.deep?.update(state.underwater ? state.depth : 0);
     }
 
-    /** The great wave off the shore, by how near it seems to be to coming: 0 where there is none, to 1. */
-    farWave(dread: number): void {
-        this.wave?.update(dread);
+    /** The great wave off the shore, by how near it seems to be to coming, 0 where there is none, to 1, and what it sounds like. */
+    farWave(dread: number, sound: WaveManner['sound']): void {
+        const { context, wave } = this;
+        if (!context || !wave?.update(dread, sound)) return;
+
+        const { seconds } = farWaveSound;
+        const surf = lerp(1, sound.surf, smoothstep(0, 0.6, dread));
+        this.bedScales.get('surf')?.gain.setTargetAtTime(surf, context.currentTime, seconds / 3);
     }
 
     /** The lock the player is in, as it goes about its work; none anywhere else. */

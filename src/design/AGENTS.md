@@ -23,7 +23,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
-| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, and what the shore feels of it |
+| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -413,10 +413,16 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
     has all of it there.
   - **It never draws back**, not even at a bay passed long ago. The save keeps how near it has come (`wave`).
+  - **What it is like is the mood's**, never how near it is or whether it is there (`waveManners`, `waveMannerOf`): glassy
+    and full of light in a serene bay, grey and half lost in haze in a lonely one, climbing without a sound in an eerie one,
+    and black with a torn crest and a roar in a menacing one.
+- **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
+  beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
+  last bays lean darker, and two bays running never have the same kind of wave.
   - **It is never seen to jump.** Fog hides it, and it may be nearer as the fog lifts.
   - The tide draws out before it, the further the nearer it is, and bares the bed to walk on (`rendering/sea/Tide.ts`).
-  - Once it is near, the shore tells (`omen`): the birds stop, the wind gets up and the light falls. It is heard some eight
-    rooms inland.
+  - Once it is near, the shore tells (`omen`): the light falls, and with most of its moods the birds stop and the wind gets
+    up, or drops. It is heard some eight rooms inland.
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
@@ -1025,7 +1031,7 @@ side by side belongs together, and another part of the place begins round a corn
 
 Every place has a mood (`moods.ts`, words in `types/moods.ts`): `serene`, `dreamy`, `curious`, `hopeful`,
 `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`. A whole wing shares one, so a stretch
-of offices is lonely and the next eerie. The mood and the place shape each other:
+of offices is lonely and the next eerie, and so does a whole bay of the sea (§ The sea). The mood and the place shape each other:
 
 - **Place to mood.** Each zone has its odds of each mood (`moodConfig.zones`): the sewers lean creepy, the
   fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead

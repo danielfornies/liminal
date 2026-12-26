@@ -35,7 +35,7 @@ import {
     wayAnswers,
 } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
-import { isMood, type MoodTint } from '../types/moods';
+import { isMood, type Mood, type MoodTint } from '../types/moods';
 import { type StatueMemory, statueAnswers } from '../types/statue';
 import {
     type ChunkCoordinates,
@@ -92,6 +92,8 @@ export type WorldSave = {
     rises?: Rise[];
     /** The level of the sea in each bay of the coast, by its place along the walk, once any of it was built. */
     seas?: Record<string, number>;
+    /** The mood of each bay of the coast, by its place along the walk, once anyone has been near it (`bayMood`). */
+    bayMoods?: Record<string, Mood>;
     /** How near the great wave has come, from 0 to 1 (`design/greatWave.ts`): it never draws back. */
     wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
@@ -525,6 +527,7 @@ const readSave = (value: unknown): WorldSave => {
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
+        ...(isRecord(value.bayMoods) ? { bayMoods: validEntries(value.bayMoods, isMood) } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),
         stretches: parseStretches(value.stretches),

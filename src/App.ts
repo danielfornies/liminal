@@ -1206,10 +1206,11 @@ export class App {
                 seaAt: (point, level) => this.layout.seaAt(point, level),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
-                waveSpanAt: ([x, z]) =>
-                    this.options.wave === undefined
-                        ? this.layout.waveSpanBy(chunkAt(x, z, worldConfig.chunkSize))
-                        : [this.options.wave, this.options.wave],
+                waveAt: ([x, z]) => {
+                    const wave = this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize));
+                    const { wave: held } = this.options;
+                    return held === undefined ? wave : { ...wave, span: [held, held] };
+                },
                 waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },
             airLayer,
@@ -1232,8 +1233,8 @@ export class App {
             this.camera.layers.enable(weatherLayer);
             this.camera.layers.enable(standInLayer);
         }
-        this.audio.farWave(this.ocean.dread);
-        const { near } = this.ocean.tsunami;
+        const { near, manner } = this.ocean.tsunami;
+        this.audio.farWave(this.ocean.dread, manner.sound);
         if (near > 0 && this.options.wave === undefined) this.layout.save.wave = near;
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
@@ -1625,10 +1626,17 @@ export class App {
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 
-    /** The weather as the great wave leaves it on the shores it stands over: a wind off it, less light and no birds. */
+    /** The weather as the great wave leaves it on the shores it stands over: its wind, its light and what the birds sing. */
     private skyByTheWave(sky: WeatherNow): WeatherNow {
-        const { omen } = this.ocean;
-        return omen > 0 ? { ...sky, traits: underWave(sky.traits, omen), birdsong: sky.birdsong * (1 - omen) } : sky;
+        const { omen, tsunami } = this.ocean;
+        if (omen <= 0) return sky;
+
+        const { shore } = tsunami.manner;
+        return {
+            ...sky,
+            traits: underWave(sky.traits, omen, shore),
+            birdsong: sky.birdsong * lerp(1, shore.birds, omen),
+        };
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */
