@@ -136,6 +136,8 @@ type JourneyShape = {
     unveils?: 'views' | 'shores';
     /** Whether the sea lies at one level in every bay, and the land comes down to it from wherever it stands (`landForm.ts`). */
     oneSea?: true;
+    /** Whether a spur of rock across a beach reaches out past the lowest tide of its bay (`coast.ts`). */
+    tideSpurs?: true;
     start: StartShape;
     blindWays: BlindWays;
 };
@@ -800,6 +802,39 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the thirty-first, the spurs of rock across its beaches standing in deep water even at the lowest tide. */
+    32: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        skySwells: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        openWorks: true,
+        wideYards: true,
+        keepsLevels: true,
+        mixedDistricts: true,
+        courts: true,
+        outposts: true,
+        loneHalls: true,
+        homes: true,
+        rainWithoutTenements: true,
+        yards: true,
+        farmhouses: true,
+        coast: 'deep',
+        inlets: true,
+        unveils: 'shores',
+        oneSea: true,
+        tideSpurs: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -865,6 +900,12 @@ export const laysOpenWorks = (edition: JourneyEdition): boolean => {
 export const laysWideYards = (edition: JourneyEdition): boolean => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.wideYards === true;
+};
+
+/** Whether the spurs of rock across the beaches of worlds planned by `edition` reach out past the lowest tide. */
+export const laysTideSpurs = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.tideSpurs === true;
 };
 
 /** Whether whatever is open to the sky in worlds planned by `edition` lies on the ground, and the deep places under it. */
@@ -937,7 +978,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 const unveiledLies = { views: 'Unveiled', shores: 'Enclosed' } as const;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 31;
+export const latestJourney: JourneyEdition = 32;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
