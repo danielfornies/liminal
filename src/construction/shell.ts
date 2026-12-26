@@ -1,13 +1,14 @@
 import { landHeight } from '../design/elevation';
-import { standsOnLand } from '../design/skyLines';
+import { craterBank, landFall, standsOnLand } from '../design/skyLines';
+import { slideCleft } from '../design/skySlides';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { clamp, smoothstep } from '../shared/math';
+import { clamp } from '../shared/math';
 import { recordOf } from '../shared/objects';
 import { rectContains, rectsOverlap, subtractRects } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
-import { sides } from '../types/world';
+import { type Side, sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
 import { buildFacade } from './elements/facades';
@@ -371,29 +372,38 @@ const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, heightOf: Height
  * `point`: none under a room that stands on the land itself, nor at a side shared with one, all of the zone's
  * `depth` a chunk in from it. The rooms of the home hang in the air beside it, so no land climbs to them.
  */
-const fallAt = (info: ChunkInfo, depth: number, [x, z]: Vec2): number => {
+const fallAt = (info: ChunkInfo, depth: number, point: Vec2): number => {
     if (standsOnLand(info.record)) return 0;
 
-    const size = worldConfig.chunkSize;
-    const toSide = { n: z, s: size - z, w: x, e: size - x } as const;
-    const nearest = Math.min(
-        size,
-        ...sides
-            .filter((side) => {
-                const { neighbor } = info.edges[side];
-                return standsOnLand(neighbor) && neighbor.zone !== 'bedroom';
-            })
-            .map((side) => toSide[side]),
+    return landFall(
+        depth,
+        point,
+        sides.filter((side) => {
+            const { neighbor } = info.edges[side];
+            return standsOnLand(neighbor) && neighbor.zone !== 'bedroom';
+        }),
     );
-    return depth * smoothstep(0, size, nearest);
 };
 
-/** The height over its floor of the land under a chunk in the air, at a point of it, never nearer than `clearance`. */
+/** The sides a crater banks up to the ground by: all but those a way leaves it by at its floor. */
+const bankedSides = ({ edges }: ChunkInfo): Side[] =>
+    sides.filter((side) => edges[side].shape.kind === 'wall' || Math.abs(edges[side].level) > 0.05);
+
+/**
+ * The height over its floor of the land under a chunk in the air, at a point of it, never nearer than `clearance` but
+ * round a crater, whose edges bank up to the ground. A slide out of the sky has the land cut away under it.
+ */
 export const landBelowAt = (info: ChunkInfo, depth: number, [x, z]: Vec2, clearance: number): number => {
     const size = worldConfig.chunkSize;
     const { x: ox, z: oz } = info.coordinates;
-    const land = landHeight(info.worldSeed, [ox * size + x, oz * size + z]) - fallAt(info, depth, [x, z]);
-    return Math.min(land - info.elevation, -clearance);
+    const point: Vec2 = [ox * size + x, oz * size + z];
+    const natural = landHeight(info.worldSeed, point) - fallAt(info, depth, [x, z]) - info.elevation;
+    const land = info.crater
+        ? -clearance + Math.max(0, natural + clearance) * craterBank([x, z], bankedSides(info))
+        : Math.min(natural, -clearance);
+    const cleft = slideCleft(info.skySlides ?? [], point) - info.elevation;
+    // No cleft goes deeper than the floor of the room at the foot of the slide.
+    return Math.min(land, standsOnLand(info.record) ? Math.max(cleft, -clearance) : cleft);
 };
 
 /** How far down the banks at the edges of the land a room stands on go. */
@@ -418,6 +428,9 @@ const buildLandBanks = (
             mesh.quad(land, [a, b, down(b), down(a)], normal);
 };
 
+/** How fine the land is drawn where a crater or the cleft of a slide is cut into it. */
+const cutLandMeters = 1;
+
 /**
  * The land far below a chunk in the air (`ZoneDefinition.aloft`), in squares `cellMeters` across, rolling on
  * from chunk to chunk and falling away from the places on the ground beside it, never nearer under the
@@ -427,16 +440,13 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
     const { aloft } = info.zone;
     if (!aloft) return;
     const size = worldConfig.chunkSize;
+    const isCut = info.crater !== undefined || !!info.skySlides?.length;
+    const step = isCut ? Math.min(cellMeters, cutLandMeters) : cellMeters;
     const at = (x: number, z: number): Vec3 => [x, landBelowAt(info, aloft.depth, [x, z], clearance), z];
     const up: Vec3 = [0, 1, 0];
-    for (let x = 0; x < size; x += cellMeters)
-        for (let z = 0; z < size; z += cellMeters) {
-            const corners: Quad = [
-                at(x, z),
-                at(x + cellMeters, z),
-                at(x + cellMeters, z + cellMeters),
-                at(x, z + cellMeters),
-            ];
+    for (let x = 0; x < size; x += step)
+        for (let z = 0; z < size; z += step) {
+            const corners: Quad = [at(x, z), at(x + step, z), at(x + step, z + step), at(x, z + step)];
             // Land fallen its whole depth lies past all that is drawn, and `rendering/landBelow.ts` shows it.
             if (
                 corners.every(
@@ -447,7 +457,44 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
 
             mesh.smoothQuad(aloft.land, corners, [up, up, up, up]);
         }
-    if (standsOnLand(info.record)) buildLandBanks(mesh, aloft.land, at, cellMeters);
+    if (standsOnLand(info.record)) buildLandBanks(mesh, aloft.land, at, step);
+};
+
+/** How fine the land over a deep place is drawn, and how far over a room taller than the ground is deep it lies. */
+const landOver = { cellMeters: 4, clearance: 0.5 } as const;
+
+/**
+ * The land over a deep place seen from the ways over the clouds, over its ceiling at `roof`. It takes the place of the
+ * room's roof, and like one it never shows from inside. Over a hall taller than the ground is deep it stands up in a bluff.
+ */
+export const buildLandOver = (mesh: MeshBatcher, info: ChunkInfo, roof: number): void => {
+    const { worldSeed, coordinates, elevation } = info;
+    const { cellMeters, clearance } = landOver;
+    const size = worldConfig.chunkSize;
+    const natural = (x: number, z: number): number =>
+        landHeight(worldSeed, [coordinates.x * size + x, coordinates.z * size + z]) - elevation;
+    const at = (x: number, z: number): Vec3 => [x, Math.max(natural(x, z), roof + clearance), z];
+    const foot = ([x, y, z]: Vec3): Vec3 => [x, Math.min(y, natural(x, z)), z];
+    const up: Vec3 = [0, 1, 0];
+    for (let x = 0; x < size; x += cellMeters)
+        for (let z = 0; z < size; z += cellMeters)
+            mesh.smoothQuad(
+                'aloftLawn',
+                [at(x, z), at(x + cellMeters, z), at(x + cellMeters, z + cellMeters), at(x, z + cellMeters)],
+                [up, up, up, up],
+            );
+    for (let along = 0; along < size; along += cellMeters)
+        for (const [a, b, normal] of [
+            [at(along, 0), at(along + cellMeters, 0), [0, 0, -1]],
+            [at(along, size), at(along + cellMeters, size), [0, 0, 1]],
+            [at(0, along), at(0, along + cellMeters), [-1, 0, 0]],
+            [at(size, along), at(size, along + cellMeters), [1, 0, 0]],
+        ] as [Vec3, Vec3, Vec3][]) {
+            const [footA, footB] = [foot(a), foot(b)];
+            if (a[1] - footA[1] < 0.01 && b[1] - footB[1] < 0.01) continue;
+
+            mesh.quad('aloftLawn', [a, b, footB, footA], normal);
+        }
 };
 
 /** The water of a brook or a swamp, wherever the open ground lies under it, in squares `cellMeters` across. */
@@ -561,7 +608,8 @@ export const buildShell = (context: ChunkContext): void => {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');
         // A roof over the whole room, domes and skylights included, for anyone looking down on it from
         // outdoors. Facing up, it never shows from inside, even up a shaft through the ceiling.
-        mesh.level(context.info.zone.materials.wallUpper, area, ceilingHeight);
+        if (context.info.landOver) buildLandOver(mesh, context.info, ceilingHeight);
+        else mesh.level(context.info.zone.materials.wallUpper, area, ceilingHeight);
     }
     const corners = planCorners(context);
     const head = wallHeadOf(context);

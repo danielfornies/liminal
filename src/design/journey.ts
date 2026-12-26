@@ -72,6 +72,11 @@ type JourneyShape = {
      * along two lanes far apart with open air between them (`lanes`, see `skyLanes.ts`).
      */
     skyLines?: 'rooms' | 'lanes';
+    /**
+     * Whether the ways over the clouds always end on the ground, whatever lies past them: at its foot, or in a crater
+     * under it before a deep place, with one straight slide all the way down to it (`skySlides.ts`).
+     */
+    comesToGround?: true;
     /** Whether the fairs have halls standing in them (`precincts.ts`). */
     fairHalls?: boolean;
     /** Whether factories stand in the burning yards, and yards open up in the works (`precincts.ts`). */
@@ -348,6 +353,24 @@ export const journeyEditions = {
         start: aheadOfTheBedroom,
         blindWays: shortBlindWays,
     },
+    /** As the fifteenth, the ways over the clouds coming all the way down to the ground, or under it, by one straight slide. */
+    16: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: 'lanes',
+        comesToGround: true,
+        kindredBands: true,
+        hallways: 'house',
+        fairHalls: true,
+        factories: true,
+        coast: 'deep',
+        inlets: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
@@ -356,6 +379,12 @@ export type JourneyEdition = keyof typeof journeyEditions;
 export const skyLinesOf = (edition: JourneyEdition): 'rooms' | 'lanes' | undefined => {
     const shape: JourneyShape = journeyEditions[edition];
     return shape.skyLines;
+};
+
+/** Whether the ways over the clouds of worlds planned by `edition` always end on the ground, or under it. */
+export const comesToGround = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.comesToGround === true;
 };
 
 /** Whether the dead ends of worlds planned by `edition` end in the rooms built to be strange. */
@@ -398,7 +427,7 @@ export const seaProfileOf = (edition: JourneyEdition): SeaProfile => {
 };
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 15;
+export const latestJourney: JourneyEdition = 16;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;

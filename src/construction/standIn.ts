@@ -13,7 +13,7 @@ import { drawBorderOutline } from './elements/landBorders';
 import { plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import type { MeshBatcher } from './MeshBatcher';
-import { buildGround, buildLandBelow } from './shell';
+import { buildGround, buildLandBelow, buildLandOver } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import {
     type EdgeOwner,
@@ -173,7 +173,8 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters);
     if (!owner.isOutdoor) {
         mesh.level(ceiling, area, zone.ceilingHeight, 'down');
-        mesh.level(wallUpper, area, zone.ceilingHeight);
+        if (info.landOver) buildLandOver(mesh, info, zone.ceilingHeight);
+        else mesh.level(wallUpper, area, zone.ceilingHeight);
     }
     for (const side of sides) {
         if (isAloftEdge(owner, side)) continue;

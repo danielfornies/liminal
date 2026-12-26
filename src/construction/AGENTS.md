@@ -159,6 +159,18 @@ The ring merges the stand-ins of each square four chunks a side into one mesh (`
 costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
 the floor's mirror reaches no farther than the next room or two.
 
+## Land under and over the ways in the sky
+
+The land under a chunk in the air (`buildLandBelow` in `shell.ts`) is one surface, so each chunk works it out from the world
+point and what lies beside it:
+
+- **Round a crater** (`ChunkInfo.crater`) it banks down from the ground to the floor, but for the sides a way leaves by.
+- **Under a long slide** it is cut away in a cleft (`slideCleft` in `design/skySlides.ts`), so no hill stands in its way.
+- **Over a deep place** seen from the sky (`ChunkInfo.landOver`) `buildLandOver` lays meadow in place of the roof. It is drawn
+  in `aloftLawn`, which takes the light of the open air rather than the room's.
+
+A stand-in draws all three as its chunk does, so nothing changes as the real one comes in.
+
 ## Architecture beyond the box
 
 Every room's shell is softened as its zone's `form` asks (`softening.ts`):
@@ -391,6 +403,7 @@ levels:
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
   Its walls stop a body in short stretches, so a way may cross over or under a long slide.
+  A slide longer than a room is drawn a stretch to each chunk (`within`), the stretches meeting at the borders.
 - `skyBridges.ts`: the kinds of bridge that carry the ways over the clouds, fair and fallen, each with its deck and rails.
 - `roundTower.ts`: a round tower with a stair winding up against the inside of its wall, from a doorway at its
   foot to a gap at its head where a bridge leaves it, tall windows between its piers.

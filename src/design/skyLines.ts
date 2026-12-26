@@ -1,6 +1,8 @@
+import { smoothstep } from '../shared/math';
 import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkRecord, type Side, sides, type ZoneId } from '../types/world';
+import { worldConfig } from './worldConfig';
 import { zones } from './zones';
 
 /**
@@ -24,6 +26,10 @@ export const skyLineConfig = {
     lift: { least: 36, most: 45, lower: 9, higher: 13.5 },
     /** The most the room at the foot of the sky climbs, from the land up to the ways. */
     ascent: 58.5,
+    /** How far under the ground the floor of the crater lies where the ways come down to a deep place (`deepPlaces`): deeper than hell is high, so the land lies over it. */
+    crater: 13.5,
+    /** How broad the bank down from the ground to that floor is. */
+    bank: 3.2,
     /** The way the lines run where a world has no journey, such as a preview of one zone. */
     aimless: [1, 0] as Vec2,
 } as const;
@@ -37,6 +43,24 @@ export const skyFeet = { skyway: 'skyFoot', fallenSky: 'fallenFoot' } as const;
 /** Whether a room stands on the land: any but one over the clouds, and of those the ones at the foot of the sky. */
 export const standsOnLand = ({ zone, archetype }: Pick<ChunkRecord, 'zone' | 'archetype'>): boolean =>
     !isSkyway(zone) || Object.values<string>(skyFeet).includes(archetype);
+
+/** How far a point of a chunk lies from the nearest of some of its sides, at most the breadth of the chunk. */
+const nearestOf = ([x, z]: Vec2, beside: readonly Side[]): number => {
+    const size = worldConfig.chunkSize;
+    const toSide = { n: z, s: size - z, w: x, e: size - x } as const;
+    return Math.min(size, ...beside.map((side) => toSide[side]));
+};
+
+/** How far the land has fallen at a point of a chunk in the air, `depth` in all, away from the sides where land stands. */
+export const landFall = (depth: number, point: Vec2, standing: readonly Side[]): number =>
+    depth * smoothstep(0, worldConfig.chunkSize, nearestOf(point, standing));
+
+/** How much of the height of the ground round a crater its bank still has at a point: all of it at the `banked` sides, none at the floor. */
+export const craterBank = (point: Vec2, banked: readonly Side[]): number =>
+    1 - smoothstep(0, skyLineConfig.bank, nearestOf(point, banked));
+
+/** The plain way through a room in each zone over the clouds. */
+export const plainWays = { skyway: 'cloudWalk', fallenSky: 'fallenWalk' } as const;
 
 const steps: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 

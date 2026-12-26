@@ -77,3 +77,54 @@ export const turnedOffset = (yaw: number, across: number, along: number): Vec2 =
     across * Math.cos(yaw) + along * Math.sin(yaw),
     -across * Math.sin(yaw) + along * Math.cos(yaw),
 ];
+
+/** Points along the cubic from `p0` to `p3` that leaves towards `p1` and arrives from `p2`. */
+export const cubicPath = (p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, segments = 20): Vec2[] =>
+    Array.from({ length: segments + 1 }, (_, index) => {
+        const t = index / segments;
+        const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+        return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
+    });
+
+/** What of a convex outline lies within a rect: nothing, or an outline of fewer than three corners, where none does. */
+export const clippedTo = (outline: readonly Vec2[], { x0, z0, x1, z1 }: Rect): Vec2[] => {
+    const halves: [axis: 0 | 1, limit: number, sign: 1 | -1][] = [
+        [0, x0, 1],
+        [0, x1, -1],
+        [1, z0, 1],
+        [1, z1, -1],
+    ];
+    return halves.reduce<Vec2[]>(
+        (points, [axis, limit, sign]) =>
+            points.flatMap((point, index) => {
+                const next = points[(index + 1) % points.length];
+                const [here, there] = [point, next].map((each) => (each[axis] - limit) * sign);
+                const kept = here >= 0 ? [point] : [];
+                if (here >= 0 === there >= 0) return kept;
+
+                const share = here / (here - there);
+                const cut: Vec2 = [point[0] + (next[0] - point[0]) * share, point[1] + (next[1] - point[1]) * share];
+                return [...kept, cut];
+            }),
+        [...outline],
+    );
+};
+
+/** The stretch of the line `from`–`to` within a rect, as shares of its length; undefined where none is. */
+export const shareWithin = (from: Vec2, to: Vec2, { x0, z0, x1, z1 }: Rect): Vec2 | undefined => {
+    let [enter, leave] = [0, 1];
+    for (const [axis, low, high] of [
+        [0, x0, x1],
+        [1, z0, z1],
+    ] as const) {
+        const delta = to[axis] - from[axis];
+        if (Math.abs(delta) < 1e-9) {
+            if (from[axis] < low || from[axis] > high) return undefined;
+            continue;
+        }
+        const [first, second] = [(low - from[axis]) / delta, (high - from[axis]) / delta];
+        enter = Math.max(enter, Math.min(first, second));
+        leave = Math.min(leave, Math.max(first, second));
+    }
+    return leave > enter ? [enter, leave] : undefined;
+};
