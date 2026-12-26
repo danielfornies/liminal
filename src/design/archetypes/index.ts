@@ -163,6 +163,7 @@ import { seaDeepArchetypes } from './seaDeep';
 import { seafrontArchetypes } from './seafrontRooms';
 import { seaLockArchetypes } from './seaLocks';
 import { seaRoomArchetypes } from './seaRooms';
+import { seaSpurArchetypes } from './seaSpur';
 import { serviceArchetypes } from './service';
 import { serviceStepArchetypes } from './serviceSteps';
 import { sewerArchetypes } from './sewer';
@@ -419,6 +420,7 @@ export const archetypes = dressed({
     ...betweenLandArchetypes,
     ...seaBedArchetypes,
     ...seaCliffArchetypes,
+    ...seaSpurArchetypes,
     ...seaDeepArchetypes,
     ...seaRoomArchetypes,
     ...seafrontArchetypes,

@@ -95,6 +95,8 @@ export type WorldSave = {
     rises?: Rise[];
     /** The level of the sea in each bay of the coast, by its place along the walk, once any of it was built. */
     seas?: Record<string, number>;
+    /** How far along the walk the one way down to each cove of the coast is, by its bay's place there, settled with its sea. */
+    waysDown?: Record<string, number>;
     /** The mood of each bay of the coast, by its place along the walk, once anyone has been near it (`bayMood`). */
     bayMoods?: Record<string, Mood>;
     /** How the last shore answered the way the dream was walked, settled with its mood; none where it did not. */
@@ -545,6 +547,7 @@ const readSave = (value: unknown): WorldSave => {
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
+        ...(isRecord(value.waysDown) ? { waysDown: validEntries(value.waysDown, isLevel) } : {}),
         ...(isRecord(value.bayMoods) ? { bayMoods: validEntries(value.bayMoods, isMood) } : {}),
         ...(isLevel(value.highWaterFrom) ? { highWaterFrom: value.highWaterFrom } : {}),
         ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),

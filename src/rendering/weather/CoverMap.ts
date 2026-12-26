@@ -81,12 +81,11 @@ export class CoverMap {
 
     constructor(
         private readonly shared: SharedUniforms,
-        /** The layers of what stops rain: the chunks' solid surfaces and their floors. */
-        layers: number[],
+        /** The layer of what stops rain: the chunks' solid surfaces and their floors, but for what is too slender to. */
+        layer: number,
     ) {
         this.camera.up.set(0, 0, -1);
-        this.camera.layers.disableAll();
-        for (const layer of layers) this.camera.layers.enable(layer);
+        this.camera.layers.set(layer);
         shared.u_cover.value = this.depth;
         this.forget();
     }
