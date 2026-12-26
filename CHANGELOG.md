@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, nearer thunder
+
+This applies to every dream, including the one you are in.
+
+- Thunder close by used to sound as if it were in the next room with the door shut. It has been let in. It cracks at once now, to both sides of you, and goes on rolling after you think it has finished.
+- One of the new strikes was recorded by somebody who was standing very near it. They are fine. They do not record lightning any more.
+
 ## 26 December 2026, the wave
 
 This applies to every dream, including the one you are in.
