@@ -179,8 +179,8 @@ const shores: Record<Exclude<ShoreStyle, 'strand'>, ZoneFinish> = {
     pier: {
         floor: 'beachSand',
         ceiling: 'plaster',
-        wallLower: 'fairBoards',
-        wallUpper: 'fairBoards',
+        wallLower: 'seaRock',
+        wallUpper: 'seaRock',
         place: {
             ceilingHeight: 5,
             form: { cornerRadius: 1.4, crags: { height: [4, 11] } },

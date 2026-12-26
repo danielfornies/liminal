@@ -17,6 +17,12 @@ export type Front = {
 /** What a cathedral shows to a place in the wild: its own stone, buttressed and gabled. */
 const minster: Front = { style: 'minster', ownStone: true };
 
+/** What the great houses of a resort show to the sea: rendered terraces, storey over storey. */
+const seasideTerrace: Front = { style: 'city', height: 12, facing: 'fieldRender' };
+
+/** What the last blocks of a town show to the sea. */
+const townBlock: Front = { style: 'city', height: 14, facing: 'seaConcrete' };
+
 /** The fronts of buildings that stand in a place whose own sides are something else, by that place and the building. */
 const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     ghostPark: { fairHall: { style: 'fair' }, cathedral: minster },
@@ -38,8 +44,28 @@ const fronts: Partial<Record<ZoneId, Partial<Record<ZoneId, Front>>>> = {
     downs: { cathedral: minster, office: { style: 'office', height: 21.6, facing: 'skylineGlass' } },
     forest: { cathedral: minster, winterGarden: { height: 9.6, facing: 'hothouseGlass' } },
     desert: { amberHalls: { style: 'temple', height: 16, ownStone: true } },
-    // No sheet of concrete stands over the works: they come down to the beach in a face of their own plant.
+    // Whichever shore a building stands on, it is that building from the beach, and no cliff with a doorway in it. No sheet of
+    // concrete stands over the works: they come down to the beach in a face of their own plant.
     sea: {
+        fairHall: { style: 'fair', height: 7 },
+        cathedral: minster,
+        celestial: minster,
+        amberHalls: { style: 'temple', height: 16, ownStone: true },
+        houses: { style: 'suburb', height: 7.2, facing: 'brickRed' },
+        furnitureStore: { style: 'store', height: 8.4, facing: 'corrugatedGrey' },
+        sauna: { style: 'cabin', height: 3.9, facing: 'cabinLog' },
+        office: { style: 'office', height: 21.6, facing: 'skylineGlass' },
+        winterGarden: { height: 9.6, facing: 'hothouseGlass' },
+        hotel: { style: 'lodge', height: 9.9, facing: 'fieldStone' },
+        school: { style: 'estate', height: 14, facing: 'seaConcrete' },
+        spa: seasideTerrace,
+        nightPools: seasideTerrace,
+        poolrooms: seasideTerrace,
+        palace: seasideTerrace,
+        gallery: seasideTerrace,
+        arcade: townBlock,
+        club: townBlock,
+        parking: townBlock,
         works: { style: 'plant', height: 14.5, facing: 'worksPlate' },
         gasworks: { style: 'plant', height: 12, facing: 'worksPlate' },
     },
