@@ -225,3 +225,18 @@ describe('worlds planned before there were hallways', () => {
         expect(exit && layout.chunk(exit).zone).not.toBe('bedroom');
     });
 });
+
+describe('the doors onto the dream', () => {
+    test('stand at the far end of both hallways, between their last room and the place beyond', () => {
+        for (const { layout, exit, where } of worlds) {
+            const out = walkHallway(layout, bedroomConfig.house, outside);
+            const home = homeOf(layout, exit);
+            const doors = [out, home].map(({ rooms, beyond }) => {
+                const room = rooms[rooms.length - 1];
+                return { room, beyond, key: edgeKey(room, sideToward(room, beyond)) };
+            });
+            expect(layout.dreamDoors, where).toEqual(doors);
+            for (const { key } of layout.dreamDoors) expect(layout.edge(key).kind, where).toBe('door');
+        }
+    });
+});

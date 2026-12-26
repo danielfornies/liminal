@@ -30,6 +30,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `StatueFigure.ts` | The statue of the dreamer: carved and its shaders compiled ahead of time, then stood and taken away between two frames. Its shaders wait for its stone's textures: compiled before them, they are compiled again at first sight, a frame of 60 ms or more. It keeps the carvings it may need next, four at most. It is left out of the rooms' sheens, since a capture is kept |
 | `BeastFigure.ts`, `wolfGait.ts`, `goatGait.ts`, `machineGait.ts` | The wolf, goat or wreck that hunts, a mesh for each rigid piece, and how they stand at each point of its stride (`beastPose.ts`), the goat's on all fours, reared up, or down on its belly in a tunnel, where it bends at the waist, the wreck's from where it lies to a lurch on one good leg. The gait goes by metres walked, so its legs slow and freeze with it, and the sun's shadows are drawn again every few steps only while it is seen |
 | `StatueEyes.ts` | The two points of light where the statue's eyes would be, and how brightly it is lit: by its place, and by each lamp near it as it burns now |
+| `DoorwayLight.ts` | The light of the dream falling through the open door of a hallway of home |
 | `TiredLamp.ts` | The one lamp turned down near the bench where the statue keeps a place, and how it comes on again |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
@@ -50,15 +51,17 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
-2. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
+2. the first of each pixel's samples of the scene's depth, copied once into a texture of its own, which every
+   pass from here on reads instead (`firstSampleOf`);
+3. ambient occlusion at half resolution (`AmbientOcclusion.ts`), looked for in a half-size copy of the scene's
    distances, which stays in the GPU's cache as its full depth does not, then evened out, and faded with what
    the haze hides;
-3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
-4. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
-5. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+4. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
+5. where a place's air catches the sun, its shafts (`SunShafts.ts`, see Light and air);
+6. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-6. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-7. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
+7. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+8. what is out of focus blurred (`LensBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -321,6 +324,10 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
   the lit patch glows back into the chamber as a fixture of the light field (`addFloodlight`). Drips and
   dust show faintly where they cross its beam. One that is `hooded` spills nothing outside its beam, so only the pixels in it
   pay for the walk through the walls: use it wherever a room has more than one, as the works do.
+- **Doorways**: through the door between a hallway of home and the dream falls the light of the place beyond, a hooded
+  flood in the colour of its sky, sun and lamps at this hour, under its weather (`DoorwayLight.ts`). It grows as the
+  door opens and is gone when it shuts. It would light the wall outside as well, so it is there only for someone in the
+  hallway, who cannot see that wall.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
   light falling on it. Finding whether a wall stands between is the dear part, so **a surface asks only once it knows
@@ -623,6 +630,10 @@ fixed layer.
 
 **Light must not depend on where the eye stands.** To check it, hold the view still and move only the position
 that picks the lamps and captures: any patch of the view that changes brightness at a stroke is a fault.
+
+**A surface's shader is priced by the most it ever holds at once**, at every pixel, even in a branch no pixel takes. So
+work out what needs much, such as the spots, before the results of the rest pile up, and write what is done several
+times over once, in a loop. Leave a part out and time the scene to find what crosses the line.
 
 **A `Fn` with a layout is a shader function of its own**, and cannot read a texture. Leave the layout off one that does.
 

@@ -84,7 +84,7 @@ import { roomSheenAt } from './nodes/roomSheen';
 import { daylightLeft, dryOver, seaSoaked, surgeUnder } from './nodes/sea';
 import { snowOn } from './nodes/snowCover';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
-import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
+import { gatherSpots, pointReach, type SpotLight, storeyOf } from './nodes/spots';
 import { leftByTiredLamp } from './nodes/tiredLamp';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
@@ -137,6 +137,8 @@ type Place = {
     open: Node<'float'>;
     storey: Node<'float'>;
     water: WaterOver | null;
+    /** The light of the shapes near the player. */
+    spots: SpotLight;
 };
 
 /** How many metres of sea lie over a surface (`drowned`), and how much of the daylight they let through. */
@@ -163,11 +165,14 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 
     start(builder: NodeBuilder): void {
         const point = (this.kind.outside ? cameraPosition.xz : positionWorld.xz.add(normalWorld.xz.mul(0.6))).toVar();
+        const { surfaceNormal, rainGloss } = this.surfaceFinish;
         this.place = {
             point,
             open: openAt(this.shared, point).toVar(),
             storey: storeyOf(this.shared, positionWorld, normalWorld).toVar(),
             water: this.kind.bySea ? waterOver(this.shared) : null,
+            // Gathered before anything else is lit: their many shapes need the most room (see `rendering/AGENTS.md`, Measuring).
+            spots: gatherSpots(this.shared, positionWorld, normalWorld, surfaceNormal, rainGloss),
         };
         // three.js gathers every light from here.
         super.start(builder);
@@ -252,7 +257,7 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
         const { shared, surfaceFinish: finish } = this;
         // The sky and ground fill of the place this surface stands in, not of wherever the player is.
-        const { point, open, water } = this.ownPlace;
+        const { point, open, water, spots } = this.ownPlace;
         const airSky = atmosphereLayer(shared, point, 0, open).toVar();
         const airGround = atmosphereLayer(shared, point, 1, open).toVar();
         const fill = mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5));
@@ -268,7 +273,6 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         radiance.mulAssign(mix(1, field.a, 0.9));
 
         // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.
-        const spots = gatherSpots(shared, positionWorld, normalWorld, finish.surfaceNormal, finish.rainGloss);
         irradiance.addAssign(spots.irradiance);
         reflectedLight.directSpecular.addAssign(spots.glint);
         irradiance.assign(irradiance.mul(spots.fanShade).add(spots.fanLight));
