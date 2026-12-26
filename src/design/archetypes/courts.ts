@@ -12,7 +12,7 @@ import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { type Court, courtOf, courtRunsOn } from './courtKit';
-import { lakeCourt } from './courtLake';
+import { lakeCourt, skyCourt } from './courtLake';
 import { addHugePiece } from './galleryPieces';
 import { turnsToward } from './recipes';
 
@@ -383,4 +383,5 @@ export const courtArchetypes = {
     deskCourt,
     springCourt,
     lakeCourt,
+    skyCourt,
 } satisfies Record<string, Archetype>;

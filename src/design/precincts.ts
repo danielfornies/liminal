@@ -180,9 +180,9 @@ export const precincts = {
         onItsHost: true,
         laidBy: laysCourts,
     },
-    /** A lake held up between walls in the middle of the concrete halls, their terraces looking down on it. */
+    /** A lake held up between walls in the middle of the concrete halls, and the open sky in the middle of the white tiles. */
     lakes: {
-        blocks: { brutalist: { courtyard: 1 } },
+        blocks: { brutalist: { courtyard: 1 }, poolrooms: { courtyard: 1 } },
         plan: {
             kind: 'scattered',
             precinct: 4,

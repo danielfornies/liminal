@@ -80,6 +80,13 @@ const fronts: Partial<Record<ArchetypeId, WindowedFront>> = {
         balconies: 'decks',
         window: { width: 0.86, sill: 0.1, height: 2.3, head: 'flat', panes: [3, 1], frame: 'metalDark', lit: 0.35 },
     },
+    skyCourt: {
+        facing: 'dreamWall',
+        trim: 'dreamWall',
+        ground: 4.4,
+        storey: 4.4,
+        window: { width: 0.42, sill: 0.4, height: 1.9, head: 'round', panes: [1, 1], frame: 'dreamWall', lit: 0 },
+    },
     deskCourt: {
         facing: 'metalDark',
         trim: 'metalPaint',

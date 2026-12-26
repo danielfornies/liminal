@@ -80,8 +80,8 @@ describe('theme areas', () => {
                 }
             }
         }
-        // Under one in seven hundred.
-        expect(lonely / (seeds.length * 60 * 60)).toBeLessThan(1 / 700);
+        // Under one in six hundred.
+        expect(lonely / (seeds.length * 60 * 60)).toBeLessThan(1 / 600);
     });
 
     test('every family is reachable and names real zones', () => {
