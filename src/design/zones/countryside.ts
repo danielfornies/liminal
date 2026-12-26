@@ -114,7 +114,7 @@ export const countrysideZones = {
         edges: { door: 0.55, wide: 0.27, wall: 0.18 },
         footsteps: 'wood',
         // The garden is heard through the walls, and the rain on the roof.
-        soundscape: { beds: { rain: 0.4, wind: 0.2, clock: 0.12 }, reverb: 0.2, eventsPerMinute: 0.8 },
+        soundscape: { beds: { rain: 0.4, wind: 0.2 }, reverb: 0.2, eventsPerMinute: 0.8 },
         atmosphere: {
             fog: { color: '#8f9288', densityPerMeter: 0.022 },
             sky: { zenithColor: '#6f86a6', stars: 0, clouds: 0.7 },
