@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import type { MeshBatcher } from '../MeshBatcher';
 import { glowColorOf } from './lighting';
 
 /**
@@ -11,14 +12,12 @@ import { glowColorOf } from './lighting';
 export type PlumeShape = { mouth: number; opens: number; height: number; lean: Vec2 };
 
 /** The tube a plume is drawn on, from `base` up: see `materials/plumeMaterial.ts`, which makes it billow. */
-const drawPlume = (
-    context: ChunkContext,
-    material: MaterialKey,
+export const drawPlume = (
+    mesh: MeshBatcher,
+    slot: { material: MaterialKey; animation?: LightBehavior },
     base: Vec3,
     { mouth, opens, height, lean }: PlumeShape,
-    animation?: LightBehavior,
 ): void => {
-    const { mesh } = context;
     const [around, up] = [mesh.segments(12, 8), mesh.segments(9, 5)];
     const ring = (level: number) => {
         const t = level / up;
@@ -38,7 +37,7 @@ const drawPlume = (
                 middle[2] + Math.sin(angle) * radius,
             ];
             mesh.smoothQuad(
-                { material, animation },
+                slot,
                 [at(low, a), at(low, b), at(high, b), at(high, a)],
                 [outward(a), outward(b), outward(b), outward(a)],
                 [
@@ -58,7 +57,7 @@ export const addSmoke = (
     base: Vec3,
     shape: PlumeShape,
     smoke: 'sootSmoke' | 'ashSmoke' | 'acidSmoke' = 'sootSmoke',
-): void => drawPlume(context, smoke, base, shape);
+): void => drawPlume(context.mesh, { material: smoke }, base, shape);
 
 /**
  * Fire roaring from a mouth at `base`, and the light it throws, `candela` strong, both as `behavior` has them: a
@@ -70,7 +69,7 @@ export const addFire = (
     shape: PlumeShape,
     { behavior, candela }: { behavior: LightBehavior; candela: number },
 ): void => {
-    drawPlume(context, 'flareFire', base, shape, behavior);
+    drawPlume(context.mesh, { material: 'flareFire', animation: behavior }, base, shape);
     context.addLight([base[0], base[1] + shape.height * 0.3, base[2]], {
         color: glowColorOf('flareFire'),
         candela,

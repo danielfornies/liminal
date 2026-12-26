@@ -21,7 +21,7 @@ import { yawToward } from './design/archetypes/recipes';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { freshStatue, isPartingDue, type OccasionKind, stateFound, statueConfig } from './design/dreamerStatue';
 import { lampBefore } from './design/followingDark';
-import { underWave } from './design/greatWave';
+import { underWave, type WaveWonder } from './design/greatWave';
 import { type HourName, hourNames } from './design/hours';
 import { type BeastCry, beasts, dragConfig, huntConfig, isFromAfar, packSize } from './design/huntingBeasts';
 import { knockConfig } from './design/knocking';
@@ -33,6 +33,7 @@ import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream } from './design/presets';
 import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
+import { roofChimneyConfig } from './design/roofChimneys';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { seaLockConfig } from './design/seaLock';
 import { strangenessAt } from './design/strangeness';
@@ -65,6 +66,7 @@ import {
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { BeastFigure } from './rendering/BeastFigure';
+import { ChimneyCathedrals } from './rendering/ChimneyCathedrals';
 import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
@@ -87,12 +89,14 @@ import {
 } from './rendering/quality';
 import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
+import { Skyline } from './rendering/Skyline';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
 import { ambientOf, lampLight, lampsOn, StatueEyes } from './rendering/StatueEyes';
 import { StatueFigure, statueReach } from './rendering/StatueFigure';
 import { LockSigns } from './rendering/sea/LockSigns';
 import { LockWater } from './rendering/sea/LockWater';
 import { Ocean } from './rendering/sea/Ocean';
+import { Unveiler } from './rendering/skylinePlant';
 import { lampOver, TiredLamp } from './rendering/TiredLamp';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
@@ -233,6 +237,8 @@ export type AppOptions = {
     weather?: WeatherState;
     /** Holds the great wave this near, from 0 to 1, to look at it. */
     wave?: number;
+    /** Has the great wave do this impossible thing off every shore, to look at it. */
+    wonder?: WaveWonder;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
     dreamer?: DreamerPresetId;
 };
@@ -317,6 +323,10 @@ export class App {
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
     private readonly standIns: StandInRing;
+    /** Shows what stands on the skyline once its shaders are compiled. */
+    private readonly unveiler = new Unveiler((mesh) => this.shaders.warm(mesh));
+    private readonly skyline: Skyline;
+    private readonly cathedrals: ChimneyCathedrals;
     private readonly input: PlayerInput;
     /** The floors and colliders of the loaded chunks, and the doors as they stand. */
     private readonly physics = new WorldPhysics({
@@ -510,6 +520,19 @@ export class App {
             (group, wanted) => this.shaders.warm(group, wanted),
         );
         this.standIns = this.createStandIns(preset.standInRadius);
+        this.skyline = this.createSkyline(preset.standInRadius);
+        this.cathedrals = new ChimneyCathedrals(
+            this.scene,
+            (coordinates) => {
+                const zone = this.layout.zoneOf(coordinates);
+                return !this.layout.isGone(coordinates) && (zones[zone].partOf ?? zone) === roofChimneyConfig.zone;
+            },
+            this.library,
+            this.shared,
+            this.layout.seed,
+            standInLayer,
+            this.unveiler,
+        );
         this.input = new PlayerInput(this.renderer.domElement);
         this.player = this.createPlayer();
         this.listenToFeet();
@@ -670,6 +693,36 @@ export class App {
             this.shared,
             radius,
         );
+    }
+
+    /** What stands on the roofs of the works, as far out as the stand-ins of those roofs reach. */
+    private createSkyline(radius: number): Skyline {
+        return new Skyline(
+            this.scene,
+            {
+                plannedRoof: (coordinates) => {
+                    if (this.layout.isGone(coordinates) || this.layout.zoneOf(coordinates) !== roofChimneyConfig.zone)
+                        return undefined;
+
+                    const { elevation, zone } = this.layout.plannedInfo(coordinates);
+                    return elevation + zone.ceilingHeight;
+                },
+                builtRoof: (coordinates) => this.streamer.chunk(coordinates)?.walls.roof?.height,
+            },
+            this.library,
+            this.shared,
+            this.layout.seed,
+            radius,
+            standInLayer,
+            this.unveiler,
+        );
+    }
+
+    /** Has the cathedrals of chimneys stand past the works as far as the works lie round the player. */
+    private raiseCathedrals(deltaSeconds: number, instant: boolean): void {
+        const { x, z } = this.player.position;
+        const land = this.shared.u_smog.value.y;
+        this.cathedrals.update([x, z], land, this.seconds, deltaSeconds, instant);
     }
 
     /** The architect's tools, editing this world's plan and saving every change. */
@@ -1206,10 +1259,11 @@ export class App {
                 seaAt: (point, level) => this.layout.seaAt(point, level),
                 profile: this.layout.seaProfile,
                 outToSea: this.layout.outToSea,
-                waveSpanAt: ([x, z]) =>
-                    this.options.wave === undefined
-                        ? this.layout.waveSpanBy(chunkAt(x, z, worldConfig.chunkSize))
-                        : [this.options.wave, this.options.wave],
+                waveAt: ([x, z]) => {
+                    const wave = this.layout.waveBy(chunkAt(x, z, worldConfig.chunkSize));
+                    const { wave: held, wonder = wave.wonder } = this.options;
+                    return { ...wave, wonder, span: held === undefined ? wave.span : [held, held] };
+                },
                 waveNear: this.options.wave ?? this.layout.save.wave ?? 0,
             },
             airLayer,
@@ -1232,8 +1286,8 @@ export class App {
             this.camera.layers.enable(weatherLayer);
             this.camera.layers.enable(standInLayer);
         }
-        this.audio.farWave(this.ocean.dread);
-        const { near } = this.ocean.tsunami;
+        const { near, manner } = this.ocean.tsunami;
+        this.audio.farWave(this.ocean.dread, manner.sound);
         if (near > 0 && this.options.wave === undefined) this.layout.save.wave = near;
         const { x, z } = this.camera.position;
         this.streamer.showWithin([x, z], this.ocean.sight);
@@ -1287,6 +1341,8 @@ export class App {
         const surround = () => {
             this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
             this.standIns.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
+            this.skyline.update([this.player.position.x, this.player.position.z], 0, 0, Number.POSITIVE_INFINITY);
+            this.raiseCathedrals(0, true);
         };
         surround();
         await this.library.settle((fraction) => this.title.showProgress(0.1 + fraction * 0.8, 'Generating surfaces…'));
@@ -1536,6 +1592,8 @@ export class App {
         this.enterChunk(here);
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
+        this.skyline.update(focus, this.seconds, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1);
+        this.raiseCathedrals(deltaSeconds, !!this.options.debugView);
         this.streamer.animate(this.seconds);
         if (!this.options.flatLight)
             this.lightField.update(focus, this.seconds, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);
@@ -1625,10 +1683,17 @@ export class App {
         this.shared.u_shelteredReach.value = this.shelter.amount * shelteredReach;
     }
 
-    /** The weather as the great wave leaves it on the shores it stands over: a wind off it, less light and no birds. */
+    /** The weather as the great wave leaves it on the shores it stands over: its wind, its light and what the birds sing. */
     private skyByTheWave(sky: WeatherNow): WeatherNow {
-        const { omen } = this.ocean;
-        return omen > 0 ? { ...sky, traits: underWave(sky.traits, omen), birdsong: sky.birdsong * (1 - omen) } : sky;
+        const { omen, tsunami } = this.ocean;
+        if (omen <= 0) return sky;
+
+        const { shore } = tsunami.manner;
+        return {
+            ...sky,
+            traits: underWave(sky.traits, omen, shore),
+            birdsong: sky.birdsong * lerp(1, shore.birds, omen),
+        };
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */

@@ -14,6 +14,7 @@ import {
     laysOpenWorks,
     laysOutposts,
     laysTenementsInTheRain,
+    laysWideYards,
     laysYards,
 } from './journey';
 import type { EdgeOdds } from './worldConfig';
@@ -33,6 +34,8 @@ type BlockPlan =
           shapes: { square: number; wide: number; deep: number };
           /** The names its random streams go by. */
           streams: { row: string; block: string; shape: string };
+          /** The share of precincts that are one thing from side to side, and whether that is the block or the place round it. */
+          whole?: { share: number; of: 'block' | 'host' };
       }
     /** The blocks of the street grid, a street on all four sides of each, `share` of them built (`cityGrid.ts`). */
     | { kind: 'behindStreets'; share: number }
@@ -140,6 +143,28 @@ const earlier = {
     },
 } as const satisfies Record<string, Precincts>;
 
+/** The share of the precincts of the works whose yard lies open (`openYards.ts`). */
+export const openShare = 0.4;
+
+/** The yards and the factories of the works from close by the bedroom on. */
+const openWorks = {
+    /** Yards open to the smoke in every part of the works, from close by the bedroom on; before that, see `factories`. */
+    worksYards: {
+        ...earlier.factories,
+        blocks: { works: { gasworks: 1 } },
+        plan: { ...earlier.factories.plan, share: 1, shapes: { square: 1, wide: 0, deep: 0 } },
+        from: 3,
+        laidBy: laysOpenWorks,
+    },
+    /** Factories in the burning yards, likewise from close by the bedroom on. */
+    yardFactories: {
+        ...earlier.factories,
+        blocks: { gasworks: { works: 1 } },
+        from: 3,
+        laidBy: laysOpenWorks,
+    },
+} as const satisfies Record<string, Precincts>;
+
 export const precincts = {
     /** The halls standing in the fairs: off the midway under a roof, and out on the far side. */
     fairs: {
@@ -171,21 +196,19 @@ export const precincts = {
         stream: 'gardenKind',
         laidBy: () => true,
     },
-    /** Yards open to the smoke in every part of the works, from close by the bedroom on; before that, see `factories`. */
-    worksYards: {
-        ...earlier.factories,
-        blocks: { works: { gasworks: 1 } },
-        plan: { ...earlier.factories.plan, share: 1, shapes: { square: 1, wide: 0, deep: 0 } },
-        from: 3,
-        laidBy: laysOpenWorks,
+    /** As `worksYards`, some of them taking the whole of their precinct, so that there is a sky over them. */
+    wideYards: {
+        ...openWorks.worksYards,
+        plan: { ...openWorks.worksYards.plan, whole: { share: openShare, of: 'block' } },
+        laidBy: laysWideYards,
     },
-    /** Factories in the burning yards, likewise from close by the bedroom on. */
-    yardFactories: {
-        ...earlier.factories,
-        blocks: { gasworks: { works: 1 } },
-        from: 3,
-        laidBy: laysOpenWorks,
+    /** Factories in the burning yards, but for the precincts left open. */
+    wideYardFactories: {
+        ...openWorks.yardFactories,
+        plan: { ...openWorks.yardFactories.plan, whole: { share: openShare, of: 'host' } },
+        laidBy: laysWideYards,
     },
+    ...openWorks,
     factories: earlier.factories,
     /** Flats behind the night streets, in most of the blocks; before there were any, see `city`. */
     streetHomes: {
@@ -428,25 +451,50 @@ export const precinctsHolding = (zone: ZoneId, edition: JourneyEdition): Precinc
 export const waysBetween = (a: ZoneId, b: ZoneId, edition: JourneyEdition): EdgeOdds | undefined =>
     everyPrecinct.find(({ blocks, laidBy }) => laidBy(edition) && (blocks[a]?.[b] || blocks[b]?.[a]))?.ways;
 
-/** The scattered block a chunk lies in: the first chunk of it, or undefined where its precinct leaves the chunk open. */
-const scatteredAt = (
+/** The precinct of a scattered `plan` a chunk lies in: its column and row, and where in it the chunk lies. */
+const precinctAt = (
     seed: number,
     { x, z }: ChunkCoordinates,
-    { precinct, share, shapes, streams }: Extract<BlockPlan, { kind: 'scattered' }>,
-): ChunkCoordinates | undefined => {
+    { precinct, streams }: Pick<Extract<BlockPlan, { kind: 'scattered' }>, 'precinct' | 'streams'>,
+) => {
     const row = Math.floor(z / precinct);
     // Each row of precincts is slid along by its own amount, so the blocks never line up in a grid.
     const shift = hash(seed, streams.row, row) % precinct;
     const column = Math.floor((x + shift) / precinct);
+    return { column, row, shift, local: [x + shift - column * precinct, z - row * precinct] as const };
+};
+
+/** Whether the precinct of a scattered `plan` a chunk lies in is among the `share` of them that are one thing from side to side. */
+export const isWhole = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    plan: Pick<Extract<BlockPlan, { kind: 'scattered' }>, 'precinct' | 'streams'>,
+    share: number,
+): boolean => {
+    const { column, row } = precinctAt(seed, coordinates, plan);
+    return hashUnit(seed, plan.streams.block, 'whole', column, row) < share;
+};
+
+/** The scattered block a chunk lies in: the first chunk of it, or undefined where its precinct leaves the chunk open. */
+const scatteredAt = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    plan: Extract<BlockPlan, { kind: 'scattered' }>,
+): ChunkCoordinates | undefined => {
+    const { precinct, share, shapes, streams, whole } = plan;
+    const { column, row, shift, local } = precinctAt(seed, coordinates, plan);
+    const first = { x: column * precinct - shift, z: row * precinct };
+    if (whole && isWhole(seed, coordinates, plan, whole.share)) return whole.of === 'block' ? first : undefined;
+
     if (hashUnit(seed, streams.block, column, row) >= share) return undefined;
 
     const random = new SeededRandom(hash(seed, streams.shape, column, row));
     const shape = random.weighted(shapes);
     const narrow = random.integer(0, 1);
-    const [localX, localZ] = [x + shift - column * precinct, z - row * precinct];
+    const [localX, localZ] = local;
     const across = shape === 'deep' ? localX === narrow : localX < 2;
     const along = shape === 'wide' ? localZ === narrow : localZ < 2;
-    return across && along ? { x: column * precinct - shift, z: row * precinct } : undefined;
+    return across && along ? first : undefined;
 };
 
 /** The block a chunk lies in, by a chunk of it that all its rooms agree on, or undefined where none stands there. */

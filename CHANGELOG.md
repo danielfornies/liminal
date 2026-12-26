@@ -2,6 +2,29 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the far end
+
+This applies to every dream, including the one you are in.
+
+- The buildings in the distance were boxes. They have been given roofs, chimneys, water tanks and windows. In some of the windows the light is on. We did not put anyone in.
+- Hills and cliffs no longer stop at the same height all the way along. As you walk towards them they are still the same hills.
+- There was a bright green strip along some horizons. It was a meadow, seen from a place that has no meadow. It has been put back.
+
+## 26 December 2026, the organ
+
+The first two of these apply to every dream, including the one you are in, the last to dreams you begin from now on.
+
+- The chimneys of the works have been climbing on one another. Seen from the yards they are now a cathedral, or several, with the pipes of an organ up every tower. The tops are in the smog and have not been inspected.
+- Some of the pipes smoke and some of them burn. Nobody has been found at the keys. It is not playing yet.
+- Some of the yards have been cleared from one side to the other, so that you can stand in the middle and look up. There is nothing there but ash. You may take as long as you like.
+
+## 26 December 2026, two things about the wave
+
+This applies to the last shores of every dream, including the one you are in.
+
+- Off one of them, the great wave minds being stared at. It will wait until you have finished.
+- Off another, there is something in it. It is not lost. It was there before the wave was.
+
 ## 26 December 2026, where one thing ends
 
 This applies to every dream, including the one you are in.
@@ -9,6 +32,21 @@ This applies to every dream, including the one you are in.
 - The ground used to change along a line. Sand now thins out into the leaves, snow comes a little way into the street, and the tar has worn through to the bricks. Nobody can say any longer where one place stops and the next begins. This was requested.
 - Lamps at the bottom of the sea have been given round lights. The tall shapes that stood over the lit door have gone. The door has not.
 - The ship has come down off the wave and is on the water, where ships are kept. Its lights are on. It is facing the wrong way.
+
+## 26 December 2026, the moods of the wave
+
+This applies to shores you have not been to yet, in every dream.
+
+- Each shore now has one mood, and keeps it from end to end. The great wave has been told, and dresses for it.
+- It may be clear and slow, with the light coming through. It may be grey, and hum. It may be black. Please do not take this personally.
+- On some shores it makes no sound at all, and neither does anything else. Your hearing is fine.
+
+## 26 December 2026, nearer thunder
+
+This applies to every dream, including the one you are in.
+
+- Thunder close by used to sound as if it were in the next room with the door shut. It has been let in. It cracks at once now, to both sides of you, and goes on rolling after you think it has finished.
+- One of the new strikes was recorded by somebody who was standing very near it. They are fine. They do not record lightning any more.
 
 ## 26 December 2026, the wave
 

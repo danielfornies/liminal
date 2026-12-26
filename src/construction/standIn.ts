@@ -14,7 +14,7 @@ import { drawFarmOutline } from './elements/farmFacades';
 import { drawBorderOutline } from './elements/landBorders';
 import { drawLandWall, type FaceGrain } from './elements/landFace';
 import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
-import { plantOutline, plantSteps, spires } from './elements/plantFacades';
+import { plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
 import { landWallOn } from './landCrest';
 import type { MeshBatcher } from './MeshBatcher';
@@ -147,7 +147,10 @@ const drawPlantOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void
         );
     const width = size / plantOutline.steps;
     const { chimney: tall, spire: great } = plantOutline;
-    for (const [step, { height, chimney, spire }] of plantSteps(info.worldSeed, world(0), world(size)).entries()) {
+    const heap = plantSteps(info.worldSeed, world(0), world(size));
+    const most = plantLimitOf(info.record.archetype, wall);
+    for (const [step, { height: heaped, chimney, spire }] of heap.entries()) {
+        const height = Math.min(heaped, most);
         const from = step * width;
         face(step % 2 ? 'worksPlate' : 'worksConcrete', [from, from + width], [wall - 1, Math.max(wall, height)]);
         const middle = from + width / 2;
@@ -217,7 +220,8 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
             // The rock stands before a building's wall and before other land as well.
             if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
         }
-        if (zone.form?.facade === 'plant' && shape.kind !== 'open') drawPlantOutline(owner, mesh, side);
+        if (zone.form?.facade === 'plant' && shape.kind !== 'open' && !borderOf(owner, side))
+            drawPlantOutline(owner, mesh, side);
         if (frontOn(info.record.zone, neighbor.zone)) continue;
 
         if (zone.form?.facade === 'farm' && shape.kind !== 'open' && !borderOf(owner, side))

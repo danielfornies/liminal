@@ -1,5 +1,6 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
 import type { SeaProfile } from '../../design/coastLand';
+import type { WaveAshore } from '../../design/greatWave';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { clamp } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
@@ -14,8 +15,8 @@ export type SeaWorld = {
     seaAt: (point: Vec2, level: number) => { depth: number; out: number };
     /** The way out to the open sea from every bay, a unit vector. */
     outToSea: Vec2;
-    /** How near the great wave may come off the bay by a point, from the least to the most (`design/greatWave.ts`). */
-    waveSpanAt: (point: Vec2) => Vec2;
+    /** The great wave off the bay by a point. */
+    waveAt: (point: Vec2) => WaveAshore;
     /** How near it had come when the world was last left. */
     waveNear: number;
 };

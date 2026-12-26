@@ -23,7 +23,7 @@ the save, physics, doors and unease.
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
-| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, and what the shore feels of it |
+| `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -34,6 +34,8 @@ the save, physics, doors and unease.
 | `cityGrid.ts` | The grid of the city: streets, cross streets, squares, and the buildings behind them |
 | `blockPlan.ts` | The neon rain's plazas, lanes and stacked streets, and where each lies |
 | `desertland.ts` | The great dunes of the desert, and where the few landmarks between them stand |
+| `openYards.ts`, `roofChimneys.ts` | The yards of the works that lie open under a sky, and the organs of chimneys on the roofs round them |
+| `chimneyCathedrals.ts` | The cathedrals of chimneys that stand past the works on every side, as big as mountains |
 | `quarters.ts` | The parts each zone falls into, one to a wing, and the great sights that stand at a wing's heart |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
@@ -193,7 +195,9 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   precincts of a yard hold a factory of two rooms or four, and most of the works a yard open to the smoke, so a walk
   through industry goes in under a roof and back out again every few rooms. A factory stands on the land of its yard,
   at one level (`proceduralElevation`). From the twenty-fifth edition every precinct of the works holds a yard of four rooms,
-  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`). Blocks in every
+  and both yards and factories begin a few rooms from the bedroom (`worksYards`, `yardFactories`, `from`).
+  From the twenty-sixth edition two precincts in five are one open yard from side to side, some 48 m across, with no factory
+  in it (`wideYards`, `wideYardFactories`, `whole`). Blocks in every
   other place keep as far from the bedroom as pockets do (`pocketsFrom` in `world/zoneMap.ts`).
 - **Glasshouses in the gardens.** Half the precincts of a Japanese garden hold a glasshouse of two rooms or four, so a
   walk goes in under the glass and out again. The two stand on the same shelves of the land (`shelvesOf` in
@@ -413,10 +417,20 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     share, and while the player stays it comes on to the most, a little each time they look away. A dream with one bay
     has all of it there.
   - **It never draws back**, not even at a bay passed long ago. The save keeps how near it has come (`wave`).
+  - **What it is like is the mood's**, never how near it is or whether it is there (`waveManners`, `waveMannerOf`): glassy
+    and full of light in a serene bay, grey and half lost in haze in a lonely one, climbing without a sound in an eerie one,
+    and black with a torn crest and a roar in a menacing one.
+  - **Off each of the last two bays it does one impossible thing** (`waveWonder`), once it is near (`wonderFrom`). Off one its
+    water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
+    over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
+    first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
+- **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
+  beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
+  last bays lean darker, and two bays running never have the same kind of wave.
   - **It is never seen to jump.** Fog hides it, and it may be nearer as the fog lifts.
   - The tide draws out before it, the further the nearer it is, and bares the bed to walk on (`rendering/sea/Tide.ts`).
-  - Once it is near, the shore tells (`omen`): the birds stop, the wind gets up and the light falls. It is heard some eight
-    rooms inland.
+  - Once it is near, the shore tells (`omen`): the light falls, and with most of its moods the birds stop and the wind gets
+    up, or drops. It is heard some eight rooms inland.
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
@@ -1014,6 +1028,8 @@ side by side belongs together, and another part of the place begins round a corn
   are dealt out over its wings in turn, some wings having none, so no wing has the same one as the wing beside it, and
   they are rare anywhere else. A new room built round one thing seen from afar goes in that list, and any other new
   room in the quarter it belongs to.
+- **An open yard of the works is one room all through** (`ashField`, by `liesOpen` in `openYards.ts`), and no other yard
+  has any of it.
 - **The desert has no quarters.** It is bare dunes with one landmark at a time, dealt out over cells of its own
   (`desertRoomAt` in `desertland.ts`).
 - **The border between two wings shows** (`borders`). The graveyard's hedges, the garden walls and the works' fences run
@@ -1025,7 +1041,7 @@ side by side belongs together, and another part of the place begins round a corn
 
 Every place has a mood (`moods.ts`, words in `types/moods.ts`): `serene`, `dreamy`, `curious`, `hopeful`,
 `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`. A whole wing shares one, so a stretch
-of offices is lonely and the next eerie. The mood and the place shape each other:
+of offices is lonely and the next eerie, and so does a whole bay of the sea (§ The sea). The mood and the place shape each other:
 
 - **Place to mood.** Each zone has its odds of each mood (`moodConfig.zones`): the sewers lean creepy, the
   fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead

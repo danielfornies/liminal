@@ -2,6 +2,7 @@ import { flowerAt } from '../../design/flowerFields';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { cornStandSize, cornStandSolid } from '../../materials/textures/cornTextures';
+import { smoothstep } from '../../shared/math';
 import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -26,6 +27,7 @@ const reach = {
     railings: 0.42,
     cliff: 0.12,
     mire: 1.1,
+    slagbank: 1.1,
 } as const satisfies Record<LandBorder, number>;
 
 /** The stretches of the edge at `side` that stand, round its opening. */
@@ -189,19 +191,29 @@ const drawRailings = (context: ChunkContext, side: Side, [from, to]: Vec2): void
     }
 };
 
-/** How high the bank of mud stands at a point of the world, from its foot at 0 to its crest at 1 of the way in. */
-const mireBankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
+/** How far the ends of a bank of slag run out past it, in metres. */
+const slagSpill = 0.9;
+
+/** How high a bank of mud or slag stands at a point of the world, from its foot at 0 to its crest at 1 of the way in. */
+const bankHeight = (context: Pick<ChunkContext, 'info' | 'size'>, [x, z]: Vec2): number => {
     const { coordinates } = context.info;
     const [worldX, worldZ] = [coordinates.x * context.size + x, coordinates.z * context.size + z];
     return 1.45 + 0.5 * valueNoise(worldX / 3.1, worldZ / 3.1, 6101) + 0.2 * valueNoise(worldX, worldZ, 6102);
 };
 
 /**
- * A bank of mud from `from` to `to` along `side`, slumped at its foot, and the roots of what stood on it hanging out
- * of its face.
+ * A bank of loose `soil` from `from` to `to` along `side`, slumped at its foot. Says where a point of its face lies: so
+ * many of its steps along, and so far in from the edge at a share of its height. Where it `spills`, each end sinks and runs
+ * out that many metres past the stretch, as whatever is tipped in a heap does.
  */
-const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): void => {
-    const { mesh, random } = context;
+const drawBank = (
+    context: ChunkContext,
+    side: Side,
+    [start, end]: Vec2,
+    soil: MaterialKey,
+    spills = 0,
+): { steps: number; point: (step: number, at: Vec2) => Vec3 } => {
+    const { mesh } = context;
     const [ox, , oz] = wallFacePoint(side, 0, 0, 0);
     const [ix, , iz] = wallFacePoint(side, 0, 0, 1);
     /** The face, as how far in from the edge it stands and how much of its height it has reached. */
@@ -212,16 +224,19 @@ const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): void
         [0.4, 0.86],
         [0, 1],
     ];
+    const [from, to] = [start - spills, end + spills];
     const steps = Math.max(1, Math.round((to - from) / 0.8));
     const point = (step: number, [inset, share]: Vec2): Vec3 => {
         const along = from + ((to - from) * step) / steps;
         const [x, , z] = wallFacePoint(side, along, 0, inset);
-        return [x, context.groundHeight([x, z]) + mireBankHeight(context, [x, z]) * share, z];
+        const risen = spills ? smoothstep(0, spills * 3, Math.min(along - from, to - along)) : 1;
+        const height = bankHeight(context, [x, z]) * share * risen;
+        return [x, context.groundHeight([x, z]) + height - (1 - risen) * 0.06, z];
     };
     for (let step = 0; step < steps; step++)
         for (let part = 0; part + 1 < profile.length; part++)
             mesh.quad(
-                'swampMud',
+                soil,
                 [
                     point(step, profile[part]),
                     point(step + 1, profile[part]),
@@ -230,6 +245,15 @@ const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): void
                 ],
                 [(ix - ox) * 0.8, 0.6, (iz - oz) * 0.8],
             );
+    return { steps, point };
+};
+
+/** A bank of mud from `from` to `to` along `side`, the roots of what stood on it hanging out of its face. */
+const drawMireBank = (context: ChunkContext, side: Side, [from, to]: Vec2): void => {
+    const { random } = context;
+    const { steps, point } = drawBank(context, side, [from, to], 'swampMud');
+    const [ox, , oz] = wallFacePoint(side, 0, 0, 0);
+    const [ix, , iz] = wallFacePoint(side, 0, 0, 1);
     for (let root = Math.round((to - from) / 1.6); root > 0; root--) {
         const step = random.range(0.2, steps - 0.2);
         const [sx, sy, sz] = point(step, [0.5, random.range(0.6, 0.95)]);
@@ -271,6 +295,8 @@ export const buildLandBorder = (context: ChunkContext, side: Side): void => {
             else if (border === 'flowerbank') drawFlowerBank(context, side, [from, to]);
             else if (border === 'railings') drawRailings(context, side, [from, to]);
             else if (border === 'mire') drawMireBank(context, side, [from, to]);
+            else if (border === 'slagbank')
+                drawBank(context, side, [from, to], context.info.zone.materials.floor, slagSpill);
             else {
                 const isLengthwise = side === 'n' || side === 's';
                 addCornBack(context, [ax, az], isLengthwise ? [bx, az] : [ax, bz]);
@@ -328,6 +354,7 @@ export const drawBorderOutline = (owner: EdgeOwner, mesh: MeshBatcher, side: Sid
         } else if (border === 'flowerbank') band('heavenLawn', -0.3, 1);
         else if (border === 'railings') band('graveStone', -0.3, railing.wall);
         else if (border === 'mire') band('swampMud', -0.3, 1.5);
+        else if (border === 'slagbank') band(owner.info.zone.materials.floor, -0.3, 1.5);
         else band('clippedHedge', -0.3, 1.2);
     }
 };

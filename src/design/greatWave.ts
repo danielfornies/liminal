@@ -1,5 +1,7 @@
 import { clamp, lerp, smoothstep } from '../shared/math';
+import { hashUnit } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
+import type { Mood } from '../types/moods';
 import type { WeatherTraits } from '../types/weather';
 import type { Bays } from './coastBays';
 
@@ -27,8 +29,8 @@ export type WaveStance = {
  *   Before the first there is none.
  * - Each time it goes unseen on a shore it comes `comes` nearer, and while it is watched it `creeps` by so much a second.
  * - `ebbs` is how far the tide has drawn out before it, in metres, with no wave yet and with the wave at its nearest.
- * - `omen` is over which stretch of its coming the shore feels it: the birds stop, the wind gets up to `wind` times the
- *   usual and the light falls to `light` of itself.
+ * - `wonderFrom` is how near it must be for anything impossible to be seen of it.
+ * - `omen` is over which stretch of its coming the shore feels it (see `WaveManner`).
  */
 export const greatWaveConfig = {
     stances: [
@@ -41,14 +43,103 @@ export const greatWaveConfig = {
     comes: 0.045,
     creeps: 0.0003,
     ebbs: [0.7, 5.6],
-    omen: { from: 0.55, to: 0.95, wind: 1.9, light: 0.72 },
+    wonderFrom: 0.5,
+    omen: { from: 0.55, to: 0.95 },
 } as const;
+
+/**
+ * What the wave is like off one bay, which the bay's mood decides. How near it is, and whether it is there at all, is never
+ * the mood's to say.
+ *
+ * - `look`: how fast its water climbs (`pace`), how bright its water is (`shade`), how much light comes through under the crest
+ *   (`glow`), how much foam lies on it (`foam`), how `rough` its water is and how `ragged` its crest, how plainly it stands out
+ *   of the haze (`clear`) and how far its crest hangs out (`leans`), each to the usual; and how far it is drained of colour
+ *   (`grey`), from 0 to 1.
+ * - `sound`: how loud its weight in the air is and its falling crest, to the usual, the low `note` it hums, from 0 to 1, and
+ *   what it leaves of the `surf` on the beach.
+ * - `shore`: what is left of the birds' song and of the light as it comes near, and how hard the wind then blows.
+ */
+export type WaveManner = {
+    look: Record<'pace' | 'shade' | 'glow' | 'foam' | 'rough' | 'ragged' | 'grey' | 'clear' | 'leans', number>;
+    sound: Record<'weight' | 'crest' | 'note' | 'surf', number>;
+    shore: Record<'birds' | 'light' | 'wind', number>;
+};
+
+export const waveManners = {
+    /** Slow and smooth, the light coming through it, and almost no sound. */
+    glassy: {
+        look: { pace: 0.55, shade: 1.1, glow: 2.4, foam: 0.3, rough: 0.5, ragged: 0.35, grey: 0, clear: 1, leans: 0.9 },
+        sound: { weight: 0.35, crest: 0.1, note: 0, surf: 1 },
+        shore: { birds: 1, light: 0.92, wind: 0.8 },
+    },
+    /** Pale and grey, half of it lost in the haze, humming one low note. */
+    faded: {
+        look: { pace: 0.8, shade: 1, glow: 0.5, foam: 0.7, rough: 0.8, ragged: 0.7, grey: 0.8, clear: 0.45, leans: 1 },
+        sound: { weight: 0.6, crest: 0.2, note: 1, surf: 0.8 },
+        shore: { birds: 0, light: 0.8, wind: 1.3 },
+    },
+    /** No foam, no spray and no sound at all, and the wind drops. */
+    silent: {
+        look: { pace: 0.7, shade: 0.7, glow: 0.8, foam: 0, rough: 0.4, ragged: 0.1, grey: 0.3, clear: 1.7, leans: 1 },
+        sound: { weight: 0, crest: 0, note: 0, surf: 0.1 },
+        shore: { birds: 0, light: 0.75, wind: 0.15 },
+    },
+    /** Nearly black, its crest in rags, and a roar that is felt. */
+    black: {
+        look: {
+            pace: 1.5,
+            shade: 0.24,
+            glow: 0.05,
+            foam: 1.1,
+            rough: 1.25,
+            ragged: 1.35,
+            grey: 0.4,
+            clear: 2.2,
+            leans: 1.35,
+        },
+        sound: { weight: 1.25, crest: 1.6, note: 0, surf: 1 },
+        shore: { birds: 0, light: 0.6, wind: 2.2 },
+    },
+} as const satisfies Record<string, WaveManner>;
+
+/** Which wave stands off a bay of each mood. */
+export const waveMannerOf = {
+    serene: 'glassy',
+    dreamy: 'glassy',
+    curious: 'glassy',
+    hopeful: 'glassy',
+    solitary: 'glassy',
+    lonely: 'faded',
+    melancholy: 'faded',
+    eerie: 'silent',
+    creepy: 'black',
+    menacing: 'black',
+} as const satisfies Record<Mood, keyof typeof waveManners>;
+
+/**
+ * What is impossible about the wave off the last bays of a walk, one thing to a bay: `stops` is water that stands still while
+ * it is stared at, and `swims` something vast that crosses inside its face.
+ */
+export const waveWonders = ['stops', 'swims'] as const;
+export type WaveWonder = (typeof waveWonders)[number];
+
+/** The wonder off one bay of a walk. Each comes once, the seed says in which order, and never off the first shore of several. */
+export const waveWonder = (seed: number, { bays }: Pick<Bays, 'bays'>, bay: number): WaveWonder | undefined => {
+    const late = bay - (bays.length - waveWonders.length);
+    if (late < 0 || (bay === 0 && bays.length > 1)) return undefined;
+
+    const turned = hashUnit(seed, 'wave wonder') < 0.5 ? 1 : 0;
+    return waveWonders[(late + turned) % waveWonders.length];
+};
 
 /** How near the wave may come off one bay of a walk: from the least, on the way there, to the most, however long one stays. */
 export const waveSpan = ({ bays }: Pick<Bays, 'bays'>, bay: number): Vec2 => [
     bay / bays.length,
     (bay + 1) / bays.length,
 ];
+
+/** The wave as one bay has it: how near it may come (`waveSpan`), the mood it takes after, and its wonder where it has one. */
+export type WaveAshore = { span: Vec2; mood: Mood; wonder?: WaveWonder };
 
 /** How the wave stands once it has come so `near`; none where there is only the sea. */
 export const waveStance = (near: number): WaveStance | undefined => {
@@ -83,15 +174,14 @@ export const waveOmen = (near: number): number => {
     return smoothstep(from, to, near);
 };
 
-/** What is left of the weather under the wave, as far as its `omen` is felt: a wind off it, and less light. */
-export const underWave = (traits: WeatherTraits, omen: number): WeatherTraits => {
-    if (omen <= 0) return traits;
-
-    const { wind, light } = greatWaveConfig.omen;
-    return {
-        ...traits,
-        wind: Math.max(traits.wind, lerp(traits.wind, wind, omen)),
-        fill: traits.fill * lerp(1, light, omen),
-        sun: traits.sun * lerp(1, light, omen),
-    };
-};
+/** What is left of the weather on the `shore` of the wave, as far as its `omen` is felt. */
+export const underWave = (
+    traits: WeatherTraits,
+    omen: number,
+    { wind, light }: WaveManner['shore'],
+): WeatherTraits => ({
+    ...traits,
+    wind: lerp(traits.wind, wind, omen),
+    fill: traits.fill * lerp(1, light, omen),
+    sun: traits.sun * lerp(1, light, omen),
+});

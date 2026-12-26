@@ -26,25 +26,37 @@ export const freesound = (author: string, id: number, uploader: string, title: s
 
 export const decibels = (value: number): number => 20 * Math.log10(value + 1e-12);
 
-/** Downloads a recording once, and decodes it to mono floating-point samples at `sampleRate`. */
-export const samplesOf = (
+/** Downloads a recording once, and decodes it to floating-point samples at `sampleRate`, its channels interleaved. */
+const decoded = (
     recording: Pick<FreesoundRecording, 'page' | 'preview'>,
     sampleRate: number,
+    channels: 1 | 2,
 ): Float32Array => {
     mkdirSync(cacheFolder, { recursive: true });
     const name = basename(recording.preview, '.mp3');
     const download = join(cacheFolder, `${name}.mp3`);
-    const decoded = join(cacheFolder, `${name}-${sampleRate}.wav`);
+    const wave = join(cacheFolder, `${name}-${sampleRate}${channels === 2 ? '-stereo' : ''}.wav`);
     if (!existsSync(download)) {
         process.stdout.write(`  downloading ${recording.page}…\n`);
         execFileSync('curl', ['-sfL', '-o', download, recording.preview]);
     }
-    if (!existsSync(decoded))
-        execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${sampleRate}`, '-c', '1', download, decoded]);
-    return readWave(readFileSync(decoded));
+    if (!existsSync(wave))
+        execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${sampleRate}`, '-c', String(channels), download, wave]);
+    return readWave(readFileSync(wave));
 };
 
-/** The samples of a mono floating-point WAVE file. */
+/** A recording's samples at `sampleRate`, made mono. */
+export const samplesOf = (recording: Pick<FreesoundRecording, 'page' | 'preview'>, sampleRate: number): Float32Array =>
+    decoded(recording, sampleRate, 1);
+
+/** The left and the right samples of a stereo recording at `sampleRate`. */
+export const stereoSamplesOf = (recording: FreesoundRecording, sampleRate: number): [Float32Array, Float32Array] => {
+    const both = decoded(recording, sampleRate, 2);
+    const side = (offset: 0 | 1) => new Float32Array(both.length / 2).map((_, i) => both[2 * i + offset]);
+    return [side(0), side(1)];
+};
+
+/** The samples of a floating-point WAVE file, its channels interleaved. */
 const readWave = (bytes: Buffer): Float32Array => {
     for (let offset = 12; offset < bytes.length; ) {
         const size = bytes.readUInt32LE(offset + 4);
@@ -57,18 +69,18 @@ const readWave = (bytes: Buffer): Float32Array => {
     throw new Error('no data in WAVE file');
 };
 
-/** Writes mono floating-point samples at `sampleRate` as a WAVE file. */
-export const writeWave = (samples: Float32Array, sampleRate: number, target: string): void => {
+/** Writes floating-point samples at `sampleRate` as a WAVE file, those of two `channels` interleaved. */
+export const writeWave = (samples: Float32Array, sampleRate: number, target: string, channels: 1 | 2 = 1): void => {
     const header = Buffer.alloc(44);
     header.write('RIFF', 0, 'ascii');
     header.writeUInt32LE(36 + samples.byteLength, 4);
     header.write('WAVEfmt ', 8, 'ascii');
     header.writeUInt32LE(16, 16);
     header.writeUInt16LE(3, 20);
-    header.writeUInt16LE(1, 22);
+    header.writeUInt16LE(channels, 22);
     header.writeUInt32LE(sampleRate, 24);
-    header.writeUInt32LE(sampleRate * 4, 28);
-    header.writeUInt16LE(4, 32);
+    header.writeUInt32LE(sampleRate * 4 * channels, 28);
+    header.writeUInt16LE(4 * channels, 32);
     header.writeUInt16LE(32, 34);
     header.write('data', 36, 'ascii');
     header.writeUInt32LE(samples.byteLength, 40);

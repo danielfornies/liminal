@@ -366,7 +366,7 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   in clusters like spires (`spires`), a nave of them with its aisles and porch, into the smog. Afar, a
   stand-in draws the same heap's outline (`plantSteps`). Over `nearHeight` it is drawn coarser and without rails.
   `drawPlantFace` dresses any other flank the same way, as those of the mountain a yard is built round
-  (`props/plantMountain.ts`).
+  (`props/plantMountain.ts`). Round an open yard it stands no higher than the roof behind it (`plantLimitOf`).
 
 - `suburb` (the back gardens): the backs of houses (`suburbFacades.ts`), each in its own brick or render under
   its own gable or slope of tiles, with a back door, a kitchen window, bedroom windows and a chimney.
@@ -626,6 +626,7 @@ drystone wall and a hedge, low enough to look over. A `flowerbank` is a long rou
 `railings` are spear-tipped bars on a low coped wall, seen through into the mist. A `cliff` draws nothing: the canyon's rooms fill
 their own edges with rock, so between two of them only the collider stands, and the rock runs on.
 `mire` is a bank of mud with roots out of it.
+`slagbank` is a low bank of slag round the open yards of the works, its ends sinking away (`design/openYards.ts`).
 `corn` is a stand of corn. All stop a body as a wall does, and nothing is hung on them (`mountOnWall`). Corn (`elements/corn.ts`) shows whole
 plants along every face, in two ranks: a jointed stalk, dead leaves hanging at its foot, green ones arching out over the
 way, a tassel. Behind them stands a painted rank too thick to see through. Nine plants of each kind are grown once and set

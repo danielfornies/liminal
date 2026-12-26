@@ -9,7 +9,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 | File | What it plays |
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
-| `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
+| `thunder.ts`, `thunderRecordings.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `recordedTakes.ts` | Plays sets of recorded takes: loads each file, splits it into its takes and picks among them |
 | `playerSounds.ts` | The sets of recorded steps and breaths |
@@ -31,7 +31,7 @@ recorded too (§ The player's body), and so are the doors (§ Doors).
 Each zone's `soundscape` mixes fourteen looping beds at its own levels, and crossfades as you walk between
 zones. **Nothing between 500 and 2000 Hz may hold on
 without a break**: steady noise there is a hairdryer, however quiet. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
-`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). The great wave is felt as a slow weight in the air, and its crest is heard falling as it comes near (`FarWave` in `water.ts`). **A sound that comes from something is heard from somewhere**, never
+`clock`, `techno`, `machines`, the presses and engines of the works, and `surf`, the sea breaking and drawing back (`soundBeds.ts`). The great wave is felt as a slow weight in the air, and its crest is heard falling as it comes near (`FarWave` in `water.ts`). How it sounds is its bay's mood's (`waveManners` in `design/greatWave.ts`): a lonely one hums a low note, and an eerie one takes the surf's sound away as well as its own. **A sound that comes from something is heard from somewhere**, never
 evenly in both ears (`heard` in `bedVoices`):
 
 - the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the
@@ -109,11 +109,17 @@ dragging (`dragging.ts`).
     the first is heard to run, and all of them to walk.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
-(`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
-fell, and muffled under a roof. Over a sea of cloud the storm lies below, and its thunder comes from under
-the ears (`thunderBelow`). The peals are recordings, CC0 from Freesound, credited in
-`public/sounds/thunder/CREDITS.md`. Until they have loaded, or if they cannot, a rumble of filtered noise
-stands in.
+(`thunder.ts`). Over a sea of cloud the storm lies below, and its thunder comes from under the ears (`thunderBelow`).
+
+- **A near strike cracks at once**, sharp and wide, and a far peal rolls on under it (`roll`). In the open the halls add
+  next to nothing (`echo`), since the recording brings echoes of its own.
+- **A far one only rumbles**, duller and quieter the further it fell. Any is muffled under a roof.
+- None of the half of the recordings heard most lately plays again.
+
+The peals are recordings, CC0 from Freesound (`thunderRecordings.ts`), credited in `public/sounds/thunder/CREDITS.md`.
+`scripts/sounds/thunder.ts` cuts the near ones, from recordings of strikes close to the microphone. It
+keeps them in stereo with their lows, highs and peaks whole: a mono, dulled or squashed crack sounds cheap. Until they
+have loaded, or if they cannot, a rumble of filtered noise stands in.
 
 ## The player's body
 

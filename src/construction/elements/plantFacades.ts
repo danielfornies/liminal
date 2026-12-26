@@ -1,3 +1,5 @@
+import type { ArchetypeId } from '../../design/archetypes';
+import { isOpenYard } from '../../design/openYards';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { clamp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
@@ -23,6 +25,13 @@ export const plantHeightAt = (seed: number, [x, z]: Vec2): number => {
     const swell = 0.5 + 0.75 * valueNoise(x / wavelength, z / wavelength, hash(seed, 'plant'));
     return lowest + (highest - lowest) * clamp(swell, 0, 1) ** 1.5;
 };
+
+/**
+ * How high the plant may be heaped at most over a wall `wall` metres high round a yard of `archetype`: just over whatever stands
+ * behind it where the yard lies open, so that its sky comes down low.
+ */
+export const plantLimitOf = (archetype: ArchetypeId, wall: number): number =>
+    isOpenYard(archetype) ? wall + 1 : Number.POSITIVE_INFINITY;
 
 const steels = ['rustDeep', 'rustBright', 'sootyIron', 'rustDeep', 'machineGreen'] as const;
 const claddings = ['worksPlate', 'worksConcrete', 'worksSheeting', 'worksBrick'] as const satisfies MaterialKey[];
@@ -476,7 +485,8 @@ const drawPlantBay = (site: FacadeSite, bay: Bay): number => {
     const { random, context, mesh } = site;
     const [x0, x1] = bay.span;
     const [wx, wz] = mesh.worldPoint([middleOf(bay.span), 0, 0]);
-    const summit = plantHeightAt(context.info.worldSeed, [wx, wz]);
+    const { worldSeed, record } = context.info;
+    const summit = Math.min(plantHeightAt(worldSeed, [wx, wz]), plantLimitOf(record.archetype, site.top));
     const deck = bay.passage ? bay.passage.heights[1] + 0.75 : Math.max(bay.street + 3.1, 3.1) + random.range(0, 1.1);
     drawFoot(site, bay, deck);
     const low = heapTiers(site, bay.span, [deck, summit], random.range(1.1, 2.2), site.top);

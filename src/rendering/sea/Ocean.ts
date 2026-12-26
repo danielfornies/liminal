@@ -135,7 +135,8 @@ export class Ocean {
 
     /** How near the great wave is heard to be from where the eye is, from 0 where there is none to 1. */
     get dread(): number {
-        return this.tsunami.hasRisen ? this.tsunami.near * this.felt : 0;
+        const { hasRisen, near, moves } = this.tsunami;
+        return hasRisen ? near * this.felt * moves : 0;
     }
 
     /** How far the shore the eye is on tells that the great wave is over it, from 0 to 1. */
@@ -242,7 +243,7 @@ export class Ocean {
         if (here && sea.z > 0) this.lures.update(deltaSeconds, this.eye, here, seaProfiles[this.world.profile].lip);
         else this.lures.hide();
         this.shapes.update(deltaSeconds, this.eye, level, (point) => this.at(point));
-        this.tsunami.update(deltaSeconds, camera, level, this.world.waveSpanAt([x, z]));
+        this.tsunami.update(deltaSeconds, camera, level, this.world.waveAt([x, z]));
         if (here && sea.z === 0) this.felt = smoothstep(-waveFelt.from, -waveFelt.all, here.out + this.tide.out);
     }
 
