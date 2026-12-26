@@ -9,6 +9,19 @@ This applies to every dream with a sea in it, including the one you are in.
 - You could stand one room away from the sea and not hear it. You now can. It is faint, and it comes from the side the sea is on, or through the wall if there is a wall. If you turn your head, it stays where it is.
 - Between one bay and the next there is nothing to hear. If you hear it there, it is something else.
 
+## 26 December 2026, the far side of the houses
+
+This applies to every dream, including the one you are in.
+
+- From far off, a row of houses had a roof like the edge of a saw. It has roofs now, and chimneys.
+- The houses round the back gardens had no windows on the side that faces the fields. They have some now. A few are lit. They could not see you before.
+
+## 26 December 2026, the halls in the dunes
+
+This applies to every dream, including the one you are in.
+
+- The halls out in the dunes were large brown boxes until you were nearly at the door. They climb in steps now, near and far, and look a good deal older. There is no way up. There does not seem to be anything in there either.
+
 ## 26 December 2026, something with too many edges
 
 This applies to every dream with a sea in it, including the one you are in.
