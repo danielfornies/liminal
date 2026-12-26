@@ -448,7 +448,9 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   crag rises along such an edge, no corner beside it is rounded, and a roof runs on along the next chunk of the same
   building, or ends in a hip or a gable where it stops (`FacadeSite.endOf`):
   - a great hotel in the snow, stone under a steep roof with dormers, and a bath house of logs (`lodgeFacades.ts`);
-  - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from;
+  - a temple in the desert (`templeFacades.ts`), its wall leaning back in the stone its halls are cut from. Over each hall
+    the open ground before it raises two or three terraces, near and far alike (`templeRoof.ts`), clear of every ceiling
+    under them. An amber hall whose ceiling goes higher than its zone's needs a casing there, as the stepped atrium has;
   - a furniture store and a block of offices in the farmland (`boxFacades.ts`).
   - From too far off to be built, such a building is a box in its `facing` (`standIn.ts`), with the windows `farFronts.ts` gives it.
 

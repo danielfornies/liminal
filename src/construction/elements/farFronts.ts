@@ -11,6 +11,7 @@ import { drawFlank, flankFoot } from './flanks';
 import { drawMinster } from './minster';
 import { drawRooftops } from './rooftops';
 import { drawSeawall } from './seawall';
+import { drawTempleRoof } from './templeRoof';
 
 /**
  * How the fronts of an outdoor place are drawn on a chunk too far off to build: house by house, each in a facing of its
@@ -156,6 +157,7 @@ export const drawFarFront = (owner: EdgeOwner, mesh: MeshBatcher, side: Side, in
     drawRooftops(owner, mesh, side, style, inset);
     drawSeawall(owner, mesh, side, style, inset);
     drawMinster(owner, mesh, side, style, inset);
+    drawTempleRoof(owner, mesh, side, style, inset);
     const front = style && farFronts[style];
     if (!front) return;
 

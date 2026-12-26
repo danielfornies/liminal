@@ -26,6 +26,7 @@ import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { suburbFacade } from './suburbFacades';
 import { templeFacade } from './templeFacades';
+import { drawTempleRoof } from './templeRoof';
 
 const facadeBuilders = {
     souk: soukFacade,
@@ -144,5 +145,6 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
         drawRooftops(context, context.mesh, side, style);
         drawSeawall(context, context.mesh, side, style);
         drawMinster(context, context.mesh, side, style);
+        drawTempleRoof(context, context.mesh, side, style);
     });
 };

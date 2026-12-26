@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the halls in the dunes
+
+This applies to every dream, including the one you are in.
+
+- The halls out in the dunes were large brown boxes until you were nearly at the door. They climb in steps now, near and far, and look a good deal older. There is no way up. There does not seem to be anything in there either.
+
 ## 26 December 2026, one sky
 
 This applies to every dream, including the one you are in.
