@@ -110,6 +110,7 @@ export const openGame = (): void => {
                 uneaseKinds.find((kind) => kind === parameters.get('unease')) ?? (tryingWarning ? 'dark' : undefined),
             weather: weatherStates.find((state) => state === parameters.get('weather')),
             wave: waveParameter,
+            abyss: parameters.has('abyss'),
             wonder: waveWonders.find((wonder) => wonder === parameters.get('wonder')),
             hour: typedKeys(hourNames).find((name) => name === parameters.get('hour')),
             dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),

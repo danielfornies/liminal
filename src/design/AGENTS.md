@@ -25,6 +25,7 @@ the save, physics, doors and unease.
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
+| `abyss.ts` | What waits past the lip of the abyss: when it calls, goes by and comes, and how long whoever is let go falls |
 | `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `highWater.ts` | The line the sea has left on the walls past the last shore, and what it leaves at home |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
@@ -484,6 +485,19 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
 - **Walking in.** Nobody swims, drowns or runs out of breath. Down to the lip the bed is walked like any ground,
   and there the water grows heavier with each step until the next does not come (`abyssPace` in
   `player/wading.ts`). **Never put a wall there.**
+- **What lives past the lip** (`abyss.ts`, played out by `world/Abyss.ts`) is heard from far up the slope, and seen only by
+  someone who stands at the lip. Its times and distances are in `abyssConfig`:
+  - **Its voice is far off** all the way down (`heard`, `abyssDistance`), and close only at the lip.
+  - **At the lip a cold light wells up far down now and then** (`glow`), and shapes too big to make out whole pass before it.
+    After a few seconds the thing itself goes by (`passes`).
+  - **Whoever lingers is come for** (`comes`). Something clicks close by, its voice stops and the lamps fail (`hushed`), and
+    then it is there. Going back up the slope in time is enough, though it remembers for a while (`forgets`).
+  - **Whoever pushes on is let go** (`insists`). They plunge into the dark with hardly a say in where, and it finds them on
+    the way down (`falls`). Nothing brings them back up.
+  - **It harms as the beasts that hunt do**: all goes dark, and they come round on the nearest beach
+    (`WorldLayout.beachNear`), facing the sea, hurt for a minute or so. Nothing in the save changes but where they are. Where no
+    beach is in reach, it leaves them be and the water holds them.
+  - `?zone=sea&abyss` begins the walk just short of the lip.
 - **A way along the bottom.** A lit door on the bed of the deep comes out on the bed off another shore, a dozen rooms off or
   more and as deep as they went in, for whoever has walked down that far (`WorldLayout.otherShore`). It goes one way, and the
   climb to the beach is before them.

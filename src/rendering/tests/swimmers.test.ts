@@ -1,6 +1,6 @@
 import { type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
-import { fishGeometry, leviathanGeometry, sharkGeometry } from '../sea/swimmers';
+import { fishGeometry, jaws, leviathanGeometry, sharkGeometry } from '../sea/swimmers';
 import { humpbackGeometry, spermWhaleGeometry } from '../sea/whales';
 
 const swimmers = {
@@ -63,4 +63,18 @@ test('hundreds of fish cost less than a room, and one great thing far less', () 
     expect(trianglesOf(sharkGeometry())).toBeLessThan(16_000);
     for (const draw of [humpbackGeometry, spermWhaleGeometry, leviathanGeometry])
         expect(trianglesOf(draw())).toBeLessThan(20_000);
+});
+
+test('only the great thing opens its jaws, the lower one, from its hinge to its tip', () => {
+    const jawsOf = (geometry: BufferGeometry) => {
+        const { skin, position } = geometry.attributes;
+        return Array.from({ length: skin.count }, (_, index) => ({
+            opens: -skin.getY(index),
+            along: position.getZ(index),
+        })).filter(({ opens }) => opens > 0);
+    };
+    for (const draw of [sharkGeometry, humpbackGeometry, spermWhaleGeometry]) expect(jawsOf(draw())).toEqual([]);
+    const jaw = jawsOf(leviathanGeometry());
+    expect(jaw.length).toBeGreaterThan(100);
+    for (const { opens, along } of jaw) expect(opens).toBeCloseTo(along - jaws.hinge, 5);
 });

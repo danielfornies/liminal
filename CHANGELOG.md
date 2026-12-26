@@ -9,6 +9,17 @@ This applies to every dream, including the one you are in.
 - Seen from the graves, the cathedral was a very tall hedge. It is now a cathedral: buttresses, pinnacles, gables, a spire or two. A few of its windows are lit. No service is scheduled.
 - The office on the downs was a blank sheet from a distance. It has floors now, and somebody is working late.
 
+## 26 December 2026, the edge
+
+This applies to every dream with a sea in it, including the one you are in.
+
+- The very old thing that used to swim past in the deep has gone back to where the sea floor ends. You will not see it before then. You will hear it before then.
+- It is a long way off. It goes on being a long way off until you reach the edge, and then it is not.
+- Now and then something lights up at the bottom. It would have been better not to see what was in front of it.
+- You are free to stand there and look down. It would be wise not to make an evening of it.
+- The water still stops you at the edge. If you insist, it will stop stopping you.
+- Whoever it takes is washed up on the beach, a little the worse for it. So far.
+
 ## 26 December 2026, two breaths
 
 This applies to every dream, including the one you are in.

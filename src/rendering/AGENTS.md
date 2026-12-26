@@ -498,9 +498,17 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
 - **What swims** (`DeepShapes.ts`, its shapes in `swimmers.ts` and `whales.ts`) is a share of the light of the water behind it, so it is
   never paler than that water. Far off it is all darkness. From near, its back takes the day from above and its skin
   shows (`skinConfig`). Sharks and banks of fish come, cruise a while at the edge of sight, sheer off from the player and
-  leave the water empty again (`stays` and `waits`). Past the lip, something 46 m long goes by now and then.
-  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it, and
-  makes off as the great thing comes.
+  leave the water empty again (`stays` and `waits`).
+  A humpback or a sperm whale comes once in a few minutes, one at a time, where the water is deep enough for it. By the lip
+  all of them make off, and the water there is left to what lives past it.
+- **What lives in the abyss** (`GreatThing.ts`) is drawn only for someone at the lip or past it (`design/AGENTS.md` § The sea).
+  Out in the dark nothing shows it but the glow (`AbyssGlow.ts`), a light on a sphere round the eye:
+  - **A shape there is the glow less what it stops** (`glow` in `deepConfig`), worked out from the same `lightAlong` as the glow
+    itself, so the water between closes over it with distance. One flat colour makes a paper cut-out of it.
+  - Past `lost` it is discarded: beyond the sphere it would have the glow both on it and before it.
+  - Keep the shapes few, unlike in size and mostly under the edge of the bed. Two are enough.
+  - As it strikes, its head is thrown back by half of what its jaws are open, so one goes over the eye and one under.
+    Vertices with a negative `skin.y` are its lower jaw, by how far they lie from its hinge.
 - **All that swims alone shares one material**, and how each moves is in the `gait` of its mesh. The warming of a shark's
   shader so serves the whales and the great thing too, which would otherwise hold up the picture as they first come.
 - **The wave that never arrives** (`Tsunami.ts`) stands across the whole horizon, as near as the walk has brought it
