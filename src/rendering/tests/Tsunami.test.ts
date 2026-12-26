@@ -58,6 +58,20 @@ describe('the wave that never comes', () => {
         expect(wave.dread).toBeGreaterThan(before + 0.05);
     });
 
+    test('has its water climb all the way, ever faster', () => {
+        const { geometry } = shore().wave.mesh;
+        const [profile, position] = [geometry.getAttribute('profile'), geometry.getAttribute('position')];
+        const climbs = Array.from({ length: profile.count }, (_, index) => index)
+            .filter((index) => position.getX(index) === -1)
+            .map((index) => ({ rise: profile.getY(index), travelled: profile.getZ(index) }));
+        const top = climbs.findIndex(({ rise }) => rise === 1);
+        const paces = climbs.slice(1, top + 1).map(({ rise, travelled }, index) => {
+            expect(rise).toBeGreaterThan(climbs[index].rise);
+            return (rise - climbs[index].rise) / (travelled - climbs[index].travelled);
+        });
+        expect(paces).toEqual([...paces].sort((a, b) => a - b));
+    });
+
     test('stands off no other shore, and is not seen from under the sea', () => {
         const { wave, look, shared } = shore();
         look(tsunamiConfig.after * 2, 'inland', false);
