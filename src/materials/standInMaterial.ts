@@ -6,6 +6,8 @@ import {
     Fn,
     floor,
     fract,
+    If,
+    length,
     max,
     mix,
     normalize,
@@ -17,6 +19,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { clearThrough, skyAir } from '../rendering/skyAir';
 import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -50,9 +53,9 @@ export type SkylineLook = {
 /**
  * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
  * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
- * the view ray like every other surface. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo`
- * is its colour from far off, and `a_light` the share of its place's fill that reaches it, whether the sun does, and
- * whether it is the outside of a building.
+ * the view ray like every other surface. The outside of a building is seen through the open air over the roofs
+ * instead. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo` is its colour from far off, and
+ * `a_light` the share of its place's fill that reaches it, whether the sun does, and whether it is such an outside.
  */
 export const createStandInMaterial = (shared: SharedUniforms, skyline?: SkylineLook): MeshBasicNodeMaterial => {
     const environmentFill = uniform(standInLight.environmentFill);
@@ -82,9 +85,18 @@ export const createStandInMaterial = (shared: SharedUniforms, skyline?: SkylineL
                 .mul(1 / Math.PI)
                 .add(environment),
         );
-        if (!skyline || !remains) return vec4(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }), 1);
+        if (skyline && remains) return vec4(skyline.throughAir(color, positionWorld), remains);
 
-        return vec4(skyline.throughAir(color, positionWorld), remains);
+        const seen = vec3(0).toVar();
+        // Over the roofs lies the open air the eye is in, and not that of the rooms under them.
+        If(light.z.greaterThan(0.5), () => {
+            const haze = skyAir(shared, cameraPosition.xz, 0).toVar();
+            const away = length(positionWorld.sub(cameraPosition));
+            seen.assign(mix(haze.rgb, color, clearThrough(shared, away, positionWorld.y, haze.a)));
+        }).Else(() => {
+            seen.assign(applyAtmosphericFog(shared, color, positionWorld, { fromSea: false }));
+        });
+        return vec4(seen, 1);
     })();
     material.maskNode = presence.greaterThanEqual(1).or(bayer(screenCoordinate.xy).lessThan(presence));
     return material;

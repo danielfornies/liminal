@@ -9,10 +9,14 @@ import { type Side, sides } from '../types/world';
 import { borderOf } from './borderOf';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { ridgeHeightOf, standsInCrags } from './elements/crags';
+import { drawFarFront } from './elements/farFronts';
 import { drawFarmOutline } from './elements/farmFacades';
 import { drawBorderOutline } from './elements/landBorders';
+import { drawLandWall, type FaceGrain } from './elements/landFace';
+import { drawOuterWalls, farRoofOf } from './elements/outerWalls';
 import { plantLimitOf, plantOutline, plantSteps, spires } from './elements/plantFacades';
 import { hangsInTheSky, raiseSkyGallery } from './elements/skyGallery';
+import { landWallOn } from './landCrest';
 import type { MeshBatcher } from './MeshBatcher';
 import { buildGround, buildLandBelow, buildLandOver } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -34,6 +38,9 @@ import {
  * gives way to the other. A ground that runs out over another lies `laidLift` over it, as far off as it is seen from.
  */
 export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06, laidLift: 0.08 } as const;
+
+/** How finely the face of a wall that is the land itself is drawn from afar. */
+const landGrain: FaceGrain = { column: 2, row: 2.6, proud: 0.03 - standInConfig.wallInset, isHollow: true };
 
 /** How a ridge of crags is drawn from afar: the peaks along an edge, and how far its foot reaches into the chunk. */
 const ridgeConfig = { peaks: 8, foot: 1.7, crest: 0.25 } as const;
@@ -72,7 +79,7 @@ const drawRidge = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     }
 };
 
-/** One edge wall as its pieces round the opening, inward faces only, lower and upper finish split at the wainscot. */
+/** One edge wall as its pieces round the opening, lower and upper finish split at the wainscot. */
 const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
     const { zone, edges } = owner.info;
     const span = openSpanOf(edges[side].shape);
@@ -87,6 +94,18 @@ const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => 
     const { wallLower, wallUpper } = facing ? { wallLower: facing, wallUpper: facing } : zone.materials;
     for (const segment of wallSegments([0, owner.size], openings, height, edgeWallBottom(owner, side))) {
         const top = segment.top ?? height;
+        // Under the sky its back shows too, over a lower wall beyond it.
+        if (owner.isOutdoor)
+            mesh.quad(
+                wallUpper,
+                [
+                    wallFacePoint(side, segment.start, segment.bottom, -worldConfig.wallHalfThickness),
+                    wallFacePoint(side, segment.end, segment.bottom, -worldConfig.wallHalfThickness),
+                    wallFacePoint(side, segment.end, top, -worldConfig.wallHalfThickness),
+                    wallFacePoint(side, segment.start, top, -worldConfig.wallHalfThickness),
+                ],
+                [-normal[0], 0, -normal[2]],
+            );
         for (const [material, bottom, upTo] of [
             [wallLower, segment.bottom, Math.min(top, zone.wainscotHeight)],
             [wallUpper, Math.max(segment.bottom, zone.wainscotHeight), top],
@@ -165,22 +184,27 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         elevation: info.elevation,
         flatAreas: [],
     };
-    const owner: EdgeOwner = {
+    const plain: EdgeOwner = {
         info,
         isOutdoor: zone.enclosure === 'outdoor',
         ceilingHeight: zone.ceilingHeight,
         size,
         groundHeight: (point) => groundHeight(terrain, point),
     };
-    const { floor, ceiling, wallUpper } = zone.materials;
+    // A room that climbs to a higher floor has its roof over the way out up there.
+    const owner: EdgeOwner = plain.isOutdoor
+        ? plain
+        : { ...plain, ceilingHeight: Math.max(...sides.map((side) => edgeWallHeight(plain, side))) };
+    const { floor, ceiling } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
     if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters, 0.6);
     else if (isFlat(terrain)) mesh.level(floor, area, 0);
     else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters, { raised: standInConfig.laidLift });
     if (!owner.isOutdoor) {
-        mesh.level(ceiling, area, zone.ceilingHeight, 'down');
-        if (info.landOver) buildLandOver(mesh, info, zone.ceilingHeight);
-        else mesh.level(wallUpper, area, zone.ceilingHeight);
+        mesh.level(ceiling, area, owner.ceilingHeight, 'down');
+        if (info.landOver) buildLandOver(mesh, info, owner.ceilingHeight);
+        else mesh.level(farRoofOf(info), area, owner.ceilingHeight);
+        drawOuterWalls(owner, mesh);
     }
     for (const side of sides) {
         if (isAloftEdge(owner, side)) continue;
@@ -189,7 +213,13 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         if (standsInCrags(info.record) && standsInCrags(neighbor)) {
             if (shape.kind !== 'open') drawRidge(owner, mesh, side);
         } else if (borderOf(owner, side)) drawBorderOutline(owner, mesh, side);
-        else drawEdgeWall(owner, mesh, side);
+        else {
+            drawEdgeWall(owner, mesh, side);
+            drawLandWall(owner, mesh, side, landGrain);
+            drawFarFront(owner, mesh, side, standInConfig.wallInset);
+            // The rock stands before a building's wall and before other land as well.
+            if (standsInCrags(info.record) && landWallOn(owner, side)) drawRidge(owner, mesh, side);
+        }
         if (zone.form?.facade === 'plant' && shape.kind !== 'open' && !borderOf(owner, side))
             drawPlantOutline(owner, mesh, side);
         if (frontOn(info.record.zone, neighbor.zone)) continue;

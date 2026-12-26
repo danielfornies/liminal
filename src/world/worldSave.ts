@@ -19,6 +19,7 @@ import {
 import { type LearntReactions, reactions } from '../design/reactions';
 import { isMotif } from '../design/returning';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
+import type { WaveAnswer } from '../design/waveAnswer';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { isRecord, typedKeys } from '../shared/objects';
 import { hash } from '../shared/random';
@@ -94,6 +95,8 @@ export type WorldSave = {
     seas?: Record<string, number>;
     /** The mood of each bay of the coast, by its place along the walk, once anyone has been near it (`bayMood`). */
     bayMoods?: Record<string, Mood>;
+    /** How the last shore answered the way the dream was walked, settled with its mood; none where it did not. */
+    waveAnswer?: WaveAnswer;
     /** How near the great wave has come, from 0 to 1 (`design/greatWave.ts`): it never draws back. */
     wave?: number;
     /** Where each lock on the bed of the sea lets out, by the chunk of the sea it stands in, settled as that is built. */
@@ -528,6 +531,7 @@ const readSave = (value: unknown): WorldSave => {
         rises: parseRises(value.rises),
         ...(isRecord(value.seas) ? { seas: validEntries(value.seas, isLevel) } : {}),
         ...(isRecord(value.bayMoods) ? { bayMoods: validEntries(value.bayMoods, isMood) } : {}),
+        ...(value.waveAnswer === 'faced' || value.waveAnswer === 'fled' ? { waveAnswer: value.waveAnswer } : {}),
         ...(isRecord(value.locks) ? { locks: validEntries(value.locks, isLockRoom) } : {}),
         ...(isRecord(value.slides) ? { slides: validEntries(value.slides, isSkySlideOrNone) } : {}),
         stretches: parseStretches(value.stretches),

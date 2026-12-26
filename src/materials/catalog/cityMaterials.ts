@@ -249,6 +249,13 @@ export const cityMaterials = {
     },
     roadPaint: { ...plain('#d9d6cc', 0.55), puddles: true },
     darkWindow: plain('#14171c', 0.08, 0.3),
+    /** What buildings are faced with where they stand over the roof beside them (`construction/elements/outerWalls.ts`). */
+    outerBrick: { kind: 'standard', textures: textures.brickDark, repeatMeters: [1, 1.2], outside: true },
+    outerConcrete: { kind: 'standard', textures: textures.grimeConcrete, repeatMeters: [2.5, 2.5], outside: true },
+    outerStone: { ...plain('#b7ac96', 0.9), outside: true },
+    outerRoof: { ...plain('#54524e', 0.97), outside: true },
+    outerWindow: { ...plain('#171b21', 0.1, 0.3), outside: true },
+    outerGlass: { ...plain('#6f7d88', 0.1, 0.3), outside: true },
     litWindow: glow('#ffc98a', 1.6),
     /** The inside of a car park seen from outside it: what its lamps make of the back wall and of the slab overhead. */
     deckDepth: glow('#8a5a2a', 0.2),

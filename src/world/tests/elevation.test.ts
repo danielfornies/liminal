@@ -37,8 +37,9 @@ const checkOpening = (archetype: ArchetypeId, edge: ChunkEdge, where: string): v
 };
 
 describe('levels', () => {
-    test('both sides of an edge agree on its rise and on where its floor is', () => {
-        for (const seed of seeds) {
+    test.each(seeds)(
+        'both sides of an edge agree on its rise and on where its floor is, in world %i',
+        (seed) => {
             const layout = new WorldLayout(seed, emptySave());
             for (const chunk of area) {
                 const edges = layout.edgesOf(chunk);
@@ -53,8 +54,9 @@ describe('levels', () => {
                     expect(other.level).toBeCloseTo(edge.level - edge.rise, 5);
                 }
             }
-        }
-    }, 120_000);
+        },
+        120_000,
+    );
 
     test('some rooms descend through a shaft to a room storeys below', () => {
         // Along the whole journey: round the bedroom, every way leads through the baths, which have none.

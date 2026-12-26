@@ -24,6 +24,7 @@ the save, physics, doors and unease.
 | `seaFloors.ts` | The floor of the sea off each kind of shore: its shapes, and what it is of |
 | `coastRoads.ts` | The road along the top of the beach: where it runs, how the land is cut for it, and what it is of |
 | `greatWave.ts` | How the great wave comes nearer from bay to bay, how it stands at each step, what it is like in each mood, and what the shore feels of it |
+| `waveAnswer.ts` | How the last shore of a walk answers how it was walked |
 | `coastBays.ts`, `coast.ts`, `coastLand.ts` | Where the sea lies beside the walk, which chunks are its own, and how the land goes down into it |
 | `shores.ts` | What the shore is like beside each zone |
 | `hours.ts` | The dream's clock: how day turns to evening, night and morning over the open places that keep hours |
@@ -424,6 +425,14 @@ rooms, whatever they are, and between them headlands hold it off. Beyond the sho
     water stands still while it is stared at, its sound with it, and climbs again as they look away. Off the other something
     over half a kilometre long crosses inside its face now and then (`rendering/sea/WaveSwimmer.ts`). The seed says which comes
     first. Keep it to one thing a bay. `?wonder=stops` and `?wonder=swims` show each off every shore.
+- **The last bay answers the walk** (`waveAnswer.ts`). For someone who faced what the dream put before them, the wave is slow
+  and nearly silent, and full of sunlight. For someone who fled, it is black, a third taller and leans out over the beach.
+  - **What counts** (`walkedAs`): each door that knocked, opened or left knocking, each time they were kind to the statue or ran
+    from it, and running a lot lately. One side must lead by `least`. Someone in between has a last bay like any other.
+  - **The bay's mood follows the answer** (`answeringMood`), so its music and weather agree with its wave.
+  - **For someone who fled, it comes a step early** at the bay before the last, and is all the way in as they reach the last.
+  - The answer is settled with the bay's mood, as they first come near, and kept in the save (`waveAnswer`).
+  - Nothing says any of this. `?zone=sea&wave=1` with `?dreamer=facing` or `?dreamer=fleeing` shows each.
 - **A bay has one mood from end to end** (`bayMood` in `moods.ts`), so the wave, the music and the weather agree along a
   beach. It is settled as anyone first comes near and kept in the save (`bayMoods`). The dreamer's leaning may turn it, the
   last bays lean darker, and two bays running never have the same kind of wave.

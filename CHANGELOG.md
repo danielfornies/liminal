@@ -2,6 +2,27 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the far end
+
+This applies to every dream, including the one you are in.
+
+- The buildings in the distance were boxes. They have been given roofs, chimneys, water tanks and windows. In some of the windows the light is on. We did not put anyone in.
+- Hills and cliffs no longer stop at the same height all the way along. As you walk towards them they are still the same hills.
+- There was a bright green strip along some horizons. It was a meadow, seen from a place that has no meadow. It has been put back.
+- Part of the sea was out of focus, up to a line. The line has been removed, and the sea is in focus all the way out. You may not find this a comfort.
+
+## 26 December 2026, 16:47
+
+- Check the floors of each world in a test of its own, so a slow machine no longer holds a deploy back
+
+## 26 December 2026, the last shore
+
+This applies to every dream whose last shore you have not reached yet.
+
+- The last shore has been paying attention. The wave there will have formed an opinion of how you walked.
+- If you opened the doors that knocked, it is full of light, and in no hurry. If you ran, it is black and taller, and you may find it has set out early.
+- If you did a little of both, it has no comment.
+
 ## 26 December 2026, the organ
 
 The first two of these apply to every dream, including the one you are in, the last to dreams you begin from now on.

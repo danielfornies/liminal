@@ -23,6 +23,7 @@ import {
 import type { Node, PerspectiveCamera, TextureNode } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
 import { namedLoop } from '../materials/nodes/namedLoop';
+import type { openWaterIn } from './sea/openWater';
 
 /**
  * How things out of focus blur. A point out of focus spreads into a disc, as through the pupil of an eye, and
@@ -34,7 +35,7 @@ export const lensConfig = {
     widest: 0.026,
     /**
      * Eyes at rest see far things a little soft, from `start` metres on and most at `end`, by up to `radius`. The
-     * sky stays sharp, so the stars keep their points. `end` lies just past the rim of the built chunks, so a
+     * sky stays sharp, so the stars keep their points, and so does the sea, which has its own haze. `end` lies just past the rim of the built chunks, so a
      * room built there, and the stand-in giving way to it, come in already soft rather than all at once.
      */
     distance: { start: 20, end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize, radius: 0.011 },
@@ -70,16 +71,22 @@ export const viewDistanceOf = (depth: Node<'float'>, camera: PerspectiveCamera):
  * below 0 for what lies before it.
  * @param depth The depth the view holds for the point.
  * @param focus One over the metres to what the eyes rest on (see `EyeAdaptation`).
+ * @param waterBefore How much of the point is open sea, whose far reaches are as sharp as the sky (see `openWaterIn`).
  */
-export const spreadOf = (depth: Node<'float'>, focus: Node<'float'>, camera: PerspectiveCamera): Node<'float'> => {
+export const spreadOf = (
+    depth: Node<'float'>,
+    focus: Node<'float'>,
+    camera: PerspectiveCamera,
+    waterBefore: (metres: Node<'float'>) => Node<'float'>,
+): Node<'float'> => {
     const { widest, distance, behind, before } = lensConfig;
-    const metres = viewDistanceOf(depth, camera);
+    const metres = viewDistanceOf(depth, camera).toVar();
     const sky = depth.greaterThanEqual(1);
     const nearness = select(sky, float(0), float(1).div(metres));
     const past = clamp(focus.mul(0.5).sub(nearness).sub(behind.slack).div(behind.full), 0, 1);
-    const resting = select(sky, float(0), smoothstep(distance.start, distance.end, metres)).mul(
-        distance.radius / widest,
-    );
+    const resting = select(sky, float(0), smoothstep(distance.start, distance.end, metres))
+        .mul(distance.radius / widest)
+        .mul(waterBefore(metres).oneMinus());
     const ahead = clamp(nearness.sub(max(focus.mul(2), before.nearest)).div(before.full), 0, 1);
     return max(past, resting).sub(ahead);
 };
@@ -230,10 +237,12 @@ export const lensBlur = (
     depth: TextureNode,
     camera: PerspectiveCamera,
     focus: Node<'float'>,
+    waterIn: ReturnType<typeof openWaterIn>,
 ): TextureNode => {
     const at = (resolutionScale: number, node: Node<'vec4'>) => rtt(node, null, null, { resolutionScale });
     const scale = 1 / reduction;
-    const spreadAt = (point: Node<'vec2'>) => spreadOf(depth.sample(point).level(float(0)).r, focus, camera);
+    const spreadAt = (point: Node<'vec2'>) =>
+        spreadOf(depth.sample(point).level(float(0)).r, focus, camera, (metres) => waterIn(point, metres));
     const reduced = at(scale, reducedView(view, spreadAt));
     const near = at(scale / tile, nearRoundTile(reduced));
     const texelsOf = (spread: Node<'float'>) => spread.mul(lensConfig.widest).mul(screenSize.y);

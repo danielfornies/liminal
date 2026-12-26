@@ -12,6 +12,9 @@ import { addPaintedDoor, doorwayOnFace } from './paintedDoors';
 
 const walls = ['fieldBrick', 'fieldRender', 'renderOchre', 'renderSage'] as const satisfies readonly MaterialKey[];
 
+/** Floor to floor of a house. */
+const storey = 2.75;
+
 const roofs = ['slate', 'corrugatedRust', 'corrugatedGrey'] as const satisfies readonly MaterialKey[];
 
 const doorPaints = ['paintGreen', 'metalRust', 'darkPaint'] as const satisfies readonly MaterialKey[];
@@ -149,8 +152,8 @@ const drawSuburbBay = (site: FacadeSite, bay: Bay): number => {
     const windowAt = doorLeft ? x1 - width * 0.3 : x0 + width * 0.3;
     drawBackDoor(site, doorAt, bay.street, paint);
     drawWindow(site, [windowAt - 0.8, windowAt + 0.8], [bay.street + 0.95, 1.15]);
-    if (eaves - bay.street > 4.1)
-        for (const at of [doorAt, windowAt]) drawWindow(site, [at - 0.5, at + 0.5], [bay.street + 2.75, 1.05]);
+    for (let sill = bay.street + storey; sill + 1.35 < eaves; sill += storey)
+        for (const at of [doorAt, windowAt]) drawWindow(site, [at - 0.5, at + 0.5], [sill, 1.05]);
     return 0.05;
 };
 

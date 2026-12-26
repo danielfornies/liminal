@@ -164,7 +164,8 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
 - it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;
 - where the land has fallen away (`ZoneDefinition.aloft`), rays looking down past all that is drawn march a
   relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze
-  (`landBelow.ts`).
+  (`landBelow.ts`). Land that has not fallen is left to the sky's haze, or the country would lie bright along the
+  horizon of a town that has the ways in the air near it.
 
 Their noise (`CloudNoise.ts`) is baked a few rows a frame from the start of the walk, faster once a sea of cloud comes
 near (`u_cloudSeaNear`), and all at once only behind the title. With no sea of cloud near the pass is not drawn, and costs
@@ -251,7 +252,9 @@ What is out of focus blurs as through a lens (`LensBlur.ts`). Each point spreads
 further it is out of focus, so a lamp far behind what you look at becomes a bright disc rather than a haze
 (`lensConfig`):
 
-- the far distance is always a little soft, but for the sky, so the stars keep their points;
+- the far distance is always a little soft, but for the sky, so the stars keep their points, and the open sea. Water
+  writes no depth, so the lens would go by the bed under it: the sea would be smeared as far as its bed is built, and
+  sharp from a line on (`sea/openWater.ts`);
 - eyes resting on something near see what lies well past it blurred, the sky as well;
 - things close to the eye blur while it rests on something further off, and spread over the sharp things behind
   them.
@@ -523,7 +526,12 @@ medium everything under its level is seen through (`materials/nodes/sea.ts`).
   and ragged it is, how grey, and how plainly it stands out of the haze. Each is a uniform (`look` in `materials/tsunamiMaterial.ts`),
   1 being the usual, so all of them are one shader. It changes from one to another only while nobody sees it, as it comes nearer.
   However plainly it stands, its foot keeps its mist: a dark wave meets a bright sea along a cut without it.
+- **Two of its manners are kept for the last shore** (`radiant` and `looming`, `design/waveAnswer.ts`). `sun` lets sunlight through
+  its upper half, gold at the crest and green below, as strong as the day is. `tall` makes it higher and steeper, and never
+  moves its foot.
 - **The haze that hides the beach hides the wave** (`lostIn`). Without that it shows through fog as a dark slab in the sky.
+- **Past the last stand-in the sea's disc draws the land too**, as heath and field in the haze (`landFarOff` in
+  `materials/oceanMaterial.ts`), or the ground behind a beach ends in a hard line with the sky under it.
 - **What runs out to the horizon fades to `horizonAir`** (`skyAir.ts`), worked out in the vertices: the sky's own colour
   there. The haze of a single point 60 m off differs from it in fog, and shows as a dark band under the sky.
 - **The tide** (`Tide.ts`) draws out before a great wave: the sea sinks by up to about 5 m, slowly, and bares the
