@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, more ways out
+
+This applies to every dream, including the one you are in, wherever you have not been yet.
+
+- The iron hatches on the sea bed had become very particular about where they would let you out, and most of them had gone. About half as many again now lead somewhere. They may come out a little less deep than you went in, but always indoors, and never next door to a garden.
+
 ## 26 December 2026, counting the lamps
 
 This applies to every dream, including the one you are in.
