@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, 16:47
+
+- Check the floors of each world in a test of its own, so a slow machine no longer holds a deploy back
+
 ## 26 December 2026, the last shore
 
 This applies to every dream whose last shore you have not reached yet.
