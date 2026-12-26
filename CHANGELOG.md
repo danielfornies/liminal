@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 26 December 2026, the moods of the wave
+
+This applies to shores you have not been to yet, in every dream.
+
+- Each shore now has one mood, and keeps it from end to end. The great wave has been told, and dresses for it.
+- It may be clear and slow, with the light coming through. It may be grey, and hum. It may be black. Please do not take this personally.
+- On some shores it makes no sound at all, and neither does anything else. Your hearing is fine.
+
 ## 26 December 2026, the wave
 
 This applies to every dream, including the one you are in.
