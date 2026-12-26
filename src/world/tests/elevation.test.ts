@@ -38,7 +38,7 @@ const checkOpening = (archetype: ArchetypeId, edge: ChunkEdge, where: string): v
 
 describe('levels', () => {
     test.each(seeds)(
-        'both sides of an edge agree on its rise and on where its floor is (seed %i)',
+        'both sides of an edge agree on its rise and on where its floor is, in world %i',
         (seed) => {
             const layout = new WorldLayout(seed, emptySave());
             for (const chunk of area) {

@@ -9,6 +9,7 @@ This applies to every dream, including the one you are in.
 - The buildings in the distance were boxes. They have been given roofs, chimneys, water tanks and windows. In some of the windows the light is on. We did not put anyone in.
 - Hills and cliffs no longer stop at the same height all the way along. As you walk towards them they are still the same hills.
 - There was a bright green strip along some horizons. It was a meadow, seen from a place that has no meadow. It has been put back.
+- Part of the sea was out of focus, up to a line. The line has been removed, and the sea is in focus all the way out. You may not find this a comfort.
 
 ## 26 December 2026, the last shore
 
