@@ -62,7 +62,8 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         moss: 0.06,
         stray: { fern: 0.04, tree: 0.05, kinds: { birch: 4, aspen: 1.5, dead: 0.6 } },
     },
-    sand: { grass: 0.015, edgeGrass: 0.15, tuft: 'dryTuft', height: [0.2, 0.45], sward: 0.8, moss: 0 },
+    // Nothing grows on a dune: only where the sand gives way to other ground.
+    sand: { grass: 0, edgeGrass: 0.15, tuft: 'dryTuft', height: [0.2, 0.45], sward: 0, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
     // Straw-dry stalks standing up out of the snow, and now and then a young birch or a dead one.
     winterSnow: {

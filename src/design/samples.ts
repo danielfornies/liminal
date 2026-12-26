@@ -244,7 +244,8 @@ export const sampleConfig = {
             birds: 9000,
             traffic: 2500,
             insects: 9000,
-            industry: 2200,
+            // A workshop's whole band never lets up, and through a wall is a hairdryer: only what the floor carries comes.
+            industry: 380,
             offices: 1800,
             cavern: 7000,
             torrent: 3000,
@@ -257,11 +258,13 @@ export const sampleConfig = {
         call: { level: 0.2, faintest: 0.3, hertz: [6500, 1400] as const },
         /**
          * The beds that come and go rather than hold: each drifts to another of its `levels`, a share of the
-         * zone's, after so many seconds, so the fair swells, falls back and now and then is hardly there.
+         * zone's, after so many seconds, so the fair swells, falls back and now and then is hardly there, and the plant of a
+         * building starts up somewhere, runs for a while and stops.
          */
-        swells: { funfair: { seconds: [18, 55] as const, levels: [0.05, 0.25, 0.5, 1] as const } } as Partial<
-            Record<DistantBedKind, { seconds: readonly [number, number]; levels: readonly number[] }>
-        >,
+        swells: {
+            funfair: { seconds: [18, 55] as const, levels: [0.05, 0.25, 0.5, 1] as const },
+            industry: { seconds: [20, 60] as const, levels: [0, 0, 0.4, 1] as const },
+        } as Partial<Record<DistantBedKind, { seconds: readonly [number, number]; levels: readonly number[] }>>,
         zones: {
             spa: { beds: {}, calls: { splash: 2, laughter: 1 }, callsPerMinute: 0.6 },
             service: { beds: { industry: 0.4 }, calls: { lift: 1, ringing: 1, vacuum: 1 }, callsPerMinute: 0.5 },
@@ -352,9 +355,9 @@ export const sampleConfig = {
             catacombs: { beds: { cavern: 0.5 }, calls: { rats: 2, rockfall: 1, crack: 1 }, callsPerMinute: 0.4 },
             hell: { beds: { cavern: 0.8 }, calls: { rockfall: 2, crack: 2 }, callsPerMinute: 0.5 },
             megastructure: {
-                beds: { industry: 0.7 },
+                beds: { industry: 0.45 },
                 calls: { foghorn: 1, train: 1, groan: 1 },
-                callsPerMinute: 0.5,
+                callsPerMinute: 0.6,
             },
             // Shutters, hammers and a shift bell for a shift that never comes.
             works: {

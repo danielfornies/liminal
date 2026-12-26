@@ -67,10 +67,13 @@ export type ArchHead = { start: number; end: number; springing: number; crown: n
  */
 export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight' | 'size' | 'groundHeight'>;
 
+/** How far under a chunk in the air the floor beyond a closed side lies before no wall stands between them, in metres. */
+const hangsOver = 12;
+
 /**
  * Whether this chunk raises no wall on `side`: it hangs in the air (`ZoneDefinition.aloft`), and so does the next, or
  * the next is the sea, whose shore has rock of its own along there, or a closed side of the player's home, which has an
- * outside of its own there (`elements/skyGallery.ts`).
+ * outside of its own there (`elements/skyGallery.ts`), or lies closed so far below that the wall would hang in the sky.
  */
 export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean => {
     const { neighbor, shape } = owner.info.edges[side];
@@ -79,7 +82,7 @@ export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean => {
     return (
         neighbor.zone === 'sea' ||
         !!zones[neighbor.zone].aloft ||
-        (neighbor.zone === 'bedroom' && shape.kind === 'wall')
+        (shape.kind === 'wall' && (neighbor.zone === 'bedroom' || owner.info.edges[side].rise < -hangsOver))
     );
 };
 

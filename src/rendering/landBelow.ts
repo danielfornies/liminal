@@ -30,11 +30,14 @@ import { skyAir } from './skyAir';
  * - Hills and ranges of mountains rise up to `relief` over the fallen land, where it has fallen further than
  *   `rises[0]`, in full past `rises[1]`. Their shapes repeat every `repeatMeters`.
  * - Lakes lie in the hollows lower than `lake` of the relief, and snow on the peaks higher than `snow`.
+ * - To an eye aloft it lies as far down as `under`, beneath the places beside the sea as well as the ways, so its
+ *   peaks stay far off.
  * - The air between pales it into the haze, `hazePerMeter`.
  */
 export const landBelowConfig = {
     relief: 190,
     rises: [40, 160],
+    under: 330,
     repeatMeters: 2400,
     lake: 0.012,
     snow: 0.74,
@@ -47,8 +50,8 @@ const colours = {
     meadow: [vec3(0.12, 0.28, 0.07), vec3(0.32, 0.5, 0.13)],
     forest: vec3(0.05, 0.14, 0.06),
     flowers: [vec3(0.86, 0.36, 0.55), vec3(0.92, 0.7, 0.16), vec3(0.55, 0.42, 0.85)],
-    rock: vec3(0.36, 0.33, 0.38),
-    snow: vec3(0.92, 0.94, 1),
+    rock: vec3(0.17, 0.16, 0.2),
+    snow: vec3(0.4, 0.44, 0.52),
 } as const;
 
 /** Texels a side of the relief map. */
@@ -138,8 +141,8 @@ export class LandBelow {
         this.filled = true;
     }
 
-    /** Where the ray from `eye` along `direction` meets the land before `reach`. */
-    seen(eye: Node<'vec3'>, direction: Node<'vec3'>, reach: number): LandSeen {
+    /** Where the ray from `eye`, as far `aloft` as given, meets the land along `direction` before `reach`. */
+    seen(eye: Node<'vec3'>, direction: Node<'vec3'>, reach: number, aloft: Node<'float'>): LandSeen {
         const { steps } = landBelowConfig;
         const distance = float(1).toVar();
         const previous = vec3(1, 0, 0).toVar();
@@ -149,7 +152,7 @@ export class LandBelow {
                 Break();
             });
             const point = eye.add(direction.mul(distance));
-            const gap = point.y.sub(this.heightAt(point.xz)).toVar();
+            const gap = point.y.sub(this.heightAt(point.xz, aloft)).toVar();
             If(gap.lessThan(0), () => {
                 // Between the last step above the land and this one below it, where the two gaps meet.
                 distance.assign(mix(previous.x, distance, previous.y.div(previous.y.sub(gap))));
@@ -167,17 +170,18 @@ export class LandBelow {
         return this.relief.sample(xz.div(landBelowConfig.repeatMeters)).level(float(0));
     }
 
-    /** How far the land at `xz` has fallen, and how much of the relief rises from it, from 0 to 1. */
-    private fallAt(xz: Node<'vec2'>): { air: Node<'vec4'>; rising: Node<'float'> } {
-        const air = skyAir(this.shared, xz, 3);
-        const [from, to] = landBelowConfig.rises;
-        return { air, rising: smoothstep(from, to, air.a) };
+    /** The height the land at `xz` has fallen to, and how much of the relief rises from it, from 0 to 1. */
+    private fallAt(xz: Node<'vec2'>, aloft: Node<'float'>): { floor: Node<'float'>; rising: Node<'float'> } {
+        const air = skyAir(this.shared, xz, 3).toVar();
+        const { rises, under } = landBelowConfig;
+        const fall = max(air.a, aloft.mul(under)).toVar();
+        return { floor: air.b.sub(fall), rising: smoothstep(rises[0], rises[1], fall) };
     }
 
     /** The world height of the land below at `xz`. */
-    private heightAt(xz: Node<'vec2'>): Node<'float'> {
-        const { air, rising } = this.fallAt(xz);
-        return air.b.sub(air.a).add(this.reliefAt(xz).r.mul(landBelowConfig.relief).mul(rising));
+    private heightAt(xz: Node<'vec2'>, aloft: Node<'float'>): Node<'float'> {
+        const { floor, rising } = this.fallAt(xz, aloft);
+        return floor.add(this.reliefAt(xz).r.mul(landBelowConfig.relief).mul(rising));
     }
 
     /**
@@ -190,17 +194,18 @@ export class LandBelow {
         distance: Node<'float'>,
         { haze, zenith, sun }: SkyLight,
         shade: (point: Node<'vec3'>) => Node<'float'>,
+        aloft: Node<'float'>,
     ): Node<'vec3'> {
         return Fn(() => {
             const point = eye.add(direction.mul(distance)).toVar();
             const { lake, snow, hazePerMeter } = landBelowConfig;
             const across = max(distance.mul(0.006), 3).toVar();
-            const height = (dx: number, dz: number) => this.heightAt(point.xz.add(vec2(dx, dz).mul(across)));
+            const height = (dx: number, dz: number) => this.heightAt(point.xz.add(vec2(dx, dz).mul(across)), aloft);
             const normal = normalize(
                 vec3(height(-1, 0).sub(height(1, 0)), across.mul(2), height(0, -1).sub(height(0, 1))),
             ).toVar();
             const relief = this.reliefAt(point.xz).toVar();
-            const rising = this.fallAt(point.xz).rising;
+            const rising = this.fallAt(point.xz, aloft).rising;
             const steep = smoothstep(0.3, 0.6, normal.y.oneMinus().mul(2));
             const [shadow, lit] = colours.meadow;
             const [rose, gold, violet] = colours.flowers;

@@ -63,6 +63,8 @@ export type GroundInfo = {
     dunes: CornerAmplitudes;
     /** How far the ground lies as the downs do (`design/downland.ts`) at each corner of the chunk, from 0 to 1. */
     wold: CornerAmplitudes;
+    /** How far the great dunes of the desert (`design/desertland.ts`) stand on the ground at each corner of the chunk, from 0 to 1. */
+    erg: CornerAmplitudes;
     /** How far the ground is swamp (`design/mire.ts`) at each corner of the chunk, from 0 to 1. */
     mire: CornerAmplitudes;
     /** Floors nearby that the ground settles to, around their openings. */

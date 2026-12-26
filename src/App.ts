@@ -67,6 +67,7 @@ import { BeastFigure } from './rendering/BeastFigure';
 import { CloudNoise } from './rendering/CloudNoise';
 import { ContactShadows } from './rendering/ContactShadows';
 import { DayClock } from './rendering/DayClock';
+import { type Doorway, doorwayLight, lampFill, pointBeyond } from './rendering/DoorwayLight';
 import { Fireballs } from './rendering/Fireballs';
 import { FixtureLights, type SeededFixture } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
@@ -136,7 +137,7 @@ import { BeastHunt, type HeldDoor } from './world/BeastHunt';
 import { BeastPack, type PackPlace } from './world/BeastPack';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { Company } from './world/Company';
-import { chunkAt, chunkKey, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
+import { chunkAt, chunkKey, chunksBetween, edgeKey, neighborOf, offsetsWithin } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, shuttingSeconds } from './world/DoorSystem';
 import { DreamerStatue, type Occasion, type StatueTrial } from './world/DreamerStatue';
 import { placeAtDoor } from './world/doorPlaces';
@@ -186,7 +187,7 @@ import { WayAhead } from './world/WayAhead';
 import { WayCome } from './world/WayCome';
 import { WayFinder } from './world/WayFinder';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
-import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
+import { type DreamDoor, type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, type HomeMoment, homeSave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
@@ -350,6 +351,8 @@ export class App {
     /** Which weather is over the open air, and how it turns as the player walks. */
     private readonly weatherSpells: WeatherSpells;
     private weatherState: WeatherState = 'clear';
+    /** What falls through the open doors between the hallways of home and the dream. */
+    private doorwaySpots: SeededSpot[] = [];
     private readonly lightField: LightField;
     private readonly pointReach: PointReach;
     private readonly waterSurface: WaterSurface;
@@ -1574,6 +1577,7 @@ export class App {
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
         this.fireballs.update(deltaSeconds, focus, !!zones[this.zone].atmosphere.aurora, this.layout.exit);
         this.rollSea(deltaSeconds, sky.traits.wind);
+        this.lightDoorways(focus, sky);
         this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
@@ -1642,10 +1646,63 @@ export class App {
      * over a sea of cloud.
      */
     private hearThunder({ meters, toward }: Strike): void {
+        // Nothing of the dream is heard at home until a door onto it stands open.
+        if (this.zone === 'bedroom' && !this.doorwaySpots.length) return;
+
         const { x, z } = this.player.position;
         const { pan } = this.placeSound([x + toward[0] * meters, z + toward[1] * meters]);
         const below = zones[this.zone].atmosphere.cloudSea ? { below: true as const } : {};
         this.audio.peal({ meters, pan, open: this.atmosphere.open, ...below });
+    }
+
+    /** Lets the light of the dream fall into the hallways of home near `focus`, as far as their doors stand open. */
+    private lightDoorways(focus: Vec2, sky: WeatherNow): void {
+        this.doorwaySpots = [];
+        if (this.homecoming) return;
+
+        const here = chunkAt(focus[0], focus[1], worldConfig.chunkSize);
+        for (const door of this.layout.dreamDoors) {
+            if (chunksBetween(door.room, here) > worldConfig.loadRadius) continue;
+
+            const openness = this.opennessOf(door);
+            if (openness <= 0) continue;
+
+            const doorway = this.doorwayOf(door);
+            const [x, y, z] = pointBeyond(doorway);
+            const daylight = this.atmosphere.daylightAt([x, z], sky.traits);
+            const { fixtures } = this.lampsAround([x, z]);
+            const lamplight = lampFill([x, y, z], fixtures, this.seconds, (at) => this.powerAt(at));
+            const light = daylight.map((value, index) => value + lamplight[index]) as Vec3;
+            const spot = doorwayLight(doorway, light, openness, focus);
+            if (spot) this.doorwaySpots.push({ spot, seed: 0 });
+        }
+    }
+
+    /**
+     * How far the door between a hallway of home and the dream stands open, from 0 to 1: all the way where none
+     * hangs, and shut until the rooms either side are built.
+     */
+    private opennessOf({ key, room, beyond }: DreamDoor): number {
+        for (const { door } of this.streamer.hungDoors()) if (door.key === key) return this.doors.openness(door);
+
+        const { chunkSize } = worldConfig;
+        const isBuilt = ({ x, z }: ChunkCoordinates) =>
+            this.streamer.chunkAt([(x + 0.5) * chunkSize, (z + 0.5) * chunkSize]) !== undefined;
+        return isBuilt(room) && isBuilt(beyond) ? 1 : 0;
+    }
+
+    /** The middle of the sill of the door between a hallway of home and the dream, and the way in through it. */
+    private doorwayOf({ key, room, beyond }: DreamDoor): Doorway {
+        const { chunkSize } = worldConfig;
+        const shape = this.layout.edge(key);
+        const along = ('start' in shape ? (shape.start + shape.end) / 2 : chunkSize / 2) - chunkSize / 2;
+        const inwards: Vec2 = [room.x - beyond.x, room.z - beyond.z];
+        const middle = (axis: 'x' | 'z') => ((room[axis] + beyond[axis] + 1) / 2) * chunkSize;
+        const [alongX, alongZ] = inwards[0] === 0 ? [along, 0] : [0, along];
+        return {
+            sill: [middle('x') + alongX, this.layout.elevation(room), middle('z') + alongZ],
+            inwards,
+        };
     }
 
     /**
@@ -1700,6 +1757,7 @@ export class App {
             ),
             spots: [
                 ...this.lockSigns.spots,
+                ...this.doorwaySpots,
                 ...around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed }))),
             ],
         };

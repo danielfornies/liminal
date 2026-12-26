@@ -22,7 +22,7 @@ import type { ChunkCoordinates, ZoneId } from '../types/world';
 type Cell = { x: number; z: number };
 
 /** The jittered point of a grid cell, in the grid's own units scaled by `cellSize`. */
-const cellPoint = (cell: Cell, cellSize: number, seed: number): Cell => ({
+export const cellPoint = (cell: Cell, cellSize: number, seed: number): Cell => ({
     x: (cell.x + 0.15 + hashUnit(seed, cell.x, cell.z, 0) * 0.7) * cellSize,
     z: (cell.z + 0.15 + hashUnit(seed, cell.x, cell.z, 1) * 0.7) * cellSize,
 });

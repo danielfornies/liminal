@@ -22,7 +22,7 @@ import { spareCores, WorkerPool } from '../shared/WorkerPool';
 import type { BeastStone } from '../types/chunk';
 import type { Vec2, Vec3 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
-import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksBetween, neighborOf } from './chunkKeys';
 import type { HungDoor } from './DoorSystem';
 import { chunksInSight } from './sightLines';
 import type { WorldLayout } from './WorldLayout';
@@ -152,10 +152,9 @@ export class ChunkStreamer {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
         const radius = worldConfig.loadRadius;
         const centers = this.ahead ? [center, this.ahead] : [center];
-        const awayFrom = (from: ChunkCoordinates, { x, z }: ChunkCoordinates) => Math.hypot(x - from.x, z - from.z);
         this.pending = centers.flatMap((each) => this.missingRound(each));
         for (const [key, { coordinates }] of this.loaded) {
-            const isFar = centers.every((each) => awayFrom(each, coordinates) > radius + 1.5);
+            const isFar = centers.every((each) => chunksBetween(each, coordinates) > radius + 1.5);
             if (isFar || this.layout.isGone(coordinates)) this.unload(key);
         }
         const inPlace = !Number.isFinite(budgetMilliseconds) || !this.drawers.size;
@@ -198,7 +197,7 @@ export class ChunkStreamer {
 
     /** Whether a chunk and all that would be built at once round someone in it are loaded. */
     isBuiltRound(center: ChunkCoordinates): boolean {
-        return this.missingRound(center).every(({ x, z }) => Math.hypot(x - center.x, z - center.z) > urgentRadius);
+        return this.missingRound(center).every((chunk) => chunksBetween(chunk, center) > urgentRadius);
     }
 
     /** The loaded chunk at chunk coordinates, if any. */
@@ -267,7 +266,7 @@ export class ChunkStreamer {
      */
     private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
         const key = chunkKey(coordinates);
-        const away = Math.hypot(coordinates.x - center.x, coordinates.z - center.z);
+        const away = chunksBetween(coordinates, center);
         const urgent = away <= urgentRadius;
         const warming = this.warming.get(key);
         if (warming) {

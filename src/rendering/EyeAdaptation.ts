@@ -24,7 +24,6 @@ import {
     vec4,
 } from 'three/tsl';
 import {
-    type DepthTexture,
     HalfFloatType,
     MeshBasicNodeMaterial,
     NearestFilter,
@@ -160,7 +159,7 @@ export class EyeAdaptation {
      * One over the metres to what the eye rests on: the nearest thing in the disc where it fills enough of it,
      * and whatever lies round that where it does not.
      */
-    private nearnessOf(depth: DepthTexture, camera: PerspectiveCamera): Node<'float'> {
+    private nearnessOf(depth: Texture, camera: PerspectiveCamera): Node<'float'> {
         const source = texture(depth);
         const { radius, samples, filling } = focusConfig;
         const nearnessAt = (i: Node<'int'>) => {
@@ -197,7 +196,7 @@ export class EyeAdaptation {
     }
 
     /** The logarithm of the view's mean luminance, and the eye's nearness, eased from the last frame's at its pace. */
-    private adapting(depth: DepthTexture, camera: PerspectiveCamera): Node<'vec4'> {
+    private adapting(depth: Texture, camera: PerspectiveCamera): Node<'vec4'> {
         return Fn(() => {
             const total = float(0).toVar();
             const weights = float(0).toVar();
@@ -220,7 +219,7 @@ export class EyeAdaptation {
     update(
         renderer: WebGPURenderer,
         scene: Texture,
-        depth: DepthTexture,
+        depth: Texture,
         camera: PerspectiveCamera,
         deltaTime: number,
     ): void {

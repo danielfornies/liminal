@@ -3,6 +3,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { desertlandConfig, desertRoomAt } from './desertland';
 import { moodedOdds, wingCellOf } from './moods';
 import type { EdgeOdds } from './worldConfig';
 import { zones } from './zones';
@@ -59,13 +60,6 @@ export const quarterConfig = {
             ['narrows', 'wash', 'hangingGarden'],
             ['loneTower', 'arch', 'hoodooGarden', 'dryFall'],
             ['tombFront', 'cliffVillage', 'pictographWall'],
-        ],
-        desert: [
-            ['saltPan', 'buriedCar'],
-            ['yardangs', 'desertHoodooGarden'],
-            ['sandRuins', 'obeliskCourt', 'stepwell'],
-            ['oasis', 'caravanserai', 'adobeRoom'],
-            ['motel', 'waterTowerYard', 'drainedPool'],
         ],
         winter: [
             ['deadWood', 'winterBirches', 'snowySpruces', 'trapperCabin', 'loggingCamp'],
@@ -305,7 +299,8 @@ const total = (odds: RoomOdds, rooms: Iterable<ArchetypeId>): number =>
 
 /**
  * `odds` for a new chunk, kept to the quarter of its wing, with a great sight at the wing's heart. The rooms of a
- * quarter share out what all the quarters had, so a room of none comes up as often as it would.
+ * quarter share out what all the quarters had, so a room of none comes up as often as it would. The desert has no
+ * quarters: it is bare dunes, with one landmark at a time a long way from the next (`desertland.ts`).
  */
 export const quarterOdds = (
     seed: number,
@@ -314,6 +309,12 @@ export const quarterOdds = (
     odds: RoomOdds,
     mood: Mood,
 ): RoomOdds => {
+    if (zone === desertlandConfig.zone) {
+        const id = desertRoomAt(seed, coordinates, Object.keys(odds) as ArchetypeId[]);
+        // One that is held back here, as a room built to be strange is where the world is plausible, leaves its cell bare.
+        return { [(odds[id] ?? 0) > 0 ? id : desertlandConfig.ground]: 1 };
+    }
+
     const { cell, point } = wingCellOf(seed, coordinates);
     const quarter = quarterOf(seed, zone, cell, moodedOdds(odds, mood));
     const { beyond, sights: share } = quarterConfig;
