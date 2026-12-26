@@ -56,6 +56,8 @@ import {
 const skyDistance = 120;
 /** How far out along a ray, in metres, the sky goes dark with the room the dark that follows has taken. */
 const darkenedFrom = 30;
+/** How far out the sky's own colour is read, in metres: further, and the sky of a place a little to one side stands in a column. */
+const zenithReach = 90;
 /** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
 const cloudDeck = 70;
 /**
@@ -142,7 +144,7 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
     const up = direction.y.toVar();
     const height = max(up, 0).toVar();
     // The air of the place beneath where the ray meets the cloud deck, and of the far horizon.
-    const reach = min(float(cloudDeck).div(max(height, 0.08)), skyDistance);
+    const reach = min(float(cloudDeck).div(max(height, 0.08)), zenithReach);
     const beneath = cameraPosition.xz.add(direction.xz.mul(reach)).toVar();
     const sunAndClouds = skyAir(shared, beneath, 2).toVar();
     const haze = skyAir(shared, cameraPosition.xz.add(direction.xz.mul(skyDistance * 0.5)), 0).toVar();

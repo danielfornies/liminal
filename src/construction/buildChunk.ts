@@ -222,6 +222,9 @@ export const mirrorLayer = 5;
 /** Mesh layer of who stands in a looking-glass and nowhere else: only the capture of the room it shows draws it. */
 export const inGlassLayer = 6;
 
+/** Mesh layer of what keeps rain and snow off the ground, besides the layer it is drawn on: only the map of cover reads it (`rendering/weather/CoverMap.ts`). */
+export const shelterLayer = 7;
+
 /** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
 const hangingReach = 2;
 
@@ -276,6 +279,7 @@ export const meshFrom = (drawn: DrawnMesh, making: MeshMaking): { mesh: Mesh; an
     if (role.reflective) mesh.layers.set(reflectiveLayer);
     if (role.air) mesh.layers.set(airLayer);
     if (role.mirror) mesh.layers.set(mirrorLayer);
+    if (role.shelters) mesh.layers.enable(shelterLayer);
     if (role.overWater) mesh.renderOrder = 1;
     mesh.matrixAutoUpdate = false;
     return { mesh, animated };

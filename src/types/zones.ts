@@ -49,8 +49,11 @@ export type SoundBed = (typeof soundBeds)[number];
 /** How a zone is lit, fogged and graded. The player's surroundings blend between zones' atmospheres. */
 export type Atmosphere = {
     fog: { color: string; densityPerMeter: number };
-    /** The sky dome; its horizon always melts into the fog colour. */
-    sky: { zenithColor: string; stars: number; clouds: number };
+    /**
+     * The sky dome; its horizon always melts into the fog colour. `share` is how much of a say an open place has in the sky
+     * over its borders, 1 when left out: next to none where all it has of it is a crack.
+     */
+    sky: { zenithColor: string; stars: number; clouds: number; share?: number };
     hemisphere: { skyColor: string; groundColor: string; intensity: number };
     /** Sunlight, or moonlight, in lux-like three.js units. 0 turns its shadows off. */
     sun: { intensity: number; color: string };

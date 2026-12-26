@@ -169,6 +169,8 @@ it by it, so change a layout there alone.
 Where snow lies (`Atmosphere.snowCover`), every standard surface under the open sky gathers it on whatever faces up,
 broken along its edge by noise and by the surface's own relief, with a little rime on the side the wind comes from
 (`nodes/snowCover.ts`). The cover map keeps it off what a roof shelters, and it thins across the border of the place.
+That map is a quarter of a metre to a texel, so a root as thick as a wrist would leave a bare square under it: a material
+of slender things alone sets `shelters: false`.
 None of it runs while `u_snowNear` is 0, so other places pay one comparison.
 
 A recipe's `snow` says how it takes it: left out it lies as thick as the surface lets it, `thin` dusts it, as on ice,

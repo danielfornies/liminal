@@ -1,4 +1,5 @@
 import {
+    abs,
     attribute,
     cameraPosition,
     Discard,
@@ -45,9 +46,10 @@ const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0
  * How the last of the land is lost in the air, so the world never ends in an edge against the sky: over which share of the
  * way the ring of stand-ins reaches, and how high over the eye, as the sine of the angle, what stands there keeps its
  * outline. A tower's foot is lost, and its top is not. The air takes it up to `uneven` metres sooner in some places than in
- * others, in banks `banks` metres wide, or it would close in a ring round the eye.
+ * others, in banks `banks` metres wide, or it would close in a ring round the eye. Whatever stands upright loses no more
+ * than `upright` of itself: only the ground goes, or a dark wall hangs over a pale hole where its foot should be.
  */
-export const farAir = { from: 0.72, to: 0.97, keepsOutline: [0, 0.09], uneven: 20, banks: 13 } as const;
+export const farAir = { from: 0.72, to: 0.97, keepsOutline: [0, 0.09], uneven: 20, banks: 13, upright: 0.25 } as const;
 
 /** What the air between the eye and `position` makes of `color` there. */
 export type ThroughAir = (color: Node<'vec3'>, position: Node<'vec3'>) => Node<'vec3'>;
@@ -68,7 +70,7 @@ export type StandInReach = { reachMeters: number };
 /** `seen` at `positionWorld`, given over to the air of the horizon behind it towards the end of the land. */
 const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: number): Node<'vec3'> => {
     const ray = positionWorld.sub(cameraPosition);
-    const { from, to, keepsOutline, uneven, banks } = farAir;
+    const { from, to, keepsOutline, uneven, banks, upright } = farAir;
     const [near, far] = [from * reachMeters, to * reachMeters];
     const horizon = varying(
         Fn(() => {
@@ -85,6 +87,7 @@ const lostInFarAir = (shared: SharedUniforms, seen: Node<'vec3'>, reachMeters: n
     );
     const lost = smoothstep(near, far, length(ray.xz).add(horizon.w))
         .mul(smoothstep(...keepsOutline, ray.y.div(length(ray))).oneMinus())
+        .mul(mix(upright, 1, smoothstep(0.3, 0.75, abs(normalWorld.y))))
         // In sight of the sea it is the water that lies behind, and the land beyond is drawn with it.
         .mul(shared.u_sea.y.oneMinus())
         .toVar();
