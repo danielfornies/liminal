@@ -10,6 +10,13 @@ This applies to shores you have not been to yet, in every dream.
 - It may be clear and slow, with the light coming through. It may be grey, and hum. It may be black. Please do not take this personally.
 - On some shores it makes no sound at all, and neither does anything else. Your hearing is fine.
 
+## 26 December 2026, nearer thunder
+
+This applies to every dream, including the one you are in.
+
+- Thunder close by used to sound as if it were in the next room with the door shut. It has been let in. It cracks at once now, to both sides of you, and goes on rolling after you think it has finished.
+- One of the new strikes was recorded by somebody who was standing very near it. They are fine. They do not record lightning any more.
+
 ## 26 December 2026, the wave
 
 This applies to every dream, including the one you are in.
